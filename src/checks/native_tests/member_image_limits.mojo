@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The member image limits lane mf-img3 closed (2026-11-23), in a process with no Python.
 
 Cases (one row each, run across the host cores by `check_cases`):

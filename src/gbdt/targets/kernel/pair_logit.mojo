@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Reference: `catboost/cuda/targets/kernel/pair_logit.cu`
 (`PairLogitPointwiseTargetImpl`, `:10-58`; `MakePairWeightsImpl`, `:61-72`), the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed public schedule preparation around the unchanged native LR kernels.
 
 One schedule configuration is a fixed set of scalar words. Series execution

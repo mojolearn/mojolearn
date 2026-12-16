@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential.layers AS THE OLD PYTHON PACKAGE'S TUPLES (lane wire6, 2026-12-07; genfix3's open item: "Sequential
 `layers` answering the layer NAMES as old Python's tuples hold them"). Python-free; no call into any language.
 

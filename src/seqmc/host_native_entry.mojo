@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEQUENTIAL-MODELS HOST COLUMN'S TYPED ENTRY (lane N-SEQSS, pass 3 wave 1; docs/plans/C_LIBRARY_PASS3_SPEC.md
 4.4 "for the Ed families a host typed entry over the existing `run_host(address, count)` is written first"): one
 operation, RUN of one hidden-Markov-model or particle-filter request on the host cores (seqmc/words.mojo words,

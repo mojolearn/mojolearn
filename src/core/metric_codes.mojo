@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRIC CODES THE SEARCH SCORERS' TABLE NAMES (lane seams, 2026-12-10): words moved UNCHANGED out of the metric
 runs (metrics/metrics_reg_run.mojo REG_* and its two multioutput rules, metrics/mcls_classify_run.mojo LBL_* and
 CNT_*, metrics/mcls_ranking_run.mojo ROC_*, metrics/metrics_cluster_table.mojo CLUSTER_OP_RAND .. _FOWLKES_MALLOWS),

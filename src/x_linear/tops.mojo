@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """TEAM FORMS of the shared row passes of x_linear/ops.mojo (lane linear,
 speed phase). Each is the one-thread function it names with the independent

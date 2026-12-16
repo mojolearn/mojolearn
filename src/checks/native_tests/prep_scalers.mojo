@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MinMaxScaler fit, transform and inverse_transform against the host oracle, and the host-column StandardScaler and
 MinMaxScaler statistics (lane py2mojo-A, 2026-11-22; ported from checks/minmax_scaler_smoke.py, the numeric half of
 its `main`, and python/mojolearn/tests/test_cpu_training_e2.py `test_scalers_run_on_the_host_when_built`).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPLITTER SPEC (lane mf-split5, 2026-11-23): one of OUR splitters as
 typed words, and the folds a member fit computes from them over its own rows.
 

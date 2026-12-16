@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Shared GPU flat-forest prototype, independent handcrafted oracle.
 
  tools/with_build_lock.sh pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 checks/forest_inference_gpu.mojo

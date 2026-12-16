@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Owned UTF-8 text copied from a borrowed, NUL-terminated byte pointer."""
 from std.ffi import CStringSpan, c_char, OwnedDLHandle
 

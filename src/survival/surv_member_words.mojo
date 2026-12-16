@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SURVIVAL AND SURVX MEMBERS' SHARED WORDS (lane N-SURV, pass 3 wave 1, 2026-12-06; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 5.1, 7.1 row N-SURV): what survival/survival_member.mojo (family 44) and survx/survx_member.mojo
 (family 45) both read, Python-free, typed values only.

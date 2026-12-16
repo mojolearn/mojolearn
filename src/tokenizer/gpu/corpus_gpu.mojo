@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CORPUS PREPARATION ON THE GPU, EVERY VENDOR (lane vdf2-tok, 2026-11-24): the `device="gpu"` side
 of `mojolearn.lm_corpus.prepare`, the same vocabulary and the same token ids, id for id, as the host

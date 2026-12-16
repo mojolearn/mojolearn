@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The NN_BLOCK member (mamba/nn_block_member.mojo, lane NN3, 2026-12-07) on the host column, called directly through
 its member entry: a Mamba1Block (d_model 8) made by NEW, its weights given by IMPORT (the model-file path; no array
 block needed), a zero state by allocate_state, then

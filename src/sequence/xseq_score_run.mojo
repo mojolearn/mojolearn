@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of the sequence-expansion regressors' `score`
 (`bindings/xseq_score_native.mojo` is the UNPACK/PACK boundary; lane
 doorsplit-cnn-xseq, 2026-11-11).

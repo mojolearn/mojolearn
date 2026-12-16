@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`raft/linalg/detail/norm.cuh::colNormCaller<L2Norm, rowMajor=false>` --
 the squared column norms `cdFit` precomputes (`cd.cuh:172-173`).

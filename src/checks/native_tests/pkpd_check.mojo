@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pharmacometrics numerics (lane pk-ode-1, 2026-11-29) on the host column: the same unit bodies the device
 kernels run one thread per unit (pkpd/units.mojo).
 

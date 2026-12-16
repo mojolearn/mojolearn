@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Untimed device/host variance-fold identity.
 
 Build in IDENTICAL mode (the OFF control was retired 2026-10-21).

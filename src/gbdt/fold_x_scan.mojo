@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Word tests over THE FOLD X WORD's slot on the device (lane vdf2-tail2, 2026-11-24).
 
 A model-selection fold taken on the device (an x_prep store slot, core/fold_x_device.mojo) has no host copy, so a

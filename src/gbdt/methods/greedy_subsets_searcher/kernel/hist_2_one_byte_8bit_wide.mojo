@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Wide fixed-point 8-bit histograms: NS stat planes x FG compressed-index
 columns per block, in ONE walk of the partition (lane trees-hist-ideas,

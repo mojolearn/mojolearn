@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NATIVE ITERATIVEIMPUTER RUNNER (lane L7f, wave 6: step 1 of the IterativeImputer conversion; the
 resume point is in pyout-w4-L7-RESULT.md `# wave 6d`). NOT YET CALLED: its caller is the META ITERIMP kind
 (core/ensemble_member.mojo, step 2), which replaces the door's `_DoorRunner`

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the arena program runner (bindings/arena_prog_native.mojo): the
 switch read and the typed input/output range descriptors. No Python import
 (tools/python_free_dirs.sh). Lane rs-shared-infra-b (2026-11-12): moved word

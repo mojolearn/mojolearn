@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """lane apple-fast-w2-kfeat (2026-10-04): the chi2 samplers' fit entries on
 the GPU binding, FAST + Apple. SCHI2_MOJO_MT, ACHI2_DEVSCAN (with its size

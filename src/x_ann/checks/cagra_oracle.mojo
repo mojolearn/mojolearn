@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CAGRA's seams restated as plain host code, apart from
 `x_ann/cagra_core.mojo` (DEVIATIONS 5820-5824; the k-NN graph is t-SNE's

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PCA and truncated SVD TRAINING on the host, for a box with no GPU
 (workstream E, the lanes pca, pca-whiten and tsvd, 2026-09-14).
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The ragged (right-padded) batch passes of `lengths=`, moved from
 test_ragged_lengths.py (2026-11-14): the byte passes that
 python/mojolearn/_ragged.py hands to the native `ragged_rows_bytes`

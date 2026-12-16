@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane core-verify-commands' bodies (the old verify subcommands in core): the fixtures of the loaded-
 model captures (core/verify_lm_capture.mojo `_lcg`: bindings/mojolearn/_causal_lm_fixtures.py `_lcg_floats`, stated
 here once more by its rule), the commitment, challenge and bump of the evidence documents (core/verify_documents.mojo)

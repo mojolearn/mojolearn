@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Real optimizer descriptor contracts, native owners and independent literals.
 
 Every malformed call reaches the exported C entry. The custom sink copies

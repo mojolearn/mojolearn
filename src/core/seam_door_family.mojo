@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HOST DOOR'S CALLS INTO FAMILY CODE (lane untangle-front, 2026-12-09; the form of core/seam_neural.mojo):
 core/member_host_door.mojo calls a family's own body at four places, each once per user operation; this module holds
 the one call of each, so the door imports no family module. In the single library each is the direct call, inlined

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-lin6: the x_linear CV member routes that answered False before (every cv the door's `_xl_cv_splits`
 splits is a spec now) and the LinearSVC member's binary codes in an image without the PY2MOJO rows bit, in a
 process with no Python. Oracles: the public door's own calls (the same plan functions with the same words, the

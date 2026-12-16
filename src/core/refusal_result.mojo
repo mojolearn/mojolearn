@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A REFUSAL AS A RESULT'S FIELDS, THE CORE'S ONE RULE (moved unchanged out of capi/mojolearn_core_capi.mojo
 `mojolearn_core_last_error_result`, 2026-12-14): the fields a refusal text is answered as, so the C library and the
 forms test's stand-in library (src/capi/tests/stand_in/stand_in.mojo) mint the same RESULT from the same text, with

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F6a FN-CONFCAUSAL (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the
 typed function entries of the conformal, causal and resample functions. Each is ONE core entry for both columns
 (Python-free host code: the door's sequence) that runs its family's request on the column's RUN entry, which the row

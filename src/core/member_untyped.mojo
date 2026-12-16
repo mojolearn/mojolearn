@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AN UNTYPED DOUBLE, READ BY THE PARAMETER'S VALUE TYPE (lane adapters-thin, 2026-12-09; adapters-dedup-INVENTORY rows
 25-26; capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED 1024). R and MATLAB have no int literal (8 is a double), so each
 adapter decided by hand whether a whole double given to a parameter is an int or a float (r/mojolearn/R/model.R

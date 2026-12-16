@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The convolution and shape layers of a Sequential description (lane nn-conv, 2026-11-23).
 
 autograd/model_blocks.mojo answers these codes by one call each into this file (its `# nn-conv` groups),

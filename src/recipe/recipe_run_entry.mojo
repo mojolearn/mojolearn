@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RECIPE RUNNER IN CORE (lane recipe-core, 2026-12-07; Andrew: "YES GO IN CORE. can we just have everything go in
 core?"): `python -m mojolearn verify --recipe R [--against RECORD] [--record-out PATH] [--tamper-test] [--json]` of the
 old package (bindings/mojolearn/_verify_recipe.py `cmd_recipe`, `fit_on_devices`, `run_recipe`, `build_model`,

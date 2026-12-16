@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NI55--NI60 source-only graph neural and dropout experiment contracts.
 
 Every switch is new, IDENTICAL-only and OFF without its own define. No compile,

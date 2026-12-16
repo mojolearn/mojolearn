@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A Sequential fit on several GPUs (lane dist-train, 2026-12-07; autograd/model_fit_plan.mojo THE FIT PLAN): the
 device dispatch's arm for a fit request naming devices. One `DeviceExec` per named device, each on that device's
 process-lifetime context (sequence/x_sequence_impl.mojo `device_executors`, the executors DistributedProgram uses:

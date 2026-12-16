@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the solver operations table
 (core/solver_entry_table.mojo) and the coordinate-descent bodies the GPU
 binding's Python exports (bindings/_mojolearn_solver.mojo `cd_fit`,

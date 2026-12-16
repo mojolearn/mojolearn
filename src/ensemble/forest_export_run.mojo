@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `bindings/forest_export_binding.mojo` (wave 8 run split): the typed
 fitted-forest export registry (insert, sizes, validate, release). Imports no
 Python; the binding keeps the Python descriptor (`forest_export_insert_py`,

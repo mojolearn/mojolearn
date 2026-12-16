@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The safetensors reader in core (lane LM3, 2026-12-07): transformer/safetensors_core.mojo, the C library's
 models.SafetensorsFile / models.Checkpoint / models.safetensors.TensorInfo, on a light file the check writes itself
 (four tensors, 24 data bytes; the bytes below are the safetensors layout: an 8-byte little-endian header length, the

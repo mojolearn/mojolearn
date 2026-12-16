@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of the chem family's public operations: every value decision the doors (bindings/chem_door.mojo) took inline
 between UNPACK and the request (lane typed-core-L5, 2026-12-04; docs/plans/TYPED_CORE.md). Typed words in, typed

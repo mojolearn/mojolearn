@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPLITTER SPEC (lane mf-split5, bindings/msel_split_spec_run.mojo) and its callers, in a process with no
 Python. Oracles are scikit-learn's own definitions of each splitter (sklearn/model_selection/_split.py), written
 out here as literal rows, or the same RUN by the public door's path (the one-body checks).

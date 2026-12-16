@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROUTE of the PLS members (lane vdf-scope-pls, 2026-11-24; core/pls_member.mojo), in a process with
 no Python: a fold taken ON THE DEVICE out of the whole X held in the x_decomp device pool (x_decomp/member_store.mojo
 `x_decomp_store_v1`, the transport the PLS member door puts in `route.fifth`) and read in place by the typed kit

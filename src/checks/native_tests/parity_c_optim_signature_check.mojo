@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Session.param_group_optimizer's signature at the core's boundary (lane checks-c, row 189 of test_nn_pg_boundary;
 split out of checks/native_tests/parity_c_optim_suite.mojo `_check_signature` by lane w41-audit, 2026-12-12, when that
 suite became the LINKED tests/native/parity_c_optim.mojo): no C entry lists a method's parameters, so this one case

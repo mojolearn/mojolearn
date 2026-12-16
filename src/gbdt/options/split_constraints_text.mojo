@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The split constraints of one fit as one request string, and back.
 
 `GradientBoosting(monotone_constraints=, interaction_constraints=,

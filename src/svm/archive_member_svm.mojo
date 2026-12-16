@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILES OF THE KERNEL SVM MEMBERS (lane AUDIT-P3-S1, 2026-12-06; was refused in words by lane P3-S1:
 docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): `mojolearn-svc-1` (SVC) and `mojolearn-svr-1` (SVR). SAVE through
 the ONE writer Python's save calls (core/native_archive_writer.mojo `native_archive_svc_members` /

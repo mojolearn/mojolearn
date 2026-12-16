@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.ops.gradcheck`, the whole check in Mojo (sub-lane p090n-gradcheck, 2026-12-01).
 
 The door (providers/python/autograd_ops_frontend_pyapi_door.mojo, group p090n-gradcheck) reads the Python

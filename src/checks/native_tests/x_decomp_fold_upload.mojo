@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD at the x_decomp kit upload (lane vdf-scope-cluster6, x_decomp/device.mojo `_up_into`): the
 KernelPCA eigensolver's resident route (x_decomp/kpca_owner.mojo `kpca_eig_run`, `kit.device` of the fit X ->
 x_decomp/resident.mojo `dev_upload_run`) reads a model-selection fold's x_prep store slot device to device, so a

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The FFT family's host column (lane fft-1, 2026-11-29): the device sequence of `x_fft/device/fft_device.mojo`
 restated on the host, every value made by the same body of `x_fft/fft_body.mojo`, every split of independent units

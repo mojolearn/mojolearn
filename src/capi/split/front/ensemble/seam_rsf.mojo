@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ensemble/seam_rsf.mojo IN A SPLIT BUILD (lane untangle2-meta, 2026-12-09; staged over it by tools/ops/capi_split.py,
 overlay "ensemble/seam_rsf.mojo", for the front and every unit): the same names, each table's code address asked of
 the trees unit (capi/split/unit_trees.mojo answers SEAM_RSF_* with the address of its own compiled table). Once per

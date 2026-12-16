@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE BACKWARD RULES OF GATHER ALONG AN AXIS AND LOGSUMEXP (sub-lane session-ops-extra, 2026-11-25).
 #
 # Two custom tags, answered by LayerRules (autograd/session_layer_rules.mojo, the `# session-ops-extra` group): a

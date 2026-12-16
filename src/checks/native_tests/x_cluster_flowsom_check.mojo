@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FlowSOM (lane flowsom-1, 2026-11-29; x_cluster/flowsom.mojo over x_cluster/flowsom_bodies.mojo) on the host
 column's ops (HostOps, the same bodies the device kernels run).
 

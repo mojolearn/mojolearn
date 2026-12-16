@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Testing-only executor faults. Arithmetic and storage use the real HostExec;
 # failures occur at its ordinary fallible allocation/upload/launch boundary.
 from sequence.exec import HostExec

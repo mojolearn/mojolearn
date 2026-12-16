@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`PCA(svd_solver='randomized').fit` as ONE native operation (lane
 activate-pca-owner, 2026-10-21): scikit-learn's `_pca.py::_fit_truncated`

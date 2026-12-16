@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Reference float64 math for the checks: the C library's functions through FFI.
 
 A check that holds a product value to a reference must not compute that reference with the product's own math

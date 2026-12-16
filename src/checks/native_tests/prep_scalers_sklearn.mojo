@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RobustScaler, MaxAbsScaler, Normalizer and Binarizer programs against scikit-learn's values (lane py2mojo-pilot,
 2026-11-22; ported from python/mojolearn/tests/test_x_prep_scalers.py `test_robust_scaler`, `test_maxabs_scaler`,
 test_x_prep_normalizer.py `test_normalizer` and test_x_prep_binarizer.py `test_binarizer`).

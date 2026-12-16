@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The conformal estimators' construction words that a plain pack cannot write (lane misc-a2, 2026-12-07;
 core/schema/conformal.json, the member core/conformal_member.mojo): `confidence_level`, a float OR a sequence of
 floats (MAPIE's), kept with its form so the methods read it as the door does (bindings/conformal_unpack.mojo

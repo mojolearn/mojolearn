@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A PARAMETER GRID'S SHAPE IN CORE (lane N-SPLIT, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3): the
 candidates of a ParameterGrid / ParameterSampler (and a search's param_grid) whose entries a C caller gave through
 `mojolearn_estimator_grid` (dict index, key, its candidate values; core/member_schema_state.mojo grid_dicts /

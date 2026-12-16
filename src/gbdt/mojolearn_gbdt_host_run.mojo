@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the GBDT host binding (bindings/_mojolearn_gbdt_host.mojo): the
 fit's slot checks, refusals, loss resolution and every host fit arm, and the
 typed bodies of the multi-dimensional predict, the two-level FeatureFreq fit

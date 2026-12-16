@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER LABEL-PAIR METRICS TABLE (lane mf-cluster5, 2026-11-23): the
 entries of the metrics binding `_mojolearn_metrics` (device column,
 metrics/cluster_entry_device.mojo) and of its CPU column

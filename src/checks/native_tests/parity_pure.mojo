@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The type-free helpers of the parity checks, written ONCE (lane w52-core, 2026-12-13; helper module, no `main`).
 
 Both forms of the parity_b steps import these: the in-place checks/native_tests/parity_b_common.mojo (core types) and

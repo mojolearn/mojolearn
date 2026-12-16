@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tier/vendor-qualified native tables of the Samba/Mamba family.
 
 Modeled on `core/trees_entry_table.mojo`: the same `core/entry_table.mojo`

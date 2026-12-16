@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ensemble/seam_meta_iterimp.mojo IN A SPLIT BUILD (lane untangle3, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "ensemble/seam_meta_iterimp.mojo", for the front and every unit): the same names, each
 one call of the meta unit (capi/split/unit_meta.mojo answers SEAM_META_ENSEMBLE_ENTRY with the code address of its own

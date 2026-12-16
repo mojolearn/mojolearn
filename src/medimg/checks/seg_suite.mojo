@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The segmentation metrics of the medimg family (lane nf-medimg, 2026-12-01) through the table
 "mojolearn.medimg.v1" of this binary's column (medimg/host/native.mojo on the CPU build; on the GPU build

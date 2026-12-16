@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F6B FN-BAYESCHEM (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the
 typed function entries of the bayes, chem and geostat families (the "Ed" families of
 docs/plans/C_LIBRARY_PASS3_SPEC.md 4.1: a device entry and a host RUN; each typed entry holds its door's sequence):

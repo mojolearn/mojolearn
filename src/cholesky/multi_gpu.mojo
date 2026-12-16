@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Operation-level multi-GPU Cholesky: whole trailing-update rows and whole right-hand sides.
 
 Factor. Each panel of the blocked right-looking factorization computes

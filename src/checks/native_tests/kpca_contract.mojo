@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelPCA typed eigen envelopes and owning-image metadata contracts.
 
 The prescribed wire oracle performs no kernel centering or eigendecomposition.

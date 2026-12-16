@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of CalibratedClassifierCV.fit over NATIVE members (lane mf-cal,
 2026-11-23; docs/plans/PYTHON_AT_THE_BOUNDARY.md). No Python: no Python
 object parameter, field, local or import.

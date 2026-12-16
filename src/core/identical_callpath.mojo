@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Experimental opt-in vendor-neutral storage and completion for any GPU algorithm.
 
 No math, replacement kernels, implicit zeroing, global cache, or hidden queue.

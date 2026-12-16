@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FUNCTION ROUTE ROWS' DISPATCH (moved out of core/function_route.mojo unchanged, statement for statement, by lane
 split-build, 2026-12-08): `function_rows_route(table)`, the route of one entry table on this library's column (the
 metrics tables' rows, now core/function_rows_metrics.mojo, then every core/function_rows_<lane>.mojo), asked ONCE PER

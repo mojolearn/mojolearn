@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The fast-only bodies cut from x_decomp/s_linalg_fast.mojo (which holds the resident LU entries an identical
 build also compiles, so it stays shared): `Kit.orth` with pooled work buffers. Named only inside

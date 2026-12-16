@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE STRUCTURAL MODEL CATALOGUE of the nonlinear mixed-effects family, the ONE copy (lanes laplace-scratch-1,
 nlme-passes-1): the closed forms of all fourteen model codes, the lag time and bioavailability of the extended width,

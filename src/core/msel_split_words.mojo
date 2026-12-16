@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPLITTER SPEC'S WORDS: the types a cv splitter spec is made of (lane untangle-front, 2026-12-09). Moved unchanged
 out of model_selection/ so the shared core may hold a spec: core/member_schema_state.mojo's record keeps a constructed
 state's cv spec (`cv_spec`), the split front's seam (capi/split/front/core/seam_split.mojo) returns one, and shared

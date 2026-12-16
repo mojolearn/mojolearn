@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE FUNCTION'S PLAN WITHOUT THE WHOLE FUNCTION ROUTE (lane w40-heavy-import, 2026-12-12; helper module, no `main`).
 
 core/function_route.mojo `function_plan_at` builds a function's plan at its first use with the route of its table

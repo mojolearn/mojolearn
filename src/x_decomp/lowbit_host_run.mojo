@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TWO LOW-BIT UNPACKS OF THE HOST COLUMN (lane w58-finish, 2026-12-13): `dequantize_int8_host_run` and
 `from_bf16_host_run`, moved word for word out of x_decomp/linalg_host_impl.mojo, which imports them back (every

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CORE'S ONE SPARSE ADMISSION (lane sparse, 2026-12-07; docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.2 steps 1-4, the
 plan's lanes SP1 and SP2): what the core does with a caller's `mojolearn_sparse` descriptor (the C form of 2.1, the

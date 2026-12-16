@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed spectral requests over the existing synchronous native descriptor ABI.
 
 Addresses borrow caller-owned storage for the duration of the call. DATASET,

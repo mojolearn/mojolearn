@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NFC in the core (lane lm3b, 2026-12-07): tokenizer/impl/unicode_nfc.mojo, the normalization models.Tokenizer applies
 for a tokenizer.json with an NFC normalizer, over the tables tools/tokenizer/gen_unicode_nfc.py generates from the
 pinned unicodedata. Every expectation is the Unicode Standard's (UAX #15 and the Unicode Character Database), never

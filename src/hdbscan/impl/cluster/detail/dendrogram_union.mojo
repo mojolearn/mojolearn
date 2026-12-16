@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Lane af-hdbscan2, `-D MOJOLEARN_HDB_LINKAGE_DEVICE` (FAST on Apple only):
 `build_dendrogram_device`'s divide and conquer with the per-level hook loop

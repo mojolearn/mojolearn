@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-rfe6: the two typed pieces RFE's member path gained, with no Python.
 
  1. A search step (best_estimator_.feature_importances_): `meta_plan_leaf_importances` sets the forest leaf's

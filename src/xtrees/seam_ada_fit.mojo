@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE ADABOOST FIT'S ROUNDS, HANDED OUT (lane untangle3, 2026-12-09; untangle2-meta-AUDIT.md section I, O2). The META
 member's AdaBoost kind (ensemble/ensemble_member.mojo `_fit_ada`) builds the typed plan (xtrees/trees_ada_plan.mojo) and
 runs the boosting rounds whole: xtrees/trees_ada_fit_run.mojo `ada_fit_run`, which holds the per-round loop and drives

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resident GBDT predict's staging and link on the device (lane
 hr2-gbdt-host, 2026-10-02).
 

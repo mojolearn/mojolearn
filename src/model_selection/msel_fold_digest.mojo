@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The split descriptor's fold digest, written from int64 index buffers.
 
 `split_descriptor` hashes `("folds", canonical_json(folds))` with 8-byte

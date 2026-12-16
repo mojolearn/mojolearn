@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CROSS-VALIDATION TOOLS' TYPED FUNCTION ENTRY (lane misc-a, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.6
 and row E2 META-FN of 7.1): cross_val_score, cross_validate, cross_val_predict, validation_curve, learning_curve and
 permutation_test_score (bindings/mojolearn/model_selection.py :252, :1378, :1450, :1926, :1986, :2061) over an

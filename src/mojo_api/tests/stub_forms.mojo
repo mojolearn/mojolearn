@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The light forms test of the Mojo adapter over the stub core library.
 
 THE LIGHT FORMS TEST of the Mojo adapter (lane w18-stub, 2026-12-12): src/mojo_api linked against the STUB core library

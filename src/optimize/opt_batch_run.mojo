@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the optimize and portfolio doors' batch rule and their two range refusals, Python-free (lane P3-F5
 FN-SCI, 2026-12-06). These were written inside bindings/optimize_door.mojo (`OptBatch`, `_batched`, `_tail`,
 `_check_dim`, `_out_shape`, `_positive`, `_nonneg`, lines 128-227), which bindings/portfolio_door.mojo imports; the C

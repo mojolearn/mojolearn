@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The GradientBoosting fit on the host, a SECOND spelling of the device
 trainer on the gbdt-symmetric lane (workstream E batch 3, 2026-09-14).

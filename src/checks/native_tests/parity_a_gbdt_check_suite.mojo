@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GradientBoosting's constructor refusals that no current check holds (lane checks-a, 2026-12-09; suite module, no
 `main`: checks/native_tests/parity_a_gbdt_check.mojo runs it). From the old package's tests at e8b04101e1^:
 bindings/mojolearn/tests/test_min_split_gain.py (`test_bad_gain_rejected`, `test_symmetric_gain_rejected`,

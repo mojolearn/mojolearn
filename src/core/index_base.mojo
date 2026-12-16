@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INDEX BASE of a 1-based language's state (lane wiring-core; moved unchanged out of capi/mojolearn_core_capi.mojo
 `_add_base` by lane split-coremove, 2026-12-08, so a native check can drive it: checks/native_tests/c_smoke_fixes_check.mojo
 `test_index_base_positions`, the Mojo driver of the fault arm capi/sabotage/c_index_base_not_applied.patch). The C

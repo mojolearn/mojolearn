@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Shared helpers of the training-family checks ported from the Python tests
 (lane tmig-training, 2026-11-14; plan TEST_MIGRATION_2026-11-14 (git history)).
 

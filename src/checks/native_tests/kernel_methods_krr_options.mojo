@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelRidge exact properties from test_krr_options.py, on the actual entries.
 
 The original 96x5 integer workload (NumPy seed 3, recorded under

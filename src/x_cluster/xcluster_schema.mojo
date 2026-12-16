@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE XCLUSTER SCHEMA'S PARAMETER HOOK (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16, FILE
 FIX "code_of_minkowski"): OPTICS `metric` (pack word 9) with the power word 10, as the door's `OPTICS._metric_code`
 (cluster/cluster_fit_door_run.mojo `optics_minkowski_metric`, the same body): a named metric packs its spelling's

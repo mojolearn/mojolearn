@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Least squares when there are MORE COLUMNS THAN ROWS: the minimum-norm
 solution, through the Gram of the ROWS and the same device Jacobi.

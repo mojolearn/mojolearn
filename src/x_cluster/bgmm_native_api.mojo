@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed transport for the Bayesian and option-parity Gaussian mixture
 entries of the cluster lane (`x_cluster/entries.mojo::bgmm_entry`,
 `bgmm_score_entry`).

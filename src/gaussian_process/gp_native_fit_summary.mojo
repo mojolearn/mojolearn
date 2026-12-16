@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GPC fitted likelihood aggregation over the existing native reduction."""
 from core.hotpath_impl import reduce_stat, HP_F64, HP_SUM
 

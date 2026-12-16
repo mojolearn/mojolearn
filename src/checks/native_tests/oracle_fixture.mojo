@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ORACLE FIXTURE READER AND COMPARER (lane oracle-framework, 2026-12-04): the one Mojo side of the format that
 tools/oracle/oracle_fixture.py writes (version 1; its docstring is the grammar). The two change together.
 

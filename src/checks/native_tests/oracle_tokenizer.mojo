@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.tokenizer mojolearn.BpeTokenizer mojolearn.GPT2Tokenizer
 # oracle-invariant: mojolearn.tokenizer.BpeVocabularyTrainer mojolearn.tokenizer.TrainedBpeVocabulary
 """Byte-level BPE against hand-computed answers, and its round trips (lane oracle-G4c, 2026-12-04).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device of a public function that QUERIES an already fitted estimator
 (lane vdf-misc, 2026-11-24): `hdbscan.approximate_predict`,
 `hdbscan.membership_vector`, `hdbscan.all_points_membership_vectors`.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Training device arrays in and out of the x_decomp pool, and the TSQR on pool ids (lane vdf-linalg6, 2026-11-24;
 lane vdf-linalg7, 2026-11-24).
 

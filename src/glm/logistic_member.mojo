@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LogisticRegression as a MEMBER (core/member_abi.mojo, schema v2).
 
 One entry, `logistic_member_v2`, published by each estimators image

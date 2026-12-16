@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A MEMBER CALL'S VALUES AND OUTPUTS, THE FOUR SMALL HELPERS (lane w58-finish, 2026-12-13): `_value_handle`,
 `_value_id`, `nn_put_id` and `nn_put_copy`, moved word for word out of sequence/nn_graph_layer_member.mojo, which
 imports them back (sequence/nn_layer_member.mojo and every other importer of that module find them where they did).

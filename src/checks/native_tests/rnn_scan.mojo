@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The recurrent layer's two routes give the same words (lane rnn-scan, 2026-11-23).
 
 autograd/rules_recurrent.mojo runs a layer either as the per-step chain (layer_fwd_chain / layer_bwd_chain: per time

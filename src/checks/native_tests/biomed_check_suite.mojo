@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The biomedical additions' host column against values that follow from the mathematics (lane NEW-BIOMED,
 2026-12-06; suite module, no `main`: checks/native_tests/biomed_check.mojo runs `run_checks`). The reference-library
 comparisons are checks/native_tests/oracle_biomed_suite.mojo's.

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed meta-estimator RUNs of lane bm-meta-3 (2026-11-23), reached natively: MultiOutputClassifier
 (`multioutput_proba_run`, `multioutput_codes_run`), Bagging (`bag_predict_run`, `bag_oob_run`,
 `bag_oob_classifier_finish`, `bag_oob_r2_run`), Stacking (`stack_place_run`, including the fold that lacks a class),

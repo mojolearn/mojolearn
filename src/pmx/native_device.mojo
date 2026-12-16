@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The pharmacometrics binding's typed operations table ("mojolearn.pmx.v1"), device image: the word layout of
 pmx/native_words.mojo, the runs of pmx/device.mojo. The public door (bindings/linalg_ops_pmx_door.mojo) calls it

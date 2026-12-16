@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NVIDIA production attention/GEMM FMA vs RN-then-flush boundary gate.
 
 Other columns' software FMA may flush before rounding at the same boundary;

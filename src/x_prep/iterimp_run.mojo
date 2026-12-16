@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of IterativeImputer with the built-in Bayesian ridge (lane
 bm-rest-iterimp, 2026-11-23; docs/plans/PYTHON_AT_THE_BOUNDARY.md).
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The cross-vendor ordered fold, moved from test_cross_vendor.py and
 test_cross_vendor_native.py (lane tmig-msel-metrics-tsa-1, 2026-11-14).
 

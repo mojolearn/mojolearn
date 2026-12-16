@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Self-neighbor normalization: moved, missing, already first, and tied."""
 from umap.graph import canonicalize_self_neighbors, fuzzy_simplicial_graph
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The RandomForest fit on the host, a SECOND spelling of the device trainer
 (workstream E batch 3, the rf-clf and rf-reg lanes, 2026-09-14).

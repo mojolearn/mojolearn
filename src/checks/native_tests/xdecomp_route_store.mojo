@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT STORE of the IncrementalPCA and NMF members in the C library (lane w76a-route-sweep, 2026-12-14;
 decomposition/member_route_rows_fam2e.mojo `xdecomp_route_row`, `xdecomp_store_row`).
 

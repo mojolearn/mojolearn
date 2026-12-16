@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the count-data transformers (lane sc-prep-1, 2026-11-28): the typed requests and the stage builders of
 their x_prep programs (units in x_prep/sc_prep.mojo).
 

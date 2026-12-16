@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed x_prep program of the encoder, imputer, label and selector
 owners (lane encprog-typed, 2026-11-12).
 

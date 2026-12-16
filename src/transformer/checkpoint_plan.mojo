@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed decisions of the safetensors checkpoint reader (RUN, no Python).
 
 `checkpoint_header_length` decodes the 8-byte little-endian header length and

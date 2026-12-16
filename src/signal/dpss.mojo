@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISCRETE PROLATE SPHEROIDAL (SLEPIAN) SEQUENCES over float64 words, one body for the host cores and every GPU
 kernel (lane new-signal, 2026-12-06): scipy.signal.windows.dpss(M, NW, Kmax=None, sym=True, norm=None,

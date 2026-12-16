@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Save, load and resume for Sequential and the operation session (moved
 from python/mojolearn/tests/test_autograd_save_resume.py, lane
 tmig-training-2, 2026-11-15), through the entries the doors call:

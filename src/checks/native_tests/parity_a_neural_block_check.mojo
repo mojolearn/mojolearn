@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Parity of the old Python block tests (audit parity-tests E, chunk 5, 2026-12-09) on the NN_BLOCK member
 (mamba/nn_block_member.mojo), host column, called through its member entry as checks/native_tests/
 nn_block_member_check_suite.mojo does: a Mamba1Block (d_model 8) made by NEW, its weights given by IMPORT.

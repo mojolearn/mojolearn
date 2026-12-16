@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HDBSCAN's fit admission in the core (lane fam1-d, 2026-12-06): the two checks the public fit makes that lived only
 in the Python adapter's RUN file (bindings/hdbscan_public_lifecycle_run.mojo `hdbscan_fit_rows`,
 `hdbscan_epsilon_refused`), here byte for byte so the C, R and Mojo callers are refused in the same words, at the same

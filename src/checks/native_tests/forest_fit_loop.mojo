@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forests' fit loop record (`fit_loop_`), reached natively on the host
 column (lane alm-forest, 2026-11-24; core/fit_loop_clock.mojo).
 

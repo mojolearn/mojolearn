@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host-only byte gate for WP6; no GPU, numeric mode, or timing claim."""
 
 from std.testing import TestSuite

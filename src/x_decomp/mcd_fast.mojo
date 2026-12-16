@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MCD_BATCH_COMPAT (2026-10-04; its opt-in define was deleted 2026-11-08, it is now on exactly with MCD_BATCH_MMA) is a repair:
 compact support before legacy scalar 4096-term folds, FMA covariance/distance/LU cells,

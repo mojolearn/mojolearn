@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """First-derivative ranks of the session's vjp, moved from
 test_vjp_rank_native.py (2026-11-14).
 

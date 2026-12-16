@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the token batch operations (`TokenBatches.ids`, its prefetch
 iterator, the parallel byte step's shard gather and the tokenizer's
 `tokens_gather_rows`): typed words only, no Python.

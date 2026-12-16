@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`mamba_ssm/modules/mamba2.py::Mamba2.forward`, the non-mem-eff arm
 (:209-276), plus `::step` (:278-343) and `::allocate_inference_cache`

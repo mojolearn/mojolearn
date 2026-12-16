@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MEMBER WIRING of THE RESIDENT ROUTE (lane vdf-scope-neural6, 2026-11-24): the PCA / TruncatedSVD member
 (core/decomposition_member.mojo `decomposition_member_v2`) driven as a cross-validation drives it, over the routes the
 door builds (providers/python/member_decomposition_boundary_door.mojo `_pca_admit` / `_tsvd_admit`, `_fold_route`,

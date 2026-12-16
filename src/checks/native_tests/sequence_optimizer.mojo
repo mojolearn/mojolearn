@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Direct typed optimizers checked against independent Float64 equations.
 
 Migrates the five elementwise families from test_x_sequence_optim.py, keeping

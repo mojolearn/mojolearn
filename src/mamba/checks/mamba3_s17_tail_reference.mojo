@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The shared parts of the Mamba-3 backward S17 chunk-end tail checks: the
 operand generator, the dACS fill, the FNV-1a 64 digest and the float64
 restatement of every `d_dacs_rec` cell with its bound.

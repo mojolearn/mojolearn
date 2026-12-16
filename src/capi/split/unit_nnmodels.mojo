@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL ESTIMATORS UNIT of the split C library (lane split-build round 3, 2026-12-08: the neural unit, over
 16 GiB before code generation, split by rows file; core/split_unit.mojo): Mlp, Sequence, Cnn, ForecastSeq
 (sequence/member_route_rows_fam2g.mojo), Forecast (tsa/member_route_rows_forecast.mojo, its rows beside the series

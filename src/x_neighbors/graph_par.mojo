@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PageRank and Louvain as parallel items in a fixed order (lane hr-graph,
 2026-10-02, plan HOST_ROUTE_REMOVAL (git history)).
 

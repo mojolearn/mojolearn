@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FAST-only working-set selection without host round trips (Apple).
 
 `WorkingSet.simple_select` gathers from the sorted order three times

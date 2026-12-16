@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the PCA helpers (bindings/pca_exact.mojo): the compiled-entry and
 too-small refusal texts. No Python import (tools/python_free_dirs.sh). Lane
 rs-shared-infra-b (2026-11-12): moved word for word."""

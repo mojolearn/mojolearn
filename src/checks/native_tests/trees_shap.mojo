@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TreeExplainer on a host random forest: additivity and the exact path-dependent Shapley values (lane py2mojo-C,
 2026-11-22; ported from python/mojolearn/tests/test_x_trees_sanity.py `test_tree_explainer_matches_shap_recursion`,
 its RandomForestClassifier arm).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The small MLP's elementwise cell (bias add, bias + ReLU, ReLU backward,
 row sum), shared by the device kernel (autograd/small_mlp_op.mojo) and the
 host arm (autograd/small_mlp_host.mojo), so both columns compute the same

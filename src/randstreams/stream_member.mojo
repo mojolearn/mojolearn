@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE RANDSTREAM FAMILY (53) AS A MEMBER (lane N-RAND, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1,
 7.1 row N-RAND): `RandomStream`, `Sobol` and `Halton` of bindings/mojolearn/randstreams.py as states of the C library

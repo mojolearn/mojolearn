@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The general minimizers of one problem (lane nf-lpqp, 2026-12-01), written ONCE: the device kernel
 (optimize/device.mojo, one thread per problem: many starts or many problems at once) and the host task

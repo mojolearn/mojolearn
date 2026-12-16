@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A BYTES VALUE FROM HEX TEXTS (lane lm1b, 2026-12-07): the core's SCHEMA_VALUE_BYTES (core/member_schema_types.mojo;
 contract A3.3: a list of byte strings that may hold the NUL byte, `texts` the items' raw bytes, `exact` their lengths,

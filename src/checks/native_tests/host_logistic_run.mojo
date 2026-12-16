@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The explicit host LogisticRegression inference's RUN decisions (bindings/host_logistic_run.mojo, lane
 typed-core-L4 wave 2): the operation codes, the validation stages, the class and index refusals, the query plans,
 the class-label decode routes (shared with the host SVC door), the method words and the identical-mode refusal, with

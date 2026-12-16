@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent typed sequence fixtures use the existing host worker pool."""
 from checks.native_tests.sequence_plan_metadata import SEQUENCE_METADATA_FIXTURES, run_metadata_fixture
 from checks.native_tests.sequence_plan_buffers import SEQUENCE_BUFFER_FIXTURES, run_buffer_fixture

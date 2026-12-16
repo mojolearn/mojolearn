@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Weakly connected components by label propagation.
 
 Reference: `raft/sparse/detail/csr.cuh::weak_cc_label_device` and

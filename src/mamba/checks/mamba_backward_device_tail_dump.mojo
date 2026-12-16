@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Dump complete Mamba-1 public-prefill gradients for named corpus fixtures."""
 
 from std.memory import bitcast

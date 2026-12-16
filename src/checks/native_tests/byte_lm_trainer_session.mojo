@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM trainer's resident session, reached through the image's
 session entry (`core/byte_lm_entry_table_sessions.mojo`), ported from
 `test_byte_lm_train_steps.py`, `test_byte_lm_trainer_logits.py`,

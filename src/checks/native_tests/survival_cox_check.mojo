@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Cox model and the survival metrics' host code (lane survival-2, 2026-11-29; survival/cox.mojo,
 survival/metrics.mojo, core/tails64.mojo) against hand-computed values.
 

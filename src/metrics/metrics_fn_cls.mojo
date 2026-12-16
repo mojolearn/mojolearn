@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLASSIFICATION LABEL METRICS OF THE TYPED FUNCTION ENTRY (lane P3-F1B FN-METRICS-REST, 2026-12-06; audit-p3-f1b):
 the door sequences of bindings/mcls_classify_door.mojo (accuracy_score, confusion_matrix, precision_score /
 recall_score / f1_score) and bindings/metrics_exp_cls_door.mojo (the eleven classification metrics of

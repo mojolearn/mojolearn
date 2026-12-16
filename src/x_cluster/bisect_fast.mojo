@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """BisectingKMeans, FAST on Apple: X uploaded from the caller's array and
 centered on the device (lane/apple-fast-gap-clus3, 2026-10-03). Switch:

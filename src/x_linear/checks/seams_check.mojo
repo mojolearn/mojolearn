@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE LINEAR LANE'S SEAM GATE (DEVIATIONS 5000-5009, IDENTITY_PATHS rows
 100-109). For each seam of x_linear/: first show the fixture SEPARATES the

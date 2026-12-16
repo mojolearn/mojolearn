@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Linear fit RUN owns scratch, route selection and intermediate results.
 
 The Python boundary lends admitted buffers and retains their owners. Every

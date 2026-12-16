@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD and the per-input pins in the tree members' remaining host reads (lane vdf2-tail2, 2026-11-24;
 core/fold_x_device.mojo, core/fold_x_scan.mojo, core/member_fold_x.mojo), in a process with no Python.
 

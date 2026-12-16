@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host Embedding's gather and fold on the CPU column (lane py2mojo-D, 2026-11-22; ported from
 python/mojolearn/tests/test_cpu_training_embedding_ivf.py `test_embedding_runs_on_the_host_when_built`, its numeric
 half).

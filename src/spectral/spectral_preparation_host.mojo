@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The existing CPU base image's COO and precomputed-neighbor helpers."""
 from spectral.spectral_preparation_api import SpectralPreparationBackend, SpectralCOOFillRequest, SpectralKNNRequest
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr

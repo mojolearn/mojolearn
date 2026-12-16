@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The chunked LM head (`LanguageModelConfig(chunked_lm_head_v2=True)`) as one
 executor op with its backward rule (lane m2-neural-leftovers, 2026-11-09).
 

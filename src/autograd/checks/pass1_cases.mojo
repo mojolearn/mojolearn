@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The launch pass (lane ag-pass1-launches) on one executor:
 #   * softmax_cross_entropy against cross_entropy_rows + mean, bit for bit
 #     (value and logits' gradient: the same row body, the same fold, the

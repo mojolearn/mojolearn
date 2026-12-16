@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Cooperative KMeans assignment. Split whole row tiles, never feature sums.
 
 The original policy and centroid order run on every shard. Full-data centroid

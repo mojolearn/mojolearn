@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native COO -> CSR for a caller's sparse input (lane P1, audit A #3): the
 # (row, col, value) entries of an exact SciPy COO/CSC container (read from its
 # stored buffers, bindings/cfb_sparse_read.mojo) grouped by row with a stable

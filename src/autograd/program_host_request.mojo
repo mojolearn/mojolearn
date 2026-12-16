@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Same-build native request for imported programs with host input/output buffers.
 # The provider's image owns the registry and executor. Neither phase carries
 # Python objects or calls a CPython computational entry point.

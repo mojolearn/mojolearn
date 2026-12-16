@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The one float64 -> float32 admission rule (Andrew, 2026-11-27):
 round-to-nearest-even, a NaN keeps IEEE narrowing's bits (sign, quiet bit set,
 top 22 payload bits: numpy's astype(float32); a signaling NaN becomes quiet with

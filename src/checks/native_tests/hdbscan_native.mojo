@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual HDBSCAN doors against independent separated-chain oracles.
 
 Two unit-spaced chains have two components below their separating edge.

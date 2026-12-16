@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """STL, kpss_test and select_d against their pinned statsmodels fixtures (lane oracle-G6, 2026-12-04).
 
 Each has one file under checks/oracle_fixtures/tsa/ (tools/oracle/gen_tsa.py; the file names the reference and its

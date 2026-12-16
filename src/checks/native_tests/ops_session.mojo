@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native session correctness fixtures migrated from test_ops_session_coverage.
 
 No Python imports, bindings, objects or callbacks. Both executors use these

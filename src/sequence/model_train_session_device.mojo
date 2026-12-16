@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's training session on the device (lane p090n-resident, 2026-12-01).
 
 Before this lane every `train_step`, `loss_and_grads`, `apply_gradients` and `evaluate` uploaded params_ and the

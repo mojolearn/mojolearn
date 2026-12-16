@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route row of the causal functions (lane untangle2-meta, 2026-12-09, OWED O6 of untangle-series-stats:
 SPLIT out of conformal/function_rows_f6a.mojo with its statements unchanged, so the causal table, a stats-family table,
 sits in the stats unit's rows and the conformal / resample tables in the meta unit's; core/function_route.mojo THE

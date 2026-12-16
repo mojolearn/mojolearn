@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequence lengths on Sequential's recurrent layers and the scan's length mask (lane seq-blocks-3, 2026-11-22).
 
 The scan mask (sequence/recurrent_scan.mojo fwd_step, autograd/kernels/recurrent_scan.mojo bwd_step, i5 = 1)

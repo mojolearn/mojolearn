@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A resident Spectral handle owned by native query/cache Arc references."""
 from spectral.spectral_native_api import SpectralDriver
 

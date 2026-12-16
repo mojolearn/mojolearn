@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Canonical gradient accumulation order (plan NATIVE_AUTOGRAD (git history),
 # "Accumulation order"). One leaf x (1 x 4) feeds 3 to 5 consumers recorded
 # in several orders; the consumers are then summed by a chain of adds and a

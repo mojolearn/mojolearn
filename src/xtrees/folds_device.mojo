@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The cv fold bookkeeping of Stacking / CalibratedClassifierCV on the device
 (lane/apple-fast-trees-ensembles, 2026-10-02; every GPU build and the host

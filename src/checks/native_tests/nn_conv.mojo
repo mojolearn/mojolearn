@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The convolution and shape layers of Sequential (lane nn-conv, 2026-11-23).
 
 Operations on the tape (autograd/nn_conv.mojo; layer codes 56..66 of autograd/model_blocks.mojo):

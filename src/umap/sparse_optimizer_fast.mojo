@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The FAST Jacobi optimizer over a CSR graph: the fast-only bodies cut from
 `umap/sparse_optimizer.mojo` (`_fused_epoch`, `optimize_sparse_layout_fast`),

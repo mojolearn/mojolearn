@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The six non-default numeric border types on the device, one definition for
 the device and the host column (cpu-gpu-cleanup w2-trees, 2026-10-02).
 

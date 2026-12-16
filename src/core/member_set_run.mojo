@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of a SET OF NATIVE MEMBERS fitted together (lane bm-meta-2,
 2026-11-22; docs/plans/PYTHON_AT_THE_BOUNDARY.md): the typed core of
 bindings/member_set_door.mojo, moved here so that every meta-estimator's fit

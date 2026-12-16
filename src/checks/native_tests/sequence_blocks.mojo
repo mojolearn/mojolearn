@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The 1-D sequence blocks of Sequential (lane seq-blocks, 2026-11-22).
 
 Blocks on the tape (autograd/rankn_conv.mojo rankn_conv1d, rankn_max_pool1d,

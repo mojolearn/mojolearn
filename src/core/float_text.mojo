@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A FLOAT AS TEXT AND A DECIMAL AS A FLOAT, EXACTLY, WITH NO IMPORT BUT THE STANDARD LIBRARY (moved unchanged out of
 core/member_schema_text.mojo, 2026-12-14): Python's repr(float) (the shortest digits that read back as the same
 binary64), repr(float32), format(x, '.<n>f'), format(x, 'g'), and the exact decimal -> binary64 reading those use.

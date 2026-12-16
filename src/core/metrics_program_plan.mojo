@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native metric stage/layout preparation. No Python objects, callbacks or provider
 # imports: the boundary owns input references and supplies admitted opcode words.
 from std.memory import bitcast

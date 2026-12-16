@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A host name's IDNA 2003 ASCII form, in the core (CPython socket's query semantics: RFC 3490 ToASCII with
 AllowUnassigned true and UseSTD3ASCIIRules false, RFC 3491 nameprep, RFC 3492 Punycode).
 

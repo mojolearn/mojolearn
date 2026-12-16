@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent low-bit oracles shared by the bf16_conversion, int8_linalg, bf16_linalg, lowbit_weights and
 gemm_matrix_units checks: integer BF16 rounding, the deterministic INT8 fixture values, the INT8 quantizer's
 expected codes and exponents, and the quantizer/dequantizer comparisons. A helper module: no `main()` and no

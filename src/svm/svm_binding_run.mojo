@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN half of `bindings/_mojolearn_svm.mojo` (wave 8 run split, 2026-11-12):
 the typed work of the SVC/SVR fit and predict doors. Each door reads its

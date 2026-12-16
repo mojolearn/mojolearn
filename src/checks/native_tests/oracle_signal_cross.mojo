@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The cross-spectral, time-frequency, jackknife and covariance functions against their pinned reference fixtures
 (lane new-csp, 2026-12-06): checks/oracle_fixtures/signal_cross/*.oracle, written once, offline, by
 tools/oracle/gen_signal_cross.py (RUN OWED: the orchestrator runs it once with --write and commits the files; its

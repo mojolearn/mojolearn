@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Transformer block on the HOST column through the typed RUN of its
 host binding (transformer/transformer_host_binding_impl.mojo `_run_forward`
 and `_backward_run`, the calls `bindings/_mojolearn_transformer_host.mojo`

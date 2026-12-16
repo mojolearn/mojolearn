@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The None-seed decision (lane seeds, core/seed_none.mojo; checks by lane coverage, 2026-12-08). Not a verify lane:
 an entropy seed has no reference to record.
 

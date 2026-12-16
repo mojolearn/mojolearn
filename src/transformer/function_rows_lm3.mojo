@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane LM3 (2026-12-07; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.models.hf.v1`, which answers the public functions `models.tokenizer.pattern_name`,
 `models.tokenizer.pretokenize`, `models.plan_for` and `models.catalog`, and (lane lm3b) the table

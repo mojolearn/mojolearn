@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native CPU counterpart of the former _byte_lm_trainer_host session owner.
 # This owns admission, transactional state and rollback, never new arithmetic.
 # Lane x7b-step-ops-host-arm (2026-11-09): training and evaluation run the

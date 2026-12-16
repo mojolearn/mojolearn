@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.training.Generator` against its pinned reference fixture (lane oracle-G2b, 2026-12-04).
 
 checks/oracle_fixtures/generator/Generator.oracle (written once, offline, by tools/oracle/gen_generator.py: Random123

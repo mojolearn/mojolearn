@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # TOMBSTONE: MOJOLEARN_IVF_FAST_SCAN_SELECT (DROPPED-noise) deleted 2026-10-02 by 59afb759a; code recoverable at 59afb759a^.
 # Restore: git apply experiments/removed/MOJOLEARN_IVF_FAST_SCAN_SELECT.patch; record in docs/TOMBSTONES.md.

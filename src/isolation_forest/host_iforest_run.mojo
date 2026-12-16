@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The explicit host IsolationForest scoring's RUN decisions (lane typed-core-L4 wave 2, 2026-12-04;
 docs/plans/TYPED_CORE.md): the output code of the operation, the scoring route (fitted samples or a saved forest), the
 stored-knob resolution (max_samples / max_features modes, every value refusal), the width, shape and index refusals,

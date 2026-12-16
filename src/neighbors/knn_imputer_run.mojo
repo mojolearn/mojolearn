@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KNNImputer RUN: typed requests in, typed results out.
 
 The boundary (bindings/neighbors_local_native_door.mojo) admits the public

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The fit loop clock of TSNE's gradient loop (lane ab-loop-mode / alm-iter,
 2026-11-24): `tsne_fit_device` and `tsne_fit_host` on an 8-row fixture with
 max_iter K. The loop always runs max_iter steps (TSNE's n_iter_), so the check

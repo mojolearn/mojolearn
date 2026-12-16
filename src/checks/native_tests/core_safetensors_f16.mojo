@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Every IEEE half pattern widened to float32, moved from
 test_safetensors_native_ndarray.py::test_every_half_pattern_preserves_sign_and_nan_payload
 (2026-11-14).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """One-GPU ordered replay with host state and one decoder layer resident.
 
 All arithmetic reuses the original GPU kernels. Host arrays store canonical

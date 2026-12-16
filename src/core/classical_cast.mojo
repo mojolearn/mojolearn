@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Preserve the established classical Array.astype integer -> double -> float
 # contract. CastIn's direct integer -> float conversion serves other APIs and
 # deliberately remains unchanged. Narrow the binary64 word with integer logic

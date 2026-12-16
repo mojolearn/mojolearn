@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original labels prepare/gather providers plus the shared COUNT program.
 
 Each four-row block has exactly two matches. The true and predicted class

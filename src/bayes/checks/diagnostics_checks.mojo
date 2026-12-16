@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Native checks of the convergence diagnostics (lane nf-mcmc, 2026-12-01; the word body and its device column lane
 cov-nf-c-gpu-bayesbe, 2026-12-01; bayes/diagnostics.mojo, bayes/diag_device.mojo). Suite body only (`run_checks`);

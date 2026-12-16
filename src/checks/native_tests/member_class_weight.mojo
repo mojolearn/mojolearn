@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Class weights of classifier MEMBERS (core/member_class_weight.mojo, lane mf-adm3, 2026-11-23), in a process
 with no Python.
 

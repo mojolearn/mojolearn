@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Typed host entries of `bindings/_mojolearn_svm_host.mojo`: the SVC and SVR
 fits and predictions over the SMO oracle, with no Python import. The binding

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Cholesky archive schema, saved scalar state and metadata bytes."""
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded

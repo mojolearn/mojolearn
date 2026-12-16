@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """x_ann/seam_graph.mojo IN A SPLIT BUILD (sub-lane split-stack-nbr, round 3, 2026-12-08; staged over it by
 tools/ops/capi_split.py, overlay "x_ann/seam_graph.mojo"): the same names, each whole graph build made through the nbr
 stack unit (capi/split/unit_nbr.mojo answers with the direct call). Once per fit. Imports no x_ann module.

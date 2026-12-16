@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A SEQUENTIAL AS AN ONNX GRAPH (lane onnx-port, 2026-12-10): the neural half of `exporters.onnx.write`. The fitted
 Sequential's own model file (its MLCKPT01 checkpoint, the one writer: core/archive_member_entry.mojo

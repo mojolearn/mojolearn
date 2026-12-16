@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FactorAnalysis's EM loop in Mojo (lane py-runtime-b, 2026-10-05): the
 `for it in range(1, max_iter + 1)` of `_expansion_decomp.FactorAnalysis.fit`

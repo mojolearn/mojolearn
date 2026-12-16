@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE ONE-HOT CONSTANT OF THE RECORDED LOSS VJPS (lane ag-ho-fused, H2 of
 # plan AUTOGRAD_HIGHER_ORDER (git history)). backward_recorded lowers the
 # cross-entropy VJPs (LOSS_CE, LOSS_SCE) to recorded tape operations,

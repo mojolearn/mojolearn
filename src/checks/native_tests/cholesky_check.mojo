@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Cholesky family's gates (cholesky/checks/cholesky_check.mojo): the factor, the solves and the run-time arms its
 `sabotage` argument drives (no source edited).
 

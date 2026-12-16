@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN pieces of the native dense linear algebra functions (randomized_svd,
 solve, lstsq, lu_factor, lu_solve; bindings/linalg_decomp_native.mojo is
 UNPACK and PACK) over the typed kit (bindings/decomp_kit_run.mojo). Same

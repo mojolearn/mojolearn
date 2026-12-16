@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PhenoGraph (lane sc-cyto-2, 2026-11-29) through the door's RUN (neighbors/graph_fit_run.mojo `phenograph_run`;
 x_neighbors/graph_par.mojo `ph_drive`, `sr_cut_drive`) on the host x_neighbors image.
 

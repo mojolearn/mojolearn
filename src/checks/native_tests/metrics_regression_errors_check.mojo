@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The regression error metrics (metrics/checks/regression_errors_check.mojo): an independent Float64 reference plus
 bitwise fixed-tree and launch checks.
 

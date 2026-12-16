@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A fitted forest's predict route as plain values (no Python import): the rule the forest members
 (core/forest_member_run.mojo `_prepare`), the public predict's deferred finite test
 (providers/python/member_tree_boundary_door.mojo) and the AdaBoost fit read.

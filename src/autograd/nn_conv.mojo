@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE CONVOLUTION AND SHAPE OPERATIONS OF SEQUENTIAL ON THE TAPE (lane nn-conv, 2026-11-23).
 #
 # Layer codes 56..66 (autograd/model_blocks.mojo): conv_transpose1d / 2d, adaptive_avg_pool2d,

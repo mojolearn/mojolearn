@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREE RESIDENT COUNTS (wave 5 lane L3c): the readout of the operation
 `trees_resident_stats` (bindings/trees_public_native_door.mojo), answered from
 the member stores that now keep every tree model's predict snapshot.

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native cases for the linear expansion door's Python-free RUN pieces
 (x_linear/door_run.mojo): the fit request words, the [coef | intercept]
 block, the joins, slices and part concatenation, the seed halves, the

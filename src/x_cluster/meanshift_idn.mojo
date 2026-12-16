@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MeanShift, IDENTICAL on every vendor: every shift of every seed on a grid
 of (seed, row chunk) blocks (K6, lane ml-cluster-nbrs 2026-10-04). Switch:
 `IDN_MEANSHIFT_GRID` (x_cluster/bodies.mojo), taken by

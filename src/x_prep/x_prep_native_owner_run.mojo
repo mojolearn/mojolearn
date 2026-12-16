@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the x_prep owner (bindings/x_prep_native_owner.mojo): the R3
 transport switch read. No Python import (tools/python_free_dirs.sh). Lane
 rs-shared-infra-b (2026-11-12): moved word for word. The owner's output-range

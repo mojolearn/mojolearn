@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Bisect of the Metal Adafactor FAIL: OP_AF_ALPHA's store never lands on
 Metal (af_alpha_probe.mojo: a slot pre-filled with 7 stays 7). Kernels with

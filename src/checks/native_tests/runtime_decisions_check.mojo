@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RUNTIME-DECISIONS NATIVE CHECK (lane runtime-decisions, 2026-12-09): the decisions the hand-written Python
 runtime (python_capi/mojolearn_capi/_runtime.py) used to make after the core answered, now made by the core for every
 adapter, checked on the host column through the core bodies the C library calls:

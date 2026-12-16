@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `rankdata` (lane flowsom-1, 2026-11-29): the stages of one x_prep program that rank B slices of L values
 (x_prep/sc_prep.mojo THE RANKDATA, on THE RANK's sorted chunks). Typed values only; no Python import
 (tools/python_free_dirs.sh)."""

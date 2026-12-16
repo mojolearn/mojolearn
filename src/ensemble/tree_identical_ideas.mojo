@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tombstones of the deleted 2026-10-06 tree source experiments.
 
 Every switch here was deleted on 2026-11-15 (expdel2-39-trees) and the

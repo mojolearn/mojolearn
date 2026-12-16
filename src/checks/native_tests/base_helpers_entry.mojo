@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The base helper table (core/base_entry_table.mojo), reached natively
 (lane calltable-base-helpers, 2026-11-11).
 

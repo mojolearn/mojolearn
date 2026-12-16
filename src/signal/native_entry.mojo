@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SIGNAL GPU IMAGE'S TYPED TABLE (audit lane A1, wave 5): one operation, RUN of one program on the device
 column (signal/sig_plan.mojo words, signal/device/sig_device.mojo `sig_run_device_words`), the body the by-name
 `x_signal_run` export runs. Another image's door reaches it here (an explicit device or a numeric mode that is this

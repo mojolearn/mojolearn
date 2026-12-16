@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-ens6b: the search kind's refusal words (core/msel_refusal_words.mojo), built with no Python, equal to
 the text scikit-learn 1.9 and the search door raise (the oracle strings below are written from their sources, not
 from the module under test).

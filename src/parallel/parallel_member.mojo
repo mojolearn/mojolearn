@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PARALLEL MEMBER FAMILY (lane P1b MULTI-GPU-REST, 2026-12-07; lane p1b2 the same day: the memory split, the placed
 device copies, the radius rows; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4 and row P1b of section 7): the four holder
 classes of the multi-GPU modules as MEMBERS (core/member_abi.mojo), their drivers in core:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Element functions of the Mamba-3 trapezoid core as a generic tape operation (lane neural-blocks-3-m3,
 2026-11-22), dispatched from `autograd/ssm_ops.mojo::apply_ssm` (codes 4860..4899).

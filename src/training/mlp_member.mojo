@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MLPRegressor and MLPClassifier as MEMBERS (core/member_abi.mojo).
 
 One entry, `mlp_member_v2`, published by each `_mojolearn_x_sequence` image

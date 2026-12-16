@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # SEQUENTIAL'S POOLS AS SESSION OPS (sub-lane session-ops-pool, 2026-11-25).
 #
 # Session codes 140..149 (autograd/session_layer_rules.mojo OPS_LAYER_POOL_FIRST), reached through

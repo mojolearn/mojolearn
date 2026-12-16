@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The trees lane's seam gate (DEVIATIONS 5600-5605, IDENTITY_PATHS rows
 160-165). For each seam of xtrees/ops.mojo: first show the fixture SEPARATES

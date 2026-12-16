@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original full Spectral prediction workloads and supported state refusals.
 
 Training-label agreement and extension-versus-fit embedding remain report-only

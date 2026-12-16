@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GPU tokenizer's native entry table (lane vdf2-tok, 2026-11-24).
 
 The GPU tokenizer image (`_mojolearn_x_tokenizer`) publishes ONE entry

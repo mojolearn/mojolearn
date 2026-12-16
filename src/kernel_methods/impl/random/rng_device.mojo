@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`next_float` and `box_muller_transform`: the two RAFT functions this lane
 needs from `rng_device.cuh` and that `core/philox.mojo` does not carry.

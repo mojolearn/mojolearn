@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane core-formats (2026-12-07; core/function_route.mojo THE ROUTE ROWS): one table.
 
   mojolearn.medimage.functions.v1   medimg/formats_entry.mojo: the old `mojolearn.adapters.medimage` (read_image,

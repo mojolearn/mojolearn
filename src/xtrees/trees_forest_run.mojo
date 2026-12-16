@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the forest door (bindings/trees_public_forest_door.mojo): the fit and
 predict request values and the decisions that read only typed values (the
 export size checks, the verify verdict, the export selection, the fit

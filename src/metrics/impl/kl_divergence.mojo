@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """cuML `cpp/src/metrics/kl_divergence.cu` (265b9da): `ML::Metrics::kl_divergence` forwards to `raft::stats::kl_divergence`. The `float` overload; the `double` one cannot run on Apple (no Float64 on device) and is refused by the Python surface (NOT_IMPLEMENTED.tsv)."""
 

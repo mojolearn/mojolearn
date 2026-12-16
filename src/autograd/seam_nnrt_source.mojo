@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ANOTHER FAMILY'S FIT READING A BATCHSOURCE STATE (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): the
 recurrent estimators (sequence/sequence_member.mojo, `fit(source=)` / `partial_fit(source=)`) and Sequential
 (sequence/sequential_member.mojo, `fit(source=)`) resolve the BatchSource C state, open its kept source and write the

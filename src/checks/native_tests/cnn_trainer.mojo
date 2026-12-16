@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CNN trainer's Linear layer forward and backward against float64, on
 the host column (lane tmig-sequence-1, 2026-11-14; ported from
 `test_x_cnn_trainer.py::test_linear_softmax_sgd`).

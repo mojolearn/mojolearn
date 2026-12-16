@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane misc-b's runtime bodies (core/runtime_fn_entry.mojo): `digest` of an array hashes its rank
 ((n,) and (n, 1) differ, as Python's), `set_numeric_mode` answers the previous default and refuses in the door's
 words, and the check verdict (`runtime_check_verdict_of`, the one body of check and check_verdict) tells two sides

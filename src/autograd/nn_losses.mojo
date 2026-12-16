@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Lane nn-losses (2026-11-23): the element bodies of the losses added for
 # `Sequential.compile(loss=...)`: smooth L1 (beta), negative log-likelihood
 # on log-probabilities, KL divergence on log-probabilities, and the

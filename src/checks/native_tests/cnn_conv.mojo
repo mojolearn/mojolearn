@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Conv2d / Conv1d forward and backward against the float64 reference, on
 the host column (lane tmig-sequence-1, 2026-11-14; ported from
 `test_x_cnn_conv.py` and `test_cnn_padding_gradient_ownership.py`).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The filter designs of `mojolearn.signal` (lane nf-signal, 2026-12-01): FIR by the window method (`firwin`), IIR
 Butterworth and Chebyshev types I and II (`butter`, `cheby1`, `cheby2` through scipy.signal.iirfilter's sequence:

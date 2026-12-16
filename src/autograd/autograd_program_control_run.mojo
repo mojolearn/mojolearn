@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of `providers/python/autograd_program_control_pyapi.mojo` (wave 8
 run split): the bounded loop's carried-state view of its body (the iteration
 register, the body's last input, lives on the device, so the caller passes one

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE WORDS SHARED BY THE FRONT AND THE FAMILY UNITS (lane split-seams-b, 2026-12-08): the refusals
 core/archive_member_entry.mojo and every family's load body give (`archive_pending`, `_owner`, `_not_held`, moved
 here unchanged), and which member family reads a model file format (`archive_tag_family`), so that the front sends a

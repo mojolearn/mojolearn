@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CNN LANE'S CPU GEMM CHECK (phase 5, DEVIATION 5719):
 x_cnn/host/gemm_host.mojo against `gemm_oracle`, bit for bit.

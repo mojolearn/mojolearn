@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KNeighborsClassifier and KNeighborsRegressor as MEMBERS
 (core/member_abi.mojo, MEMBER-ABI-V2.md).
 

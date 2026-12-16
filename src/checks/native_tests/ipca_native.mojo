@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual IncrementalPCA fit/update/query graphs and independent covariance oracles.
 
 Original public input is 6x3 with rank two and fit batches of three. The

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native label-code ownership, independent of public Python class objects.
 
 Independent owners execute across host cores. These are allocation/lifetime

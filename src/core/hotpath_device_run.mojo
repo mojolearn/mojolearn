@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN half of `bindings/hotpath_device.mojo` (wave 8 run split): the device
 pair fold the GPU base image's parallel table calls, and the device input

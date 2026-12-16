@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The bootstrap's per-row draw and its seed, one body (lane gbdt-leaf-body,
 2026-11-23) for the device kernels (`gbdt/gpu_util/kernel/bootstrap.mojo`:

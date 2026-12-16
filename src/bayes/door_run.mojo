@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MCMC.run's admission checks and its init-point copy on typed words (lane typed-core-L9, wave 6): the loops over
 data values bindings/bayes_mcmc_door.mojo ran in its UNPACK, MOVED UNCHANGED here (the same loops, the same refusal

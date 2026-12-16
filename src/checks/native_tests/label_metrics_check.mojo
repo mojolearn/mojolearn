@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The label metrics' group A gates (metrics/checks/label_metrics_check.mojo): contingency matrix, accuracy, rand
 index, adjusted rand index, entropy, mutual information, homogeneity / completeness / v-measure, epilogue order.
 

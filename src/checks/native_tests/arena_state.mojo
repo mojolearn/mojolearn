@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native arena owner state (core/arena_state.mojo): handle words, the
 generation check of a released handle, cache identity chains, the resident
 owner's entries and the scope's per-prefix caches.

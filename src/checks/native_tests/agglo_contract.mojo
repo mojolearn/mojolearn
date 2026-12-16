@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Agglomerative requests retain the existing solver/cluster/Xn wires.
 
 Parallel independent fixtures use prescribed metadata and owned output

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Fused IDENTICAL query tails and ties, with exact integer-distance oracle.
 
 An AMD declaration on Apple exercises logical32 communication but is not a

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META DOOR'S ARITHMETIC, Python-free (lane FW-ENS, wave 6): the work the meta-estimators' public door
 (bindings/trees_public_meta_door.mojo) did on data itself, moved here UNCHANGED so that the door keeps only
 UNPACK (Python objects to typed values), one typed call and PACK. The door still drives nested estimators

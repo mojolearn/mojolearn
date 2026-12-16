@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The backward rules of the tape's rank-4 conv2d and pools (lane
 # ag-rankn-conv, plan AUTOGRAD_RANKN (git history) section 2.8). The forwards are
 # autograd/rankn_conv.mojo; the kernels autograd/rankn_conv_ops.mojo.

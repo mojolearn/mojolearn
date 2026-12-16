@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META ADMISSION OF PIPELINE, BY NAME (lane w25-pipeline, 2026-12-12): scikit-learn's Pipeline(steps, *,
 transform_input=None, memory=None, verbose=False) made by the C library from its checked named values
 (ensemble/meta_admit_named.mojo calls `meta_admit_pipeline` when `meta_admit_pipeline_serves`), every step given as a

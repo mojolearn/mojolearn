@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST-tier device folds (lane prep-apple, 2026-09-28). FAST ONLY: the
 IDENTICAL binding never compiles a call to these (x_prep/device.mojo gates

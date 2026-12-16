@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD through the Gaussian process LIST routes (lane vdf-tail-a, 2026-11-24): the `fast` GPU routes
 (GPR_IDN_PTR / GPC_IDN_OVR are identical-only, so a `fast` member fits through `gpr_fit_host` and the classifier's
 per-column `gpc_fit_binary_host`, and the classifier queries through `gpc_predict_binary_host`), now reading a

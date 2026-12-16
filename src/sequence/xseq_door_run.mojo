@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half shared by the sequence-expansion doors (lane doorsplit-cnn-xseq,
 2026-11-11; docs/plans/PYTHON_AT_THE_BOUNDARY.md section 2.2).
 

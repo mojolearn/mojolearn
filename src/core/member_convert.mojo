@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AN OUTPUT IN THE CALLER'S DTYPE AND LAYOUT, WRITTEN ONCE BY THE CORE (lane CORE-ADMIT, 2026-12-05). Python-free.
 
 A member writes its outputs, and keeps its fitted blocks, row-major in its own dtype (float32 / int32 outputs;

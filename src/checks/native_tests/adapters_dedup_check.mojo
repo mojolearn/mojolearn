@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ADAPTERS-THIN NATIVE CHECK (lane adapters-thin, 2026-12-09; Andrew: "things that can be in core to reduce the
 thin adapters should be in core"): the decisions the nine language adapters each made by hand, now made once by the
 core, checked on the host column through the core bodies the C library calls:

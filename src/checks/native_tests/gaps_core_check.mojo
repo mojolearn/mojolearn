@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of the product gaps lane gaps-core closed (2026-12-09, plan section 6b; the parity-tests audit's
 readers found each against the deleted package at e8b04101e1^):
 

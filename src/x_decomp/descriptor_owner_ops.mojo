@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The solver and owner operations of the x_decomp kernel-call table
 # (x_decomp/descriptor_schema.mojo XD_ALS_FIT .. XD_RANDOMIZED_SVD; lane
 # pyout-decomp-linalg, 2026-11-11). Before, the native decomposition owners

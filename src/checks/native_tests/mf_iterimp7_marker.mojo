@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-iterimp7: the unlabeled-marker code an IterativeImputer classifier step writes for LabelPropagation /
 LabelSpreading (x_prep/iterimp_run.mojo `iterimp_marker_code`), and the member's default (no marker word), with
 no Python. Oracle from scikit-learn's own reading of the step's target (sklearn/semi_supervised/_label_propagation.py

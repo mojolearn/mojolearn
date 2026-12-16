@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The direct (column-free) 3-D convolution and transposed convolution (lane conv3d-direct-1, 2026-11-29).
 
 autograd/rankn_conv_direct.mojo records the column-free nodes; autograd/rankn_conv_ops.mojo's header states that

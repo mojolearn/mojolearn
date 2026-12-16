@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The chi2 samplers' FAST + Apple route words and their flag word (lane untangle2-map, 2026-12-09): moved unchanged
 out of x_neighbors/kfeat_dev.mojo, which imports every name back (its importers keep reading them there). A leaf of
 the nbr stack (tools/ops/layering.json): it imports only core/ and checks/, so the cluster unit's XNeighbors route

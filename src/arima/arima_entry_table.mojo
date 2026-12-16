@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The ARIMA operations table: every native entry the ARIMA and AutoARIMA
 owners (bindings/tsa_arima_native_door.mojo, bindings/tsa_autoarima_native_door.mojo,
 providers/python/autoarima_*_pyapi_door.mojo) call in `_mojolearn_arima`

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The BLOCK Jacobi eigh for large n (lane fam2-decomp, 2026-10-04), IDENTICAL
 builds: the schedule, the gate and the pinned cells shared by the device

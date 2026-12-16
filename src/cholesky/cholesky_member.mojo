@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Cholesky as a MEMBER of family 38 Cholesky (core/member_abi.mojo; lane typed-core-L5, wave 5).
 
 One entry, `cholesky_member_v2`, published by the two images an estimator's binding route names (the old door,

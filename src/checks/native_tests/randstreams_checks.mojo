@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The standalone wrapper of randstreams/checks/randstreams_suite.mojo (a module with `main()` cannot be imported, so
 the suite keeps `run_checks()` and this file only calls it). Run from the repository root:

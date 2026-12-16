@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Validation, best-state restore and captured-program training (moved from
 python/mojolearn/tests/test_autograd_usability.py, lane tmig-training-2,
 2026-11-15), through the entries the public doors call: the Sequential fit

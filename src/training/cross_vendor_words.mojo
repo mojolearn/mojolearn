@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The cross-vendor vendor word (lane untangle-nn, 2026-12-09): `cross_vendor_text`, moved UNCHANGED out of
 training/cross_vendor_member.mojo (which imports it back), so the program states (autograd/owned_program_member.mojo)
 and NnOptim (training/optim_member.mojo) name the installed vendor in a hello without compiling the CrossVendor

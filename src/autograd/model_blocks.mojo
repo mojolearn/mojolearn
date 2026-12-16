@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neural building blocks of a Sequential description (lane neural-blocks, 2026-11-22).
 
 Andrew, 2026-11-22: the Transformer, Mamba, Samba, CausalLM and byte-LM blocks are monolithic; break them

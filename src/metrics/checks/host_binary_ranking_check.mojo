@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Exact host binary-ranking gate, including signed-zero score ties.
 
     pixi run mojo run -I . metrics/checks/host_binary_ranking_check.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device route of one LogisticRegression estimator, as native words.
 
 The device words (`device=None | "gpu" | "cpu"`, their codes and refusals)

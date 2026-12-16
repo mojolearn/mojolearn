@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The user-model PLAN (lane nf-usermodels, 2026-12-01): the layout of the float32 words that a lowered user model
 occupies, shared word for word by the lowering (usermodel/lower.mojo, host, once per call), the evaluator

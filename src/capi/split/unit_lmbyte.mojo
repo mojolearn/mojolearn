@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BYTE-LM UNIT of the split C library (lane split-build round 3, 2026-12-08: the language unit, measured 14.5 GiB,
 split by rows file; core/split_unit.mojo): LmByte (lm2), the byte_lm function table, the byte-LM schema hooks, and the
 front's byte-LM seams (core/seam_language.mojo: save, load, digest). core/member_route_resolve.mojo's and

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device-context key for process caches (lane/fam2-lm, 2026-10-04).
 
 A process cache that holds device or pinned host buffers must not hand a

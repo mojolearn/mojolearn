@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane LM1 (pass 3, 2026-12-07; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.lm_corpus.functions.v1` (tokenizer/corpus_entry.mojo), which answers the public functions
 `lm_corpus.prepare`, `lm_corpus.require_vocabulary` and `lm_corpus.tokenizer_for`. One entry on every column and mode:

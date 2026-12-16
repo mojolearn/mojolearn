@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """autograd/seam_nnrt_entries.mojo IN A SPLIT BUILD (sub-lane split-stack-nn, round 3 untangle, 2026-12-08; staged over
 it by tools/ops/capi_split.py, the front's "overlay"): the same names, each asking the neural stack unit that holds the
 entry (it answers SEAM_NNRT_ENTRY with the entry's code address) instead of naming the table, so a family unit's route

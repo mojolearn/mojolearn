@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The nonlinear mixed-effects family on the host column (lane nlme-1, 2026-11-29; nlme/, the same bodies the
 device kernels run one thread per subject).
 

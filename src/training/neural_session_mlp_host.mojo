@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host model and admission for NN64; no GPU imports or Python data work."""
 from std.math import isfinite
 from core.host_finite_scan import host_copy_f32_finite

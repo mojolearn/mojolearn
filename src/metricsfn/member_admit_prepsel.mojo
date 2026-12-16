@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREPSEL UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branches of core/member_host_surface.mojo's
 admission for Prep and Select (their X shape, y and finite parts, and the data checks after FIT_XY), moved here
 unchanged (core/member_admit_linear.mojo's note). Family code (the prepsel unit's). Once per public call."""

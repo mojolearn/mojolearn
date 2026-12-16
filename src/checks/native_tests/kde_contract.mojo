@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KDE length-delimited names, exact handles/totals and native wire refusals.
 
 The mock checks prescribed metadata only; fake tensor addresses are never

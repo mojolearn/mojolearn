@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native GP request execution through the existing numerical entry bodies.
 
 The former Python address/option envelopes are decoded by gp_native_api.

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NET-P01: production member state -> resolved device route -> actual host prediction.
 
 The route (core/linear_route.mojo) is what an estimator resolves once for its

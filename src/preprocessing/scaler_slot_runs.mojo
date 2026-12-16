@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A scaler member's fold rows into the x_prep store for the scaler cores' x_prep programs (lane vdf-scope-neural6,
 2026-11-24).
 

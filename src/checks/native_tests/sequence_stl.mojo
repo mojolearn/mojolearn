@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """STL's decomposition identities and batch behaviour (ported from
 python/mojolearn/tests/test_x_sequence_stl.py).
 

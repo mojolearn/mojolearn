@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_verify.mojo IN A SPLIT BUILD (audit verify-parts, 2026-12-09; staged over it by tools/ops/capi_split.py,
 tools/ops/capi_units.json front.overlay): the same names, each one call through a unit's entry (core/split_unit.mojo
 SPLIT_OP_SEAM, ids core/seam_ids_verify.mojo): the steps through the prep unit (capi/split/unit_prep.mojo, lane seams),

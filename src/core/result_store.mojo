@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESULT STORE (lane P3-F0, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.2): the outputs of a public
 function call that the core KEEPS for the caller, read back BY NAME. Python-free.
 

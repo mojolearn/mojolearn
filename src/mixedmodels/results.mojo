@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE RESULT TABLE OF A MIXED-MODELS FIT (lane N-MIXBAYES, pass 3, 2026-12-06): the arithmetic the Python doors did
 in their PACK, moved into core so the C member (mixedmodels/mixedmodels_member.mojo) and, in the Python pass, the

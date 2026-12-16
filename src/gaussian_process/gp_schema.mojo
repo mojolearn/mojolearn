@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GAUSSIAN PROCESS SCHEMA'S FINISHES AND HOOK (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md
 C16, C18 and the FILE FIX row "kernel_table"; the kernel specifications: lane M-GP, pass 3, C_LIBRARY_PASS3_SPEC.md 5.1
 "SPEC values").

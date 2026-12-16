@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn.
 """cpu2-l6-bindings (2026-10-04): the host column of `core/abs_sum_blocked`
 (the blocked binary64 sum of |v|), with no GPU import so host-only

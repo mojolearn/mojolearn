@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed GP requests and synchronous descriptor ABI; no Python execution.
 
 All addresses borrow caller-owned storage for one synchronous call. Kernel

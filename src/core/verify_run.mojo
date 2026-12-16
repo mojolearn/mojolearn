@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE VERIFY'S LANE RUN (sub-lane split-verify, 2026-12-08: moved unchanged out of core/core_verify.mojo, which
 keeps the front: the lane index, the runner, the comparison's report and the documents). This module runs ONE lane on
 this library's column: its construction, fit, calls and digest. Lane verify-parts (2026-12-09): it is compiled into the

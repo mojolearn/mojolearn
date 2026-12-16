@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU training image's Mamba entry has no Mamba-3 prefill session,
 checked natively on the CPU column (lane mamba3-prefill-handle, 2026-11-12;
 narrowed 2026-11-25 by lane owned-weights-deletion, when the host sessions,

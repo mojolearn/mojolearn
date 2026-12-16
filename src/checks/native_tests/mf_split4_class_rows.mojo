@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The class-weight tail of a META member's tree base (lane mf-split4, core/ensemble_member.mojo
 `_tree_class_rows`): the float32 row weights the Bagging kind's batched forest and the AdaBoost kind's rounds
 receive, against an independent oracle of the forest door's rows (bindings/trees_public_inputs_door.mojo

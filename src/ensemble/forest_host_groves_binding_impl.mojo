@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed snapshot copy moved word for word from bindings/forest_host_groves_binding.mojo."""
 from ensemble.forest_host_groves import HostGroveForest
 

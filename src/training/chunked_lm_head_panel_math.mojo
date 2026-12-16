@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GEMM-panel profile of the chunked LM head: its switch and the per-unit
 bodies both columns run.
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The two-level FeatureFreq fit's data checks (gbdt/trees_gbdt_fit_run.mojo `gbdt_feature_freq_check`,
 `gbdt_weights_check`, lane mf-meta5): THE ONE BODY the fit door (`feature_freq_unpack`) and the Gbdt member's
 kind 3 (core/gbdt_member.mojo `_fit_feature_freq`) both run. Each case is a column-major X the door's words

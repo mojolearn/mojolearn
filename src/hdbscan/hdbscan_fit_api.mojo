@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed public HDBSCAN fit and prediction-preparation requests and scratch.
 
 Public label/core/probability and prediction-data exporters remain boundary

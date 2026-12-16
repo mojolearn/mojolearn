@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Value and gradient checks of autograd/losses.mojo and value checks of
 # autograd/metrics.mojo against float64 oracles written here (host loops in
 # a check are the oracle, not runtime). Each PASS line carries the digest

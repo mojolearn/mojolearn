@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # A user-defined model and loss trained entirely in native Mojo.
 from autograd.tape import Tape
 from sequence.exec import HostExec

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The element bodies of the import family's unary kinds 23 .. 31 (lane post090-neural-1, 2026-12-01): the forward
 word and the vector-Jacobian word of hardtanh (relu6 is hardtanh(0, 6)), selu, celu, softsign, tanhshrink,
 logsigmoid, hardshrink, softshrink and threshold, one body each.

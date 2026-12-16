@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HALVING SEARCHES' SETTINGS AND SCHEDULE (lane w28-compose, 2026-12-12): HalvingGridSearchCV and
 HalvingRandomSearchCV read at fit as scikit-learn 1.7 reads them (sklearn/model_selection/
 _search_successive_halving.py): the parameter validation of their own parameters (`_parameter_constraints`, in

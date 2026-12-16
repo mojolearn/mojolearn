@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The statespace family against its pinned reference fixtures (lane oracle-G5c, 2026-12-04).
 
 `statespace.KalmanFilter` (filter, smooth, loglikelihood) has one file under checks/oracle_fixtures/statespace/

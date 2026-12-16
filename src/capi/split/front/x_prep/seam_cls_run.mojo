@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """x_prep/seam_cls_run.mojo IN A SPLIT BUILD (lane untangle2-map, 2026-12-09; staged over it by tools/ops/capi_split.py,
 overlay "x_prep/seam_cls_run.mojo"): the same name, the whole classifier program run made by the prep unit
 (core/split_unit.mojo SPLIT_OP_SEAM, id core/seam_ids_map.mojo SEAM_PREP_CLS_RUN; capi/split/unit_prep.mojo answers

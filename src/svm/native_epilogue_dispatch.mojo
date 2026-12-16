@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Typed descriptor bridge to the existing SVC epilogue owners. No numerical changes.
 from std.memory import bitcast
 from svm.impl.svc_rows import (

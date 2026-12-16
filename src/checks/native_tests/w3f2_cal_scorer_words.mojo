@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PRINTED y_true AND THE y_prob RANGE OF LANE w3f2-cal (2026-11-24), in a process with no Python, over the
 metrics program entry of the host column (x_metrics/descriptor_host.mojo `metrics_program_host_v1`). Each case calls
 the RUN function a search side calls (core/msel_scorer_run.mojo `msel_scorer_value`) with the per-score words the

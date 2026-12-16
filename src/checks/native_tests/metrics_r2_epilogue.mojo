@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The r2_score epilogue's exceptional arithmetic: per-output `1 - num / den` and the multioutput average with the NaN
 rule (lane py2mojo-pilot, 2026-11-22; ported from python/mojolearn/tests/test_metrics_undefined_score.py
 `test_zero_weight_infinite_score_is_explicit_positive_nan` and

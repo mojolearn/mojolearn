@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """EMBEDDING'S MODEL FILE THROUGH THE C LIBRARY (`mojolearn-embedding-1`; lane nn-graph2, 2026-12-07; was refused
 in core/archive_member_entry.mojo `archive_pending` for lack of a C state; the state is lane nn-graph's,

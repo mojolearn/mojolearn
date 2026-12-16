@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE EXTRA-TREES SCHEMA'S PARAMETER HOOK (lane AUDIT-GEN, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16, FILE
 FIX "max_features_slots" of core/schema/extra_trees.json): ExtraTreesClassifier / ExtraTreesRegressor `max_features`
 as the two forest slots the Python door fills, (spec, fraction), from the param's pack slot k (slot k: the spec,

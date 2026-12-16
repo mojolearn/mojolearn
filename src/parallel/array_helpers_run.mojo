@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN half of `bindings/array_helpers.mojo` (wave 8 run split): the typed
 address helper the doors use and the shard top-k merge the core host image's

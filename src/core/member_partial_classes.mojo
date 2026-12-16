@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LABELS OF A CLASSIFIER'S PARTIAL FIT, ONCE, IN CORE (lane M-NB and lane P3 M-MLPSEQ, 2026-12-06; merged into ONE
 file by lane W1C-CORE, orchestrator's decision (j) and audit-p3-m-mlpseq's MERGE NOTE; C_LIBRARY_PASS3_SPEC.md 2.2:
 "partial_fit of GaussianNB, MultinomialNB, BernoulliNB, ComplementNB, CategoricalNB, MLPClassifier; LSTMClassifier,

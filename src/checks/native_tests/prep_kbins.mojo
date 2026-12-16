@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KBinsDiscretizer programs against scikit-learn's values (lane py2mojo-B, 2026-11-22; ported from
 python/mojolearn/tests/test_x_prep_kbins.py `test_strategies` and `test_onehot`, and test_x_prep_parity.py
 `test_kbins_quantile_methods` and `test_kbins_sample_weight`, whose references scikit-learn computed on the float32

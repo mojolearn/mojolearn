@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 from sequence.exec_trait import Exec
 from sequence.mlp_fit import MLPNet, mlp_fit, mlp_predict
 from sequence.mlp_progress import MLPProgress

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Imported CatBoost models against exported reference scores, and XGBoost / LightGBM models against hand-computed values (lane gbdt-import-1,
 2026-11-29; xtrees/tree_import.mojo, xtrees/tree_import_units.mojo, xtrees/tree_import_host.mojo, the same units the
 device kernels run one thread per unit).

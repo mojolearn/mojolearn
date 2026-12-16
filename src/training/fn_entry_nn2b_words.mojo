@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The training functions' table words (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): moved UNCHANGED out of
 training/fn_entry_nn2b.mojo, which imports them back, so the route row (core/function_rows_nn2b.mojo) names the table
 without compiling the entry. A LEAF: constants only, no import."""

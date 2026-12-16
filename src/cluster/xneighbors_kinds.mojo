@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The XNeighbors member's kind words and LabelPropagation / LabelSpreading's unlabeled-marker word (lane
 untangle-series-stats, 2026-12-09): moved unchanged out of cluster/xneighbors_member.mojo, which imports them

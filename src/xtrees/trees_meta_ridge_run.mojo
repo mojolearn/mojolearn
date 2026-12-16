@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of MultiOutputRegressor's one-program ridge (the batched path of
 bindings/trees_public_meta_door.mojo `_multioutput_ridge_fit`; no Python
 import, no member call).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN_SCHEDULE FAMILY (67) AS A MEMBER (lane NN2b OPTIM-FN, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 4.3,
 8): the six built-in learning-rate schedules (StepLR, ExponentialLR, OneCycleLR of bindings/mojolearn/
 _x_sequence_sched.py; training.ConstantLR, WarmupLinearLR, WarmupCosineLR of bindings/mojolearn/_training_impl.py) as

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GCNConv and SAGEConv forward and backward against float64 references of PyG's semantics, on the host column
 (lane py2mojo-A, 2026-11-22; ported from python/mojolearn/tests/test_x_cnn_gnn.py `test_gcn`, `test_sage`,
 `test_sage_max_normalize` and `test_sage_project`).

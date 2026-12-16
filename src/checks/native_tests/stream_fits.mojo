@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # native-check: cpu gpu
 """Native check of the streamed fits (lane stream-fits, 2026-11-25): `Sequential.fit(source=)` (autograd/model.mojo,

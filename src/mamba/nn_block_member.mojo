@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE NN_BLOCK FAMILY (65) AS A MEMBER (lane NN3, pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.4, 8,
 12 row C10, 14 row NN3): Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock, their four decode sessions and their

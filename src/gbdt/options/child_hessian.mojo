@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Validation for the optional scalar Newton child-Hessian growth guard."""
 from std.math import isfinite
 from std.memory import bitcast

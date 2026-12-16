@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed element loops behind the CausalLM construction shell (bindings/causal_lm_construct.mojo)."""
 from core.host_finite_scan import host_all_finite_f32
 

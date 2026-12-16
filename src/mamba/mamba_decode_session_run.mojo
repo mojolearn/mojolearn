@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Mamba decode-session entry (lane py-lm-neural, 2026-11-14).
 
 `Mamba1DecodeSession` / `Mamba2DecodeSession` / `Mamba3DecodeSession`'s host

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE OPERATION SESSION: the tape's forward operations, one call each, for
 composing new inference and hybrid algorithms (lane ag-ops-api, 2026-10-19).
 

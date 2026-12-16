@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`linalg.svdvals` of a WIDE operand (lane vdf-linalg2, 2026-11-24): the linalg entry reads the wide matrix once and
 transposes it itself (decomposition/linalg_public_device.mojo `device_svdvals_at` on the device,
 decomposition/linalg_host_impl.mojo `svdvals_host_at_run` in the host column). Its bytes must equal the tall entry on

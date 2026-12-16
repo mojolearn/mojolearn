@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Every public layer added on 2026-11-22, composed into a small model and FITTED, gives finite answers (lane
 mamba2-nan, 2026-11-23).
 

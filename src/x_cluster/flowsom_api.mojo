@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed FlowSOM request and its native descriptor ABI (lane flowsom-1, 2026-11-29).
 
 Both x_cluster bindings export `flowsom_native_api_v1` (x_cluster/flowsom_device.mojo, x_cluster/flowsom_host.mojo);

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BLOCK STEP OPS of the operation session (lane x1-executor-state-and-step-ops,
 2026-11-08; plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) 2.1, the API note
 plan EXECUTOR_X1_API (git history)).

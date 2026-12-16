@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Forward-only metrics on an executor with the tape's fixed folds. Each call
 # takes executor buffers, runs parallel launches (terms from
 # autograd/loss_ops.mojo, sums through autograd/fold.mojo) and downloads ONE

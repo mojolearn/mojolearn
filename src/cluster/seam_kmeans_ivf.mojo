@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE K-MEANS STEPS OF THE IVF-FLAT DEVICE BUILD, HANDED OUT (audit of lane untangle2-map, 2026-12-09, section I; seams
 503-505, core/seam_ids_map.mojo). The nbr stack's IVF-Flat build (ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo)
 trains its coarse quantizer with the cluster family's k-means: the traced fit, a fresh assignment and the device

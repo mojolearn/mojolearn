@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_seq_steps.mojo IN A SPLIT BUILD (lane split-seams-b, 2026-12-08; staged over it by
 tools/ops/capi_split.py): the same names, through the entry of the unit that holds SEQUENCE (SPLIT_OP_SEAM with
 SEAM_SEQ_VALID_CLASSES / SEAM_SEQ_STEP_WEIGHTS; the unit answers with core/sequence_steps_run.mojo

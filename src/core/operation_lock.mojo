@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Shared host recursive lock for native operation owners. The two stable words
 # are thread id and recursion depth; only the owning thread accesses depth.
 # This is not a GPU mutex and never inspects a Python/thread-library object.

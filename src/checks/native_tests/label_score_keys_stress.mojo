@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent collision, Unicode-union and lifetime contracts for score keys.
 
 The numeric and Unicode order tables are literal mathematical oracles, not

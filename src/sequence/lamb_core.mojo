@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """LAMB's one step over packed tensors: its table, its bias corrections and
 its launches (MOVED WORD FOR WORD, lane nn-optim 2026-11-23, from

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SHA-256 (FIPS 180-4) over host bytes, one-shot and streamed.
 
 The compression function and constants moved here word for word from

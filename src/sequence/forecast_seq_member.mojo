@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The sequence-image forecasters (the theta models and ETS) as MEMBERS
 (core/member_abi.mojo), family 43 `MEMBER_FAMILY_FORECAST_SEQ`.
 

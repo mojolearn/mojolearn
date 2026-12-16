@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native KDE cache identity and take-once ownership, without device callbacks.
 
 Fake handles are never released or queried. Pure state has no cleanup

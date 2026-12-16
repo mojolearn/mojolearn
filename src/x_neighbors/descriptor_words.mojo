@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Hand-maintained (its generator was deleted 2026-12-03): the (addresses, ints, floats) word counts of each
 # operation id of descriptor_schema.mojo, equal to its packed wrapper's _a/_n/_f slots.
 

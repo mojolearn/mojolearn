@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The optimizer's gradient all-reduce (lane dist-optim, 2026-12-07): the mean of R replica gradients in a FIXED
 order, on the devices of the optimizer's device plan, in parallel.
 

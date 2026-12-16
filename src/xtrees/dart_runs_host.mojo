@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host x_trees image's DART entry of the trees DART table (lane calltable-gbdt-forest-dart,
 2026-11-11): one `abi("C")` dispatch over the operations of `xtrees/dart_abi.mojo`,
 running the bodies of `xtrees/dart_host.mojo` that the `x_trees_dart_*` Python

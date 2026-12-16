@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed owner of LinearRegression's existing TSQR/SVD operation sequence.
 
 Host storage has native owners and reference-counted views. Device storage

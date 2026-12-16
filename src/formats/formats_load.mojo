@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """NIBABEL.LOAD IN CORE (lane formats2, 2026-12-07; brief item 1): which reader takes a volume file, as nibabel.load
 chose the image class that the old mojolearn.adapters.medimage `_nifti` used for every file that was not DICOM.

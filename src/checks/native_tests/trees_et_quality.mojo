@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DecisionTree*(splitter='random') and the ExtraTreesRegressor deviance criteria, host fits against
 scikit-learn's held-out scores (lane bm-trees, 2026-11-22; ported from python/mojolearn/tests/test_x_trees_sanity.py
 `test_decision_tree_random_splitter` and `test_extratrees_deviance_criteria`).

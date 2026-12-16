@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The cross-spectral, time-frequency, jackknife and covariance functions on the host column (lane new-csp,
 2026-12-06): the request of signal/cross_entry.mojo, decoded there; the tapered spectra and the PSD from NEW-SIGNAL's

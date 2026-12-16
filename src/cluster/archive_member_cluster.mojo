@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILES OF THE CLUSTERING MEMBERS (lane P3-S1 SAVE-LOAD; docs/plans/C_LIBRARY_PASS3_SPEC.md section 6):
 per format, SAVE (a fitted state -> the writer's typed words and members: core/native_archive_writer.mojo
 `native_archive_<format>_members`, the body Python's save calls) and LOAD (the reader's plan:

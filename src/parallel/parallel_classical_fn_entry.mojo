@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MULTI-GPU CLASSICAL DRIVERS' TYPED ENTRIES (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4 and row P1a of 7.2): the 22 public functions of
 `mojolearn.parallel_classical` (bindings/mojolearn/parallel_classical.py __all__) through the generic C function call

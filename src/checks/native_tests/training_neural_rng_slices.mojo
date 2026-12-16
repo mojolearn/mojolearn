@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU training image's neural RNG: a slice of the stream equals the
 same words of the whole stream, and the dropout kinds replay one mask (lane
 tmig-sequence-1, 2026-11-14; ported from

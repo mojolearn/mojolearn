@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native data-parallel training of user-captured graphs. Logical microbatches,
 # their gradient fold order and dropout counters never depend on GPU count.
 # Parameters are replicated; optimizer moments and gradient accumulators are

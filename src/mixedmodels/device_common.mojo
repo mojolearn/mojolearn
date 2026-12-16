@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """What the mixed-models family's device column shares (GPU-gap round, lane cov-nf-b, 2026-12-01): the block size,
 the family's one process-lifetime DeviceContext slot, the thread index, the uploads, the fixed tree's level kernel

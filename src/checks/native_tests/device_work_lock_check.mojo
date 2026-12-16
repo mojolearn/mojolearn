@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device-work lock (core/device_work_lock.mojo, lane device-lock 2026-12-06) on the CPU column: the lock object
 and its rules need no GPU. Checked: two host threads that take one device's lock never hold it at once (the
 serialization every GPU entry relies on); a nested take on the holding thread is one more level, not a wait (the

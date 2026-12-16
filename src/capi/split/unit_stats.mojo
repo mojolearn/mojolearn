@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATISTICS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo): the route
 rows of Survival and Survx (surv), MixedModels and Bayes (p3mixbayes), Nlme (p3nlme), Geostat (p3geo), Copula and
 RandStream (p3rand), Biomed, Covariance (new_finance) and Causal, and the function tables of f2b, f5, f6c (F6a's causal table), f6b,

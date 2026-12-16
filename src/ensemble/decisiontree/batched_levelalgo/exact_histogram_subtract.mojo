@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """I18 exact sibling algebra for unweighted ClassificationBin counts.
 No weighted statistics/gradients are admissible. Supported forest row count
 is <=Int32.max, so each class/bin count and parent sum fits UInt32 exactly.

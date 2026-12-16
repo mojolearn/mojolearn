@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The fast-only body cut unchanged from x_decomp/qfix.mojo: `lu_resid_run`, the host-buffer residual of LU_QFIX's
 refinement step. Named only inside `comptime if LU_QFIX` (x_decomp/descriptor_resident.mojo `_lu_resid_run`).

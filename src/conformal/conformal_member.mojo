@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONFORMAL ESTIMATORS AS A MEMBER (family CONFORMAL 55; lane misc-a2, 2026-12-07; misc-a-RESULT.md W-META-1):
 SplitConformalRegressor (kind 0), SplitConformalClassifier (1), CrossConformalRegressor (2) and
 ConformalizedQuantileRegressor (3), MAPIE's classes over a nested Mojolearn estimator, through the member ABI, so the C

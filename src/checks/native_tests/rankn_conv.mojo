@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native convolution/pool/finite-difference checks with scalar Float64 oracles.
 
 Preserves test_ops_rankn's shapes, strides, padding, derivative probes and

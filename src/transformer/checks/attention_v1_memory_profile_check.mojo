@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Compile-only routing gate for attention-v1 memory profiles."""
 
 from checks.kernel_matrix import COLUMN_NVIDIA, TARGET_COLUMN

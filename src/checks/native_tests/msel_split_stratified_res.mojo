@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The stratified splitters over stored label codes (lane vdf-scope-split,
 2026-11-24): device == host == CPU column.
 

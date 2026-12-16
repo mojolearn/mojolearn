@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The byte LM teardown switch, a build constant. No GPU or Python import:
 # the GPU extension (_mojolearn_byte_lm) and the host tokenizer extension
 # (through bindings/byte_lm_trainer_native.mojo) both read it.

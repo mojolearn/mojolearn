@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_decomp GPU image's member device store (lane vdf-scope-neural3, 2026-11-24): the device pool of the image
 (x_decomp/resident.mojo `X_DECOMP_POOL`) as a `resident()` scope transport entry, so a cross-validation or a search
 over XDecomp members (core/xdecomp_member.mojo) keeps X on the device ONCE and takes each fold's rows there.

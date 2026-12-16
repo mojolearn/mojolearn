@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Operation-local native reservation descriptor. The provider retains every
 # corresponding typed owner and image until reserve/execute/release completes.
 # Algorithms interpret their own operation and scalar/address vectors; this

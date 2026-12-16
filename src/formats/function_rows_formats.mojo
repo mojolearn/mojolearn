@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane FORMATS (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.import.formats.v1` (core/import_formats_entry.mojo), which answers the public function
 `supported_formats` (the manifest of what Mojolearn imports). The entry is host code with no kernel: the same entry

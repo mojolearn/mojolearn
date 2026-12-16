@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed host steps of rank_genes_groups(method='logreg') (core/rank_logreg_rows.mojo, lane ref-gaps-1,
 2026-11-29) on hand-computed cases. NOT RUN by the lane (lanes do not compile).
 

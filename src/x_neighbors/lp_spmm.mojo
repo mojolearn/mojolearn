@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Label propagation's sparse graph product (lane neighbors-apple2's
 kernel; since lane/cgr-kernel the graph's nonzeros are found on the device

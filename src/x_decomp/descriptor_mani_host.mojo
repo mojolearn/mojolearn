@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The manifold kit's table operations on the host image (lane entangled-mkit,
 # 2026-11-12): the bodies of the host binding's `x_decomp_lle_iterate`,
 # `_mds_fit`, `_lanczos`, `_eigh_tridiag` and `_graph_*` doors

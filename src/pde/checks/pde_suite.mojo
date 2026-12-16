@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The PDE family (lane nf-pde, 2026-12-01; pde/) through RUN on this binary's column: the host column on the CPU
 build; on the GPU build the device column, whose words must equal the host column's bit for bit. The oracles are

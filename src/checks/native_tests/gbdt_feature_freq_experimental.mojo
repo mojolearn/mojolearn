@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The two-level FeatureFreq fit entry on the literal inputs of
 test_feature_freq_experimental_surface.py (lane tests-to-mojo-trees, 2026-11-16).
 

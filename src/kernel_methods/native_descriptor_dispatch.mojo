@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native descriptor transport over the existing kernel-method owners. Bodies
 # below preserve the packed binding's refusals, routes, conversions and calls.
 # No Python/provider dependency or new numerical implementation belongs here.

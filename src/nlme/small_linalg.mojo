@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Dense q x q algebra of one subject (q <= 5 random effects; lane nlme-1):
 Cholesky, solves, inverse and log-determinant over a fixed 5 x 5 row-major

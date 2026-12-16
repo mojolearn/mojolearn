@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The two columns of FO, FOCE and FOCEI by directional passes (lane nlme-passes-1; nlme/passes.mojo): four device kernels that are the same code at every width, their launches, and the
 same stages across the host's cores. One body per stage; the backends (nlme/device_backend.mojo,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native label requests; v3 appends threshold without changing v1/v2 slots."""
 from std.memory import bitcast
 from core.hotpath_stat import HpStat, HP_STAT_INT, HP_STAT_FLOAT, HP_STAT_TUPLE

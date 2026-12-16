@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The grid kernels of coordinate descent's Gram path (CD_FAST_GRAM), cut unchanged from solver/impl/cd.mojo:
 the column sums and means of [X ; y], the centered Gram by tile pairs and chunks, and its reduction. They are

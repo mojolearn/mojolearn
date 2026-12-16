@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE VERIFY'S TWO LANGUAGE-MODEL COMMANDS (lane split-build round 2, 2026-12-08): verify-generation and
 verify-causal-lm (core/verify_lm_capture.mojo, which builds and runs the causal LM), called by
 core/verify_commands_entry.mojo. In the single library the direct calls, inlined (the same code as before). A split

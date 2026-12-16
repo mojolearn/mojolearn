@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A member call's element dtype (core/member_abi.mojo MEMBER_*) as the hot-path kernels' dtype code
 (core/hotpath_impl.mojo HP_*). The one body of the `_hp` copies that conformal/conformal_member.mojo and

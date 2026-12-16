@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The SVC gates and the card (`run_checks(what)`; lane w50-core: the command line below is svm/svc_cli_main.mojo's, a
 module with main() cannot be imported, and the TestSuite entries import this one).

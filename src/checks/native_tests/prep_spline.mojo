@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SplineTransformer against scikit-learn: uniform, quantile and given knots, every extrapolation, sample_weight,
 handle_missing='zeros' (lane py2mojo-A, 2026-11-22; ported from python/mojolearn/tests/test_x_prep_spline.py
 `test_spline` and `test_spline_options`, their numeric part).

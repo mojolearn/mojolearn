@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """k-means TRAINING on the host, for a box with no GPU (workstream E batch 2,
 the kmeans lane, 2026-09-14).
 

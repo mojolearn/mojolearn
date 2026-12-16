@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed NPY/ZIP_STORED encoding; Python only owns admitted input/output.
 
 Independent member preparation uses the existing host pool. File offsets

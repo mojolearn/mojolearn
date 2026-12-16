@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual class-count/gather/multiply descriptors with independent expectations."""
 from std.memory import bitcast
 from core.host_parallel import host_parallelize

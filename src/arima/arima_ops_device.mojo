@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the ARIMA operations table
 (core/arima_entry_table.mojo): the typed entry `_mojolearn_arima` publishes
 at initialization. Each operation is the body of the former Python export of

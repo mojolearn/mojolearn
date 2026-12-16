@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed IncrementalPCA storage, valid-zero handles and single-release state.
 
 Mock handles are plain values here and never reach a real resident pool. The

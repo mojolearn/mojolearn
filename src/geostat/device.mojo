@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The geostat family on the device (lane nf-kriging, 2026-12-01): the requests of geostat/run.mojo, every item of
 geostat/items.mojo one per device thread, the Cholesky factor and the triangular solves of the Gaussian-process

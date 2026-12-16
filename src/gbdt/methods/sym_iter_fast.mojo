@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """lane/apple-fast-sym-iter (2026-10-03): the per-iteration FIXED cost of the
 pointwise SymmetricTree arm (`doc_parallel_boosting.mojo`, Plain boosting,
 one permutation) on the Apple FAST tier. Every define of the lane is deleted

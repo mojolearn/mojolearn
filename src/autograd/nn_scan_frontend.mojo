@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed pieces of `Session.scan` (lane nn-blocks-scan, 2026-11-25). The door
 (providers/python/autograd_ops_frontend_pyapi_door.mojo, group nn-blocks-scan) converts the Python arguments and
 calls `session_scan`; no Python object reaches this file.

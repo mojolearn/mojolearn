@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the parameter grid (device wave, lane dw-msel-parallel,
 2026-11-21): the shape of a prepared grid (how many choices each parameter
 of each dictionary has) and the arithmetic on it: the candidate count, the

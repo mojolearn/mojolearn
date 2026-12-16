@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The regression metrics' function entry: one Python-free `NativeDescriptorCall`
 for the whole family (docs/plans/PYTHON_OUT_OF_CORE.md, "Functions, models and
 training"; lane typed-core-L8, wave 3, the template of the function form).

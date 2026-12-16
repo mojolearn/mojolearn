@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the neighbors operations table
 (core/neighbors_entry_table.mojo): the k-NN bodies the GPU base binding's
 Python exports (bindings/_mojolearn.mojo `knn_index_prepare`,

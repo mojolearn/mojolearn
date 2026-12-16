@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The causal family's device column against its host column, word for word (lane cov-nf-c-gpu-causal, 2026-12-01,
 the GPU-gap round). A suite module: `run_checks()` runs every case on a build with a GPU (the wrapper

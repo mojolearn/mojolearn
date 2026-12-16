@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The covariance family's x_prep UNITS (lane new-finance, 2026-12-06): x_prep ops 142-147 (covariance/words.mojo),
 in the prep lane's one-source program model (x_prep/common.mojo): a unit is a plain function of (t, f, q), the SAME

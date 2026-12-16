@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE RANK-N LAYOUT KERNEL (lane ag-rankn-layout, plan AUTOGRAD_RANKN (git history)
 # sections 2.5 and 2.6): one strided slab copy that serves concat (forward:
 # each operand into its slab of the output; backward: each slab of the

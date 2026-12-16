@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MOJOLEARN_IDN_SVGP_B_FP32_GATED (lane/svgp-b-gated, 2026-10-11, IDENTICAL):
 PROMOTED to the IDENTICAL default (lane i17-decide-nbr-lin-prep, 2026-10-11).

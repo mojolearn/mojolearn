@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane scvi-2 (2026-11-29): the shared special scalars, the count samplers and Program.fit's schedule word.
 
 One test, test_scvi_samplers, runs four independent units across host cores (each on its own HostExec):

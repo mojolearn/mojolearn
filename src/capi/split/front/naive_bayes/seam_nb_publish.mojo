@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """naive_bayes/seam_nb_publish.mojo IN A SPLIT BUILD (lane untangle-classical, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "naive_bayes/seam_nb_publish.mojo"): the same names, each publication made by the
 prob unit (capi/split/unit_prob.mojo answers SEAM_PROB_NB_PUBLISH / SEAM_PROB_DA_PUBLISH with the direct call).

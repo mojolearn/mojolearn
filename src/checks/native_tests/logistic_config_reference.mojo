@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Literal independent NumPy scalar expectations; see fixtures/logistic-config-reference.json."""
 
 def plan_word(fixture_id: Int, event: Int) -> UInt64:

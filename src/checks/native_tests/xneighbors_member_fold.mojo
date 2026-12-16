@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD of the XNeighbors member's NearestCentroid (lane vdf-scope-cluster3,
 core/xneighbors_member.mojo `_nc_fold_op`; x_neighbors/device_ops.mojo `_buf`).
 

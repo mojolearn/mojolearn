@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """BUFFERS AN EXECUTOR KEEPS FOR ITS LIFE (lane fft-3, 2026-11-29): constant tables an operation makes once and reads
 on every later call on the same executor (the spectral tape's twiddles, chirps, real twiddles and Bluestein filter

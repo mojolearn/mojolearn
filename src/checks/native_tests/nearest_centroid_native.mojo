@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The nearest_centroid_native native check: the four fit/query plan fixtures and three empty-query contracts of
 `nearest_centroid_descriptor_cases.mojo` through the column's real native descriptor (host on the host column, the
 device descriptor on the device column), independent rows across the host workers."""

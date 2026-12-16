@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """glm/seam_qn_scores.mojo IN A SPLIT BUILD (lane untangle3, 2026-12-09; staged over it by tools/ops/capi_split.py,
 overlay "glm/seam_qn_scores.mojo", for the front and every unit): the same name and signature. The weight buffer is
 created HERE, in the caller's image, on the caller's context, with the size `qn_scores_resident` gives it (the fitted

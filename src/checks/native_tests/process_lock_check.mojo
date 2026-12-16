@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The process lock (core/process_lock.mojo, lane lock-core 2026-12-09): the one process-wide lock the core takes at
 its public entries for kinds without MOJOLEARN_GIL_FREE, every function call, loads, META constructions and the
 verify. The lock object needs no GPU. Checked: several host threads taking it never hold it at once (the

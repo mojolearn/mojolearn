@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-enc6: the OrdinalEncoder / OneHotEncoder member forms this lane added (core/prep_member.mojo kinds 10,
 11 over the encode door's typed bodies: bindings/prep_encode_cats_run.mojo `cat_given_column`, `cat_given_state`,
 `cat_infrequent_*`, bindings/prep_encode_ordinal_run.mojo `ordinal_cards_clash`, bindings/prep_encode_onehot_run.mojo

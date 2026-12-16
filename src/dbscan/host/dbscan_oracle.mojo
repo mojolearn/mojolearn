@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DBSCAN TRAINING on the host, for a box with no GPU (workstream E, the
 lane dbscan, 2026-09-14). A census found NO host oracle for this fit; this
 file is that oracle, written as a second spelling of the device path.

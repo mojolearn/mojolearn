@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of `bindings/residual_dropout_boundary.mojo` (wave 8 run split):
 the residual-dropout layer on training device arrays (train_dev handles),
 forward and backward. The door unpacks the handles and parameters and releases

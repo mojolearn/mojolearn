@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The SGD family's `fit_loop_` record on both columns (lane alm-left,
 2026-11-24): the four capped fits of x_linear/checks/sgd_fit_loop_suite.mojo
 (regression and one-vs-rest, per-sample and minibatch; max_iter K = 3, tol

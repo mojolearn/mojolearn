@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DecisionTreeClassifier and DecisionTreeRegressor (splitter 'best') host fits against scikit-learn's held-out
 scores (lane py2mojo-C, 2026-11-22; ported from python/mojolearn/tests/test_x_trees_sanity.py
 `test_decision_tree_classifier` and `test_decision_tree_regressor`).

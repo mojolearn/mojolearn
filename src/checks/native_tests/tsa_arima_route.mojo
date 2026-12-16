@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The ARIMA operations table and the device route, on the host.
 
 The route (core/device_route.mojo `DeviceRoute`, resolved by

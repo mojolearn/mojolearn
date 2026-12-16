@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE saved-model reader (lane ARCH, wave 6): the archive members a model file
 holds (`core/native_archive_read.mojo` `native_archive_read_status`: the ZIP
 directory, inflate, CRC, npy headers, text cells) checked against their

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The composed tagger (lane nn-blocks-composed, 2026-11-25): the nn-blocks pieces in one model, the native twin of
 the verify lane ops-composed-cases, case tagger (python/mojolearn/verify_reference/composed-tagger.json).
 

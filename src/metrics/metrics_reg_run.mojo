@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN of the regression metrics (bindings/metrics_reg_door.mojo): the typed
 # `_Reg` program builder and the post-run checks. No Python import
 # (tools/python_free_dirs.sh).

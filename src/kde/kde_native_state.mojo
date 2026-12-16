@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelDensity cache identity and take-once resident ownership words."""
 from kde.kde_native_api import KDENativeDriver
 

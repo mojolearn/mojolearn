@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The neural-operator family on the host column (lane nf-neural-ops, 2026-12-01): the program of
 neuralops/no_plan.mojo, step by step, every element of a step through neuralops/no_body.mojo `no_step_point`,

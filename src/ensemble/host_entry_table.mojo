@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tier-qualified native tables of the host family (lane calltable-host-misc,
 2026-11-11).
 

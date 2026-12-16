@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # x_linear/ops_host.mojo -- the HOST-COLUMN row pool for the x_linear fits
 # (2026-10-21). `par_rows` runs a row pass on CPU threads; only the host fit
 # modules (x_linear/*_host.mojo, built into the host bindings) import it, so

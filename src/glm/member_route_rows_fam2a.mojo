@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR-MODEL FAMILIES' ROUTES IN CORE (lane fam2-a, family wave pass 2, 2026-12-06): Logistic (1), XLinear
 (2), Sgd (3), Cd (4) and LinearSvm (5) on this library's column (the CPU, or one GPU vendor) and numeric mode, with
 NO Python and no image loaded by Python. Linear (0) is core/member_route_resolve.mojo's own row (LinearRegression and

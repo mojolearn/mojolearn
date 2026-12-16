@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Classical IDENTICAL shared candidates. Every switch defaults OFF.
 Unless scoped evidence below says otherwise: NOT COMPILED — NOT TESTED —
 IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.

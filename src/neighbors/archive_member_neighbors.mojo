@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILES OF THE K-NEIGHBORS MEMBERS (lane P3-S1 SAVE-LOAD; docs/plans/C_LIBRARY_PASS3_SPEC.md section 6):
 `mojolearn-knn-1` (NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor): SAVE through the ONE writer
 (core/native_archive_writer.mojo `native_archive_knn_members`), LOAD through the ONE reader

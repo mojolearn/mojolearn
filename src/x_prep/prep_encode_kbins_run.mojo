@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of KBinsDiscretizer: the typed requests of fit, transform and
 inverse_transform and the stage builders of their x_prep programs, with the
 sample-weight check program and the weighted quantile groups the spline

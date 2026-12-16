@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.cross_vendor.Coordinator
 # oracle-invariant: mojolearn.cross_vendor.Worker
 """Loopback contracts of the typed cross-vendor run

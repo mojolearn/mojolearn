@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane extras-into-core, the single-cell planner (formats/single_cell_plan.mojo): every single-cell front-end's
 decisions now in core, one plan per input form checked member by member against Scanpy's and Squidpy's documented
 defaults and the table's refusal words (written out here by hand, not taken from a run of the old Python):

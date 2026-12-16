@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """UMAP fit and transform numerics through the UMAP operations table.
 
 Ported from `python/mojolearn/tests/test_umap_surface.py`

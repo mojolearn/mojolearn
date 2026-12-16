@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """spectral/seam_umap_spectral.mojo IN A SPLIT BUILD (lane untangle3, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "spectral/seam_umap_spectral.mojo", for the front and every unit): the same names and
 signatures, each one call of the cluster unit (capi/split/unit_cluster.mojo answers 602-605 with the direct calls) with

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The IVF-Flat operations table (lane dw-neighbors, 2026-11-21): the build,
 search, resident and extend entries of the GPU image `_mojolearn_ivf`
 (ivf/ops_entry_device.mojo), of its CPU column `_mojolearn_ivf_host`

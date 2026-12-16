@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Publication of `_mojolearn_neural_host`'s primitive entry (embedding, RMS
 norm and linear forward of the checkpoint CPU inference model) in the Samba
 table (`core/samba_entry_table.mojo`, family SAMBA_TABLE_NEURAL_HOST,

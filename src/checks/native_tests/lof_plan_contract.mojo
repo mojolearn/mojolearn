@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LOF plan ownership, wire, refusal and interpolation contracts.
 
 The native entry below is a prescribed boundary witness, not a numerical

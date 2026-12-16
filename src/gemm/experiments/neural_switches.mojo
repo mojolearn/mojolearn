@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """One-switch-per-idea neural GEMM controls (lane neural-gemm-attn-dedupe, 2026-10-07).
 
 Imports nothing, so the low-level IDENTICAL GEMM

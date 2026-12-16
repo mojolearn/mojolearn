@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The model-selection helper table (core/msel_entry_table.mojo), reached
 natively (lane calltable-msel, 2026-11-11).
 

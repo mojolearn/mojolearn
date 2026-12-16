@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form of
 capi/split/unit_neural.mojo): Ensemble (meta), Split, Conformal and Parallel (late-bound: published at HELLO),
 CrossVendor (p1c; the front clears its device-work address, as the single resolver does), and the parallel and

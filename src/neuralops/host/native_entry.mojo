@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURALOPS HOST IMAGE'S TYPED TABLE (audit lane A1, wave 5): one operation, RUN of one program on the host
 column (neuralops/no_plan.mojo `no_program_read` over the door's words, then neuralops/host/no_host.mojo
 `no_run_host`, split across the host's cores there), the body the by-name `x_neuralops_run` export runs. A GPU

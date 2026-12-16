@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """cluster/seam_kmeans_resident.mojo IN A SPLIT BUILD (audit of lane untangle2-meta, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "cluster/seam_kmeans_resident.mojo", for the front and every unit): the same name, one
 call of the cluster unit (capi/split/unit_cluster.mojo answers SEAM_KMEANS_ROWS_RESIDENT with the direct call) with the

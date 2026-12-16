@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # fast-check: compile only: its words must have the stored digests of the identical kernels
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The tape-assembled Mamba-1 / Mamba-2 backward against its stored digests and the Mamba-1 host oracle
 (mamba/checks/mamba_tape_backward_check.mojo; the digests file is repository-relative, the runners run from the
 checkout root).

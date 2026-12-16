@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LENT ARRAY VALUE (decision (q) of ~/mojolearn-evidence/briefs-20261206/w2-common.md; lane LENT, 2026-12-06).
 
 THE DEFECT IT REMOVES. A model built from arrays (MixedLM's endog / exog / exog_re, GEE's endog / exog / time / offset /

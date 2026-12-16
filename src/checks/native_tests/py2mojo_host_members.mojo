@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host-column member driver of the py2mojo batch 1 and 8 checks (lane py2mojo-A, 2026-11-22;
 docs/plans/PY2MOJO_CONVERSION.md). Importable; no `main()`, no `test_*`.
 

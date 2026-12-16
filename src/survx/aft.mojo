@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Parametric accelerated failure time models (lane nf-survx, 2026-12-01), as lifelines' `WeibullAFTFitter`,
 `LogNormalAFTFitter`, `LogLogisticAFTFitter`, and the exponential model (the Weibull model with its shape fixed at 1).

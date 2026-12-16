@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The per-step training blocks of `mojolearn.ops.Session` (lane rnn-parity-B, 2026-11-25): a masked and
 # weighted loss over every step, and the padded-step zeroing of a recurrent layer given row lengths.
 #

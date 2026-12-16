@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The activation layers of a Sequential description and the identity layer (lane nn-activations, 2026-11-23).
 
 Each layer is a declaration over an EXISTING tape op of the import family (autograd/import_api.mojo) whose element

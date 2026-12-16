@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GBDT `fast` pass (lane fast-trees, 2026-12-02): the `fast` NVIDIA/AMD defaults, by reasoning (Andrew
 2026-12-02, no A/B).
 

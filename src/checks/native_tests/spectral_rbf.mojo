@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Supplementary RBF numerical and ordered native-resource ownership checks.
 
 Original Spectral files expose RBF boundary acceptance, not a numerical oracle.

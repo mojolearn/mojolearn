@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Session.load_weights' records built in core (lane nn1b, 2026-12-07; autograd/session_weights_load.mojo), on the CPU
 column, against the operation's definition (a load copies the source's values into the tensor; 'transpose' swaps its
 two axes), never against this library's own output.

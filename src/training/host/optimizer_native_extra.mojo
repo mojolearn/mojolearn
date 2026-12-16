@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host training image's public training operations of the optimizer
 native table (word layouts: training/optimizer_native_extra.mojo). The same
 host kernels the image's Python entries of the same names called. Residual

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MEMBER ABI: the one native interface through which a meta-estimator
 runs a member estimator (model selection, the parallel drivers, bagging,
 AdaBoost, stacking and voting, the multi-output and calibration wrappers).

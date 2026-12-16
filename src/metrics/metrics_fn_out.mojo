@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESULT A METRICS OP MINTS (audit-p3-f1b, 2026-12-06; ~/mojolearn-evidence/briefs-20261206/audit-p3-f1b-RESULT.md
 THE ONE LIST: "entry-minted RESULT" and "notices on a RESULT").
 

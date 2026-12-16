@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neural-blocks entry table's families, reached natively (lane
 calltable-neural-blocks, 2026-11-11; core/neural_entry_table.mojo; the sixth,
 SmallMLPTrainer's program, left with it on 2026-12-01).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE ROWS OF THE ROUTED MEMBER FAMILIES, ONCE (lane CAPI-DEVICES, 2026-12-06): what a family's `DeviceRoute`
 holds (which slots, their layout words, its family flags) given the kernel entries a caller resolved. TWO callers,
 ONE row per family:

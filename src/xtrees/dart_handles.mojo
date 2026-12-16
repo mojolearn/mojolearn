@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The process-wide handle tables of the DART rounds (lane gd-dart-threads,
 2026-11-25): the host sessions (xtrees/dart_host.mojo), the device sessions

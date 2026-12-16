@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU reference image's column of the ARIMA operations table
 (core/arima_entry_table.mojo, family ARIMA_TABLE_ARIMA): the entry
 `_mojolearn_arima_host` publishes. The fit is `arima/host/`'s restatement

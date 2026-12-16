@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Non-compartmental analysis of one subject (lane nf-pharmadev, 2026-12-01): PKNCA's single-dose parameters from one
 concentration-time profile. ONE body: the device kernel (pharmadev/kernels.mojo, one thread per subject) and the host

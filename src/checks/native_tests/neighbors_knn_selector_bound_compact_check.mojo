@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device-column entry of `neighbors/checks/knn_selector_bound_compact_check.mojo`: its `run_checks()` as one test (the suite needs a
 GPU, so a host-column build never instantiates it)."""
 from std.sys.compile import is_defined

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device-side forest member pieces of lane vdf-scope-trees3.
 
 - XF_SHAPE_Y_CODES on the ExtraTrees GPU image: a classifier fit whose y is

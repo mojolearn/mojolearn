@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host binding's GaussianMixture descriptor (`mixture_native_api_v1` of
 `_mojolearn_mixture_host`): the host fit body and the shared host scoring
 body (mixture/host/gmm_native_host_score.mojo), reached with typed words."""

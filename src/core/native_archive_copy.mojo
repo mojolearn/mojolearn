@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Copy admitted strided archive words into disjoint C-order storage.
 
 Each destination word is independent. The existing host policy partitions

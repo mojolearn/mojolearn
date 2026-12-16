@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native numeric gather table; arbitrary-width/object classes stay public pins."""
 
 comptime GP_LABEL_OBJECT = 0

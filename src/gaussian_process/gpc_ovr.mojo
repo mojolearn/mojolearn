@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # ===----------------------------------------------------------------------=== #
 # Gaussian process classification: the whole one-vs-rest fit and the whole
 # one-vs-rest prediction, each in ONE device session (lane fam2-kernel-gp,

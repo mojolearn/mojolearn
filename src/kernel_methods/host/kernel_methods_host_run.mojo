@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN half of `bindings/_mojolearn_kernel_methods_host.mojo` (wave 8 run
 split, 2026-11-12): the host copies and oracle calls each door runs with the

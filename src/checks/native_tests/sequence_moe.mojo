@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MoEBlock forward against a float64 restatement of Mixtral's sparse block,
 and the routing tie rule (ported from
 python/mojolearn/tests/test_x_sequence_moe.py `test_forward_and_ties`).

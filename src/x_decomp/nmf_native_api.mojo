@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed NMF options, native execution requests and fixed descriptor ABI."""
 from x_decomp.nmf import NmfArgs
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError

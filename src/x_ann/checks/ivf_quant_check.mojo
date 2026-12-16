@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The ann Additions' per-seam proof (DEVIATIONS 5830-5832, 5840-5842, 5850,
 5855; IDENTITY_PATHS rows 183-186): IVF-SQ, IVF-RaBitQ, refine and the

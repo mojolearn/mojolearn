@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the ANN fit doors (lane dw-neighbors, 2026-11-21): the typed
 requests of `IVFPQIndex.fit`, `IVFSQIndex.fit`, `IVFRaBitQIndex.fit` and
 `CagraIndex.fit`, each one call of the image's ANN operations table

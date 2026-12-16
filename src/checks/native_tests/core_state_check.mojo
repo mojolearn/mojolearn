@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE-STATE NATIVE CHECK (lane core-state, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md rows 15, 19, 21, 13):
 the state blob, the clone of a meta-estimator and the class-checked restore, run on the host column through the core
 bodies the C library calls (core/member_meta_archive.mojo `meta_state_bytes` / `meta_state_load` / `meta_clone` /

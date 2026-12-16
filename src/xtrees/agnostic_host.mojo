@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The model-agnostic explainers on the host, for the CPU-only binding and
 the CPU verification column (lane cgr2-metrics-shap, 2026-10-03):

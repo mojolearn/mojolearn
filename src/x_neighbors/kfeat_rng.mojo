@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Counter-based sketch draws for the kernel samplers, IDENTICAL (lane
 fix-k1-neighbors, audit K1 / B8 / F7 `neighbor_sketch_rng`, 2026-10-04).

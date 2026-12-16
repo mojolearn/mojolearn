@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The session helpers, stored-fixture readers and comparisons of the ops_higher checks, shared with the core_*,
 ops_*, training_* and transformer_* session checks (moved out of ops_higher.mojo when it became a TestSuite file:
 shared helpers live in a module with no `main()` and no `test_*`, docs/plans/TESTSUITE_CONVERSION.md).

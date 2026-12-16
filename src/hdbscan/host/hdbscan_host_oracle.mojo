@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HDBSCAN on the HOST: `hdbscan/estimator.mojo::hdbscan_fit_host` and
 `hdbscan/impl/runner.mojo::fit_hdbscan` restated without a device (CPU
 training for the workstream D estimators, 2026-09-15).

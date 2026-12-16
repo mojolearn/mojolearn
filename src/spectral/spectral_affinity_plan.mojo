@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Spectral RBF affinity's existing cell sequence with native scratch/handles."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the IVF-Flat doors (lane dw-neighbors, 2026-11-21): the typed
 requests of `IVFIndex.fit`, `search` and `extend` and of the shard worker's
 partial search, each one call of the image's IVF-Flat operations table

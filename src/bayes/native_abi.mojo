@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Bayesian sampling GPU image's typed-table words (lane typed-core-L8 wave 5), apart from the entry so the host
 doors (bindings/bayes_mcmc_door.mojo, bindings/bayes_diag_door.mojo) read them without importing the device bodies.
 

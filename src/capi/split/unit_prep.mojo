@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP STACK UNIT of the split C library (sub-lane split-stack-prep, round 3, 2026-12-08; core/split_unit.mojo):
 a unit with no member family and no function table. It holds the prep stack's operations (x_prep/, preprocessing/,
 metrics/, x_metrics/: the x_prep transport, the metric programs, R^2 and the cluster metrics, the scorecard

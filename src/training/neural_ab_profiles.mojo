@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NN54/NN57 source-only neural reduction profiles, default OFF.
 
 Profile nn-reduce-v2(L,S): ascending leaves of L values starting at +0,

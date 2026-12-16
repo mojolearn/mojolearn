@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """One typed x_neighbors operation request on a native driver, and the
 native scratch the neighbors RUN modules hand to operations.
 

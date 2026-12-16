@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The core member smoke's cases (core/tests/member_smoke_suite.mojo): StandardScaler and KMeans through their member
 entries on the host column against oracles computed by hand, then the schema reader's cases, its ABI 9 cases, the
 core's sparse admission and the presented labels (each suite's run_checks()).

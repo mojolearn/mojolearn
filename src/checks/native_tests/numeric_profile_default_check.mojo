@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The process default numeric profile selects what a CausalLM made with numeric_profile=None computes (audit of lane
 fault-arms, 2026-12-09, property row 28: `numeric_profile` / `set_numeric_profile`). Every expectation is the old
 package's documented rule (bindings/numeric_profile_native_door.mojo `_resolve` at 216b2387dc: None is the process's

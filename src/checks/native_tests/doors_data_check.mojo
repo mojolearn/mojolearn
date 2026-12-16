@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane doors-data (2026-12-09; the deleted doors' behaviours put back into the core: D1, P10 and the
 items after them). Each test calls the core body every public call reaches, in a process with no adapter, on a light
 fixture (tens of values), and names its fail-proof edit. The tests are a handful of single calls each: nothing to split.

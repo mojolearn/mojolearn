@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The matrix exponential of one small dense matrix (lane pk-ode-1): scaling and squaring with a Pade approximant of
 degree 3, 5, 7, 9 or 13, chosen as SciPy's `scipy.linalg.expm` chooses it (Al-Mohy and Higham 2009, "A New Scaling and

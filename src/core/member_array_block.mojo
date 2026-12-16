@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A METHOD'S ARRAY BLOCK (lane capi-root2, 2026-12-09; moved out of capi/mojolearn_core_capi.mojo `_array_block` /
 `_block_into` / `_ArrayBlock` and their helpers statement for statement, so the C root and a native check call ONE
 body). Building the block a member reads is a decision (which declared array each given entry is, a refusal in the

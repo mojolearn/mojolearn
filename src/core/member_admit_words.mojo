@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FAMILY WORDS THE SHARED HOST SURFACE READS (lane split-seams-b, 2026-12-08): constants of the trees and
 clustering members that core/member_host_surface.mojo names (a refusal text, a capability bit, a NEW-word layout
 size), moved here unchanged so that the shared surface compiles no family member. Their owners import them back

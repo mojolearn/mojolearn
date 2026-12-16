@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The three helpers every backtracking line search calls (`_dg_init_enqueue`, `_undo_candidate`,
 `ls_success`), moved unchanged from glm/impl/qn/qn_linesearch.mojo. A leaf: qn_linesearch.mojo and the fast-only

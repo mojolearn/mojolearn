@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.models.tokenizer.pretokenize(device="gpu")` through the GPU tokenizer image's native
 entry (TOK_GPU_OP_VOCAB_CUT of core/tokenizer_gpu_entry_table.mojo, dispatched by
 tokenizer/gpu/corpus_gpu.mojo `corpus_gpu_entry_dispatch`, the body of

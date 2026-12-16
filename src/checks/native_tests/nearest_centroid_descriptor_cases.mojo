@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Bounded fit/query plan fixtures using the selected real native descriptor.
 
 Four metric/shrink combinations and three empty-query contracts run

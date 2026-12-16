@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_trees glue ABI shared by its publisher and its native callers.
 
 One `abi("C")` entry (`xtrees/glue_runs.mojo::x_trees_glue_v1`, published in

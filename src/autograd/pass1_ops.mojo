@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Element bodies of the tape's fused nodes (lane ag-pass1-launches), shared by
 # HostExec and DeviceExec. Codes OP_P1_FIRST..OP_P1_LAST (1300..1300) are this
 # family; sequence/dispatch.mojo routes the range and asserts it collides with

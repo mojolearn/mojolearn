@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # GCNConv and SAGEConv backward on the tape: the recording and the address words, shared by the device rules
 # (autograd/rules_graph.mojo, the GPU binding, resident and host-form) and the host rules
 # (autograd/rules_graph_host.mojo, the CPU binding). Lane m1-followups-misc split it out of rules_graph.mojo so the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CSR fixture and output buffers of checks/native_tests/csr_pca_check.mojo and csr_pca_columns.mojo (lane
 sc-sparse-pca-1): a module without `main`, so both checks import it."""
 from x_decomp.cells import F32Ptr

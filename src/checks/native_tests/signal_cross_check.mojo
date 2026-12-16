@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The cross-spectral, time-frequency, jackknife and covariance functions' analytic checks on the host column (lane
 new-csp, 2026-12-06): the checks are signal/checks/cross_suite.mojo (its module note derives each expectation)."""
 from std.testing import TestSuite

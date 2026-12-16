@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The held predict query of a resident kernel model (lane
 fix-svc-query-resident, 2026-11-14; core/query_x_held.mojo,
 core/device_query_x.mojo `DeviceQueryX.held`, core/fitted_resident_store.mojo

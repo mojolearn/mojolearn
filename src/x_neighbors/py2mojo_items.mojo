@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Items for the neighbors lane's Python data loops moved into Mojo (lane
 apple-fast-py2mojo-neighbors, 2026-10-03), in the `items.mojo` contract: one

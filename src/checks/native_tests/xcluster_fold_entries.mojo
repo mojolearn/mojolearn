@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD at the MeanShift, OPTICS and AffinityPropagation entries (lane vdf-scope-cluster6,
 x_cluster/device_execution.mojo `_fold_execute`, x_cluster/meanshift.mojo / optics.mojo / affinity.mojo `x_slot`,
 x_cluster/entries.mojo; the member side core/xcluster_member.mojo `_fold_op`).

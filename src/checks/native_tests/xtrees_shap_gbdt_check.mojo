@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TreeExplainer over GradientBoosting on the host column (lane shap-gbdt-1, 2026-11-29): the model text read
 into the imported-model form (xtrees/tree_import.mojo `gbdt_text_load`), then the imported model's TreeSHAP host
 runner (xtrees/tree_import_shap_host.mojo, the units the device kernels run too).

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The survival functions' host code (lane survival-1, 2026-11-29; survival/km.mojo, survival/logrank.mojo) against
 hand-computed values.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The portfolio family on the device (lane nf-portfolio-rsf, 2026-12-01): the launches of the table's operations
 (portfolio/words.mojo). Every portfolio's arithmetic is the body of portfolio/qp_form.mojo (`pf_qp_problem`, which

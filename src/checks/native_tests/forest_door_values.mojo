@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forest door's typed values (bindings/forest_config_run.mojo,
 bindings/forest_predict_run.mojo): the fit request built from a
 configuration, the max_features fraction and its refusals, the Extra Trees

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Lane ag-pass6-fold (2026-10-19): bit-equality checks for the pass-6 tape
 # paths against the paths they replace, on any executor (HostExec, Metal,
 # NVIDIA, AMD). Each case compares two recordings of the same mathematics

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BYTE LANGUAGE MODEL'S CONSTRUCTION HOOKS (lane LM2, 2026-12-07; core/schema/lm_byte.json; SCHEMA_READER_SPEC
 C16 param hooks and C18 finish): the door's construction admission of `LanguageModelTrainer`, `LanguageModelInference`
 and `ByteLanguageModelConfig` in core, packing what the member's NEW words carry beyond the scalars

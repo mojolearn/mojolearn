@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Portable complete state of a partitioned captured DAG. Logical placement is
 # retained; physical device IDs are intentionally absent from the file.
 from std.memory import unsafe_memcpy

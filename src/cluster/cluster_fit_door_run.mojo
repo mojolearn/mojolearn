@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN part of the x_cluster fit door (MiniBatchKMeans fit and partial_fit,
 # BisectingKMeans, MeanShift, OPTICS, AffinityPropagation): typed Mojo only
 # (no Python imports). UNPACK is bindings/cluster_fit_public_native_unpack.mojo,

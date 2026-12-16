@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host metrics image's R^2 bodies over plain addresses and their native
 table entry (lane calltable-xseq, 2026-11-11). `_mojolearn_metrics_host`
 publishes `metrics_r2_host_v1` (core/metrics_entry_table.mojo) at module init

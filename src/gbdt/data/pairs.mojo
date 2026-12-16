@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The PairLogit pairs on the host: generation, validation and the per-row
 layout, shared by the device target (`gbdt/targets/kernel/pair_logit.mojo`),

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential.compile(ignore_index=...) and loss="multi_margin" (lane p090n-loss2, 2026-12-01;
 autograd/nn_losses3.mojo, autograd/nn_losses3_ops.mojo).
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The XNeighbors member routes lane mf-nbr6 added (core/xneighbors_member.mojo), against the family's own
 public RUN on the host x_neighbors image (x_neighbors/native_descriptor_host.mojo `xn_native_v1`), exact. The
 words are the ones providers/python/member_xneighbors_boundary_door.mojo writes; the rows are a fixed

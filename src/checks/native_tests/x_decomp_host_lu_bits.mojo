@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host column's LU (x_decomp/host.mojo HostExec.lu, x_decomp/host_simd.mojo lu_rows) and its right-looking
 lu_solve (HostExec.lu_solve -> lu_solve_rl -> x_decomp/cells.mojo trs_tri_cols) against the decomp lane's host oracles
 (x_decomp/checks/xd_oracles.mojo `oracle_lu`, `oracle_lu_solve`, `oracle_lu_solve_t`), bit for bit, on the CPU column

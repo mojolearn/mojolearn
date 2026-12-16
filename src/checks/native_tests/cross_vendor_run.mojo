@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.cross_vendor.BatchFeed
 # oracle-invariant: mojolearn.cross_vendor.LearningRateTable
 """Native state contracts of the typed cross-vendor run

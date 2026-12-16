@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The explicit host IsolationForest scoring's RUN decisions (bindings/host_iforest_run.mojo, lane typed-core-L4 wave
 2): output codes, routes, the stored-knob resolution and refusals, the index and forest checks, the output layout,
 the token replacement, the reported offset_ and the kernel-error words, with the door's words."""

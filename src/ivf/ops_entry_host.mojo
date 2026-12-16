@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU column of the IVF-Flat operations table (core/ivf_entry_table.mojo;
 lane dw-neighbors, 2026-11-21): the bodies of the host `ivf_flat_*` exports
 (bindings/ivf_host_search_door.mojo) after their reads of the two Python

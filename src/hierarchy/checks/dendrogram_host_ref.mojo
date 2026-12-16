@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`build_dendrogram_host` (`agglomerative.cuh:104-155`) and its `UnionFind`
 (`:41-80`), kept as the CHECK-SIDE reference for

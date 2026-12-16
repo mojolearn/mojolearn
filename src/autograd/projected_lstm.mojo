@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Projected LSTM over a time-major input. The projection is inside the recurrence."""
 
 from sequence.exec_trait import Exec

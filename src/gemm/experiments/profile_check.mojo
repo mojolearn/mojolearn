@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Executable IDENTICAL schedule attribution through the actual GEMM entry.
 
 User-supplied dimensions are fixture inputs, never dispatch rules. Controls

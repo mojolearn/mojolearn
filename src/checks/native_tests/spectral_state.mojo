@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Last native Arc releases the Spectral handle once, including quiet errors.
 
 Counters are real owned native storage retained beyond every release callback.

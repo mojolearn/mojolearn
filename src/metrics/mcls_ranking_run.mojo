@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN of roc_auc_score and precision_recall_curve (bindings/mcls_ranking_door.mojo):
 # the typed curve-fold and average stages on the program plan. No Python
 # import (tools/python_free_dirs.sh). Lane metric-programs-2 (2026-11-12):

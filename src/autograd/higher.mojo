@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # HIGHER-ORDER GRADIENTS: THE RECORDED BACKWARD (lane ag-ho-core, H1 of
 # plan AUTOGRAD_HIGHER_ORDER (git history)).
 #

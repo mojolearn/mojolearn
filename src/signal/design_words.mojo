@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SIGNAL DESIGNS OVER FLOAT64 WORDS, one body for the host cores and every GPU kernel (lane gpu-owed-2,
 2026-12-02): get_window, firwin, butter / cheby1 / cheby2, lfilter_zi and sosfilt_zi on the device. Before (lanes

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The graph views of one call, built ON THE DEVICE (and by the same bodies on the host column) (lane
 nf-neural-ops, 2026-12-01, round 2; before, the host built them by serial counting passes in UNPACK). Integer work

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the x_linear operations table
 (core/linear_entry_table_ext.mojo) and the native bodies the GPU binding's
 Python exports (bindings/_mojolearn_x_linear.mojo) share with it.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU column of the solver operations table
 (core/solver_entry_table.mojo): the host coordinate-descent bodies of
 core/mojolearn_solver_host_impl.mojo, the ones the CPU binding's Python

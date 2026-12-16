@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # One device's executor for captured programs. The distributed
 # (autograd/distributed_program.mojo) and partitioned
 # (autograd/partition_stage.mojo) programs compose one ProgramExecutor per

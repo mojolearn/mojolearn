@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE FLOAT64 TAIL HOME of the tree (lane stats-kit-2, 2026-11-29; the gamma tail and log Gamma are lane
 survival-2's survival/tails.mojo, moved here whole so survival, the statistics functions and rank_genes_groups

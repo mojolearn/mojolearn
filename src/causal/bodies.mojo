@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE BODY of every causal step that has a device twin (lane cov-nf-c-gpu-causal, 2026-12-01, the GPU-gap
 round). Each function here is `@always_inline`, holds no Float64 (the float64 values are UInt64 words of

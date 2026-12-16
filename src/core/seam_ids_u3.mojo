@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEAM IDS OF LANE untangle3 (2026-12-09), in its range 600-639: the ids a unit answers under
 core/split_unit.mojo SPLIT_OP_SEAM for another family's coarse use of its code. A leaf: no imports, so each single form,
 its split form (capi/split/front/<same path>, staged over it in a split build) and the unit root read the same words.

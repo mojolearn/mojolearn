@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in strategy admission for the tree bindings (GBDT, random forest, trees, x_trees, the forest host).
 
 Each binding of this family imports TREES_GUARDS_OK and asserts it in its build function, so every compile of one of

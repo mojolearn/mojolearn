@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Pure native host optimizer dispatch with existing update and ownership rules."""
 from training.optimizer_kernels import OptKernels
 from training.optimizer_public_common import PublicStep, PublicStepOut

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Ordered actual resident graphs and native last-owner lifetime checks.
 
 One graph runs on the physical GPU at a time, including registry observations.

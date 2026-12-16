@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """sparse_encode on an orthonormal dictionary, moved from
 test_public_verifier_gap_methods.py (2026-11-14), through x_decomp's typed
 encode driver (x_decomp/dictl.mojo sparse_encode on the host Kit,

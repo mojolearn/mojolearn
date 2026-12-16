@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Primitive scalar storage decoded in Mojo. The public PEP3118 buffer, not
 # a NumPy number slot, supplies these bytes. No precision is lost merely to
 # compare metadata or decide truth; conversion rounds only at its boundary.

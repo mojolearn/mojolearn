@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The convolution family's native entry table, reached natively (lane
 calltable-xcnn, 2026-11-11).
 

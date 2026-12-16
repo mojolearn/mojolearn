@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native NMF output metadata and private fully-overwritten scratch owners."""
 from core.native_array_layout import NativeArrayLayout
 

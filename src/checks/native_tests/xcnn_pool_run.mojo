@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pooling and channel-dropout RUN half (`x_cnn/pool_run.mojo`),
 reached without Python (lane doorsplit-cnn-xseq, 2026-11-11). One case per
 group of RUN functions: literal words and the layers' own refusal texts. The

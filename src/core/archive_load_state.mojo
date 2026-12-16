@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ONE TAIL OF EVERY MODEL-FILE LOAD (lane P3-S1 SAVE-LOAD, 2026-12-06; moved here by lane w55-layers, 2026-12-13):
 `archive_load_state(load, device)` makes the state a format's load body described (core/archive_member_common.mojo
 `ArchiveLoad`): the state by name (core/member_host_door.mojo `member_host_new_named`: the construct-stage checks, NEW,

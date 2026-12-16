@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of QNRegressor's public fit and predict: typed Mojo values only, no
 Python import (tools/python_free_dirs.sh). The registered door is
 bindings/qn_native.mojo; its UNPACK and PACK are bindings/qn_boundary.mojo.

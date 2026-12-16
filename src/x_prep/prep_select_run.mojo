@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the feature-selection door (bindings/prep_select_native_door.mojo):
 the typed builders and checks of mutual_info_classif / mutual_info_regression
 and of RFE's elimination rounds (lane bm-rest-sel, 2026-11-23;

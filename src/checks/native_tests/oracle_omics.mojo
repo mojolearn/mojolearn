@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The single-cell count transformers against their pinned fixtures (lane oracle-G3, 2026-12-04).
 
 `Log1pTransformer`, `ArcsinhTransformer` and `TotalCountNormalizer` each have one file under

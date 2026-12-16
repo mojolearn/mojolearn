@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE MULTI-OUTPUT CLASSIFIER FIT OF THE RANDOMFOREST GPU IMAGE (lane trees-multioutput, 2026-12-09): an XF_FIT whose
 XF_W_OUTPUTS word is 2 or more (ensemble/forest_fit_request.mojo). `_rf_classifier_fit` (ensemble/

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE BACKWARD RULES OF SEQUENTIAL'S LAYERS IN A SESSION (lane session-ops, 2026-11-25).
 #
 # The Session ops of lane session-ops (codes OPS_LAYER_FIRST..OPS_LAYER_LAST, autograd/ops_api.mojo) record the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CONFORMANCE BUNDLES OF THE CORE VERIFY (lane core-verify-commands, 2026-12-07; Andrew: "everything behind the C
 interface"): the old package's `python -m mojolearn conformance export | validate | diff`
 (bindings/mojolearn/_conformance.py, docs/CONFORMANCE.md) as core bodies every adapter reaches through the generic C

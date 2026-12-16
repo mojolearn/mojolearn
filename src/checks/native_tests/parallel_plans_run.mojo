@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The parallel family's RUN plans without Python (typed-core L6b): the routes,
 partition words and refusals the parallel doors moved out of UNPACK and PACK
 (`bindings/parallel_shard_native_run.mojo`, `parallel_shard_common_run.mojo`,

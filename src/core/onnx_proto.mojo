@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The protobuf wire format of THE ONE ONNX READER: varints, length-delimited fields, fixed32/fixed64 words and
 UTF-8 text. Its message parse is core/onnx_model_proto.mojo (ModelProto .. TensorProto), read by the neural graph

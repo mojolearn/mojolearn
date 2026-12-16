@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelPCA's member words (XNEIGHBORS member kind 3, core/xneighbors_member.mojo), in a leaf both sides import:
 the member and the public KernelPCA adapter (bindings/kpca_native_door.mojo, linked into the decomposition host
 image), so that image does not compile in the whole x_neighbors member (lane L4d, wave 6). The member's own names

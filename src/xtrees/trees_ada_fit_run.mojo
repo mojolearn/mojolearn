@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of AdaBoostClassifier (SAMME) and AdaBoostRegressor (AdaBoost.R2) `fit`
 over a tree member (lane mf-ada, 2026-11-23; every tree base lane mf-ada2,
 2026-11-23). No Python import: `tools/python_free_dirs.sh` covers this

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HOST DOOR'S CALLS INTO THE METRICS (lane split-seams-a, round 3, 2026-12-08; the form of core/seam_neural.mojo):
 a composed score's metric (core/member_host_door.mojo `_score_composed`: PREDICT into a core buffer, then one of
 core/member_score.mojo's programs). In the single library these are the direct calls, inlined (@always_inline: the same

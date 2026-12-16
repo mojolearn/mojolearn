@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device driver of `gls_borders.mojo` (lane hr2-gbdt-host): the float
 columns' grids, every step on the device, the columns in chunks so the
 staging stays bounded. Returns, per float column, its borders WITH the NaN

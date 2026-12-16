@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL-SELECTION TYPED FUNCTION ENTRY (lane P3-F8 FN-MSEL, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a
 RUN the door sequences", row F8 of 7.1): the work the Python model_selection doors do between their UNPACK and the
 split plans, moved into core, Python-free. The generic C function call (core/function_call.mojo) reaches it through

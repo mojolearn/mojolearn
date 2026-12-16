@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Which image serves a Mamba block's carried-state forward and decode, and
 the CPU training image's own state slot (lane transformer-session-native,
 2026-11-12; the item the samba-sessions-native lane left open).

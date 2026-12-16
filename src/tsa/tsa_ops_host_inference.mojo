@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host forecast and in-sample prediction of the Holt-Winters operations
 table (core/tsa_entry_table.mojo), shared by the two CPU images' entries
 (tsa/tsa_ops_host.mojo, tsa/tsa_ops_forecast_host.mojo). No fit is imported

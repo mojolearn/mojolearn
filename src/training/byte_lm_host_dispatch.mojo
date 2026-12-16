@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Host ByteLM uses the same native descriptor transport and ownership interface
 # as GPU models. This table owns four existing model operations and profile readback.
 from training.byte_lm_config import ByteConfig, byte_lm_arithmetic_suffix

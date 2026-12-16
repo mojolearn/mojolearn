@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Transformer decoder-layer backward on the tape (the bindings' only backward since
 # 2026-10-19). plan AUTOGRAD_API (git history) section (c) item 2.
 #

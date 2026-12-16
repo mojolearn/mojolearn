@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forecaster operations of the x_sequence glue entry (lane
 calltable-xseq, 2026-11-11), over any executor. Request layouts:
 `core/xseq_entry_table.mojo`.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Admission of the float32 sequence lengths used by recurrent models."""
 
 from sequence.ops import FP

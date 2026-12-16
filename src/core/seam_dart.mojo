@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCHEMA TABLE'S CALL INTO THE DART PACKER (lane split-seams-a, round 3, 2026-12-08; the form of
 core/seam_neural.mojo; apart from core/seam_trees.mojo, whose Explain member reaches the schema table, so one module
 each keeps the import graph free of a cycle): core/trees_dart_words.mojo `dart_schema_finish` turns a DART

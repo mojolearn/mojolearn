@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Mamba-1 / Mamba-2 block-stack backward on the tape, and the block step op's
 # VJP. plan AUTOGRAD_API (git history) (c) 3. "Hand path" below names the launch walk
 # these rules reproduce, launch for launch; the device copy of that walk was

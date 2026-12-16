@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DEVIATION 2481: borrowed input and legacy List paths keep full model bits."""
 from std.testing import assert_equal
 from max.gpu.host import DeviceContext

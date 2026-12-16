@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GENERATION OPS of the operation session (lane x45c-causal-generate-program-decode,
 2026-11-09; plan plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) row X4,
 API note plan EXECUTOR_X1_API (git history) section 4).

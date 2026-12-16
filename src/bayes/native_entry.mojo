@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BAYESIAN SAMPLING GPU IMAGE'S TYPED TABLE (lane typed-core-L8 wave 5): two operations, the bodies of the former
 by-name `x_bayes_run` and `x_bayes_diag` exports (bayes/native_abi.mojo names the words). BAYES_OP_DEVICE_RUN is RUN
 of one sampling request (bayes/run.mojo words, bayes/device.mojo `run_device`); BAYES_OP_DEVICE_DIAG is RUN of one

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A META-ESTIMATOR'S MEMBER DEVICE (lane vdf-meta; core/meta_device_rule.mojo), in a process with no Python.
 
 1. the meta-estimator's own word: the shared rule and words (`function_device_member`): handed to a member naming

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE KERNEL UNIT'S ANSWER TO THE KERNEL METHODS TABLE SEAM (lane w8-core, 2026-12-12; asked by
 capi/split/unit_kernel.mojo `_answer`): the split form of kernel_methods/seam_km.mojo asks for this column's kernel
 methods provider table (layout: core/seam_ids_map.mojo SEAM_KERNEL_KM_ENTRY), answered with the code address of the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The resident (device-pool) operations of the x_decomp kernel-call table (x_decomp/descriptor_schema.mojo),
 # moved unchanged out of x_decomp/descriptor_device.mojo (lane untangle-loads-2, 2026-12-02) so a table that
 # serves only the address and resident operations (LinearRegression's TSQR table,

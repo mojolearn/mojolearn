@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE-FORMS NATIVE CHECK (audit of lane core-forms, 2026-12-10; ~/mojolearn-evidence/briefs-20261210/
 core-forms-AUDIT.md): the five forms the member cases cannot state yet (the case language has no word for a grid
 TREE construct, an untyped strided value, a two-plane descriptor, a method-description read or a function's handle

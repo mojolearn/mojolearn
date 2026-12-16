@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Preserve the base binding's existing route/limits/switches for the exact
 # float32 helpers used by neural models; numerical kernels remain unchanged.
 from std.math import isfinite

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GraphIR AS A STATE OF THE C LIBRARY (lane nn1b, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.1 row
 importers.onnx.read, 8 row 62.3). `mojolearn.importers.onnx.read(path)` answers a GraphIR (bindings/mojolearn/
 importers/_graph.py :85: opset, inputs, outputs, nodes, initializers, source) built by the reader door

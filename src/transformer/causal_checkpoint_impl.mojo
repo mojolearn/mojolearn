@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed half-precision widening (from bindings/causal_checkpoint.mojo), split across host cores."""
 from std.memory import bitcast
 from gemm.f16_widen import f16_bits_to_f32

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """gamma='scale' exact sums, THE HOST COLUMN (lane/apple-fast-py2mojo-linear):
 `svm/impl/scale_gamma_limbs.mojo`'s limbs from one host loop, for the CPU

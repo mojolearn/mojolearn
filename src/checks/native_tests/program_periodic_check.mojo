@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.Program.fit
 """PROGRAM.FIT ON ARRAYS WITH CHECKPOINT_EVERY (lane driver-gaps, 2026-12-08): autograd/program_runtime.mojo's
 PERIODIC instance and THE ARRAY POSITION (autograd/program_training_checkpoint.mojo, record version 3), on the host

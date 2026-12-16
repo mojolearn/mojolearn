@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL SESSION AS A MEMBER: family 62 NN_SESSION (lane NN1, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md
 sections 1, 3, 4.1, 5, 6, 8, 10, 12; the schema core/schema/nn_session.json; the route row
 core/member_route_rows_nn1.mojo). One entry, `session_member_v2`, named directly by the C library's route row.

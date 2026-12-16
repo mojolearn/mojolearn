@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IVF-Flat sample-filter short-fill on the device and in the host column.
 
 Ported from the filter case of `arm_short_fill` in

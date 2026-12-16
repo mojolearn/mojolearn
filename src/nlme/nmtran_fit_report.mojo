@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE NONMEM-ORDER OUTPUTS OF A FIT IN CORE (lane lack-b3, 2026-12-07): the door's `nmtran_pack_fit`
 (bindings/nlme_nmtran_door.mojo:335-386) and `nmtran_to` (:389-413) as typed Mojo, read by the NLME member

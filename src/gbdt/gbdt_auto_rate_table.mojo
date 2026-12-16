@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CatBoost's automatic learning-rate coefficient rows, beside `gbdt_auto_rate` (gbdt/trees_gbdt_fit_run.mojo), which
 turns one row into the rate.

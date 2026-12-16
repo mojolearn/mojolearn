@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native dispatch for the existing metrics program and range I/O routes.
 
 v3 (lane vdf-xm-wire, 2026-11-24): ONE store for resident metric inputs, the

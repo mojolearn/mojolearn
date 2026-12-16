@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CausalLM decode program behind a native registry handle (lane
 causal-lm-sessions-native, 2026-11-11). Shared by the transformer and Mamba
 images' session entries; each image names its own registry, so a program is

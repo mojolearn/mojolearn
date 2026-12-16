@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Distribute whole FP32-v1 dot leaves, then use the original balanced fold.
 
 Only automatic plan selection is intercepted. Explicit plan probes continue

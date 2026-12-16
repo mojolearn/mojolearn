@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NNMODELS UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branches of core/member_host_surface.mojo
 for Mlp, Sequence and Cnn (X's rank and emptiness in `_buffer.as_f32_c`'s words, a rank-3 X by ABI 8's step count) and
 the fitted shape of fam2g's five families, moved here unchanged (core/member_admit_linear.mojo's note). Family code (the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Resident byte LM trainer sessions as native registry handles (lane
 byte-lm-sessions-native, 2026-11-11).
 

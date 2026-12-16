@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing label-related hotpath dispatch, with no Python envelopes.
 
 The measured switches, dtype/size coverage, kernels and host refusal replay

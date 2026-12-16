@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forecast inference image's column of the ARIMA operations table
 (core/arima_entry_table.mojo, family ARIMA_TABLE_FORECAST): the entry
 `_mojolearn_forecast_host` publishes. Prediction and forecast from fitted

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DENSITY SCHEMA'S PARAMETER HOOKS (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16, FILE
 FIX "unknown_as_text" / "dict_rule"): KernelDensity's names and metric_params, as the door packs and checks them
 (bindings/member_density_boundary_door.mojo `_kde_words`, bindings/kde_public_native_unpack.mojo `_kde_validate`):

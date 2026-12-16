@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A HAND-OFF STORE BY NAME (lane seams, 2026-12-10; moved unchanged in behaviour out of causal/causal_plans.mojo,
 the orchestrator's decision on layer-rest-audit.md's open edge `ensemble/meta_admit_causal.mojo ->
 causal/causal_plans.mojo`): one admission keeps a value of its family until the member's NEW takes it, by a handle the

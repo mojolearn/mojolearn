@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of a chem request on the device column (lane nf-chem, 2026-12-01): operation 0 of the GPU image's typed table `chem_native_api_v1` (chem/native_entry.mojo)
 reads the request the door wrote (chem/run.mojo) and runs chem/chem_dev.mojo. Kept apart from chem/run.mojo so the

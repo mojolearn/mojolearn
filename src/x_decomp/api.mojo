@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The decomp lane's typed entries, written ONCE and instantiated for both
 executors: the Python doors in the sibling shell module (`*_py[DevExec]` in

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The tape's launch profile as text (lane ag-pass2-kernels, 2026-10-19).
 # The counting lives in the executors (sequence/launch_profile.mojo); the
 # tape marks which node kind issued the launches. Set MOJOLEARN_AG_PROFILE=1

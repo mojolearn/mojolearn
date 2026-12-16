@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Per-executor diagnostics. Disabled by default; clocks and allocation maps
 # are touched only during an explicit profile. Timings are inclusive host
 # call durations, not device-event timings and not performance evidence.

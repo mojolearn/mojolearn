@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The survival family against its pinned reference fixtures (lane oracle-G5, 2026-12-04; the scikit-survival
 metrics: lane oracle-G5c).
 

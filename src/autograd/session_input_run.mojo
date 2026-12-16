@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `Session.tensor`, `Session.ids` and `Session.state` (no Python): one admitted host input uploaded into
 the session, declared as state for `Session.state`. Moved unchanged out of the ops door
 (providers/python/autograd_ops_frontend_pyapi_door.mojo `ops_session_call_admitted_py`, the _SOP_TENSOR / _SOP_IDS /

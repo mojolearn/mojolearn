@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Sgd family as MEMBERS (core/member_abi.mojo, schema v2): the online
 linear fits SGDRegressor, PassiveAggressiveRegressor, SGDClassifier,
 Perceptron, PassiveAggressiveClassifier and SGDOneClassSVM.

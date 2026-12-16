@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """What every model of the mixed-models family shares (lane nf-mixed, 2026-12-01): the group layout, the fixed
 fold over groups, the pinned arithmetic, the mean and variance bodies of the three families and the small dense

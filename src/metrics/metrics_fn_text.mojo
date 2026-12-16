@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PYTHON'S NUMBER TEXT FOR THE METRICS' TYPED FUNCTION ENTRY (audit-p3-f1b, 2026-12-06): classification_report's text
 form (Python's default, output_dict=False) built in core exactly as bindings/metrics_exp_cls_door.mojo `_report` formats
 it with str.format, and the number words of the warnings and refusals.

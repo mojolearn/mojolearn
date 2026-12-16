@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROUTE of the Select members (lane vdf-scope-neural; core/select_member.mojo `_gathers`, `_fold_y`),
 in a process with no Python, on the host x_prep transport.
 

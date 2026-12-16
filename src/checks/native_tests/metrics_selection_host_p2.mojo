@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """precision_recall_curve against the counts at every threshold (ported
 from python/mojolearn/tests/test_metrics_selection_host_p2.py
 `test_precision_recall_curve_matches_counts_at_each_threshold`).

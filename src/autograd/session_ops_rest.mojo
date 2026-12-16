@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's norms, parameterised activations, multi-head attention, positional encoding, losses and raw
 state-space scans as `ops.Session` operations (lane session-ops-rest, 2026-11-25; session codes 160..179).
 

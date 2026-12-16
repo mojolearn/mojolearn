@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The trees family against its pinned scikit-learn fixtures (lane oracle-G2b, 2026-12-04).
 
 `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor` (the two classifiers also on a y of two outputs, op MULTI_FIT, lane trees-multioutput),

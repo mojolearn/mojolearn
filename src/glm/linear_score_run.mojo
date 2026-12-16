@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native R² program ownership and prediction directly into its arena."""
 from std.memory import unsafe_memcpy, bitcast
 from core.hostptr import f32_ptr

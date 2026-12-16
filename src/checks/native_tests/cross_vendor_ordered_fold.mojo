@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.cross_vendor.ordered_fold
 # oracle-invariant: mojolearn.cross_vendor.fold_pair
 """THE ORDERED FOLD OF k SHARDS IN ONE CALL (lane vdf-linalg, 2026-11-24): cross_vendor's `fold_pair` /

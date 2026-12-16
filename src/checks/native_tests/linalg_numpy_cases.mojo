@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NumPy's contract for `linalg.qr`, `eigh`, `svdvals` and `svd`: the case bodies of linalg_numpy_contract.mojo (host
 column) and linalg_numpy_contract_gpu.mojo (device column) (lane py2mojo-D6, 2026-11-22). Importable; no `main()`,
 no `test_*`: the x_decomp device image does not compile in the host column build, so each column's file imports only

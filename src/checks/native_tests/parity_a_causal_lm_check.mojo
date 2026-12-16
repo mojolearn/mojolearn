@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CausalLM's `device` at build (audit parity-tests E, chunk 2): what the old package's
 bindings/mojolearn/tests/test_causal_lm_device_boundary.py (last at e8b04101e1^) checked and no current check did,
 through the core's one build (transformer/causal_lm_core.mojo `causal_core_build`, which CausalLM.load and the

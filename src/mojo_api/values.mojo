@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MOJO ADAPTER'S OWN VALUES (lane mojo-link-c, 2026-12-11): the Mojo forms a caller builds and the runtime lays out
 as the C words (mojo_api/capi_pack.mojo), and the names Mojo gives the header's codes. Nothing here is the core's: the
 core is reached only through the built C library (mojo_api/capi_extern.mojo), and no value here crosses the C boundary

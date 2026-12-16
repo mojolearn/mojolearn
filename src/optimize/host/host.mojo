@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family on the host column (lane nf-lpqp, 2026-12-01). HOST ONLY: no DeviceContext, no kernel. The
 QP and PDLP operations are optimize/device.mojo's, problem for problem, and every problem's arithmetic is the same

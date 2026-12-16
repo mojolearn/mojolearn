@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Prescribed public option table and native empty-core label fill.
 
 The table is the original public metric/method contract, including admitted

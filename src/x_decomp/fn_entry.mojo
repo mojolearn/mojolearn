@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DECOMPOSITION FUNCTIONS' ENTRY (lane P3-F3b, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row F3b and
 section 4): `mojolearn.decomposition.functions.v1`, one Python-free `NativeDescriptorCall` for the seven top-level
 decomposition functions (lu_factor, lu_solve, solve, lstsq, randomized_svd: bindings/mojolearn/_decomp_linalg.py;

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLASSIFIER PROGRAM RUN, HANDED OUT (lane untangle2-map, 2026-12-09; seam 502, core/seam_ids_map.mojo). In the
 single library the function here is the run itself, inlined (@always_inline: one direct call of
 x_prep/prep_classify_run.mojo `cls_borrowed_run_body`). A split build stages capi/split/front/x_prep/seam_cls_run.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The executor's bounded loop over compiled step ops, on one DeviceContext
 # (lane fix-d3-executor-loops, 2026-11-08). See autograd/program_loop.mojo
 # for the register block, the four parts of a bounded loop and the timers.

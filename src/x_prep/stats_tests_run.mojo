@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the statistics functions (lane stats-kit-1, 2026-11-29): the typed operands and the stage builders of
 their x_prep programs (units in x_prep/stats_tests.mojo and rank_genes_groups' x_prep/markers.mojo).
 

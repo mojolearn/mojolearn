@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native KMeans fixtures: independent small geometric oracles through the actual KMeans provider. The host
 column runs its owners across host workers; the device column exercises one shared device context in order."""
 from std.memory import bitcast

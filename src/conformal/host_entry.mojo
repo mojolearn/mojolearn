@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONFORMAL HOST COLUMN'S TYPED ENTRY (lane P3-F6a FN-CONFCAUSAL, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 4.4: "for the Ed families a host typed entry over the existing `run_host(address, count)` is written first"). The
 host twin of the GPU image's table (conformal/native_entry.mojo `conformal_native_v1`): the SAME one operation, RUN of

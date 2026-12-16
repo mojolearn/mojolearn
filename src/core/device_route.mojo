@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device route of one estimator, as native words: the ONE rule, its words
 and the ONE route value every family shares.
 

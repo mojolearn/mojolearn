@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device kernels of the Monte Carlo pricing and risk family (lane nf-montecarlo, 2026-12-01): one thread per
 unit of mcrisk/units.mojo, mcrisk/reduce.mojo, mcrisk/paths.mojo, mcrisk/risk.mojo and mcrisk/copula.mojo. Every kernel

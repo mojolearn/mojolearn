@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A PARAMETER GRID'S CALL WORDS (model_selection/split_grid.mojo's module note): each grid entry's rank among its
 dict's keys in sorted order and the words core/member_host_door.mojo `member_host_call` writes for a SPLIT grid state.
 Moved unchanged out of model_selection/split_grid.mojo by lane untangle-front (2026-12-09): the host door is shared code,

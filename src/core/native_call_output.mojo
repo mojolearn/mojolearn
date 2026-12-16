@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Caller-owned native ABI output. Expose its field addresses only through a
 # `mut` reference held by an out-of-line call (core/native_descriptor_call.mojo
 # `native_descriptor_call_spans`), so the storage is real memory for the whole

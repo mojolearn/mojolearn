@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ImportedTreeModel's construction words (lane misc-a, 2026-12-07; core/schema/explain.json, the member
 xtrees/import_member.mojo): the schema hook on `model_str` that reads it beside `model_file` and packs the model's
 source into the NEW words, with the door's construct-time checks in their order and words

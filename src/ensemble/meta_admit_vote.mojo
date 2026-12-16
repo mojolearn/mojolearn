@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META ADMISSION OF LANE E1a, BY NAME (pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3, 7.1 row E1a):
 VotingClassifier / VotingRegressor (kinds 0 / 1), StackingClassifier / StackingRegressor (2 / 3), OneVsRestClassifier
 (4), CalibratedClassifierCV (5), MultiOutputClassifier / MultiOutputRegressor (12 / 13) made by the C library from

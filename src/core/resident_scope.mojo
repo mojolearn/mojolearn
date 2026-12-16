@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CALLER-HELD RESIDENT SCOPE OF THE C LIBRARY (lane doors-device, 2026-12-09; P1 of
 ~/mojolearn-evidence/briefs-20261209/deleted-doors-audit-RESULT.md; audited and reworked by doors-device-audit, same
 day: the per-call cost, the thread key, the metric programs).

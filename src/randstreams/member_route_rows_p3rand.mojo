@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE COPULA AND RANDSTREAM ROUTE ROWS (lane N-RAND, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1,
 7.0, 7.1 row N-RAND): the member families COPULA (52) and RANDSTREAM (53) on this library's column (host or one GPU
 vendor) and numeric mode, with NO Python and NO table a Python image publishes. The signature and meaning of

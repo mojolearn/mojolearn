@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Ordered FP32 data parallelism and single-device replay for ByteTrainer.
 
 The logical shard count and order are independent of the physical device count.

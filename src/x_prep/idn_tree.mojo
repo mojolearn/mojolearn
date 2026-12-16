@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """LANE ml-prep-nb (2026-10-04): the device's spelling of the lane-tree
 order (x_prep/idn_fold.mojo) for `te_global`, `te_enc` and `ii_gram` under

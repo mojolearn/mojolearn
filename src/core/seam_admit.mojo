@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SHARED HOST SURFACE'S CALLS INTO THE FAMILIES' ADMISSION (lane split-seams-b, 2026-12-08):
 core/member_host_surface.mojo asks a family for the admission rows only that family's code makes (its X shape words,
 its value part, its settings rows, its rows after FIT_XY, its weights, the GPU column's deferred X test read from its

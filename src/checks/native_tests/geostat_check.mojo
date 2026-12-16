@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HOST ONLY. The geostat family's closed-form checks (geostat/checks/geostat_suite.mojo, lane nf-kriging,
 2026-12-01): the tree fold, the empirical variogram (line, directions, Cressie-Hawkins), the variogram models and
 their fit, simple, ordinary, universal and local kriging, on the host column (geostat/run.mojo run_host).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU-safe half of `umap/sparse_graph.mojo` (lane rehearsal-suite-green,
 2026-10-08): the CSR graph struct and the per-row and per-cell scalar

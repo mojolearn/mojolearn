@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The recurrent estimators' options (lane rnn-parity, Andrew 2026-11-25; checks by lane rnn-parity-D).
 
 The Mojo entries are called directly: sequence/ops_impl.mojo rnn_fit_impl / rnn_predict_impl (their plain forms

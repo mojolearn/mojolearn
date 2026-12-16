@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`move` (x_decomp/moves.mojo) on device-resident matrices (lane
 apple-fast-py2mojo-decomp, 2026-10-03): one thread per moved element, the

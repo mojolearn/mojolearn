@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Exact logical-group UInt64 minimum, independent of physical subgroup width.
 
 Only integer minimum may change its tree here. Floating-point sums must retain

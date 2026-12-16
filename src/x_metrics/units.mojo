@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The op table: op id -> unit. python/mojolearn/_expansion_metrics.py `_OPS`
 carries the same ids; the runners refuse an id outside the table."""

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The BGMM descriptor over the unchanged cluster execution owner
 (core/bgmm_native_api.mojo). Transport only: ENTRY_BGMM and
 ENTRY_BGMM_SCORE run exactly as `x_cluster_call` runs them."""

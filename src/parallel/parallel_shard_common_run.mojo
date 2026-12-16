@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed parts of the parallel shard driver (RUN): the driver read shift, the numerical
 operation names, the dtype item table, the driver negative control's switch and the trace records
 (`ShardTraceRecord`). The pool is a typed record of the process pool door."""

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device-store rows for the forest images (lane vdf-scope-trees2a).
 
 - XF_FIT_ROWS on the ExtraTrees GPU image: a fit on rows TAKEN ON THE DEVICE

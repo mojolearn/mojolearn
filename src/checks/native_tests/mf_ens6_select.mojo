@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-ens6: SelectKBest's new member settings (core/select_member.mojo kind 1) in a process with no Python,
 on the host x_prep transport. Oracles: the select door's own chain (`mi_host`, the body of
 bindings/prep_select_native_door.mojo `prep_mutual_info_call` on the typed builders, as

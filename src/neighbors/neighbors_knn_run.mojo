@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """k-NN door RUN: the checks on typed values the NearestNeighbors and k-NN
 classifier/regressor public methods make, their refusal wording, and the
 typed host scans and copies the door used to run inline.

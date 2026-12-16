@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ENSEMBLE ROUTE ROW IN CORE (lane p3-e0 META-CORE, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.4):
 the META member family ENSEMBLE (39) on this library's column (host or one GPU vendor) and numeric mode, with NO
 Python and NO table a Python image publishes. Two entry points with exactly the signature and meaning of

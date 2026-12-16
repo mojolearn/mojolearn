@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The small helpers lane P3-F5 FN-SCI's typed function entries share (core/astro_fn_entry.mojo,
 core/pde_fn_entry.mojo, core/portfolio_fn_entry.mojo, core/optimize_fn_entry.mojo, core/mcrisk_fn_entry.mojo,
 core/pharmadev_fn_entry.mojo, core/pmx_fn_entry.mojo). Python-free; no state.

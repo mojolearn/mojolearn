@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native saved-model parsing and host-layout publication share the product
 # text reader, including simple and tensor CTR schemas and both tree shapes.
 from std.collections import Dict

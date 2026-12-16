@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The row-tile-then-fold order of `core/xtdz_coalesced.mojo::xty_launch` and
 `column_mean_launch` (lane fam2-shared, 2026-10-04), and its host column.

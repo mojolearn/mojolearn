@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ExtraTreesClassifier and ExtraTreesRegressor as MEMBERS (core/member_abi.mojo), family 15 (`MEMBER_FAMILY_EXTRA_TREES`).
 
 One entry, `extra_trees_member_v2`, published by each image that serves the

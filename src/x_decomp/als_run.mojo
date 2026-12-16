@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the native AlternatingLeastSquares owner
 (bindings/als_native.mojo is UNPACK and PACK): the confidence scale, the
 Philox factor draws, the one XD_ALS_FIT sweep call, the score row and the

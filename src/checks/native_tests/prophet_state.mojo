@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native Prophet state queries and exact piecewise-linear expectations.
 
 Fixture0 retains the original full default fit (120 days, weekly order3,

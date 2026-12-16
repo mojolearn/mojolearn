@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRAPH FAMILY'S X-SHAPE ADMISSION, a LEAF (sub-lane split-stack-nbr, round 3, 2026-12-08). Moved unchanged out of
 cluster/graph_member.mojo (which imports every name back): the kinds, their public names, the lifecycle's
 refusal wording and `graph_member_admit_shape`, the shape check the host door (core/member_host_surface.mojo

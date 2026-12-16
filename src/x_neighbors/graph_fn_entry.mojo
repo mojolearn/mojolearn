@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRAPH AND ANN FUNCTIONS' TYPED ENTRY (lane P3-F7 FN-GRAPH, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
 "a RUN the door sequences" and row F7 of 7.1): the work the Python doors do between their UNPACK and the family's RUN,
 moved into core, Python-free. The generic C function call (core/function_call.mojo) reaches it through the route row

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native parser fixtures with literal format bytes and independent expectations.
 
 Independent fixtures use separate owners and the existing host pool. No file,

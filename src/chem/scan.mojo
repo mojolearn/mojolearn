@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The exclusive scan of per-molecule Int64 word counts (lane nf-chem, 2026-12-01): a molecule's workspace offset is
 the sum of the counts before it. Three items, the same on both columns: block sums (CHEM_SCAN_BLOCK molecules a

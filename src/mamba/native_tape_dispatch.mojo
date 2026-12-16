@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Same single-use native Mamba tape owners and numerical helpers as the public
 # binding. The common provider owns reservation, GIL lifetime and object roots.
 from mamba.impl.mamba_shell_impl import (

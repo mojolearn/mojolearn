@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROUTE of the MLP, Sequence and CNN members in the C library (lane w75-seq-rows, 2026-12-14;
 sequence/member_route_rows_fam2g.mojo `seq_route_store_row`, core/seq_member_rows.mojo `member_rows_open`).
 

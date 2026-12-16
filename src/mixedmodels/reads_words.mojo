@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE BODY of the rows' fixed linear-predictor part (offset + log exposure) and of the result reads conf_int and
 predict (GPU-gap round, lane cov-nf-b, 2026-12-01), over float64 words (core/d64_words.mojo). The host column

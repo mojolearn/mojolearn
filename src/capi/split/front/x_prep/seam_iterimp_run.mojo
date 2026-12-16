@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """x_prep/seam_iterimp_run.mojo IN A SPLIT BUILD (lane seams, 2026-12-10; staged over it by tools/ops/capi_split.py,
 overlay "x_prep/seam_iterimp_run.mojo", for the front and every unit): the same name, one call of the prep unit
 (capi/split/unit_prep.mojo answers SEAM_PREP_ITERIMP_RUN with the single form's body over the addresses). Once per

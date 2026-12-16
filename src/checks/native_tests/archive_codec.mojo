@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent compressed fixtures and checked spans, one owner per pool task.
 
 This exercises public system codec libraries, including optional Zstandard;

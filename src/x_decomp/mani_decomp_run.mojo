@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the decomp lane's manifold estimators (lane entangled-mkit,
 2026-11-12): ClassicalMDS, MDS, Isomap and LocallyLinearEmbedding as typed
 steps on the typed kit (bindings/mani_kit_run.mojo `MRun`), statement for

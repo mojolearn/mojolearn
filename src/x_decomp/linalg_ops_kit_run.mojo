@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the linalg decompositions (qr, eigh, svdvals, svd): the typed
 x_decomp kit, python/mojolearn/_expansion_decomp.py's `_M` / `_Kit` for the
 operations `_linalg_impl` used, entry for entry (lane entangled-kits,

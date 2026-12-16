@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE COLUMN OF A CORE LIBRARY AND ITS REQUEST RULE (lane CAPI-DEVICES, 2026-12-06): which device, vendor and
 numeric mode a binary built from core serves, and the ONE rule that admits a (device, mode, vendor) request
 against it, with its refusal texts. Python-free and LIGHT: it imports no kernel table, so the schema

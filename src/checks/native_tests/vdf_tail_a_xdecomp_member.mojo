@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MEMBER WIRING of THE RESIDENT ROUTE for the XDecomp and manifold members (lane vdf-tail-a, 2026-11-24): the
 XDecomp member (core/xdecomp_member.mojo `xdecomp_member_v2`) driven as a cross-validation drives it, over the routes
 the door builds (providers/python/member_xdecomp_boundary_door.mojo `_table_route` / `_store_route` / `_mani_route`;

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest's time grid and class codes (lane nf-portfolio-rsf, 2026-12-01): operation 1 of
 "mojolearn.survx_rsf.v1", the same function on both columns (survx/rsf_native.mojo and survx/rsf_host_native.mojo

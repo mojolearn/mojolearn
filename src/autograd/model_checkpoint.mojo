@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential and operation-session checkpoints, in the checkpoint container
 of training/checkpoint.mojo (training/CHECKPOINT_FORMAT.md section 11).
 

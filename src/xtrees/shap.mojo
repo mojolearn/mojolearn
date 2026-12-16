@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """TreeSHAP over this library's flat forests: the per-unit chains that the
 device kernels (xtrees/shap_device.mojo, the GPU binding) and the host runner

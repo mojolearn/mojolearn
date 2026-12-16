@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Rank-N broadcasting binary ops, axis-set reductions, max and softmax along
 # any axis on the tape (lane ag-rankn-fold, plan AUTOGRAD_RANKN (git history) 2.1,
 # 2.2, 2.7). Every entry routes to the existing 2-D method whenever that

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neural blocks against their pinned reference fixtures (lane oracle-G2c, 2026-12-04).
 
 Four public names, one file each under checks/oracle_fixtures/blocks/ (written once, offline, by

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # fast-only: imported only inside a fast branch; no identical build reads this file
 """FAST-only Euclidean minimum spanning tree without the dense matrix (Apple).
 

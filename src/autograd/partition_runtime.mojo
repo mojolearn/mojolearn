@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native wavefront execution of a logically partitioned captured DAG.
 # Stages from different microbatches and independent tensor branches execute
 # concurrently on distinct physical workers. Node VJPs recompute locally;

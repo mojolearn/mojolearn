@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed values of one CausalLM layer run (no Python).
 
 A layer run of the block door and of the whole-model path is three steps

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN of the kernel methods door (bindings/kernel_methods_native_door.mojo):
 # typed requests for the named operations of the kernel methods provider
 # table (kernel_methods/descriptor_schema.mojo) and the one call that runs

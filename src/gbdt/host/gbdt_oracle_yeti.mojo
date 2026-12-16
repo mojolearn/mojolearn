@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """GPU-free. The host restatement of `gbdt/targets/kernel/yeti_rank.mojo` for the CPU
 column: the same task table (`gbdt/data/yeti_rank_tasks.mojo`), the same

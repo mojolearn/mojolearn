@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host arm of OPS_CNN_CONV_BLOCK and OPS_CNN_LINEAR
 (autograd/cnn_block_op.mojo): the device ops' words on the CPU column. A
 host module: only the host executor (sequence/exec.mojo

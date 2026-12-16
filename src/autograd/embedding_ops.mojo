@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE EMBEDDING TAPE OP (lane ag-embedding-op, 2026-10-19; TAPE_EVERYWHERE
 # path 4): the element bodies and the Exec drivers of Tape.embedding, a
 # row gather whose vector-Jacobian product is the run-sorted scatter-add of

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Mamba-2 zero-state prefill VJP's result type. The device VJP is
 assembled on the tape (autograd/rules_mamba.mojo::mamba2_tape_backward); the
 CPU column's hand walk is mamba/host/mamba2_prefill_chain.mojo.

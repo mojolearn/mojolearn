@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Analytic child Hessian bounds, candidate runner-up, and full GPU fits."""
 
 from std.testing import TestSuite

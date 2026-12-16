@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-del8 (2026-11-23): THE UNIT CLASSES (core/member_unit_classes.mojo), the native pass that replaced the
 member fit doors for a classifier unit whose rows lack a class (a bagging draw, a stacking cv fold). Exact
 oracles: the codes are written here and the held classes and re-coded codes follow by hand. Written, not run

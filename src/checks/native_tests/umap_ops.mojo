@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The UMAP operations table (core/neighbors_entry_table_umap.mojo), one case
 per entry UMAP's owner (bindings/mani_umap_native.mojo) calls, with
 expectations known by construction: the returned column count, a written

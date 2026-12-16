@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FORECAST SCHEMA'S PARAMETER HOOK (lane AUDIT-GEN, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16, FILE FIX
 "none_rule intercept_unless_differenced" of core/schema/forecast.json): ARIMA `trend` as the member's intercept word
 (the param's pack word, forecast.json word 8: the door's `k_`).

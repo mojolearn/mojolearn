@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """NETCDF CLASSIC, READ (lane hdf5, 2026-12-07; brief item 2: MINC1 is NetCDF classic): the classic format's header
 as the NetCDF specification (Unidata, "The NetCDF Classic Format Specification") lays it out, all words big-endian:

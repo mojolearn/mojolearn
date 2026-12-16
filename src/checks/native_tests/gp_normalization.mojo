@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual scaler/preparation/GP graphs with independent target statistics.
 
 The three full graphs retain the original 60x3/96x3 input bytes, kernel,

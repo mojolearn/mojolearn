@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RandomTreesEmbedding and DART host fits against the original Python checks (lane bm-rest-rte, 2026-11-23;
 ported from python/mojolearn/tests/test_x_trees_sanity.py `test_random_trees_embedding`, `test_dart` and
 `test_dart_options`).

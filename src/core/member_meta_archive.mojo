@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META-ESTIMATOR MODEL FILE (lane META-SAVE, 2026-12-06): every meta-estimator the C library makes by name
 (Voting*, Stacking*, OneVsRestClassifier, CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV,
 RandomizedSearchCV, RFE) SAVED TO BYTES and LOADED BACK through the C library's model file entries

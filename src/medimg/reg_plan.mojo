@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The registration and transform plans (lane nf-medimg, 2026-12-01): the words both columns hand to the image
 family (its zoom operation for a pyramid level, its gather words for an interpolation), formed on the host from

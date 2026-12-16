@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The AUC sort's in-block stages on one threadgroup (lane ag-pass6-rows,
 # pass-6 idea I, MOJOLEARN_IDN_AUC_BLOCK_SORT; autograd/row_ops.mojo has the
 # define, the launch arithmetic and op_row_bitonic_block, the host twin).

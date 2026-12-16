@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed request/result transport contracts, independent of numerical kernels.
 
 The witness checks the documented legacy entry words and returns distinct

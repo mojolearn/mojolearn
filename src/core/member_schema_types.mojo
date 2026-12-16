@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ESTIMATOR SCHEMA'S TYPES (lane CAPI, 2026-12-05): the language-neutral description of a public estimator's
 hyperparameters, read by core/member_schema.mojo (validate + pack named values into a member's NEW words) and
 filled by core/member_schema_table.mojo, which tools/ops/gen_member_schema.py WRITES from core/schema/<family>.json

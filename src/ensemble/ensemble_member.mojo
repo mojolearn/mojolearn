@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META MEMBER KIND (lane mf-meta3, 2026-11-23; core/member_abi.mojo,
 MEMBER-ABI-V2.md): VotingClassifier, VotingRegressor, StackingClassifier and
 StackingRegressor as MEMBERS of another meta-estimator, a search, a

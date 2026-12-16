@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Shuffle-split row order against an independent counter-key oracle, moved
 from test_native_cv_row_order.py (lane tmig-msel-metrics-tsa-1, 2026-11-14).
 

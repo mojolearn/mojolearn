@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A member's fold X on the device (lane vdf-scope-linear, 2026-11-24): the
 member side of THE FOLD X WORD (core/fold_x_device.mojo).
 

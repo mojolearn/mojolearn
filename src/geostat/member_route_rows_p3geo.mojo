@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE GEOSTAT FAMILY IN CORE (lane N-GEO, pass 3 wave 1, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 5.1, 7.1 row N-GEO; family 51 GEOSTAT): for (family, device, numeric mode, vendor), the filled `MemberPlan` a GEOSTAT
 member call needs, with NO Python and NO image loaded by Python, on this library's column, or a refusal in words.

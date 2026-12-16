@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A C STATE'S ENTRY AND ITS LOOKUP (lane w58-finish, 2026-12-13): the entry and table structs, the table's process
 slot, this library's word and the two lock-free lookups `member_state_at` and `member_state_find`, moved word for
 word out of core/member_state_table.mojo, which imports all of them back (every importer of that module finds them

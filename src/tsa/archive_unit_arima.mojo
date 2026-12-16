@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ARIMA'S MODEL FILES (lane split-seams-b, 2026-12-08; moved unchanged from tsa/archive_unit_series.mojo by lane
 layer-seq, 2026-12-10, so each unit's answer module is that unit's code alone): the branches of
 core/archive_member_entry.mojo `_save_members` / `_load_of` for ARIMA (family FORECAST: the nnmodels unit, which holds

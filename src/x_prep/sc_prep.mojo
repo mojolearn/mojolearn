@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Count-data preprocessing as x_prep units (lane sc-prep-1, 2026-11-28): the row-total normalizer with a column
 subset, the log transform, the clipped scaler, the variable-column recipes (seurat, cell_ranger, seurat_v3) and the

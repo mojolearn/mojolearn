@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_prep program transport table (core/prep_entry_table.mojo), natively.
 
 Ordered preconditions first (they share the one process table): a caller

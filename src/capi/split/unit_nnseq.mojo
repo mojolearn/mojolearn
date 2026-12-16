@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL MODEL STACK UNIT of the split C library (cut out of the nnrt unit, 2026-12-15; capi/split/unit_nnrt.mojo
 THE FOUR NEURAL STACK UNITS; core/split_unit.mojo): the Sequential / CNN / RNN model table
 (sequence/model_host_dispatch.mojo and sequence/model_device_dispatch.mojo `model_native_v1`: its fits instantiate

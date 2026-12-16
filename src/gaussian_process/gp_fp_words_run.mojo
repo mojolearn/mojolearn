@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of the Gaussian process's packed fingerprint words (lane api-gaps-nn, 2026-11-29): the bit unpack that
 bindings/gp_fp_words_unpack.mojo (UNPACK: the type and kernel-tree tests, the word admission, the output array)

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the GBDT GPU binding (bindings/_mojolearn_gbdt.mojo): the fit's
 slot checks and device fit, the resident registry lock, the borrowed-buffer
 pointer helpers and the typed bodies of the two-level FeatureFreq and

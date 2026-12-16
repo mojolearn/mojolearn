@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Private named-operation ABI for sibling native modules. These are not public
 # Torch/MAX per-operation adapters. All 64-bit metadata vectors are borrowed
 # until return; the provider holds buffer/module owners and the GIL boundary.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RadiusNeighbors RUN: the typed radius query, no Python.
 
 A radius query's output size is not a function of its inputs, so RUN is two

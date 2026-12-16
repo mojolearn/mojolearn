@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GaussianMixture descriptor (core/mixture_native_api.mojo) over the
 unchanged typed bodies. Transport only; no Python."""
 from core.native_descriptor_abi import NativeDescriptorError

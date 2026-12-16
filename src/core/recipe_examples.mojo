@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SHIPPED RECIPES (lane recipe-core, 2026-12-07): `verify --recipe example:<name>` of the old package
 (bindings/mojolearn/_verify_recipe.py EXAMPLES), in core, as each recipe's JSON text, for core/recipe_run_entry.mojo.
 tools/ops/gen_numpy_ziggurat.py checks that these are EXAMPLES, recipe for recipe (json.dumps(sort_keys=True) equal),

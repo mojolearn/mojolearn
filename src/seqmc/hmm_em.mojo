@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Baum-Welch's K-sized steps as per-state bodies (lane cov-nf-a, 2026-12-01, the GPU-gap round): the parameter
 tables, the initial parameters, the M-step and the iteration's control, ONE body each (AGENTS.md "One body per

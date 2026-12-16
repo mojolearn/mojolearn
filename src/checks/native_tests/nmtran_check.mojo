@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The NM-TRAN control-stream reader of the nonlinear mixed-effects family (lane nmtran-1, 2026-11-29;
 nlme/nmtran.mojo, the code the door bindings/nlme_nmtran_door.mojo runs for read_nmtran, from_nmtran and to_nmtran).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE'S SPARSE ADMISSION, NATIVE CASES (lane sparse, 2026-12-07; docs/plans/C_LIBRARY_SPARSE_INPUT.md 6 row SP1:
 "the suite: CSR / CSC / COO x I32 / I64 x F32 / F64 x zero / one-based give the same member words as a stored fixture
 CSR; CSC and CSR of one matrix give identical words; the parallel densify equals the serial one's words; each

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branches of core/member_host_surface.mojo's
 admission for HDBSCAN (the fit's finite X and y, its row floor after FIT_XY), MiniBatchKMeans and the XCluster family
 (finite X), the k-NN estimators (y's rows and finite y), PolynomialCountSketch (finite X), Spectral's precomputed

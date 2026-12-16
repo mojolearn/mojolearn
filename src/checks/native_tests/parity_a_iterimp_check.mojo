@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IterativeImputer options the old door test covered and no current check does (audit parity-tests E, chunk 4,
 2026-12-09; from e8b04101e1^ bindings/mojolearn/tests/test_native_prep_iterimp_door.py `test_door_matches_former_route`
 CASES: imputation_order 'roman' / 'arabic', max_iter=0, skip_complete=True, missing_values=0.0). The old test compared

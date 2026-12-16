@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BUSY LOCK of the Transformer block sessions, enforced (lane lock-fix2, 2026-12-10;
 transformer/native_block_dispatch.mojo BLOCK_BUSY). Before, RESERVE (op 0) was an unlocked test-and-set "with the
 caller's GIL / lock held"; the nn_block kinds are MEMBER_GIL_FREE, so two threads naming one session could both

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The chunked LM head v2 host stages against a Float64 reference (ported from
 `python/mojolearn/tests/test_chunked_lm_head_door.py`, lane tmig-training,
 2026-11-14).

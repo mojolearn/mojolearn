@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pharmacometric simulation diagnostics' bodies (pmx/words.mojo) and host column (pmx/host.mojo) against
 values worked by hand or taken from the references (lane nlme-sim-1, 2026-11-29). Every unit is independent and the
 table runs across the host cores.

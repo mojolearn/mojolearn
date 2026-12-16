@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The CPU inference entries expose the same private operation ABI as the GPU
 # entries. Each path calls the original native host numerical owner; provider
 # admission and lifetime management remain shared and outside this module.

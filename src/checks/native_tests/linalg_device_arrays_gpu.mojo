@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.linalg` on training device arrays (lane vdf-linalg4, 2026-11-24; gemm/linalg_dev_arrays.mojo): for small
 fixtures, the device-array entry (operands uploaded once into pool handles, the result read back from its handle)
 gives the same bytes as the host-address entry of the GPU image (gemm/linalg_native.mojo) and as the host column the

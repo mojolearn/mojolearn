@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Resident-center identity and release state; storage pins live at PACK."""
 from cluster.kmeans_native_api import KMeansNativeDriver
 

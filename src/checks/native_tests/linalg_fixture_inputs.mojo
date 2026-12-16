@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The stored linalg inputs (fixtures/linalg_numerical/<name>.f32, raw little-endian float32 words), read for
 linalg_numerical and linalg_decompositions. A helper module: no `main()`, no `test_*`."""
 from std.memory import bitcast

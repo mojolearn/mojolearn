@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Bounded stable four-bit radix scheduling for explicit I19 experiments.
 
 No production default changes. Integer counts/ranks preserve the unique

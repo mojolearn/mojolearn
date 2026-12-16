@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE GATE: the Mojo encoder against a second, independent Python encoder of
 the same algorithm, id for id, over a vocabulary mojolearn trains itself.

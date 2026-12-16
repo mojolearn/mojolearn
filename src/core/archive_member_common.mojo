@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE OF A MEMBER STATE, SHARED PART (lane P3-S1 SAVE-LOAD, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 section 6): what every format's save and load body (core/archive_member_<group>.mojo) needs around the ONE reader
 (core/native_archive_reader.mojo `native_archive_<format>_plan`) and the ONE writer (core/native_archive_writer.mojo

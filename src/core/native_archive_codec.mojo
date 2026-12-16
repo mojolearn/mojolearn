@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native ZIP decoding through the public LP64 zlib/bzip2/liblzma/Zstd ABIs.
 
 Each stream is intrinsically ordered; the archive reader schedules independent

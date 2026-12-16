@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of `providers/python/autograd_ops_frontend_pyapi.mojo` (wave 8 run
 split): the session operation codes, their name table (one per process) and
 the metadata append helper. Typed Mojo only: no Python import."""

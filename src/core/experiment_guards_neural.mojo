@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in strategy admission for the neural bindings (training, transformer, Mamba, embedding, byte LM, sequence, CNN, tokenizer).
 
 Each binding of this family imports NEURAL_GUARDS_OK and asserts it in its build function, so every compile of one of

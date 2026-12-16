@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CROSS_VENDOR ROUTE ROW (lane P1c, pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, 7.1 row
 P1c): the member family CROSS_VENDOR (77: P1b holds 76, docs/plans/C_LIBRARY_NN_SURFACE.md section 8 "P1b and P1c
 take 73 onwards", 73-75 being taken since) on this library's column (host or one GPU vendor) and numeric mode, with

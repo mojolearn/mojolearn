@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The typed bodies behind `bindings/ivf_index_arrays.mojo`'s Python doors
 (lane thin-trees-metrics, 2026-10-21: moved word for word out of that shell,

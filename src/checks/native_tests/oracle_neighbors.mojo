@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neighbors family against its pinned references (lane oracle-G7b, 2026-12-04): k-NN, radius, nearest
 centroid, label propagation and spreading (scikit-learn 1.9.1), PageRank (networkx) and connected components
 (SciPy), each file written once, offline, by tools/oracle/gen_neighbors.py (its docstring holds the words).

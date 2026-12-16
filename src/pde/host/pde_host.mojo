@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The PDE family on the host column (lane nf-pde, 2026-12-01): the bodies of pde/pde_body.mojo, every grid point
 of a step split across the host's cores in fixed chunks of PDE_HOST_CHUNK points (a chunk count that depends only

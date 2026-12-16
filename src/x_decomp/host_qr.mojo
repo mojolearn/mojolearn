@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU column's Householder QR, `host_qr_factor`'s words at CPU speed
 (lane decomp-cpu, 2026-09-28). Host only: compiled into the CPU host binding.

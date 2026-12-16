@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # ARBITRARY-RANK SHAPES FOR THE TAPE (lane ag-rankn-core, 2026-10-20;
 # plan AUTOGRAD_RANKN (git history) sections 1.1, 1.2 and 1.4).
 #

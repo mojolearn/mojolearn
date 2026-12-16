@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROB UNIT'S HOST ADMISSION (lane split-wiring, 2026-12-09): the NaiveBayes / Discriminant branches of
 core/member_host_surface.mojo's admission (empty X, the value part, NaiveBayes' weights), moved here unchanged from
 kernel_methods/member_admit_kernel.mojo. Round 3 moved NaiveBayes and Discriminant from the kernel unit to the prob unit

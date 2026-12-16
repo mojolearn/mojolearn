@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CNNClassifier fit and predict on the program executor (lane
 x8-cnn-on-executor, plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) row X8).
 

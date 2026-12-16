@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The two executors of the decomp lane's cells: `x_decomp/device.mojo`
 (`DevExec`, one thread per output on the GPU) and `x_decomp/host.mojo`

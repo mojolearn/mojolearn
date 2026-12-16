@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """DistributedProgram AND PartitionedProgram AS C STATES (lane P1c2, 2026-12-07; p1c-RESULT.md "the follow-up
 design", nn1-RESULT.md "Still not served"): kinds 5 and 6 of the neural session family (62, autograd/

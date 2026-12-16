@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The executor body of GARCH simulation (audit-new-finance, 2026-12-06): the x_sequence glue operation
 XS_GARCH_SIMULATE (core/xseq_entry_table.mojo) over any executor (the host image: elements across the host's cores;

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The FastICA, FactorAnalysis, LatentDirichletAllocation and random
 # projection operations of the x_decomp kernel-call table
 # (x_decomp/descriptor_schema.mojo XD_ICA_FIT .. XD_RP_PROJECT; lane

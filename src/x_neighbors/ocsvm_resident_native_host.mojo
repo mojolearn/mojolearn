@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU provider retains its existing nonresident OneClassSVM route."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from svm.ocsvm_resident_api import OcResidentKernels, OcResidentRequest

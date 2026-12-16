@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META UNIT'S ANSWER TO THE C ROOT'S CONFORMAL HELD-MODEL SEAM (lane untangle-front, 2026-12-09; asked by
 capi/split/unit_meta.mojo `_seam`): the split form of core/seam_capi_results.mojo sends a conformal class's
 estimator_ / estimators_ read here (core/seam_ids_front.mojo layout: addresses [plan, name, the caller's

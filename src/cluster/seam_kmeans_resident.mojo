@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER FAMILY'S RESIDENT K-MEANS FIT, HANDED OUT (audit of lane untangle2-meta, 2026-12-09; OWED O10 of
 untangle-series-stats). The SeqMC GaussianHMM's device init (seqmc/hmm_device.mojo `_kmeans_centers_device`) fits
 k-means on the X its fit already uploaded: cluster/estimator.mojo `kmeans_fit_rows_resident` on the caller's

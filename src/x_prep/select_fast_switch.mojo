@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The switches of the `fast` f_regression / f_classif tiles (x_prep/select_fast.mojo) and the two op codes its
 callers test, moved unchanged out of that fast-only module so that x_prep/device.mojo, which every build reads,

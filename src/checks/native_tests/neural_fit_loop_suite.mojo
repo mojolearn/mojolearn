@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neural trainers' fit loop record (`fit_loop_`; lane alm-neural,
 2026-11-24, parent ab-loop-mode), through the descriptor entries the public
 doors call, on one executor of the caller's column.

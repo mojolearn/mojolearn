@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """xtrees/seam_ada_fit.mojo IN A SPLIT BUILD (lane untangle3, 2026-12-09; staged over it by tools/ops/capi_split.py,
 overlay "xtrees/seam_ada_fit.mojo", for the front and every unit): the same name, one call of the trees unit
 (capi/split/unit_trees.mojo answers SEAM_META_ADA_FIT with the direct call `result[] = ada_fit_run(plan[])`) with the

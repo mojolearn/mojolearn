@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native linear fit requests, results and compiled primitive operation ids."""
 comptime LINEAR_FIT_ABI = "mojolearn.linear.fit.v1"
 comptime RIDGE_FIT_ABI = "mojolearn.x_linear.ridge.v1"

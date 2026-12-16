@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TSNE as a MEMBER of family 42 Tsne (core/member_abi.mojo; lane typed-core-L5, wave 5).
 
 One entry, `tsne_member_v2`, published by the two x_ann images beside their ANN operations table

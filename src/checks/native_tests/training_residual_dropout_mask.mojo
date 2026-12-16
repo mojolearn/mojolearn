@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The residual-dropout layer's forward and backward obey one mask, moved
 from test_public_verifier_gap_methods.py
 `test_residual_dropout_forward_and_backward_obey_same_mask` (2026-11-15).

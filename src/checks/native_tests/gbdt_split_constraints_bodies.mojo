@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The boosting split-constraint bodies against known values (lane
 gbdt-constraints-3, 2026-11-29).
 

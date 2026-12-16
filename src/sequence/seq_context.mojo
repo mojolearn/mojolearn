@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The image's ONE shared sequence context (`sequence_ctx`): the context every `DeviceExec` (an ops.Session's
 executor) runs on. Moved out of sequence/exec_device.mojo unchanged (same slot name, version and layout; leftovers,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent wire-contract oracles for local fixed descriptor requests.
 
 The fake entries never dereference payload addresses. Distinct sentinels name

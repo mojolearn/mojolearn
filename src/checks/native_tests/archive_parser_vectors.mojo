@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Fixed archives from Python stdlib zipfile; plaintext NPY is hand-authored.
 Prepared only at development time. Runtime fixtures use no Python or NumPy.
 """

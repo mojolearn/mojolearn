@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PHARMADEV FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
 "a RUN the door sequences"): the work bindings/pharmadev_native_door.mojo does between its UNPACK and the table
 "mojolearn.pharmadev.native.v1" (its subject grouping, per-subject values, requests, failure words and the PACK of

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Brute-force k-NN under metric='inner_product' on the device.
 
 Ported from `test_inner_product_is_the_largest_products` in

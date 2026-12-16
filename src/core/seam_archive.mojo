@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FRONT'S CALLS INTO THE FAMILIES' MODEL FILE BODIES (lane split-seams-b, 2026-12-08): core/archive_member_entry.mojo
 asks the family that owns a fitted state for its file's members (save), and the family that reads a format for its
 load body. In the single library these are the direct calls below, by family, to the per-unit bodies

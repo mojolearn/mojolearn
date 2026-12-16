@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The ExtraTrees HOST forest fits: the reference loops over sklearn's host
 splitter (`fit_classification`, `fit_regression`) and the CPU column's

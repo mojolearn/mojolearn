@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE PARALLEL FOLD ORDER of the sequence lane's series fits (from
 lane/hr2-kpca-seq e99030f6f, 2026-10-02; brought onto the team kernels by

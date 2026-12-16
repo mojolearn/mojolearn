@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.chem mojolearn.chem.read_smiles mojolearn.chem.molecular_descriptors
 # oracle-invariant: mojolearn.chem.morgan_fingerprint mojolearn.chem.path_fingerprint
 # oracle-invariant: mojolearn.chem.butina_clustering mojolearn.chem.maxmin_pick mojolearn.chem.DESCRIPTOR_NAMES

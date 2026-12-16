@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent filesystem byte and POSIX spelling fixtures, task-local storage."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require

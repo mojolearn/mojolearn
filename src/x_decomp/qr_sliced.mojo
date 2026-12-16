@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SLICED geqrf / orgqr (lane hr-qr, 2026-10-02): the order of every fold of
 the unblocked Householder QR (DEVIATION 5320) and the scalar steps shared by

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Bayesian sampling family's native checks (lane nf-mcmc, 2026-12-01): the TestSuite entry of the suites in
 bayes/checks/sampler_checks.mojo (the stream, the models, the schedule, the samplers' moments, and on a GPU build the
 device column against the host column word for word) and bayes/checks/diagnostics_checks.mojo (R-hat, ESS, MCSE

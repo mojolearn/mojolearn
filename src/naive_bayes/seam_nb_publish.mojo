@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NAIVEBAYES AND DISCRIMINANT MEMBER PUBLICATIONS, ASKED OF THE PROB UNIT (lane untangle-classical, 2026-12-09).
 The x_prep transport (x_prep/transport_host.mojo, x_prep/transport_device.mojo) publishes the two member tables under
 its own key when it publishes itself: the members run their programs through the transport entry their route

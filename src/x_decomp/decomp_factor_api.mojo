@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed requests of the FastICA, FactorAnalysis, LatentDirichletAllocation
 and random projection drivers, and their calls through the x_decomp
 operations table (RUN: typed Mojo values only, no Python object).

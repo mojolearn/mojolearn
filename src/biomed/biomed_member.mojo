@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE BIOMED MEMBER FAMILY (lane NEW-BIOMED, 2026-12-06; core/member_abi.mojo): the healthcare and biomedical
 estimators served through the C library's member calls, one entry `biomed_member_v2` for every kind:

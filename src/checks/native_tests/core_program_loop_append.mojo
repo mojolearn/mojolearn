@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The bounded program loop over an append-only KV cache: the state a loop
 leaves does not depend on its chunk (lane fx-kv-inplace, 2026-11-18).
 

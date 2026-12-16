@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The minimum-CVaR portfolios (lane new-finance, 2026-12-06; portfolio/cvar_body.mojo through the portfolio table's
 host column, operation 3, and the function entry portfolio/cvar_fn_entry.mojo). TESTS COMPARE THE ACHIEVED TAIL
 LOSS AND THE CONSTRAINTS, never the weights alone (equivalent portfolios can differ in their weights).

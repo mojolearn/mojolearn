@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KMeans refuses a distance metric code it does not implement (audit parity-tests E, chunk 1, 2026-12-09; from
 e8b04101e1^ bindings/mojolearn/tests/test_cpu_training_misc.py `test_an_unsupported_metric_refuses_on_the_host_when_built`,
 its second half: `KMeans(metric=2)`, the code the deleted cosine metric used, must be refused by name, never accepted

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BayesianRidge's and ARDRegression's posterior against scikit-learn (lane mf-iterimp2, 2026-11-23).
 
 The x_linear member (core/xlinear_member.mojo) over the host column's operations entry

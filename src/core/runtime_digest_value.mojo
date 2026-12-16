@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.digest(value)` OF ANY VALUE through the C library (lane misc-b2, 2026-12-07; Andrew: everything behind
 the C interface): a scalar, a text, bytes, None, a list / tuple, a dict, a result object (its public fields under
 "__class__") and arrays anywhere inside them, hashed EXACTLY as the Python package hashes them

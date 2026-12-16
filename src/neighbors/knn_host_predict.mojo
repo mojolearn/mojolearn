@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Brute-force k-NN inference on the host, for a box with no GPU (the knn
 host inference lane, 2026-09-14).
 

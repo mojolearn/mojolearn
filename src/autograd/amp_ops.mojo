@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE ELEMENT BODIES OF MIXED-PRECISION TRAINING (`Sequential.compile(autocast=, grad_scaler=)`, lane mixed-precision,
 # 2026-12-07; the drivers are autograd/amp.mojo and autograd/model.mojo's AMP instance of the fit loop).

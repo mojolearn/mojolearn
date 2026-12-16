@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PARALLEL ROUTE ROW (lane P1b MULTI-GPU-REST, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4): the member
 family PARALLEL (MEMBER_FAMILY_PARALLEL, the first number of the wave-2 parallel lanes) on this library's column and
 numeric mode, as core/member_route_rows_split.mojo routes SPLIT (the wiring lane adds the dispatch lines to

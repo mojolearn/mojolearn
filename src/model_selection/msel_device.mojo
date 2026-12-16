@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Model selection on the device (lane cpu2-l4-modelsel, 2026-10-04; re-audit
 lane L4): the fold-row gather, the cross_val_predict scatter, the binary

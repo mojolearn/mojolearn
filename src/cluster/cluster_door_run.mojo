@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN part of the x_cluster query door: typed Mojo only (no Python imports).
 # The operation classification and the refusals that compare numbers; the
 # queries (MiniBatchKMeans / BisectingKMeans predict, transform, score;

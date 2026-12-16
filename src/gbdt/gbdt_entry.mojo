@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The dispatch and publication of a gbdt image's native entry (lane
 calltable-gbdt-forest-dart, 2026-11-11; ABI in gbdt/fit_request.mojo, table
 in core/gbdt_entry_table.mojo).

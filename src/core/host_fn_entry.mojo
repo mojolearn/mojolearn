@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HOST MODEL FUNCTIONS (lane misc-a, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 HOST, section 6 decision
 (k)): host_model, host_predict and host_predict_proba (bindings/mojolearn/_host_common.py:447, :478, :496) in core,
 Python-free, through the ONE load of a saved model (core/member_meta_archive.mojo `meta_model_load`, the body of

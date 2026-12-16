@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device kernels of the drug-development family (lane nf-pharmadev, 2026-12-01): one thread per unit of
 pharmadev/units.mojo (a subject or a curve), each over its own span of one workspace buffer. Only the GPU binding imports this

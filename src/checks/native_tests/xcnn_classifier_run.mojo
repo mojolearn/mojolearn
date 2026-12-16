@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CNNClassifier RUN half (`x_cnn/classifier_run.mojo`), reached without
 Python (lane doorsplit-cnn-xseq, 2026-11-11). One case per RUN function:
 literal words and the classifier's own refusal texts. The whole-model door

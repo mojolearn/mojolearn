@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The refusal words of the search kind's admission (lane mf-ens6b), typed: each a function of the values the
 UNPACK reads (their `repr`s as strings), so a native check builds the same text with no Python and the doors
 raise one body.

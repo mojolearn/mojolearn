@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane misc-b (2026-12-07; core/function_route.mojo THE ROUTE ROWS): two entry tables.
 
   mojolearn.check.v1                core/check_entry.mojo: check (the old package's check() driver in core: this

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed element work behind the parallel byte LM boundary
 (`bindings/parallel_byte_native.mojo`): span arithmetic, the word copy of an
 admitted input array, and the value checks on admitted state. No Python here;

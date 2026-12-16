@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Session-owned bounded scratch. Stream ownership is the caller's contract.
 
 Calls above the declared retained budget use a temporary allocation and wait

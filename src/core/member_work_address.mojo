@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE WORK ADDRESS OF A MEMBER (lane fix-locks, 2026-12-10): the device-work lock address a state's member calls hold
 (core/member_abi.mojo `member_call`: `DeviceWorkHold(member.work)`), decided ONCE per state at its route by both

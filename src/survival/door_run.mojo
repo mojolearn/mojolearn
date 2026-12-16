@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The survival door's decisions on typed words (lane typed-core-L7, 2026-12-04; docs/plans/TYPED_CORE.md section 1):
 what bindings/survival_native_door.mojo made inline between UNPACK and the request, made once here. Python-free.
 

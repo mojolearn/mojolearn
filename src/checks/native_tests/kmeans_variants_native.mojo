@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual variant provider fixtures with small, independent arithmetic oracles.
 
 No Python, timing, seeded-output hashes or alternate numerical implementation.

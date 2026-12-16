@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original GP analytic-gradient, finite-difference and optimizer workloads.
 
 CPU cases and gradient perturbations are independent host work. GPU wrappers

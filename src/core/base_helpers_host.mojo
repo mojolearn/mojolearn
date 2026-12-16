@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host column of the base helper table (core/base_entry_table.mojo):
 the core host binding's (`bindings/_mojolearn_core_host.mojo`) helpers as
 typed runs, its one `abi("C")` entry, and its publication (lane

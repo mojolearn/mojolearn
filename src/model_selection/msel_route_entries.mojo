@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE COLUMN'S STORE ENTRIES OF THE META AND MODEL-SELECTION OPERATIONS (lane untangle2-meta, 2026-12-09: SPLIT out of
 ensemble/member_route_rows_meta.mojo with its statements unchanged, but for `meta_route_glue`, which names the trees
 glue through xtrees/seam_trees_glue.mojo). The META admission (Ensemble), the Split member, the cross-validation and

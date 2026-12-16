@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LabelPropagation / LabelSpreading and AdditiveChi2Sampler /
 SkewedChi2Sampler door RUN: typed checks, the x_neighbors operation requests
 and the decoding of their info words.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Seams DEVIATION 5103 and 5120: the row order statistic, exact whatever the order of the row (ties and -0.0 planted). 5103 is the host's bisection on the float bits; 5120 the device's block radix select, which must give the same value on a long row (many values per thread, one high byte shared by thousands, an +inf and a repeated run).
 

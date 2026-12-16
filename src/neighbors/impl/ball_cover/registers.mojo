@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The eps-neighborhood query kernels of the random ball cover.
 
 Reference: `cuvs/src/neighbors/ball_cover/registers.cuh` (cuVS `94c2819`):

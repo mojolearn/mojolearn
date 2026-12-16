@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """OrdinalEncoder and OneHotEncoder programs against scikit-learn's values (lane gbdt-cpu-rest-enc, 2026-11-23;
 ported from python/mojolearn/tests/test_x_prep_encoders.py `test_ordinal`, `test_ordinal_missing_and_inverse`,
 `test_onehot`, `test_given_categories`, and test_x_prep_parity.py `test_infrequent`).

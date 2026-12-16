@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NUMPY'S repr OF A ONE-DIMENSIONAL ARRAY, ONE BODY (lane AUDIT-P3-M-MLPSEQ, 2026-12-06). Python-free.
 
 Core refusal texts that print an array the Python door prints with `repr(ndarray)` (a classifier's fitted classes_

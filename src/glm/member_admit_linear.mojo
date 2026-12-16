@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branches of core/member_host_surface.mojo's
 admission for the linear unit's families (StandardScaler / MinMaxScaler's X; LogisticRegression, the XLinear, SGD,
 coordinate-descent and LinearSVM families' y and weights), moved here unchanged. Reached through core/seam_admit.mojo:

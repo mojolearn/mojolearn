@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DOOR'S REFUSAL (lane mf-refuse5; core/ensemble_member.mojo `meta_plan_refuse`), in a process with no Python.
 
 A META admission that meets a constructor value its door refuses (bindings/trees_meta_validate_unpack.mojo, the

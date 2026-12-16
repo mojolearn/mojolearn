@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The sequence model table's argument readers (buffer addresses, integer and float words, the recurrent shape and the
 lengths word), moved UNCHANGED out of sequence/ops_impl.mojo (which imports them back) by sub-lane split-stack-nn
 (round 3 untangle, 2026-12-08): the recurrent estimators' admission (sequence/xseq_neural_run.mojo, once per fit or

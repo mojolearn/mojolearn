@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The image resampling family (lane image-resample, 2026-11-29) through the table "mojolearn.image.v1" of this
 binary's column (image/host/image_native.mojo on the CPU build; on the GPU build image/image_native.mojo, whose

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LabelPropagation / LabelSpreading over a model-selection fold's rows on the device (lane vdf-scope-cluster6,
 core/xneighbors_member.mojo `_rows_fold_op` for the LP kinds: THE FOLD X WORD and THE FITTED-ROWS SLOT).
 

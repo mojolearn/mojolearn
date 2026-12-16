@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of a state-space request on the device (lane nf-kalman, 2026-12-01): ONE thread per filter, every filter of
 the batch in one launch, the bodies of statespace/kalman.mojo and statespace/nonlinear.mojo (the host column,

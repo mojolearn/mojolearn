@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The session forward's execution owner (block table op 11,
 # transformer/native_block_dispatch.mojo). Numerical implementation remains
 # _transformer_run_session, unchanged.

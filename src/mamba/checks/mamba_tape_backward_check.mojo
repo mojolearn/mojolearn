@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tape-assembled Mamba-1 / Mamba-2 backward against stored digests and the
 Mamba-1 host oracle.
 

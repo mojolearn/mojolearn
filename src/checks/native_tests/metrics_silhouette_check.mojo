@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The silhouette gates (metrics/checks/silhouette_check.mojo): silhouette_score / silhouette_samples on the batched
 path against the host oracle, singletons and empty clusters, planted ties, infinite distances, refusals, launch
 invariance.

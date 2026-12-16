@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SpectralClustering.predict over rows already on the device (lane vdf-scope-cluster8: spectral/impl/spectral_predict.mojo
 `spectral_predict_run`'s slot form with `knn_search_slot_queries`, spectral/impl/spectral_predict_resident.mojo
 `spectral_resident_prepare_slot`, the SPECTRAL_CAP_DEV_QUERY prepare / query_resident words of

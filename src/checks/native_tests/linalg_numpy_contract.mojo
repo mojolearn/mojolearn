@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NumPy's contract for `linalg.qr`, `eigh`, `svdvals` and `svd` on the host column (lane py2mojo-D6, 2026-11-22;
 ported from python/mojolearn/tests/test_linalg_decompositions.py, its eight numeric NumPy-contract tests as 18 units).
 The cases, their inputs, references, tolerances and what stays in Python are in linalg_numpy_cases.mojo; this file

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """One native execution owner shared by typed requests and legacy boundaries.
 
 All promoted and optional pointer routes retain their original order and

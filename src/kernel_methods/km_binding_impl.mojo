@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Typed entries of `bindings/_mojolearn_kernel_methods.mojo` (KernelRidge,
 Nystroem, RBFSampler), with no Python import: each runs the estimator and

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LayerNorm on pending transpose views, forward and gradients, moved from
 test_ops_layernorm_view.py (2026-11-14; the whole file).
 

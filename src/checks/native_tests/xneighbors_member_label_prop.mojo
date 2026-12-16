@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The LabelPropagation / LabelSpreading member entries (core/xneighbors_member.mojo kinds 7 and 8, lane
 mf-entries5) against the family's own public RUN (neighbors/label_propagation_run.mojo `lp_fit_run` /
 `lp_query_run`, the bodies the estimator's door `_lp_fit` / `_lp_query` runs), on the host x_neighbors image

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """kernel_methods/seam_km.mojo IN A SPLIT BUILD (lane w8-core, 2026-12-12; staged over it by tools/ops/capi_split.py,
 overlay "kernel_methods/seam_km.mojo", for the front and every unit): the same name, the table's code address asked of
 the kernel unit (core/split_unit.mojo SPLIT_OP_SEAM, id core/seam_ids_map.mojo SEAM_KERNEL_KM_ENTRY;

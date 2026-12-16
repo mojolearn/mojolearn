@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """OneClassSVM native storage stages over the existing x_neighbors operations.
 
 The boundary controls admission/publication stages. No kernel, solver, stopping

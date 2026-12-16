@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host image's x_sequence glue entry and its publication (lane
 calltable-xseq, 2026-11-11). `_mojolearn_x_sequence_host` publishes
 `x_sequence_glue_host_v1` in the sequence table

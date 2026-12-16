@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Mamba-1/2/3 host-arm decode session equals the per-call step byte for
 byte (lane tmig-core-3, 2026-11-15; ported from
 `test_mamba23_decode_sessions.py::test_session_step_is_byte_for_byte_the_per_call_step`

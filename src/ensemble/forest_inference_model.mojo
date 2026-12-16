@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Owned GPU inference snapshots, shared by RF/ET binding registries.
 
 nvForest26.08 cef3a50d caches an owning inference model; cuML26.08

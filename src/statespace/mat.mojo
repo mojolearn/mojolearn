@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Small dense matrices of the state-space family (lane nf-kalman, 2026-12-01): row-major float32 words at a pointer,
 one filter's matrices at a time (n, m <= 16). Every inner sum is `tdot[W]` (statespace/arith.mojo: the products

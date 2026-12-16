@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed parts of the model-agnostic explainer door (RUN): the explainer name and the rows-per-chunk budget."""
 
 

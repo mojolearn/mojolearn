@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN bodies of the IVF-Flat GPU binding (bindings/_mojolearn_ivf.mojo): the
 build, the array search, the extend, the resident prepare, build and search,
 over typed addresses and extents on the binding's one process-lifetime

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ONNX IMPORT'S REFUSAL WORDS IN CORE (lane nn2b2, 2026-12-07): the door's `_status` and `_unsupported`
 (bindings/autograd_import_metadata_pyapi_door.mojo:220-269) over an `OnnxImport` result, ONE body for every C path
 that imports a model: `import_model` (autograd/session_member.mojo `session_member_import`), `importers.onnx.read`'s

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FITTED STATE COPIED BETWEEN TWO MEMBER STATES (lane untangle2-meta, 2026-12-09: SPLIT out of
 ensemble/meta_admit_result.mojo with its statements unchanged). Every block of one state exported by index through the
 member ABI and imported by its name into another: model-free (it calls `member_call` on the two plans it is given and

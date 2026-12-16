@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LabelEncoder, LabelBinarizer and MultiLabelBinarizer programs against scikit-learn's values (lane py2mojo-B,
 2026-11-22; ported from python/mojolearn/tests/test_x_prep_labels.py `test_label_encoder`, `test_label_binarizer`,
 `test_multilabel_binarizer` and test_x_prep_parity.py `test_multilabel_binarizer`).

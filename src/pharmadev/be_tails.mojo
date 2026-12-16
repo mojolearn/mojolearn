@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Student's t quantile and tail over float64 words (lane cov-nf-c-gpu-bayesbe, 2026-12-01, the GPU-gap round): the
 bioequivalence body's (pharmadev/be_bodies.mojo) interval and TOST p-values, on the host loop and in the device kernel,

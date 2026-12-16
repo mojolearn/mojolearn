@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """I20 caller-owned bounded scratch for the existing chunked KDE fold.
 
 Only storage is retained. Every logical partial, log weight and score seam

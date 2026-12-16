@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The scikit-learn comparisons of the old linear sanity script that no pinned fixture held (audit parity-tests E
 chunk 1, 2026-12-09; bindings/mojolearn/tests/test_x_linear_sanity.py at e8b04101e1^, cases "lars-crossing",
 "cd-pos", "logistic-cv-w", "sgd-w", "ridge-w"), against fixtures pinned once, offline, by

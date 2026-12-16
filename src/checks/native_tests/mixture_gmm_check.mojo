@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The mixture lane's gates (mixture/checks/gmm_check.mojo): ten checks and its run-time sabotage arms.
 
 Registered by lane w48-finish (2026-12-12): the family file was a main() that only the pixi task check-mixture ran and

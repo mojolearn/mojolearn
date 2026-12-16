@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GradientBoosting over a sweep of table shapes, and a missing value at
 predict in a column that had none at fit.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL LAYERS UNIT of the split C library (lane split-build round 3, 2026-12-08: from the neural unit, split by
 rows file; core/split_unit.mojo): NnSequential and NnLayer by kind (nn2a, nn-cnn, nn-graph: one unit, since NnLayer's
 route depends on its kind across the three rows files), their schema hooks and the archive's Sequential model bytes

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Existing CPU epilogues reached by the shared typed descriptor transport.
 from std.memory import bitcast
 from svm.impl.svc_rows import (

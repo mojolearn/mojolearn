@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Two queued products share scratch; grow then shrink it, and test small-buffer fallback."""
 from max.gpu.host import DeviceContext
 from gemm.checks.gemm_identical import (

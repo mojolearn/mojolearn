@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MULTI-GPU EVIDENCE OF COMPOSED MODELS (lane mgpu-evidence, 2026-12-08; Andrew: "for the multi gpu verifier for
 composed models i only want it to be a test that we run and store evidence. it should be in core. and it should not
 be exposed publicly"). An internal evidence test, in the form of the custom-models evidence: NOT a public function (no

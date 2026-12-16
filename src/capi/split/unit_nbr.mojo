@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEIGHBOR-SEARCH STACK UNIT of the split C library (sub-lane split-stack-nbr, round 3, 2026-12-08;
 core/split_unit.mojo): neighbors/, x_neighbors/, x_ann/ and ivf/ compiled once, for every family unit that uses the
 neighbor search (cluster, decomposition, kernel, stats, prepsel, metricsfn, meta). It serves no member family and no

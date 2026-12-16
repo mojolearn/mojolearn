@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT STORE TABLE'S PUBLICATION, ASKED BY ITS READER (lane w73-providers, 2026-12-14; the form of
 core/seam_trees.mojo). core/store_entry_table.mojo `xp_store_ref` calls `seam_store_publish` on a GPU column's first
 miss for its own key. In the single library it is this direct call, inlined (@always_inline: no call added): this

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_nn_optim.mojo IN A SPLIT BUILD (lane split-build round 2; staged over it by tools/ops/capi_split.py): the
 calls through the neural session unit's entry (SEAM_OPTIM_DEVICE_SET; SEAM_SCHEDULE_CONFIG_DEVICE, lane core10). Once
 per NN_OPTIM construction / per schedule from_config. Imports no neural module."""

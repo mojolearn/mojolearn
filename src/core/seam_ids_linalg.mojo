@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The linalg stack unit's seam ids and entry codes (sub-lane split-stack-linalg, 2026-12-08; range 200-249). A LEAF:
 words only. Read by both forms of x_decomp/seam_linalg.mojo (the single library's direct calls and the split build's
 form, capi/split/front/x_decomp/seam_linalg.mojo) and by the linalg unit's root (capi/split/unit_linalg.mojo), so the

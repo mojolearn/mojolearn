@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native conditional-training metadata. Component graphs remain immutable;
 # one shared parameter table gives each handle one optimizer update/state.
 from autograd.program import OpsProgram, same_shape

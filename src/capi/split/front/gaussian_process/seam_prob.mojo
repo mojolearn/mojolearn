@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """gaussian_process/seam_prob.mojo IN A SPLIT BUILD (lane untangle-classical, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "gaussian_process/seam_prob.mojo"): the same name, the GP device table's code address
 asked of the prob unit (capi/split/unit_prob.mojo answers SEAM_PROB_GP_DEVICE_TABLE with the address of its own

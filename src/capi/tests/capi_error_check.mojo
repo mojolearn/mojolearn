@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLASS WORD OF A REFUSAL, AS STRINGS (capi/capi_error.mojo `capi_class_word`, `capi_error_classed`; lane w13-ci,
 2026-12-12): the pure string cases lane core9 pinned (2026-12-09) and core9_check lost when it was linked
 (w11-checks-capi: nothing outside src/capi may import capi, and the linked check reaches the classing only through

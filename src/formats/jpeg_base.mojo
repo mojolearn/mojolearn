@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SHARED BASE OF THE JPEG-FAMILY DECODERS (lane dicom-jpeg, 2026-12-07; Andrew: "lets do everything including 12
 bit but exclude jpeg 2000"): what every decoder of medimg/jpeg_dct.mojo (ITU-T T.81 sequential DCT, baseline and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The `BpeTokenizer(device="gpu")` and `BpeVocabularyTrainer(device="gpu")` operations of the GPU
 tokenizer image's native entry (core/tokenizer_gpu_entry_table.mojo, TOK_GPU_OP_BPE_* and
 TOK_GPU_OP_BPE_TRAINED_*), dispatched by tokenizer/gpu/corpus_gpu.mojo `corpus_gpu_entry_dispatch`.

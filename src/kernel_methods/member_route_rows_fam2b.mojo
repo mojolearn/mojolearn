@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTES OF THE KERNEL AND PROBABILISTIC FAMILIES IN CORE (lane fam2-b, family wave pass 2, 2026-12-06):
 KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), on the library's
 own column (the CPU host column or one GPU vendor) in its own numeric mode, with NO Python and no image loaded by

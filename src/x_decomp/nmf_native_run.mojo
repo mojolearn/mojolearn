@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NMF's RUN decisions (lane typed-core-L4, 2026-12-04; the contract is docs/plans/TYPED_CORE.md, the template its
 section 4): the loss word's beta, the solver, the component count, the initialization route and its refusal, the
 custom-factor shape check, the transform width check and the fit request. Typed words in, typed words out; the door

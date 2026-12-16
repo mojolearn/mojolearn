@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Score every candidate split of a level and pick the best. A kernel that re-derives the running prefix per candidate must walk bins in order, which forces the bin loop innermost, which pushes the leaf loop outward."""
 

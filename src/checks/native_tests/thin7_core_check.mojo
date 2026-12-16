@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE THIN7-CORE NATIVE CHECK (lane thin7-core, 2026-12-09): the decisions the seventh adapter pass moved out of every
 hand-written runtime into the core, checked on the host column through the core bodies the C library calls:
 

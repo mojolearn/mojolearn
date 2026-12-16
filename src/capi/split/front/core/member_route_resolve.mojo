@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MEMBER ROUTE OF THE SPLIT C LIBRARY (lane split-build, 2026-12-08): staged over core/member_route_resolve.mojo
 by `tools/ops/capi_build.sh --split` (tools/ops/capi_split.py `stage`), and ONLY there; the single-unit build compiles
 core/member_route_resolve.mojo itself. Same public names and the same answers; it imports no route row, no member and

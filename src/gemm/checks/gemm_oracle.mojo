@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Re-export. The IDENTICAL FP32 GEMM oracle SHIPS in the CPU host bindings
 (the linalg, solver, svm and byte LM families; python/mojolearn/host_surface.py

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FRAMEWORK FRONT-ENDS' TYPED ENTRIES (lane extras-into-core, 2026-12-09; Andrew: "The [torch] and [anndata]
 extras: these need to be put into core"): the planner (formats/single_cell_plan.mojo) and the name and layout functions

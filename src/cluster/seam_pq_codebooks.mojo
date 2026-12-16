@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE IVF-PQ SUBSPACE CODEBOOKS, HANDED OUT (lane untangle3, 2026-12-09; untangle2-map-AUDIT.md section I). The nbr
 stack's IVF-PQ device build (x_ann/ivf_pq_device.mojo `_codebooks`) trains one k-means codebook per subspace; the loop
 over the subspaces (the gather kernel, the k-means fit, a synchronize) is cluster/pq_codebooks_device.mojo

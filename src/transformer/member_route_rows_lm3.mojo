@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LM_CAUSAL ROUTE ROW (lane LM3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8, 14 row LM3): the member
 family LM_CAUSAL (72) on this library's column (host or one GPU vendor) and numeric mode, with NO Python and NO table a
 Python image publishes. The signature and meaning of core/member_route_resolve.mojo `member_route` (as

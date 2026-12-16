@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU columns of the GP entry table (core/gp_entry_table.mojo; lane
 gp-entry-table, 2026-11-12). Publication then lookup returns the published
 pointer for both CPU images, which coexist in one process (separate column

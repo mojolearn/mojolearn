@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTERING METRICS OF THE TYPED FUNCTION ENTRY (lane P3-F1B FN-METRICS-REST, 2026-12-06): the door sequences
 of bindings/mcls_cluster_door.mojo (rand / adjusted rand / mutual information / homogeneity / completeness /
 v-measure / Fowlkes-Mallows / their fused three, entropy, kl_divergence, silhouette, trustworthiness) and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_trees DART ABI shared by its two publishers and its native callers
 (lane calltable-gbdt-forest-dart, 2026-11-11).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Resident whole-grove RF/ET model ownership with the original fixed32 fold.
 
 A logical grove owns trees g,g+32,... independently of device count. Devices

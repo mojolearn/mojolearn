@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The manifold kit's operations of the x_decomp kernel-call table (lane
 # entangled-mkit, 2026-11-12): the `x_decomp_*` Python entries the manifold kit
 # (was bindings/mani_kit.mojo `MKit.fn(name)` + `family_call`) still called by

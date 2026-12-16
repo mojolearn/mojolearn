@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Regression for the product's shared dense KernelPCA global-mean helper.
 
 One dependent native chain, with the same independent 2x2 oracle and guarded

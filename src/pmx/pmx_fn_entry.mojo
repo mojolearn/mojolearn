@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PHARMACOMETRICS FUNCTIONS' TYPED ENTRY (lane P3-F5 FN-SCI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
 "a RUN the door sequences"): the work of bindings/pkpd_native_door.mojo (simulate: the table "mojolearn.pkpd" of
 pkpd/pkpd_host.mojo / pkpd/pkpd_device.mojo) and of bindings/linalg_ops_pmx_door.mojo (vpc, npde: the table

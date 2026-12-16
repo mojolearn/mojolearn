@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DiffusionMap as kind 2 of the SPECTRAL member (family 30; lane N-SIGSPEC, pass 3, 2026-12-06;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 row SPECTRAL and 7.1 row N-SIGSPEC). The kind's bodies, apart from the other
 kinds (spectral/spectral_member.mojo dispatches kind 2 here and keeps the state in its own slot's fields: `components`

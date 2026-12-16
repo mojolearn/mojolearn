@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed frame of a parallel worker RPC (lane parallel-payload-transport,
 2026-11-12).
 

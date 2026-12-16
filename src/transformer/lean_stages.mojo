@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Whether a transformer block call may build lean stages (lane
 x4-transformer-on-executor, 2026-11-09: moved out of
 transformer/transformer_binding_impl.mojo so the attention step op

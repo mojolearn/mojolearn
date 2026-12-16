@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IVF-SQ: 8-bit scalar quantization of the IVF residuals, per-cell
 arithmetic shared by the GPU and the CPU (lane/algos-ann, pass 1).

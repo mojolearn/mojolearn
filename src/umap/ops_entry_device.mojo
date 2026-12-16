@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the UMAP operations table
 (core/neighbors_entry_table_umap.mojo): the UMAP bodies of the metrics
 binding (bindings/_mojolearn_metrics.mojo), with the same refusals, the

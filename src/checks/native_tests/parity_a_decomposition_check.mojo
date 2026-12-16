@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host PCA fit's component bound (audit parity-tests E, chunk 1, 2026-12-09; from e8b04101e1^
 bindings/mojolearn/tests/test_cpu_training_e.py `test_host_fits_run_and_repeat_on_a_cpu_only_install`, its last
 assertion: `pca_fit` with n_components = n_cols + 1 is refused with "n_components cannot exceed n_cols").

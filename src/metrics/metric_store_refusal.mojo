@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The refusal words of a GPU metric image whose resident store cannot be
 reached (lane vdf-xm-wire2, 2026-11-24): the store entry of its tier and vendor
 (core/store_entry_table.mojo, published by the base binding `_mojolearn`; the x_prep transport before lane

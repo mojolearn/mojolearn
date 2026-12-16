@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DEVIATION 551. The ball cover's CSR, in one canonical intra-row order.
 
 NO CUVS COUNTERPART. cuVS has no such pass because cuVS makes no cross-vendor

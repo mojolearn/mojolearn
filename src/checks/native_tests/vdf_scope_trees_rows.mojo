@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """XF_FIT_ROWS (lane vdf-scope-trees): a RandomForest fit on rows TAKEN ON
 THE DEVICE out of the image's store (`rf_store_rows_x`, the ROWS form of the
 fit bodies) writes the same trees, byte for byte, as the plain row-major fit

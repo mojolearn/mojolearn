@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TWELVE OUTSIDE THREADS IN THE CORE AT ONCE: GENERATORS, THE CPU CONTEXT AND THE POOL GATE (lane r8-go-py-audit,
 2026-12-10). Reproduces the two failures the Go suite met only with parallel member cases (split CPU library at
 c1ebf4b776; ~/mojolearn-evidence/briefs-20261210/round8/go-crash-probe.txt): a SIGSEGV inside

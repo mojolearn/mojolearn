@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The elementwise operations of imported models in the session
 (plan MODEL_IMPORT (git history) section 3.3), moved from test_ops_import_kinds.py
 (2026-11-14): values against independent float64 formulas (exactly where the

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Prescribed GP request transport and provider-error contracts.
 
 All57 independent cases run across host cores. The provider below reads only

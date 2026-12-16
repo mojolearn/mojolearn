@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane hdf5 (2026-12-07; core/function_route.mojo THE ROUTE ROWS): one table.
 
   mojolearn.h5ad.functions.v1   core/h5ad_entry.mojo: read_h5ad, an AnnData .h5ad file's elements read in core

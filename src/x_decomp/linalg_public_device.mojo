@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into the GPU linalg binding (bindings/_mojolearn_linalg.mojo); product, not only a check.
 """THE DEVICE ROUTE OF THE THREE PUBLIC DECOMPOSITIONS (2026-09-19).

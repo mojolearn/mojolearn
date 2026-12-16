@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DATA-SIZED OUTPUTS OF ONE MEMBER CALL (lane R1 READER-3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6
 "ragged outputs", 4.2 "RESULT handles"). Python-free.
 

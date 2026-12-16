@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Parity of the nn layer families with the deleted Python boundary tests (audit parity-tests E, chunk 5): the
 behaviours those tests pinned that nn_cbw.mojo, nn_ckpt.mojo, nn_conv3d.mojo and nn_qkv.mojo do not check.
 

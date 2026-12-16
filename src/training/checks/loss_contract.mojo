@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The contract half of profile `mojolearn.identical.loss.ce.fp32.v1` that the
 device loss and the host oracle share: the reductions, the ignore index, the

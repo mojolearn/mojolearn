@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CHECK DRIVER IN CORE (lane misc-b, 2026-12-07; Andrew: everything behind the C interface; spec Q5's
 recommendation: the core loads the other column's library by its C ABI): `mojolearn.check(estimator, X, ...)` of the
 old package (bindings/mojolearn/_verify_check.py `check`, bindings/mojolearn/_check_both.py `check_estimator`), one

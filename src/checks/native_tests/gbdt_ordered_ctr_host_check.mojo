@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The one native check of `gbdt/checks/ordered_ctr_host_check.mojo`: its `run_checks()` as one test.
 
 Device column only (`# native-check: gpu`): the suite needs a GPU, so the CPU column never builds this file.

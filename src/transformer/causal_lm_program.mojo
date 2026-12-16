@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`CausalLM.generate` as ONE `Program.decode` over ONE operation session
 (lane x45c-causal-generate-program-decode, 2026-11-09; plan
 plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) row X4 "CausalLM.generate as

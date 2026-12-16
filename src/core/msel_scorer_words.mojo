@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEARCH SCORERS' TABLE (lane seams, 2026-12-10): the scorer codes and words, `MselScorer` and
 `MselScorerOptions`, the table and its lookups (`msel_scorer_row`, `msel_scorer_code`, `msel_scorer_metric_code`),
 the scorer word group's one writer and one reader, the row predicates and a target block's `type_of_target` (audit

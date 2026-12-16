@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The matrix exponential over the six scales the old Python test swept (audit parity-tests E, chunk 6, 2026-12-09;
 from e8b04101e1^ bindings/mojolearn/tests/test_pmx_numerics.py `test_expm_against_taylor`): a fixed 5 x 5 matrix with
 entries in [-1, 1) times 0.001, 0.05, 0.4, 1.5, 6 and 40 (every degree branch of the scaled Pade/Taylor and, at 40,

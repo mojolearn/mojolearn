@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.models.Tokenizer` on the GPU (tokenizer/gpu/vocab_gpu.mojo, the `device="gpu"` side)
 against the host column (tokenizer/vocab.mojo `VocabTokenizer.encode` / `append_decoded`), id for id
 and byte for byte, for the GPT-2, Llama 3 and Qwen 2 patterns, with and without the added-token

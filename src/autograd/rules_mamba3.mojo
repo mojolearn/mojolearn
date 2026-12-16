@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Mamba-3 block backward on the tape, decomposed into stage rules
 # (TAPE_EVERYWHERE_PLAN.md path 1, step 1b): the device's only Mamba-3
 # backward. The GPU binding (mamba3_tape_backward_on, mamba3_tape_backward)

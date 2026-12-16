@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The biomedical additions against their pinned reference fixtures (lane NEW-BIOMED, 2026-12-06; suite module, no
 `main`: checks/native_tests/oracle_biomed.mojo runs `run_checks`).
 

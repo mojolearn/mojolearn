@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A PROGRAM'S RUN ON THE CALLER'S DEVICE ARRAYS EQUALS ITS RUN ON HOST ARRAYS (lane forms-c, sub-lane F3,
 2026-12-08): autograd/program_device_execution.mojo `program_device_execute` and its `_device_input` (the
 device-to-device read of a caller's device array: a float32 C-order input is one device copy, any other dtype a raw

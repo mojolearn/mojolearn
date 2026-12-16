@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The ANN operations table (core/neighbors_entry_table_ann.mojo), one case
 per entry the ANN search, fit and TSNE owners call (bindings/neighbors_ann_query_native.mojo,
 bindings/ann_fit_ops_native_door.mojo, bindings/mani_tsne_native.mojo), with expectations known by construction

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AgglomerativeClustering door RUN: the checks on typed values and the typed
 fit requests.
 

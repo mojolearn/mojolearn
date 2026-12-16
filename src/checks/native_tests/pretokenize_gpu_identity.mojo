@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GPU pre-tokenizer cut (tokenizer/gpu/pretokenize_gpu.mojo, the `device="gpu"` side of
 `mojolearn.models.tokenizer.pretokenize`) against the host column
 (tokenizer/impl/pretokenize.mojo `pretokenize_pattern`), boundary for boundary, for the GPT-2,

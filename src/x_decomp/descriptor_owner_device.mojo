@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The GPU image's solver and owner operations (x_decomp/descriptor_owner_ops.mojo;
 # lane pyout-decomp-linalg, 2026-11-11): each branch is the body of the
 # door bindings/_mojolearn_x_decomp.mojo registered under the operation's

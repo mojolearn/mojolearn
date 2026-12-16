@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The NN_OPTIM member (lane nn2b2, 2026-12-07; training/optim_member.mojo) driven as the C library drives it, on the
 CPU column: NEW with the schema's words, then the admit methods (bind_params, step) with the C caller's array block
 (the caller's float32 arrays, written IN PLACE), and the import entry's shapes reading (autograd/import_entry_nn2b2.mojo).

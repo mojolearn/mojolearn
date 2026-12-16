@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Classifier target check read straight from a float label buffer.
 #
 # The public classifier target admission refuses a float label that is NaN or

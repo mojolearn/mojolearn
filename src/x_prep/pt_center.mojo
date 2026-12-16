@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Affine-equivalent power coordinates for homogeneous-sign columns.
 
 v(x) = (g_lambda(x)-g_lambda(anchor))/t(anchor)**a. Standardizing v

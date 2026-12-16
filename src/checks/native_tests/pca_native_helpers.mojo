@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PCA native-check helpers shared by the decomposition, cluster and neighbour checks: fixture decoding, guard
 words, the untouched-input and oracle-tolerance comparisons, and the guarded PCA state with its request builders.
 

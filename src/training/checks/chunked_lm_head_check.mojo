@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Executable CPU checks for the chunked LM-head v2 foundation."""
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.host.neural_gemm import gemm_oracle

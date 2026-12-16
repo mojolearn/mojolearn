@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native Theta fit-state/horizon contracts with independent closed forms.
 
 Six exact fixtures use constant series (all four models) and a linear trend

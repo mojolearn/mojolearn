@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The one native check of `training/checks/maximize_check.mojo`: its `run_checks()` as one test.
 
 Host column (`# native-check: cpu`): the suite is host work and does not branch on the target.

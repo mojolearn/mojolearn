@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Epoch order and batch assembly for tape trainers, one seed for every vendor.
 
 The epoch order is the trainers' existing device permutation (OP_MLP_PERM,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE BODY of every operation of the table "mojolearn.astro.v1" (lane nf-orbit, 2026-12-01): item i of
 operation WHICH over the call's slot pointers p0..p8 (inputs, outputs, then the scratch slot; astro/plan.mojo), its

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of the accelerated failure time fitters' words (lane typed-core-L2, 2026-12-04; docs/plans/TYPED_CORE.md):
 the decisions the door (bindings/survx_aft_door.mojo) made on the model kind, on typed values only.

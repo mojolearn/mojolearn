@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_scorer.mojo IN A SPLIT BUILD (lane seams, 2026-12-10; staged over it by tools/ops/capi_split.py,
 tools/ops/capi_units.json front.overlay, for the front and every unit): the same name, one call of the metricsfn unit
 (capi/split/unit_metricsfn.mojo answers SEAM_MSEL_SCORER_VALUE with `msel_scorer_value` on the caller's values by

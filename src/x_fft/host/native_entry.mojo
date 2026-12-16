@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FFT HOST IMAGE'S TYPED TABLE (audit lane A1, wave 5): one operation, RUN of one program on the host column
 (x_fft/fft_plan.mojo `fft_program_read` over the door's words, then x_fft/host/fft_host.mojo `fft_run_host`, split
 across the host's cores there), the body the by-name `x_fft_run` export runs. A GPU image's door reaches it for

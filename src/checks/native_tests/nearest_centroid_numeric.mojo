@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing NC numerical graphs, ordered on the one physical GPU.
 
 Only one GPU job runs at a time. Each graph uses the shared DeviceContext, so

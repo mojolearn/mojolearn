@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sliding-window inference of a fitted Sequential model over volumes larger than its input (lane nn-3d-infer,
 2026-11-29): MONAI's sliding_window_inference with nnU-Net's mirror test-time augmentation, on the model's executor.
 

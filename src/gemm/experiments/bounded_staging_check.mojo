@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Exact staging depth controls, leaf/tile tails and all orientations."""
 from max.gpu.host import DeviceContext
 from std.time import perf_counter_ns

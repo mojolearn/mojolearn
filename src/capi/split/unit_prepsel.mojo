@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREPROCESSING / SELECTION FAMILY UNIT of the split C library (lane split-build round 3, 2026-12-08: from the
 classical unit, split by rows file; core/split_unit.mojo): Prep and Select (fam2f, with their route words), with
 core/member_route_resolve.mojo's statements for them. Exports `mjunit_prepsel_v1` only."""

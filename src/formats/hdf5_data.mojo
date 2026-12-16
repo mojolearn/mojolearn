@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """HDF5 DATASET BYTES AND ELEMENT CONVERSIONS (lane hdf5, 2026-12-07; core/hdf5_file.mojo has the module map), from
 the HDF5 File Format Specification 3.0 (the data layout message, the version 1 B-tree of chunks, the fixed array

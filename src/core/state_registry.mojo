@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed process-wide state handles with generation-checked native leases.
 
 Only registry metadata is locked. An acquired Arc retains native state across

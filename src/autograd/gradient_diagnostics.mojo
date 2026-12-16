@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Opt-in diagnostics over the original tape. Numeric summaries run through
 # ordinary native executor operations on an independent no-grad tape; only
 # scalar summaries cross the device boundary. No gradient or optimizer state

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host steps of the graph layers' native forward
 (bindings/xcnn_graph_native.mojo): the edge-index admission check and the
 bias rows. No arithmetic on the layer's values."""

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Exact existing ImportedProgram device copies/replay/cleanup, shared by the
 # public packed door and the framework provider. This owner has no Python ABI.
 from core.accelerator_target import TARGET_HAS_APPLE_GPU

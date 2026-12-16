@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CAUSAL FAMILY'S HAND-OFF OF ADMITTED SETTINGS (lane causal, E3a META-CAUSAL, 2026-12-07; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 3.3, 3.5, 3.7 row CAUSAL): what the C admission of a causal estimator made by name
 (ensemble/meta_admit_causal.mojo `meta_admit_causal`) decided from its named values, handed to the member's NEW

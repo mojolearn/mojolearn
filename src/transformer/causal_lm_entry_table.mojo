@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tier/vendor-qualified native tables of the CausalLM family (lane
 calltable-causal-lm, 2026-11-11).
 

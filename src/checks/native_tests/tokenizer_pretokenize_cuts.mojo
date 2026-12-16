@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pre-token cut of the three built-in patterns on hand-computed cases
 (lane tests-prune-remaining-models, 2026-11-15; ported from
 `test_models_loader.py::test_pretokenize_cuts_as_the_pattern_says`).

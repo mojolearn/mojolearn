@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Typed program inputs and host results for the autograd kernel entries.
 # The Python doors build a ProgramInput from an array or a nested sequence
 # (program_pyapi.mojo program_input) and turn a HostArray into an ndarray

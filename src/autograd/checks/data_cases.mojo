@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Data-side checks: epoch permutation, batch gather and tape dropout, against
 # host oracles written here independently of the executor launches. Every
 # check prints PASS with a digest of the executor's result; the digests must

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The QN inference (LogisticRegression / LinearSVC decision, predict) over an
 X already on the device (lane a8c-device-x-linear-prep-rfe, 2026-11-09; the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `providers/python/autograd_distributed_pyapi.mojo` (wave 8 run
 split): the fit's loss-name code, typed Mojo only. Imports no Python
 (tools/python_free_dirs.sh). The statements are the former door's,

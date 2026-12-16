@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device NaN-cells op's route words and the KNNImputer fit's lean flag (lane untangle2-map, 2026-12-09): moved
 unchanged out of x_neighbors/nan_cells_device.mojo, which imports every name back (its importers keep reading them
 there). A leaf of the nbr stack (tools/ops/layering.json): it imports only core/ and checks/, so the cluster unit's

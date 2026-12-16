@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The recurrent models against a float64 restatement of PyTorch's cell
 equations (nn.RNN / nn.LSTM / nn.GRU), and the fit's loss going down
 (ported from python/mojolearn/tests/test_x_sequence_rnn.py: the regressor

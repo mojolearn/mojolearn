@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Prescribed original Agglomerative workloads and bounded additional routes."""
 
 @fieldwise_init

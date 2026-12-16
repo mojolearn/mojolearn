@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The fixed15_v1 block weights on the device, shared by every entry that
 builds them (lane fixed15-decode, 2026-11-25): the block forward and the
 decode session open (transformer/transformer_binding_impl.mojo, op 35 and

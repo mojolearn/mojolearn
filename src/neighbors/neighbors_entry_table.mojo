@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neighbors operations table (lane calltable-cluster-neighbors,
 2026-11-11): the k-NN entries of the base binding `_mojolearn` (device,
 neighbors/ops_entry_device.mojo) and of its CPU column

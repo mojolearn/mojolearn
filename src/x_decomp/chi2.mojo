@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The chi-squared CDF and quantile of MinCovDet, and LDA's host bound terms, in Mojo (lane py-runtime-b,
 2026-10-05): `_expansion_decomp._chi2_cdf` and `_chi2_quantile`, parameter

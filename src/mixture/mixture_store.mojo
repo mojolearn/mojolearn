@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GaussianMixture GPU image's resident store and its scope transport entry (lane vdf-scope-cluster2b,
 2026-11-24).
 

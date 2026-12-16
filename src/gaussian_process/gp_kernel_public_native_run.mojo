@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed parts of the GP kernel public door (RUN): the natural log with the math-module domain refusal,
 and the decoded kernel input (shape and float64 values) the door fills once from its Python arguments."""
 from std.memory import bitcast

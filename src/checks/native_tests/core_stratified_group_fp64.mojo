@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """StratifiedGroupKFold's group-fold plan under its explicit FP64 policy,
 moved from test_stratified_group_fp64_identity.py (2026-11-14; the whole
 file). The policy is scikit-learn 1.9.1's arithmetic since oracle-1

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Seam DEVIATION 5111: the non-euclidean metrics (manhattan, chebyshev, minkowski p, cosine), every fold over the features ascending, the portable pow and sqrt, cosine's zero-norm rows at distance 1, the clamp at +0.
 

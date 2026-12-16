@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The SVC and SVR host gates (svm/svc_main.mojo `run_checks("oracle")`: the oracle's KKT, accuracy, objective and
 float32-against-float64 gates, and the epsilon-SVR gates; no device).
 

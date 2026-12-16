@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TargetEncoder programs against scikit-learn's values (lane gbdt-cpu-rest-enc, 2026-11-23; ported from
 python/mojolearn/tests/test_x_prep_target_encoder.py `test_fit_transform_like_reference`,
 `test_cross_fit_uses_fold_encodings`, `test_stratified_folds_unshuffled_are_the_reference`, and

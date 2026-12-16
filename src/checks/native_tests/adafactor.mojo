@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent factored Adafactor equations for the former NumPy fixture.
 
 The 5x4 matrix and length-three vector retain six steps, lr 0.02, decay 0.05,

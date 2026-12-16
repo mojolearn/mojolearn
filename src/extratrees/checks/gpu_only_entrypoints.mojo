@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Compile/reach check for the public GPU-only no-context ET entrypoints.
 
     tools/with_build_lock.sh pixi run mojo run -I . \

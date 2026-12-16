@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE NUMERIC PROFILE SPEC READER (lane lm3c, 2026-12-07): `numeric_profile=` of CausalLM, CausalLM.load and
 TransformerBlock as a preset name OR a per-part dict `{"preset": "fixed15_v1", "lm_head": "fp32_v1"}`, resolved ONCE

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The FOLD, PAD/CARRY and PLAN arms of `test_embedding_surface.py` on the
 typed embedding run the `_mojolearn_embedding` door calls
 (`embedding/embedding_words_run.mojo`: `embedding_forward_released`,

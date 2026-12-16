@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE LOG-DETERMINANT FOLD ORDER (DEVIATION 1639, revised lane
 cgr4-device-optim 2026-10-03). GPU-free: the device kernels

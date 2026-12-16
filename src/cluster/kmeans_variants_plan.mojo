@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native auxiliary ownership and partial-update scalar state."""
 from core.host_parallel_copy import host_parallel_copy_bytes
 from cluster.kmeans_variants_api import VariantsSpan

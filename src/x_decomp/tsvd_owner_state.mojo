@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native identity and single-release state for TSVD fitted-component leases."""
 from x_decomp.tsvd_native_api import TSVDNativeDriver
 

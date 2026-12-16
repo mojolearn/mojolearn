@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The special-function family of lane scvi-1 (2026-11-29): autograd/special_fn.mojo's bodies through the tape ops
 of autograd/special_api.mojo and their rules (SpecialRules, reached from ImportRules).
 

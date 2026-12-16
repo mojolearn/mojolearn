@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing host label kernels with native scalar requests and results."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hotpath_impl import HpStat, cast_elements, encode_labels, reduce_stat, gather_i32

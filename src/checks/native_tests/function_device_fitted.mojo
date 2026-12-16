@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A QUERY FUNCTION'S DEVICE (lane vdf-misc; core/function_device_fitted.mojo), in a process with no Python.
 
 The device of a public function that queries a fitted model (the HDBSCAN query functions) against the model's own:

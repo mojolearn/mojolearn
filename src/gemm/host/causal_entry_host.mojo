@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Publication of `_mojolearn_linalg_host`'s descriptor entry in the CausalLM
 entry table (lane calltable-causal-lm, 2026-11-11), family `CAUSAL_TABLE_LINALG`.
 

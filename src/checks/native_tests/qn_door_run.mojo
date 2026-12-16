@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native cases for QNRegressor's Python-free RUN (glm/qn_door_run.mojo):
 the typed checks with their public wording, the change tolerance and the
 publication of a fitted [coef | intercept] vector. Analytic answers, Mojo

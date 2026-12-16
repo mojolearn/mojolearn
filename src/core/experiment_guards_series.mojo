@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in strategy admission for the time-series bindings (tsa, ARIMA, forecast, resample).
 
 Each binding of this family imports SERIES_GUARDS_OK and asserts it in its build function, so every compile of one of

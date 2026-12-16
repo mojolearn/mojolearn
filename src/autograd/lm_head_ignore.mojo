@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`ignore_index` for the fused LM head's token cross-entropy (OPS_LM_HEAD_V2, autograd/lm_head_v2_op.mojo) (lane
 p090n-bytelm2, 2026-12-01).
 

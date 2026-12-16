@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FactorAnalysis RUN (lane typed-core-L7, 2026-12-04; docs/plans/TYPED_CORE.md section 1): every decision the door
 (bindings/fa_native_unpack.mojo `fa_fit` / `fa_query`, deleted wave 4b: the public door is now
 providers/python/member_xdecomp_boundary_door.mojo `fa_public_*` over the member) and the native member (core/xdecomp_member.mojo `_fit_fa_rows`

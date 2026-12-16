@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Temporary TSQR factorizations overlap with a kept one, and every kept factorization is its caller's own owner
 (lane linalg-owner, 2026-11-22: no process slot)."""
 from std.testing import TestSuite

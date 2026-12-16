@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META MEMBER KIND (core/ensemble_member.mojo; lane mf-meta3, 2026-11-23), in a process with no Python.
 
 Every case builds META plans by hand (the plan store `meta_plan_mint`, the entry `ensemble_member_v2`, the CPU

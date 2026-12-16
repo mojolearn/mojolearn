@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The thin owner of a CausalLM model's native session handles (lane
 causal-lm-sessions-native, 2026-11-11).
 

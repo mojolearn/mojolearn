@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """EVERY REMAINING SCORER, TYPED (lane mf-score8, 2026-11-23), in a process with no Python, over the metrics
 program entry of the host column (x_metrics/descriptor_host.mojo `metrics_program_host_v1`). Each new search
 scorer row of core/msel_scorer_run.mojo runs the program its metric's public door runs; the expected values are

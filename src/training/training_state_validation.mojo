@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # State admission only: the finite f32 owner was already copied/validated at
 # the shared buffer boundary. No optimizer computation changes here.
 

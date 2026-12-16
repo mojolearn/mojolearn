@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Fixture words of the Mojo checks that replaced numeric Python tests (lane py2mojo-pilot, 2026-11-22;
 `tools/py2mojo_native_fixtures.py` writes them, docs/plans/PY2MOJO_CONVERSION.md). Importable; no `main()`, no
 `test_*`. Paths are relative to the repository root, where the checks run. The binary64 words (scikit-learn

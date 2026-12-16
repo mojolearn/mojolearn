@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane M-GBDT (pass 3 wave 1, 2026-12-06; core/function_route.mojo THE ROUTE ROWS): the
 entry table `mojolearn.gbdt.autorate.v1` (gbdt/gbdt_autorate_entry.mojo), which answers the public function
 `ensemble.catboost_auto_learning_rate`. The entry is host code with no kernel: the same entry on every column and

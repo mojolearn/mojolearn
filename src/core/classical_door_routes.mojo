@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Which compiled door owns a `classical_native_call` operation (2026-11-07
 # host split; docs/build/HOT_GROUPS.md section 6). A leaf: the classical owner
 # (bindings/classical_native.mojo) reads it without importing the doors it

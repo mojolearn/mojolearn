@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Explicit bounded order statistics without sorted/permutation materialization.
 
 The rank-count control is the only route (the I19 radix arm is deleted). Unsigned key decisions and stable original-position

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Mamba-2 / Mamba-3 backward row folds as lanes then a fixed tree (lane
 mamba-folds, 2026-10-28; idea 14 of the 2026-10-28 neural report, roadmap

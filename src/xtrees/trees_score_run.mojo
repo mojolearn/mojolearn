@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN helpers of the tree ensembles' `score` door
 (bindings/trees_public_score.mojo). No Python import:
 `tools/python_free_dirs.sh` covers this directory.

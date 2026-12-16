@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Broadcast differentiation and axis softmax with independent scalar oracles.
 
 Same shapes/axis forms as test_ops_rankn; deterministic signed rational

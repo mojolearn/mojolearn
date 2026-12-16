@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the GradientBoosting fit door (bindings/trees_public_gbdt_fit_door.mojo):
 the parts of `GradientBoosting.fit` and its option checks that read only
 typed values. The door's UNPACK reads the estimator's Python fields and the

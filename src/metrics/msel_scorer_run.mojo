@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEARCH SCORERS, TYPED (lane mf-metric4, 2026-11-23): the scorer names
 `get_scorer` accepts that a search over native members scores in its RUN
 (core/msel_search_run.mojo), one code each, and the one function that turns

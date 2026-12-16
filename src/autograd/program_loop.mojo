@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The executor's bounded loop: the vocabulary shared by the program loop
 # (`autograd/program_control.mojo`, over any `Exec`) and the device loop of
 # compiled step ops (`autograd/program_loop_device.mojo`, over one

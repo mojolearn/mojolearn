@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRIC ROWS (lane mf-fitadm7, 2026-11-23), in a process with no Python, over the metrics program entry of
 the host column (x_metrics/descriptor_host.mojo `metrics_program_host_v1`): a native make_scorer over
 zero_one_loss (normalize True / False) or hamming_loss is a typed search scorer row (core/msel_scorer_run.mojo

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The bodies of the matrix-units route of `fast` on NVIDIA and AMD: the calls of MAX `linalg.matmul` and
 `gemv_gpu`. The route's constants, its size rule and its entry (`matrix_units_gemm_into`) are in

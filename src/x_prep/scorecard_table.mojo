@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The scorecard operations table (lane scorecard-1, 2026-11-29): the x_prep entries of the GPU binding
 `_mojolearn_x_prep` (x_prep/scorecard_device.mojo) and of its CPU column `_mojolearn_x_prep_host`

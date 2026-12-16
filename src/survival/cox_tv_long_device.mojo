@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """add_covariate_to_timeline on the GPU column (lane gpu-gaps, 2026-12-08; the GPU library ran the host code of
 survival/cox_tv_long.mojo before). survival/cox_tv_long.mojo `covariate_timeline` on the device, the same bodies over

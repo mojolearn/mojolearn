@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """UMAP on the device: batch determinism of the device route (umap/checks/batch_determinism_device_check.mojo), the
 CSR estimator qualification (umap/checks/sparse_estimator_check.mojo), the bounded optimizer controls
 (umap/checks/optimizer_controls_check.mojo) and spectral initialization with connected components

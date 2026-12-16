@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """AFNI BRIK / HEAD IN CORE (lane old-python-core r2 F5, 2026-12-08): what the old mojolearn.adapters.medimage read
 through nibabel.load for an AFNI dataset (nibabel/brikhead.py AFNIImage, the last class of nibabel's

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native lifetime table and typed entries for distributed captured programs.
 # The Python door (distributed_pyapi.mojo) converts arrays and options and
 # builds results; topology, ownership, graph walks and checkpoint bytes stay

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The model-selection fold store as a scope transport entry (lane vdf-scope-neural2, 2026-11-24): the device store
 behind the PCA / TruncatedSVD members' THE RESIDENT ROUTE (core/member_abi.mojo MEMBER_CAN_ROW_INDEX /
 MEMBER_CAN_SCOPE).

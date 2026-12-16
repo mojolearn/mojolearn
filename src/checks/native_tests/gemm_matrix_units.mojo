@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The matrix-units route of `fast` (its default on NVIDIA and AMD) stays inside its arithmetic bound, and is off
 everywhere else.
 

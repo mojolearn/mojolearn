@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE IGNORED y's CHECKS (lane w6-core, 2026-12-12), ONE body for every estimator whose fit takes a y scikit-learn
 ignores but validates: the manifold kinds and TSNE (x_decomp/decomp_families_host_admit.mojo `manifold_ignored_y`,
 where this body was written first by old-python-core r2 F14 and lane nf-pa) and the KERNEL_APPROX family's Nystroem /

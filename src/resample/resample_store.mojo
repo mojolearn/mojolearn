@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resample GPU image's resident store and its scope transport entry (lane gd-rf-resample, 2026-11-25).
 
 A `DeviceStore` (core/device_store.mojo) on the resample kernels' own context (`RESAMPLE_CTX_SLOT`, the slot

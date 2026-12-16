@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SHARED CODE'S CALL INTO THE SPLITTERS (lane split-seams-b, 2026-12-08): a `cv` given as a splitter state is read
 into its spec by the SPLIT family's member (core/split_member.mojo `split_spec_of_handle`). In the single library the
 direct call below; a split build stages capi/split/front/core/seam_split.mojo over this file (the same name, through

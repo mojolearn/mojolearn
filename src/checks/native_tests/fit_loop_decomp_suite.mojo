@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The fit loop clock of the decomposition iterative fits (lane ab-loop-mode /
 alm-iter, 2026-11-24): NMF (multiplicative update and coordinate descent),
 FastICA (parallel and deflation), FactorAnalysis's EM loop and

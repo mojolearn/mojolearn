@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TargetEncoder's `cv` AS A SPLITTER OR AS EXPLICIT FOLDS, through the C library (lane parity-large-a, 2026-12-08;
 G06 OPEN-LARGE "TargetEncoder cv"). Python-free.
 

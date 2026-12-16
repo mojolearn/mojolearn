@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The particle filters on the device (lane nf-particle-hmm, 2026-12-01). The arithmetic is seqmc/pf.mojo's
 `pf_unit` and seqmc/reduce.mojo's row tree; the order of the steps is seqmc/pf_run.mojo `pf_drive`, the one the

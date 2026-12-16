@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Typed argument words for the autograd kernel entries. The Python doors
 # (autograd/*_pyapi.mojo) convert Python object arguments into Ints and
 # Float64s once; these checks then run here, in the order the entries

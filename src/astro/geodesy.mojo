@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Frames and geodesy on the WGS-84 ellipsoid (lane nf-orbit, 2026-12-01), one item per call of each body:
 geodetic <-> ECEF, ECEF or geodetic <-> local ENU / NED about a geodetic origin (pymap3d's functions and argument

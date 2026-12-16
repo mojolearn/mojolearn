@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `bindings/prep_stateless_native.mojo` (wave 8 run split): the x_prep
 stage programs of the stateless and fitted preprocessing owners
 (PolynomialFeatures term tables, VarianceThreshold, QuantileTransformer and

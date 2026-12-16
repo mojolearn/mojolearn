@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Linear prediction RUN: typed Mojo values and a compiled native endpoint."""
 from core.host_parallel import host_parallelize
 from checks.numerics import identical_mul64

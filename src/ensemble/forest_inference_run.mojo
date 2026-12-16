@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `bindings/forest_inference_binding.mojo` (wave 8 run split): the
 typed prepare and predict of the owned RF/ET GPU inference snapshots and the
 resident capability bits. Imports no Python; the binding keeps the UNPACK

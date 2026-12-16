@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent UCD/version-boundary fixtures; no Python decoder or oracle.
 
 Expected scalars are published Unicode code points. Version cutoffs come from

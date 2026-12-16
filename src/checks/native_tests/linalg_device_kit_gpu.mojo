@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`linalg.eigh`, `qr` ('reduced' on and off the TSQR route, 'complete', 'raw', a wide 'r') and `svd` with compute_uv
 (TSQR economy, tall full, wide, hermitian) on a TrainDeviceArray (lane vdf-linalg6, 2026-11-24): the door's
 sequences (bindings/linalg_ops_decomp_door.mojo) on the typed kit (bindings/linalg_ops_kit_run.mojo), with the

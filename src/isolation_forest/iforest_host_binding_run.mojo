@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN half of `bindings/_mojolearn_iforest_host.mojo` (wave 8 run split,
 2026-11-12; was the svm host binding's, moved with it by lane binding-split-1,

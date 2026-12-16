@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FEATURE NAMES KEPT WITH THE STATE, CHECKED AND MATCHED BY NAME IN CORE (lane core-admission, 2026-12-07;
 docs/plans/NOT_IN_CORE_2026-12-07.md row 32). Python-free; no call into any language.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE IMAGE FUNCTIONS' TYPED ENTRY (lane P3-F4 FN-SIGNAL, 2026-12-06; rewritten by audit P3-F4 onto the function
 surface's settled mechanisms; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences"): the work
 bindings/x_image_door.mojo does between its UNPACK (Python objects to words) and the image table "mojolearn.image.v1"

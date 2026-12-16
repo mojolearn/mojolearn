@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PARALLEL DEVICE TWINS' CACHE, MODEL-FREE (lane split-seams-a, round 3, 2026-12-08): the cache's entry, its
 process slot and its lock, moved unchanged from core/parallel_drive.mojo (which imports them back and keeps every body
 that reads or frees a twin), and `par_twin_held`: whether any twin of a state is cached. A split build's front asks

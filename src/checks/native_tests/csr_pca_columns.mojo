@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPARSE (CSR) PCA AND TRUNCATEDSVD across columns (lane sc-sparse-pca-1, 2026-11-28): the GPU binding's
 solvers (DevExec / DevRDev / RES True: the products, the transpose, the moments and the covariance on the
 device) give the SAME BYTES as the host column's (HostExec / NoRDev / RES False) on the same CSR, for the exact

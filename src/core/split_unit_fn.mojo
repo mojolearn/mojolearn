@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The split C library's FUNCTION-route forms (lane split-build round 3, 2026-12-08): asking a unit for a function
 table's route (the front's form of core/function_route_rows.mojo) and a unit writing it. Moved out of
 core/split_unit.mojo, which every unit imports: only the units that hold function rows and the front import this

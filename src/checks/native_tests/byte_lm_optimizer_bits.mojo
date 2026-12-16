@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM resident session's optimizer admission by bits (training/checks/byte_lm_optimizer_bits_check.mojo).
 
 Registered by lane w47-orphans (2026-12-12): the family file's main() ran it standalone and no plan did. Its main()

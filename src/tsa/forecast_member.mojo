@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ARIMA as a MEMBER (core/member_abi.mojo), family 37
 `MEMBER_FAMILY_FORECAST`.
 

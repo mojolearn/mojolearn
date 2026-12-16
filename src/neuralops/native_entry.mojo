@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURALOPS GPU IMAGE'S TYPED TABLE (audit lane A1, wave 5): one operation, RUN of one program on the device
 column (neuralops/no_plan.mojo `no_program_read` over the door's words, then neuralops/device/no_device.mojo
 `no_run_device`), the body the by-name `x_neuralops_run` export runs. Another image's door reaches it here (an

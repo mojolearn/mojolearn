@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The convergence diagnostics of the Bayesian sampling family (lane nf-mcmc, 2026-12-01; GPU path lane
 cov-nf-c-gpu-bayesbe, 2026-12-01): split R-hat, the bulk, tail and other effective sample sizes, and the Monte Carlo

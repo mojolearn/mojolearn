@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed transport of the FlowSOM operations (core/flowsom_api.mojo) into x_cluster/flowsom.mojo on one column's ops
 (lane flowsom-1, 2026-11-29). The device and host tables (flowsom_device.mojo, flowsom_host.mojo) call these."""
 from std.memory import unsafe_memcpy

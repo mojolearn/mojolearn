@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE KAPLAN-MEIER UNITS over binary64 words, one body for the host cores and every GPU kernel (lane gpu-owed,
 2026-12-02). survival/km.mojo (the host column) and survival/km_device.mojo (the device column) run these units;

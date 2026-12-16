@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The public words of the spatial statistics (lane spatial-2, 2026-11-29): the mode, alternative, correction,
 window and refusal codes and the result layouts that the RUN (neighbors/spatial_stats_run.mojo), the door

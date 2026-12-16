@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The ExperimentalTwoLevelFeatureFreq fit on the host, a SECOND spelling of
 `gbdt/estimator.mojo::gbdt_fit_two_level_feature_freq` on the

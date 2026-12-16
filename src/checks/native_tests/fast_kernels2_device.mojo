@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native device checks of lane fast-kernels2 (2026-12-07): the float64 GEMM, the weighted cross-entropy and the
 covariance form of the multi-device fast coordinate descent, each on one GPU (the bodies are plain functions, so an
 identical build of this driver runs them too; the routes that reach them are fast-only).

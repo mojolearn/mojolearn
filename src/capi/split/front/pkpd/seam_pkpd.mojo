@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """pkpd/seam_pkpd.mojo IN A SPLIT BUILD (lane untangle2-map, 2026-12-09; staged over it by tools/ops/capi_split.py,
 overlay "pkpd/seam_pkpd.mojo"): the same name, the entry's code address asked of the stats unit (core/split_unit.mojo
 SPLIT_OP_SEAM, id core/seam_ids_map.mojo SEAM_STATS_PKPD_ENTRY; pkpd/seam_pkpd_answer.mojo answers with the address of

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native optimizer control transitions and actual descriptor-owned resources."""
 from std.sys.compile import is_defined
 from std.testing import TestSuite

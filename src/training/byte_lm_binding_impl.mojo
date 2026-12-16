@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed session state and helpers behind the byte LM GPU binding
 (`bindings/_mojolearn_byte_lm.mojo`): the owned session, span validation, the input-unchanged guard, the on-device bit compare,
 flag and loss publication, export staging and the launch-cost probe. No

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-member8 (2026-11-23): the member kinds RFE with no elimination round fits natively, their words,
 blocks and refusals before any image is called, and the RFE named-block rows this lane added. Written, not run
 (WRITE CODE ONLY); IN_FILTER=mf_member8_members. The fits' equality with the estimators' own fits (OPTICS, MDS,

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GradientBoosting fits under split constraints through the native fit,
 on both columns (lane gbdt-constraints-4, 2026-11-29).
 

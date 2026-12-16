@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The round's additions of sub-lane session-ops-extra (2026-11-25): autograd/session_ops_extra.mojo, its bodies
 autograd/session_ops_extra_ops.mojo and its rules autograd/session_ops_extra_rules.mojo (through
 LayerRules[ImportRules], the rules a session uses once it recorded one of these ops).

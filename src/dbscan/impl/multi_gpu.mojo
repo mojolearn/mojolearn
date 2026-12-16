@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Disjoint DBSCAN neighborhood rows; original root core/label order.
 
 THE NEGATIVE CONTROL. `-D MOJOLEARN_DBSCAN_PARALLEL_SABOTAGE=1` makes every

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SmallMLPTrainer's captured program against independent Float64 equations
 (lane tmig-training, 2026-11-14). Ported from
 `python/mojolearn/tests/test_small_mlp_numerical_edges.py` (the whole file)

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GaussianNB, MultinomialNB, BernoulliNB and ComplementNB programs against scikit-learn's values (lane py2mojo-B,
 2026-11-22; ported from python/mojolearn/tests/test_x_prep_naive_bayes.py `test_gaussian`, `test_multinomial`,
 `test_bernoulli`, `test_complement` and the GaussianNB / discrete half of `test_sample_weight_and_min_categories`).

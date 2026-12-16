@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEIGHBOR STACK'S SEAM IDS (sub-lane split-stack-nbr, round 3, 2026-12-08): the ids the nbr stack unit
 (capi/split/unit_nbr.mojo) answers under core/split_unit.mojo SPLIT_OP_SEAM, in this stack's range 300-349. A leaf:
 no imports, so the single forms (neighbors/seam_*.mojo), their split forms (capi/split/front/neighbors/seam_*.mojo,

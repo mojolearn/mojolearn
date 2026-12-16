@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEAM IDS OF LANE untangle2-meta (2026-12-09), in its range 540-579: the ids the trees, linear, cluster and
 linalg units answer under core/split_unit.mojo SPLIT_OP_SEAM for the meta / model-selection / stats / series families'
 coarse uses of their code. A leaf: no imports, so each single form, its split form (capi/split/front/<same path>,

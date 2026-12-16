@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCHEMA'S METHODS AND ATTRIBUTES, EXECUTED BY CORE (lane ADAPTER-GEN, 2026-12-05). Python-free.
 
 core/schema/*.json describes each estimator's methods and fitted attributes; tools/ops/gen_member_schema.py writes

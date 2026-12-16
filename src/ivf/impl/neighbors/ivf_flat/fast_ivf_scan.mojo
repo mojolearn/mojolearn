@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FAST-only batched IVF-Flat list scan (Apple).
 
 The pinned search serves one query at a time from the host: gather the

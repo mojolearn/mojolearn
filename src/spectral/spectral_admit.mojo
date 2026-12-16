@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SpectralEmbedding's precomputed-graph admission in the core (lane fam1-d, 2026-12-06): the three shape checks the
 public fit makes on affinity='precomputed' / 'precomputed_nearest_neighbors' input that lived only in the Python
 adapter (bindings/cfb_spectral_admit_unpack.mojo:265 `_knn_admit`, :283 / :288 / :294), here byte for byte so the C,

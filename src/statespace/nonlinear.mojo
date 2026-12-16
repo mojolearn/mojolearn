@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The extended and unscented Kalman filters, each in the covariance form and in the square-root (Cholesky) form
 (lane nf-kalman, 2026-12-01): ONE body for one filter's whole recursion, called by the device kernel (one thread

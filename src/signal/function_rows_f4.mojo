@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F4 FN-SIGNAL (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the four
 typed function entries of this lane, one table each, ONE core entry for both columns (each holds its family door's
 sequence, Python-free), and each runs its work on its FAMILY'S OWN TABLE of this library's column, which the row

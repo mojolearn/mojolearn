@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A C-ORDER COPY OF A DESCRIBED ARRAY (thin-core audit of lane adapters-thin, 2026-12-09; adapters-thin-RESULT.md
 remainder 4: "Array.from_buffer of column-major / read-only buffers: needs a core copy function"). A language package's
 own array type (the Python adapter's `Array` without NumPy) views a writable C-contiguous buffer by pointer; any other

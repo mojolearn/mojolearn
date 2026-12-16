@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD IN PLACE of the meta-estimators' public doors (lane vdf-meta3, 2026-11-24; core/meta_fold_rows.mojo,
 bindings/trees_public_meta_door.mojo `_meta_x_fit`, `_meta_take`, `_meta_compose`, `_fit_units_drawn`,
 `_stack_place_indexed`), in a process with no Python.

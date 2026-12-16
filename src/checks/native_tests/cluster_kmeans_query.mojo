@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KMeans predict and transform through the actual KMeans provider.
 
 Ported from `python/mojolearn/tests/test_kmeans_predict.py` (arms EQUAL,

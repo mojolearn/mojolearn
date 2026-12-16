@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The log-rank test's unit bodies over binary64 words, one body per step for the host column and the device column
 (lane cov-audit-all, 2026-12-01, the GPU-gap round: AGENTS.md "One body per operation").

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """autograd/seam_nnrt_source.mojo IN A SPLIT BUILD (sub-lane split-stack-nn, round 3 untangle, 2026-12-08; staged over it
 by tools/ops/capi_split.py): the same names, each made through the neural stack unit (core/split_unit.mojo
 SPLIT_OP_SEAM; capi/split/unit_nnrt.mojo answers with autograd/session_member.mojo's direct call). Once per fit call

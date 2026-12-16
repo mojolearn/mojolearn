@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Recorded original logistic inputs and independent numerical expectations.
 
 The binary files contain only the original Python fixture's input X/class codes,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Which instantiation a public call runs (lane nlme-light-1): the width and the objective variant, read once per
 public call from the request's spec words. The tests the columns made before (lanes pmx-gaps-1, pmx-gaps-2: `_three`,

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forest member's out-of-bag output (core/forest_member_run.mojo, parameter word 11, blocks `FM_BLOCK_OOB` /
 `FM_BLOCK_OOB_SCORE`; lane mf-oob3, 2026-11-23) against the forest's OWN fit body.
 

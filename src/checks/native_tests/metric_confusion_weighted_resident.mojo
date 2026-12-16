@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The weighted confusion program on resident label slots (lane vdf-xm-wire3,
 2026-11-24) against the host-input route and the CPU column, byte for byte.
 

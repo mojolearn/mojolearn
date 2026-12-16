@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host binding's `DecompDev` (x_decomp/decomp_owner_kit.mojo): no
 resident matrices; each solver is the host body the host binding registers

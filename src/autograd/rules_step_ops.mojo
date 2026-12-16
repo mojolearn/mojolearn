@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The backward rules of a session program that trains through a block step
 op (lane x7-byte-lm-on-executor, 2026-11-09; EXECUTOR_X1_API.md section 2).
 

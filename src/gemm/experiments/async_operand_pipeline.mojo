@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Supported NVIDIA cp.async operand pipeline with exact leaf/fold order.
 
 Four-byte naturally aligned loads support NN/NT/TN and ragged contractions.

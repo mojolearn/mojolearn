@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Kaplan-Meier estimator (lane survival-1, 2026-11-29), as lifelines 0.30.3 `KaplanMeierFitter.fit` and
 `lifelines.utils.survival_table_from_events` (checked against the source, lane api-gaps-tab).

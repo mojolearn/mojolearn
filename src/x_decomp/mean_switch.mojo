@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Shared device/host dispatch choice for decomposition variance means."""
 
 # The launch helper's tiled fold is the variance means' only order, on the

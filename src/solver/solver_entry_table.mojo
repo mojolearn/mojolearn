@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The solver operations table (lane calltable-solver-estimators,
 2026-11-11): the coordinate-descent entries of `_mojolearn_solver` (device)
 and `_mojolearn_solver_host` (CPU) as one `NativeDescriptorCall` per image,

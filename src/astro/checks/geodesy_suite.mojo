@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The astro family's frame and geodesy checks (lane nf-orbit, 2026-12-01), on the bodies both columns run
 (astro/geodesy.mojo and the math of astro/math.mojo):

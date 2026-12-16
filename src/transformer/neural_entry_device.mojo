@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Publication of `_mojolearn_transformer`'s block descriptor entry in the
 neural-blocks entry table (core/neural_entry_table.mojo; lane
 calltable-neural-blocks, 2026-11-11), families NEURAL_TABLE_BLOCK_FORWARD and

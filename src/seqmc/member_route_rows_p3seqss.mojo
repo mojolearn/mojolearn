@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTES OF THE SEQUENTIAL-MODELS AND STATE-SPACE FAMILIES (lane N-SEQSS, pass 3 wave 1, 2026-12-06;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.0): SeqMC (46) and StateSpace (47) on this library's column (host or one
 GPU vendor) and mode, for the C library and the Mojo API. The wiring lane adds the two entry points to

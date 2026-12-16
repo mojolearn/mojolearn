@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE KEY SEGMENTS A CALLER'S KEY IS WRITTEN AS (core/result_store.mojo THE KEY SEGMENTS). Moved here unchanged from
 core/answer_fields.mojo (lane core-asks, item 3, 2026-12-11) so a container attribute keyed by label VALUES
 (core/member_container_result.mojo, LogisticRegressionCV.scores_) writes its keys with the same four words as

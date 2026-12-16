@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TEXT VALUES READ ACROSS THE CORES (lane caps2-core, 2026-12-10).
 
 A TEXT array (capi MOJOLEARN_DTYPE_TEXT, given [values, bytes]) is `count` NUL-ended UTF-8 values back to back in

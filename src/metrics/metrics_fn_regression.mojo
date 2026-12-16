@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """r2_score, mean_squared_error, mean_absolute_error, root_mean_squared_error ON THE ROUTE PYTHON TAKES (audit-p3-f1b,
 2026-12-06; ops 46-49 of core/metrics_fn_entry.mojo; the audit brief's item 3, F1 DOUBT 1).
 

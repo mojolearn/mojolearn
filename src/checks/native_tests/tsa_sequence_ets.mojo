@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DampedETS, ETS(A, Ad, N): the damped forecast flattens and a batch fit
 equals the single-series fits (ported from
 python/mojolearn/tests/test_x_sequence_ets.py

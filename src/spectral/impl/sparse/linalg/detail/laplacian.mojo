@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`raft/sparse/linalg/detail/laplacian.cuh`: `compute_graph_laplacian`
 (the COO overload, `:119-234` -- the one the 26.08 cuVS path reaches, since
 both `create_connectivity_graph` and the precomputed-graph `transform` hand

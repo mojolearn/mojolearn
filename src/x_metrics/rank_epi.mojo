@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """LANE cpu2-l7-metrics (2026-10-04): op 61 `rank_epi`, the ranking and
 probability metric tails, and op 62 `cl_epi`, the clustering tail, on the

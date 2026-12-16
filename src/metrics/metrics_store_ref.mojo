@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Where a metrics-image member finds the image's resident store (lane vdf-scope-cluster4, 2026-11-24).
 
 The spectral member's route uses all five entry slots and UMAP's member runs on the image's operations table, so

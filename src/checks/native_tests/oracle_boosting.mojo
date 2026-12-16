@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The boosting family against its pinned fixtures (lane oracle-G6, 2026-12-04).
 
 checks/oracle_fixtures/boosting/ (tools/oracle/gen_boosting.py):

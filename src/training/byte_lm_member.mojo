@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE BYTE LANGUAGE MODEL MEMBER FAMILY (lane LM2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.6, section 8 row
 71 LM_BYTE; core/member_abi.mojo): the byte-level decoder language model served through the C library's member calls,

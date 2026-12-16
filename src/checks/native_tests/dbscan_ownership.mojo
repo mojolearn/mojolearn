@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Resident reference copies and leases across release, without concurrent GPU work.
 
 Three independent lifecycle graphs run in order on one physical GPU/shared

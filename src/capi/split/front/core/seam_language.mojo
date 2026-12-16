@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_language.mojo IN A SPLIT BUILD (lane split-build round 2; staged over it by tools/ops/capi_split.py): the
 same names, each call through the language unit's entry (core/split_unit.mojo SPLIT_OP_SEAM; capi/split/unit_language.mojo
 answers with the direct call). Once per save, load, format question or digest_ read. Imports no language-model module."""

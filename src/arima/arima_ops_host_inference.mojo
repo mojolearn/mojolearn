@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host prediction, forecast and the fixed answers of the ARIMA
 operations table (core/arima_entry_table.mojo) that the two CPU images'
 entries share (arima/arima_ops_host.mojo, arima/arima_ops_forecast_host.mojo).

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The theta/Croston/ETS/GARCH forecaster RUN half
 (`sequence/xseq_forecast_run.mojo`), reached without Python (lane
 doorsplit-cnn-xseq, 2026-11-11). One case per group of RUN functions:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST, Apple: brute-force L2 k-NN whose dot products run on the Apple
 GPU's simdgroup matrix unit (8x8x8 multiply-accumulate), with the top-k

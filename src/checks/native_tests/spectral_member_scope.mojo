@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCOPED FOLD of the SpectralClustering member (lane vdf-scope-cluster4, core/spectral_member.mojo `_fit` /
 `_fit_rows` / `_spectral_store`, core/metrics_store.mojo, core/metrics_store_ref.mojo, spectral/estimator.mojo
 `spectral_fit_predict_dataset_resident_keep`, spectral/impl/preprocessing/detail/spectral_embedding.mojo

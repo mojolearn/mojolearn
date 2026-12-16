@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of the Croston and GARCH forecasters: the ForecastX member's (tsa/forecast_x_member.mojo) typed runs, moved
 UNCHANGED out of sequence/xseq_forecast_run.mojo (lane seams, 2026-12-10), which keeps the theta and ETS runs the
 ForecastSeq member (sequence/forecast_seq_member.mojo) reads. The two halves had no caller in common: the series

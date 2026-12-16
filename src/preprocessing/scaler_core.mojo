@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed scaler cores (lane scaler-typed-core, 2026-11-12).
 
 StandardScaler and MinMaxScaler fit and transform on plain pointers, dims and

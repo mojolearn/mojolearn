@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Common private descriptor ABI over existing SVC solver/predict owners.
 # No estimator-specific provider, Python dependency or new numerical route.
 from std.memory import unsafe_memcpy

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Uncompiled opt-in neural message-passing and channel-dropout schedules.
 
 NI55/58/60 change ownership of independent cells, preserving each cell's exact

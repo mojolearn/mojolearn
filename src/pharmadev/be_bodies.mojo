@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Average bioequivalence by two one-sided tests (Schuirmann 1987) on log-transformed exposure metrics (lane
 nf-pharmadev, 2026-12-01; the GPU path lane cov-nf-c-gpu-bayesbe, 2026-12-01).

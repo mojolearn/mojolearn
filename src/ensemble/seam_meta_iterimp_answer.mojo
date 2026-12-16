@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META UNIT'S ANSWER to the IterativeImputer owner's two seams (ensemble/seam_meta_iterimp.mojo's split form; ids
 core/seam_ids_u3.mojo). A module of its own, imported only by the meta unit root (capi/split/unit_meta.mojo): it reads
 the split request (core/split_unit.mojo), which the single library does not build, so it cannot sit in

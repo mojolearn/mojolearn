@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Python-free half of the boundary read kit (core/boundary_layout.mojo;
 lane thin-unpack-kit, 2026-11-11): Py_buffer word decoding, contiguity,
 format kinds and the one conversion copy, with Mojo-owned memory standing in

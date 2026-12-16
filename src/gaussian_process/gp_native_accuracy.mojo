@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GP classifier accuracy over the existing unweighted COUNT program."""
 from std.memory import unsafe_memcpy, bitcast
 from core.hostptr import f32_ptr

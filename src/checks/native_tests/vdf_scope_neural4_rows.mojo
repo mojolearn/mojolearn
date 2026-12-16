@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROUTE, round 4 (lane vdf-scope-neural4, 2026-11-24): IncrementalPCA, NMF and the PCA / TruncatedSVD
 fold forms read a fold taken ON THE DEVICE and give the same bytes as the same GPU operation over the fold's rows
 gathered on the host and handed as a host X (the host-input route), and, for IncrementalPCA and NMF, as the host

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN part of the GaussianMixture / BayesianGaussianMixture door: typed Mojo
 # only (no Python imports). UNPACK is bindings/mixture_public_native_unpack.mojo,
 # PACK and the operators are bindings/mixture_public_native_pack.mojo. Every

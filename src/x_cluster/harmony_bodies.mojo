@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Harmony's per-cell bodies (lane sc-stats-1, 2026-11-28), ONE spelling each: the device kernels
 (x_cluster/harmony_kernels.mojo, one thread per cell) and the host column (x_cluster/host/host_ops.mojo, the same

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelDensity door RUN (`neighbors/neighbors_kde_run.mojo`) without Python.
 
 Each fixture is one typed check, host copy or request builder: accepted and

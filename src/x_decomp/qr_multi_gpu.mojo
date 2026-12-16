@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The TSQR panel split over a `DevicePlan` (multi-GPU encapsulation,
 2026-11-03, plan MULTI_GPU_ENCAPSULATION_20261103 (git history)).
 

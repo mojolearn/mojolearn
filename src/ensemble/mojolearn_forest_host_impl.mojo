@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed prediction and output-copy loops moved word for word from
 bindings/_mojolearn_forest_host.mojo. The shell unpacks the Python arguments,
 releases the GIL and calls these."""

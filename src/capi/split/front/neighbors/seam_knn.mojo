@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """neighbors/seam_knn.mojo IN A SPLIT BUILD (sub-lane split-stack-nbr, round 3, 2026-12-08; staged over it by
 tools/ops/capi_split.py, overlay "neighbors/seam_knn.mojo"): the same names, each whole search made through the nbr
 stack unit (core/split_unit.mojo SPLIT_OP_SEAM; capi/split/unit_nbr.mojo answers with the direct call). Once per

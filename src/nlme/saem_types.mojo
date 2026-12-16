@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SAEM's typed settings, its parameter classes and its result (lane saem-1,
 2026-11-29). The door (bindings/nlme_saem_unpack.mojo) fills `SaemSettings`

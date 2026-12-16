@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PORTFOLIO FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; audit-p3-f5; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences"): the work bindings/portfolio_door.mojo does between its UNPACK
 and the table "mojolearn.portfolio.v1", and its PACK into PortfolioResult's fields, as typed Mojo the generic C

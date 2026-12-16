@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`mamba_ssm/modules/ssd_minimal.py::segsum` (:23-32) and
 `::ssd_minimal_discrete` (:34-78), state-spaces/mamba `e9594ce`, composed

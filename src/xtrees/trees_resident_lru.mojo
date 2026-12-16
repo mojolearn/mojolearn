@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREE RESIDENT BOUND (wave 7b TREE-D D5): the process-wide least-recently-used bound over the predict
 snapshots the tree members keep (core/forest_member_run.mojo: RandomForest, DecisionTree, ExtraTrees, the strict or
 resident snapshot; gbdt/dart_member.mojo: DART's kept device forest), restoring the bound the old tree resident table

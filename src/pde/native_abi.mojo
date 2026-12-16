@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pde images' typed-table words (audit lane A1, wave 5), apart from the entries so the door
 (bindings/pde_door.mojo, compiled into both images) reads them without importing either column's bodies."""
 

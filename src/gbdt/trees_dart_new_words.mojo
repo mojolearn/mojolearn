@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DART NEW WORDS FROM ITS SETTINGS, WITH NO PYTHON (lane fam1-c, 2026-12-06): the MEMBER_OP_NEW words of
 gbdt/dart_member.mojo (DARTClassifier kind 0, DARTRegressor kind 1) built from the estimator's settings as plain
 values, for a caller with no Python (the C library, the Mojo API): the one packing of core/schema/dart.json (its

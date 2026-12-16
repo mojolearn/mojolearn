@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`checks/native_tests/nn_graph_layer_check_suite.mojo` `embedding_device_tensor_check` as one TestSuite test (lane
 core-asks, 2026-12-08): Embedding.forward(ids, device=True, session=S), the nn-graph layers' GPU embedding gather into a
 new device tensor of a device session, against hand-derived rows. The driver of the fault arm

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Hand-maintained (its generator was deleted 2026-12-03). Operation ids are published: append-only. The
 # packed ids follow the packed wrappers' order, then XN_MODE_OPERATION, then the auxiliary operations.
 comptime XN_ABI_NAME = "mojolearn.x_neighbors.native.v1"

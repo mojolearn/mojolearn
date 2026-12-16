@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The fit loop clock of LabelPropagation and LabelSpreading's loop ops (lane
 ab-loop-mode / alm-iter, 2026-11-24): `op_lp_iterate_knn` (the compact kNN
 graph) and `op_lp_iterate` (the dense graph), the device and the host

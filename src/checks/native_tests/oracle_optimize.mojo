@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.optimize.linprog` (the default revised simplex method) against its pinned scipy.optimize.linprog
 fixture (lane oracle-G7, 2026-12-04).
 

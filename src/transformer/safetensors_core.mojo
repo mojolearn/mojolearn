@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SAFETENSORS READER IN CORE (lane LM3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 10): the work of
 bindings/causal_checkpoint_door.mojo (`safetensors_init_binding` :315, `_safetensors_read` :437,

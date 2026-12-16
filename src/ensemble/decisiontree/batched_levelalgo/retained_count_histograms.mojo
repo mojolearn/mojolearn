@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Bounded I18 forest caller for exact unweighted classification counts.
 
 The cache keys physical columns, node indices and sampled-row intervals.

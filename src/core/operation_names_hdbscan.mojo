@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The `family_hdbscan_public_*` operation names of the classical owner's code table
 # (core/native_operation_codes.mojo reads this file once per process, at
 # table fill; lane bw2-core, 2026-11-20). A leaf: no Python, no imports of an

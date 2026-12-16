@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent nine-copy oracle, guarded tails, and observed offset sabotage."""
 from std.memory import bitcast
 from std.os import getenv

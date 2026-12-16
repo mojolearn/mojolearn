@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed loops of the RF host binding, moved word for word from
 bindings/_mojolearn_rf_host.mojo. The shell unpacks the Python arguments and
 calls these; the session structs are re-exported there under the same names."""

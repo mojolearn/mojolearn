@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual LOF provider graphs with independent mathematical references.
 
 Original 60x5/25x5 seeded inputs are preserved. Saved Float64 NumPy full-sort

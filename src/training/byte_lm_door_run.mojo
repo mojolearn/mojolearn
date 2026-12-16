@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN pieces of the byte-LM door (bindings/_mojolearn_byte_lm.mojo): the
 private schedule descriptor table (session value, operations, C entry) and
 the typed bodies of the replica, layer-pool and offload step/export/open

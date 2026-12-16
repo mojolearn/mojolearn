@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the PCA owned-fit table
 (core/decomp_entry_table_pca.mojo): the body of the GPU estimators binding's
 Python export `pca_fit_owned` (bindings/_mojolearn_estimators.mojo), which

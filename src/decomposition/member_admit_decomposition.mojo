@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DECOMPOSITION UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branches of
 core/member_host_surface.mojo's admission and fitted-shape reading for PLS, Decomposition, XDecomp, Manifold, Cholesky
 and Tsne (the XDecomp kit's empty-X words, PLS / XDecomp's value part and the ignored y's checks, PCA's whiten and

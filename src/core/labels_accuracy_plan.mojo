@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native accuracy COUNT stages; the existing metrics planner owns scheduling.
 
 Stage order and arena offsets follow the previous score program exactly.

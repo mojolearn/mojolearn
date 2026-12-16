@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The sabotage switches of lane nn-3d-infer's arms (2026-11-29; tools/identity_lanes/coverage_sabotage.tsv
 # coverage-autograd-nn3d_*). Off in every build; each arm's patch switches one on, so the product build is unchanged.
 # The plain name faults the device executor only, _HOST the host executor only.

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of three runtime fixes that only the C smoke caught (lane verify-forms, 2026-12-08; lane coverage
 round 4's "C-smoke-only" list), each the Mojo driver of its fault arm in tools/identity_lanes/native_faults.checks
 (block verify-forms), run through the same core steps the C entries run:

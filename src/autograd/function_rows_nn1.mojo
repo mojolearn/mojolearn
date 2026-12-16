@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane NN1 (2026-12-07; core/function_route.mojo THE ROUTE ROWS): the entry tables
 `mojolearn.nn.gradcheck.v1` (autograd/session_member.mojo `nn1_gradcheck_entry_v1`: the public function
 `ops.gradcheck`) and `mojolearn.nn.batch_source_seal.v1` (`nn1_seal_entry_v1`: the classmethod

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P1c CROSS-VENDOR (pass 3 wave 2, 2026-12-07; core/function_route.mojo THE ROUTE
 ROWS): the entry table `mojolearn.cross_vendor.functions.v1` (core/cross_vendor_fn_entry.mojo), which answers the
 public functions `cross_vendor.ordered_fold`, `cross_vendor.fold_pair` and `cross_vendor.state_hash`. ONE entry on every

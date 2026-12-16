@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Non-finite UMAP hyperparameters refuse before numerical work (umap/checks/finite_params_check.mojo): 24 cases.
 
 Registered by lane w48-finish (2026-12-12): the family file was a main() that only the pixi task

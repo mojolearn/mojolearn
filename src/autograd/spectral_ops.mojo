@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE KERNELS OF THE SPECTRAL FAMILY ON THE TAPE (lane fft-2, 2026-11-29): the steps of one FFT pass
 # (x_fft/fft_body.mojo, the bodies `mojolearn.fft` runs on both of its columns) as tape operations, plus the two

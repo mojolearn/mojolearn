@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The coordinate-descent driver's Lasso fit on the planted fixture and the oracle's verdict (solver/cd_main.mojo; every
 MOJOLEARN_CD_* setting is optional with its default, so the default fixture is the check).
 

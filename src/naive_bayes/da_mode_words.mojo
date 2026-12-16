@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DISCRIMINANT IMAGE'S MODE WORDS (lane untangle3, 2026-12-09: SPLIT out of naive_bayes/discriminant_member.mojo
 with their statements unchanged; that module imports them back; untangle2-meta-RESULT OWED O8, stats -> kernel). The
 covariance family's run (covariance/run.mojo) lays out its programs with the same three compile-time words, so it names

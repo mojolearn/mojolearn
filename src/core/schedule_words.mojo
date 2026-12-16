@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LEARNING-RATE SCHEDULE WORDS THE SHARED STATE OPERATIONS READ (lane split-seams-b, 2026-12-08): a schedule
 config's kind name to its number (`optimizer_schedule_config_kind`, from training/optimizer_schedule_plan.mojo) and the
 bits of a None item of a number tuple (`SCHEMA_NONE_NAN_BITS`, from training/optim_schema.mojo), moved here unchanged

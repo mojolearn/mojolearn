@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The gradient-boosting model text's tree inspection records
 # (`GradientBoosting.get_tree_leaf_counts` / `get_leaf_values`): the
 # `trees`, `tree`/`ntree` and `leaf` lines read the way

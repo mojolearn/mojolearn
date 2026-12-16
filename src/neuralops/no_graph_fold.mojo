@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE graph bodies shared by x_cnn's layers (`mojolearn.GCNConv`, `mojolearn.SAGEConv`: x_cnn/ops.mojo `spmm_at`,
 `gcn_deg_at`, `gcn_norm_at`) and the functions of `mojolearn.neuralops` (neuralops/no_body.mojo `no_agg_point`,

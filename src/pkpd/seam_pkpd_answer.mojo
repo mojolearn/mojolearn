@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATS UNIT'S ANSWER TO THE PKPD TABLE SEAM (lane untangle2-map, 2026-12-09; asked by capi/split/unit_stats.mojo
 `_seam`): the split form of pkpd/seam_pkpd.mojo asks for this column's pkpd operations table (layout:
 core/seam_ids_map.mojo SEAM_STATS_PKPD_ENTRY), answered with the code address of the same table the single form

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Parameter groups of `Sequential.compile` (lane nn-blocks-pgseq, 2026-11-25; autograd/nn_pgseq.mojo, the grouped
 branch of autograd/model.mojo model_fit_state).
 

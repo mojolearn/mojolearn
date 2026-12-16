@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual TSVD fit routes using original inputs and independent saved oracles.
 
 Shared PCA test helpers provide only buffer guards/comparison/ownership;

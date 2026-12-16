@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PageRank, Louvain, connected_components and SVGP door RUN: typed checks,
 the x_neighbors operation requests and the decoding of their info words.
 

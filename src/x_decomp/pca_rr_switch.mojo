@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The one switch `eig_and_truncate` (decomposition/impl/linalg/detail/pca.mojo)
 and its host column `host_eig_and_truncate` (decomposition/host/pca_oracle.mojo)

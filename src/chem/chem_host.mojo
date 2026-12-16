@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host column of the chem family (lane nf-chem, 2026-12-01): the per-molecule items of chem/graph.mojo,
 chem/smiles.mojo, chem/morgan.mojo, chem/paths.mojo and chem/descriptors.mojo, the same statements the device

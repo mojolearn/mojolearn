@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The BCa interval of the host bootstrap against SciPy's `_bca_interval` construction in binary64 over OUR
 bootstrap distribution (lane py2mojo-D, batch 5, 2026-11-22; ported from python/mojolearn/tests/test_resample_bca.py,
 DEVIATION 1699 / 5410).

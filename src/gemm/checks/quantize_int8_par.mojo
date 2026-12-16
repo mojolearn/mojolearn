@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The PARALLEL quantizer of `mojolearn.identical.gemm.int8i32.v1`: the same
 codes and the same exponents as `gemm_lowbit.mojo::quantize_rows_int8_kernel`,

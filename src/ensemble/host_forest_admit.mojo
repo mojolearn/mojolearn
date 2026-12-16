@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HostForest MADE BY NAME FROM ITS ARRAYS (lane misc-a, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 'FOREST /
 GBDT import constructors', section 6 decision (k)): bindings/mojolearn/_forest_host.py HostForest(*, estimator,
 offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes=None, device=None,

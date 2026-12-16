@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the byte-LM multi-device trainer door: typed values only.
 
 `ParallelByteSession` is one trainer's native state (the schedule, the open

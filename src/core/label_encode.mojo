@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Sorted unique classes and inverse codes (`np.unique(y, return_inverse=True)`)
 for one numeric label buffer: the HOST TWIN of `core/label_encode_device.mojo`

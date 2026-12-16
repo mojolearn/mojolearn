@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The process weight epoch (lane x45c-causal-generate-program-decode,
 2026-11-09): the version key of every resident copy of a neural model's
 weights, in place of comparing the caller's weight bytes on every call.

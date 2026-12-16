@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE GENERATION CHECKPOINT'S CHECKSUM, ONE BODY (lane lm3c, 2026-12-07): `GenerationStream.state_dict()`'s
 "checksum" as the Python door computes it (bindings/causal_lm_public_door.mojo `_snapshot_hash` :4410-4433), for the

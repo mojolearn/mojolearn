@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE BATCHED MATRIX PRODUCT ON THE TAPE (lane ag-rankn-bmm,
 # plan AUTOGRAD_RANKN (git history) section 2.3).
 #

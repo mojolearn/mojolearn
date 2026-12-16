@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent stored-edge oracles, refusal ordering and native owner contracts.
 
 Each fixture owns its inputs and runs independently. Large setup/assertion

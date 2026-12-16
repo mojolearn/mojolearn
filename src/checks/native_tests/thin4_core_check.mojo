@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE THIN4-CORE NATIVE CHECK (lane thin4-core, 2026-12-09): what the fourth adapter pass moved from the Python
 adapter's runtime (python_capi/mojolearn_capi/_runtime.py, "STILL A DECISION" of thin3-core-RESULT.md) into the core,
 checked on the host column through the core bodies the C library calls:

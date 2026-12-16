@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LogisticRegression (kind 0) and QNRegressor (kind 1) on the schema path (lane fam1-a, 2026-12-06): the member's
 NEW words (glm/logistic_member.mojo, 10 words then the class-weight tail; core/qn_regressor_member.mojo, 11 words)
 from the words core/schema/logistic.json packs. Python-free.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PageRank, Louvain, Leiden, connected_components, the shared-nearest-neighbor graph and PAGA RUN: typed requests in, typed
 results out.
 

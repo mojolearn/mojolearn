@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Language-model trainer backward on the tape (the byte LM's only backward
 # path). plan AUTOGRAD_API (git history) section (c) item 4.
 #

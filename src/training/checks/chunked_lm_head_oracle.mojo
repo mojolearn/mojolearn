@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Normative CPU oracle for ``mojolearn.identical.lm_head.chunked.fp32.v2``.
 
 V1 remains the default production path.  V2 fixes vocabulary chunks at 256

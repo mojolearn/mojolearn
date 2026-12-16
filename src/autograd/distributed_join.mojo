@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DistributedProgram ACROSS PROCESSES (lane dist-train, 2026-12-07): a DistributedProgram joins the existing
 cross-vendor Coordinator as a Worker, the ONE coordination mechanism (core/cross_vendor_native_run.mojo's protocol,
 through training/optimizer_cross_worker.mojo, the optimizer's worker: the same hello, rounds and state chain; the

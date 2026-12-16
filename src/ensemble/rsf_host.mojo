@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest on the host column (lane nf-portfolio-rsf, 2026-12-01): operations 2 (fit) and 3
 (predict) of "mojolearn.survx_rsf.v1". HOST ONLY: no DeviceContext, no kernel.

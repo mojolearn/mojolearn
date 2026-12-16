@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of `mojolearn.astro` (lane typed-core-L3, 2026-12-04; docs/plans/TYPED_CORE.md): every decision of the
 family's door as typed Mojo. Imports no Python.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A forest member flag another family sets on a forest FIT (lane untangle2-meta, 2026-12-09: SPLIT out of
 ensemble/forest_member_run.mojo with its statements unchanged; that module imports it back). The Parallel family's
 tree-ID shards (parallel/parallel_fn_entry.mojo) set it on the forest member's call, so they name this word, not the

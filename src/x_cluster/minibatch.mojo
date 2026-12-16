@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MiniBatchKMeans (lane/algos-cluster). Reference: scikit-learn
 `sklearn/cluster/_kmeans.py` (MiniBatchKMeans.fit :2056-2210,
 `_mini_batch_step` :1566-1684, `_mini_batch_convergence`) and

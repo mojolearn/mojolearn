@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host column of `core/msel_device.mojo` (lane cpu2-l4-modelsel,
 2026-10-04): the same store, gather, scatter, column and offset merge over

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The minimum-CVaR portfolio of ONE problem (lane new-finance, 2026-12-06), written once: the device kernel
 (portfolio/device.mojo `pf_cvar_kernel`, one thread per portfolio of a batch) and the host task

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The gate of FOUR PRODUCTS, ONE STAGING: the three Int32 sums of every
 plan of `identical_gemm_int8_pieces_tuned_kernel` against the reference

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INTERCHANGE NATIVE CHECK (lane interchange, 2026-12-10; capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA
 INTERFACE"): core/dlpack_in.mojo, core/interchange_out.mojo and the zero-copy reads of core/arrow_table_plan.mojo.
 

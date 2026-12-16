@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Embedding/loss/head buffers for a layer-owned model; no full model replica."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from training.byte_lm_config import ByteConfig

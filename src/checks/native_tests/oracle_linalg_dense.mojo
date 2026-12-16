@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The dense linear algebra against its pinned NumPy / SciPy fixtures (lane oracle-G3b, 2026-12-04).
 
 `linalg.expm`, `linalg.expm_multiply`, `Cholesky`, `solve`, `lu_factor`, `lu_solve`, `lstsq`, `linalg.qr`,

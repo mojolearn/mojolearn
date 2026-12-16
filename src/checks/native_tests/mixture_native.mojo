@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native fixtures for the two typed mixture transports the mixture door
 calls (lane thin-unpack-mixture-cluster): `mixture_native_api_v1`
 (core/mixture_native_api.mojo over mixture/host/gmm_native_host.mojo) and

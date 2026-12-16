@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The 'rbf' affinity of SpectralEmbedding / SpectralClustering over a fold already on the device (lane
 vdf-scope-cluster8: spectral/impl/rbf_affinity_device.mojo `rbf_affinity_device` reading a NEGATIVE X word, a slot of
 the metrics image's resident store, in place; the member's `_store_affinity` route in core/spectral_member.mojo).

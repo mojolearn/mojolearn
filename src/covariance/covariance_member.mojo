@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Covariance family as MEMBERS (core/member_abi.mojo; lane new-finance, 2026-12-06): scikit-learn's covariance
 estimators EmpiricalCovariance (kind 0), ShrunkCovariance (1), LedoitWolf (2) and OAS (3)
 (`sklearn.covariance`; covariance/words.mojo COV_KIND_*).

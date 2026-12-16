@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """VAR(p) by ordinary least squares, one regression per equation sharing one
 design, as statsmodels `statsmodels/tsa/vector_ar/var_model.py`

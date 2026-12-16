@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The shared float32 admission's refusals and the sample-weight check.
 
 Every refusal text begins with its exception class (lane gaps-core, 2026-12-09: the deleted doors raised these as

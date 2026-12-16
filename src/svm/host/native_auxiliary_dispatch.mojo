@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Existing SVC gamma/one-vs-one/linear-coefficient owners, through the common
 # descriptor table. These are the original validation and native host calls.
 from core.py2mojo_linear import py2mojo_linear_flags

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ARIMA on the host fit, forecast and prediction bodies (ported from
 python/mojolearn/tests/test_cpu_training_arima.py
 `test_arima_fits_on_the_host_when_built`).

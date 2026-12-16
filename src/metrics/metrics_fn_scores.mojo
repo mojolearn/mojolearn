@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCORE AND PROBABILITY LABEL METRICS OF THE TYPED FUNCTION ENTRY (lane P3-F1B FN-METRICS-REST, 2026-12-06;
 audit-p3-f1b): the door sequences of bindings/mcls_ranking_door.mojo (roc_auc_score, precision_recall_curve),
 bindings/metrics_exp_curve_door.mojo (average_precision_score, top_k_accuracy_score) and

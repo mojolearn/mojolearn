@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The cooperative byte LM trainer's decay-only step and its single-device
 replay, ported from `test_parallel_byte_native.py::
 test_gpu_parallel_step_independent_decay_loss_and_complete_replay` (lane

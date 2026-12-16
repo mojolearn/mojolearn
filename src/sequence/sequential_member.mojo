@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SEQUENTIAL AS A MEMBER OF THE C LIBRARY (family 63 NN_SEQUENTIAL, kind 0; lanes NN2a and NN2a2, 2026-12-07;
 docs/plans/C_LIBRARY_NN_SURFACE.md 1, 4.2, 5, 8, 10, 12). `mojolearn.Sequential` made by name

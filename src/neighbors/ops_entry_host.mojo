@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU column of the neighbors operations table
 (core/neighbors_entry_table.mojo): the host k-NN classifier and regressor
 bodies (core/core_host_impl.mojo) the CPU binding's Python exports

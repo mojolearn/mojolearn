@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HOW AN OUTPUT, AN ATTRIBUTE AND A TARGET ARE PRESENTED, DECIDED ONCE IN CORE (lane core-labels-out, 2026-12-07;
 docs/plans/NOT_IN_CORE_2026-12-07.md rows 4-9, 24, 25; Andrew: "can we just have everything go in core?").
 Python-free.

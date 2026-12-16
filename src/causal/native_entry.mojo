@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CAUSAL GPU IMAGE'S TYPED TABLE (lane typed-core-L8 wave 4f): one operation, RUN of one causal device request
 (causal/request.mojo words, causal/device.mojo `run_device`), the body of the former by-name `x_causal_run` export.
 Request: a [words address], p [word count]; the entry answers 0. A refusal propagates as the native error (the door

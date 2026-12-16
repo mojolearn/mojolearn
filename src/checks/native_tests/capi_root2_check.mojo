@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CAPI-ROOT2 NATIVE CHECK (lane capi-root2, 2026-12-09): a method's ARRAY BLOCK, built by the core
 (core/member_array_block.mojo `member_array_block`, moved out of the C root's `_array_block` so the C root and this
 check run ONE body), on a declared method of the schema table (CausalLM.check: one array `ids`, int32 or int64):

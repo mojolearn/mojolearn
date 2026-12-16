@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RANK-N BROADCASTS, AXIS REDUCTIONS AND MAX (lane ag-rankn-fold,
 # plan AUTOGRAD_RANKN (git history) 2.1, 2.2): the element bodies of the rank-N
 # binary ops with a middle-axis broadcast, the axis-set sums and means, and

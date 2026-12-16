@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A DEVICE TENSOR THROUGH THE C LIBRARY IS A SESSION TENSOR ID (lane nn-graph2, 2026-12-07; the one mechanism of
 lane NN1: docs/plans/C_LIBRARY_NN_SURFACE.md 3, autograd/session_member.mojo).

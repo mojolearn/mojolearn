@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESOLVER'S OWN CLASSICAL ROUTE ROWS (Scaler, Linear; KMeans' row moved unchanged to
 cluster/member_route_rows_kmeans.mojo by lane untangle2-map, 2026-12-09, O4): moved unchanged from
 core/member_route_resolve.mojo `_own_route` by lane split-build, 2026-12-08, into a rows file of their own, so the

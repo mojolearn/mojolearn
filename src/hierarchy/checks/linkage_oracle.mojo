@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host oracle for single linkage, and the fixtures it is gated on.
 
 NO REFERENCE FILE. cuVS ships one GPU backend and checks it against scikit-learn

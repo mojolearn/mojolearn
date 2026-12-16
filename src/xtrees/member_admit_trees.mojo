@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREES UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branches of core/member_host_surface.mojo's
 admission for the forests, trees, ExtraTrees, Dart and IsolationForest (the GPU column's deferred X test read from the
 entry's capability word, Dart / IsolationForest's admission, the forests' deviance targets after FIT_XY, Tree /

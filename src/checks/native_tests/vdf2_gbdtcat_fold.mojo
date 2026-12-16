@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # native-check: cpu gpu
 """THE FOLD X WORD in gbdt fits with one_hot_features and with an eval set (lane vdf2-gbdtcat, 2026-11-24;

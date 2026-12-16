@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CONTEXT A MULTI-GPU DRIVER RANK RUNS ON (lane loop-calls, 2026-12-02; keyed by the caller's device, lane
 driver-ctx, 2026-12-10).

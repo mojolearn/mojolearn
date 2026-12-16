@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SHARED READING HELPERS OF THE TYPED FUNCTION ENTRIES (lane P3-F4 FN-SIGNAL, 2026-12-06; rewritten by audit P3-F4 onto
 the function surface's settled mechanisms). Python-free, no state. Any typed function entry (image/fn_entry.mojo,
 medimg/fn_entry.mojo, signal/fn_entry.mojo, neuralops/fn_entry.mojo, and any other lane's) may call these; they read

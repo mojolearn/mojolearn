@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FRONT'S CALLS INTO THE LANGUAGE-MODEL FAMILIES (lane split-build round 2, 2026-12-08): the places the core's
 shared code (core/member_state_ops.mojo, core/archive_member_entry.mojo, core/member_digest.mojo) calls a tokenizer or
 byte-LM body. In the single library these are the direct calls, inlined (the same code as before the move). A split

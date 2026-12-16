@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """One-block integer scans the x_linear grid drivers share (moved out of
 x_linear/device.mojo by cgr-linear so x_linear/logcv_grid.mojo reaches them)."""

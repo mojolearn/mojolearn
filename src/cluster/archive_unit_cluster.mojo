@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER UNIT'S MODEL FILES (lane split-seams-b, 2026-12-08): the branches of core/archive_member_entry.mojo
 `_save_members` / `_load_of` for DBSCAN, KernelDensity, GaussianMixture, AgglomerativeClustering, SpectralClustering,
 HDBSCAN, the nearest-neighbour classes and the ANN indexes, moved here unchanged, in their order

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Exact integer order, duplicates, ragged bounds, dense rows and grid.x scale."""
 from max.gpu.host import DeviceContext
 from checks.numerics import PIN_CROSS_VENDOR

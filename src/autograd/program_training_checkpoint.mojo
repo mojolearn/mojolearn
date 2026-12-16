@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE-CALL TRAINING CHECKPOINT of a Program (lane batch-source, Andrew 2026-11-25): `Program.save_training`
 writes, in one file, everything the next `Program.fit` step reads, and `Session.load_training` restores it in a

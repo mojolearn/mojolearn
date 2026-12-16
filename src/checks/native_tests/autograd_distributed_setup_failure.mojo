@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 from std.testing import TestSuite
 from autograd.checks.distributed_setup_failure import run_checks
 

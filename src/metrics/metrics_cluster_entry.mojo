@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The clustering comparisons' function entry: one Python-free
 `NativeDescriptorCall` (docs/plans/PYTHON_OUT_OF_CORE.md, "Functions, models
 and training"; lane typed-core-L8, wave 4b, after core/metrics_reg_entry.mojo).

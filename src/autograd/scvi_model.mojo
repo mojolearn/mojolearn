@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """scVI (Lopez et al. 2018; scvi-tools `scvi.model.SCVI` / `scvi.module.VAE`) as captured programs trained by
 Program.fit (lane scvi-2, 2026-11-29). RUN only: typed values in, typed values out; the Python boundary is

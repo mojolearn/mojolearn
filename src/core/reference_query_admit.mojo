@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The finite test of a stored-rows predict's queries (DBSCAN, SpectralClustering, AgglomerativeClustering), in
 the words of the old query admission (origin/main bindings/cluster_native_door.mojo:31-34 `_reference_queries`,
 `density._check_queries`). The members call it after their own state, width and row refusals, in the old door's

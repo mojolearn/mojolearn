@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The autograd model import cases and the MLP cases on the device executor (device column only: both suites need a
 GPU, as their old mains did).
 

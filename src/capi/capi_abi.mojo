@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The version of the flat C API (capi/mojolearn_core.h `MOJOLEARN_CORE_ABI_VERSION` mirrors it;
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""

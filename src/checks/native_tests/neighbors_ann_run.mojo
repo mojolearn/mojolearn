@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ANN fit/refine door RUN (`x_ann/neighbors_ann_run.mojo`) without a GPU.
 
 Each fixture is one typed check, size plan or the candidate narrowing:

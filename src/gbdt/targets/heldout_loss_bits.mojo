@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The held-out loss word of one boosting round, the same quantity on the device and on the host.
 
 `_test_loss` (gbdt/methods/doc_parallel_boosting.mojo) returns `1 - NDCG` for the LightGBM ranking objectives

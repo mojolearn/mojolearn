@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEAM IDS OF LANE w57-trainer (wave 57, 2026-12-13), in its range 740-749 (720-739 is lane w55-layers',
 core/seam_ids_layers.mojo): the ids a unit answers under core/split_unit.mojo SPLIT_OP_SEAM for that lane's cuts of
 the byte-LM imports. A leaf: no imports, so a single form, its split form and the answering unit root name the same

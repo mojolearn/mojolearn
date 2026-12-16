@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The member device rule of a meta-estimator that may have been HANDED its
 device (lane vdf-meta, 2026-11-24; bindings/trees_meta_device_door.mojo).
 

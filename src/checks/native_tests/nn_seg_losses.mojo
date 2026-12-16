@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The segmentation losses of lane nn-unet-2 (2026-11-28): seg_dice_loss and seg_dice_ce_loss
 (autograd/nn_seg_losses.mojo), the losses of `Sequential.compile(loss="dice")` and `loss="dice_ce"`.
 

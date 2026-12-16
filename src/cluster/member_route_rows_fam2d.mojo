@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTES OF THE NEIGHBORS AND CLUSTERING FAMILIES IN CORE (lane fam2-d, 2026-12-06; family wave pass 2): for
 (family, kind, device, numeric mode, vendor), the filled `MemberPlan` a member call needs, with NO Python and NO image
 loaded by Python, on this library's column, or a refusal in words; and, once per construction, the NEW words the

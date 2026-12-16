@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the trees lane's Python-facing entries
 (providers/python/xtrees_api_pyapi.mojo): the typed count and KernelSHAP
 parameter checks its unpack calls on plain integers. No Python import

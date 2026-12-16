@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The classification metrics' function entry: one Python-free
 `NativeDescriptorCall` for the family (docs/plans/PYTHON_OUT_OF_CORE.md,
 "Functions, models and training"; lane typed-core-L8, wave 4b, after the

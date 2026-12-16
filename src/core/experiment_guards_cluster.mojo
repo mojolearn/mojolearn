@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in strategy admission for the clustering and neighbor bindings (mixture, HDBSCAN, IVF, x_cluster, x_neighbors, x_ann).
 
 Each binding of this family imports CLUSTER_GUARDS_OK and asserts it in its build function, so every compile of one of

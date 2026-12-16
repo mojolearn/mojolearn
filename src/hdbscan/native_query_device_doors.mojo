@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing GIL-free HDBSCAN GPU query doors, moved without body changes."""
 from core.neural_context import process_ctx
 from hdbscan.impl.hdbscan_door_impl import HDB_DEVCTX_SLOT

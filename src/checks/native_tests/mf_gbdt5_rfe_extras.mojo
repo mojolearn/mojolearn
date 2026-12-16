@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A member fit's extra inputs (lane mf-gbdt5, 2026-11-23), in a process with no Python: what RFE's member fits
 read when RFE.fit(X, y, **fit_params) is given to a Gbdt member (core/member_set_run.mojo `MemberFitExtras`,
 `member_eval_columns`, `member_fit_extras_apply`; bindings/prep_select_run.mojo `rfe_member_source`).

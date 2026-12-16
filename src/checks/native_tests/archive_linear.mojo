@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed archive schema/refusal and scalar-spelling fixtures, all native."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require

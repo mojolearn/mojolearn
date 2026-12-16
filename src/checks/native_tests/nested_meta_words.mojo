@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pieces lane nested-meta (2026-12-09) added so a META estimator hands a nested estimator what its standalone calls
 hand it, each checked on the core function every META kind reaches, in a process with no adapter; each names its
 fail-proof edit (the edit that makes the case fail).

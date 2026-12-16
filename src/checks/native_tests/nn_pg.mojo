@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Optimizer parameter groups of `mojolearn.ops.Session` (lane nn-blocks-pg, 2026-11-25; autograd/nn_pg.mojo,
 OpsSession.param_group_optimizer / _pg_step).
 

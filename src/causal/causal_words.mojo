@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CAUSAL FAMILY'S WORDS (lane layer-rest, 2026-12-10): the nuisance models' fit arguments (`LogitSpec`,
 `LinearSpec` and the regressor kinds), the propensity trimming rules and the IPW estimand / weighting words, moved

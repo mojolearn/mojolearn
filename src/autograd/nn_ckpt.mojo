@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # ACTIVATION CHECKPOINTING (lane activation-ckpt, Andrew 2026-11-25): train a larger model in a fixed memory budget.
 #
 # WHAT THE USER MARKS. A segment is a captured Program (inputs -> outputs, reading its parameters like a scan cell):

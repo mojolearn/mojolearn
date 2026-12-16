@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Apple FAST experiment switches for the oblivious (symmetric) split
 search, lane/apple-fast-sym-hist (2026-10-03).
 

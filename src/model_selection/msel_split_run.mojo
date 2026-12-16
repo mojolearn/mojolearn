@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of the splitters' x_metrics programs (lane py-msel-prep-cnn,
 2026-11-14): the K-fold row table (`fold_rows`), its shuffled form and
 StratifiedKFold's one-program folds (`group_sort`, the per-class `permute`

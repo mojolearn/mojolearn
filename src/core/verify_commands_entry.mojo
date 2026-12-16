@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE OLD VERIFY COMMANDS IN CORE, ONE C FUNCTION TABLE (lane core-verify-commands, 2026-12-07; Andrew: "everything
 behind the C interface"): table mojolearn.verify_commands.v1, routed by core/function_rows_verify_commands.mojo, one
 public function per old `python -m mojolearn` verify subcommand that was not yet in core

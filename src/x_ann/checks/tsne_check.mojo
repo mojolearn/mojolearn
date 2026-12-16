@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """t-SNE's per-seam proof (DEVIATIONS 5810-5815, IDENTITY_PATHS row 181):
 the device fit's embedding and KL equal the independent host oracle

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The convolution and pooling layers against their pinned torch fixtures (lane oracle-G6, 2026-12-04).
 
 `Conv2d`, `Conv1d`, `MaxPool2d`, `AvgPool2d`, `MaxPool1d`, `AvgPool1d`, `AdaptiveAvgPool2d`, `AdaptiveMaxPool2d`,

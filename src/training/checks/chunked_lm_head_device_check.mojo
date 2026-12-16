@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device/CPU bit gate for the opt-in chunked LM-head v2 forward loss."""
 from max.gpu.host import DeviceContext
 from training.chunked_lm_head_v2 import (

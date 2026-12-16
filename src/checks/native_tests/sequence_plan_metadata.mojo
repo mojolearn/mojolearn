@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Literal native sequence format/shape/promotion contracts, no Python objects."""
 from std.memory import bitcast
 from core.borrowed_buffer import BorrowedBufferLayout

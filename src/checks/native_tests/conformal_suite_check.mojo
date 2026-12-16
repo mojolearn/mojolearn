@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane nf-conformal (2026-12-01): the conformal family's native checks (conformal/checks/conformal_suite.mojo):
 the pinned ranks, the order statistic, split conformal regression and classification (LAC, APS, RAPS), the metrics,
 the fixed-order sum, the folds, CV+ / jackknife+, conformalized quantile regression and adaptive conformal

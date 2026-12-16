@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original LogisticRegression numerical workloads through typed native requests.
 
 Fit inputs are recorded source fixtures, not fitted reference outputs. The two

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Private Program.execute result publication. Destinations are freshly allocated
 # HostArray storage, pinned by the caller until this synchronous copy returns.
 from sequence.exec_trait import Exec

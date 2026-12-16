@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of SimpleImputer: the typed requests of fit and transform and the
 stage builders of their x_prep programs (lane dw-prep-encode, 2026-11-21).
 

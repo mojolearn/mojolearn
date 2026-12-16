@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LightGBM v4.6.0 rank_objective.hpp, in Mojolearn's portable FP32 arithmetic.
 
 The tree builder consumes negative gradients and positive diagonal Hessians.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Typed bodies of the HDBSCAN GPU binding's doors (`bindings/_mojolearn_hdbscan.mojo`):
 the fit run and the prediction-data run with their result copies, moved

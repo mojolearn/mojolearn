@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_state.mojo IN A SPLIT BUILD (lane split-seams-b, 2026-12-08; staged over it by tools/ops/capi_split.py):
 the same name, made through the stats unit's entry (SPLIT_OP_SEAM with SEAM_NMTRAN_VALUES; the unit answers with
 core/state_ops_nlme.mojo `state_ops_nlme_answer`). Once per from_nmtran construction. Imports no family module."""

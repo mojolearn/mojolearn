@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed generation steps behind the CausalLM shell (bindings/causal_lm_public.mojo).
 
 Every loop over batch rows, tokens or bytes lives here, over native pointers

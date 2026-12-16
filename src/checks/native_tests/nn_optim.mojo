@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The optimizers and learning-rate schedules of Sequential.compile (lane nn-optim, 2026-11-23;
 autograd/nn_optim.mojo).
 

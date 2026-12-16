@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `DeviceCache` and the `resident()` scope (lane arena, 2026-11-21).
 
 Typed find / put / publish / free sequences on the native cache and scope

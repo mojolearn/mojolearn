@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Stochastic differential equation paths (lane nf-montecarlo, 2026-12-01): geometric Brownian motion, the
 Ornstein-Uhlenbeck process and the Heston model, by Euler-Maruyama, Milstein or the exact scheme where one exists.

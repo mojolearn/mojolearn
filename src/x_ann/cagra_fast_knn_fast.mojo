@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CAGRA's FAST entry to the IVF k-NN graph (`cg_ivfg_enqueue`), cut unchanged
 from `x_ann/cagra_fast_knn.mojo`: the size rule that decides whether IVFG is

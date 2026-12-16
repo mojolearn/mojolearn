@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the one-class SVM door (bindings/svc_ocsvm_native_door.mojo): the
 typed fit and query over the x_neighbors native driver. Plain words and
 addresses in, native stores out; no Python object. Each function is called

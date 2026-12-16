@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD's numbering (core/fold_x_device.mojo), with no device import (lane vdf-scope-cluster3).
 
 A member that hands its kernel entry a fold slot as a negative X address word needs only this numbering; the

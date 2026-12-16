@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The signal door's typed decisions (lane oracle-G4, 2026-12-04): the lengths, pads, scales and tables the door
 used to form inline from the admitted words, moved here so that the door (bindings/signal_door.mojo) and the

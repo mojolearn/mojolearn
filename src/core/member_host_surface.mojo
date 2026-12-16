@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LANGUAGE-NEUTRAL HOST SURFACE OF THE FIRST-SLICE MEMBERS (lane CAPI, 2026-12-05): what a caller with no
 Python needs beside the member route (core/member_route_resolve.mojo) so that it gets the same refusals, the
 same defaults and the same fitted shape as the Python surface, for StandardScaler / MinMaxScaler, KMeans,

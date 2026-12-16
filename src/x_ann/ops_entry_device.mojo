@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the ANN operations table
 (core/neighbors_entry_table_ann.mojo): the typed bodies of the GPU binding's
 Python exports (bindings/_mojolearn_x_ann.mojo `x_ann_ivf_pq_search`,

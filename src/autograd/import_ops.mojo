@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE IMPORT ELEMENTWISE FAMILY (lane ag-import-kernels, docs/plans/
 # MODEL_IMPORT.md section 3.3): the element bodies an imported ONNX or
 # torch.export graph needs beyond the tape's own (erf, gelu, softplus, silu,

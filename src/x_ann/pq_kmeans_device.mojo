@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IVF-PQ: every subspace codebook trained by ONE batched Lloyd loop on the
 device (lane/apple-fast-ann, 2026-10-02; FAST on Apple;

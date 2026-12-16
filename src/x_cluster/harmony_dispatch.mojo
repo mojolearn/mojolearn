@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed transport of the Harmony fit (core/harmony_api.mojo) into x_cluster/harmony.mojo `harmony_fit` on one
 column's ops (lane sc-stats-1). The device and host tables (harmony_device.mojo, harmony_host.mojo) call these."""
 from std.memory import unsafe_memcpy

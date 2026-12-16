@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Root-only single-step raw training capture; no new numerical kernels.
 
 Set MOJOLEARN_TRAIN_CAPTURE_OUTPUT to a NEW directory, and

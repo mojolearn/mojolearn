@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The public `Sequential` description and fit words, built natively for the
 training checks ported from test_autograd_{model,usability,save_resume}.py
 (lane tmig-training-2, 2026-11-15).

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The operation session's compositions, moved from test_ops_session.py
 (2026-11-14). Each fixture runs on two independent sessions of one executor
 and the second must give the same float32 words (the former digest check).

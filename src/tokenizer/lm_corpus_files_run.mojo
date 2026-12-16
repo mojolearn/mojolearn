@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native files and paths of the corpus operations (RUN, no Python).
 
 Everything `lm_corpus.prepare`, the corpus and batches constructors and the

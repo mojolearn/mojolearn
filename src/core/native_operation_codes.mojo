@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 from core.shared_slot import SharedSlot
 from core.operation_names_density import operation_names_density
 from core.operation_names_kmeans import operation_names_kmeans

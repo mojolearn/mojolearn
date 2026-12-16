@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A SPARSE X AT THE HOST DOOR (lane sparse, 2026-12-07; docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.2 step 3 and 2.4, the
 plan's lane SP2): the method's C60 rule (core/member_schema_types.mojo SchemaMethod.sparse_*, written by the generator

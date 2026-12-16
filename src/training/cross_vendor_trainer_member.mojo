@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CROSS_VENDOR FAMILY'S TRAINER KINDS (lane P1c2, 2026-12-07; p1c-RESULT.md "the follow-up design", taken):
 `ParallelByteLanguageModelTrainer` (kind 4) and `cross_vendor.Worker` (kind 3) of bindings/mojolearn/

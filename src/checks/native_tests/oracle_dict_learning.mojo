@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.sparse_encode
 # oracle-invariant: mojolearn.SparseCoder
 """Invariants of the dictionary-learning encode and inverse (lane typed-core-L7 wave 2, 2026-12-04).

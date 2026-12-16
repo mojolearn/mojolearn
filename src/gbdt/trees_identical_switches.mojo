@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """2026-10-06 tree-only IDENTICAL candidates, all default OFF.
 
 A defines a selector below; B omits it and keeps the incumbent settings.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pure arithmetic of the multi-GPU classical drivers (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07): the devices a
 call names, admitted from the int list's words (lane p1b2: the row-block plan of transform_rbf_sampler is core/parallel_drive.mojo's `par_shards` now; `pc_rbf_block_plan` removed).
 core/parallel_classical_fn_entry.mojo calls these; checks/native_tests/parallel_classical_check.mojo checks them

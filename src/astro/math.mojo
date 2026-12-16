@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The astro family's arithmetic (lane nf-orbit, 2026-12-01): every body of astro/ calls these and nothing else for
 a product, quotient, square root or transcendental, so the device kernels (astro/device.mojo) and the host column

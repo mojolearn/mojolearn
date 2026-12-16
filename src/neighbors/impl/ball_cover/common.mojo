@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Random ball cover: the distance functors and the sort comparator.
 
 Reference: `cuvs/src/neighbors/ball_cover/registers_types.cuh` (the `DistFunc`

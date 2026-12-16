@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE IDNA HOST NATIVE CHECK (lane caps-behind-c, 2026-12-10): core/native_idna_impl.mojo `idna_encode_host`, a host
 name's IDNA 2003 ASCII form behind the C interface (the deleted door's `idna_encode`). Expected values are the
 published IDNA 2003 / RFC 3492 examples and CPython's `str.encode('idna')` answers for them:

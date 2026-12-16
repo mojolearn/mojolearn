@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE HDF5 FILE, READ ONCE (lane hdf5, 2026-12-07; Andrew: everything behind the C interface, no third-party library):
 the bytes of one HDF5 file, its superblock and the words every other part of the reader shares. Python-free; no HDF5

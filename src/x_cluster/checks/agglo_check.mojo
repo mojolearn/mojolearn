@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Seams DEVIATION 5117 (the Lance-Williams update in Float32 on every column: ward's three pinned products summed left to right, minus last, one quotient; average's two pinned products, one quotient) and 5118 (the merge order: the lowest live pair, the lowest i then j on a tie).
 

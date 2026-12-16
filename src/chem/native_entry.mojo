@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CHEM GPU IMAGE'S TYPED TABLE (lane typed-core-L8 wave 4g): one operation, RUN of one fingerprint, descriptor,
 Butina or MaxMin device request (chem/run.mojo words, chem/run_device.mojo `run_device`), the body of the former
 by-name `chem_run` export. Request: a [words address], p [word count]; the entry answers 0. A refusal propagates as

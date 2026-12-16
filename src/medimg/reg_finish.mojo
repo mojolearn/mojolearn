@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The p-sized algebra of a registration step (lane nf-medimg, 2026-12-01): HOST CODE ONLY, run on the CPU by both
 columns (the GPU column downloads its sums each step and finishes here, as the survival Cox model's Newton step

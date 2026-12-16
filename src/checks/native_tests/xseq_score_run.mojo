@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The sequence-expansion score RUN half (`sequence/xseq_score_run.mojo`),
 reached without Python (lane doorsplit-cnn-xseq, 2026-11-11). One case per
 RUN check: the metrics refusal texts on literal shapes and float32 words.

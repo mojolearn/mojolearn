@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed shape checks and dense-entry refusal codes of the spectral clustering and embedding doors (RUN).
 The door (`bindings/cfb_spectral_door.mojo`) admits the inputs and publishes the results."""
 

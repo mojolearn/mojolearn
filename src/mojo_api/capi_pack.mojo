@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MOJO ADAPTER'S ONE PACKER OVER THE C ENTRIES (lane mojo-over-c, 2026-12-09; AGENTS.md part 2 "The core is Mojo
 only": every language is an adapter over the C interface). The Mojo API calls the exported C functions of the built
 library libmojolearn_core (capi/mojolearn_core.h; the wrappers of mojo_api/capi_extern.mojo, linked as every other

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in Apple FAST row gather, recovered independently of old resample bundle."""
 from max.gpu import block_idx, block_dim, thread_idx
 from core.resample_index_map import permutation_merge_place

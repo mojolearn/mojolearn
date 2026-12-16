@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Fixed private ABI metadata shared by provider admission and native engine.
 comptime KERNEL_METHOD_ABI = "mojolearn.kernel_methods.native.v1"
 comptime KERNEL_METHOD_OPERATIONS = 18

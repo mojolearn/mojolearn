@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """fowlkes_mallows_score against scikit-learn, bit for bit (lane py2mojo-pilot, 2026-11-22; ported from
 python/mojolearn/tests/test_fowlkes_mallows_score.py `test_empty_is_zero_like_sklearn`,
 `test_matches_sklearn_bitwise_on_small_cases` and `test_matches_sklearn_bitwise_on_a_random_pair`).

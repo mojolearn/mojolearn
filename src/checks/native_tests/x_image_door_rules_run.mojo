@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The image door's typed rules without Python (typed-core L6b): nnU-Net's new-shape length and separate-z rule,
 and skimage's mode translation (image/image_plan.mojo; bindings/x_image_door.mojo calls the same functions).
 Independent fixtures run across the host's cores; the resampling itself is checked by image_resample.mojo and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RandomTreesEmbedding and DART host fits for the Mojo checks that replaced numeric Python tests (lane
 bm-rest-rte, 2026-11-23). Importable; no `main()`, no `test_*`.
 

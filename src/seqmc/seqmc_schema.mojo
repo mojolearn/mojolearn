@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEQUENTIAL-MODELS SCHEMA'S PARAMETER HOOKS (lane N-SEQSS, pass 3 wave 1; docs/plans/SCHEMA_READER_SPEC.md C16,
 core/schema/seqmc.json). Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words,
 validate)` (`validate` False: pack only, never raise). Python-free; once per construction (and once per fit-stage

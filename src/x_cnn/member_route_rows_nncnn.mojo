@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE ROWS OF LANE nn-cnn (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8 family 64): the member family
 NN_LAYER (64) on this library's column and mode, with NO Python and NO table a Python image publishes. Same signature
 and meaning as core/member_route_rows_nn2a.mojo; the wiring lane puts `nncnn_route_serves` BEFORE nn2a's in

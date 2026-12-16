@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing class-weight kernels behind the fixed typed descriptor."""
 # Family-neutral (lane untangle-loads-2, 2026-12-02; moved from xtrees/label_weights_native.mojo with its kernels,
 # core/label_weights_kernels.mojo): registered by `_mojolearn_x_trees` (forests, AdaBoost) AND by the linear

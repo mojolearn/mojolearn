@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.DistributedProgram.join
 """THE WHOLE-GROUP FOLD of a joined DistributedProgram (lane driver-gaps, 2026-12-08): the cross-vendor protocol's
 version 2 (core/cross_vendor_native_run.mojo CROSS_PROTOCOL_V2), the fold every member computes from the relayed

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """x_decomp/seam_linalg.mojo IN A SPLIT BUILD (sub-lane split-stack-linalg, 2026-12-08; staged over it by
 tools/ops/capi_split.py, overlay in tools/ops/capi_units.json): the same names, each answered by the linalg stack unit
 (core/split_unit.mojo SPLIT_OP_SEAM; capi/split/unit_linalg.mojo answers with the direct reference or call). The

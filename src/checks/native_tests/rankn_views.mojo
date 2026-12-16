@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed session views, axis reductions and first-maximum gradient checks.
 
 Independent coordinate indexing and Float64 accumulation replace NumPy

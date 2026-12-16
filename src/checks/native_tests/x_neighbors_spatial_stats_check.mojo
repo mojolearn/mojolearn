@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The spatial statistics (lane spatial-2, 2026-11-29) through their RUN (neighbors/spatial_stats_run.mojo) on the
 host x_neighbors image.
 

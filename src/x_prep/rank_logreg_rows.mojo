@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed host steps of rank_genes_groups(method='logreg') (lane ref-gaps-1, 2026-11-29), no Python object:
 the tested cells of a group subset, a CSR X as dense float32 rows, and the per-row ranking of the coefficient
 block. The door is bindings/prep_rank_logreg_door.mojo; the native check is

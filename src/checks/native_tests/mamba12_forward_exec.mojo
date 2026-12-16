@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Mamba-1/2 per-call forward without its per-call plumbing equals the
 old form bit for bit (lane fix-mamba12-forward-exec, 2026-11-13).
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCOPED FOLD of the KMeans member (lane vdf-scope-cluster, core/kmeans_member.mojo `_scoped_indexed`).
 
 A model-selection fold handed as the whole host X plus int32 row numbers, inside a resident scope with X pinned,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Borrowed native spans and parallel C-order output, independent expectations."""
 from std.memory import bitcast
 from core.borrowed_buffer import BorrowedBufferLayout

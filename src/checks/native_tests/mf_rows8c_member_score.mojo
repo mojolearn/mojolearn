@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GaussianMixture's MEMBER_OP_SCORE (lane mf-rows8c, 2026-11-23).
 
 The mixture member (core/mixture_member.mojo `_score_mean`) over the host column's GMM entry

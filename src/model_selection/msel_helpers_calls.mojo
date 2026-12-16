@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed native calls of the model-selection helpers through the
 model-selection helper table (core/msel_entry_table.mojo; lane
 calltable-msel, 2026-11-11). No Python: a caller passes buffer addresses and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of `bindings/forest_host_groves_binding.mojo` (wave 8 run split): the
 host resident `parallel_groves` registries and their typed prepare, predict

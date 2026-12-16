@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Saved-state layout copies preserve every stored float32 bit, including
 # NaN payloads. They perform no numerical normalization or validation.
 from std.builtin.sort import sort

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FAST-only ball-cover epsilon query, specialized on the dimension (Apple).
 
 `block_rbc_kernel_eps_csr_pass` loops over a runtime `n_cols` and re-reads

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE WORDS AND REFUSALS OF MIXED-PRECISION TRAINING (lane mixed-precision, 2026-12-07; autograd/amp.mojo is the
 module note). A leaf: compile's admission (autograd/sequential_compile_admit.mojo), the fit's setup

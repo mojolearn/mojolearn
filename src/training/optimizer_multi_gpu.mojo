@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host-staged optimizer shards with the original whole-registry GPU clip.
 
 Only raw copies and ownership happen here. The existing optimizer entry runs

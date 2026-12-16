@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_linear regressors' and isotonic fits against their pinned reference fixtures (lane oracle-G6, 2026-12-04).
 
 `PoissonRegressor`, `GammaRegressor`, `TweedieRegressor`, `HuberRegressor`, `BayesianRidge`, `ARDRegression`,

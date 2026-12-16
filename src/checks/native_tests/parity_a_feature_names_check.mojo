@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The feature-name notices of a later call (core/admission_feature_names.mojo `feature_names_call_notice`), natively.
 
 Ported (audit parity-tests E, chunk 4) from the old package's

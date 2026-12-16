@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Python's repr of a parsed JSON value (lane untangle-nn, 2026-12-09): `_json_value_repr`, moved UNCHANGED out of
 tokenizer/tokenizer_member.mojo (which imports it back), so the Hugging Face tokenizer core
 (transformer/hf_tokenizer_core.mojo) writes its refusal texts without compiling the tokenizer member. A leaf: the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ANN search door RUN: the checks on typed values, the search plan (fitted
 array schema, parameter words and address order) and the filter preparation.
 

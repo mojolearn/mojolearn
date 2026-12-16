@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Resident whole-model reservation and execution on the original CausalLM and
 # Transformer session owners. Group admission/release is GIL-held; numerical
 # execution is GIL-released by the common provider, as in the public binding.

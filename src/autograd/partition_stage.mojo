@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # One physical worker of a partitioned captured graph. Only parameters owned
 # by this worker have persistent device storage; other inputs are transient.
 # Node-local recomputation supplies exact native VJPs without a Python tape.

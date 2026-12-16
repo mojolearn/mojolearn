@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE-ASKS NATIVE CHECK (lane core-asks, 2026-12-11; ~/mojolearn-evidence/briefs-20261210/
 behind-c-CORE-ENTRIES.md "audit adopt-py" 1-3 and "audit adopt-jl-lean" B5 for function values): the readings the
 adapters made by the parameter's value type, made once by the core (core/member_untyped.mojo `_untyped_python_forms`),

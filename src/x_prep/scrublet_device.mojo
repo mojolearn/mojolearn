@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device column of the doublet detector (lane sc-scrublet-1, 2026-11-28; one call since lane sc-scrublet-2):
 one kernel per stage of x_prep/scrublet.mojo, one thread per work item of its body, and the table entry

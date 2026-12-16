@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU column of glm/impl/gram_solve.mojo (MOJOLEARN_CLASSICAL_LINEAR_GRAM_SOLVE):
 the same items in the same order. Exact column sums and binary64 means

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE IVF-PQ DEVICE BUILD'S LAUNCH WORDS (lane untangle3, 2026-12-09: SPLIT out of x_ann/ivf_pq_device.mojo with their
 statements unchanged; that module imports them back): the threads per block, the thread index, a device buffer's
 address as the kernels' pointer type and the grid size. The cluster family's PQ codebook training

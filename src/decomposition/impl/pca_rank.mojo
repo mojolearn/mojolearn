@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """PCA's rank selection for a float `n_components` (and the noise variance of
 the dropped tail) after the fit (lane py-runtime, 2026-10-05). It ran in

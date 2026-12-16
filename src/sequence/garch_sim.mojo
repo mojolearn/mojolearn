@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """GARCH(p, o, q) SIMULATION with normal or standardized Student-t innovations (audit-new-finance, 2026-12-06): the
 element bodies of the sequence executor's ops OP_GARCH_SIM and OP_GARCH_SIM_MEAN (`apply_garch_sim`, dispatched by

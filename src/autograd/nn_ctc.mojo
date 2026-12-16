@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CTC loss of `Sequential.compile(loss="ctc")` and of the tape (lane nn-losses-2, 2026-11-23).
 
 torch.nn.CTCLoss(blank, reduction, zero_infinity) on log-probabilities: the negative log-likelihood of each target

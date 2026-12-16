@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """NONMEM-STYLE RECORDS INTO SUBJECTS (lane nlme-1): the admission of the
 long-format data (ID, TIME, DV, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL and

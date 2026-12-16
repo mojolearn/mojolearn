@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The linear Kalman filter, the Rauch-Tung-Striebel smoother and the information filter (lane nf-kalman,
 2026-12-01): ONE body per operation for ONE filter (its whole time recursion), called by the device kernels (one

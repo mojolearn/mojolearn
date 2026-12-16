@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The medimg binding's typed operations table ("mojolearn.medimg.v1"), host image (lane nf-medimg, 2026-12-01):
 medimg/native.mojo's operations, words and checks (`medimg_native_words`, shared), each run on the host column.

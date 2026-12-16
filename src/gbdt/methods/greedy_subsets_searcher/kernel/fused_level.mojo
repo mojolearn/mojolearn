@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The symmetric level loop's launches, fused (lane hr-gbdt-small).
 
 ================= DEVIATION 3110 (scheduling only) =================

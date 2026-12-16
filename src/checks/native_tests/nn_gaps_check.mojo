@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN GAPS (lane nn-gaps, 2026-12-09; checks-c PRODUCT GAPS 1-4): what the old package's Sequential did that the
 core had lost, pinned against the old package's own words and defaults (e8b04101e1^
 bindings/sequential_description_pack.mojo, bindings/mojolearn/_mode.py; old tests

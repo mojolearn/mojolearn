@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed rules of the neighbor / IVF shard protocol (RUN): the count, shape,
 radius and mode refusals of the worker's handlers, the query method codes
 and their keywords, the segmented sort's network shape and the class-set

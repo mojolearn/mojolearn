@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEAM IDS OF LANE seams (wave 3, 2026-12-10), in its range 640-679: the ids a unit answers under
 core/split_unit.mojo SPLIT_OP_SEAM for another group's coarse use of its code (the last rule-b layering edges of
 tools/ops/check_layering.py). Words only: no import, so each single form, its split form (capi/split/front/<same path>,

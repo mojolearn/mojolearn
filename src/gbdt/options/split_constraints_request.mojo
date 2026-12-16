@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The split constraints of one fit as plain values, and the one request
 string they travel in (the door's half; the images' half, which reads the
 string back into a `TSplitConstraints`, is

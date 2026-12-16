@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The closed-form Black-Scholes(-Merton) prices, Greeks and implied volatility (mcrisk/bs.mojo; lane nf-montecarlo,
 2026-12-01). No external oracle: the values are the closed form's, derived in float64 here.

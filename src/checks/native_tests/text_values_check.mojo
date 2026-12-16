@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TEXT VALUES NATIVE CHECK (lane caps2-core, 2026-12-10): core/text_values.mojo, the variable-width gather of
 resample's text column (resample/fn_entry.mojo) and the sizing of its output (core/function_call.mojo).
 

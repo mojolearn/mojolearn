@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The HOST ARM of the block step ops (lane x7b-step-ops-host-arm, 2026-11-09;
 plan EXECUTOR_X1_API (git history) section 2).
 

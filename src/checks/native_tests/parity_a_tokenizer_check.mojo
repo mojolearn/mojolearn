@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The model Tokenizer's checkpoint fingerprint names the Unicode data the core executes (audit parity-tests E,
 chunk 7).
 

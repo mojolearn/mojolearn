@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FAMILY WORDS OF THE SHARED SPARSE-X DOOR (lane split-seams-b, 2026-12-08): what core/member_host_sparse.mojo
 reads of the decomposition member (PCA's kind and solver words, its CSR rule `pca_csr_plan` with `pca_csr_exact` and the
 covariance bound) and of the naive Bayes member (its CSR flag, route bit and densify answer), moved here unchanged so

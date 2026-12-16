@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ORIENTATION CODES OF AN AFFINE (lane core-formats, 2026-12-07): nibabel's `aff2axcodes(affine, labels)` =
 `ornt2axcodes(io_orientation(affine), labels)`, which bindings/mojolearn/adapters/medimage.py called for a

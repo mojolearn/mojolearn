@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The NVIDIA identical-column rounded FMA (`fma.rn.f32`) of the hot kernel
 loops: the pinned distance tile, the identical GEMM and fused attention.

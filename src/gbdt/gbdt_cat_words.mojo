@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Gbdt fit door's cat_features range refusal over a member's parameter words (lane mf-cal5).
 
 `gbdt_cat_outside_words(params, d)`: NEW's feature-list tail (`[..., cat indices, one-hot indices, C, H]`,

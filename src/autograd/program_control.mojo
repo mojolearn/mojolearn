@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Explicit data-dependent control flow over captured graphs. Every branch,
 # predicate read, loop iteration and state copy is driven by compiled Mojo.
 # No graph format change: component Programs still save/load independently.

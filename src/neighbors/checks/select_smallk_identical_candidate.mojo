@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Small-k composite-key selector for the IDENTICAL tiled k-NN arm.
 
 PRODUCTION DISPATCH SINCE 2026-09-09 through the kernel-matrix row

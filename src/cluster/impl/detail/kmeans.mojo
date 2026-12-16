@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Initialization and the Lloyd iteration.
 
 Reference: `cuvs/src/cluster/detail/kmeans.cuh` (cuVS `94c2819`). Partial.

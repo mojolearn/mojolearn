@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The fused whole-step entries of lane ne3-g-svc-gp-neighbors against the
 per-op chains and reference relations (ported from
 `python/mojolearn/tests/test_ne3_fused_entries.py`; the six ported functions

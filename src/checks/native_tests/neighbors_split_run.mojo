@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed RUN requests of the NearestCentroid, LocalOutlierFactor and
 RadiusNeighbors doors (`neighbors/nearest_centroid_run.mojo`,
 `neighbors/lof_run.mojo`, `neighbors/radius_run.mojo`) without Python, and the

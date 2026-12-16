@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLASSIFIER PROGRAM RUN, REACHED THROUGH THE PREP STACK (lane untangle2-map, 2026-12-09). The typed entry the
 NaiveBayes / Discriminant members, the covariance functions and the RFE fit call once per program run: it hands its
 own arguments by address to x_prep/seam_cls_run.mojo `seam_cls_borrowed_run_at` (seam 502), which runs

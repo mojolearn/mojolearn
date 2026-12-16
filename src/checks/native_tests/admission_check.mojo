@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane core-admission's bodies (docs/plans/NOT_IN_CORE_2026-12-07.md rows 1, 2, 3, 10, 14, 22, 23,
 32, 34): the one array admission (core/admission_array.mojo), the digest grammar's object rule
 (core/runtime_digest_value.mojo node r), the device word (core/admission_words.mojo), the check of a result object

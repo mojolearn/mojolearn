@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A NEW CSR STRUCTURE AS A RESULT (lane sparse2, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A3.6, grammar C60
 "output": "csr", core/member_schema_types.mojo SCHEMA_SPARSE_OUTPUT_CSR). A method whose result of a sparse X is a

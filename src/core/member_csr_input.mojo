@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CSR X OF A MEMBER CALL (lane M-MANI, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6 "sparse X" and
 9.6 "sparse X: M-MANI with R1 and W1"; THE C FORM of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1, audit lane
 audit-p3-m-mani: the lane's own seven-word form with dtype 8 is replaced by the design's descriptor, so lanes SP1 / SP2

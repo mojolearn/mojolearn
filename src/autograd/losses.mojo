@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # One loss set for the tape and the trainers. Every loss is per-element (or
 # per-row) terms from autograd/loss_ops.mojo followed by the tape's blocked
 # fold (autograd/fold.mojo): the tape path reduces with Tape.mean / Tape.sum,

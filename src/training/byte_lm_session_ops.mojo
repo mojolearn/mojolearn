@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM resident session's operations and the single-device trainer
 owner behind `mojolearn.SmallByteLanguageModelTrainer`.
 

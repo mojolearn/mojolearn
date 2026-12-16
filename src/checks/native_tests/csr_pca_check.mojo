@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPARSE (CSR) PCA AND TRUNCATEDSVD, host column (lane sc-sparse-pca-1, 2026-11-28; x_decomp/csr_pca.mojo).
 The sparse solvers on a CSR fixture against the dense solvers on the SAME matrix densified. They are different
 algorithms in their fold order, so the comparison is a tolerance, never the bits: tight for the exact covariance

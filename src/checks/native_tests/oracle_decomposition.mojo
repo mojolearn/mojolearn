@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The decomposition family's closed forms against their pinned fixtures (lane oracle-G3, 2026-12-04).
 
 `johnson_lindenstrauss_min_dim` has one file under checks/oracle_fixtures/decomposition/ (written once, offline, by

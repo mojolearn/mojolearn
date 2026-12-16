@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Row bodies of the softmax family and the AUC sort's in-block stages (lane
 # ag-pass6-rows, pass-6 ideas C and I), shared by HostExec and DeviceExec.
 #

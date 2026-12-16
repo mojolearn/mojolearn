@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GaussianMixture fit_predict returns the labels of fit then predict
 (ported from python/mojolearn/tests/test_ne2_g_decomp_entries.py
 `test_gmm_fit_predict_equals_fit_then_predict`, row N401).

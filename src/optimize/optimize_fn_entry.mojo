@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE OPTIMIZE FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; audit-p3-f5; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences", 5.3 user callables): the work bindings/optimize_door.mojo
 does between its UNPACK and the table "mojolearn.optimize.v1" for solve_qp, linprog and minimize, and its PACK into

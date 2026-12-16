@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The UMAP operations table's word decoding (core/neighbors_entry_table_umap.mojo),
 shared by the device column (umap/ops_entry_device.mojo) and the CPU column
 (umap/ops_entry_host.mojo): the refusals the Python exports

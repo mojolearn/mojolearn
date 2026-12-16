@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The radius-neighbour vote and average (lane radius-est-1, 2026-11-29):
 `RadiusNeighborsClassifier.predict` / `predict_proba` and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HALVING SEARCHES' RUN (lane w28-compose, 2026-12-12): scikit-learn's successive halving
 (sklearn/model_selection/_search_successive_halving.py `BaseSuccessiveHalving._run_search`, 1.7) over the ONE search
 RUN every search takes (model_selection/msel_search_run.mojo `msel_search_run`): each iteration is one search of its

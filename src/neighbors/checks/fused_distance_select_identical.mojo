@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """DEVIATION 2667 (2026-09-11, lane/knn-finish): the IDENTICAL tiled k-NN
 arm's distance and small-k selection in ONE launch per column tile, with no

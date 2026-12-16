@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE BIOMED MEMBER FAMILY IN CORE (lane NEW-BIOMED, 2026-12-06): for (family, device, numeric mode,
 vendor), the filled `MemberPlan` of a CoxTimeVaryingFitter or ComBat state on this library's column, or a refusal in
 words (core/member_route_rule.mojo, the same three refusals in the same order as `member_route_refusal`). The

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The portable scalar part of an MLP optimizer checkpoint. Each field occupies one 64-bit word."""
 
 from std.sys.info import size_of

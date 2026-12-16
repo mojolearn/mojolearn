@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PARTICLE FILTER'S WORD LAYOUT (lane w5-verify, 2026-12-12), defined once for its two readers: the filter's
 schema hook that packs it (seqmc/seqmc_schema.mojo `seqmc_pf_model_hook`, which takes these names from here) and the
 fitted digest that hashes it (core/member_digest.mojo `_settings`). No import: the core's digest reads it without

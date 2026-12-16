@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed pieces of the Session door's block operations (lane
 fx-ops-session-blocks, 2026-11-18): `Session.mamba_block`,
 `Session.attention_block`, `Session.mamba_step`, `Session.attention_step`.

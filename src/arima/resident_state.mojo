@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device-resident fitted state of a batched ARIMA (lane ne1-a-decomp-tsa,
 plan NATIVE_ENTRY_POINTS_AFTER_0866 section A, rows N028 / N029).

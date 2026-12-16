@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A NESTED ESTIMATOR'S class_weight DICT OVER THE CODES ITS META FITS IT ON (lane nested-meta, P3 b; 2026-12-09).
 
 scikit-learn's Voting / Stacking (its bases and its final estimator), Bagging and AdaBoost classifiers fit their nested

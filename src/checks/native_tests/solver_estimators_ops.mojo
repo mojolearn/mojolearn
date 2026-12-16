@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The solver operations table (core/solver_entry_table.mojo) and the
 estimators QN / QN-fold tables (core/estimators_entry_table.mojo), one case
 per entry the linear owner (bindings/x_linear_native_door.mojo, ElasticNet /

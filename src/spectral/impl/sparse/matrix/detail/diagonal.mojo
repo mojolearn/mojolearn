@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`raft/sparse/matrix/detail/diagonal.cuh`, the COO overloads that
 `laplacian_normalized` reaches on the 26.08 path: `diagonal` (`:156-177`),

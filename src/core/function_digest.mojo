@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A FUNCTION RESULT'S DIGEST OUTPUTS (lane core11, 2026-12-09; api-fix-RESULT.md "FOR core10" 2, core10-RESULT.md
 item 3's design): an output declared with "digest": [names] (core/schema/functions/*.json; FunctionOutputSpec
 .digest_of) is a TEXT field the CALL writes after the entry, the digest of those outputs' values: 64 lower-case hex

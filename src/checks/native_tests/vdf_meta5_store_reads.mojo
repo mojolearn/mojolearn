@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD FROM THE STORE for MultiOutputRegressor's one-program ridge (lane vdf-meta5, 2026-11-24;
 core/linear_multi_device.mojo `ridge_fit_multi_slot_run` / `ridge_predict_multi_slot_run`, the ridge multi ops
 RM_FIT_SLOT / RM_PREDICT_SLOT of core/linear_entry_table_multi.mojo, bindings/trees_public_meta_door.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The RBF affinity exp(-gamma ||x_i - x_j||^2) on the metrics image's device
 (lane vdf-misc3, 2026-11-24).
 

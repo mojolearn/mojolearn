@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The MoE block's tape backward (autograd/route_ops.mojo) checked three ways.
 
 For each fixture case (several shapes, top-1 and top-k, with and without

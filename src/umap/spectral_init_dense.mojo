@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """UMAP's DENSE-GRAPH SPECTRAL START (lane untangle3, 2026-12-09: SPLIT out of the UMAP spectral initialization with
 the statements unchanged when that module moved to the cluster family as spectral/umap_spectral_init.mojo). These two
 take a dense fuzzy graph (umap/graph.mojo) and build its positive COO with UMAP's own device kernel

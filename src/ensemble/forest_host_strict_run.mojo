@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `bindings/forest_host_strict_binding.mojo` (wave 8 run split): the
 host strict snapshot registries, their typed prepare and release, and the
 two typed halves of a strict predict (the checks, and the walk a door runs

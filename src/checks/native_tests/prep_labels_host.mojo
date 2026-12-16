@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host-column label fit (moved out of prep_labels.mojo by lane oracle-G5b, 2026-12-04, so
 checks/native_tests/oracle_encode.mojo runs the same fit; a module with `main()` cannot be imported). Importable; no
 `main()`, no `test_*`. `label_fit` is the label door's `_label_fit_device` (bindings/prep_labels_native_door.mojo):

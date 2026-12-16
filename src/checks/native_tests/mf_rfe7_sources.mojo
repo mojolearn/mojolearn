@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-rfe7 (2026-11-23): RFE's importance sources after the door's own rounds (`_fit_clone`) were deleted.
 IN_FILTER=mf_rfe7_sources (registered in the host column by lane w47-orphans, 2026-12-12: it was in no plan).
 

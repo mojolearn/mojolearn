@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resident device store's own entry table (lane lane-loads-3, 2026-11-28).
 
 The ONE resident input store of a tier (x_prep/store_slot.mojo `X_PREP_STORE`

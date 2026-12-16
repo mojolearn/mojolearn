@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the Extra Trees GPU binding (bindings/_mojolearn_trees.mojo): the
 fit's slot checks, config and device fit, the forest predict through the
 implemented traversal, and the borrowed-buffer helpers. Typed Mojo values

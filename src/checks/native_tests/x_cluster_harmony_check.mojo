@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Harmony (lane sc-stats-1, 2026-11-28; x_cluster/harmony.mojo over x_cluster/harmony_bodies.mojo) on the host
 column's ops (HostOps, the same bodies the device kernels run one thread per cell).
 

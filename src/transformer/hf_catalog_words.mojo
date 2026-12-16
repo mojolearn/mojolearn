@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The model catalog verification table's words (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): moved
 UNCHANGED out of the verifier (now autograd/hf_catalog_verify.mojo, lane untangle-nn), which imports them back, so the route row
 (core/function_rows_lm3.mojo) names the table without compiling the verifier. A LEAF: constants only, no import."""

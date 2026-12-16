@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The spherical transforms' construction and call words without Python (typed-core L6b): the size defaults
 (torch_harmonics' `lmax or nlat`, `nlat - 1` on Lobatto, `mmax or nlon // 2 + 1`), the refusals with their
 wording, the class names, the operation codes, the forward scale and the output shape

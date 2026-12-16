@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The scan over a captured cell (lane nn-blocks-scan, 2026-11-25): `Session.scan`, session code 118
 (autograd/nn_scan.mojo, autograd/ops_api.mojo `OpsSession._scan`, autograd/nn_scan_frontend.mojo `scan_session`).
 

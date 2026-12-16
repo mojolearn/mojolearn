@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PCA transform writes every output word (ported from
 python/mojolearn/tests/test_classical_infer_one_call.py
 `test_pca_transform_output_is_fully_written`).

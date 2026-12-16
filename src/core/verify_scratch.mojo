@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE VERIFY'S SCRATCH DIRECTORY (lane integ2, 2026-12-07: misc-a2 W-VERIFY-SAVE, lm1b W-V2): one directory per
 verify process under the temporary directory ($TMPDIR, else /tmp): `mojolearn-verify-<pid>`, made at its first use. A
 lane that needs a file (a make saved by the core's own save body, whose path is the function's value; a text value

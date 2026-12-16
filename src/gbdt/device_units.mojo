@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device's multiprocessor count, from a source every vendor answers.
 
 `DeviceAttribute.MULTIPROCESSOR_COUNT` is a CUDA / HIP attribute

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the univariate score programs (f_classif, chi2, f_regression,
 r_regression), of SelectKBest's top-k stages and of the target-type
 integral probe: the typed requests and the stage builders of their x_prep

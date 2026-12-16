@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane core-formats' medical image files (medimg/formats_nifti.mojo, medimg/formats_dicom.mojo,
 medimg/formats_orient.mojo; the functions of core/schema/functions/medimage.json): light NIfTI and DICOM files are
 written byte by byte here, read back through the core readers, and the writers' files read again.

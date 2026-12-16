@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRAPH ROUTE ROW (lane N-GRAPH, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.0): the member family
 GRAPH (59: PageRank, Louvain, Leiden, PAGA, PhenoGraph) on this library's column (host or one GPU vendor) and numeric
 mode, with NO Python and NO table a Python image publishes. The signature and meaning of core/member_route_resolve.mojo

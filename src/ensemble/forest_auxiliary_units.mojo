@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Exact auxiliary-output walk, shared by host and every GPU column.
 Prefix contract: strict tree-order sum / number of trees in that prefix.
 Outputs are row-major. A zero output address requests no allocation/write.

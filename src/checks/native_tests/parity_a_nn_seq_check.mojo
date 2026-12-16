@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Parity of the old Python recurrent / scan / scatter tests (audit parity-tests E, chunk 5, 2026-12-09), host
 column. What the old package's bindings/mojolearn/tests (last at e8b04101e1^) checked in the core's behaviour and no
 current native check did; the Python-side parts (signatures, exception classes, returned objects, files) are the

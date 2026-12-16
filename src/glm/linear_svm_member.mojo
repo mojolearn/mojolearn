@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The LinearSvm family as MEMBERS (core/member_abi.mojo, schema v2):
 LinearSVC and LinearSVR.
 

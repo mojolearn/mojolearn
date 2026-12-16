@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neural-operator family's native check (lane nf-neural-ops, 2026-12-01): the suite
 neuralops/checks/no_suite.mojo on this binary's column. Lands as checks/native_tests/neuralops_check.mojo
 (neuralops/REGISTRATION.md); the suite stays importable because this file alone holds `main()`.

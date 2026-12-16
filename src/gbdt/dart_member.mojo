@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DARTClassifier and DARTRegressor as MEMBERS (core/member_abi.mojo), family
 17 (`MEMBER_FAMILY_DART`).
 

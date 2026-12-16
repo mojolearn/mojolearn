@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE C ROOT'S CALLS INTO FAMILY RESULT BUILDERS (lane untangle-front, 2026-12-09; the form of core/seam_neural.mojo):
 capi/mojolearn_core_capi.mojo answers two RESULT attributes with a family's own body; this module holds the one call of
 each, so the C root imports no family module. In the single library each is the direct call, inlined (@always_inline:

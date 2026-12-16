@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed requests/results for the existing MiniBatch/Bisect/center kernels.
 
 Outputs are caller-owned one-element native heap slots. This is the same

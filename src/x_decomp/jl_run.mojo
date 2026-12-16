@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN pieces of johnson_lindenstrauss_min_dim (bindings/jl_native.mojo): the
 exact correctly rounded cube and the pinned log of the bound. Typed Mojo
 only, no Python import (tools/python_free_dirs.sh); moved unchanged, so the

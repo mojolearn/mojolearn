@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LATE-BOUND MEMBER ENTRIES (lane wire-core2, 2026-12-07): a member whose body calls the core's host door cannot be
 imported by its route row, because the door imports the resolver and the resolver imports every route row. Two such
 module cycles existed (found by reading the imports; the edges are in wire-core2-RESULT.md):

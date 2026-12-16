@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE COPULAS' UNPACK DECISIONS AS TYPED MOJO (lane N-RAND, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 5.1 COPULA): what the Python door bindings/mcrisk_native_door.mojo `_mc_copula` (:595-708) decides after it has read

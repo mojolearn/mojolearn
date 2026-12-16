@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The fused attention path against the eager stage kernels, bit for bit (transformer/checks/transformer_fused_check
 .mojo), and the attention-v1 memory profile routing gate (transformer/checks/attention_v1_memory_profile_check.mojo).
 

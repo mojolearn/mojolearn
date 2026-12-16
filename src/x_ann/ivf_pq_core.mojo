@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IVF-PQ: THE PER-CELL ARITHMETIC, ONE SOURCE FOR THE GPU AND THE CPU
 (lane/algos-ann, pass 1, 2026-09-27).

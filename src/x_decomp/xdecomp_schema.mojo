@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE XDECOMP SCHEMA'S PARAMETER HOOKS (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16 and the
 FILE FIX rows "manifold_metric", "radius_words", "none_reciprocal_of"): a door's computation kept in one core function
 each, called by core/member_schema_table.mojo `schema_hook` at the parameter's value stage with the hook signature

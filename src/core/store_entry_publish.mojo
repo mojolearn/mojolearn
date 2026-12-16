@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT STORE TABLE'S PUBLICATION (lane w73-providers, 2026-12-14): `store_table_publish`, its ABI schema
 and its key check, moved unchanged out of core/store_entry_table.mojo so that the store entry's own module
 (x_prep/store_transport_device.mojo, which publishes) no longer imports the table's reader: the reader now asks this

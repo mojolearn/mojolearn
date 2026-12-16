@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE RECURRENT ESTIMATORS' `lr_schedule` THROUGH THE C LIBRARY (lane NN2a, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md
 2.4 row "lr_schedule sequence.json", docs/plans/C_LIBRARY_NN_SURFACE.md 4.3: the six schedules are SPEC values).

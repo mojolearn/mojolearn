@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINALG STACK'S COARSE ENTRIES (sub-lane split-stack-linalg, 2026-12-08; seam ids 200-249 in
 core/seam_ids_linalg.mojo). The families that use the linalg stack (x_decomp, the gemm linalg table, the TSQR
 tables) reach it through these names only where the call is COARSE: an entry table a route row hands a member (every

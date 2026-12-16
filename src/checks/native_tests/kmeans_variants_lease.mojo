@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native handle leases survive cache retirement and release exactly once.
 
 The descriptor records releases only; these are CPU ownership contracts,

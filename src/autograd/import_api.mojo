@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The import family on the tape (lane ag-import-kernels, docs/plans/
 MODEL_IMPORT.md section 3.3): the tape calls of the elementwise kinds an
 imported graph needs (autograd/import_ops.mojo), `expand` through the

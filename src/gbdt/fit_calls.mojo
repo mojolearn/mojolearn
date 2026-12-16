@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed native calls of a gbdt image's entry (lane calltable-gbdt-forest-dart,
 2026-11-11; ABI gbdt/fit_request.mojo, table core/gbdt_entry_table.mojo).
 No Python: the caller passes plain values and keeps its buffers alive until

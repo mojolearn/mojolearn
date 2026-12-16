@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CAUSAL-LM UNIT of the split C library (lane split-build round 3, 2026-12-08: the language unit, measured 14.5
 GiB, split by rows file; core/split_unit.mojo): LmCausal (lm3), the HF models' function tables, and the front's two
 language-model verify commands (core/seam_lm_verify.mojo). core/member_route_resolve.mojo's and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The 3-D decoder layers of a Sequential description (lane nn-layers-3d, 2026-11-29): layer codes 79 and 80.
 
   code  layer              arguments (a0 .. a5; a triple is dhw_pack's one integer; f the scalar)      tape op

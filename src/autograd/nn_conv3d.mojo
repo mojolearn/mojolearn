@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The 3-D convolution and pools of the tape (lane nn-conv3d, 2026-11-23): conv3d, max_pool3d,
 # avg_pool3d and adaptive_avg_pool3d on rank-5 (N, C, D, H, W) tensors, PyTorch's semantics.
 #

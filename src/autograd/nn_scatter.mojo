@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # SCATTER_ADD AND THE SEGMENT REDUCTIONS ON THE TAPE (lane nn-blocks-scatter, 2026-11-25).
 #
 # Session codes 113..116 (autograd/ops_api.mojo, the `# nn-blocks-scatter` group), kernel codes 6800..6819

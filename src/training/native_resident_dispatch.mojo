@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Resident model and optimizer operations in the shared primitive table. The
 # existing public bindings and this table use identical native numerical owners.
 # Reservation/validation operations run under the provider admission GIL; no

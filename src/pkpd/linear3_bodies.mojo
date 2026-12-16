@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Closed-form three-compartment pharmacokinetics (lane pk-ode-1): IV bolus, zero-order infusion and first-order oral
 absorption, multiple doses and steady state, in the state-transition form of NONMEM's ADVAN11 (IV) and ADVAN12

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tier/vendor-qualified native table of the metrics binding's R^2 entries
 (lane calltable-xseq, 2026-11-11).
 

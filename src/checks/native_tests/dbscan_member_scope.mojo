@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCOPED FOLD of the DBSCAN member (lane vdf-scope-cluster4, core/density_member.mojo `_dbscan_rows` /
 `_fit_rows`, core/dbscan_native_device.mojo `fit_store` / `core_gather_store`, dbscan/estimator.mojo
 `dbscan_fit_resident`, dbscan/core_device_impl.mojo `dbscan_core_gather_resident`).

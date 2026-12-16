@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE IVF-PQ SUBSPACE CODEBOOKS' K-MEANS, IN THE CLUSTER FAMILY (lane untangle3, 2026-12-09; untangle2-map-AUDIT.md
 section I: x_ann/ivf_pq_device.mojo `_codebooks` called the cluster family's `kmeans_fit_rows` inside its loop over the
 pq_dim subspaces). The subspace gather kernel and the loop over the subspaces (gather, k-means, synchronize, per

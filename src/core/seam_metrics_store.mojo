@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRICS STORE TABLE'S PUBLICATION, ASKED BY THE ROUTE ROWS OF ITS READERS (lane w74-tables, 2026-12-14; the
 form of core/seam_store.mojo). The SpectralClustering and UMAP members resolve the metrics image's resident store from
 a process-wide table by their route's (mode, vendor) (metrics/metrics_store_ref.mojo `metrics_store_find`), which the

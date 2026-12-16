@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Shared streamed file digest; the original ByteLM chunk size/order is retained.
 # Serial by nature: one SHA-256 chain over the file's bytes in order.
 from core.sha256 import Sha256

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The ops.Session forms of Sequential's norms, prelu and mish, multi-head attention and positional encoding, losses
 and raw state-space scans (lane session-ops-rest, 2026-11-25; session codes 160..174, autograd/session_ops_rest.mojo),
 through the call the Python door makes (`OpsSession.op(code, handles, ints, floats)`).

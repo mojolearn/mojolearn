@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # SEQUENTIAL'S CONVOLUTIONS AS ops.Session OPERATIONS (lane session-ops-conv, 2026-11-25).
 #
 # Session codes 130..134 (autograd/session_layer_rules.mojo OPS_LAYER_CONV_FIRST; OpsSession._layer_conv calls

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A stable LSD radix sort of (u32 key, u32 value) pairs with 8-bit digits,
 for FAST builds.
 

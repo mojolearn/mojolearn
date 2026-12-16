@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A second identical call uploads nothing fitted.
 
 Per family that keeps fitted state on the device, the fitted operand goes up

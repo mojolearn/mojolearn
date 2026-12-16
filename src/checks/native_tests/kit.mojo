@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The one transfer kit of the native checks: host words to a device buffer
 and back, and the comparisons of what came back.
 

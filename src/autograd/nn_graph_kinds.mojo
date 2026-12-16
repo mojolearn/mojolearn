@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The graph convolutions and the 1-D spectral convolution of `mojolearn.neuralops` as Sequential layers (lane
 nf-leftovers-2, 2026-12-02; neuralops/REGISTRATION.md section 8): layer codes 100..104.

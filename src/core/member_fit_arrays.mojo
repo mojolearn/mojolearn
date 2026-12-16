@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A FIT'S KEYWORD ARRAYS (lane lack-a2, 2026-12-07; the brief's GradientBoosting `fit(eval_set, group_id, ...)`):
 the arrays a fit method takes BY NAME besides X, y and sample_weight, handed to the member in the MemberCall fields
 it already reads. The C caller gives them in the array block of mojolearn_member_call_named (`n_arrays`,

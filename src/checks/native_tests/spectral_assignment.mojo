@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original180-row alternative assignment workloads, with independent partition.
 
 The saved input graph has three connected components under both self-inclusive

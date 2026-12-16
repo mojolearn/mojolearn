@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE LOGICAL k LEAF OF THE IDENTICAL GEMM CONTRACT: the leaf switch's words, the two profile constants and
 `contract_leaf_size`, a pure function of `k` and those constants (contract section 6). Moved unchanged out of

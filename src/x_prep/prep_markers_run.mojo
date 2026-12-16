@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `rank_genes_groups` (lane sc-stats-1, 2026-11-28): the typed requests and the stage builders of its
 x_prep programs (units in x_prep/markers.mojo). Moved unchanged from bindings/prep_markers_run.mojo (lane P3-F2a,
 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md Q11: no file outside bindings/ imports bindings/), so the C library's

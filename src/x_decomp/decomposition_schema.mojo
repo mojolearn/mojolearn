@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DECOMPOSITION SCHEMA'S PARAMETER HOOK (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16,
 FILE FIX "pca_n_components"): PCA's `n_components`, read as the door reads it into core/decomposition_member.mojo's
 NEW words [1] n_components (-1 None), [2] keep mode (0 the count, 1 a fraction, 2 'mle'), [3] the fraction:

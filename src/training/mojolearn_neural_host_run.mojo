@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of `_mojolearn_neural_host` (lane rs-neural, wave 8 run split,
 from bindings/_mojolearn_neural_host.mojo): the bodies its doors ran with the
 GIL released. The doors keep the address and parameter unpacking, release the

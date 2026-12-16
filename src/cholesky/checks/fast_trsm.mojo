@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FAST-only blocked triangular solves for `cho_solve` (Apple).
 
 The pinned `trsm_lower_kernel` / `trsm_upper_kernel` give each right-hand

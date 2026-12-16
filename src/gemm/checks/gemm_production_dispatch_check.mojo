@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Focused mode/shape gate for the production-batch GEMM dispatch.
 
 lane/no-bench-tuning (2026-10-04): the Apple rules, the AMD short-contraction

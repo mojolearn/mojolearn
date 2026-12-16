@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Optional v2 control checkpoint suffix: native session optimizer state.
 # Component/parameter records keep their v1 layout. Only Session's supported
 # optimizer kinds are accepted; no Python serialization or state preparation.

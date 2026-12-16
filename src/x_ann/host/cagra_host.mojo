@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CAGRA on the host: `x_ann/cagra_device.mojo`'s launches as loops over the
 SAME cells, in the same order (lane ann-cpu, 2026-09-28: the rows split over

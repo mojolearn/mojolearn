@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BYTE LANGUAGE MODEL'S SHAPE, STATE AND CHECKPOINTS IN CORE (lane LM2, 2026-12-07; "the JSON checkpoint moved
 out of the door", docs/plans/C_LIBRARY_NN_SURFACE.md 2.6 and 10): everything the Python door computed over Python
 objects for the trainer's state dictionary, its data schedule, its two checkpoint files and its digests, in typed Mojo

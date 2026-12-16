@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The typed decisions of the `mojolearn.fft` door (lane oracle-G3, 2026-12-04): numpy.fft's defaults, axis and
 shape rules, the norm words and the pass order, as Int64 program words. No Python object is read here.

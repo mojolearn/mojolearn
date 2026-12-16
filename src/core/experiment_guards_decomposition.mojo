@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in strategy admission for the decomposition bindings (x_decomp, the manifold runtime).
 
 Each binding of this family imports DECOMPOSITION_GUARDS_OK and asserts it in its build function, so every compile of one of

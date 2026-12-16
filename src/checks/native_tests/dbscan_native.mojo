@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original DBSCAN fits/queries against independent mathematical graph refs.
 
 Cluster numbers may be permuted. Distinct core components must remain

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The LINEAR and RBF kernel matrices: `GramMatrixBase::linear`,
 `RBFKernel::evaluate`, `rbf_kernel_expanded`, `matrixRowNormL2`.

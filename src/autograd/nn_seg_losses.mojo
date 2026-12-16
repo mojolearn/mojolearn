@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The segmentation losses of `Sequential.compile(loss="dice")` and `loss="dice_ce"` (lane nn-unet-1, 2026-11-27;
 wired by lane nn-unet-2: autograd/model.mojo LOSS_DICE, LOSS_DICE_CE, _fit_loss).
 

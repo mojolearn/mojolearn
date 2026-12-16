@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The C library's last refusal text, PER CALLING THREAD (capi/mojolearn_core.h `mojolearn_core_last_error`;
 lane CAPI, 2026-12-05): the C layer's part, the class word a refusal is recorded with (`capi_error_set`).
 

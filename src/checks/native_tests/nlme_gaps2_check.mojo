@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """What published NONMEM / nlmixr2 fits need beyond the catalogue's first form (lane pmx-gaps-2, 2026-11-29), on
 the host column. The fixtures are the family's own synthetic population (checks/native_tests/nlme_cases.mojo),
 simulated by the family from a fixed seed: no published data set.

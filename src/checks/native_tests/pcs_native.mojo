@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PCS numerical graphs against analytic values and full polynomial expansion.
 
 The independent Float64 oracle enumerates feature monomials and places their

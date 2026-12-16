@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device-input form of the `_mojolearn_metrics` kernel entries
 (metrics/slot_entry_device.mojo, lane vdf-xm-kernels 2026-11-24) against
 the host-input form and the CPU column, byte for byte.

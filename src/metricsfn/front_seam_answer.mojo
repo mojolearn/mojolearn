@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREPSEL UNIT'S ANSWER TO THE HOST DOOR'S TARGETENCODER SEAMS (lane untangle-front, 2026-12-09; asked by
 capi/split/unit_prepsel.mojo `_answer`): the split form of core/seam_door_family.mojo sends TargetEncoder's cv splits
 of a fit_transform and its cv capture at construction here (core/seam_ids_front.mojo layouts), each answered with the

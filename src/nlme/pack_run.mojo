@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of `NonlinearMixedEffects`' outputs and fitted lookups (lane typed-core-L9, wave 6): the loops over records,
 subjects and replicates, and the arithmetic on fitted values, that the family's door

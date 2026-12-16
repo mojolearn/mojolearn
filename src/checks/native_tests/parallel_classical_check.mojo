@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multi-GPU classical drivers' own arithmetic (lane P1a, 2026-12-07; core/parallel_classical_plan.mojo), checked
 against the Python drivers' rules, every expectation worked by hand from them:
 

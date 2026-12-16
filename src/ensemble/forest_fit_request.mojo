@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The native request of a forest fit and the forest binding ABI (lane
 calltable-forest, 2026-11-11).
 

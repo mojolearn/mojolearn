@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AgglomerativeClustering over a model-selection fold taken on the device (lane vdf-scope-cluster8: THE FOLD X WORD,
 core/fold_x_device.mojo, read by the member's three fit entries and its predict entry, core/hierarchy_member.mojo).
 

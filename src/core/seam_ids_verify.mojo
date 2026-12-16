@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SEAM IDS of the verify's and the digest's calls into the meta unit (audit verify-parts, 2026-12-09; lane
 untangle-front's OWED items 3 and 4; ids from 450: 400-449 are other lanes'). Both forms of core/seam_verify.mojo and
 capi/split/unit_meta.mojo import it. Words only: no import."""

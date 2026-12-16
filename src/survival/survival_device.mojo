@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Cox model and the survival metrics on the device (lane survival-3, 2026-11-29). The arithmetic is the bodies
 of survival/cox.mojo, survival/metrics.mojo and survival/scan.mojo over binary64 words (survival/w64.mojo); the host

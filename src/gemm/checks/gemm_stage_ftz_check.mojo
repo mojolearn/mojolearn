@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Input-flush transport gate: real GEMM plans, not a duplicated loader.
 
 Run IDENTICAL with and without MOJOLEARN_GEMM_STAGE_FTZ. All named plans

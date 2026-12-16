@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device-rounds held-out loss word (TREE_OP_HELDOUT_LOSS, gbdt/targets/heldout_loss_bits.mojo) is the bits of
 `_test_loss`'s host expression: `1 - double(fv)` for the LightGBM ranking objectives, `-double(fv) / test_weight`
 for the others (0.9.0 integration review: the device op always divided, so a ranking arm would record -NDCG/n)."""

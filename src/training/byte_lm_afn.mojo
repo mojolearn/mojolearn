@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM's Apple `fast` switch, the promoted block-backward NOSYNC default and the trainer's id upload.
 
 `BYTE_LM_FAST_APPLE` is true only on a FAST build whose target is an Apple GPU.

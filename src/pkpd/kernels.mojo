@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device kernels of the pharmacometrics numerics (lane pk-ode-1): one thread per unit of pkpd/units.mojo (a
 matrix, a (matrix, time) pair, a subject), each over its own span of one workspace buffer. Only the GPU binding

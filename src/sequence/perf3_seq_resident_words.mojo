@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device-resident fitted parameters of the recurrent and MLP models (lane
 perf3-seq-neural, 2026-11-06): the descriptor words, shared by the host
 binding that names a fitted block and the generic predict entries.

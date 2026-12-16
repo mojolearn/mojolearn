@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FlowSOM's consensus metaclustering on the device column equals the host column word for word (lane
 devices-gaps-b, 2026-11-29: `fs_cc_merge_kernel` runs one block per repetition, its picks the block minimum of the
 pieces the host column runs serially, x_cluster/flowsom_bodies.mojo `fs_cc_row_key` and its siblings).

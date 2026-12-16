@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Device forms of the category dictionary ops (lane classical-encoders,
 2026-10-07, IDENTICAL, every vendor). Integer moves and counts only: the

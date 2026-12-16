@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The sequence lane's typed entries over `Exec`, moved word for word out of
 the Python door (`providers/python/sequence_pyapi.mojo`, lane thin-neural): each `<name>_impl`

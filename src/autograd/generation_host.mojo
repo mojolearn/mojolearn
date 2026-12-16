@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The HOST ARM of the generation ops (lane x56d-mamba-samba-train-and-host,
 2026-11-09; autograd/generation_ops.mojo has the device bodies and the rule).
 

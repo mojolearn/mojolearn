@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IDENTICAL batched IVF-Flat list scan (Apple; lane/apple-identical-neural,
 2026-09-26).
 

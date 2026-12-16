@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual typed KernelPCA graphs with independent mathematical references.
 
 The four original 80x6 workloads retain their original score/eigen tolerances.

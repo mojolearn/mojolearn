@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Experimental common FP32 sampling policy, not release-qualified.
 
 Stable raw-IEEE ordering, portable FP32 exp/division, ordered compensated sums,

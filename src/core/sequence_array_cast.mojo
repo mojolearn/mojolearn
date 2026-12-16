@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native float32 output conversions. Separate from the checked CastIn input
 # conversions: array-protocol output casts have unsafe NumPy semantics.
 from std.memory import bitcast

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FP32 decoder LM orchestration with runtime shapes.
 
 Runtime shapes are compile/host checked; numerical qualification is separate.

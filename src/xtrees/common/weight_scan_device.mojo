@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn.
 """cpu3-bindings (2026-10-04): the row-weight refusals and total of a GPU
 fit, as one device pass over the resident weights.

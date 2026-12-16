@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE IterativeImputer STEPS' WORDS (audit verify-parts, 2026-12-09; lane untangle-front's OWED item 3): the type a
 fitted IterativeImputer's steps are read into (`MetaIterImpSteps`), moved unchanged out of x_prep/meta_iterimp_owner.mojo,
 which imports it back, so the shared digest (core/member_digest.mojo `_iterimp_steps`) reads the steps through a seam

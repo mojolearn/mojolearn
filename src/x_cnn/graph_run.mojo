@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of GCNConv / SAGEConv and their linear and ReLU layers
 (`bindings/xcnn_graph_native.mojo` is the UNPACK/PACK boundary; lane
 doorsplit-cnn-xseq, 2026-11-11; docs/plans/PYTHON_AT_THE_BOUNDARY.md

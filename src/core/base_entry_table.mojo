@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The base helper table: the `_mojolearn` base binding's index, count,
 reduction and comparison helpers (the entries `_buffer._native(name)` hands
 to the Python bridges) as one native entry, so a door in another extension

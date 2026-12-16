@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of the CNN pooling and channel-dropout layers: MaxPool2d,
 AvgPool2d, the 1-D pools, AdaptiveAvgPool2d, AdaptiveMaxPool2d and
 Dropout2d (`bindings/xcnn_pool_native.mojo` is the UNPACK/PACK boundary;

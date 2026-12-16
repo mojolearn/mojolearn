@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GENERATOR SCHEMA'S PARAMETER HOOKS (lane NN2b OPTIM-FN, 2026-12-07; docs/plans/SCHEMA_READER_SPEC.md C16): the two
 dict arguments of `training.Generator` (core/schema/nn_generator.json), read as the doors read them into the method's
 option words (k the param's pack index):

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Element body of attention over explicit q, k and v (lane nn-blocks-qkv, 2026-11-25), read by both
 executors through `sequence/dispatch.mojo::apply` (HostExec: a host loop over the rows; DeviceExec: one GPU
 thread per row), so the host and the device column run the same function on the same words.

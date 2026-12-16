@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The SIGNAL_SPATIAL family as MEMBERS (core/member_abi.mojo; lane new-csp, 2026-12-06): mne.decoding.CSP (kind 0)
 and mne.decoding.SPoC (kind 1), signal/csp.mojo's fit and transform on the column the route names.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Session.load_weights's RECORDS BUILT IN CORE (lane nn1b, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 10).
 
 What the Python door did over Python objects (bindings/autograd_weight_frontend_pyapi_pack.mojo `_checkpoint`,

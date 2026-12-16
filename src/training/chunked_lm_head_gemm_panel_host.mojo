@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host column of the chunked LM head's GEMM-panel arm
 (the default profile since 2026-11-19, the only one since 2026-11-20).
 

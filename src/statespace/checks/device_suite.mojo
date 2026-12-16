@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The state-space family's device check (lane nf-kalman, 2026-12-01): every operation and form on the device
 (statespace/device.mojo) writes the host column's words (statespace/host.mojo), word for word: the filter, the

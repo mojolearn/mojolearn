@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LIBRARY ROOT OF THE CORE'S C API (lane CAPI, 2026-12-05): the `@export ... abi("C")` functions of
 capi/mojolearn_core.h. No Python import, no module of bindings/ (tools/ops/check_python_only_in_adapter.py
 --adapter-imports); built as a shared library by tools/ops/capi_build.sh, ONE LIBRARY PER COLUMN AND MODE (lane

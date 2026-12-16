@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Distance-weighted k-NN votes and large-k ranked selection on the device.
 
 Ported from `python/mojolearn/tests/test_neighbors_weighted_largek.py` (the

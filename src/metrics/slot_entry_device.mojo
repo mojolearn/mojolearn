@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device-input form of the `_mojolearn_metrics` kernel entries (lane
 vdf-xm-kernels, 2026-11-24): ONE typed body per entry over inputs that are

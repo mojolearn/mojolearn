@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The C library's last refusal text, PER CALLING THREAD: the slot, its store and its read (capi/mojolearn_core.h
 `mojolearn_core_last_error`; lane CAPI, 2026-12-05). Lane final-core (wave 6, meta-cross's compile risk): moved here
 unchanged from capi/capi_error.mojo so a core module (core/column_forward.mojo: the forwarded clone / free keep the

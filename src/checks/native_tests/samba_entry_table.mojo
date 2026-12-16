@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Samba entry table's published primitive entries, reached natively.
 
 Ordered preconditions first (they share the one process table): a caller

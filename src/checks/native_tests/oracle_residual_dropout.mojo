@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`training.residual_dropout` and `training.residual_dropout_backward` against hand-computed relations (lane
 oracle-G2c, 2026-12-04). No library ships this layer; its documented contract is residual + dropout(values) with
 scale 1 / (1 - p) and the mask drawn at Philox coordinates (seed, stream, offset + flat index), and the backward

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The existing SVR QN losses against independent one-coordinate optima.
 
 For balanced +/-1 targets, t=1-epsilon. Squared loss minimizes

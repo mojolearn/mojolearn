@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The one NaN payload a recorded float32 scalar may carry, and the inlined test that writes it. Moved unchanged out
 of metrics/checks/pinned_sum.mojo by lane untangle-front (2026-12-09): the host rows of core/ (core/hotpath_impl.mojo,

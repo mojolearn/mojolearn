@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE HUGGING FACE MODEL FAMILY (72, LM_CAUSAL) AS A MEMBER (lane LM3, 2026-12-07; completed by lane lm3b the same
 day; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 3, 8, 10, 14 row LM3): every class of `mojolearn.models` but

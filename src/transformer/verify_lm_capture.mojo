@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LOADED-MODEL CAPTURES IN CORE (lane core-verify-commands, 2026-12-07; Andrew: "everything behind the C
 interface"): the old package's `python -m mojolearn verify-generation` (bindings/mojolearn/_verify_generation.py) and
 `python -m mojolearn verify-causal-lm` (bindings/mojolearn/_verify_causal_lm.py) as core bodies every adapter reaches

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of a random-stream request on the device (lane nf-randstreams, 2026-12-01): the GPU binding
 (bindings/_mojolearn_x_randstreams.mojo) reads the door's words with `RsRequest.read` and runs the request here. One

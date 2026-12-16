@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device refusal vs original host refusal, including exact error text."""
 from std.memory import bitcast
 from max.gpu.host import DeviceContext

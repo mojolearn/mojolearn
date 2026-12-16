@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONFORMAL CLASSES' HELD ESTIMATORS AS A RESULT (leftovers 2026-12-07; misc-a2 W-META-ATTR): estimator_ and
 estimators_ of SplitConformalRegressor / SplitConformalClassifier / CrossConformalRegressor /
 ConformalizedQuantileRegressor, read through `mojolearn_estimator_result` in the form decision (d) built for

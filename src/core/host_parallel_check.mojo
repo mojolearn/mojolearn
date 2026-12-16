@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`pixi run check-host-parallel`: DEVIATION 5900's seam, host worker
 threads compute in the caller's floating-point environment.
 

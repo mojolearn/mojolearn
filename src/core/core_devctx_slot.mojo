@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE'S PROCESS DEVICE-CONTEXT SLOT NAME (lane untangle3, 2026-12-09: MOVED unchanged out of
 parallel/parallel_base_entry_device.mojo, which imports it back). One word several families name (the Parallel base
 entry, the series family's auto-ARIMA search, the old run module): a process slot each library resolves by name

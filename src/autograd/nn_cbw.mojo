@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """USER-DEFINED BACKWARD RULES FOR A CAPTURED OPERATION (sub-lane nn-blocks-cbw,
 2026-11-25; Andrew's block 5 contract in briefs-20261122/nn-blocks-cbw.md).
 

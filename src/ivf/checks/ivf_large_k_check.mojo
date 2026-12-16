@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Public IVF search beyond256 against an independent integer-distance order."""
 from max.gpu.host import DeviceContext
 from std.memory import bitcast

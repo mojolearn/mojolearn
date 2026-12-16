@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """P01–P12, experiments/apple_fast_trees/IDEAS.md: the programme is deleted.
 
 Every card was never run (no A/B, no measurement). Tombstones only.

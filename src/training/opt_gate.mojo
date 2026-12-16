@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IDENTICAL optimizer step: the contract-8a refusal as ONE scan and a
 DEVICE GATE (lane nr-small D4), and the SGD update as ONE launch over the

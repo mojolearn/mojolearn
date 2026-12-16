@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SESSION'S PER-OPERATION ADMISSION IN CORE (lane NN1, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 4.1, the
 grammar C52-C59 of docs/plans/SCHEMA_READER_SPEC.md). The door's per-op logic of today (bindings/
 autograd_ops_frontend_pyapi_door.mojo `ops_session_call_admitted_py`, the chain from `_SOP_COPY` to the tensor-op

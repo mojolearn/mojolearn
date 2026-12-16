@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INPUT ADMISSION OF THE KERNEL FAMILIES (lane fam1-b, 2026-12-06): KernelSvm (MEMBER_FAMILY_KERNEL_SVM,
 svm/kernel_svm_member.mojo: SVC, SVR) and KernelRidge (MEMBER_FAMILY_KERNEL_RIDGE,
 kernel_methods/kernel_ridge_member.mojo). Every check here is one the Python door makes BEFORE its member call and

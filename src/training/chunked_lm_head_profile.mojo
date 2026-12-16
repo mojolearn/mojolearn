@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Shared storage choices for the NN53 ByteLM chunked GEMM head.
 
 Panel width changes allocation/launch count, never logical vocabulary or row

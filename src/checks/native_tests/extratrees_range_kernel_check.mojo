@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """One TestSuite check over `extratrees.checks.range_kernel_check.run_checks()` (its body lives there, outside checks/native_tests)."""
 from std.testing import TestSuite
 from extratrees.checks.range_kernel_check import run_checks

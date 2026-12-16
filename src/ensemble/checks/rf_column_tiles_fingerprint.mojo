@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Full forests + prediction bits for the optional column histogram tiles.
 
 Compared across reference/tile2/tile4 by tools/check_rf_column_tiles.sh.

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META ADMISSION WITHOUT PYTHON (lane p3-e0 META-CORE, pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3-3.5, 7.1
 row E0, deciding test: "a META state built by meta_admit with no Python image loaded fits").
 

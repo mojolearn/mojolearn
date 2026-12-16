@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NMF native wire/state contracts and analytic regularization values.
 
 The test-only entry validates distinct request slots and implements no NMF

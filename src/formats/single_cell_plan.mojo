@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SINGLE-CELL PLANNER (lane extras-into-core, 2026-12-09; Andrew: "The [torch] and [anndata] extras: these need to
 be put into core"; made container-neutral by its audit, orchestrator section H: logic more than one language's

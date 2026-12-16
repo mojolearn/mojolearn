@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE SPECTRAL FAMILY'S SESSION OPERATIONS (lane fft-2, 2026-11-29): session codes 260..269, routed from
 # autograd/ops_api.mojo after every other family's range (after the special functions' 240..249 and the codes

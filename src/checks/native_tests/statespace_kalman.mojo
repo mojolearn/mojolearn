@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane nf-kalman (2026-12-01): the state-space family's host checks (statespace/checks/kalman_suite.mojo): closed
 forms of the linear filter, smoother, log-likelihood and information filter, the nonlinear filters on a linear
 model, the pinned reduction order. REGISTRATION: moved to checks/native_tests/ by the integrator

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The public Transformer decode session's native door (lane
 fix-transformer-decode-door, 2026-11-13), on a GPU column.
 

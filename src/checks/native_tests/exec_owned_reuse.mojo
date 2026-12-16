@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """An OWNED executor (`DeviceExec(ctx)`: the Mamba block programs, the byte
 LM / Samba / CausalLM programs, the transformer step arms) reuses its own
 storage across calls (lane fable-perf-neural-0855, 2026-11-13):

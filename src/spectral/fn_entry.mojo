@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MANIFOLD FUNCTIONS' TYPED ENTRY (lane P3-F7 FN-GRAPH, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN
 the door sequences" and row F7 of 7.1: "new spectral/fn_entry.mojo"): `manifold.spectral_embedding` and
 `manifold.diffusion_pseudotime` through the generic C function call (core/function_call.mojo), routed by

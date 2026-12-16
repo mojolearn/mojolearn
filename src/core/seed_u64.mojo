@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ONE C FORM OF A SEED IN [2**63, 2**64) (leftovers 2026-12-07; FOLLOWUPS nn1 / nn1b / nn2b2): a C INT is an
 int64, so an unsigned 64-bit seed of 2**63 or more travels as its DECIMAL TEXT (the form lane nn2b2 wrote for
 residual_dropout: Python's int() of the text, an optional '+' and surrounding blanks). Every reader of an unsigned seed

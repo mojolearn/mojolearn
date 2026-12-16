@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A SCORER CALLED ON A FITTED ESTIMATOR (lane verify-in-core U3, 2026-12-08): `scorer(estimator, X, y,
 sample_weight=None)` as the old package's `_Scorer.__call__` answered it (git 838ad63a2e,
 bindings/msel_scorer_native_door.mojo `msel_scorer_call` / `msel_scorer_object` / `_scorer_metric`), in the core,

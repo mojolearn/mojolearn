@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FITTED NESTED ESTIMATORS AS C STATES (lane p3-e0b, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3):
 the handle-valued attributes of the meta-estimators, in the ONE form lane E1c's audit gave best_estimator_ (a RESULT
 of the C entry `mojolearn_estimator_result`: an int64 field of NEW state handles the CALLER OWNS, freed with

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `Scrublet.fit` (lane sc-scrublet-1, 2026-11-28; the device form lane sc-scrublet-2): typed values only,
 no Python object, made by the caller with the GIL released, no CPython between the calls. Moved here from
 bindings/prep_scrublet_run.mojo unchanged (lane M-PREP, C_LIBRARY_PASS3_SPEC.md Q11): the Python door

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Shared cases of the nonlinear mixed-effects native checks (lane nlme-1):
 nlme_check.mojo (the host column) and nlme_device_check.mojo (the device

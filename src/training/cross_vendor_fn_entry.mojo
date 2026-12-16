@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CROSS-VENDOR FUNCTIONS THROUGH C (lane P1c, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row P1c, section
 4): `cross_vendor.ordered_fold`, `cross_vendor.fold_pair` and `cross_vendor.state_hash` of

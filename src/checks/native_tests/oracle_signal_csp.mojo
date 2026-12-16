@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CSP and SPoC against their pinned MNE fixtures (lane new-csp, 2026-12-06): checks/oracle_fixtures/signal_csp/
 *.oracle, written once, offline, by tools/oracle/gen_signal_csp.py (RUN OWED: the orchestrator runs it once with
 --write and commits the files; its docstring gives the words). Each case is fitted and transformed by the host

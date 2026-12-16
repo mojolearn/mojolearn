@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Direct native transport to the existing device linkage owner, preserving the
 # solver module's process context and completion boundary. No Python arithmetic.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL

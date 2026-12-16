@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed Harmony fit request and its native descriptor ABI (lane sc-stats-1, 2026-11-28).
 
 Both x_cluster bindings export `harmony_native_api_v1` (x_cluster/harmony_device.mojo, x_cluster/harmony_host.mojo);

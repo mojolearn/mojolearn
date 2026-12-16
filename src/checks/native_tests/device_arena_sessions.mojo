@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Concurrent sessions, each with its own device arena (core/device_arena.mojo; lane arena-session, 2026-11-23).
 
 The arena was ONE process-wide "active session": every allocation helper consulted it on every call, so two

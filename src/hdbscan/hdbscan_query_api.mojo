@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed HDBSCAN query configuration, spans and original snapshot policy."""
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from cluster.kmeans_variants_api import VariantsSpan

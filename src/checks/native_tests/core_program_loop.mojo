@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Program.while_loop as the executor's bounded loop, moved from
 test_program_loop.py (2026-11-14), through the typed entries the public door
 calls (autograd/program_control.mojo control_prepare / control_run, with the

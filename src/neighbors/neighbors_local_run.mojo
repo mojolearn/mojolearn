@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LocalOutlierFactor, NearestCentroid and KNNImputer door RUN: the checks on
 typed values, the typed plans and the host buffer steps.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent stdlib ZIP fixtures; NPY plaintext and Zstd raw block are literals.
 Prepared at development time. No Python runtime/oracle imports in native tests.
 """

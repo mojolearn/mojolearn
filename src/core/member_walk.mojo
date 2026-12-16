@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATE WALK'S COMMON PART (lane w19-core, 2026-12-12).
 
 A member that saves its fitted state for the core (core/member_meta_archive.mojo `_save_member`: a state hand-over, a

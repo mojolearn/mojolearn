@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed comparison of admitted public Logistic feature metadata."""
 from std.memory import bitcast
 from core.native_scalar_decode import NativeRealBits, _scalar_ieee

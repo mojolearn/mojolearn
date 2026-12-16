@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`PCA` and `TruncatedSVD` against their pinned scikit-learn fixtures (lane oracle-G3b, 2026-12-04).
 
 Each has one file under checks/oracle_fixtures/decomposition_fit/ (written once, offline, by

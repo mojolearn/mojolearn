@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """VAR(p) against a float64 least-squares restatement of statsmodels'
 estimator (ported from python/mojolearn/tests/test_x_sequence_var.py
 `test_var_matches_least_squares`).

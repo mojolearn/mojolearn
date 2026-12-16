@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P1b MULTI-GPU-REST (2026-12-07; core/function_route.mojo THE ROUTE ROWS): one entry
 table.
 

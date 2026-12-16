@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Captured programs equal the eager session word for word, moved from
 test_ops_program.py (2026-11-14): the mixture classifier's predict path and
 the Shapes section's attention product.

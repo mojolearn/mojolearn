@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.conformal.conformal_folds
 """The conformal functions against their pinned reference fixtures (lane oracle-G1, 2026-12-04).
 

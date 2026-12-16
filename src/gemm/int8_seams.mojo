@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The int8 profile's code and dequantization seams (contract L-4 and L-6 of gemm/IDENTICAL_LOWBIT_CONTRACT.md),
 lane oracle-G3, 2026-12-04.

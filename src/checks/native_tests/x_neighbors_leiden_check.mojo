@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Leiden (lane leiden-umap-1, 2026-11-28) through the door's RUN (neighbors/graph_fit_run.mojo `leiden_fit_run`:
 the native symmetry check, x_neighbors/graph_par.mojo `ld_drive` / `ld_drive_csr`, the renumbering) on the host
 x_neighbors image.

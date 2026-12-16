@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The parallel and archive entry tables, reached natively (lane
 calltable-parallel-archive, 2026-11-11).
 

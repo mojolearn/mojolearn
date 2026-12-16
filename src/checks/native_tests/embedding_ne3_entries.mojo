@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Embedding and residual-dropout entries through the caller's buffers
 (lane ne3-c-blocks-embedding, rows N117, N158 and N160), on a GPU column,
 moved from test_ne3_blocks_embedding_entries.py (2026-11-14).

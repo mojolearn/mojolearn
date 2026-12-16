@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The exogenous regressors across the Python boundary (lane/arima-exog,
 2026-09-15): the caller's `(batch_size, n_rows, n_exog)` C-order array to

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PER-INPUT PINS (lane vdf-scope-pins, 2026-11-24; core/member_abi.mojo `MemberCall.y_pin`,
 core/member_fold_x.mojo `member_fold_column_open`), in a process with no Python.
 

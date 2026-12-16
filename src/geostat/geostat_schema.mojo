@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GEOSTAT SCHEMA'S PARAMETER HOOKS (lane N-GEO, pass 3 wave 1, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, family 51 GEOSTAT): the parameters of the GEOSTAT family whose reading is
 the geostat door's own computation (bindings/geostat_door.mojo), kept in core as the door's RUN functions

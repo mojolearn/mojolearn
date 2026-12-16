@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SIGNAL AND FFT ROUTE ROWS (lane N-SIGSPEC, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.0): the
 member families SIGNAL (60: signal.Pelt, signal.WaveletPacket) and FFT (61: the four spherical harmonic transform
 plans) on this library's column (host or one GPU vendor) and numeric mode, with NO Python and NO table a Python image

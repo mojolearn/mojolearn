@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Implemented tail of the Mamba-2 block backward.
 
 This module deliberately claims only the residual/output-projection seam:

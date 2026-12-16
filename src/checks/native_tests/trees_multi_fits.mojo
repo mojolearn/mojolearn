@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host multi-output tree classifier fits for the Mojo checks (lane trees-multioutput, 2026-12-09). Importable; no
 `main()`, no `test_*`.
 

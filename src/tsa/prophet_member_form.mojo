@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROPHET MEMBER (family 58 `MEMBER_FAMILY_FORECAST_X`, kind 8 `FX_KIND_PROPHET`; lane P3-N-PROPHET, pass 3 wave
 1, the ProphetForecaster that lane P3-N-FCST left refused): ProphetForecaster whole through C, as one member entry,
 `prophet_member_v2`, compiled into the C library and the Mojo API. Its route is the FORECAST_X row of kind 8

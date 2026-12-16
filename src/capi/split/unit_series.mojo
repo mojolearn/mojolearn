@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SERIES / SIGNAL FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
 of capi/split/unit_neural.mojo): ForecastX (its row depends on the kind and sets plan.kind), SeqMC, StateSpace
 (p3seqss), Signal, Fft (sigspec), SignalSpatial (new_csp), and the runtime / stationarity, spectral, cross-spectral and

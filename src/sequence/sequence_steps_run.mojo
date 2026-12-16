@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RECURRENT CLASSIFIER'S STEP KERNELS IN THE CORE'S LABEL AND SCORE PATHS (lane split-seams-b, 2026-12-08): the
 two functions of core/member_sequence_steps.mojo that run the sequence family's parallel step passes
 (sequence/xseq_steps.mojo `xseq_run_class_counts`, `xseq_run_remap_codes`, `xseq_run_step_weights`), moved here

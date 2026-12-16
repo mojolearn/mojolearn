@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FIELDS OF A REFUSAL (lane gaps-core, 2026-12-09): a value an exception carries besides its message, answered by
 the core in the refusal text itself so every language reads it the same way.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """One BINDING IMAGE of the cross-image heap check (lane stream-fits-2; the question of the fable-finalize review,
 item 6(a), autograd/batch_source.mojo "WHY THE OPENED SOURCE IS NOT KEPT"): can a Mojo struct whose Lists were

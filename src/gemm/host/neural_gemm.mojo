@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Neural-only host binding for the selected same-version GEMM profile.
 
 OFF delegates to the exact incumbent API. NN03/NN04 select the common Mojo

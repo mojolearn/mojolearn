@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Python-free half of the boundary read kit (lane thin-unpack-kit,
 2026-11-11; spec ~/mojolearn-evidence/briefs-20261111/_thin_unpack_shared.md).
 

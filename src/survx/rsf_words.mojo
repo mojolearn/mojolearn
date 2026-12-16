@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest's typed table "mojolearn.survx_rsf.v1" (lane nf-portfolio-rsf, 2026-12-01): its
 operations, word layouts and count checks, shared word for word by the device table (survx/rsf_native.mojo) and the

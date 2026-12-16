@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed element work behind the CPU byte-LM binding (`bindings/_mojolearn_byte_lm_host.mojo`).
 
 HOST ONLY: no DeviceContext, no kernel. The binding unpacks its arguments,

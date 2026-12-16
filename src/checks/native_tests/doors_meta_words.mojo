@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The behaviours lane doors-meta (2026-12-09) put back into the core from the deleted doors (commit e8b04101e1), each
 checked on the core function every public call reaches, in a process with no adapter; each names its fail-proof edit.
 

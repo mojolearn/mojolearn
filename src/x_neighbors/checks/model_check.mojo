@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Seams DEVIATION 5200 (the one-class SMO in float32 and its tie rule), 5201 /
 5212 (NearestCentroid's std, shrink and discriminant) and 5202 (KernelPCA's

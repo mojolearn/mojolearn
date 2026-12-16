@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM host column's inference and training entry, ported from
 `test_byte_lm_host.py` and `test_byte_lm_host_trainer.py` (lane tmig-lm-1,
 2026-11-14).

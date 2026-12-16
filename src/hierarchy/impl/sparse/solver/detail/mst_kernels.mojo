@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Boruvka's kernels, from RAFT.
 
 Reference: `raft/cpp/include/raft/sparse/solver/detail/mst_kernels.cuh`

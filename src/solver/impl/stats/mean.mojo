@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`raft/stats/detail/mean.cuh::mean<rowMajor=false>` and
 `raft/stats/detail/mean_center.cuh::{meanCenter, meanAdd}<false, true>` --

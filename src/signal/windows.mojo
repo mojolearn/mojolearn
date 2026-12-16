@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The window functions of `mojolearn.signal` (lane nf-signal, 2026-12-01), with scipy.signal.windows' names,
 parameters and definitions: the codes and the admitted specification. The values are signal/design_words.mojo

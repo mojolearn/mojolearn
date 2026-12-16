@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Layer-partitioned byte LM, with canonical ordered microbatch gradients.
 
 One model spans the device contexts. Decoder weights, moments, gradients and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pending slot of the resident IVF-PQ fit (lane dw-neighbors,
 2026-11-21): where a built index waits between the two operations of the ANN
 operations table (core/neighbors_entry_table_ann.mojo) that the resident fit

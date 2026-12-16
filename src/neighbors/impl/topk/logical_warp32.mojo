@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Keep a32-lane queue topology inside each half of an IDENTICAL CDNA wave.
 
 This changes communication scope, never floating arithmetic or queue order.

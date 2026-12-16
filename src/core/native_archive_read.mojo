@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native archive member execution and owned decoded/text storage.
 
 The admitted input owner stays at UNPACK/PACK. Numeric stored members borrow

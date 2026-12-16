@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATE OPS' ONE CALL INTO THE TOKENIZER (lane split-build round 2, 2026-12-08): core/member_state_ops.mojo adopts
 a pending tokenizer slot as a state. In the single library the direct call, inlined (the same code as before). A split
 build stages capi/split/front/core/seam_lm_tok.mojo over it: the call through the language unit's entry

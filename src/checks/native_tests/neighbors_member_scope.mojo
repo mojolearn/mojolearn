@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD INDEX and THE FOLD QUERIES of the k-NN member (lane vdf-scope-cluster2a, core/neighbors_member.mojo
 `_fit_indexed` / `_indexed_query`).
 

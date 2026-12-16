@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LinearSVC / LinearSVR on the schema path (lane fam1-a, 2026-12-06): the member's NEW words (core/linear_svm_member.mojo,
 11 words, then LinearSVC's class-weight tail) from the words core/schema/linear_svm.json packs. Python-free.
 

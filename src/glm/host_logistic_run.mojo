@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The explicit host LogisticRegression inference's RUN decisions (lane typed-core-L4 wave 2, 2026-12-04;
 docs/plans/TYPED_CORE.md): the operation code, the validation stage count, the fitted-class and native index
 refusals, the query plan (QN mode, output layout, log link, argmax, decode), the class-label decode route shared with

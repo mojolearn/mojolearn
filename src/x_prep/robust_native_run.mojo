@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of RobustScaler: every decision of its fit and transform as typed Mojo (docs/plans/TYPED_CORE.md, lane
 typed-core-L1, 2026-12-04, on the MaxAbsScaler template). Imports no Python.
 

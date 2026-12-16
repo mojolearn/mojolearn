@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TWO-STATE CALLS OFF THE PROCESS LOCK (lane core10, wave 6 item 5; core/process_lock.mojo "TWO-STATE CALLS"):
 
   * the kinds the design frees (Generator, Sequential) carry MEMBER_GIL_FREE | MEMBER_STATE_LOCKED, and their states

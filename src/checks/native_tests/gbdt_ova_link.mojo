@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MultiClassOneVsAll: dimensions, the sigmoid link, argmax classes and the
 effect of sample weights through the native fit (ported from the native part
 of `python/mojolearn/tests/test_multiclass_ova_surface.py`

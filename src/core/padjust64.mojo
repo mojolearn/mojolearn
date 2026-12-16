@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE FLOAT64 MULTIPLE-TESTING CORRECTION of the tree (lane stats-kit-2, 2026-11-29): rank_genes_groups'
 adjusted p-values, `false_discovery_control` and `multipletests` call `padjust_set` (one set of m p-values at a

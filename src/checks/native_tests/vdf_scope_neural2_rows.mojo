@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROUTE of the neural, scaler and decomposition members (lanes vdf-scope-neural, vdf-scope-neural2,
 2026-11-24): a fold taken ON THE DEVICE out of the whole X held in a family's member store, read in place by the
 family's GPU fit / predict / transform, gives the same bytes as the same GPU operation over the fold's rows

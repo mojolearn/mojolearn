@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Bagging's draws and member weights as scikit-learn 1.9.1 makes them (lane w3f3-h, core/bag_draws.mojo):
 sklearn/ensemble/_bagging.py:82-93 (a weighted draw: row i with probability w[i] / sum(w)), :164-172 (a member that
 takes sample_weight gets `np.bincount(draw, minlength=n)`), sklearn/ensemble/_bootstrap.py:49-59 (a float max_samples

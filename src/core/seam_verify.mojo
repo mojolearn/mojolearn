@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DIGEST'S AND THE VERIFY'S CALLS INTO FAMILY CODE, SINGLE LIBRARY (audit verify-parts, 2026-12-09; lane
 untangle-front's OWED items 3 and 4: shared code never imports a family). Each an @always_inline direct call: the same
 module edges and cost as the imports they replace. A split build stages capi/split/front/core/seam_verify.mojo over

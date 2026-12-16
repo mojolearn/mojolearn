@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in strategy admission, evaluated through GLOBAL_NUMERIC_MODE.
 
 A standalone unused comptime binding is lazy and cannot enforce a guard.

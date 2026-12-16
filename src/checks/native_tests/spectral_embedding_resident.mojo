@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SpectralEmbedding over rows already on the device (lane vdf-scope-cluster6: spectral/estimator.mojo
 `spectral_embedding_dataset_resident`, spectral/impl/preprocessing/detail/spectral_embedding.mojo
 `transform_dataset_resident`, the SPECTRAL_DATASET_STORE embed route of core/spectral_native_device.mojo, the member's

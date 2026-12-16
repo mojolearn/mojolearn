@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ImportedTreeModel AS A MEMBER (lane misc-a, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 TREEX, 5.1 'FOREST /
 GBDT import constructors'): an XGBoost JSON, LightGBM text or CatBoost JSON model loaded into the x_trees glue entry's registry and
 predicted by its kernels, Python-free: the EXPLAIN family's (56) kind 3 (the family of the TREEX group, whose tree

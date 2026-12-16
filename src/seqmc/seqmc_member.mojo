@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEQUENTIAL-MODELS FAMILY AS A MEMBER: family 46 SEQMC (core/member_abi.mojo; lane N-SEQSS, pass 3 wave 1,
 docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 5.3). One entry, `seqmc_member_v2`, named directly by the C library's route
 row (core/member_route_rows_p3seqss.mojo); the schema is core/schema/seqmc.json, its hooks seqmc/seqmc_schema.mojo.

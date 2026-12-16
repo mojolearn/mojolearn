@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A PUBLIC FUNCTION'S DEVICE (core/function_device.mojo `function_device_member`), in a process with no Python: a
 model-selection tool's device is handed to a member that names none; the member's own is kept when the tool says None;
 equal words are admitted; different explicit words are refused naming the tool and the member's class.

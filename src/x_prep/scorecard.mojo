@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Credit-scorecard and inference statistics as bodies (lane scorecard-1, 2026-11-29): the optimal WoE binning of a
 binary target, the WoE / event-rate / index transform, the scorecard points and scores, the population and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The one reduction shape of the neural-operator family and of the graph layers it shares with x_cnn (lane
 nf-neural-ops, 2026-12-01; round 2). Its own file so the adapters and x_cnn/ops.mojo import it without a cycle. No

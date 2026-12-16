@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Every typed meta-estimator RUN of xtrees/trees_meta_vote_run.mojo over NATIVE members (lane meta-gil,
 2026-11-23), run on host workers of a process that has no Python at all.
 

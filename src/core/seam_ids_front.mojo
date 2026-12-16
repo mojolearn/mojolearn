@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEAM IDS OF LANE untangle-front (2026-12-09; range 430-449, core/split_unit.mojo SPLIT_OP_SEAM): the shared
 core's calls into a family that this lane cut. The front's split forms (capi/split/front/core/seam_schema_finish.mojo,
 seam_door_family.mojo, seam_capi_results.mojo) send them; the family's unit answers each with the direct call the

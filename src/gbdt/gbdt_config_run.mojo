@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GradientBoosting fit configuration as plain values, and the fit
 request words built from it (RUN of bindings/trees_public_gbdt_fit_door.mojo
 and of the Gbdt member, core/gbdt_member.mojo; no Python import).

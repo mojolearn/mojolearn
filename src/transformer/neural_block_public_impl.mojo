@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed per-row length copies moved word for word from bindings/neural_block_public.mojo."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr

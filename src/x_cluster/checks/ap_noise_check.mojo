@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Seam DEVIATION 5122: AffinityPropagation's tie noise by the draw's counter, each cell on its own thread, the float32 of the unit draw rounded from the integer (no Float64).
 

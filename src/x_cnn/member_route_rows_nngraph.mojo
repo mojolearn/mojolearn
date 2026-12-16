@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE ROWS OF LANE NN-GRAPH (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 8, 12): four KINDS of the
 member family NN_LAYER (64) on this library's column (host or one GPU vendor) and numeric mode, with NO Python and NO
 table a Python image publishes. Family 64's other kinds (LayerNorm 14, the layer specifications 17-21) keep lane

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ECG QRS DETECTION, PEAK CORRECTION, BEAT MATCHING AND HEART-RATE VARIABILITY on the host column (lane
 NEW-BIOMED, 2026-12-06). The arithmetic is ecg/qrs_body.mojo (one body per step); ecg/qrs_device.mojo runs the same

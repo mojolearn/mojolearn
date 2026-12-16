@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_cluster member's X admission text in the core (lane fam1-d, 2026-12-06): MiniBatchKMeans, BisectingKMeans,
 MeanShift, OPTICS and AffinityPropagation refuse a non-finite X (and explicit starting centers or seeds) BY NAME in
 words that lived only in the Python adapter (bindings/cluster_fit_public_native_unpack.mojo:83 `_f32`: "mojolearn: "

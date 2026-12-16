@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The spherical harmonic transforms against their pinned torch-harmonics fixtures (lane oracle-G3b, 2026-12-04).
 
 `fft.RealSHT`, `fft.InverseRealSHT`, `fft.RealVectorSHT` and `fft.InverseRealVectorSHT` each have one file under

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Classical-only fused kernels. All candidates remain unqualified."""
 from max.gpu import block_idx, block_dim, thread_idx
 from x_decomp.cells import F32Ptr

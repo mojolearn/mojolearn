@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A function entry's check of an outside caller's values (lane typed-core-L8,
 wave 4d; the values' counterpart of `admitted_codes_in_range`).
 

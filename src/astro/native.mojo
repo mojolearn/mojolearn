@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The astro binding's typed operations table ("mojolearn.astro.v1"), device image (lane nf-orbit, 2026-12-01).
 The operations, their addresses, integer words and Float64 scalars are astro/plan.mojo's; the public door

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host's `pt_fit` (op 44 of x_prep/units.mojo), lane prep-cpu
 2026-09-28: `pt_fit_unit`'s words (x_prep/transform.mojo), fewer

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU host binding's Monte Carlo pricing and risk table (`mcrisk_native_api_v1`, mcrisk/api.mojo; lane
 nf-montecarlo): every operation on mcrisk/host_run.mojo (and its later files), the same unit bodies the device table

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRADIENT BOOSTING MODEL TEXT'S PART OF THE ARCHIVE READER (lane split-seams-b, 2026-12-08): the three functions
 of core/native_archive_reader.mojo that parse a saved GBDT model text (`host_archive_gbdt_text`, which compiles the
 gbdt model, CTR and oblivious-tree code), moved here unchanged so that the shared reader imports no gbdt module. Their

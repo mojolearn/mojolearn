@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN part of bindings/native_posix_transport.mojo: typed Mojo only (no Python
 # imports). Public libc ABI on the supported LP64 Linux and Darwin hosts; the
 # calls that release the GIL around a blocking libc call (sleep, poll,

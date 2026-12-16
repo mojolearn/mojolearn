@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Software binary64 over UInt64 bit patterns (lane hr2-gbdt-host, 2026-10-02).
 
 WHY. The GBDT probability links (sigmoid, softmax, the Logloss pair) and the

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent kernel cells and the original Nystroem basis reconstruction.
 
 Recorded sklearn Float64 matrices use the original Float32 inputs. Native

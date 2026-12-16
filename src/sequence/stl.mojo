@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """STL, Seasonal-Trend decomposition by Loess (Cleveland et al. 1990), as
 statsmodels `statsmodels/tsa/stl/_stl.pyx` (0.15) states it: `_onestp`,

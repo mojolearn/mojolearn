@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Render an admitted path/error-name graph using native nodes and tasks.
 
 Child order, aliases and active-container cycles determine the display. One

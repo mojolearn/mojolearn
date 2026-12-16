@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of UMAP's `_initial` (lane entangled-mkit, 2026-11-12): the
 'random' and 'pca' starts on the typed manifold kit (bindings/mani_kit_run.mojo),
 the steps bindings/mani_umap_native.mojo ran on the Python-holding MKit: the

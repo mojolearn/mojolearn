@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """User-defined backward rules (sub-lane nn-blocks-cbw, autograd/nn_cbw.mojo):
 the deciding cases of Andrew's block 5 contract, natively, on the host column
 and the device column.

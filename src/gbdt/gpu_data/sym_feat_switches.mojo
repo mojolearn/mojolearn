@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """lane/apple-fast-sym-feat (2026-10-03): the A/B switches of the symmetric
 feature set outside histograms and leaf estimation (quantization, index
 build, predict). Every switch but `GBDT_QUANT_DEVICE` is compiled

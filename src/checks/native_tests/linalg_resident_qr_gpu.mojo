@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`linalg.qr`'s resident geqrf / orgqr / triu (lane vdf-linalg2, 2026-11-24; x_decomp/resident_qr.mojo,
 XD_DEV_GEQRF / XD_DEV_ORGQR / XD_DEV_TRIU through bindings/linalg_ops_kit_run.mojo). For each shape and mode the
 resident kit (h, tau, Q and R kept on the device, downloaded once) must give the same bytes as the host-address route

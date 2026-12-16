@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # ---------------------------------------------------------------- GEMM ROUTES BY SHAPE (lane ag-pass4-gemm, 2026-10-19)
 # Read from DeviceExec._launch (sequence/exec_device.mojo) and the kernels

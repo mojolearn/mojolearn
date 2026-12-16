@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the classifier x_prep program (lane entangled-programs, 2026-11-12).
 
 `ClsProgram` is the typed program of the native classifier owner

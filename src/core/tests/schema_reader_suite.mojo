@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCHEMA READER'S NATIVE CASES (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md 3.3 step 7): one
 case per capability C2, C3, C5, C10, C11 (the call and value stages), C15, C18, C25, run by
 core/tests/core_member_smoke.mojo `main` (`run_checks`). Each case builds its own small SchemaEstimator by hand (the

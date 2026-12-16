@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TSNE door RUN (`x_ann/mani_tsne_run.mojo`) without Python.
 
 Each fixture is one typed check or plan value: accepted and refused values,

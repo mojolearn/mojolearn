@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_metrics.mojo IN A SPLIT BUILD (lane split-seams-a, round 3, 2026-12-08; staged over it by
 tools/ops/capi_split.py): the same names through the metricsfn unit's entry (core/split_unit.mojo SPLIT_OP_SEAM;
 capi/split/unit_metricsfn.mojo answers with the direct call). Once per score call; the buffers cross by address (the

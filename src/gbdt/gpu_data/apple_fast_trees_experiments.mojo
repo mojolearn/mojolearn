@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tombstones of the deleted Apple FAST tree cards G01--G12 (never run, 2026-11-15).
 
 The sweep of 2026-11-15 removed their False constants, which nothing read.

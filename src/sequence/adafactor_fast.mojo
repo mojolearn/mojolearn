@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The `fast` body of Adafactor's whole-tensor norm (sequence/adafactor.mojo `_sumsq_or_parts`): the ordered sum of
 the strided partials `op_chunk_sumsq` wrote. Moved unchanged out of sequence/adafactor.mojo, which names it only

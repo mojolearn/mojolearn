@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host-only checks of the byte LM's state codec in core (lane LM2, 2026-12-07; training/byte_lm_checkpoint_codec.mojo):
 the data schedule's canonical text, the JSON checkpoint's round trip (envelope, SHA-256, hex, every state field read
 back bit for bit) and the model_shape refusals; (lane lm2b) duplicate keys refused, the parameter_registry function's

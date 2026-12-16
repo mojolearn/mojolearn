@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTES OF THE PREP (35) AND SELECT (36) MEMBER FAMILIES ON THIS LIBRARY'S COLUMN (lane fam2-f, family wave
 pass 2, 2026-12-06): RobustScaler, MaxAbsScaler, the stateless, encoder, count-data and label classes (Prep) and
 VarianceThreshold, SelectKBest (Select), on the CPU column and on every GPU vendor, in `identical` and `fast`.

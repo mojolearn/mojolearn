@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A Mamba-3 forward equals its prefix forward followed by one decode step,
 bit for bit, on the CPU column (lane tmig-sequence-1, 2026-11-14; ported
 from the numerical relation of

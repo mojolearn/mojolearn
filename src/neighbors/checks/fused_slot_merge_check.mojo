@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """DEVIATION 5219's seam driver: the fused k-NN's cross-block merge is
 per-block candidate slots folded by `fused_l2_knn_merge_kernel` after the

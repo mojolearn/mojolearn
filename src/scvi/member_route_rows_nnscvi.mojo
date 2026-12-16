@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE ROW OF LANE nn-scvi (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8 row 69): the member family NN_SCVI
 (69: SCVI) on this library's column and mode, with NO Python and no table a Python image publishes. The signature and
 meaning of core/member_route_resolve.mojo `member_route` (as core/member_route_rows_nn2a.mojo; the wiring lane adds the

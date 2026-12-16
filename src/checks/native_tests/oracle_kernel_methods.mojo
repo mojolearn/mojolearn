@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The kernel methods against their pinned reference fixtures (lane oracle-G5b, 2026-12-04).
 
 `KernelRidge` and `Nystroem` each have one file under checks/oracle_fixtures/kernel_methods/ (written once, offline,

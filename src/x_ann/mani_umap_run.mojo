@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """UMAP door RUN: the checks on typed values and the typed route decisions.
 
 `bindings/mani_umap_native.mojo` is the UNPACK/PACK side: it reads the

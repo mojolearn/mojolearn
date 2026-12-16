@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the GradientBoosting predict door (bindings/trees_public_gbdt.mojo):
 the decisions that read only typed values. The door's UNPACK reads the
 estimator's Python fields and the connected binding's entries; these

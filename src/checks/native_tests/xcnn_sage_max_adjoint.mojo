@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SAGEConv max aggregation: forward maxima and the input gradient against
 an independent tie-splitting adjoint, on the host column (lane
 tests-to-mojo-spatial, 2026-11-16; ported from

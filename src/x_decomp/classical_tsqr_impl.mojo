@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed host fills and copies moved word for word from bindings/classical_tsqr.mojo."""
 
 

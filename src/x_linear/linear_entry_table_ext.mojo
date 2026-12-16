@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_linear operations table: every native entry the linear expansion
 estimators' owner (bindings/x_linear_native_door.mojo) calls in `_mojolearn_x_linear`
 (device) or `_mojolearn_x_linear_host` (CPU), as one `NativeDescriptorCall`

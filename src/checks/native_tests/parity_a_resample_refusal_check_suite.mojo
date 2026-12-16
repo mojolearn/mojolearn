@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """permutation_test's admission refusals on the host column (lane checks-a, 2026-12-09; suite module, no `main`:
 checks/native_tests/parity_a_resample_refusal_check.mojo runs it). From the old package's
 bindings/mojolearn/tests/test_resample_boundary.py at e8b04101e1^

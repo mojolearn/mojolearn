@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LIGHT BATCH-SHARD FIXTURE of the core verify (lane nn1b, 2026-12-07; AGENTS.md "Verification has light
 fixtures"). A BatchSource reads a directory of batch shards on disk (autograd/batch_source.mojo FORMAT
 `mojolearn-batch-shards v1`: index.txt and plain NumPy .npy files), which no conformance fixture holds; its verify

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native scalar spelling for the existing archive metadata coercion contract.
 
 Normal saved metadata is Unicode. Historical archives can also carry numeric

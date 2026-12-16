@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A model-selection fold's X as a kernel entry reads it from the device
 (lane vdf-scope-linear, 2026-11-24): THE FOLD X WORD.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GPU IVF image's entries of the parallel IVF table and the archive
 export table (core/parallel_entry_table.mojo family PARALLEL_TABLE_IVF,
 core/archive_entry_table.mojo family ARCHIVE_TABLE_IVF; lane

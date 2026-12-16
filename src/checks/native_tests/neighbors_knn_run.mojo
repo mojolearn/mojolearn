@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """k-NN door RUN (`neighbors/neighbors_knn_run.mojo`) without Python.
 
 Each fixture is one typed check, refusal or host helper: accepted and

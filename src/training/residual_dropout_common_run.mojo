@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of `bindings/residual_dropout_common.mojo` (wave 8 run split): the
 typed residual-dropout arguments and the address checks shared by the host and
 device layers. Typed Mojo only: no Python import."""

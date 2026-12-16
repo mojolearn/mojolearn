@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GaussianMixture.sample statistics from test_gmm_sample.py, on the actual entries.
 
 Each fixture fits GaussianMixture(n_components=2, random_state=3) (full

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE PARAMETER-VECTOR FOLD (lane cgr4-device-optim, 2026-10-03): every
 d- or P-sized sum of the L-BFGS fits (x_linear/lbfgs.mojo, the device

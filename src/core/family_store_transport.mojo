@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """One family image's device store as a `resident()` scope transport entry (lane vdf-scope-cluster2b, 2026-11-24).
 
 The scope keeps one cache per binding family on that family's own store, reached through a transport entry with

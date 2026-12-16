@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The portfolio family's typed table "mojolearn.portfolio.v1" (lane nf-portfolio-rsf, 2026-12-01): its operations,
 the word layouts each one carries and the count checks, shared word for word by the device table

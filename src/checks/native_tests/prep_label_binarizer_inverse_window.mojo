@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LabelBinarizer inverse programs never read or write beyond their window.
 
 Ported from python/mojolearn/tests/test_label_binarizer_inverse_window.py

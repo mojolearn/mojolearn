@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ROUTING TABLE OF THE IDENTICAL GEMM BACKWARD, WITHOUT ITS LAUNCHERS: the three backward sabotage switches,
 the two side words and the two pure functions that say which contract operation computes `dA` and `dB`, at which

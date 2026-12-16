@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Which fits may carry split constraints (monotone_constraints,
 interaction_constraints, reg_alpha, max_delta_step), decided once per fit.
 

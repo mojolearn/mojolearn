@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The survx family on the device (lane cov-nf-b, GPU-gap round, 2026-12-01): the reads of survx/reads.mojo and the
 accelerated failure time fit's steps (survx/aft_body.mojo). The reads: the bodies of survx/reads.mojo, one row

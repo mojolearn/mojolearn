@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ONE READER OF OS ENTROPY AND THE ONE MEANING OF A NONE SEED (lane seeds, 2026-12-08).
 
 Before this module eight bodies read OS entropy (training/mlp_member.mojo, sequence/nn_graph_layer_member.mojo,

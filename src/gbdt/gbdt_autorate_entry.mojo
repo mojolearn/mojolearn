@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CatBoost automatic learning rate's function entry (lane M-GBDT, pass 3 wave 1, 2026-12-06): one Python-free
 `NativeDescriptorCall` for the public function `ensemble.catboost_auto_learning_rate(loss, n_rows, iterations,
 use_best_model, boost_from_average, table=None)` (bindings/mojolearn/ensemble.py:289; its door

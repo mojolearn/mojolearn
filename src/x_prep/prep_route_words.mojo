@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_prep route words a Prep / Select member's admit reads from its image (PREP_ROUTE_*), moved unchanged out of
 x_prep/prep_x_record.mojo by the audit of lane untangle2-map (2026-12-09, section I), which imports them back (its
 importers keep reading them there). A words leaf of the prep stack (tools/ops/layering.json): no imports, so the

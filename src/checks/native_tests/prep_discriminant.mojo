@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LinearDiscriminantAnalysis and QuadraticDiscriminantAnalysis programs against scikit-learn's values (lane
 py2mojo-B, 2026-11-22; ported from python/mojolearn/tests/test_x_prep_discriminant.py `test_lda`, `test_qda`,
 `test_priors` and `test_solvers_and_shrinkage`).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Full S16 scalar/tiled identity, causal exclusions and guarded output extent."""
 from std.memory import bitcast
 from max.gpu.host import DeviceContext

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Direct typed pandas-plan checks; no pandas objects or Python runtime.
 
 Expected dtype joins, output cells and IEEE words are literal fixtures, not

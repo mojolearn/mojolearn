@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONFORMAL FUNCTIONS' TYPED ENTRY (lane P3-F6a FN-CONFCAUSAL, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
 "a RUN the door sequences"): the work bindings/conformal_array_door.mojo does between its UNPACK and the conformal
 request, moved into core, Python-free, for the ten array-level functions of `mojolearn.conformal`. The generic C

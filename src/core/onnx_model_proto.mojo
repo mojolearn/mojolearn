@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE ONNX MESSAGE PARSE: ModelProto, GraphProto, NodeProto, AttributeProto, ValueInfoProto and TensorProto as the
 wire gives them (core/onnx_proto.mojo), decoded in full before any check, so a malformed file is refused before

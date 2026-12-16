@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native TruncatedSVD estimator requests over the existing host kernels."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.shared_slot import SharedSlot

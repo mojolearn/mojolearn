@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """One Mamba-1/2/3 session `decode` over N tokens equals N session `step`
 calls byte for byte (decode plan D2; lane tests-prune-remaining-models,
 2026-11-15; ported from

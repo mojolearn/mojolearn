@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CAUSAL ROUTE ROW (lane causal, E3a META-CAUSAL, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.5 row CAUSAL,
 5.1, 7.2 row E3a): the member family CAUSAL on this library's column (host or one GPU vendor) and numeric mode, with
 NO Python and NO table a Python image publishes. The signature and meaning of core/member_route_resolve.mojo

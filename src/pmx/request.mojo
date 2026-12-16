@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The typed requests shared by the device (pmx/device.mojo) and host (pmx/host.mojo) runs of the pharmacometric
 diagnostics: no kernels and no Python here."""

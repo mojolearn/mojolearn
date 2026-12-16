@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CSP and SPoC on the host column (lane new-csp, 2026-12-06): `CspHost`, signal/csp.mojo's `CspColumn` over one
 host float32 arena, every operation the units the device launches (signal/device/csp_device.mojo), run across the

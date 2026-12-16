@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM trainer table of the CPU image, reached natively (lane
 calltable-byte-lm, 2026-11-11).
 

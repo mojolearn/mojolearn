@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HDBSCAN fit, approximate_predict and soft-membership relations through the
 typed entries (ported from the arms `arm_fit`, `arm_predict` and `arm_soft` of
 `python/mojolearn/tests/test_hdbscan_surface.py`).

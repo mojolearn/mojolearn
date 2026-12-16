@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE NN_BLOCK FAMILY (65; lane NN3, pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8, 14
 row NN3): Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock, their decode sessions and state records on this
 library's column (host or one GPU vendor) and mode, for the C library and the Mojo API. The wiring lane adds the

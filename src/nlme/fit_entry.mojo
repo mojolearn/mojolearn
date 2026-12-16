@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TYPED FIT ENTRY OF `NonlinearMixedEffects` (lane N-NLME, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 5.1 row NLME "a typed fit entry to write", 7.1 row N-NLME): the RUN the Python door sequences between its UNPACK and

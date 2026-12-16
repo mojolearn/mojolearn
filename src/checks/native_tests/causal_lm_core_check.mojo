@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CausalLM in core (lane lm3b, 2026-12-07): transformer/causal_lm_core.mojo on a tiny in-memory llama model (hidden
 8, two heads, one layer, vocabulary 260, integer-arithmetic weights exact in float32; its plan is the core planner's
 answer for its config, transformer/hf_config_plan.mojo `hf_plan_for`). Every expectation is a property the Python

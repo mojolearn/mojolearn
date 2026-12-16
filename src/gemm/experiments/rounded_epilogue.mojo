@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Fuse a rounded bias add with the production FLAT contract body.
 
 Both arms explicitly materialize the product's Float32/FTZ seam. Each thread

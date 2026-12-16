@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """NMF's solver loops in Mojo (lane py-runtime-b, 2026-10-05): `_mu`
 (frobenius), `_mu_beta` (KL and IS) and `_cd` of

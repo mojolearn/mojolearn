@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_prep transport dispatch of the GPU binding (x_prep/transport_abi.mojo),
 published at `_mojolearn_x_prep` init (`publish_x_prep_transport_device`).
 Each branch is the body of the matching `*_binding` entry of

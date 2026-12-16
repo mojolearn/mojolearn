@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The member ABI (core/member_abi.mojo) and the lifetime of the linear
 member state store (core/linear_member.mojo), without a kernel: five
 independent fixtures, one host task each (capabilities; handles; refusals,

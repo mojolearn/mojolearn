@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Disjoint AdamW moment and rollback ownership; no new update arithmetic.
 
 The group snapshots every shard before updating any, then broadcasts disjoint

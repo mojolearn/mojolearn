@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU-safe half of `gbdt/grid_creator/border_types.mojo` (lane
 rehearsal-suite-green, 2026-10-08): the six border types' tables and
 per-column functions, moved verbatim so the host oracle imports no `std.gpu`

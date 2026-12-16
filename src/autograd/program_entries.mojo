@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Typed entries behind program_pyapi.mojo: captured-program execution
 # (uploads, the replay, host results and the optional profile counters) and
 # the native-options fit's parameter selection. The Python door converts

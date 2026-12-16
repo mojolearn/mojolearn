@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The time-varying Cox model's own device steps (lane NEW-BIOMED, 2026-12-06): the start-stop concordance of a
 fitted model on the GPU column. The fit itself is the shared Cox fit's device column (survival/survival_device.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelDensity.sample: THE ONE BODY of a draw (`kde_sample_draw`), called by the host column's tasks
 (`kde_sample_host`, kde/kde_native_host.mojo) and by the device kernel (kde/resident_fit.mojo `kde_sample_kernel`,
 the GPU image's resident fit), so every column writes the same words.

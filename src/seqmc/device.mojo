@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of a sequential-models request on the device column (lane nf-particle-hmm, 2026-12-01): the GPU binding's
 typed table (seqmc/native_entry.mojo). The same words as seqmc/run.mojo `run_host`, read by the same readers; the models' device files run

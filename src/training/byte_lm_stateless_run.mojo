@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Stateless whole training/evaluation owner extracted from its original binding.
 # GIL policy is provided by the shared admission layer. The optional locked
 # teardown remains a separate finalization phase before publication to users.

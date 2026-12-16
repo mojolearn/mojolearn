@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of two core reads lane parity-large-c restored (lane coverage, 2026-12-08), each the driver of one
 fault arm in tools/identity_lanes/native_faults.checks (block coverage-c2):
 

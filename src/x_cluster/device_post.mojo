@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER LANE'S POST-PROCESSING KERNELS (lane cgr2-cluster,
 2026-10-03): the n-sized parts of agglomerative-with-connectivity, OPTICS,
 MeanShift, AffinityPropagation, the mixtures and k-means++ that ran on the

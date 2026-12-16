@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Owned hierarchy COO preparation from admitted sparse storage.
 
 This preserves stored entry order, duplicates, zeros and source-word casts.

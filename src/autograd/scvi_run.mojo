@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SCVI's runs on this library's column (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): autograd/scvi_member.mojo
 `_fit_run` / `_infer_run` moved UNCHANGED here (renamed `scvi_fit_run` / `scvi_infer_run`), so the SCVI member reaches
 the model's programs only through the stack's seam (autograd/seam_nnrt_scvi.mojo: in the single library an inlined

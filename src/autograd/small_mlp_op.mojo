@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The small MLP's tuned forward and backward as ONE executor op
 (lane r1-restore-measured-winners, 2026-11-09; restored from
 training/mlp_ops.mojo `mlp_train_step_host` and autograd/rules_small_mlp.mojo

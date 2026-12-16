@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host-column category programs of OrdinalEncoder and OneHotEncoder (moved out of prep_encoders.mojo by lane
 oracle-G5b, 2026-12-04, so checks/native_tests/oracle_encode.mojo runs the same requests; a module with `main()`
 cannot be imported). Importable; no `main()`, no `test_*`.

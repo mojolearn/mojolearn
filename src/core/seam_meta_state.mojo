@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATE OPERATIONS' CALLS INTO THE PARALLEL AND CONFORMAL MEMBERS (lane split-seams-a, round 3, 2026-12-08; the form
 of core/seam_meta.mojo, kept apart from it because core/conformal_member.mojo imports core/member_host_params.mojo,
 which imports core/seam_meta.mojo): what core/member_state_ops.mojo calls of them: a Parallel holder's attach after

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The state-space images' typed-table words (lane typed-core-L9, wave 6), apart from the entries so the door
 (bindings/statespace_door.mojo, compiled into both images) reads them without importing either column's bodies."""
 

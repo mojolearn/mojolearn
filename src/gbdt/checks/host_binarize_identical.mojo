@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Exact gate for the host GBDT lower-bound compressed-index builder."""
 
 from gbdt.data.quantization import NAN_TREATMENT_AS_IS

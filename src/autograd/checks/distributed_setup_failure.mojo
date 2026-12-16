@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Testing-only fault boundaries, backed by the real HostExec allocation table.
 # No numerical/performance claim or Python product execution is involved.
 from autograd.checks.program_setup_failure import FaultExec, require

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The count-data transformers' programs on hand-computed cases (lane sc-prep-1, 2026-11-28): the typed builders of
 bindings/prep_scprep_run.mojo (units x_prep/sc_prep.mojo) run on the host column by `prep_enc_host.enc_host_run`,
 the requests the door (bindings/prep_scprep_native_door.mojo) makes. NOT RUN by the lane (lanes do not compile).

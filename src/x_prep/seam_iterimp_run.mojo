@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META MEMBER'S ITERATIVEIMPUTER RUN, ASKED OF THE PREP STACK (lane seams, 2026-12-10; layer-ens-audit.md
 'Owed': the rule-b edge ensemble/ensemble_member.mojo -> x_prep/meta_iterimp_run.mojo). The META member's ITERIMP kind
 (ensemble/ensemble_member.mojo `_iterimp`) runs one FIT or TRANSFORM over the request box its caller, the

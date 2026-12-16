@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHICH FAMILY CODE ANSWERS A FAMILY-DISPATCHED SEAM (lane split-wiring, 2026-12-09): the two family maps of the
 front's seams that pick their callee by the state's family, kept here so the single form and the split form read ONE
 map. Words only: imports core/member_families.mojo and nothing else.

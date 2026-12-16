@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The two columns of the Laplace objective by directional passes (lanes laplace-scratch-1, laplace-scratch-2; the
 product's Laplace): the device kernels (the search is nlme/passes_columns.mojo's subject kernel) and their

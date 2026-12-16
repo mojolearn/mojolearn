@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE MEDICAL IMAGE FILES' BYTES (lane core-formats, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md row 39): the
 file reads, the writes, the gzip layer of a `.nii.gz` file and the byte-order words that medimg/formats_nifti.mojo and

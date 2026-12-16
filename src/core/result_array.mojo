@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FIELDS OF A RESULT AS VALUES, WITHOUT THE STORE (lane w57-decls, 2026-12-13): `ResultArray`, one field of a
 result as a producer builds it; `ResultNesting`, the forms of a dotted result gathered while its fields are written;
 the two helpers that shape a field; the notices' two reserved fields; and the result words every producer and reader

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """x_decomp/pls.mojo's component loop on resident device matrices (lane
 py-runtime-b): the driver text of pls.mojo on `DKit` (the same cells and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the base helper table (core/base_entry_table.mojo):
 the GPU base binding's (`bindings/_mojolearn.mojo`) helpers as typed runs,
 its one `abi("C")` entry, and its publication (lane calltable-base-helpers,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The rest of PyTorch's parameter-free activation layers as layers of a Sequential description (lane
 post090-neural-1, 2026-12-01): layer codes 83 .. 94. docs/plans/NEURAL_BLOCKS_VS_PYTORCH_2026-12-01.md lists them
 as absent before this lane.

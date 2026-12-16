@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MEMBER DEVICE RULE of the old package for a META construction's nested estimator handles (lane final-core;
 written by lane meta-cross in ensemble/meta_admit.mojo, moved here unchanged so the C root, a shared-floor module that
 imports no family code (tools/ops/layering.json), can call it from its construction and set_params).

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Program.fit's stopping criterion on the device, moved from
 test_program_fit_stop.py (2026-11-14), through the typed entries the public
 door calls (autograd/program_entries.mojo program_fit_parameters and

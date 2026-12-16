@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """First executable slice of the pinned Mamba-2 SSD backward.
 
 This module implements the S18 direct pass-state contraction and the reverse

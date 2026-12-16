@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed RUN of the search's score tables
 (bindings/msel_search_stats_run.mojo), run natively (device wave, lane
 dw-msel-parallel, 2026-11-21): row means and deviations, a fold's column,

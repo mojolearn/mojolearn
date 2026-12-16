@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD FROM THE STORE and CalibratedClassifierCV's TWO INDEXES (lane vdf-meta4, 2026-11-24;
 xtrees/trees_meta_vote_run.mojo `VoteRows.member_rows` / `took_each`, xtrees/trees_calibrated_fit_run.mojo
 `CalFitPlan.in_base` / `fold_in`, bindings/trees_public_meta_door.mojo `_vote_run_indexed`, `_cal_native`,

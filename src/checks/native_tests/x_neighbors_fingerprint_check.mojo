@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Fingerprint similarity (lane chem-graph-1, 2026-11-29) through the door's RUN (neighbors/fp_run.mojo
 `fp_pairs_run`, `fp_knn_run`, `fp_radius_run`; x_neighbors/fp_items.mojo) on the host x_neighbors image.
 

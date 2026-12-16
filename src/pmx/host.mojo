@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU column of the pharmacometric simulation diagnostics: pmx/device.mojo's runs on the host, the independent
 units (a replicate and unit, a segment, a subject, an observation range) split across every core

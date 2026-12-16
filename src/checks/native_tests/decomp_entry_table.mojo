@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_decomp operations the decomposition kit reaches through the
 published table (core/decomp_entry_table.mojo), natively.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The sequence estimators' shape refusals and per-step word helpers (moved unchanged from
 sequence/xseq_neural_run.mojo by lane split-build round 2, 2026-12-08), in a module with no model code: the core's host
 door and admission (core/member_host_surface.mojo, core/member_sequence_steps.mojo) call them once per public call,

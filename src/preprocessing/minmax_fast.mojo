@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn.
 """The row-tiled extrema kernel of the `fast` MinMaxScaler fit, moved unchanged from preprocessing/minmax.mojo.
 `minmax_fit_fast_dev` there imports it inside its `PREP_FAST_MINMAX` branch."""

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Mamba-3 prefill session as a native registry handle (lane
 mamba3-prefill-handle, 2026-11-12; the shape of
 core/transformer_block_session.mojo).

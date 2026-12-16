@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # MoE block backward on the tape (lane ag-moe-backward, 2026-10-19;
 # the tape plan's path 5, now plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history)).
 # The kernels are autograd/kernels/moe.mojo.

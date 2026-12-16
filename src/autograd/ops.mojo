@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 #
 # PASS 2 (lane ag-pass2-kernels, 2026-10-19): LAUNCHES AND MEMORY PASSES PER
 # TAPE OPERATION, before -> after, read from the code (r x c the node's

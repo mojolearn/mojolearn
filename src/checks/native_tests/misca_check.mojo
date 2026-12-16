@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane misc-a's pure steps (2026-12-07), against values worked by hand (no expected number comes from Mojolearn):
 
   * the group order of permutation_test_score's permuted targets (core/msel_group_order.mojo): codes

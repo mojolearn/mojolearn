@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The GradientBoosting fit on the host for the pointwise losses other than
 Logloss and RMSE on symmetric trees, with the Exact leaf estimator and the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The typed program of the neural-operator family (lane nf-neural-ops, 2026-12-01; round 2): what RUN reads, on
 either column, and the builders that write it once per call on the host (the door, bindings/neuralops_door.mojo,

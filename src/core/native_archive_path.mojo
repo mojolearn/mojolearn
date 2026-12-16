@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native filename decoding and lexical POSIX path spelling.
 
 One UTF-8 stream has dependent byte boundaries. Path components are ordered:

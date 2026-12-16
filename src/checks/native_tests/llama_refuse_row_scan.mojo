@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The decode step's cache refusal: the appended-row scan against the whole
 scan, and a non-finite value PRODUCED by a step.
 

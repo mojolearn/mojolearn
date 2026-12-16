@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The covariance family's words (lane new-finance, 2026-12-06): its x_prep op ids, its estimator kinds, its
 function table's operations and request layouts. No GPU import, no Python: read by the units (x_prep image), the

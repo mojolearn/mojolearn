@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """LogisticRegressionCV wholly on the device (lane/neural-pass127,
 2026-10-02: the row passes; cgr-linear: the folds, rows and scores; lane

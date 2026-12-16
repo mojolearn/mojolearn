@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER UNIT'S ANSWER TO THE HOST DOOR'S OUTLIER-LABEL SEAM (lane untangle-front, 2026-12-09; asked by
 capi/split/unit_cluster.mojo `_seam`): the split form of core/seam_door_family.mojo sends RadiusNeighborsClassifier's
 outlier_label block here (core/seam_ids_front.mojo layout: addresses [record, classes, the caller's List[Int32]], ints

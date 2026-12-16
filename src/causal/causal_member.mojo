@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CAUSAL FAMILY AS A MEMBER (family CAUSAL; lane causal, E3a META-CAUSAL, 2026-12-07; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 3.7 row CAUSAL, 5.1, 7.2 row E3a): LogisticRegressionPropensityModel (kind 0), IPWEstimator
 (1), DRLearner (2), NearestNeighborMatch (3), SLearner (4), TLearner (5), XLearner (6) through the member ABI

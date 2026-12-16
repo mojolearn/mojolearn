@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original dedicated HDBSCAN host fit/preparation doors, without Python transport."""
 from core.hostptr import f32_ptr, i32_ptr
 from core.shared_slot import SharedSlot

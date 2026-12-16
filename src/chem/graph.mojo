@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The molecular graph of the chem family (lane nf-chem, 2026-12-01): its packed layout, the element tables and the
 per-molecule items every chem operation runs first (validation, adjacency, ring bonds). Written once; the device

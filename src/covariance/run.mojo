@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of the covariance family (lane new-finance, 2026-12-06): EmpiricalCovariance, ShrunkCovariance, LedoitWolf
 and OAS (scikit-learn `sklearn.covariance`), and the functions empirical_covariance, shrunk_covariance, ledoit_wolf,

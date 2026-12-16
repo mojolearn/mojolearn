@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FAMILIES' WHOLE APPROXIMATE k-NN GRAPH BUILDS (sub-lane split-stack-nbr, round 3, 2026-12-08): the IVF k-NN
 graph of every row in one call (x_ann/cagra_fast_knn.mojo `ivf_graph_enqueue` on the device, x_ann/host/
 knn_graph_host.mojo `ivf_graph_host` on the CPU), as UMAP's approximate graph asks for it (umap/ivf_neighbors.mojo,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing resident OneClassSVM solver, with unchanged compiled route flags."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from svm.ocsvm_resident_api import OcResidentKernels, OcResidentRequest

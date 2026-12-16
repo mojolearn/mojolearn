@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A filtered CAGRA search is the compaction of the unfiltered itopk
 candidates, and a query alone equals its row of the batch (lane tmig-core-3,
 2026-11-15; ported from

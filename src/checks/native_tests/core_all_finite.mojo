@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The finiteness predicate behind `_buffer.all_finite`, on the literal vectors
 of test_numpy_free_core.py `test_all_finite_host_path` (its native verdicts).
 

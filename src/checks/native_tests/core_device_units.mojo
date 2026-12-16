@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multiprocessor-count readers answer on every device column without raising.
 
 Metal refuses `DeviceAttribute.MULTIPROCESSOR_COUNT` ("not supported for Apple

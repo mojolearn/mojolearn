@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCALER PROGRAM ROUTES ON A FOLD (lane vdf-scope-neural6, 2026-11-24): the StandardScaler / MinMaxScaler member
 (core/scaler_member.mojo `scaler_member_v2`) over a model-selection fold kept in the preprocessing member store, on the
 paths that run the scaler cores' x_prep programs (core/scaler_core.mojo): a NaN X (fit and transform), sample weights

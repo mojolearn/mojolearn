@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane fast-kernels2's host-reachable bodies (2026-12-07): the haversine cell, Minkowski at a
 float32-subnormal p in float64, the AMSGrad element update and its scalars, the AFT fit's initial_point and the
 bootstrap's NaN arms.

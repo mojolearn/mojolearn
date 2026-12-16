@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE NN_BLOCK SCHEMA'S PARAMETER HOOK (lane nn3b, 2026-12-07): TransformerBlock `rope_scaling`
 (core/schema/nn_blocks.json), read as the Python door reads it (bindings/causal_lm_construct_door.mojo:607-616, the

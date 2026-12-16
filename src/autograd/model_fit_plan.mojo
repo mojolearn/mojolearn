@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FIT PLAN of a Sequential array fit (lane dist-train, 2026-12-07): what `Sequential.fit(..., devices=,
 logical_shards=, checkpoint_every=, checkpoint_path=)` asks of the fused trainer (autograd/model.mojo
 `_model_fit_state`, its PLANNED instance), carried by address so the one-device fit's instances read none of it.

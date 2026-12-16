@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREES GLUE ENTRY, HANDED OUT (lane untangle2-meta, 2026-12-09). The META plan's second route and the
 model-selection store entries (model_selection/msel_route_entries.mojo `meta_route_glue`) name the x_trees glue
 (xtrees/glue_runs.mojo `x_trees_glue_v1`); every META call of the glue afterwards is one indirect call through the

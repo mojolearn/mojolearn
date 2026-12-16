@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CROSS-VENDOR SCHEMA'S PARAMETER HOOKS (lane P1c, pass 3 wave 2, 2026-12-07; docs/plans/SCHEMA_READER_SPEC.md
 C16, core/schema/cross_vendor.json). Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut
 words, validate)` (`validate` False: pack only, never raise). Python-free; once per construction, never per step.

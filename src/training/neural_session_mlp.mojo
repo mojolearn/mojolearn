@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Stateless MLP inference sessions with shared immutable call weights.
 
 A session is one independent set of input rows. All use the same two-layer

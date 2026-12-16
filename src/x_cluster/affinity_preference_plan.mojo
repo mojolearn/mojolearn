@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native storage for the existing inferred-dtype then Float32 preference cast."""
 from core.sequential_input_plan import SequenceInputPlan, sequence_write, sequence_array_typestr, sequence_kind_code
 from core.admitted_input import admitted_cast_f32

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Distributed and partitioned captured programs: independent gradients,
 replica snapshots, optimizer migration and checkpoint continuation (moved
 from python/mojolearn/tests/test_distributed_program.py and

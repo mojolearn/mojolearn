@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE FORECAST_X FAMILY (58; lane P3-N-FCST, C_LIBRARY_PASS3_SPEC.md 5.1 and row N-FCST of 7.1) on this
 library's column (host or one GPU vendor) and mode, for the C library and the Mojo API. The wiring lane adds, in
 core/member_route_resolve.mojo (its import and `_member_route_rows` / `member_route_serves`):

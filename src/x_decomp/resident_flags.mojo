@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT-ROUTE SWITCHES of the x_decomp image (moved UNCHANGED out of x_decomp/resident.mojo by sub-lane
 split-stack-linalg, 2026-12-08; resident.mojo imports them back, so every `from x_decomp.resident import IDN_*` still
 reads the same values). A LEAF of the linalg stack: compile-time words only, no kernel, no device code. The route rows

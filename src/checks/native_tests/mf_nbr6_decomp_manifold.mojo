@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The XDecomp and Manifold member routes lane mf-nbr6 added (core/xdecomp_member.mojo, core/manifold_member.mojo):
 their words and the refusals they raise in the doors' words before any image is called (no x_decomp or metrics
 entry is needed; the fits' equality with the doors is the Python test python/mojolearn/tests/test_mf_nbr6_members.py

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """cuML `cpp/src/metrics/rand_index.cu` (265b9da): `ML::Metrics::rand_index` forwards to `raft::stats::rand_index`. The `int` overloads (cuML's Python passes int32 labels). cuML's signature takes `const double* y`; labels here are Int32 (the Python side casts), which is what `compute_rand_index<T>` compares with `==` either way."""
 

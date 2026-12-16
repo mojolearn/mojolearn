@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SCVI'S SETTINGS AS CORE WORDS (lane nn-scvi, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 8 family 69): the
 NEW word layout of the SCVI member (autograd/scvi_member.mojo), the schema hook of the named constructor `SCVI.load`

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The prep lane's host runner: the same program as x_prep/device.mojo, on
 the caller's arena, in place. No accelerator import, so the CPU-only host
 binding compiles it.

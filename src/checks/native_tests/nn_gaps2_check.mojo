@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN GAPS, SECOND RUN (lane nn-gaps2, 2026-12-09; checks-c PRODUCT GAPS 5-8, 10 and row 116): what the old package
 did that the core had lost, pinned in the old package's own words (e8b04101e1^ bindings/: causal_lm_public_door.mojo,
 nn_pg / optimizer_native_router_door.mojo, optimizer_public_door.mojo, optimizer_schedule_native_door.mojo,

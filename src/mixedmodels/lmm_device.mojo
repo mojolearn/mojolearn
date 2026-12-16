@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MixedLM on the device column (GPU-gap round, lane cov-nf-b, 2026-12-01): mixedmodels/lmm.mojo's fit, every
 arithmetic step a launch of a kernel over mixedmodels/lmm_words.mojo's body (the body the host column runs).

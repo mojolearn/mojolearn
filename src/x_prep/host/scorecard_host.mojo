@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU column of the scorecard operations (lane scorecard-1, 2026-11-29): each stage of
 x_prep/scorecard_device.mojo on the host, its independent units (features, elements, rows, columns, chunks) cut into

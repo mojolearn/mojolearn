@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ComBat on the GPU column (lane NEW-BIOMED, 2026-12-06): combat/combat.mojo's steps, each a kernel over the same
 body of combat/combat_body.mojo (one cell per thread), so the words equal the host column's.

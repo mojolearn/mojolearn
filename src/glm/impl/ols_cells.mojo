@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The OLS equilibration scale and pseudo-inverse cutoff, one body for the device route
 (glm/impl/linalg/detail/lstsq.mojo, glm/impl/gram_solve.mojo) and the host column (glm/host/glm_oracle.mojo,

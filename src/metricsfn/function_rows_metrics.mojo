@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRICS TABLES' FUNCTION ROUTE ROWS (the template of a route row; moved unchanged from core/function_route.mojo
 by lane split-build, 2026-12-08, into a rows file of their own so a family unit of the split C library can hold them:
 core/function_route_rows.mojo dispatches to `fn_metrics_route` first, as core/function_route.mojo did to its own rows).

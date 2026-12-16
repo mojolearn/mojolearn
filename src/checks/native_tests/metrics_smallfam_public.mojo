@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """lu_factor reconstructs P A and repeats; lu_solve answers A x = b and
 A^T x = b and repeats (ported from
 python/mojolearn/tests/test_native_smallfam_public.py

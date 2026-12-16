@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Parity of the old learning-rate schedule test (audit parity-tests E, chunk 4, 2026-12-09), host column: what
 bindings/mojolearn/tests/test_lr_schedule_block.py (last at e8b04101e1^) checked of the core and no current native
 check did. checks/native_tests/lr_schedule_check.mojo holds the closed forms on 40-step windows; this file holds the

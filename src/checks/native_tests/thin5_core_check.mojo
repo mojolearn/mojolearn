@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE THIN5-CORE NATIVE CHECK (lane thin5-core, 2026-12-09, D3): the last decisions of the Python adapter's runtime
 (python_capi/mojolearn_capi/_runtime.py `_chains`, `_unchain`, `_per_key`, `_contain` / `.one`) now made by the core,
 checked on the host column through the core bodies the C library calls:

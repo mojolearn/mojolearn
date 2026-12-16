@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILES OF THE TREE MEMBERS (lane P3-S1 SAVE-LOAD; docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): per
 format, SAVE (a fitted C state -> the ONE writer Python's save calls, core/native_archive_writer.mojo) and LOAD (the
 ONE reader Python's load calls, core/native_archive_reader.mojo -> core/archive_member_common.mojo `ArchiveLoad`).

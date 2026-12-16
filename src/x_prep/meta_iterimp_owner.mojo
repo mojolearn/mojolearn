@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE C OWNER OF ITERATIVEIMPUTER (lane p3-e1d META-SELECT, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 7.1 row E1d, 3.5 "IterativeImputer 16 | core/meta_iterimp_run.mojo | bindings/prep_iterimp_native_door.mojo").
 

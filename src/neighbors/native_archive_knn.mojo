@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE k-NEIGHBORS MODEL FILE READER (lane split-seams-b, 2026-12-08): core/native_archive_reader.mojo
 `native_archive_knn_plan`, moved here unchanged so that the shared archive reader imports none of the neighbors
 family (its metric tables: neighbors/neighbors_knn_run.mojo `knn_metric_code` / `knn_rbc_metric_code`). Its caller is

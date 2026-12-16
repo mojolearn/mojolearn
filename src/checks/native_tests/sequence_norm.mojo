@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LayerNorm forward and backward against a float64 restatement of
 F.layer_norm and its gradients, and the module's normalised rows (ported
 from python/mojolearn/tests/test_x_sequence_norm.py `test_forward_backward`

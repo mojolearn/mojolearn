@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.SGD.step_all_reduce
 """THE OPTIMIZER'S GRADIENT ALL-REDUCE (lane dist-optim, 2026-12-07): training/optimizer_all_reduce.mojo
 `all_reduce_run` on the host column, with expectations derived by hand (exact float32 values):

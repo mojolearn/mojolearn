@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed index stores moved word for word from bindings/_mojolearn_resample.mojo and
 bindings/_mojolearn_resample_host.mojo."""
 from std.memory import unsafe_memcpy

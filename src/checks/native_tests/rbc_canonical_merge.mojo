@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The ball cover's canonical merge order: exact integer order, duplicates, ragged bounds, dense rows and grid.x scale
 (neighbors/checks/rbc_canonical_merge_check.mojo).
 

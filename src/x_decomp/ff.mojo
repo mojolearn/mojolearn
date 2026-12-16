@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FLOAT-FLOAT arithmetic (lane/neural-pass93, 2026-10-01; Andrew: Ridge on an
 ill-conditioned Gram such as istella's solves in paired float32, about 48

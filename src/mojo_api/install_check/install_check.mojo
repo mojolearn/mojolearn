@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The Mojo install check (tools/ops/install_checks.sh): this program built outside the checkout against the Mojo API's
 # precompiled package in the release's native archive (`-I <archive>/lib/mojo`, mojo_api.mojoc; src/mojo_api/LINKING.md
 # "Without a checkout") and linked with the release's core library (the -L, -l and -rpath of LINKING.md, the library

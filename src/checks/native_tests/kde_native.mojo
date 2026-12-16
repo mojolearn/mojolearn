@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original 48 KDE profiles through typed native providers and independent refs.
 
 Inputs, kernel/metric/weight matrix, bandwidth and two retained-query passes

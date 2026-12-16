@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forecast inference image's column of the Holt-Winters operations
 table (core/tsa_entry_table.mojo, family TSA_TABLE_FORECAST): the entry
 `_mojolearn_forecast_host` publishes. Forecast and in-sample prediction from

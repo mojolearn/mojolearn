@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The bound-and-compact composite-key selector for the IDENTICAL tiled k-NN
 arm (DEVIATION 3060, lane/knn-selector-speed, 2026-09-17).

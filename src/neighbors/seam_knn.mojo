@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FAMILIES' WHOLE k-NN SEARCHES (sub-lane split-stack-nbr, round 3, 2026-12-08): the exact k nearest neighbours
 of every query row in one call (neighbors/estimator.mojo), as UMAP (fit, transform, sparse fit), spectral
 clustering / embedding (the nearest-neighbors affinity and predict), HDBSCAN (core distances, approximate predict)

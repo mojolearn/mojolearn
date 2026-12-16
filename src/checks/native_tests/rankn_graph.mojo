@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native attention/layout graphs with independent coordinate/Float64 oracles.
 
 Shapes, operations and gradient assertions migrate from test_ops_rankn.

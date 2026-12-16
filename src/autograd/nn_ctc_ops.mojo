@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE KERNEL BODIES OF THE CTC LOSS OF SEQUENTIAL (lane nn-losses-2, 2026-11-23).
 #
 # torch.nn.CTCLoss on log-probabilities (B, T, C) (one sample's (T, C) rows contiguous, the row-major (B, T, C)

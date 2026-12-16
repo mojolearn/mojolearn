@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The random streams against their pinned reference fixtures (lane oracle-G2, 2026-12-04).
 
 `Sobol`, `Halton` and `RandomStream`, one file each under checks/oracle_fixtures/randstreams/ (written once, offline,

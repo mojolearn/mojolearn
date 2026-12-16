@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The random-forest variant lanes fit on the host column (lane py2mojo-C, 2026-11-22; ported from
 python/mojolearn/tests/test_cpu_training_forest_variants.py `test_variants_fit_on_the_host_when_built`, its five
 RandomForest arms).

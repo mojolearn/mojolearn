@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native state and lifetime contracts of `ParallelByteSession`
 (bindings/parallel_byte_native_run.mojo), the typed state of the byte-LM
 multi-device trainer door.

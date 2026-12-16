@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The replicates' permutation sort across the threads (x_neighbors/spatial_psort.mojo, lane devices-gaps-a,
 2026-11-29) on the host column's executor (x_neighbors/spatial_host.mojo `SpatialCpu`), against a direct sort under
 the same total order:

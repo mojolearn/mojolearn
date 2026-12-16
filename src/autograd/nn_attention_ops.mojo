@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Element bodies of the classic attention layers (lane nn-attention, 2026-11-23), read by both executors
 through `sequence/dispatch.mojo::apply` (HostExec: a host loop over the cells; DeviceExec: one GPU thread per
 cell), so the host and the device column run the same function on the same words.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `providers/python/recurrent_state_pyapi.mojo` (wave 8 run split):
 the recurrent model's named parameter layout (names, shapes, element counts,
 total), typed Mojo only. Imports no Python (tools/python_free_dirs.sh). The

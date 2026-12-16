@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AdaBoost host fits through the product's typed RUN, for the Mojo checks of lane mf-ada (2026-11-23).
 Importable; no `main()`, no `test_*`.
 

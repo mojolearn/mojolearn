@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed rules and placements of the parallel forecasting owner (RUN): the
 span, step, index and mode refusals of the four prediction drivers and the
 two fits, and the block copies that cut a shard's series out of the batch

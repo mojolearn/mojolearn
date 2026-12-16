@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's public training step (lane p090n-step, 2026-12-01) through the whole-model descriptor entry the door
 calls (`NativeModelRequest` + `model_request_execute`, FIT_STEP_MARK), on one executor of the caller's column.
 

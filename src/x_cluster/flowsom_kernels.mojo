@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FlowSOM's device kernels (lane flowsom-1, 2026-11-29): one thread per cell of each body in
 x_cluster/flowsom_bodies.mojo; a sum over the rows is a part kernel and a fold kernel over the fixed chunks of the

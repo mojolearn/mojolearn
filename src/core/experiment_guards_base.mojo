@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in strategy admission for the base bindings (base, metrics, preprocessing, x_prep, x_metrics, the scoped GEMM probe).
 
 Each binding of this family imports BASE_GUARDS_OK and asserts it in its build function, so every compile of one of

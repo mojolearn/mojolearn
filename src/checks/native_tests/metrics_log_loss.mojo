@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """log_loss against the clipped negative-log definition (lane py2mojo-D, batch 5, 2026-11-22; ported from
 checks/log_loss_smoke.py).
 

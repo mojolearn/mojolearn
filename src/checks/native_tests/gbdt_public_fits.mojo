@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GradientBoosting fits through the native fit, without the Python binding.
 
 Ported from the Python tests (lane tmig-trees, 2026-11-14; the Python

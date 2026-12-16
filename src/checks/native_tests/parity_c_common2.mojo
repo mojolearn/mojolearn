@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A helper module of the native checks: `fn_call`, a schema function run by name the way the C library runs one
 (core/verify_run.mojo `_call_function`). No `main()` and no `test_*` here: a helper module, never a check file of its
 own. Its one importer is checks/native_tests/w28_compose.mojo (cross_val_score by name).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SURVX FAMILY AS A MEMBER (family 45 SURVX; lane N-SURV, pass 3 wave 1, 2026-12-06; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 5.1, 7.1 row N-SURV): competing risks, parametric survival and the random survival forest
 through the member ABI (core/member_abi.mojo).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SCVI'S MODEL FILE IN CORE (lane nn-scvi, 2026-12-07): the `<dir>/<prefix>model.npz` file SCVI.save writes and
 SCVI.load reads (bindings/scvi_pyapi_door.mojo `_save` :429-462 and `_load` :465-510, format "mojolearn-scvi-1"),

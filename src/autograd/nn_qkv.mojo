@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Attention over explicit q, k and v: `Session.attention` (lane nn-blocks-qkv, 2026-11-25).
 
 PyTorch's `F.scaled_dot_product_attention(q, k, v, attn_mask, is_causal=..., scale=..., enable_gqa=True)`:

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """get_marginal_ll's per-chunk reduction (lane ref-gaps-1, 2026-11-29; autograd/scvi_model.mojo
 `scvi_marginal_reduce`) on the host executor, against float64 restatements. NOT RUN by the lane.
 

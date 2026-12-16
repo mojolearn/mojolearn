@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The recurrent network's shape (`Net`), moved UNCHANGED out of sequence/recurrent.mojo (which imports it back) by
 sub-lane split-stack-nn (round 3 untangle, 2026-12-08): the recurrent estimators' admission (sequence/xseq_neural_run.mojo
 `net_of`: parameter counts and layout, once per fit or predict call) reads it without compiling the recurrent kernels.

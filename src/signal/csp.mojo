@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """COMMON SPATIAL PATTERNS AND SOURCE POWER COMODULATION (lane new-csp, 2026-12-06): mne.decoding.CSP and
 mne.decoding.SPoC (MNE 1.8), their names, defaults and arithmetic, over float32 words like the rest of the signal

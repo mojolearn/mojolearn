@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native fixtures of the fitted-model digest walk (core/fitted_digest.mojo).
 
 Typed members in, one hex string out: what must change the digest does, what

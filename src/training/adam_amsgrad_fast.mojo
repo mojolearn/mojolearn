@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """AMSGrad for Adam / AdamW in a `fast` library (lane fast-kernels2,
 2026-12-07): the element update of `torch.optim.Adam(amsgrad=True)` /

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """JPEG-LS, LOSSLESS AND NEAR-LOSSLESS (lane dicom-jpeg, 2026-12-07): the decoder of DICOM's JPEG-LS Lossless
 (1.2.840.10008.1.2.4.80) and Near-Lossless (.81) frames, ITU-T T.87 (LOCO-I) to the standard's decoding procedure

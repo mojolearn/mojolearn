@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Dump the implemented Mamba-3 base-prefill backward boundary."""
 
 from std.memory import bitcast

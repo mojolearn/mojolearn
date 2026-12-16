@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Seams DEVIATION 5310-5313, 5316 and 5321 of the decomp lane, the one-thread-per-
 row solvers: NMF's coordinate descent (5310), the Lasso on the Gram (5311),

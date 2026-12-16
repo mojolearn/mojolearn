@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The ODE integrators of one subject (lane pk-ode-1): SciPy's `RK45` (explicit Dormand-Prince 5(4) with its quartic
 dense output) and SciPy's `BDF` (variable order 1 to 5, quasi-constant step, NDF corrections, Newton iterations with

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Sparse storage is expanded in its original dtype before the established
 # classical float32 cast. Duplicate order, integer wrap and Boolean OR match
 # the dense representation that the public CPU methods previously consumed.

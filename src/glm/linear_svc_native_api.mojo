@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed LinearSVC OVR state around the existing QN solver operations."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize

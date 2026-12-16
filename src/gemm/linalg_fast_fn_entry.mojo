@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE APPLE FAST BF16 FUNCTIONS' TYPED ENTRY (lane P3-F3a FN-LINALG, 2026-12-06): `mojolearn.linalg_fast.to_bf16`,
 `from_bf16` and `matmul_bf16`, the doors of bindings/apple_fast_bf16_public_door.mojo (`fast_to_bf16_binding`,
 `fast_from_bf16_binding`, `fast_matmul_bf16_binding`) moved into core, Python-free: the door's checks in its words

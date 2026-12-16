@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRICS / STATS FUNCTION UNIT of the split C library (lane split-build round 3, 2026-12-08: from the classical
 unit, split by rows file; core/split_unit.mojo): the function tables of the metrics rows, f1 (metrics functions), f2a
 (stats, preprocessing functions), f8 (model selection) and misca (host models, CV tools), with

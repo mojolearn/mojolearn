@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE OTHER NAMES RULES of get_feature_names_out IN CORE (lane lack-b, 2026-12-07). Python-free.
 
 core/member_names.mojo answers scikit-learn's PREFIXED rule (`<class><i>`). The old package's transformers follow

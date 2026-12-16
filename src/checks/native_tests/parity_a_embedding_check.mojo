@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Embedding forward's refusals name the FIRST bad input (audit parity-tests E, 2026-12-09; moved from
 bindings/mojolearn/tests/test_ne3_blocks_embedding_entries.py at e8b04101e1^,
 `test_embedding_refuses_first_bad_id_by_position` and `test_embedding_refuses_nonfinite_table_at_first_index`,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Discriminant family as MEMBERS (core/member_abi.mojo):
 LinearDiscriminantAnalysis (kind 0) and QuadraticDiscriminantAnalysis
 (kind 1).

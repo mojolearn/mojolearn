@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Core host image's typed label descriptor; the existing host kernels."""
 from core.labels_native_api import LABELS_NATIVE_ABI_NAME, labels_native_dispatch
 from core.labels_native_host import LabelsHostKernels

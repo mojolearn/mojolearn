@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original GPU query doors and batch boundaries; no host algorithm fallback."""
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from core.shared_slot import SharedSlot

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed member-set RUN (core/member_set_run.mojo, lane bm-meta-2, 2026-11-22): the fit of a set of native
 members that VotingClassifier / VotingRegressor, MultiOutput*, OneVsRest, Bagging* and Stacking* run, reached
 from Mojo with no Python.

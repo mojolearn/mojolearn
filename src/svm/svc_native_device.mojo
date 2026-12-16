@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The SVC device table: the device-X solve and the resident query as typed
 entries over the existing owners (`svc_fit_host_borrowed`,
 `svc_predict_resident_host`). The bodies are those of the by-name bindings

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of SplineTransformer: the typed requests of the fit (with the fused
 fit_transform's apply) and of transform, and the stage builders of their
 x_prep programs (lane dw-prep-encode, 2026-11-21).

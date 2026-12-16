@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The log_softmax layer of a Sequential description (lane nn-losses-2, 2026-11-23): layer code 77.
 
 PyTorch's ``nn.LogSoftmax(dim)``: x - max - log(sum exp(x - max)) along one axis, the numerically stable form. The

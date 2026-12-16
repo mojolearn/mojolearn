@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Higher-order gradients of the native ops session (autograd/ops_api.mojo
 `backward_graph`, `grad_handle`, `vjp`, `jvp`, `hvp`), moved from
 test_ops_higher.py and test_higher_rank_native.py (2026-11-14).

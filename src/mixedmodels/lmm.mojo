@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Linear mixed models (lane nf-mixed, 2026-12-01), as statsmodels' `MixedLM` with design matrices: random
 intercepts and slopes per group, ML and REML by the profiled likelihood, fixed-effect standard errors and the BLUPs.

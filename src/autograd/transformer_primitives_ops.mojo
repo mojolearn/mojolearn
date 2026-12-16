@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native scalar bodies shared by HostExec and DeviceExec. Forward seams match
 # transformer/impl/llama/modeling_llama.mojo S1..S10; no float algebra rewrites.
 from sequence.ops import Args, FP

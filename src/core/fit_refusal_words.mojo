@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FIT REFUSALS' PUBLIC WORDS, a LEAF (lane doors-meta D8, 2026-12-09; deleted-doors-audit-RESULT.md D8).
 
 The deleted Python doors rewrapped a refused FIT of some estimators in scikit-learn's `_sk_validate.reraise` words

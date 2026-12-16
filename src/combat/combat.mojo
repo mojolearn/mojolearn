@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ComBat HARMONIZATION OF MULTISITE FEATURE MATRICES (lane NEW-BIOMED, 2026-12-06): neuroCombat (Fortin et al.)
 as a fitted transformer. fit learns the site (batch) parameters from training subjects; transform applies the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CNNClassifier as a MEMBER (core/member_abi.mojo).
 
 One entry, `cnn_member_v2`, published by each `_mojolearn_x_sequence` image

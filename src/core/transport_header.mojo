@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed transport frame header (RUN, no Python).
 
 A transport frame on the wire is: a 4-byte big-endian header length, the

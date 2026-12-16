@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Completed host-tree output layout and label selection. Prediction arithmetic
 # remains in the existing RF/ET/GBDT inference kernels.
 

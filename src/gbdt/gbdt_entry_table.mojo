@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The gbdt binding table of the trees family (lane calltable-gbdt-forest-dart,
 2026-11-11).
 

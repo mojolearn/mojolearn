@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The core's exact float64 sum against its definition (audit parity-tests E, chunk 6, 2026-12-09; from e8b04101e1^
 bindings/mojolearn/tests/test_portable_math_fast.py `test_fsum_fast_path_is_the_exact_sum`). `fsum_f64`
 (core/array_helpers_impl.mojo) is the helper the products sum with (nearest-centroid shrink, labels, the voting

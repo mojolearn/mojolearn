@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neighbors operations table (core/neighbors_entry_table.mojo), one case
 per entry the k-NN owner (bindings/neighbors_knn_native.mojo) calls, with
 expectations known by construction (one-feature points far apart, exact

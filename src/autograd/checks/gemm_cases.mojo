@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The GEMM routes of DeviceExec (sequence/gemm_tiled.mojo seq_gemm_route,
 # lane ag-pass4-gemm): every product is run on every route (one thread a
 # cell, the 16 x 16 tile, the thin 16 x 1 and 1 x 16 tiles) and through the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """OneHotEncoder / OrdinalEncoder fit, FAST on Apple (lane/apple-fast-gap-cls2,
 2026-10-03). Board (M3 FAST, taxi 1M x 5 id columns): onehot 28.0 ms vs

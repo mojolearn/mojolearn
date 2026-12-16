@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROOT-0 CASE (lane pin-rest, 2026-12-10): a family whose device work runs on DEVICE 0's context whatever plan
 the calling thread bound must take device 0's device-work record (core/device_work_lock.mojo DEVICE_WORK_ROOT0), or
 two threads bound to two plan roots run on device 0's context at once. Each case is the family thread case

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Three resident Mamba families share the existing block descriptor table and
 # common provider reservation/GIL lifecycle. Numerical helpers are unchanged.
 from mamba.impl.mamba_shell_impl import (

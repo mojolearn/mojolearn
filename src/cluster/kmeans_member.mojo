@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KMeans as a MEMBER (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
 One entry, `kmeans_member_v2`, handed by the KMeans route rows

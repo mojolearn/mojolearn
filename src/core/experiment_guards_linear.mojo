@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Opt-in strategy admission for the linear-model bindings (estimators, solver, linalg, x_linear, the core host, the classical and model-selection runtimes).
 
 Each binding of this family imports LINEAR_GUARDS_OK and asserts it in its build function, so every compile of one of

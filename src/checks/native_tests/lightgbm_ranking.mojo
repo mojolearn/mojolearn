@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Direct derivative/metric oracles, before a tree sees the gradients. Published LightGBM
 v4.6 equations evaluated in FP64 with Random::NextFloat, default sigmoid table and gain.
 The FP32 implementation shares no code with the calculation of the expected constants."""

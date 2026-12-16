@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`mamba_ssm/modules/mamba3.py::Mamba3.forward` (:160-278, SISO arm at
 the profile defaults), `::step` (:314-440, SEMANTICS only) and

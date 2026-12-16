@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The sequence table's x_sequence glue entry and the metrics R^2 entry,
 reached natively (lane calltable-xseq, 2026-11-11).
 

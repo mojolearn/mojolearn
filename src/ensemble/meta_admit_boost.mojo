@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BAGGING AND ADABOOST KINDS' ADMISSION WITHOUT PYTHON (lane p3-e1b META-BOOST, pass 3 wave 1, 2026-12-06;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 3.5 rows "bagging 6 / 7" and "AdaBoost 8 / 9", 7.1 row E1b): BaggingClassifier,
 BaggingRegressor (with THE BATCHED ROUTE), AdaBoostClassifier and AdaBoostRegressor made by name through the C library,

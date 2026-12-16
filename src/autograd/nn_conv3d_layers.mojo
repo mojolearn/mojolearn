@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The 3-D layers of a Sequential description (lane nn-conv3d, 2026-11-23): layer codes 73 to 76.
 
   code  layer                 arguments (a0 .. a5; a triple is dhw_pack's one integer)     tape op

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The change-point methods (lane nf-signal, 2026-12-01; on the GPU since lane cov-nf-a, 2026-12-01, the GPU-gap
 round): PELT (ruptures' `Pelt`, cost "l2") and Bayesian online change-point detection (Adams and MacKay 2007; the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Non-uniform samplers on the counter-based streams (lane nf-montecarlo, 2026-12-01): the gamma (and so the
 chi-square), the exponential, the positive stable and the logarithmic distribution, for the Student t scenarios and

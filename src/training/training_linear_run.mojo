@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `bindings/training_linear_native.mojo` (wave 8 run split): the
 linear layer's dimension checks, typed Mojo only. Imports no Python
 (tools/python_free_dirs.sh); body moved unchanged (lane

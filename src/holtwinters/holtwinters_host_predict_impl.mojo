@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Holt-Winters output stores moved word for word from bindings/holtwinters_host_predict.mojo."""
 from std.math import isfinite
 from std.memory import bitcast

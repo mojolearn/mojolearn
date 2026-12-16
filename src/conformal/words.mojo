@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The ONE copy of every conformal body (lane cov-nf-c-gpu-conformal, 2026-12-01, the GPU-gap round), written over
 float64 words (core/d64_words.mojo `D64`): the host loops of conformal/*.mojo and the kernels of conformal/device.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The public scan over a user-defined cell (lane nn-blocks-scan, 2026-11-25): session code OPS_SCAN = 118.
 #
 # A cell is a captured Program (cell(state_1, ..., state_k, x_t) -> (next_state_1, ..., next_state_k, y_t)),

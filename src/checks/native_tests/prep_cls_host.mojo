@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host-column run of the typed classifier x_prep programs, for the batch 2 checks (lane py2mojo-B, 2026-11-22;
 docs/plans/PY2MOJO_CONVERSION.md). Importable; no `main()`, no `test_*`.
 

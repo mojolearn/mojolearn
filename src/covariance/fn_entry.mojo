@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The covariance functions' entry "mojolearn.covariance.v1" (lane new-finance, 2026-12-06): one Python-free
 `NativeDescriptorCall` per column for scikit-learn's `empirical_covariance`, `shrunk_covariance`, `ledoit_wolf`,

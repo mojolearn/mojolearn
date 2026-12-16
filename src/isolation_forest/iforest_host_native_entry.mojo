@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HOST ISOLATIONFOREST ENTRY WITH NO PYTHON (lane fam1-c, 2026-12-06): the Python-free twin of the host image's
 iforest entry `svm_host_iforest_entry_v1` and its member publication (bindings/_mojolearn_iforest_host.mojo), for a
 caller that loads no Python binding: the C library (capi/), the Mojo API and the Mojo checks. As

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The family's one optimizer (lane nf-mixed, 2026-12-01): Nelder-Mead with SciPy's schedule, as an ask / tell
 state machine, so the linear and the generalized mixed models drive the same decisions with their own objective.

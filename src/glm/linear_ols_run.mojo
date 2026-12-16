@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LinearRegression fit orchestration over native buffers and solver entries."""
 from core.hostptr import f32_ptr
 from glm.linear_fit_types import (

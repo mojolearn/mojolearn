@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The tile-order `X^T dZ` kernels of the QN objective (lane fam2-linear,
 2026-10-04; lane debt-block-per-n, 2026-10-21), in a module of their own so

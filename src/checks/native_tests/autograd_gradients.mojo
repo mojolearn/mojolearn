@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The autograd tape's gradient, lifecycle and higher-order checks on this column's executor (the host executor in the
 host column, the device executor in the device column).
 

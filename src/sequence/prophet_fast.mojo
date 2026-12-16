@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device L-BFGS of the `fast` long-series Prophet fit: the workspace words, the eight op bodies
 (op_prophet_lb_ymax, _init, _ydiv, op_prophet_fg_part, op_prophet_fg_sum, op_prophet_lb_step, _active, _out) and

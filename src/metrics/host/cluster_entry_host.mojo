@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU column of the cluster label-pair metrics table
 (core/metrics_cluster_table.mojo, lane mf-cluster5): the host bodies of
 bindings/_mojolearn_metrics_host.mojo's `rand_score`, `adjusted_rand_score`,

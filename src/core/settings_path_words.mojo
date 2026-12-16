@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SETTINGS WORDS THAT HOLD A FILE PATH (lane w6-core, 2026-12-12; FOLLOWUPS 07:10 from w5-verify (a)), defined once
 for the fitted digest (core/member_digest.mojo `_settings`). A path names where a file was read from, not what the
 model computes: hashed, one model read from two places had two digests (the run records `root`, `path`, `source`,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE INPUT CAST AND THE LABEL GATHER (lane ag-thin-glue, 2026-10-19): the
 # caller's array goes to the executor as it is (its bytes, one upload) and
 # one launch writes its float32 row-major copy there; predicted class codes

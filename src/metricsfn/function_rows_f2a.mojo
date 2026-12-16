@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F2a FN-STATS (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the
 statistics functions' typed entry `mojolearn.stats.functions.v1` (x_prep/stats_entry.mojo) and the preprocessing
 functions' typed entry `mojolearn.preprocessing.functions.v1` (x_prep/prep_fn_entry.mojo). Each is ONE core entry for

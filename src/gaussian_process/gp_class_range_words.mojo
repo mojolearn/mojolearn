@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GP MEMBER'S ONE-CLASS FIT FLAG WORDS (lane untangle3, 2026-12-09: SPLIT out of gaussian_process/gp_member.mojo
 with their statements unchanged; that module imports them back). The Parallel family's GPC class split
 (parallel/parallel_fn_entry.mojo `_fit_gpc`) sets the flag on the Gp member's FIT call, so it names these words, not the

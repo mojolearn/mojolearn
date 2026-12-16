@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_verify_evidence.mojo IN A SPLIT BUILD (sub-lane split-verify; staged over it by tools/ops/capi_split.py):
 the multi-GPU evidence test's two commands through the evidence unit's entry. Once per command. Imports no family and
 not the lane run."""

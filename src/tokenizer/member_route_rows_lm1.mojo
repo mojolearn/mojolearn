@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LM_TOKENIZER ROUTE ROW (lane LM1, pass 3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md section 8 row 70,
 section 14 row LM1): the member family LM_TOKENIZER (70: BpeTokenizer, BpeVocabularyTrainer, TrainedBpeVocabulary,
 lm_corpus.TokenizedCorpus, lm_corpus.TokenBatches) on this library's column (host or one GPU vendor) and numeric mode,

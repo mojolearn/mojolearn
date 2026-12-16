@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mexp_gather_i32` split over the host pool (core/metrics_exp_impl.mojo,
 lane vdf-xm-labels 2026-11-24) against the one serial loop it replaced,
 written out here as the reference.

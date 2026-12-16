@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CAUSAL MEMBER'S NATIVE CHECK (lane causal, E3a META-CAUSAL, 2026-12-07): the seven causal classes made the way
 the C library makes them by name (core/meta_admit_causal.mojo `meta_admit_causal`: the constructor's fields and the
 nuisance members admitted; then the member's NEW) and run through the member ABI (causal/causal_member.mojo), on the

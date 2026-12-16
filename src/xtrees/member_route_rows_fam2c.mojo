@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREE FAMILIES' MEMBER ROUTES IN CORE (lane fam2-c, family wave pass 2, 2026-12-06): Tree 13, ExtraTrees 15,
 Dart 17, IsolationForest 18 on this library's column (host or one GPU vendor) and numeric mode, with NO
 Python and NO image loaded by Python. Forest 14 stays core/member_route_resolve.mojo's own row; Gbdt 16 moved to

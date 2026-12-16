@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GBDT SCHEMA'S HOOKS (lane M-GBDT, pass 3 wave 1, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.1 and 7.1 row
 M-GBDT; docs/plans/SCHEMA_READER_SPEC.md 4.2 "the GBDT validator pass"): the cross-parameter validator of the gradient
 boosting learner (`gbdt_store`, 36 rule groups), its packer (the member's NEW words, `gbdt_config_words`), the fit's

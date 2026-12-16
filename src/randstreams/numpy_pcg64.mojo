@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NUMPY'S `default_rng(seed)` STREAM, BIT FOR BIT, ON THE HOST (lane recipe-core, 2026-12-07; Andrew: "YES GO IN
 CORE"): what the recipe's built-in data generators draw (bindings/mojolearn/_verify_recipe.py `generate`:
 `np.random.default_rng(seed)`, then `standard_normal` and `integers`), so a recipe's data bytes are the same whether

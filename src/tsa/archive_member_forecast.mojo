@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE OF THE ARIMA MEMBER (lane lack-a2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md section 6; the owed
 work core/archive_member_entry.mojo named for lane M-FCST): `mojolearn-arima-1` (no regressors) and `mojolearn-arima-2`
 (with them), the file ARIMA.save writes (bindings/archive_schema_native_door.mojo `_typed_save_arima`, the writer

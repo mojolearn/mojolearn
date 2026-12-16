@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Nystroem and RBFSampler as MEMBERS (core/member_abi.mojo, family
 `MEMBER_FAMILY_KERNEL_APPROX`), after core/linear_member.mojo.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTES OF THE PROBABILISTIC FAMILIES: NaiveBayes (9), Discriminant (10), Gp (23). Moved unchanged from
 core/member_route_rows_fam2b.mojo (lane fam2-b's rows; its module note documents each row and the cost) by lane
 split-build round 3, 2026-12-08, so the split C library can hold them in their own unit (the kernel unit measured 12.0

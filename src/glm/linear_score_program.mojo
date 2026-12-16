@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The existing single-output R² program, represented entirely as native words."""
 
 struct LinearMetricProgram(Movable):

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed code moved word for word from bindings/_mojolearn_training_host.mojo."""
 from std.os import abort
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32

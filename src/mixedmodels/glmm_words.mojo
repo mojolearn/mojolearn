@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE BODY of every generalized-linear-mixed-model step (GPU-gap round, lane cov-nf-b, 2026-12-01), over
 float64 words (core/d64_words.mojo). The host column (mixedmodels/glmm.mojo) and the device column

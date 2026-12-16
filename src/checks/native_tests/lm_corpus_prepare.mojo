@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed RUN of corpus preparation (lane dw-neural-models, 2026-11-21):
 `bindings/lm_corpus_prepare_run.mojo` over `bindings/lm_corpus_files_run.mojo`
 and `core/native_json_value.mojo`. Host files only: the CPU column.

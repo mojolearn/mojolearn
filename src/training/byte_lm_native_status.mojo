@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # One native snapshot of existing resident status and attention-stage metadata.
 # No launches, downloads or synchronization occur here.
 from training.byte_lm_binding_impl import ByteLMSession

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed optimizer request/state contracts, independent constant-gradient math.
 
 Depends on producer e0af392644. Previous numerical fixtures keep their packed

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `bindings/tsa_hw_native.mojo` (wave 8 run split): the Holt-Winters
 component gather of `hw_component`, typed Mojo only. Imports no Python
 (tools/python_free_dirs.sh). The loop is the former door loop unchanged (lane

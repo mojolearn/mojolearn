@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Multi-device IsolationForest fit: whole-tree shards over a `DevicePlan`.
 
 The single-device fit (`isolation_forest/impl/isolation_forest.mojo`,

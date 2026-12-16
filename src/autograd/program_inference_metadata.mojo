@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Immutable parameter addressing and private scratch for one session program.
 from autograd.program import OpsProgram
 from autograd.program_replay_metadata import PreparedProgramReplay

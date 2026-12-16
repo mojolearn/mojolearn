@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The histogram scan and sibling subtraction, one body each for the device kernels
 (kernel/histogram_utils.mojo `scan_histograms_kernel`, `substract_histograms_kernel`) and the host column

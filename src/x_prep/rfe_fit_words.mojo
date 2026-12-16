@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RFE FIT'S REQUEST AND RESULT TYPES (lane seams, 2026-12-10): `RfeFitPlan` and `RfeFitResult`, moved UNCHANGED out
 of x_prep/prep_select_run.mojo (which imports them back), so the META member's RFE kind (ensemble/ensemble_member.mojo
 `_fit_rfe`) builds the request and reads the result without importing the RFE RUN: it runs the fit through the prep

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The C library's CNN layer member against the torch oracle fixtures and PyTorch's properties (lane nn-cnn,
 2026-12-07). The driver of the lane's fault arms (tools/identity_lanes/native_faults.checks rows faults-nncnn-*).
 

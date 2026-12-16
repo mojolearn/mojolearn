@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native PCA cache settings and metadata-key ownership, without Python pins.
 
 These cases specify admitted key identity, not a PCA numerical algorithm.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """training/seam_byte_lm_state.mojo IN A SPLIT BUILD (lane w57-trainer, 2026-12-13; staged over it by
 tools/ops/capi_split.py, overlay "training/seam_byte_lm_state.mojo", for the front and every unit): the same name, one
 call of the lmbyte unit (capi/split/unit_lmbyte.mojo answers SEAM_BYTE_LM_STATE_COPY with

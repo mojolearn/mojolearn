@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Resampling batch and pointer-form invariants, moved from
 test_ne2_rounds_pointer_forms.py (lane ne2-b-rounds N053, N078; 2026-11-14).
 

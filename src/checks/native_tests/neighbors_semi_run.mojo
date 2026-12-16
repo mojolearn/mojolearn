@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Neighbors semi-supervised and chi2 sampler door RUN
 (`neighbors/neighbors_semi_run.mojo`) without Python or a GPU.
 

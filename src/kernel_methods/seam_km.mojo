@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE KERNEL METHODS PROVIDER TABLE OF THIS COLUMN, HANDED OUT (lane w7-core, 2026-12-12). The route rows that put the
 kernel methods provider into a state's DeviceRoute name it here once: KernelRidge's row (kernel_methods/
 member_route_rows_fam2b.mojo, its `entry`) and KernelPCA's (cluster/member_route_rows_fam2d.mojo, its `fourth`: the

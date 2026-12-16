@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """I24 one input pass for resident confusion and PRF counts.
 Exactly encoded finite labels (0<=label<classes) have already passed public
 admission; this operator refuses mismatched buffer shapes before indexing.

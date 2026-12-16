@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent OPTICS graph/extraction fixtures over the actual native entry.
 
 Fixtures run independently on CPU. The 180x3 case has three disconnected

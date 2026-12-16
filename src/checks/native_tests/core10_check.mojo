@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE10 NATIVE CHECK (lane core10, 2026-12-09): the core mechanisms that take the last decisions out of the
 adapters' runtimes (core-audit-RESULT.md "FOR the next core lane"), one test per mechanism:
 

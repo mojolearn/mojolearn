@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Owned GP storage contracts, with independent fixtures across host cores.
 
 These checks exercise the typed metadata and scratch owners, not GP numerical

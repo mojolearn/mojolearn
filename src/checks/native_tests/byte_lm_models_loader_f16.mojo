@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Every float16 bit pattern widened to float32, ported from
 `test_models_loader.py::test_f16_widening_is_bit_exact_over_every_half`
 (lane tmig-lm-1, 2026-11-14).

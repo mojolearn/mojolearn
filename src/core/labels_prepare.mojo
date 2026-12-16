@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing label preparation order over typed host/device kernel steps.
 
 Stages depend on the previous class count/status and remain ordered; each

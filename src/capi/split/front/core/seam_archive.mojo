@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_archive.mojo IN A SPLIT BUILD (lane split-seams-b, 2026-12-08; staged over it by tools/ops/capi_split.py):
 the same names, each call made through the entry of the unit that holds the family (core/split_unit_map.mojo
 `split_unit_of_family`, SPLIT_OP_SEAM with SEAM_ARCHIVE_SAVE / SEAM_ARCHIVE_LOAD; the unit answers with its

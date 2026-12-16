@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # The sabotage switches of lane scvi-1's arms (2026-11-29; tools/identity_lanes/coverage_sabotage.tsv
 # coverage-autograd-special_*). Off in every build; each arm's patch switches one on, so the product build is

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Typed entries of the linalg door of `bindings/_mojolearn_linalg.mojo`: the
 float16 widening launch and the result copies of qr_r and svdvals, moved

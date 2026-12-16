@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DRIVER-CONTEXT CASE (lane driver-ctx, 2026-12-10): a multi-GPU driver's context for a device is keyed by
 (the device of the record the driving thread's work takes, the target device) (core/driver_device_ctx.mojo, KEYED
 BY THE CALLER'S DEVICE), so two drivers holding two different records never share one context. Before, every

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SVC probability contracts using actual native arithmetic, no Python oracle.
 
 Preserve the original fifty-element permutation, eight calibration samples and

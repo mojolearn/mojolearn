@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ANN search door RUN (`cluster/neighbors_ann_query_run.mojo`) without a GPU.
 
 Each fixture is one typed check, the seed fold, the filter preparation, the

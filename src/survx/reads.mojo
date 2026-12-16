@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The survx reads on both columns (lane cov-nf-b, GPU-gap round, 2026-12-01): ONE body per read, over binary64
 words (core/d64_words.mojo), run by the host column here (`survx_reads_host`, one row per task unit) and by the

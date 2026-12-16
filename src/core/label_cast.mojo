@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The HOST TWIN of `core/label_cast_device.mojo` (lane ag-thin-glue,
 2026-10-19), for the CPU-only install: the caller's label array as it is

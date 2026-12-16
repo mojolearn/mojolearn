@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER UNIT'S ANSWER TO THE IVF K-MEANS SEAMS (audit of lane untangle2-map, 2026-12-09; asked by
 capi/split/unit_cluster.mojo `_seam`): the split form of cluster/seam_kmeans_ivf.mojo asks for the traced fit (503),
 one assignment pass (504) or the device scale (505) of the nbr stack's IVF-Flat build / extend, answered with the

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native Logistic ABI admission; each fixture owns its parallel worker data.
 
 These check metadata/refusal contracts, not kernel arithmetic or speed.

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The fused `fast` SVC decision pass (DEVIATION 2493), moved unchanged from svm/impl/svc_impl.mojo.
 `svc_predict_dev_into` there imports `svc_fused_decision` and `SVC_FUSED_KREG` inside its fast branch."""

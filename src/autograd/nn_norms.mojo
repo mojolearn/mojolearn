@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Group and instance normalization on the tape (lane nn-norms, 2026-11-23): Sequential layers 54 and 55.
 
 One body per operation (AGENTS.md part 2): no new kernel and no second copy of a mean / variance fold. Both

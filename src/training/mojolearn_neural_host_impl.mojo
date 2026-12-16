@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native CPU inference owners shared by the public binding and descriptor provider."""
 from core.host_finite_scan import host_all_finite_list
 from std.memory import unsafe_memcpy

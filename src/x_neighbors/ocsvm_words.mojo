@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """OneClassSVM's FAST + Apple resident-solve switch words (lane untangle2-map, 2026-12-09): moved unchanged out of
 x_neighbors/ocsvm_dev.mojo, which imports them back (its importers keep reading them there). A leaf of the nbr stack
 (tools/ops/layering.json): it imports only core/ and checks/, so the cluster unit's XNeighbors route row

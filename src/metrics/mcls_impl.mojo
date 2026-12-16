@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed input marshaling of the classification metrics owner
 (bindings/metrics_cls_native.mojo, lane mcb2-mcls): the label range `lab.min()` / `lab.max()` the entropy entry takes,
 and the copies of a kernel's leading outputs (`precision[:size + 1].copy()`).

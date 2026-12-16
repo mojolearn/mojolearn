@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original GP fixture bytes and declarative kernel settings; no Python."""
 from std.memory import bitcast
 from core.host_parallel import host_parallelize

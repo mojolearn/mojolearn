@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native decode metadata and launch preparation. This module intentionally has
 # no Python/provider dependency: admission and publication own those objects.
 

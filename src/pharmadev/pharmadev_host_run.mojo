@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host column of the drug-development family (lane nf-pharmadev, 2026-12-01): every unit (a subject) is
 independent, so the units are split into contiguous ranges across the host cores (`host_parallelize`) and each task

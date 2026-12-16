@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host-column IVF-PQ fit and filtered search: finite distances, valid
 ids, every id kept by the filter, and two fits and searches of the same
 input agree word for word (lane tmig-core-3, 2026-11-15; the numerical claims

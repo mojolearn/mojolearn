@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Concurrent shared-DeviceContext submission, with no Mojolearn imports.
 Independent owners use all allocated host workers; each has distinct buffers.
 The tiny kernel and input shape reproduce an ownership/submission failure,

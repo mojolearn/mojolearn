@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host column of the rows' fixed linear-predictor part and of the result reads (GPU-gap round, lane cov-nf-b,
 2026-12-01): mixedmodels/reads_words.mojo's bodies on the host cores (rows across the cores, the flag count by leaves

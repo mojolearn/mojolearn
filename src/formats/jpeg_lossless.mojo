@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """JPEG LOSSLESS, PROCESS 14 (lane dicom-jpeg, 2026-12-07): the decoder of DICOM's JPEG Lossless Non-Hierarchical
 (Process 14, 1.2.840.10008.1.2.4.57) and its first-order prediction subset (Selection Value 1, .70) frames, Huffman

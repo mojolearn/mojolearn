@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN part of bindings/native_unit_threads_unpack.mojo: typed Mojo only (no
 # Python imports): the host's core count.
 #

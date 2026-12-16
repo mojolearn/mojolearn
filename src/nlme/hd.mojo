@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """DIRECTIONAL DERIVATIVE NUMBERS (lane laplace-scratch-1): eight float32 words whatever the model's
 width, so the code that runs a compartment model over them has ONE size for every structural width and every order.

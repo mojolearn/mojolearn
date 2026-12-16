@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NearestCentroid's log probabilities are the logarithm of its probabilities (audit parity-tests E, chunk 5).
 
 Ported from the old package's bindings/mojolearn/tests/test_peer1_provider_boundary.py

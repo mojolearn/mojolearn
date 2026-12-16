@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`solve`, `lstsq`, `randomized_svd` and `sparse_encode` on TrainDeviceArray operands (lane vdf-linalg7, 2026-11-24):
 the doors' RUN sequences (bindings/linalg_decomp_dev_door.mojo, bindings/dict_learning_native_unpack.mojo
 `_sparse_encode_dev`) on the typed kit (bindings/decomp_kit_run.mojo), with every operand either adopted from a

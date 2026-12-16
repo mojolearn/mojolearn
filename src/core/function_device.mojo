@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device of one public FUNCTION call as a typed native value, and the rule a model-selection tool, a meta-estimator
 and a fitted model's function share: an explicit `device` is handed to a member that names none, and a member
 constructed with a different explicit `device` is refused before anything runs (`function_device_member`). The words

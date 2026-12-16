@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A native JSON value: parsed from bytes, built from typed values, written
 as the indented text the corpus manifests have always had. No Python.
 

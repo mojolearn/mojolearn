@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neural trainers' `fit_loop_` record (lane alm-neural, 2026-11-24):
 MLP_FIT, RNN_FIT, the whole-model (Sequential) fit and CNN_FIT with the cap
 K and early stopping off report K iterations and a loop time >= 0; MLP_FIT

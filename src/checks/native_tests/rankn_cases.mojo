@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Session helpers the rank-N checks share (rankn_math, rankn_graph, rankn_conv): upload, binary op, sum,
 download, gradient and the Float64 closeness check. Not a test file: no main(), no test_*."""
 from autograd.ops_api import OpsSession, OPS_SUM_N

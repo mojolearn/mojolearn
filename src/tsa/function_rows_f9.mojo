@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F9 (2026-12-06; core/function_route.mojo THE ROUTE ROWS): two entry tables.
 
   mojolearn.runtime.v1              core/runtime_fn_entry.mojo: the runtime functions (numeric_mode, vendor, gpu_arch,

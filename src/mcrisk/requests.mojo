@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The request words of the path operations read into their per-call parameters (lane nf-montecarlo, 2026-12-01),
 ONCE per call on the host, by both columns (mcrisk/device_run.mojo hands the fields to the kernels as scalars,

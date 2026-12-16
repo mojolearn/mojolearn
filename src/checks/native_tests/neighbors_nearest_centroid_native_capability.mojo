@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NearestCentroid probabilities through the native descriptor's softmax.
 
 Ported from `python/mojolearn/tests/test_nearest_centroid_native_capability.py`

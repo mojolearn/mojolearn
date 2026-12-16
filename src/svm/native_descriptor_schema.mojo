@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Shared operation schema for host and GPU SVM tables. Validate spans before loads.
 
 def svc_binary_spans(op: Int, na: Int, np: Int, nf: Int) raises:

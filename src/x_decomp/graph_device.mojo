@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The cells of x_decomp/graph_cells.mojo on device-resident matrices
 (lane hr2-graph-embed, 2026-10-02; GPU binding only). Every launch is

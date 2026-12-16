@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CNN LAYERS AS A MEMBER OF THE C LIBRARY (family 64 NN_LAYER kinds 0-11; lane nn-cnn, 2026-12-07;
 docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.3, 8, 12). One entry for the whole family, `nn_layer_family_member_v2`:

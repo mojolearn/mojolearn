@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FUNCTION ROUTE'S TYPE (lane w55-fn-verify-tables, 2026-12-13; moved unchanged, statement for statement, out of
 core/function_call.mojo): `FunctionRoute`, what a route row answers for one entry table on this library's column.
 

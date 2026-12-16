@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The two-level FeatureFreq fit's row work on the device (lane cpu3-gbdt-a).
 
 `fit_two_level_feature_freq_tree` (`doc_parallel_boosting.mojo`) used to

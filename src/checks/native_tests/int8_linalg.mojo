@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent native INT8 quantizer, product and dequantizer expectations.
 
 The five shapes and 13-bit-significand/eight-binade input distribution come

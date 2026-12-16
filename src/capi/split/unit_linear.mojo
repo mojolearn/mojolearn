@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR FAMILY UNIT of the split C library (lane split-build round 3, 2026-12-08: the classical unit split by rows
 file after the box measured it over 14 GiB before code generation; core/split_unit.mojo; the form of
 capi/split/unit_neural.mojo): Scaler, Linear (core/member_route_rows_own.mojo) and Logistic, XLinear, Sgd, Cd,

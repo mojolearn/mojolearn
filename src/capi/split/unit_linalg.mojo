@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINALG STACK UNIT of the split C library (sub-lane split-stack-linalg, 2026-12-08; core/split_unit.mojo): no
 member family and no function table of its own; it answers the linalg stack's coarse entries
 (x_decomp/seam_linalg.mojo, seam ids 200-249 in core/seam_ids_linalg.mojo) for the units that use the stack

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # HIGHER-ORDER GRADIENTS: THE NEW NODE KINDS AND ELEMENT BODIES (lane
 # ag-ho-core, plan AUTOGRAD_HIGHER_ORDER (git history) sections 1.2-1.3).
 #

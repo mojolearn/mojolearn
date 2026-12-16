@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE LONG START-STOP TABLE (lane NEW-BIOMED, 2026-12-06): lifelines' `to_long_format` and
 `add_covariate_to_timeline` (lifelines.utils), the two helpers that turn a baseline table and a table of covariate

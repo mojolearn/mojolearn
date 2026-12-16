@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NN03/NN04: explicit neural research profiles; never a global GEMM switch.
 
 The pure profile is shared by neural model dispatch and its host mirrors.

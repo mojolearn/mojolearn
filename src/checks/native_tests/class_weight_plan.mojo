@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native scalar validation, unit decisions and Float32 class-weight words.
 
 `test_class_weight_rows` (lane py2mojo-C, 2026-11-22) runs the row pipeline every class-weighted fit runs

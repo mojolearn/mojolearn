@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host's neighbour searches of mutual_info (ops 68 `mi_cc`, 69 `mi_cd`,
 94 `mi_dc` of x_prep/units.mojo), lane prep-cpu 2026-09-28: the device

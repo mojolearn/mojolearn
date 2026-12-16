@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The RMS-norm and linear training primitives against exact and Float64
 references (ported from the `arm_rms_norm` and `arm_linear` arms of
 `python/mojolearn/tests/test_training_primitives_surface.py`, lane

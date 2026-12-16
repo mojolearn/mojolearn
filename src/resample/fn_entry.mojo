@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESAMPLE FUNCTIONS' TYPED ENTRY (lane P3-F6a FN-CONFCAUSAL, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
 "a RUN the door sequences"): the work the resample door does between its UNPACK and the resample table, moved into
 core, Python-free, for the five functions of `mojolearn.resample`. The table itself ("mojolearn.resample.v1",

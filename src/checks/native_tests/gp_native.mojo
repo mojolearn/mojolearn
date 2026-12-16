@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual GP graphs over original workloads and independent references.
 
 This first tranche covers posterior/covariance/sampling and singular fits.

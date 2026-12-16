@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A metric's sample_weight check: finite and nonnegative entries, a positive total, in the metric's words. Moved
 unchanged out of metrics/metrics_reg_run.mojo by lane untangle-front (2026-12-09): core/member_host_door.mojo's
 composed score admits a score's sample_weight with it, and shared code never imports family code. metrics_reg_run.mojo

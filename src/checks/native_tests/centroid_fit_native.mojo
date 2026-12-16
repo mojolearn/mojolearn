@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual MeanShift/AP entries, checked against independent small arithmetic.
 
 CPU fixture units run concurrently. No repeated-output hashes, timing, Python

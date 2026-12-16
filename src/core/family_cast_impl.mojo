@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Small reductions of the classical family owners
 (bindings/family_common.mojo): the minimum a chi2 kernel's negative-input
 refusal reads, the maximum, and a constant label fill. The casts and the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREES FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form of
 capi/split/unit_neural.mojo): Forest (core/member_route_rows_forest.mojo), Tree, ExtraTrees, Dart, IsolationForest
 (fam2c), Gbdt (p3gbdt: its own kind rule), Explain (late-bound: published at HELLO), and the catboost auto-rate function

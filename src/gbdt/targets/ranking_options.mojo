@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device-independent options for grouped ranking objectives."""
 
 comptime DEFAULT_NDCG_CUTOFF = 30

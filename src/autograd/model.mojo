@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A user-defined model, trained through the tape from a flat description.
 
 Python assembles the description (an integer program and a float table,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREES UNIT'S ANSWER TO THE FRONT'S SCHEMA-FINISH SEAM (lane untangle-front, 2026-12-09; asked by
 capi/split/unit_trees.mojo `_seam`): the split form of core/seam_schema_finish.mojo sends DecisionTree's finish here
 (core/seam_ids_front.mojo layout: addresses [words], ints [seam, kind]), answered with the direct call the single form

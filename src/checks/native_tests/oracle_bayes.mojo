@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Bayesian convergence diagnostics against their pinned reference fixtures (lane oracle-G1, 2026-12-04).
 
 `bayes.rhat`, `bayes.ess`, `bayes.mcse` and `bayes.summary` each have one file under checks/oracle_fixtures/bayes/

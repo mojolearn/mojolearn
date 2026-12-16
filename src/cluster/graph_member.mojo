@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRAPH FAMILY AS A MEMBER (lane N-GRAPH, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 and 7.1 row
 N-GRAPH): PageRank, Louvain, Leiden, PAGA and PhenoGraph made BY NAME through the C library (member family GRAPH 59,
 core/schema/graph.json), with no Python and no table a Python image publishes.

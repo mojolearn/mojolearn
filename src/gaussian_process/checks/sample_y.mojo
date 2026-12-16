@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`GaussianProcessRegressor.sample_y(X, n_samples, random_state)`
 (2026-09-15): the stream, the covariance assembly and the refusals that the

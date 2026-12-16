@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Five OOB targets x covered/uncovered, with independent closed-form words.
 
 This replaces Python math.fsum tests with exact expected binary64 encodings.

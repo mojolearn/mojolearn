@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The scalar finish of the segmentation metrics (lane nf-medimg, 2026-12-01): per volume, from the integer counts
 and the per-volume words both columns produce (medimg/seg_device.mojo, medimg/host/seg_host.mojo). HOST CODE ONLY,

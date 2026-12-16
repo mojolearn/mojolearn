@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE VERIFY THROUGH THE C FUNCTIONS (lane w110-verify-c-interface, finished by lane w110f-verify-c-interface,
 2026-12-14; Andrew: "verify tests at the C INTERFACE, in ONE fit per lane"; AGENTS.md part 2 "All testing is in verify,
 at the C interface"; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md). A verify lane hands its inputs over AS A CALLER

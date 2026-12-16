@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F1 FN-METRICS (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the
 metrics' typed function entry `mojolearn.metrics.functions.v1` (core/metrics_fn_entry.mojo: log_loss, roc_curve,
 det_curve; the door sequences moved into core). Like every metrics table it is ONE core entry for both columns: it

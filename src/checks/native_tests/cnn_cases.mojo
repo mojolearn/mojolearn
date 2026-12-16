@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Shared fixtures and float64 references of the CNN layer checks (lane
 tmig-sequence-1, 2026-11-14; ported from `test_x_cnn_conv.py`,
 `test_x_cnn_pool.py`, `test_x_cnn_batchnorm.py`, `test_x_cnn_blocks.py`,

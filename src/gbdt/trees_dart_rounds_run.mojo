@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the DART fit (bindings/trees_public_boost_door.mojo `_dart_boost`):
 the whole boosting round loop on typed values. The door UNPACKs the
 estimator's fields, the X / y addresses, the class starts, the entry

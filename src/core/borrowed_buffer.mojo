@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Once-admitted PEP3118 storage layout. Metadata is native and reusable;
 # transfers occur at the caller's original execution position so aliases see
 # intervening writes. Byte copies never convert/reassociate numeric values.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IsolationForest as a MEMBER (core/member_abi.mojo; family 18,
 `MEMBER_FAMILY_ISOLATION_FOREST`).
 

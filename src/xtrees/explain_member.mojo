@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE EXPLAINERS AS A MEMBER (family EXPLAIN 56, kinds 0 .. 2; lane misc-a2, 2026-12-07; misc-a-RESULT.md W-META-1):
 TreeExplainer (kind 0), KernelExplainer (1) and PermutationExplainer (2) over a fitted nested Mojolearn estimator,
 through the member ABI, with NO Python (ImportedTreeModel, kind 3, keeps its own member: xtrees/import_member.mojo).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Hand-maintained (its generator was deleted 2026-12-03): the packed wrappers' scalar admission and native
 # owner calls; native_descriptor_device.mojo is the GPU twin (tools/test_x_neighbors_provider.py).
 from core.shared_slot import SharedSlot

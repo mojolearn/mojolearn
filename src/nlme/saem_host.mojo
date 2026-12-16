@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SAEM'S HOST COLUMN (lane saem-1, 2026-11-29): every pass over the units
 (chain, subject) or the subjects is one `host_parallelize` split running the

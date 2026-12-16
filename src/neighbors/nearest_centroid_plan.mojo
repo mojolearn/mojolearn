@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed NearestCentroid orchestration over the existing neighbor kernels.
 
 Public buffers are borrowed descriptors; only private scratch lives here. Each

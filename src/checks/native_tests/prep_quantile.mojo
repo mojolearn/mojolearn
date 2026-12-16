@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """QuantileTransformer quantiles, transform and inverse_transform against scikit-learn (lane py2mojo-A, 2026-11-22;
 ported from python/mojolearn/tests/test_x_prep_quantile.py `test_quantile`).
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Concurrent `linalg.qr` and `linalg.svd` calls in one process (lane linalg-owner, 2026-11-22).
 
 The public QR ('reduced') and SVD (compute_uv, not full, not hermitian) of a tall matrix take the TSQR route: XD_TSQR_R

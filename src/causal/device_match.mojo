@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Nearest-neighbour matching on the device (lane cov-nf-c-gpu-causal, 2026-12-01, the GPU-gap round): the device
 column of causal/matching.mojo `nn_match`, step for step, from the bodies of causal/bodies.mojo.

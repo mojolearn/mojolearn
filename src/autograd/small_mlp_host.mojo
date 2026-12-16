@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """OPS_SMALL_MLP's host arm (autograd/small_mlp_op.mojo has the device
 kernels and the op's contract). Only the host executor
 (sequence/exec.mojo `HostExec.small_mlp_host`) imports it, so no GPU module

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # FOURCASTNET'S AFNO2D BLOCK ON THE TAPE (lane fft-2, 2026-11-29): the adaptive Fourier neural operator mixer of
 # Guibas et al. (2021) as FourCastNet's `AFNO2D.forward` computes it, for an input x of shape (B, H, W, C):

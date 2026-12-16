@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IncrementalPCA typed request/state/result wire contracts, no numerical solver.
 
 Distinct field values and every Boolean combination identify slot confusion.

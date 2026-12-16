@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The recurrent layer's options (lane nn-recurrent, 2026-11-23): reverse, final state, stacked, bidirectional.
 
 Units (each independent: the CPU column runs them across host cores on HostExec; the device column runs each on

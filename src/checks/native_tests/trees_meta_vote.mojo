@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed vote RUN (xtrees/trees_meta_vote_run.mojo) of VotingClassifier / VotingRegressor, reached natively
 (lane bm-meta, 2026-11-22). Replaces the numeric part of
 python/mojolearn/tests/test_meta_members_native.py test_hard_vote_of_forest_members_matches_their_predictions and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Copulas (lane nf-montecarlo, 2026-12-01): Gaussian, Student t, Clayton, Gumbel and Frank; sampling, the density,
 the distribution function (Archimedean) and the fit from Kendall's tau. Units: one sample (rvs), one observation

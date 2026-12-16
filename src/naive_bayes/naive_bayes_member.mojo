@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The NaiveBayes family as MEMBERS (core/member_abi.mojo): GaussianNB
 (kind 0), MultinomialNB (kind 1), BernoulliNB (kind 2), ComplementNB
 (kind 3) and CategoricalNB (kind 4, lane mf-shap2, 2026-11-23: its two fit

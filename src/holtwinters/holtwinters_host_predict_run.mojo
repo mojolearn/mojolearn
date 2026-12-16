@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the Holt-Winters host forecast and in-sample predict doors
 (bindings/holtwinters_host_predict.mojo): the state guards and the typed
 forecast/predict over the packed components, run by the doors with the GIL

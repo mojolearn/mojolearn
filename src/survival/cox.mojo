@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Cox proportional hazards model (lane survival-2, 2026-11-29; one body for the host and device columns, left
 truncation, lifelines' penalty scale: lane survival-3), as lifelines 0.27 `CoxPHFitter` with the Breslow baseline.

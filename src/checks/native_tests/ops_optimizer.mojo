@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native session optimizer math, control state and checkpoint continuation.
 
 Exact session/model-fit parity and exact checkpoint continuation preserve the

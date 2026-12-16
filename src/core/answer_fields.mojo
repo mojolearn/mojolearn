@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE'S ANSWERS AS RESULT FIELDS (lane core-forms, 2026-12-10; ~/mojolearn-evidence/briefs-20261210/
 behind-c-CORE-ENTRIES.md B1, B3, B4). Every adapter assembled these answers itself from several C reads and the
 manifest: get_params() one get_param per key and a per-kind decode (Julia `get_params`, R `.ml_param_values`, MATLAB

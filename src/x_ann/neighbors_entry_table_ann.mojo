@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The ANN operations table (lane calltable-cn-ann, 2026-11-11): the x_ann
 entries of the GPU binding `_mojolearn_x_ann` (x_ann/ops_entry_device.mojo)
 and of its CPU column `_mojolearn_x_ann_host` (x_ann/ops_entry_host.mojo) as

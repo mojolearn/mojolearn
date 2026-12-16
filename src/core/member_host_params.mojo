@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A STATE'S PARAMETERS AND CLASS, ONCE, IN CORE (lane W2-CORE, 2026-12-06; decision (r) of the second wiring pass,
 audit-a3-r SHARED NEED 7: "the core owns everything; C is one adapter"). The bodies the C library root held
 (capi/mojolearn_core_capi.mojo `_meta_new_named`, `_has_param`, `_sorted_param_names`, the body of

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATS UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branch of core/member_host_surface.mojo's
 `member_host_admit_shape` for Graph (cluster/graph_member.mojo: the door's graph admission, empty X in
 admit_family's words, square, before FIT_X; audit-p3-n-graph SHARED NEED 2), moved here unchanged

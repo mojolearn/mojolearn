@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SURVIVAL GPU IMAGE'S TYPED TABLE (lane typed-core-L8 wave 4g): one operation, RUN of one Cox or survival-metric
 device request (survival/run.mojo words, survival/survival_device.mojo `run_device`), the body of the former by-name
 `x_survival_run` export. Request: a [words address], p [word count]; the entry answers 0. A refusal propagates as the

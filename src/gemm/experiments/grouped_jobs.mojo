@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Separate grid jobs for independent products sharing one left operand.
 
 The job axis changes operand/output offsets only. The production FLAT body's

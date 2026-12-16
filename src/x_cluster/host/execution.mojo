@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The existing native host cluster entry, independent of Python envelopes."""
 from core.hostptr import read_f32
 from x_cluster.entries import run_entry

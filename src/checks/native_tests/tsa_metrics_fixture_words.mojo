@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Fixture directories of the tsa and metrics native checks
 (`tools/tsa_metrics_native_fixtures.py` writes them). Importable; no
 `main()`. Paths are relative to the repository root, where the pixi tasks

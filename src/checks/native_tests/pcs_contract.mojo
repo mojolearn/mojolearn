@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PCS typed plans, scalar admission and prescribed native descriptor fields.
 
 Independent contracts run in parallel. Fake addresses are compared as integer

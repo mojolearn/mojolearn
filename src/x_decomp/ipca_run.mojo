@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN pieces of bindings/ipca_native.mojo. Typed Mojo only, no Python
 import (tools/python_free_dirs.sh); moved unchanged (lane rs-decomposition,
 2026-11-12). Lane typed-core-L1 wave 2 (2026-12-04): the batch size, the prior-state read and the width refusals the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native lifetime table and typed entries for model/tensor/pipeline
 # partitioned captured graphs. The Python door (partition_pyapi.mojo)
 # converts arrays and options and builds results.

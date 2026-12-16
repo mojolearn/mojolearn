@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ANN fit and refine door RUN: the checks on typed values, the fitted-array
 size plans and the candidate narrowing.
 

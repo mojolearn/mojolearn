@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native retained KDE leases, ordered GPU work and sequential pool reuse.
 
 The original 131x7 weighted fixture and query lengths9/3 retain the existing

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CNN LANE'S SEAM CHECK (pass 2): every numeric seam of x_cnn, device
 and host against x_cnn/checks/oracle.mojo, bit for bit.

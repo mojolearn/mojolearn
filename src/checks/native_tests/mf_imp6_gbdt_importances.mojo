@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`feature_importances_` of a gradient-boosting model, THE HOST COLUMN (lane mf-imp6, 2026-11-23), in a process
 with no Python: core/gbdt_importance.mojo's plan checks, bins, exact leaf weights, per-tree decreases, per-column
 folds and normalisation over hand-built models whose answers are worked out below (exact oracles). The device

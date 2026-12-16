@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE RANDSTREAM SCHEMA'S PARAMETER HOOK (lane N-RAND, pass 3, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16):
 `RandomStream.load_state_dict(state)`'s `state`, a dict {'seed', 'stream', 'counter'} as state_dict() returns it,

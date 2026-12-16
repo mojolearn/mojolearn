@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Parity of the old Python Session optimizer test (audit parity-tests E, chunk 5, 2026-12-09), host column: what
 bindings/mojolearn/tests/test_ops_optimizer.py::test_step_refusals (last at e8b04101e1^) checked of the core and no
 current native check did. The other refusals of that test (a step before backward, a parameter that is not

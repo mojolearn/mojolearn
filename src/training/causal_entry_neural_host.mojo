@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Publication of the CPU inference image's descriptor entries in the
 CausalLM entry table (lane calltable-causal-lm, 2026-11-11).
 

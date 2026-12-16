@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The astro family's table "mojolearn.astro.v1" (lane nf-orbit, 2026-12-01): its operations, the integer and float
 words one call carries, and the count checks both tables (astro/native.mojo, astro/host/native.mojo) run before any

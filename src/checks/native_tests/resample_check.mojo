@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resampling family's gates (resample/checks/resample_check.mojo): refusals, the positional index map, batch
 invariance, prefix stability, the bootstrap against its oracle and known answer, the statistic arms, the percentile
 interval and the permutation tests.

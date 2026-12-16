@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The training Generator's draws against an independent Philox4x32-10
 written here (lane tests-to-mojo-neural, 2026-11-15; moved from
 python/mojolearn/tests/test_generator_draw_native.py, the `philox_words` /

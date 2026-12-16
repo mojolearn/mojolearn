@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE EMBEDDING LAYER'S MODEL FILE (lane split-seams-b, 2026-12-08): the branches of core/archive_member_entry.mojo
 `_save_members` / `_load_of` for Embedding (family NN_LAYER: the nnlayer unit), moved here unchanged
 (core/archive_unit_linear.mojo's note). Family code. Once per save or load."""

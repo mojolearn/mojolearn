@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Device-resident word buffers named by an integer id (lane py-shared,
 2026-09-28): the shared store behind `mojolearn._arena_io.DeviceCache`.

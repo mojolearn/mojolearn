@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN decisions of the geostat door (typed-core-L6 wave 2, 2026-12-04): every word code, value refusal, route,
 cast, layout and copy loop that bindings/geostat_door.mojo made inline, as named functions of typed values (Int,

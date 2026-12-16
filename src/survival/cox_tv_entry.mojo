@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TIME-VARYING SURVIVAL FUNCTIONS' ENTRY (lane NEW-BIOMED, 2026-12-06): one Python-free
 `NativeDescriptorCall` for the public functions of survival/cox_tv_long.mojo and survival/cox_tv_diag.mojo and the

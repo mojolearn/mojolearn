@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Native check of the tree-CTR host statement (`gbdt/ctrs/tree_ctr.mojo`):
 the tensor and its candidates, the groups against a pairwise comparison of

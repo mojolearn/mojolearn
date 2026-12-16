@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Ridge/OLS checkpoint schema and loaded-model state plan."""
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SEQUENTIAL'S DESCRIPTION, BUILT IN CORE (lane NN2a, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 4.2): the record
 list a Sequential model keeps and the words its fit and predict hand the model entry, for the C library's Sequential

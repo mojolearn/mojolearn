@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original dense COO/neighbor-affinity workloads without Python execution.
 
 Raw reference words were prepared from the original independent Python scan

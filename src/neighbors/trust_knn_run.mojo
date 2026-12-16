@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TRUSTWORTHINESS METRIC'S EMBEDDED k-NN, on the neighbor stack's side (sub-lane split-stack-nbr, round 3,
 2026-12-08). The statements are moved unchanged from metrics/impl/stats/detail/trustworthiness_score.mojo
 (`_trust_embedded_knn_host` and the device-resident branch of `trustworthiness_rank_sum_dx`), so the whole search

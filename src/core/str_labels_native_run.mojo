@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN part of bindings/str_labels_native.mojo: typed Mojo only (no Python
 # imports). The native code-point table of str labels, the distinct-label
 # hashing and ordering and the lookup; the door reads the labels through the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CAUSAL FAMILY'S ADMISSION, BY NAME (lane causal, E3a META-CAUSAL, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md
 3.3, 3.5, 3.7 row CAUSAL, 7.2 row E3a): what the C library does, once per construction of a causal estimator made by
 name, that the Python doors do at each fit on Python objects: read the constructor's fields and the nested models

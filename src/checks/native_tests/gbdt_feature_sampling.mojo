@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The packed-bin projection oracle and prepared/training agreement (gbdt/checks/feature_sampling_check.mojo).
 
 Registered by lane w47-orphans (2026-12-12): the family file was a standalone main() that no plan, pixi task, workflow

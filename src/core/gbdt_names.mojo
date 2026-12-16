@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GBDT CLASSES' KINDS AND THE OTHER LIBRARIES' PARAMETER NAMES, MODEL-FREE (lane split-seams-a, round 3,
 2026-12-08): moved unchanged from core/gbdt_schema.mojo (which imports them back): the member kinds, S4's alias table
 and `gbdt_schema_names` (CatBoost / XGBoost / LightGBM spellings onto the class's parameters, once per construction or

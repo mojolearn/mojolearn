@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's fused block layer kinds (lane p090n-kinds2, 2026-12-01; the kinds are lane p090n-blocks'):
 `mamba1_block`, `mamba2_block`, `mamba3_block` and `transformer_block` are the block's own Session step op
 (`Session.mamba_step` / `Session.attention_step` in a recording session), and the tied `lm_head`'s table gradient

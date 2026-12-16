@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WP5: ring wrap/tail, mixed layouts, NaN modes, and source reach.
 Build each numeric mode under tools/with_build_lock.sh; no speed claim.
 """

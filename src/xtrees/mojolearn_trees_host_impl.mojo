@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed model-array loops of the ExtraTrees host binding, moved word for word
 from bindings/_mojolearn_trees_host.mojo."""
 from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_tree_covers

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE'S ONE RULE FOR TEXT (Andrew, 2026-12-14: "validate once at admission"): a text is checked as valid UTF-8
 (Unicode table 3-7: no overlong form, no surrogate, nothing past U+10FFFF) ONCE, where it first enters the core, so
 every text the core keeps, and therefore every text it answers, is valid and no answer is scanned again:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The MoE expert products on the identical GEMM (lane gap-gemm-layers,
 2026-10-08; plan plan gaps-2026-10-08 (git history) section 8): THE HOST TWIN

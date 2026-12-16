@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelDensity typed host provider over the unchanged host executor."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import f32_ptr, read_f32

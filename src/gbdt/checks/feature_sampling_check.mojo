@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent packed-bin projection oracle and prepared/training agreement."""
 from max.gpu.host import DeviceContext
 from std.memory import bitcast

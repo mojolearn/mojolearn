@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """UMAP as a MEMBER of family 33 Manifold (core/member_abi.mojo).
 
 One entry, `manifold_member_v2`, published by the two METRICS images (the

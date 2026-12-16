@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Float32 output formatting for the sequence tensor's native array protocol.
 # This is output preparation, not an optimizer/training kernel.
 from core.native_string import unsafe_string_from_utf8_cstr

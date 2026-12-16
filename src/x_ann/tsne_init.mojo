@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """t-SNE's start y0 in Mojo (lane apple-fast-py2mojo-cluster, 2026-10-03).
 `_expansion_ann.TSNE._init` built it in Python: init='pca' scaled the PCA

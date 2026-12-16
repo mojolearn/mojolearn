@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """cuML `cpp/src/metrics/completeness_score.cu` (265b9da): `ML::Metrics::completeness_score` forwards to `raft::stats::homogeneity_score (arguments swapped)`. The `int` overloads (cuML's Python passes int32 labels)."""
 

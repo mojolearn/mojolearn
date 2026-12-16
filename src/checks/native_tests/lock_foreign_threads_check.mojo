@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SEVERAL C CALLERS' OWN THREADS AT ONCE (lane fix-locks, 2026-12-10): what the first multi-threaded run of the
 library did (rust/mojolearn/tests/abi10.rs: a file's tests on parallel threads of ONE process; five of them hung for
 good, every thread asleep on a futex: a clone, a model file through bytes, a loaded text classifier, a refit sized by

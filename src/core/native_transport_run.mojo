@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed transport helpers (RUN): the monotonic clock, the timeout check, the host name,
 process termination and the typed frame (`transport_send_words`, `transport_receive_into`),
 over the POSIX calls in `bindings/native_posix_transport_run.mojo`.

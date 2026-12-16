@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CAGRA's k-NN graph, FAST on Apple by default (lane/apple-fast-gap-cagra,
 2026-10-03; switches in x_ann/fast_env.mojo, cost model in

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Resident ragged dictionary and ordinal encoder preparation.
 
 Source sorting is an explicit default-off I19 candidate. The dictionary

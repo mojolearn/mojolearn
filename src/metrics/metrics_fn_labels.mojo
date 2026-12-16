@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LABEL STEP OF THE METRICS' TYPED FUNCTION ENTRY (lane P3-F1B FN-METRICS-REST, 2026-12-06): the work the Python
 metrics doors do on labels between their UNPACK and the family program, moved into core, Python-free, for
 core/metrics_fn_entry.mojo and its op files (core/metrics_fn_cls.mojo, core/metrics_fn_cluster.mojo,

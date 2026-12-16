@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`PCA.fit` for the exact solvers as ONE native operation on the GPU binding
 (lane activate-pca-owner, 2026-10-21): the fit, the MLE rank and the rank

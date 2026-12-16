@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NN24 device launchers for the common scalar normalization profile.
 
 Model RMS forward/backward, residual RMS and RMS/LayerNorm inference select

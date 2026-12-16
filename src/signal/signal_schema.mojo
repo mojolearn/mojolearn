@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SIGNAL SCHEMA'S PARAMETER HOOKS (lane N-SIGSPEC, pass 3, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16): the
 names the signal door reads with its own helpers (bindings/signal_door.mojo), read here in the same words so the C
 path of core/schema/signal.json refuses what the door refuses, as the door says it:

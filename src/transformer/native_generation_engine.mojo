@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Operation-local nonresident fp32 Transformer execution. Numerical operations
 # use the existing sibling ABI entries in their original order. Static imports
 # and engine state are native-only. Supplied endpoint function pointers still

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Session.load_weights, typed: the records of autograd/weight_import.mojo
 # (the target handle in word 0) are all checked, then each source tensor is
 # cast into its target session tensor in place. The Python door

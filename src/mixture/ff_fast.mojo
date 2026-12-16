@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Float-float (hi + lo, about 48 bits) arithmetic for GaussianMixture's FAST
 Apple covariance and precision Cholesky (lane apple-holes, 2026-10-12;

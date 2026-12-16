@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`checks/native_tests/biomed_check_suite.mojo` as one TestSuite test: the biomedical additions' host column
 against values that follow from the mathematics (the derivations are in the suite's docstring)."""
 from std.testing import TestSuite

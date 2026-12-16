@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE FORM of the family host <-> device helpers (lane fx-transfer-helpers,
 2026-11-18): a family's `_upload` / `_download` is one call into this file.

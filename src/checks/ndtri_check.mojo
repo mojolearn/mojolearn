@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IDENTITY_PATHS row 220 (DEVIATION 5410): the normal CDF and its inverse,
 `identical_ndtr` / `identical_ndtri` in checks/numerics.mojo, the certificate

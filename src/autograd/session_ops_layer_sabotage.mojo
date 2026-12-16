@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # The sabotage switches of the session-ops layer lanes (lane fable-review-2, 2026-11-25; arms
 # coverage-autograd-session_ops_rest_* and coverage-autograd-session_ops_resize_pixel_shuffle_* in

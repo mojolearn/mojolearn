@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The epsilon neighborhood, FUSED: no distance matrix is ever written.
 
 Reference: `raft/spatial/knn/detail/epsilon_neighborhood.cuh` (RAFT `661a3b8`):

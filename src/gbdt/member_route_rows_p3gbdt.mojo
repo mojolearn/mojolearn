@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GBDT MEMBER ROUTES IN CORE ON BOTH COLUMNS (lane M-GBDT, pass 3 wave 1, 2026-12-06; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 7.1 row M-GBDT "the GBDT GPU route"): Gbdt 16 on this library's column (host or one GPU vendor)
 and numeric mode, with NO Python and NO image loaded by Python. These rows REPLACE the Gbdt part of

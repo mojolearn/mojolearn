@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed optimizer operations. Python admission and GIL management stay outside RUN."""
 from training.optimizer_public_common import PublicStep, PublicStepOut
 

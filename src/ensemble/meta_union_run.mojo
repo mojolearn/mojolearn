@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE UNION KIND'S RUN (lane w25-pipeline, 2026-12-12): scikit-learn's FeatureUnion (core/meta_words.mojo
 META_UNION 19) and the body ColumnTransformer shares (META_COLUMNS 20: the same entries, each over its own columns,
 plus the remainder entry). The nested members are the entries that are estimators (not 'drop' / 'passthrough'), in

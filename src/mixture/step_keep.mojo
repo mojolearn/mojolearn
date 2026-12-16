@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Scratch the GaussianMixture E-step and M-step hold across an EM loop
 (lane n3b-sgd-on-program-fit, 2026-11-09).

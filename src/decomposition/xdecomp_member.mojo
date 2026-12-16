@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The XDecomp family as MEMBERS (core/member_abi.mojo): IncrementalPCA
 (kind 0), NMF (kind 3), GaussianRandomProjection (kind 5) and
 SparseRandomProjection (kind 6) so far; the family's other classes are not

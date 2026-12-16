@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed scaler buffer admission and returned-statistic validation.
 
 Fit arithmetic remains in preprocessing.estimator and x_prep's existing kernels.

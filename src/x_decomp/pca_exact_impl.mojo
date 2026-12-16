@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed PCA state checks and widening moved word for word from bindings/pca_exact.mojo."""
 from std.memory import bitcast
 from core.host_finite_scan import host_all_finite_f32

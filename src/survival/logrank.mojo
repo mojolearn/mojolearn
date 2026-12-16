@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The weighted log-rank test of k groups (lane survival-1, 2026-11-29), as lifelines 0.30.3
 `statistics.multivariate_logrank_test` (`logrank_test` is its two-group case; checked against statistics.py:776-852

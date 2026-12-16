@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`checks/native_tests/scvi_member_check_suite.mojo` as one TestSuite test: SCVI's settings words in core against the
 words the Python door writes for the same settings (lane nn-scvi)."""
 from std.testing import TestSuite

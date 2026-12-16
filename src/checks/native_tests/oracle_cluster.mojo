@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The clustering estimators against their pinned fixtures (lanes oracle-G4 and oracle-G4b, 2026-12-04).
 
 checks/oracle_fixtures/cluster/ holds one file per estimator (written once, offline, by tools/oracle/gen_cluster.py;

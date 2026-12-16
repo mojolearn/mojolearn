@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # NON-MAXIMUM SUPPRESSION ON THE TAPE (lane onnx-ops-4, 2026-11-29): ONNX NonMaxSuppression in a fixed shape.
 #
 # Session codes (autograd/ops_api.mojo, tested after every older code; bindings/mojolearn/ops.py

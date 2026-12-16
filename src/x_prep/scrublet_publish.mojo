@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THIS COLUMN'S SCRUBLET OPERATIONS TABLE (sub-lane split-stack-prep, round 3, 2026-12-08): the Scrublet statements of
 core/member_route_rows_fam2f.mojo `fam2f_scrublet_tables`, moved unchanged so that one body serves the single
 library (x_prep/seam_prep.mojo `seam_scrublet_ops_publish`, inlined) and the prep unit (capi/split/unit_prep.mojo,

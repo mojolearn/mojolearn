@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`compute_quantiles_fast` against `compute_quantiles` on the same device (ensemble/checks/quantiles_fast_check.mojo).
 
 Registered by lane w47-orphans (2026-12-12): the family file was a standalone main() that no plan ran (its own

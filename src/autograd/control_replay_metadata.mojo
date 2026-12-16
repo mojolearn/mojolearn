@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # One native replay owner per component of a public control-flow operation.
 from autograd.program import OpsProgram
 from autograd.program_replay_metadata import PreparedProgramReplay

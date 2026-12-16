@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device and host linalg entries return the same words on the original inputs.
 
 Ported from test_linalg_decompositions.py (the four `*_device_equals_host_byte_for_byte`

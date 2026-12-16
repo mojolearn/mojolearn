@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Kalman filter's per-series initialization, one body for the device kernels
 (arima/impl/batched_kalman.mojo `init_batched_kalman_matrices_kernel`, `kalman_init_state_kernel`) and the host column

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_neighbors member's fit admission in the core (lane fam1-d, 2026-12-06): the data checks OneClassSVM's public
 fit makes that lived only in the Python adapter (bindings/svc_ocsvm_boundary_unpack.mojo `oc_fit_unpack`), here byte
 for byte, so the C, R and Mojo callers of core/xneighbors_member.mojo kind 2 are refused in the same words and order.

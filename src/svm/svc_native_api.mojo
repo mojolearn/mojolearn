@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed SVC transport: the requests of a binary solve and of a machine's
 query, and one driver over the SVM binding's two entry tables. Every
 provider keeps its existing solver, query, epilogue and glue owners; this

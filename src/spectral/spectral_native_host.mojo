@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host spectral adapter: the existing numerical entries and their image context."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from spectral.spectral_native_api import (

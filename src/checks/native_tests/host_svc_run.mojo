@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The explicit host SVC's RUN decisions (bindings/host_svc_run.mojo, lane typed-core-L4): the operation codes, the
 kernel codes, the index bounds and the epilogue layouts the door calls, with the door's words."""
 from std.testing import TestSuite

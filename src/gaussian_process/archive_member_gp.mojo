@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILES OF THE GP MEMBER (lane lack-a2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md section 6; the owed
 work core/archive_member_entry.mojo `archive_pending` named for lane M-GP, now possible: the kernels are C values, the
 GP family's SPECIFICATION states, core/schema/gp_kernels.json): `mojolearn-gp-1` (GaussianProcessRegressor) and

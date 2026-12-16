@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`feature_importances_` of a fitted gradient-boosting model, THE DEVICE
 COLUMN (lane mf-imp6, 2026-11-23). What is summed, the bit rules and the

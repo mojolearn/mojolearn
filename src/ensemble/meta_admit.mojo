@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META ADMISSION WITHOUT PYTHON, THE COMMON PART (lane p3-e0 META-CORE, pass 3, 2026-12-06;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3, 3.5): what every META kind's C admission (the E1 lanes' core/meta_admit_<x>.mojo)
 needs to turn NESTED STATE HANDLES and the META's settings into the plan core/ensemble_member.mojo makes states from,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FFT FUNCTIONS' ENTRY (lane P3-F3b, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row F3b and section 4):
 `mojolearn.fft.functions.v1`, one Python-free `NativeDescriptorCall` for the eighteen public functions of
 `mojolearn.fft` (bindings/mojolearn/fft.py): the typed entry of the sequence their Python door holds today

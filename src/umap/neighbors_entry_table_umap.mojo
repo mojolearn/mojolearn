@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The UMAP operations table (lane calltable-cn-umap, 2026-11-11): the UMAP
 entries of the metrics binding `_mojolearn_metrics` (device,
 umap/ops_entry_device.mojo) and of its CPU column `_mojolearn_metrics_host`

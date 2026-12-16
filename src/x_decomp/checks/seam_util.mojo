@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Plumbing of the decomp lane's seam checks (pass 2, lane/algos-decomp): the
 planted fixture, pointers onto host lists, bit comparisons, the VACUOUS guard

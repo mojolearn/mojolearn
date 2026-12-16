@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Repeatability of the manifold decomposition kit (plan
 NATIVE_ENTRY_POINTS_AFTER_0866 rows N290, N291, N295, N301), natively.
 

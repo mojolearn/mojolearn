@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MIXED-PRECISION TRAINING OF A SEQUENTIAL MODEL (lane mixed-precision, 2026-12-07): PyTorch's automatic mixed
 precision, `torch.autocast(dtype=torch.float16 | torch.bfloat16)` around the forward and the loss, and

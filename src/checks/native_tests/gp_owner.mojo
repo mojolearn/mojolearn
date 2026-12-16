@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent lease identities and query scratch owners across host cores.
 
 No fake lease reaches a provider. Scratch fields are never captured by a

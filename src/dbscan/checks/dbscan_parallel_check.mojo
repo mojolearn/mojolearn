@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing DBSCAN oracle/branch gates with distributed neighborhoods enabled."""
 from dbscan.checks.dbscan_check import (
     check_dbscan,

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`training.chunked_lm_head_loss`, `clip_grad_norm_`, `accumulate_grads` and `mlp_inference_sessions` on training
 device arrays (lane vdf-linalg3, 2026-11-24; training/dev_tensors_layers.mojo): for small fixtures, the device-array
 form (inputs uploaded once into handles, results read back from handles) gives the same bytes as the host-address

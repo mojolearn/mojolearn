@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Lane ag-import-kernels (plan MODEL_IMPORT (git history) 3.3): checks of the
 # import elementwise family on any executor (HostExec, Metal, NVIDIA, AMD).
 # Each case prints one `IMPORT <kind> <case> digest <d>` line; the digests

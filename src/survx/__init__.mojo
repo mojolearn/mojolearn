@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # TWO COLUMNS (GPU-gap round, lane cov-nf-b, 2026-12-01; replaces the coverage round's CPU-only note). Every survx
 # body that writes a published word runs on the host cores and on the device from ONE source: the reads

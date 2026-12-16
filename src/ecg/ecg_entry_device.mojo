@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The GPU column's entry of the ECG functions (lane NEW-BIOMED, 2026-12-06): the table `mojolearn.ecg.v1` of
 ecg/ecg_entry.mojo (the same operations, request words and refusals), every operation on ecg/qrs_device.mojo.

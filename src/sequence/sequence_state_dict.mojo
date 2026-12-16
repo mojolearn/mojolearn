@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """state_dict / load_state_dict of the recurrent models (LSTM / GRU / RNN regressors and classifiers) IN CORE (lane
 lack-b2, 2026-12-07). Python-free.
 

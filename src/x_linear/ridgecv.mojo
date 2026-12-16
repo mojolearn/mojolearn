@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RidgeCV with cv = k (lane/neural-pass91, 2026-10-01): the mean held-out
 R^2 of every alpha over scikit-learn's KFold(k) (contiguous folds, the first

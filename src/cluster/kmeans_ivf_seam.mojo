@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE K-MEANS STEPS OF THE IVF-FLAT DEVICE BUILD, REACHED THROUGH THE CLUSTER UNIT (audit of lane untangle2-map,
 2026-12-09, section I). The typed entries the nbr stack's IVF-Flat build and extend
 (ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo) call where they called the k-means modules directly: each hands its

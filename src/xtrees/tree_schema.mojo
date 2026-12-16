@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DECISION TREE SCHEMA'S FINISH (lane M-TREES, pass 3, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C18):
 DecisionTreeClassifier / DecisionTreeRegressor with `splitter='random'` on the C path. Python-free.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FIT NOTICES of a member state: the ONE mechanism through which a member
 fit's warnings reach the user (lane fx-audit, audit-trees F1 and
 audit-classical-2 F1).

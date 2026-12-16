@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE LM_TOKENIZER SCHEMA'S PARAMETER HOOK (lane LM1, pass 3, 2026-12-07; docs/plans/SCHEMA_READER_SPEC.md C16):
 `TokenBatches.data_schedule(**extra)`'s keyword arguments, which Python adds to the returned record

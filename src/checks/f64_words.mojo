@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """float64 words from float32 values by integer bit work (lane apple-fast-q-clf,
 2026-10-04): FAST predict_proba's float64 output (x_prep/proba64.mojo,

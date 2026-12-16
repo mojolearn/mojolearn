@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of OrdinalEncoder: the typed requests of transform and
 inverse_transform and the stage builders of their x_prep programs (lane
 dw-prep-encode, 2026-11-21). The fit's programs are the shared category

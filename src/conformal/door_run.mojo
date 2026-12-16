@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The conformal estimator wrappers' admission comparisons on typed words (lane L9m, wave 6): the two loops over
 values that bindings/conformal_estimator_door.mojo ran in its UNPACK besides driving the wrapped estimator, MOVED

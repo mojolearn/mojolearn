@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FITTED SHAPE OF THE NEURAL AND SEQUENCE FAMILIES (lane fam2-g, 2026-12-06; spec C30 "Shapes ... READER adds
 the rows the lanes give", fam1-g N9): [features, outputs, classes, rows] of a FITTED Mlp, Sequence, Cnn, Forecast or
 ForecastSeq state, read from the SCALARS block each member documents (one export, no copy). The orchestrator wires

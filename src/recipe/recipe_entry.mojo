@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RECIPE WRITER IN CORE (lane misc-b, 2026-12-07; Andrew: everything behind the C interface): `mojolearn.recipe`
 of the old package (bindings/mojolearn/_verify_recipe.py:393 `recipe`, its estimator form) through the generic C
 function call, routed by core/function_rows_misc_b.mojo (table mojolearn.recipe.v1). Python-free.

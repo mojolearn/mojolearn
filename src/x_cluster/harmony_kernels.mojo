@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Harmony's device kernels (lane sc-stats-1): one thread per cell of each body in x_cluster/harmony_bodies.mojo.
 A sum over the cells is a part kernel (one thread per chunk and output word) and a fold kernel (one thread per
 output word) over the same fixed chunks as the host column (`hm_parts`; lane sc-leftovers-2).

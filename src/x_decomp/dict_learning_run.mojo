@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the native dictionary-learning owner (DictionaryLearning,
 MiniBatchDictionaryLearning, SparseCoder, SparsePCA, MiniBatchSparsePCA and
 `sparse_encode`; bindings/dict_learning_native.mojo is UNPACK and PACK):

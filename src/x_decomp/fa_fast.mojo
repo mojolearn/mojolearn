@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST on Apple (lane/apple-fast-fa@3efbce2af, 2026-10-03; recovered onto
 main 2026-10-04 by lane/apple-fast-rec-fa-robust, every define default OFF and

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """python/mojolearn/tests/test_x_trees_sanity.py `test_voting` through the typed vote RUN
 (xtrees/trees_meta_vote_run.mojo; lane bm-meta-2, 2026-11-22; the Python test stays): decision-tree members
 fitted by the host image (checks/native_tests/py2mojo_forest_fits.mojo) on the `_clf()` / `_reg()` splits

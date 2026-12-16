@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The scoped Apple kernel's shared lower-triangle subtract (F02) for
 MOJOLEARN_CHOL_FAST_SHARED_SUB (Apple FAST, default OFF, opt-in).
 

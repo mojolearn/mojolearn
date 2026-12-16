@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Path fingerprints of the chem family (lane nf-chem, 2026-12-01): every simple linear path of `min_path` to
 `max_path` bonds between heavy atoms, the Daylight / RDKit topological fingerprint with RDKit's

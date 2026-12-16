@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multi-output Ridge runs of the GPU estimators binding
 (`bindings/_mojolearn_estimators.mojo`), its one `abi("C")` entry in the
 ridge multi table (core/linear_entry_table_multi.mojo), and its publication

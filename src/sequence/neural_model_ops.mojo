@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The operation codes of the sequence model table (`model_native_v1`, sequence/model_host_dispatch.mojo /
 sequence/model_device_dispatch.mojo), moved UNCHANGED out of sequence/neural_model_dispatch.mojo (which imports them
 back) by sub-lane split-stack-nn (round 3 untangle, 2026-12-08): a member that calls the table through its route's

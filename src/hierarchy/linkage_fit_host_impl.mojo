@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed host single-linkage fit of `bindings/_mojolearn_linkage_host.mojo`
 and `hierarchy/solver_descriptor_host.mojo`: moved whole from
 `solver/mojolearn_solver_host_impl.mojo` (lane binding-split-1, 2026-11-28)

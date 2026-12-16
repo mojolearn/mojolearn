@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THIS GPU COLUMN'S FOREST STORE TRANSPORTS, PUBLISHED BY ITS ROUTE ROWS (lane w73-providers, 2026-12-14).
 
 A forest member on a GPU column with a resident scope and a pin puts X, its labels and its weights into the image's

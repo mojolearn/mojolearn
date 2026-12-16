@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Feature partitions for the QN objective's X-transpose times dZ.
 
 Each output cell keeps the one-device chain: the tile order of

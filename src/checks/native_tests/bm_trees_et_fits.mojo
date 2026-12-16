@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host ExtraTrees fits (and DecisionTree*(splitter='random'), which fits one inner extra-trees tree) for the Mojo
 checks that replaced numeric Python tests (lane bm-trees, 2026-11-22). Importable; no `main()`, no `test_*`.
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The covariance family (lane new-finance, 2026-12-06): EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS and
 the functions, through their programs (covariance/run.mojo) on the host x_prep transport (covariance/fn_entry.mojo
 `cov_fn_plan[False]`), against CLOSED FORMS of scikit-learn's formulas (no expected number comes from Mojolearn):

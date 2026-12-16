@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native label and id words of the Python doors (lane i3-move-data-loops,
 2026-11-09): the loops over label, id and code words that lanes P1/P2/P3
 wrote in the binding shells (bindings/mani_umap_native.mojo,

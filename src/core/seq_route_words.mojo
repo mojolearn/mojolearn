@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The member-store bit of a route's flags, alone (lane w55-layers, 2026-12-13). A leaf: no imports. Words only.
 
 It was defined in core/seq_member_rows.mojo (the resident route's row reading: the arena cache, the x_sequence entry

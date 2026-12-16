@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """JPEG BASELINE AND EXTENDED SEQUENTIAL DCT, 8 AND 12 BIT (lane dicom-jpeg, 2026-12-07): the decoder of DICOM's
 JPEG Baseline (Process 1, 1.2.840.10008.1.2.4.50) and JPEG Extended (Process 2 and 4, .51) frames, Huffman coded,

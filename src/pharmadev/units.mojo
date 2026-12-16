@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The units of the drug-development family (lane nf-pharmadev, 2026-12-01): one subject's non-compartmental
 analysis, one dose-response curve, one PBPK subject. The device kernels (pharmadev/kernels.mojo, one thread per unit) and the host column

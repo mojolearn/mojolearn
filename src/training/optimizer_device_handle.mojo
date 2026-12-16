@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native training-device handle ownership; boundary scopes manage the GIL."""
 from training.optimizer_native_api import OptimizerNativeDriver
 

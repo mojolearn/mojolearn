@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Unicode-3.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Fixed IBM CP437 byte mapping (Unicode mapping data).
 # License: docs/licenses/UNICODE-LICENSE.txt. Prepared at development time;
 # runtime decoding does not load Python or a codec registry.

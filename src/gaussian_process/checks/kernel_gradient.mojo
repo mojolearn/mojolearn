@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """dK/dtheta on the device (2026-09-15): the `eval_gradient` arms of
 scikit-learn 1.9.0 `sklearn/gaussian_process/kernels.py`, for every node kind

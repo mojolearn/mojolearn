@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The IDENTICAL GEMM's fold and leaf helpers that read no launch construct
 (moved out of gemm/checks/gemm_identical.mojo on 2026-12-03, which imports them

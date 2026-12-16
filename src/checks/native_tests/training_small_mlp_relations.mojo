@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SmallMLPTrainer's whole-step relations on its captured program (lane
 tests-to-mojo-neural, 2026-11-15; moved from
 python/mojolearn/tests/test_small_mlp_surface.py

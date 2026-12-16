@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META MEMBER'S ITERATIVEIMPUTER KIND, HANDED TO ITS OWNER (lane untangle3, 2026-12-09; untangle-classical-AUDIT.md
 F, O6: x_prep -> trees). The IterativeImputer owner of the prep stack (x_prep/meta_iterimp_owner.mojo) makes a
 META_ITERIMP state of the META member at NEW (it names the member's entry) and, for a supplied estimator, lends that

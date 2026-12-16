@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE WITH NO PYTHON: the Mojo-only executable of core/tests/member_smoke_suite.mojo (its module note: the
 StandardScaler and KMeans member entries called directly on the host column, the schema reader's cases, the sparse
 admission and the presented labels). The cases live in the suite so the registered entry

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IVF-PQ's per-seam proof (DEVIATIONS 5800, 5801, 5803, 5804; IDENTITY_PATHS row 180):
 the device build and search equal the independent host oracle

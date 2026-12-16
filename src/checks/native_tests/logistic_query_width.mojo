@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native feature-width contracts with analytic, independently chosen answers.
 
 Each fixture owns its scalar metadata. Independent fixtures run through the

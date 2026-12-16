@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Group and instance normalization (lane nn-norms, 2026-11-23; autograd/nn_norms.mojo, the Sequential layers
 autograd/model_blocks.mojo LAYER_GROUP_NORM = 54 and LAYER_INSTANCE_NORM = 55).
 

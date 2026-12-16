@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The member entry of the Gp family (MEMBER_FAMILY_GP = 23, schema
 `MEMBER_ABI`; recipe MEMBER-ABI-V2.md, form core/kernel_ridge_member.mojo).
 Python-free RUN: it dispatches to the family's typed GP provider requests

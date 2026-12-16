@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DTYPE WORDS OF THE MEMBER ABI, WITH NO IMPORT (moved unchanged out of core/member_abi.mojo, 2026-12-14): the
 element dtype codes (MOJOLEARN_DTYPE_<N> == MEMBER_<N>), the dtype part of a dtype word, the bytes of one element and
 the zero-width columns word. A module that only needs these words (core/result_array.mojo, core/result_store.mojo,

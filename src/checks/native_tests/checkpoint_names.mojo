@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Checkpoint tensor names of any length (lane nn-fix-4, 2026-11-23).
 
 training/checkpoint.mojo format version 1 held a tensor name in a 16-byte NUL-padded field, so

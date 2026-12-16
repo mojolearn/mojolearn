@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN of accuracy_score, confusion_matrix, precision/recall/f-score and
 # log_loss (bindings/mcls_classify_door.mojo): the typed sums records, the
 # COUNT tail, the probabilities' and row-mean stages and the post-run flag

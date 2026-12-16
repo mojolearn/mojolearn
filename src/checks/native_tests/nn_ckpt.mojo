@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Activation checkpointing (lane activation-ckpt, 2026-11-25): `Session.checkpoint`, session code 119
 (autograd/nn_ckpt.mojo, autograd/ops_api.mojo `OpsSession._ckpt*`, autograd/nn_ckpt_frontend.mojo), and
 `Session.scan(..., checkpoint_every=k)` (scan format 3, `OpsSession._scan_ckpt_run` / `_ckpt_scan_backward`).

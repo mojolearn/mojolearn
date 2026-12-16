@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Lane ag-pass6-fold (2026-10-19, PASS6_IDEAS idea D(2); identical): the loss
 # terms folded inside the blocked fold's leaf, and the loss's one-launch VJP.
 # Element bodies shared by HostExec and DeviceExec through

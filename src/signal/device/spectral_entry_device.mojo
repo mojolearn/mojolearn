@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The spectral estimators' function entry on a GPU column (lane new-signal, 2026-12-06): the request of
 signal/spectral_entry.mojo, decoded there, run by the device runners (dpss_run_device, mt_run_device,

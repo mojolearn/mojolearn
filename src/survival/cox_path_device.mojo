@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Cox elastic-net path on the GPU column (lane NEW-BIOMED, 2026-12-06): survival/cox_path.mojo's path over the
 shared device steps (survival/survival_device.mojo `DeviceCoxSteps`, built once for the whole path), so every Newton

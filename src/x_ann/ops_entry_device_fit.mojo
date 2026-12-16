@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The fit operations of the device column of the ANN operations table
 (core/neighbors_entry_table_ann.mojo, operations 10 to 15; lane dw-neighbors,
 2026-11-21): the typed bodies of the GPU binding's build exports

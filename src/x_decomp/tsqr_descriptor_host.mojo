@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # LinearRegression's TSQR table on the host binding of the linear family (lane untangle-loads-2, 2026-12-02):
 # the x_decomp kernel-call ABI (x_decomp/descriptor_schema.mojo, `XD_ABI_NAME`) restricted to what
 # core/linear_ols_run.mojo and core/linear_tsqr_run.mojo call on the host: the image words and the address

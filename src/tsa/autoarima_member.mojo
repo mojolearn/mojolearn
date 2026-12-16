@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AUTOARIMA AS A MEMBER (family 58 `MEMBER_FAMILY_FORECAST_X`, kind 7; lane P3-N-AUTOARIMA, 2026-12-06): the entry
 `autoarima_member_v2`, compiled into the C library and the Mojo API, over the one body tsa/auto_arima_search.mojo
 (the search, fit and forecast the Python doors held). The route row (tsa/autoarima_rows.mojo, hooked into

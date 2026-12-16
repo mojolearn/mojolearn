@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`checks/native_tests/nn_graph_layer_check_suite.mojo` as one TestSuite test: GCNConv, SAGEConv, MoEBlock and
 Embedding constructed in core against the doors' draws and copies (lane nn-graph), and Embedding's forward into a
 tensor of a host session against hand-derived rows (the CPU library's form of the session-tensor forward; a GPU

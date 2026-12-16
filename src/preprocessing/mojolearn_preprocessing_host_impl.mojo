@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed host scaler checks and bodies moved word for word from bindings/_mojolearn_preprocessing_host.mojo."""
 from std.math import isfinite
 from core.host_finite_scan import host_all_finite_list

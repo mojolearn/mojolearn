@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 from std.testing import TestSuite
 from ensemble.checks.builder_kernels_check import run_checks
 

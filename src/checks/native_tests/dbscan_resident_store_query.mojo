@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DBSCAN predict over query rows already on the device (lane vdf-scope-cluster6: DBSCAN_RESIDENT_QUERY_STORE,
 core/dbscan_native_device.mojo `resident_store`, core/labeled_reference_resident.mojo `src_rows`; the member's
 `_predict_rows` on a model-selection fold's test rows taken into the estimators store).

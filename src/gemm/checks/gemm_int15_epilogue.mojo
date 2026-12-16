@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The epilogue of `mojolearn.identical.gemm.int15i64.v1` as ONE device
 function a kernel calls at its store: the three exact Int32 sums of a cell

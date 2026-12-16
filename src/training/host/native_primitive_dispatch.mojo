@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Shared provider table for CPU training primitives. Existing public bindings
 # and this table call the same relocated host helpers, preserving arithmetic.
 from checks.numerics import GLOBAL_NUMERIC_MODE

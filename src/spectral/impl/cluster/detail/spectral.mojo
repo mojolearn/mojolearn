@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """cuVS `cpp/src/cluster/detail/spectral.cuh` (v26.08.00):
 `cuvs::cluster::spectral::detail::fit_predict`, the graph overload

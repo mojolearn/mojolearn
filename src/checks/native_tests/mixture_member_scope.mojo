@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCOPED FOLD of the GaussianMixture member (lane vdf-scope-cluster2b, core/mixture_member.mojo `_rows`,
 core/member_scope_rows.mojo, mixture/mixture_store.mojo).
 

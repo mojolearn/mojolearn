@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """AN ANNDATA .h5ad FILE, READ IN CORE (lane hdf5, 2026-12-07; brief item 3): every language reads an .h5ad file's
 elements through the one C library, with no Python library (the old package left the file to anndata's own reader;

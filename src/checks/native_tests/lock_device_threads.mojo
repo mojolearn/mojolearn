@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FAMILY THREAD CASE IN PLACE, FOR THE ROOT-0 CASE ONLY (lane lock-device, 2026-12-09): a family whose kinds carry
 MEMBER_GIL_FREE takes no process lock at its C calls (core/process_lock.mojo), so two states of it must run at once and
 give what one thread gives. Suite module (no `main`; AGENTS.md part 6).

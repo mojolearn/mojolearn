@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHICH CONSTRUCTIONS BY NAME THE SAVED-FOREST LOADER MAKES (lane split-seams-b, 2026-12-08): core/host_forest_admit.mojo
 `host_forest_serves`, moved here unchanged so that the shared construction (core/member_host_params.mojo) asks it
 without compiling the trees family's loader (core/seam_host_forest.mojo makes the construction). host_forest_admit

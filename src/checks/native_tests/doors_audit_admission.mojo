@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The admission rows lane deleted-doors-audit (2026-12-09) put back into the core: each a check, refusal or
 conversion the deleted Python doors (bindings/*.mojo, commit e8b04101e1) made before the kernel call and no
 successor made. Each test calls the core function every public call reaches (core/member_host_surface.mojo and the

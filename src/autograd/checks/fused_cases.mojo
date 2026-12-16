@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The fused linear node (tape.linear / linear_into) against the same graph
 # recorded from matmul, add and an activation, on one executor. The two fold
 # differently (the fused bias gradient is the hand MLP's column sum, the

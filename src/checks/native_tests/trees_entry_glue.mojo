@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The trees entry table's x_trees glue entry, reached natively.
 
 Ordered preconditions first (they share the one process table): a caller

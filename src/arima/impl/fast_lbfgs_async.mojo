@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The per-series batched ARIMA L-BFGS (`batched_fit.mojo::batched_min_lbfgs`
 takes it whenever the fit holds the stacked evaluation workspace: FAST on

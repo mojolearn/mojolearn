@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The digest of a fitted model: one SHA-256 over its fitted fields (RUN, typed).
 
 `fitted_digest_hex(class_name, members)` is the whole of `model.digest_` below

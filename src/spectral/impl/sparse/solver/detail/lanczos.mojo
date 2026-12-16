@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`raft/sparse/solver/detail/lanczos.cuh`: the thick-restart Lanczos
 eigensolver cuVS's spectral embedding calls, function for function.
 

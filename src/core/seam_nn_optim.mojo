@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HOST DOOR'S CALLS INTO NN_OPTIM AND NN_SCHEDULE (lane split-build round 2, 2026-12-08; the schedule call added by
 lane core10, 2026-12-09, the one rule-a layering edge core9 left): core/member_host_door.mojo keeps a construction's
 explicit device word in the optimizer's slot, and a schedule made by `from_config(cfg)` takes cfg['device'] into its

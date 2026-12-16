@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ProphetForecaster's input preparation (lane cgr4-py-compute: it was numpy
 in `_x_sequence_prophet.py`): the time axis in float64 days, its checks

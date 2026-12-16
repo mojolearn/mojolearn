@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE BODY of the revised simplex method of one linear program, two phases, with BLAND'S RULE (lane nf-lpqp,
 2026-12-01; moved out of optimize/host/simplex_host.mojo into the shared body by lane cov-nf-b, GPU-gap round,

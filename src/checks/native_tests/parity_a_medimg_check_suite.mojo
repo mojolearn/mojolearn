@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """compute_confusion_matrix_metric's seventeen rates and its metric names in the core (lane checks-a, 2026-12-09;
 suite module, no `main`: checks/native_tests/parity_a_medimg_check.mojo runs it). From the old package's
 bindings/mojolearn/tests/test_medimg_metrics.py at e8b04101e1^ (`test_confusion_matrix_metric_formulas`: the metrics

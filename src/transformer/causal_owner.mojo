@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed words of the CausalLM native model owner (no Python).
 
 A public CausalLM operation decides its route and checks its state from

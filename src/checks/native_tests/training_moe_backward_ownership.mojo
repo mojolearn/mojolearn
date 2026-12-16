@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The MoE backward keeps every output buffer until its writer finishes
 (moved from python/mojolearn/tests/test_moe_backward_ownership.py, lane
 tmig-training-2, 2026-11-15), through the entry every binding calls,

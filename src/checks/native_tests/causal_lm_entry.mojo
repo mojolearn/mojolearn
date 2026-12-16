@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CausalLM entry table's four entries, reached natively (lane
 calltable-causal-lm, 2026-11-11).
 

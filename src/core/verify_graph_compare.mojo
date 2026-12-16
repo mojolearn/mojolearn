@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The comparison of two verify-graph reports (core/verify_profiles.mojo `verify_graph --expect`), cut out of that
 module on 2026-12-16 so that a native check runs it alone (tests/native/verify_graph_compare_check.mojo): this file
 reads two JSON texts and nothing else; it runs no lane.

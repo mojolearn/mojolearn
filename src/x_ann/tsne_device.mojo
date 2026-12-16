@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """t-SNE on the device: one thread per cell of `x_ann/tsne_core.mojo`; the
 symmetrization runs on the device too (`x_ann/tsne_sym_device.mojo`, the

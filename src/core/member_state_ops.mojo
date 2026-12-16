@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE'S STEPS OF A TABLE STATE'S MINT, FIT AND FREE (lane CORE-VERIFY, 2026-12-06; a move, not an experiment).
 
 These three bodies were capi/mojolearn_core_capi.mojo's own (`_mint`, `_free` and the core half of

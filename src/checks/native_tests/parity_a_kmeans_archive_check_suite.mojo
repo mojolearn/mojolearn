@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KMeans.load's schema refusals in the core reader (lane checks-a, 2026-12-09; suite module, no `main`:
 checks/native_tests/parity_a_kmeans_archive_check.mojo runs it). From the old package's
 bindings/mojolearn/tests/test_host_model_kmeans.py at e8b04101e1^ (`test_a_meta_of_the_wrong_length_refuses`,

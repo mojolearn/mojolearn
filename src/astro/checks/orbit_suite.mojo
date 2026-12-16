@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The astro family's orbit checks (lane nf-orbit, 2026-12-01), through the host column's table path
 (astro/host/host.mojo `astro_run_host`, the same items the device runs), against references this check derives:

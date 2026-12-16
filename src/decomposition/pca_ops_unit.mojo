@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The decomposition unit's answer to SEAM_DECOMP_PCA_OPS_ENTRY / SEAM_DECOMP_PCA_OPS_PUBLISHER (lane
 untangle-classical, 2026-12-09; core/seam_ids_decomp.mojo): the values decomposition/seam_pca_ops.mojo's single form
 returns, from this unit's own compiled tables. Once per Scrublet construction that finds the table unpublished. The

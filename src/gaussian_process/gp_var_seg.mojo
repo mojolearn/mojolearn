@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """fix-kg1-kernel (2026-10-04, audit B13): the SEGMENTED fold of the GP
 predictive variance, `sum_i v[i][t]^2` over the training axis, shared by

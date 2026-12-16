@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The stand-in schedule entry of `ParallelByteSession` (bindings/parallel_byte_native_run.mojo), shared by
 the `parallel_byte_session` and `cross_vendor_loopback` checks.
 

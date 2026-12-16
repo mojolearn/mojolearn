@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # DEVICE AND HOST (GPU-gap round, lane cov-nf-b, 2026-12-01). Every fit (GEE, MixedLM, MixedGLM) and every read
 # (conf_int, predict) runs on both columns from one word body each (mixedmodels/*_words.mojo over core/d64_words.mojo

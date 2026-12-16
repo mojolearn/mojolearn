@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Gate for `core/soft_f64.mojo` (lane hr2-gbdt-host).
 
 HOST: every soft operation against the host's hardware double over random

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL SESSION STACK UNIT of the split C library (sub-lane split-stack-nn, round 3 untangle, 2026-12-08; cut
 into four units on 2026-12-15; core/split_unit.mojo): the autograd program / session runtime, reached by the family
 units (nnsession, nnlayer, nnmodels, nnscvi, lmcausal, evidence) through their COARSE calls only

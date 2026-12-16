@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The NMF native table's operation codes and their count (moved unchanged out of x_decomp/nmf_native_api.mojo,
 which imports them back). A LEAF of the linalg stack: the decomposition rows read the count without importing the
 solver. Kept apart from the init codes of x_decomp/nmf_words.mojo: one table, one module."""

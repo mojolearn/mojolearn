@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resident device store's transport operations and the store entry the
 base GPU binding publishes (lane lane-loads-3, 2026-11-28; table and reasons:
 core/store_entry_table.mojo).

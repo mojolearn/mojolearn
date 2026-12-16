@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The transfer kit's own check (`checks/native_tests/kit.mojo`).
 
 Device column: every dtype the checks move goes up and comes back bit for

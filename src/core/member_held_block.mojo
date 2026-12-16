@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HELD-STATES BLOCK (leftovers2, 2026-12-07): the one block name by which a member that holds other C STATES
 (handles of the C state table, each with its own record: the conformal classes' fitted copies, family CONFORMAL 55)
 hands them to the model file's walk (core/member_meta_archive.mojo, form 2: each held state saved as a whole NAMED node,

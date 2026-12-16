@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GPU image's column of the IVF-Flat operations table
 (core/ivf_entry_table.mojo; lane dw-neighbors, 2026-11-21): the bodies of the
 `ivf_flat_*` exports of bindings/_mojolearn_ivf.mojo after their reads of the

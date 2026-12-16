@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The small dense linear algebra of the optimize family, written ONCE (AGENTS.md "One body per operation"): every
 device kernel (optimize/device.mojo) and every host task (optimize/host/host.mojo) calls these bodies, so the host

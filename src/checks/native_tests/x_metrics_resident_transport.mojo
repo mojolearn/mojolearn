@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_metrics resident transport (lane vdf-xm-transport, 2026-11-24; ONE
 store, lane vdf-xm-wire): a metric program whose X input is a slot of the one
 resident store (the x_prep image's, x_prep/store_slot.mojo) reads the same

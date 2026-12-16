@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Resident ragged quantile caller for stable radix preparation.
 
 Sorts every admitted segment, then executes the existing quantile_unit's

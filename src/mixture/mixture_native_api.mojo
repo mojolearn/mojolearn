@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed transport for the default GaussianMixture entries (`gmm_fit`,
 `gmm_fit_predict`, `gmm_score_samples`, `gmm_predict_proba`, `gmm_predict`,
 `gmm_score_bic_aic`) of `_mojolearn_mixture` and `_mojolearn_mixture_host`.

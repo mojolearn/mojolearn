@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The x_decomp kernel-call table of the host binding (x_decomp/descriptor_schema.mojo),
 # exported by bindings/_mojolearn_x_decomp_host.mojo as `x_decomp_native_api_v1`.
 # The host image has no device pool: it serves the host-address operations on

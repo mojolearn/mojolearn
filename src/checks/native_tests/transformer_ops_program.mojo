@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The transformer primitives of the native ops session (autograd/ops_api.mojo
 OPS_RMS_NORM, OPS_ROTARY, OPS_TRANSFORMER_LINEAR, OPS_TRANSFORMER_SOFTMAX,
 autograd/transformer_primitives.mojo), moved from

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Holt-Winters `initialization_method`: the estimated initial states
 (ported from python/mojolearn/tests/test_holtwinters_initialization.py
 `test_estimated_is_the_default_and_refits_to_the_same_bits` and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The NPY v1.0 header and the npz member order of `mojolearn._serialize`'s
 codec (`encode_npy`, `write_npy`, `write_npz`). Python-free.
 

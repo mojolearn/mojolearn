@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Row-sharded GaussianMixture E-step. Whole rows move, never partial sums.
 
 Every E-step quantity before the mean log likelihood is a pure function of

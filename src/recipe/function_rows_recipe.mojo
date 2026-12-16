@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane recipe-core (2026-12-07; core/function_route.mojo THE ROUTE ROWS): one table.
 
   mojolearn.verify_recipe.v1        core/recipe_run_entry.mojo: verify_recipe (the old package's `verify --recipe`:

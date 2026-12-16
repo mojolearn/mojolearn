@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Jones (1980) transform and its invertibility test, ONE body for the device kernels and the host column
 (lane design-choices, decision 4; care-series design choice 2): arima/impl/timeSeries/jones_transform.mojo

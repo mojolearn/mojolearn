@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The IVF-Flat kind of the neighbors member (core/neighbors_member.mojo,
 lane IVF, wave 6): its numbers, shared by the member and by the doors that
 call it (bindings/ivf_held_door.mojo, bindings/neighbors_ann_native_door.mojo,

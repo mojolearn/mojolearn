@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GPU training image's public training operations of the optimizer
 native table (word layouts: training/optimizer_native_extra.mojo). The same
 device kernels, on the same contexts, that the image's Python entries of the

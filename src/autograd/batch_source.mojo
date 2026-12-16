@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE BATCH SOURCE: streamed, variable-sized training batches read from sharded files on disk, in Mojo
 (lane batch-source, Andrew 2026-11-25: "train any custom model on streamed, variable-sized batches").

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN pieces of bindings/tsvd_native.mojo: the minimum-shape refusal text. Typed Mojo only, no Python
 import (tools/python_free_dirs.sh); moved unchanged (lane rs-decomposition,
 2026-11-12). Lane typed-core-L1 wave 2 (2026-12-04): every route, threshold and value-dependent refusal the door

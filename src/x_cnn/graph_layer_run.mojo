@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GCNConv / SAGEConv graph build and host-form backward as typed RUN entries
 over integer and float32 buffers (lane py-msel-prep-cnn, 2026-11-14).
 

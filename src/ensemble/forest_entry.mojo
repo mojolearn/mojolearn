@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The dispatch and publication of a forest image's native entry (lane
 calltable-forest, 2026-11-11; ABI in core/forest_fit_request.mojo, table in
 core/forest_entry_table.mojo).

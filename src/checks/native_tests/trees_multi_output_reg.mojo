@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multi-output tree REGRESSOR, the multi-output out-of-bag outputs and the per-output class weights on the host
 column (lane trees-multi2, 2026-12-09; the classifier's checks are trees_multi_output.mojo).
 

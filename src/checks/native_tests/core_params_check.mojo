@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane core-params' bodies (2026-12-07): the TREE value the core reads (core/member_param_tree.mojo:
 the JSON text of a value an adapter used to json.dumps, a whole param_grid's shape and candidates, torch's param
 groups), parsnip's arguments as an estimator's parameters (core/member_parsnip.mojo) and the derived params of a

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BYTE LANGUAGE MODEL TRAINER IN CORE (lane LM2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.6, family 71
 LM_BYTE): the whole state of one `LanguageModelTrainer` (Python: bindings/mojolearn/_byte_lm_impl.py
 `SmallByteLanguageModelTrainer`) and every operation its public methods run, in typed Mojo, reached by the C library's

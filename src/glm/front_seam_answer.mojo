@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR UNIT'S ANSWER TO THE FRONT'S SCHEMA-FINISH SEAMS (lane untangle-front, 2026-12-09; asked by
 capi/split/unit_linear.mojo `_answer`): the split form of core/seam_schema_finish.mojo sends LinearSVC / LinearSVR,
 LogisticRegression, the SGD and the XLINEAR estimators' finishes here (core/seam_ids_front.mojo layouts: addresses

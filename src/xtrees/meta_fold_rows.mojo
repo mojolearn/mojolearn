@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD IN PLACE of the meta-estimators' public doors (lane vdf-meta3, 2026-11-24): the index words a meta fit
 reads a model-selection fold (`_arena_io.DeviceRows`: a host float32 base and int64 row numbers) with, out of its
 base, so that no row of the fold is gathered on the host (bindings/trees_public_meta_door.mojo `_meta_x_fit`).

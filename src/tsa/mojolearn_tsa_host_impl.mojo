@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Holt-Winters host fit body moved word for word from bindings/_mojolearn_tsa_host.mojo."""
 from std.math import isfinite
 from std.memory import bitcast

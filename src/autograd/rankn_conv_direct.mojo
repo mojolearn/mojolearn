@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE DIRECT 3-D CONVOLUTION AND TRANSPOSED CONVOLUTION OF THE TAPE (lane conv3d-direct-1, 2026-11-29).
 #
 # MEMORY OF THE COLUMN PATH (autograd/rankn_conv.mojo _rankn_conv, autograd/nn_conv.mojo _conv_transpose), Float32

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The RESULT-field builders and readers shared by the core checks (thin5,
 thin6): a rank-1 int64 field, and the "@nesting" declaration of one path.
 Fields are found by the core's own `_field_at` (core/function_call.mojo).

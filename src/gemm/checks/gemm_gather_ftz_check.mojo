@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Gather-kernel input-flush gate, including all-leaf and grouped launches.
 
 Subnormal operands times 2^100 expose an omitted operand flush. Compare every

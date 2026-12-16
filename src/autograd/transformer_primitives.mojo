@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Capturable native RMSNorm and full-width Llama rotary embeddings. These
 # native rules add first derivatives; higher-order admission remains explicit.
 from std.math import isfinite

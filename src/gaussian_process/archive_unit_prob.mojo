@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROB UNIT'S MODEL FILES (lane split-wiring, 2026-12-09): the GaussianProcessRegressor and
 GaussianProcessClassifier branches of core/archive_member_entry.mojo `_save_members` / `_load_of`, moved here unchanged
 from kernel_methods/archive_unit_kernel.mojo. Round 3 moved Gp from the kernel unit to the prob unit

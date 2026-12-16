@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN of the probability, hinge and ranking metrics
 # (bindings/metrics_exp_rank_door.mojo): the typed program pieces and the
 # post-run checks. No Python import (tools/python_free_dirs.sh).

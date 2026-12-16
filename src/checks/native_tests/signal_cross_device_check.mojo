@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The cross-spectral, time-frequency, jackknife and covariance functions' device column equals the host column BIT
 FOR BIT (lane new-csp, 2026-12-06): the requests of signal/checks/cross_suite.mojo through
 signal/device/cross_entry_device.mojo's runners and signal/host/cross_entry_host.mojo's; every output word must be

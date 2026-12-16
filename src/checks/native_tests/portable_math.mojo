@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pinned standard-normal helpers the product runs natively
 (bindings/normal_dist_helpers.mojo: erfc64, normal_cdf64, normal_inv_cdf64),
 held to the references their deleted Python twins in `_portable_math` were

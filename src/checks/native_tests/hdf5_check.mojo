@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane hdf5 (core/hdf5_file.mojo, core/hdf5_heap.mojo, core/hdf5_read.mojo, core/hdf5_data.mojo,
 core/netcdf_read.mojo, medimg/formats_minc.mojo, core/h5ad_read.mojo): tiny HDF5 and NetCDF files are built here as
 byte lists, field by field, from the layouts of the HDF5 File Format Specification 3.0 and the NetCDF Classic Format

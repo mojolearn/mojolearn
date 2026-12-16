@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The spectral estimators against their pinned reference fixtures (lane new-signal, 2026-12-06; audit-new-signal):
 dpss (SciPy), psd_array_multitaper (MNE), multitaper_ftest (Thomson's statistic in numpy over SciPy's tapers),
 lombscargle (SciPy), lombscargle_model and lombscargle_false_alarm_probability (astropy).

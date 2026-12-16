@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LinearSVC and LinearSVR fit their documented objectives (test_qn_objectives_surface.py).
 
 The original random workload (NumPy seed 0, 400x5 and its 64-row draw,

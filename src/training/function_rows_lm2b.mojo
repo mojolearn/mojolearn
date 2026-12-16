@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route row of lane lm2b (2026-12-07; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.byte_lm.functions.v1`, which answers `SmallByteLanguageModelTrainer.parameter_registry` and its alias
 `LanguageModelTrainer.parameter_registry` (core/schema/functions/lm_byte.json). One entry on every column

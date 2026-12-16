@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The time-varying Cox model's diagnostics and its prediction along a covariate path (lane NEW-BIOMED,
 2026-12-06), for any fitted Cox model on (start, stop] rows (a plain fit is the case start = -inf: every row's

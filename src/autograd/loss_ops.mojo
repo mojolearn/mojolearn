@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Element bodies of the loss and metric family, shared by HostExec and
 # DeviceExec (sequence/dispatch.mojo routes OP_LS_FIRST..OP_LS_LAST here).
 #

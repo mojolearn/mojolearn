@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The preprocessing GPU image's member device store (lane vdf-scope-neural2, 2026-11-24): the family store behind the
 StandardScaler / MinMaxScaler members' THE RESIDENT ROUTE (core/member_abi.mojo MEMBER_CAN_ROW_INDEX /
 MEMBER_CAN_SCOPE), the x_sequence store's pattern (sequence/seq_member_store.mojo).

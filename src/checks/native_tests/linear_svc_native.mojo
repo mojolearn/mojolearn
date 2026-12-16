@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing QN solvers against closed-form hinge/squared-hinge objectives.
 
 Binary unit points reduce the objective to A*(1-w)^2 + lambda*w^2/2.

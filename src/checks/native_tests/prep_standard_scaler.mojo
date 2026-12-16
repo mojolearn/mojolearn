@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """StandardScaler fit, transform and inverse_transform against NumPy's statistics (lane py2mojo-A, 2026-11-22;
 ported from checks/standard_scaler_smoke.py, the numeric half of its `main`).
 

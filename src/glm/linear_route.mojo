@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """What a Ridge or LinearRegression estimator resolves into its device route.
 
 The device rule, its words and the route value are the shared ones

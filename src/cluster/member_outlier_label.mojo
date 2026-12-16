@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RadiusNeighborsClassifier's GIVEN outlier_label MATCHED TO THE FIT'S CLASSES IN CORE (lane wire-core3, 2026-12-07:
 lane lack-b3's WIRING W-OUTLIER). Python-free.
 

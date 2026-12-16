@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FORECAST-SEQ SCHEMA'S PARAMETER HOOK (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16,
 FILE FIX "ets_spec"): ETS `model` and DampedETS `error`, checked by the rule already in core
 (sequence/forecast_seq_admit.mojo `ets_spec_check`: three letters, the damped and season rules, in the door's order

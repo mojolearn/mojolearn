@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT THE CORE KEEPS FOR A STATE, HELD BY THE STATE'S OWNER (lane SCHEMA-READER, 2026-12-06; docs/plans/
 SCHEMA_READER_SPEC.md C11, C19, C21, C22, C25, C30; moved into the owner by lane CAPI-STATE, 2026-12-06): the record
 every later call of a state reads, made ONCE at the state's construction and kept beside its plan by whoever owns

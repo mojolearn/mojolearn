@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPLIT FAMILY (57) AS A MEMBER (lane N-SPLIT, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3, 5.1,
 7.1 row N-SPLIT): the 15 splitters of bindings/mojolearn/model_selection.py, ParameterGrid and ParameterSampler, and
 the SPEC values PermutationMethod and MonteCarloMethod (bindings/mojolearn/_stats.py), as states of the C library

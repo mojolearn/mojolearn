@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GARCH with Student-t innovations (lane new-finance, 2026-12-06; sequence/garch.mojo `GarchDist`, `garch_term`,
 `garch_nu_start`; arch's `arch_model(..., dist='t')`).
 

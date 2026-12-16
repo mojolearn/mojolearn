@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # ===----------------------------------------------------------------------=== #
 # Gaussian process regression: fit and predict from the caller's memory to
 # the caller's memory, no host list in between (lane fam2-kernel-gp,

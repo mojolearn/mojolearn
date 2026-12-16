@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Shared exact binary64 OOB integer sum, callable on host and device.
 
 T15 source extraction, preserving the existing limb/rounding contract.

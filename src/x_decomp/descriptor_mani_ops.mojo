@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The manifold kit's table operations (x_decomp/descriptor_mani_schema.mojo)
 # that run on both images, generic over the image's executor, plus the f64
 # output cell they share. Each branch is the body of the matching door in

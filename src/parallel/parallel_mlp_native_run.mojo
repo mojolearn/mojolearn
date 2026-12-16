@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The ordered gradient sum's typed RUN: the registry extent admission and the
 ordered pair fold on the device (`parallel_training.ordered_sum_gradients` and
 the parallel Samba update, bindings/parallel_mlp_native_door.mojo)."""

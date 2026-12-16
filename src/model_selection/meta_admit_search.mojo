@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEARCH KIND'S ADMISSION WITHOUT PYTHON (lane p3-e1c META-SEARCH, pass 3, 2026-12-06;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3, 3.5 row "search 10 / 11", 7.1 row E1c): GridSearchCV and RandomizedSearchCV
 made by name through the C library (core/schema/ensemble_search.json), with the words, order and refusals of the

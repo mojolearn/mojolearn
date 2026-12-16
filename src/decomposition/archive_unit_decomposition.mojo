@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DECOMPOSITION UNIT'S MODEL FILES (lane split-seams-b, 2026-12-08): the branches of
 core/archive_member_entry.mojo `_save_members` / `_load_of` for Cholesky, PCA, TruncatedSVD and UMAP, moved here
 unchanged, in their order (core/archive_unit_linear.mojo's note). Family code (the decomposition unit's). Once per save

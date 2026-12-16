@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_capi_results.mojo IN A SPLIT BUILD (lane untangle-front, 2026-12-09; staged over it by
 tools/ops/capi_split.py): the same names, each through the entry of the unit that holds the family (core/split_unit.mojo
 SPLIT_OP_SEAM; ids and layouts core/seam_ids_front.mojo; the units answer with the direct call:

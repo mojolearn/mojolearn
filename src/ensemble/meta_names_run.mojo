@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """get_feature_names_out OF THE COMPOSITIONS (lane w28-compose, 2026-12-12): Pipeline, FeatureUnion and
 ColumnTransformer as scikit-learn 1.6 answers them (sklearn/pipeline.py `Pipeline.get_feature_names_out`,
 `FeatureUnion.get_feature_names_out` / `_add_prefix_for_feature_names_out`; sklearn/compose/_column_transformer.py

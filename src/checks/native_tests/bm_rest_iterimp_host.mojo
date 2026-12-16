@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host-column driver of the IterativeImputer RUN for checks/native_tests/prep_iterative_imputer.mojo (lane
 bm-rest-iterimp, 2026-11-23). Importable; no `main()`, no `test_*`.
 

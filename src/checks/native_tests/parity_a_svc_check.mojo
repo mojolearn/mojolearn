@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SVC's predict_log_proba is the logarithm of its predict_proba (audit parity-tests E, chunk 7).
 
 Ported from the old package's bindings/mojolearn/tests/test_svc_probability.py (last at e8b04101e1^)

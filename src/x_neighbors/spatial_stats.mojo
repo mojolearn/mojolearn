@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The stage chain of the spatial statistics (lane spatial-2, 2026-11-29): the stage ids after spatial_par.mojo's
 graph stages (SP_NST) and the one dispatch the executors' second chain calls (x_neighbors/spatial_dev.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FRONT'S CALLS INTO THE META FAMILIES (lane split-seams-a, round 3, 2026-12-08; the form of core/seam_neural.mojo):
 the places the core's shared code (the C entry, core/member_state_ops.mojo, core/member_host_params.mojo,
 core/member_meta_archive.mojo, core/conformal_held_result.mojo) calls a META member's own body: Ensemble's admission by

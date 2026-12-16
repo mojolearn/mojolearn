@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The linalg products and low-bit conversions against their pinned fixtures (lane oracle-G3, 2026-12-04).
 
 `matmul`, `linalg.matmul_bf16`, `linalg.to_bf16`, `linalg.from_bf16`, `linalg.quantize_int8`,

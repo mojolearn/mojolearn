@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed pandas storage reads moved word for word from bindings/classical_pandas.mojo.
 
 Lane a5-admit-core-followup (2026-11-08; plan REGRESSIONS_0866_VS_0855 (git history)

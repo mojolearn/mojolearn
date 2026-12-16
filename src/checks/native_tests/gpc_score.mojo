@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent observed-label accuracy oracles over the actual COUNT program.
 
 The six analytic graphs prescribe the sorted union and every remapped row.

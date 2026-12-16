@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """C13-C28 classical IDENTICAL controls, folded to constants.
 
 Every opt-in arm and `_OFF` rollback this file read was deleted 2026-11-15 (lane expdel2-06-base,

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SAEM on the host column (lane saem-1, 2026-11-29; nlme/saem*.mojo, the same bodies the device kernels run one
 thread per unit).
 

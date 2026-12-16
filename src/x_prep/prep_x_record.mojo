@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP X RECORD: the X-handling helpers of a Prep program run, shared by the Prep member
 (core/prep_member.mojo), the Select member (core/select_member.mojo) and the native IterativeImputer runner
 (x_prep/iterimp_native_runner.mojo). A leaf: it imports no member, so a caller of these helpers does not pull in

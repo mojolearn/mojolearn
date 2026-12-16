@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Transport only: reuse agglo_entry and its existing host/device operations.
 from std.memory import unsafe_memcpy
 from core.hostptr import read_f32, f32_ptr, i32_ptr, f64_ptr

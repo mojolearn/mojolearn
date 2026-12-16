@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The device image's sequence operations of the whole-model descriptor
 # (sequence/neural_model_dispatch.mojo SEQ_LAYER_NORM .. SEQ_MOE_WEIGHTS_FREE).
 # RUN only: typed words in, typed words out, no Python object and no Python

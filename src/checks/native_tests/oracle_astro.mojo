@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The astro family against its pinned reference fixtures (lane oracle-framework, 2026-12-04).
 
 Every public function of `mojolearn.astro` has one file under checks/oracle_fixtures/astro/ (written once, offline,

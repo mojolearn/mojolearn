@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RECIPE'S DATA IN CORE (lane recipe-core, 2026-12-07; Andrew: "YES GO IN CORE"): the arrays a recipe's `data`
 names, made or read by the core for core/recipe_run_entry.mojo `verify_recipe`, with the SAME BYTES the old runner
 made (bindings/mojolearn/_verify_recipe.py `generate`, `load_data`, `data_sha256`, `file_sha256`).

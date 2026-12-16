@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Layer-owned byte-LM forward/backward storage and ordered gradient sums.
 
 Internal model-pooling component. Each decoder layer exists on one device;

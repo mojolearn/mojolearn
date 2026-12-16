@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 from std.testing import TestSuite
 from mamba.checks.mamba3_s17_device_tail_check import run_checks
 

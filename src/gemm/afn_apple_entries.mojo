@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The three entries of the Apple `fast` GEMM that shared code names in every build. Each returns False where its
 route is not compiled (every identical build: gemm/afn_apple_gate.mojo), and in the build that has the route it

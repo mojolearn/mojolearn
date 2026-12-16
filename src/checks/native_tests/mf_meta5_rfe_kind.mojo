@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RFE KIND (core/ensemble_member.mojo META_RFE_CLASSIFIER, lane mf-meta5) against the RFE RUN it runs
 whole (bindings/prep_select_run.mojo `rfe_fit_run`, THE ONE BODY RFE's door runs), on the host images: the
 x_trees glue (the META entry's), the host x_prep transport (the rounds' programs) and the discriminant member

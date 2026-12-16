@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """LANE fam2-prep-metrics (2026-10-04): THE LABEL METRICS' FLOAT EPILOGUE ON
 THE DEVICE, IN BINARY64, THE SAME BITS ON EVERY VENDOR AND THE HOST COLUMN.

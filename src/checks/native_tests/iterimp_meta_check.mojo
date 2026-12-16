@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ITERATIVEIMPUTER OVER A META-ESTIMATOR (lane w33-iterimp, 2026-12-12; core/meta_admit_select.mojo `_admit_iterimp`
 THE NESTED META, x_prep/meta_iterimp_owner.mojo): IterativeImputer(estimator=Pipeline([("scale", StandardScaler()),
 ("lr", LinearRegression())]), max_iter=1, random_state=0) was refused ITERIMP_NESTED_META; each imputation step's state

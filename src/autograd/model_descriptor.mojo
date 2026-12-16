@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Whole-model schema over the shared NativeDescriptorCall provider interface.
 # Metadata words: program length, option length, CastIn count, classes address,
 # classification output width/target, native class-count result address; then

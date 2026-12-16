@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed native calls of the x_trees glue operations through the trees entry
 table (lane calltable-trees, 2026-11-11). No Python: a caller passes buffer
 addresses and plain scalars and keeps the buffers alive until the call

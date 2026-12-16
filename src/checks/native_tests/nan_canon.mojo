@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A computed NaN is ONE word on every column (lane fx-nan-canon, 2026-11-19).
 
 IEEE 754 fixes when a NaN appears and not its word: NVIDIA writes 0x7fffffff,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The backward of `Session.attention`'s masked softmax node (lane nn-blocks-qkv, 2026-11-25), registered in
 ImportRules (autograd/import_api.mojo, its nn-blocks-qkv group), so every rule set built on it differentiates
 attention: the session's scalar and seeded backward, `vjp`, `Program.fit` (StepOpRules), the custom-backward

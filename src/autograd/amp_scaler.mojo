@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE STANDALONE GRADSCALER (lane mixed-precision2, 2026-12-07): `torch.amp.GradScaler` for the standalone optimizer
 objects (the NN_OPTIM family's kind 11, training/optim_member.mojo; schema core/schema/nn_optim.json `GradScaler`).

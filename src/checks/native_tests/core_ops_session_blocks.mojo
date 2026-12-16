@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The block operations of `mojolearn.ops.Session` (lane fx-ops-session-blocks,
 2026-11-18): `mamba_block` / `mamba_step`, `attention_block` /
 `attention_step`, `small_mlp`, `lm_head_loss` and the Lion, Adamax and NAdam

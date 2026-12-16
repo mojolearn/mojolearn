@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCVI UNIT of the split C library (lane split-build round 3, 2026-12-08: from the neural unit, split by rows file;
 core/split_unit.mojo): NnScvi (late-bound: its member entry published at HELLO) and the front's SCVI seams
 (core/seam_neural.mojo: settings, device word, model file save and load), with core/member_route_resolve.mojo's

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PLAN_SORT: device total-key sort; no floating arithmetic or atomics.
 
 Each compare/exchange pass has disjoint pairs. Stream-ordered launches are

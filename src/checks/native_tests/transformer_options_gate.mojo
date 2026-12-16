@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The transformer block OPTIONS gate (transformer/checks/transformer_options_check.mojo): the default record through
 the options path against the frozen path, then every option axis.
 

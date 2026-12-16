@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device column's operations at one instantiation (lane nlme-light-1; the bodies of nlme/device_column.mojo's
 `_device_*`, moved here unchanged but for the objective variant `L`, nlme/layout.mojo NLME_OBJ_*).

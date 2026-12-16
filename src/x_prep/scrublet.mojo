@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Doublet detection (Scrublet; Wolock, Lopez and Klein 2019, Cell Systems 8:281), the bodies (lane
 sc-scrublet-1, 2026-11-28). One source: the device kernels (x_prep/scrublet_device.mojo) launch one thread per

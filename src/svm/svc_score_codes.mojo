@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native validation of the existing Python-style class index range, and the
 code-space helpers that keep SVC score's CPython work per used class instead
 of per row (bindings/svc_score_boundary_door.mojo)."""

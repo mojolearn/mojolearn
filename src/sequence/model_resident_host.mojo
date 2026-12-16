@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's resident weights on the host executor (lane fp16-storage-1, 2026-11-29): the CPU column's side of
 sequence/model_resident_device.mojo.
 

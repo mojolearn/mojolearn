@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The MultiOutputRegressor(Ridge) route switch `MULTIOUT_RIDGE` (lane untangle-series-stats, 2026-12-09): moved
 unchanged out of glm/impl/ridge_multi.mojo, which imports it back. A layering leaf of the classical family

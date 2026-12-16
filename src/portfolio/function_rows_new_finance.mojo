@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane new-finance (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.covariance.v1` (covariance/fn_entry.mojo), which answers the public functions empirical_covariance,
 shrunk_covariance, ledoit_wolf, ledoit_wolf_shrinkage, oas and log_likelihood (core/schema/functions/covariance.json).

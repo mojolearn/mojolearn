@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Typed pieces of the Session operation door (ops_frontend_pyapi.mojo):
 # the door converts arguments and calls these; every session call that
 # runs more than once per entry runs here.

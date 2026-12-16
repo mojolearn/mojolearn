@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE11 NATIVE CHECK (lane core11, 2026-12-09): the core sides of lane py-thin's items (py-thin-RESULT.md "FOR
 core"), one test per mechanism, expected values from the definitions:
 

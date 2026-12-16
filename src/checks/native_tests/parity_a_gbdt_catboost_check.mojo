@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GradientBoosting's CatBoost resolution rules in the core (audit parity-tests E, chunk 2, 2026-12-09).
 
 Moved from the old package's tests at e8b04101e1^ (bindings/mojolearn/tests/test_gbdt_catboost_defaults.py and

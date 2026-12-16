@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device image's x_sequence glue entry (lane calltable-xseq,
 2026-11-11; its table publication is removed, see the note at the end). The
 GPU route rows reach `x_sequence_glue_device_v1` through the nnrt seam and

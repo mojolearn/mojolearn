@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE ROW BODY of an accelerated failure time fit (lane cov-nf-b, GPU-gap round, 2026-12-01): row i's weighted
 log-likelihood, gradient and packed Hessian terms over binary64 words (core/d64_words.mojo), run by the host column

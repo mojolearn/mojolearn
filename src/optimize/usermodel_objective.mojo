@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The user-defined objective of `mojolearn.optimize.minimize` (lane nf-usermodels, 2026-12-01): OBJ_USER, an
 objective the caller states as a program (usermodel/words.mojo), minimized by the same L-BFGS and Nelder-Mead bodies

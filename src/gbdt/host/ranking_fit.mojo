@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Feed the grouped ranking derivatives into the existing symmetric tree search."""
 
 from core.host_parallel import host_parallelize

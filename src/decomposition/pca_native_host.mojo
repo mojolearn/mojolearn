@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed PCA host calls over the existing host implementations."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.shared_slot import SharedSlot

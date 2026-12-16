@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The sequence optimizer entry ABI shared by its publishers and its native
 caller (lane calltable-byte-lm, 2026-11-11).
 

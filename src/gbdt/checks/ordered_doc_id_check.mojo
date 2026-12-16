@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """F12 pending device qualification: actual PointHist8 with document-ID keys.
 
 Off-grid stats, reverse nonidentity map, scalar and vector loop variants,

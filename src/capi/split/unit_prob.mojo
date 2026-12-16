@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROBABILISTIC FAMILY UNIT of the split C library (lane split-build round 3, 2026-12-08: from the kernel unit,
 measured 12.0 GiB, split by rows file; core/split_unit.mojo): NaiveBayes, Discriminant, Gp
 (core/member_route_rows_fam2bp.mojo), with core/member_route_resolve.mojo's statements for them. Exports

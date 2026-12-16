@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MCRISK FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a
 RUN the door sequences"): the work bindings/mcrisk_native_door.mojo does between its UNPACK and the table
 "mojolearn.mcrisk.native.v1" for its twenty functions (the copulas are classes: not this file), and its PACK, as

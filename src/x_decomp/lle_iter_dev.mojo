@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """x_decomp/lle_iter.mojo's subspace iteration on resident device matrices
 (lane py-runtime-b): the same statements on `DKit` (the triangular solves

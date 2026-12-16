@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROB UNIT'S ANSWER TO THE FRONT'S SCHEMA-FINISH SEAMS (lane untangle-front, 2026-12-09; asked by
 capi/split/unit_prob.mojo `_answer`): the split form of core/seam_schema_finish.mojo sends the Gaussian-process kernel
 and estimator finishes here (core/seam_ids_front.mojo layouts: addresses [words], ints [seam, kind]); each is answered

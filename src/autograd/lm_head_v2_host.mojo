@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host arm of OPS_LM_HEAD_V2 (autograd/lm_head_v2_op.mojo): the device
 op's words on the CPU column. A host module: only the host executor
 (sequence/exec.mojo `HostExec.lm_head_v2_host`) imports it.

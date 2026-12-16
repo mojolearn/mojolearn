@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU-safe half of `gbdt/grid_creator/gls_borders.mojo` (lane
 rehearsal-suite-green, 2026-10-08): GreedyLogSum's constants and per-column
 scalar functions, moved verbatim so the host oracle

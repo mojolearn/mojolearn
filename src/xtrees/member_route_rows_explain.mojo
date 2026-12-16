@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE EXPLAIN FAMILY IN CORE (lane misc-a, 2026-12-07; family 56, the TREEX group of
 docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6): its kind 3, ImportedTreeModel (xtrees/import_member.mojo), on the library's
 own column, with NO Python. The row: `route.entry` the column's x_trees glue entry (xtrees/glue_runs.mojo

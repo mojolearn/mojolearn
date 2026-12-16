@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE EVIDENCE DOCUMENT OF THE CORE VERIFY AND ITS FLOWS (lane core-verify-commands, 2026-12-07; Andrew: "everything
 behind the C interface"): the parts of the old package's `python -m mojolearn verify`, `identity`, `env`,
 `check-fixture` and `install-reference` (bindings/mojolearn/__main__.py, _verify.py, _verify_all.py, _verify_ledger.py,

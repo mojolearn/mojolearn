@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST on Apple: the kNN connectivity graph and its Laplacian built on the
 device, from the kNN indices to the negated Laplacian the Lanczos reads.

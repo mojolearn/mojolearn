@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DynamicTheta and OptimizedTheta batch forecasts equal each series fitted
 alone, moved from test_public_verifier_gap_methods.py
 `test_theta_variant_batch_forecasts_preserve_single_series` (2026-11-15).

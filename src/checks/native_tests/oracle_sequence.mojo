@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The sequence optimizers and layer norm against their pinned reference fixtures (lane oracle-G2, 2026-12-04).
 
 Ten public names, one file each under checks/oracle_fixtures/sequence/ (written once, offline, by

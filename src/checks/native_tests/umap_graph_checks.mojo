@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """UMAP's fuzzy graph: the sparse graph against the dense one (umap/checks/sparse_graph_check.mojo) and the
 self-neighbor normalization (umap/checks/self_neighbor_check.mojo).
 

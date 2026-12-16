@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The tensor-op library against its pinned PyTorch fixtures (lane tensor-ops, 2026-12-04).
 
 Every Session operation of autograd/tensor_ops.mojo has one file under checks/oracle_fixtures/tensor/ (written once,

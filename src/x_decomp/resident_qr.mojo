@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resident geqrf, orgqr and triu of the linalg QR routes (lane vdf-linalg2, 2026-11-24).
 
 `mojolearn.linalg.qr` (modes 'complete', 'reduced' off the TSQR route, 'raw' and the wide 'r') ran geqrf through the

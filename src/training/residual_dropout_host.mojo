@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CPU-only residual-dropout forward/backward with the exact shared graph."""
 from std.math import isfinite
 from checks.numerics import ftz

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native maximize correctness seam, independent sign-bit oracle.
 
 Four optimizer configurations, clipping off/on, two seed labels and three

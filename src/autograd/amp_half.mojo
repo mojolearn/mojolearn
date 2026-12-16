@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MIXED PRECISION ON THE HALF-PRECISION KERNELS (lane mixed-precision2, 2026-12-07): the speed and the memory of
 `Sequential.compile(autocast='bfloat16' | 'float16')` on a GPU of a `fast` build (NVIDIA and AMD: the matrix-units

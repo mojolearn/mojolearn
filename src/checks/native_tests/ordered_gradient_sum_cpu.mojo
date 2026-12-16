@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CPU SIDE OF `ordered_sum_gradients` (lane ogs-cpu; core/ordered_gradient_sum_host.mojo), in a process with no
 Python.
 

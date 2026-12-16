@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Image registration and transforms on the host column (lane nf-medimg, 2026-12-01). HOST ONLY: no DeviceContext,
 no kernel. Every operation is medimg/reg_device.mojo's, step for step: the pyramid through the image family's host

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE RANK-4 CONVOLUTION AND POOLING KERNELS OF THE TAPE (lane ag-rankn-conv,
 # plan AUTOGRAD_RANKN (git history) section 2.8). One `seq_kernel` body a code,
 # shared by HostExec and DeviceExec through sequence/dispatch.mojo, so the

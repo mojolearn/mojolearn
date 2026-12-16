@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ITERATIVEIMPUTER OWNER'S ENTRY, NAMED BY THE META ADMISSION (lane seams, 2026-12-10; layer-ens-audit.md 'Owed':
 the rule-b edge model_selection/meta_admit_select.mojo -> x_prep/meta_iterimp_owner.mojo). The meta admission builds
 an IterativeImputer's plan around the owner's member entry (x_prep/meta_iterimp_owner.mojo `meta_iterimp_owner_v1`)

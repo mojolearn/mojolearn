@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane dev-cpu (2026-12-09; decided item 8: device='cpu' asked of a GPU library is served): the words
 and the decisions the C root forwards by (core/column_forward.mojo, core/member_route_rule.mojo).
 

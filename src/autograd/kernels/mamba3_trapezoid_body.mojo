@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Mamba-3 trapezoid recurrence's math, written ONCE (Andrew, 2026-11-22: one body per operation;
 lane neural-blocks-3-m3).

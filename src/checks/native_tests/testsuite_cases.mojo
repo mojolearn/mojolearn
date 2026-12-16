@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """What the standard library's `TestSuite` does not give the native checks, written once.
 
 A native check file is a TestSuite file (docs/plans/TESTSUITE_CONVERSION.md): `test_*` functions and

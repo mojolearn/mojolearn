@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The two constants of the tall-panel Cholesky step (cholesky/checks/chol_fast_tall.mojo, fast-only) that
 cholesky/checks/potrf.mojo reads in every build: the switch and the inner step width that sizes its workspace.

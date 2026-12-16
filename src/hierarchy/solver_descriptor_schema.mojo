@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Private solver linkage transport over the shared NativeDescriptorCall ABI.
 # Borrowed address/integer spans remain owned by the public operation. The
 # numerical owners retain their existing validation, algorithms and outputs.

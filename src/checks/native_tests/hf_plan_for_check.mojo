@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`models.plan_for` in core (lane LM3, 2026-12-07): transformer/hf_config_plan.mojo `hf_plan_for`, the C form of the
 door's planner (the JSON UNPACK, the planner body the Python door also runs, the refusal by name in Python's repr,
 the JSON PACK), on light configurations whose answers are read from the planner's source:

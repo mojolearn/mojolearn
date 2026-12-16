@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host input marshaling and result publication of the sequence-expansion
 native owner (bindings/xseq_native_common.mojo and its siblings): the
 label-code conversion, constant learning-rate tables and the column / block

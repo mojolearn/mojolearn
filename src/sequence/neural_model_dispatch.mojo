@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Whole-model/consumed-output operation names for the common descriptor provider.
 # These are internal native engine entries, not public per-operation adapters.
 from core.cast_in import CastIn, label_kind_of

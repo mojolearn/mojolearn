@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The cross-spectral, time-frequency, jackknife and covariance functions' analytic checks (lane new-csp,
 2026-12-06): properties that follow from the mathematics, through the entry's own decode (signal/cross_entry.mojo)

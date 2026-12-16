@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host entry table's forest host entry, reached natively (lane
 calltable-host-misc, 2026-11-11).
 

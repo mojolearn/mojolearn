@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed NPY metadata parser and layout plan, independent of Python objects.
 
 Grammar tokens and dimensions are dependent and parsed in order. Independent

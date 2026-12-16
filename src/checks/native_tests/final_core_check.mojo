@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane final-core (wave 6): the core changes that run without a GPU or a second library.
 
 1. ONE OUT= RULE (core/function_call.mojo `_takes_no_dst`, del2 doubt 2): an output the core keeps in the RESULT (a

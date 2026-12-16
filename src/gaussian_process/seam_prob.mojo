@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROB FAMILY'S GP DEVICE TABLE, HANDED OUT (lane untangle-classical, 2026-12-09). The decomposition rows
 (decomposition/member_route_rows_fam2e.mojo) put the GP image's table into a Cholesky state's DeviceRoute on a GPU
 column and read the profile's pinned jitter through it; every later call of the member goes through that pointer.

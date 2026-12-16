@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed calls to the existing GPU label kernels and preparation stages."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hotpath_impl import HpStat

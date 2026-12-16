@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HOST ONLY. Portable pow64 semantics, 2^18 hashed pairs, and libm admission.
 
 Normal finite outputs: relative error <=2e-12; the absolute allowance is

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The units of the pharmacometrics numerics (lane pk-ode-1): one matrix, one (matrix, time) pair, one subject. The
 device kernels (pkpd/kernels.mojo, one thread per unit) and the host column (pkpd/pkpd_host_run.mojo, contiguous unit

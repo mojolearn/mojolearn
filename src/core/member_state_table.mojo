@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE C STATES' TABLE (lane PASS2-WIRE, 2026-12-06; the design of ~/mojolearn-evidence/briefs-20261205/afam2-d-RESULT.md
 section 2 D2): every member state the C library makes, kept with the ROUTE it was made on, so the route is resolved
 ONCE, at the state's construction (core/member_route_resolve.mojo `member_route`, with the estimator's kind), and every

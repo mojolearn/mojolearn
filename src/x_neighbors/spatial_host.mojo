@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host column of x_neighbors/spatial_par.mojo (lane spatial-1, 2026-11-29): every stage's items across the
 host's cores in GP_HOST_GRAIN chunks (x_neighbors/graph_host.mojo's rule: spatial_par's no-cross-read contract

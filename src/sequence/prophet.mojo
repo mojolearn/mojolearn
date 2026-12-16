@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A Prophet-style forecaster: the linear-growth model of Prophet
 (`prophet/forecaster.py`, `stan/prophet.stan`): the piecewise-linear trend

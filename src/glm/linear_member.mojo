@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Ridge and LinearRegression as MEMBERS (core/member_abi.mojo): the worked
 publication of the member ABI.
 

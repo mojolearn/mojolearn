@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Parity of `ops.gradcheck` with the deleted Python boundary test (audit parity-tests E, chunk 5): what
 bindings/mojolearn/tests/test_gradcheck_boundary.py pinned that nn_gradcheck.mojo does not check
 (git show e8b04101e1^:bindings/mojolearn/tests/test_gradcheck_boundary.py).

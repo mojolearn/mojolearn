@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MULTI-GPU EVIDENCE TEST'S SEAM (sub-lane split-verify, 2026-12-08): the internal entry
 mojolearn_verify_multi_gpu (capi/mojolearn_core_capi.mojo; only the release check tests/native/release_multi_gpu.mojo
 calls it) runs the

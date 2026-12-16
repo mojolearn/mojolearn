@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEIGHBORS FAMILY'S KIND SLOTS (lane M-NBR, pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row M-NBR "rows
 file"): the route slots a neighbors member state reads beyond the family's entry (core/member_route_rows_fam2d.mojo
 routes NEIGHBORS 11 to the neighbors operations table, `route.entry`), filled by THE KIND, on this library's column:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATE-SPACE GPU IMAGE'S TYPED TABLE (lane typed-core-L9, wave 6): one operation, RUN of one request on the
 device column (statespace/request.mojo `ss_request_read` over the door's words, then statespace/device.mojo
 `ss_run_device`; the by-name `x_statespace_run` export of the same body is deleted, lane FW-FN1 wave 6). Another image's door reaches it here (an

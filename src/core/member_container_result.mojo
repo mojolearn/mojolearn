@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A CONTAINER ATTRIBUTE AS A NESTED RESULT (lane adapters-thin, 2026-12-09; adapters-dedup-INVENTORY rows 3, 4, 5;
 capi/mojolearn_core.h MOJOLEARN_PRESENT_RESULT). An attribute whose schema states a "container" (tuple / list / csr)
 was presented by EVERY adapter by hand from the plain read: Python `_contain` / `_Contained`, C++ items_attribute /

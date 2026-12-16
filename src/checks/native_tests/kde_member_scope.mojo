@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCOPED FOLD of the KernelDensity member (lane vdf-scope-cluster2b, core/density_member.mojo
 `_kde_fit_indexed` / `_kde_query_rows`, core/estimators_store.mojo, kde/resident_fit.mojo `kde_fit_prepare_device`
 and `kde_score_samples_resident_device`).

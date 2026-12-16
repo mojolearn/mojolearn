@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of the sequence-expansion neural estimators: the recurrent
 models (LSTM/GRU/RNN regressors and classifiers) and the multi-layer
 perceptrons (`bindings/xseq_neural_native.mojo` is the UNPACK/PACK

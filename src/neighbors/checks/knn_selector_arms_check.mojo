@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Check the small-k selector's trial arms against each other and the host.
 
 DEVIATION 2497 (C4, block-uniform trip count), 2498 (C1, block head-bound

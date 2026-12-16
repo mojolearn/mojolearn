@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PACKAGE VERSION, READ AT RUN TIME (audit changed-only, 2026-12-10, D1).
 
 WHY. The version was a comptime literal (core/member_schema_hash.mojo and core/member_schema_table.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Two aligned logical 32-lane groups per AMD wave using supported XOR.
 
 No ballot, width-32 mask or NVIDIA-only warp assumption is involved. XOR

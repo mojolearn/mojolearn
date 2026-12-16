@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NATIVE RUN OF A PUBLIC FUNCTION'S x_prep PROGRAM (lane P3-F2a FN-STATS, 2026-12-06; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences"). Python-free (tools/python_free_dirs.sh): the C library's
 typed function entries (x_prep/stats_entry.mojo, x_prep/prep_fn_entry.mojo) build the doors' own programs (the

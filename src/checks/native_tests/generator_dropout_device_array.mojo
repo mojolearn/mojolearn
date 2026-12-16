@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`Generator.dropout` / `dropout_backward` on a TrainDeviceArray equal the
 host-input path and the CPU column, word for word (lane vdf-tail-d, 2026-11-24).
 

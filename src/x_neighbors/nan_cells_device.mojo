@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`op_nan_cells` on the device (lane hr-small-passes, 2026-10-02): the NaN
 cells of an n x d float32 matrix, flat indices ascending, the NaN count of

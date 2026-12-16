@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn.
 """cpu2-l6-bindings (2026-10-04): the sum of |v| over a Float32 vector in
 ONE fixed binary64 order, on the device and on the host column.

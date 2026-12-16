@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE DEVICE-TO-HOST DOWNLOAD of a float32 buffer into caller memory
 (`download_f32_into`, `download_f32_into_scanned`, and

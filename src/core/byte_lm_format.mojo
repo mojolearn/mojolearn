@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte-LM JSON checkpoint's format test, in a module with no model code (moved unchanged from
 training/byte_lm_member.mojo by lane split-build round 2, 2026-12-08): the front's model-format question
 (core/archive_member_entry.mojo) asks it for every model file, so a split front answers it without opening the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Fingerprint similarity WORDS (lane untangle-series-stats, 2026-12-09): the public metric names, the metric words
 and the k-NN metric codes, and the argument checks of the fingerprint operations, moved unchanged out of

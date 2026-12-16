@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AgglomerativeClustering route plans and native resident-reference identity."""
 from dbscan.dbscan_native_api import DBSCANNativeDriver
 

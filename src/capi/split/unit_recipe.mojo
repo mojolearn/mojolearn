@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CHECK / RECIPE FUNCTION UNIT of the split C library (lane split-build round 3, 2026-12-08: from the tools unit,
 split by rows file; core/split_unit.mojo): the check, recipe (misc_b) and verify_recipe function tables, with
 core/function_route_rows.mojo's statements for them. Exports `mjunit_recipe_v1` only."""

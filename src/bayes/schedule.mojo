@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The warmup schedule and the driver's segments (lane nf-mcmc, 2026-12-01). Integer work only, a pure function
 of the iteration counts: both columns run the same segments, so the bits do not depend on it.

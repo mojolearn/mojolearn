@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MOJO ADAPTER'S FUNCTION CALL (lane A2-R, 2026-12-06; OVER THE C ENTRIES since lane mojo-over-c, 2026-12-09):
 one call of a public function of the core through the exported C entries of the linked library (mojolearn_function_find
 / _describe / _output / _call, mojo_api/capi_extern.mojo: mojo_api/member.mojo module note), so a Mojo user gets the

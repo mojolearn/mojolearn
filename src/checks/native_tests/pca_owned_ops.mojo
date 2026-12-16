@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The PCA owned-fit table (core/decomp_entry_table_pca.mojo), the one entry
 the TSNE owner's 'pca' start (bindings/mani_tsne_native.mojo) calls, with
 expectations known by construction (all variance on the first feature, a

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The geostat door's typed rules without Python (typed-core-L6 wave 2): word codes, value refusals, the bins and
 drift layout and the target rows (geostat/door_run.mojo; bindings/geostat_door.mojo and oracle_geostat.mojo call
 the same functions). Independent fixtures run across the host's cores; the requests themselves are checked by

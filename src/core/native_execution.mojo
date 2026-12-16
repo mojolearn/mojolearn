@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Shared native operation endpoint. This transport adds an admitted lifetime
 # context to the existing descriptor ABI; it never exposes Python objects.
 from core.native_string import unsafe_string_from_utf8_cstr

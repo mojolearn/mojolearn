@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of MaxAbsScaler: every decision of its fit and transform as typed Mojo (docs/plans/TYPED_CORE.md; the
 template family of lane typed-core-pilot, 2026-12-04). Imports no Python.
 

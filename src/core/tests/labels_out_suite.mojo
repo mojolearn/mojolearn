@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PRESENTED FORM, NATIVE CASES (lane core-labels-out, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md rows 4-9,
 24, 25). Run by core/tests/core_member_smoke.mojo `main` (`run_checks`). Each case builds its few values by hand (tens
 of values: the light fixtures of the lane), so it reads the core's rules and nothing the generator emits. The

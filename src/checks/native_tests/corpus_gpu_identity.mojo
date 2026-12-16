@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The GPU side of `mojolearn.lm_corpus.prepare` (tokenizer/gpu/corpus_gpu.mojo) against the host
 column (tokenizer/impl/tokenizer_host_shell_impl.mojo `bpe_train_corpus_fill`,
 `bpe_encode_corpus_into`), lane vdf2-tok, 2026-11-24: the trained vocabulary (its rank text, merge

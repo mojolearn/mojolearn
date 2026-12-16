@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native request/result storage shared by the whole-model provider's ONNX import
 # operation. The boundary retains this initialized owner until synchronous return.
 # This private same-build descriptor contains native Mojo state, never Python

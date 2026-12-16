@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Lane ag-pass6-fold (2026-10-19, PASS6_IDEAS ideas D(1), E, F(1)): device
 # kernels for three autograd body families, all IDENTICAL (each output word
 # is the scalar body's word, so HostExec, Apple, NVIDIA and AMD keep one set

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GP target normalization using the existing StandardScaler stages.
 
 The provider and x_prep descriptors belong to their original images. This

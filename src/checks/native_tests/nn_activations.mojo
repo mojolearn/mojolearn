@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit, and have pinned digests
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The activation layers of Sequential and its identity layer (lane nn-activations, 2026-11-23).
 
 Layers 47..53 of autograd/model_blocks.mojo (autograd/nn_activations.mojo: identity, leaky_relu, elu, prelu shared

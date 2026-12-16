@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # GCNConv and SAGEConv backward on the tape, the CPU binding's rules (lane m1-followups-misc, 2026-11-09; plan row X9
 # leftover). The same recording as the GPU binding (autograd/graph_tape.mojo) over host arrays; each rule runs the
 # host bodies the deleted host chain's `x_cnn_*` entries ran (bindings/_mojolearn_x_cnn_host.mojo: gemm, spmm,

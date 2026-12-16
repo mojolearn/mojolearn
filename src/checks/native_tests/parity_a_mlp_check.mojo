@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """An MLP resume refuses corrupt optimizer checkpoint counters (audit parity-tests E, chunk 1, 2026-12-09; from
 e8b04101e1^ bindings/mojolearn/tests/test_mlp_partial_fit_boundary.py
 `test_resume_refuses_checkpoint_conversion_hooks_and_corrupt_counters`, its counter arms: epochs 0, a sample count

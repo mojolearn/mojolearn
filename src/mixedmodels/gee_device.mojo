@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """GEE on the device column (GPU-gap round, lane cov-nf-b, 2026-12-01): the pinned schedule of mixedmodels/gee.mojo,
 every step a launch of a kernel that calls mixedmodels/gee_words.mojo's body (the same body the host column runs),

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE REQUEST WORDS OF THE METRICS' TYPED FUNCTION ENTRY (`mojolearn.metrics.functions.v1`, core/metrics_fn_entry.mojo;
 lane P3-F1B widened it from 10 / 10 / 2 to these counts for the 43 label metrics). One name per slot, so the entry,
 its op files and the schema rows (core/schema/functions/metrics.json: "pack" {"address": k} / {"int": k} /

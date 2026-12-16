@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: apple
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Apple exact-chunk probe's gate (gemm/checks/gemm_int8_apple_chunk_check.mojo): int8 codes held as float32 on
 Metal's float matrix unit, against the flat int8 kernel and the host oracle.
 

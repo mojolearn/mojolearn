@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_cluster estimators as MEMBERS (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
 One entry, `xcluster_member_v2`, published by each x_cluster image

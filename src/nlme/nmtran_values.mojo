@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`NonlinearMixedEffects.from_nmtran` IN CORE (lane lack-b3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 4, docs/
 plans/SCHEMA_READER_SPEC.md C56): the constructor values a control stream sets, as the schema reader's typed values

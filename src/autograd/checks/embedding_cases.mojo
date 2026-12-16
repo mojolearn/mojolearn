@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Lane ag-embedding-op (2026-10-19, TAPE_EVERYWHERE path 4): checks of
 # Tape.embedding on any executor (HostExec, Metal, NVIDIA, AMD), word for
 # word against the embedding profile's host oracle

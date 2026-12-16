@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SCVI'S CALLS INTO THE NEURAL STACK (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): the SCVI member
 (autograd/scvi_member.mojo, the nnscvi unit) runs a whole fit and a whole inference method on the stack's programs. In
 the single library these are the direct calls, inlined (@always_inline: the same code as before, no call added). A

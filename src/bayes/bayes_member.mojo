@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MCMC as a MEMBER of family 49 Bayes (core/member_abi.mojo; lane N-MIXBAYES, pass 3, 2026-12-06;
 C_LIBRARY_PASS3_SPEC.md 5.1: "MCMC (models and samplers as SPEC values; UserModel a program)").

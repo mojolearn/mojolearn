@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SHARED CONSTRUCTION'S CALL INTO THE SAVED-FOREST LOADER (lane split-seams-b, 2026-12-08):
 core/member_host_params.mojo makes HostForest, HostForest.from_file and HostGBDT.from_file by name through the trees
 family's loader (core/host_forest_admit.mojo `host_forest_new_named`). In the single library the direct call below; a

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Light conformance of mixed-precision training's element bodies (lane mixed-precision, autograd/amp_ops.mojo), on
 the host column, every expected value derived by hand from the reference's rule (torch.amp, c10::BFloat16, IEEE
 binary16), never from this code:

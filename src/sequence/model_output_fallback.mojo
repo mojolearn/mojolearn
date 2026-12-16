@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Existing scalar/threshold/initialization host routes used when device helper
 # coverage/switches do not apply. No host-only argmax/thread module is imported.
 from core.hotpath_impl import reduce_stat

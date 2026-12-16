@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The MLP loss block (sequence/mlp.mojo MLP_LOSSBLOCK, lane ag-pass3-lossblock):
 # the blocked ||W||^2, row-loss and epoch-loss folds against a float64 host
 # sum, the seed against p - y bit for bit, and the previous kernels

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The LOWERING of a user model (lane nf-usermodels, 2026-12-01): an autograd captured program, in the record form
 `program_words` writes (autograd/program.mojo) and `Program.save` stores, into the plan the evaluator runs

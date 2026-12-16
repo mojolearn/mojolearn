@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN_GENERATOR FAMILY (68) AS A MEMBER (lane NN2b OPTIM-FN, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 8):
 `training.Generator` of bindings/mojolearn/_training_impl.py as a state of the C library made by name
 (core/schema/nn_generator.json), with no Python object and no table a Python image publishes.

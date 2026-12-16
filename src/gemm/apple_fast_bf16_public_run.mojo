@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The RUN half of the Apple fast BF16 doors (bindings/apple_fast_bf16_public_door.mojo): the compiled-candidate
 refusal, and the three device sequences (upload, the narrow / widen kernel or the BF16 GEMM, download, wait) moved
 here unchanged by lane typed-core-L1 (wave 6 FW-MISC). Addresses in, nothing Python: the door packs the operands into

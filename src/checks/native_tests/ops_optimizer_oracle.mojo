@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent Float64 MLP gradients and SGD/Adam/AdamW state equations.
 
 Only operation ids are imported from the product. No product loss, gradient,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tier/vendor-qualified native tables of the neural-blocks family (lane
 calltable-neural-blocks, 2026-11-11).
 

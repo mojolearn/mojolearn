@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Opt-in graph metadata passes. No element arithmetic or storage ownership edits.
 from autograd.program import OpsProgram
 from autograd.rankn import RN_MAX_COUNT, RN_MAX_RANK

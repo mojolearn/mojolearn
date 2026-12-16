@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ONNX READER AND ITS SHAPE RESOLUTION AGAINST THE OLD PYTHON READER (lane parity-tests, 2026-12-09).
 
 Ported from the old package's bindings/mojolearn/tests/test_import_onnx.py and test_import_onnx_native.py (last at

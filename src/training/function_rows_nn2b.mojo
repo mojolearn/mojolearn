@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane NN2b OPTIM-FN (2026-12-07; core/function_route.mojo THE ROUTE ROWS): one entry
 table, ONE core entry for both columns, which runs its work on the training image's own tables of THIS library's
 column, lent by address (the plan keeps each `NativeDescriptorCall`):

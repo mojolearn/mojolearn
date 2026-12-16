@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the category builders the encoders share (OrdinalEncoder,
 OneHotEncoder, TargetEncoder, the label owner's numeric list fit, the
 selectors' discrete features): the typed requests and stage builders of the

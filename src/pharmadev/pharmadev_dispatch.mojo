@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Typed transport of the drug-development requests (pharmadev/pharmadev_api.mojo) shared by the device and host
 tables (pharmadev/pharmadev_device.mojo, pharmadev/pharmadev_host.mojo): the ABI checks and the first refused unit.

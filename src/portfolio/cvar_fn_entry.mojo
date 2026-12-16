@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The minimum-CVaR functions' entry "mojolearn.portfolio.cvar.v1" (lane new-finance, 2026-12-06; the frontier and
 the convergence refusal: audit-new-finance): one Python-free `NativeDescriptorCall` per column for the public

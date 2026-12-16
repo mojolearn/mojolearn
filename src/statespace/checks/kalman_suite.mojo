@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The state-space family's host checks (lane nf-kalman, 2026-12-01): closed forms, analytic cases and invariants
 derived here, run on the host column (statespace/host.mojo); no external oracle.

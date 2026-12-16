@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the meta-estimator door (bindings/trees_public_meta_door.mojo): the
 calibrated-probability program `x_trees_calibrated_proba` reads
 (xtrees/calibrated_apply.mojo), built from typed values. The door's UNPACK

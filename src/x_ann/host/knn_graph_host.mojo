@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU column of the public all-rows k-NN graph (`mojolearn.knn_graph`,
 lane sc-ann-1, 2026-11-28): the exact graph (`cagra_host.knn_rows_host`, the

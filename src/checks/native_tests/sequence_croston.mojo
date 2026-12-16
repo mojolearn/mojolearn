@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Croston classic and SBA against a float64 restatement of statsforecast's
 `_croston_classic` / `_croston_sba` (ported from
 python/mojolearn/tests/test_x_sequence_croston.py `test_classic_and_sba`).

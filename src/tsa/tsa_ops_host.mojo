@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU columns of the Holt-Winters operations table
 (core/tsa_entry_table.mojo).
 

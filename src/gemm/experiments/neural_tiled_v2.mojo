@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NI07/NI09 exact tiled neural consumers, source-only and unqualified.
 
 These kernels share canonical leaf boundaries, FMA/FTZ steps and balanced

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's fused block layer kinds (lane p090n-kinds2, 2026-12-01): mamba1_block, mamba2_block, mamba3_block
 and transformer_block give the block's own Session step op's output and gradients word for word, the tied
 lm_head's table gradient matches finite differences, and moe gives MoEBlock's own forward and backward word for

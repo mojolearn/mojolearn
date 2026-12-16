@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DEVIATION 2486: shared host copies, without floating-point arithmetic.
 
 Counts are nonnegative numbers of elements. Callers validate spans and keep

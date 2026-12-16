@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """cuML `cpp/src/metrics/silhouette_score_batched_float.cu` (265b9da):
 `ML::Metrics::Batched::silhouette_score(handle, X, n_rows, n_cols, y,

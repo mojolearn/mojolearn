@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INPUT ADMISSION OF THE x_prep CLASSIFIERS (lane fam1-b, 2026-12-06): NaiveBayes (MEMBER_FAMILY_NAIVE_BAYES,
 core/naive_bayes_member.mojo) and Discriminant (MEMBER_FAMILY_DISCRIMINANT, core/discriminant_member.mojo), the two
 families of the one Python door bindings/prep_classify_native_door.mojo. Every check here is one the Python door

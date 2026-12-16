@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Prescribed Agglomerative options/tree plans and native ownership metadata.
 
 Independent fixtures run across host cores. Fake handles only exercise pure

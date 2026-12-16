@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Row-parallel Lasso CD with a 32-thread group per row, FAST on Apple
 (lane/apple-fast-gap-clus3, 2026-10-03). Switch: `DECOMP_FAST_LASSO_GRP`,

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AutoTheta's own identities (ported from
 python/mojolearn/tests/test_x_sequence_theta.py
 `test_batch_equals_single_and_seasonality`).

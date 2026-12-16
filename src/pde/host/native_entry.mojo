@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PDE HOST IMAGE'S TYPED TABLE (audit lane A1, wave 5): one operation, RUN of one request on the host column
 (pde/pde_plan.mojo `pde_request_read` over the door's words, then pde/host/pde_host.mojo `pde_run_host`, split across
 the host's cores there), the body the by-name `x_pde_run` export runs. A GPU image's door reaches it for

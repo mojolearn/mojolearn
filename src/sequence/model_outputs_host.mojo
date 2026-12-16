@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Existing host consumed-output helpers, reached directly from the native table.
 from core.host_helpers_impl import argmax_rows_f32
 from sequence.model_output_fallback import model_output_fallback

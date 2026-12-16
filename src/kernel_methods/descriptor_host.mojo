@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # CPU implementation of the existing kernel-method descriptor ABI. These are
 # the same typed host owners used by _mojolearn_kernel_methods_host; only the
 # argument transport changes. No Python entry, device route or arithmetic copy.

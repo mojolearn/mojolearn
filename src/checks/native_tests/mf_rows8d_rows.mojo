@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LAST SEARCH ROWS (lane mf-rows8d, 2026-11-23), in a process with no Python, over the host column's helper
 entries. StratifiedShuffleSplit over a MULTI-OUTPUT target stratifies on each row's joined words (scikit-learn 1.9
 model_selection/_split.py lines 2341-2348: `" ".join(row.astype("str"))`, then `np.unique(return_inverse=True)`);

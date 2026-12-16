@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BisectingKMeans (lane/algos-cluster). Reference: scikit-learn
 `sklearn/cluster/_bisect_k_means.py` (`_BisectingTree` :20-80, `_bisect`
 :300-360, `fit` :362-450, `_predict_recursive` :490-540).

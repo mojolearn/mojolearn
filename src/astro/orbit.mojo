@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Orbits and trajectories (lane nf-orbit, 2026-12-01): force models, the propagators of an ENSEMBLE of bodies (one
 item per body: a device thread or a host task's body), Kepler elements to and from state vectors and the analytic

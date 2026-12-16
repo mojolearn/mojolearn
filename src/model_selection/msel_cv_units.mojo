@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PURE STEPS OF THE CROSS-VALIDATION TOOLS' REQUEST (lane misc-a2, 2026-12-07), out of core/msel_cv_entry.mojo so
 the native check (checks/native_tests/misca_check.mojo) reads them without the state table, and its fault arm
 (tools/identity_lanes/native_faults.checks misca-learning-units) changes one step they read:

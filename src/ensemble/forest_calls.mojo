@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed native calls of a forest image's entry (lane calltable-forest,
 2026-11-11; ABI core/forest_fit_request.mojo, table
 core/forest_entry_table.mojo). No Python: the caller passes plain values and

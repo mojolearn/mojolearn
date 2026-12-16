@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # CPU numerical owners admitted through the same shared provider ABI as GPU.
 # Bodies preserve the existing host binding validation and *_host_run calls;
 # descriptor admission and GIL ownership belong to the common provider boundary.

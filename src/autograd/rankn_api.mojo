@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Rank-N glue shared by the operation session (autograd/ops_api.mojo) and
 the model trainer (autograd/model.mojo): shape metadata helpers over at
 most RN_MAX_RANK axes, the free-view helpers, the along-an-axis softmax

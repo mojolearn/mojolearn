@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """decomposition/seam_pca_ops.mojo IN A SPLIT BUILD (lane untangle-classical, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "decomposition/seam_pca_ops.mojo"): the same names, the PCA owned-fit entry's code
 address and its publisher word asked of the decomposition unit (capi/split/unit_decomposition.mojo answers

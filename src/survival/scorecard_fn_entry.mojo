@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCORECARD FUNCTIONS' TYPED ENTRY (lane P3-F2b FN-SURVSC, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a
 RUN the door sequences"): the ten public scorecard and inference functions through the generic C function call
 (core/function_call.mojo), reached through the route row of core/function_rows_f2b.mojo. Python-free; no state.

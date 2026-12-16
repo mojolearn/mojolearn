@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """get_feature_names_out IN CORE, ONE PORT FOR EVERY ESTIMATOR (lane W1C-CORE, orchestrator's decision (a), 2026-12-06).
 Python-free.
 

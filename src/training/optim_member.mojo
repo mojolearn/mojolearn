@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN_OPTIM FAMILY (66) AS A MEMBER (lane nn2b2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 4.3, 5, 8,
 12 row C8): the ten torch-style optimizers of the old Python package and the parameter-group spec value, through the
 C library, with no Python object and no call back into a language.

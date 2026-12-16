@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DEVICE CHECK: the Mamba-3 backward S17 operands and chunk-end tail
 through the product entry on a GPU, against an independent float64
 reference and against the host column's words for the same input.

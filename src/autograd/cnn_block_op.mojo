@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CNNClassifier's hand-tuned conv block and head as executor ops with
 their backward rules (lane r1-restore-measured-winners, 2026-11-09).
 

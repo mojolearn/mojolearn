@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device forms of x_decomp/select_ops.mojo (lane cpu2-l8-decomp,
 2026-10-04): on resident matrices, enqueued with no sync, the per-element

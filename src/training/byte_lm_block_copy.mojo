@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Experimental byte-LM block copies; production dispatch is unchanged.
 
 One launch copies nine disjoint tensor ranges. The y grid selects a tensor;

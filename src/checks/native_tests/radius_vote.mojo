@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The radius-neighbour vote and average (lane radius-est-1, 2026-11-29),
 neighbors/radius_vote.mojo, through the host column the CPU image runs
 (`radius_vote_host`, the row bodies the device kernels share), against

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PARSNIP'S ARGUMENTS AS AN ESTIMATOR'S PARAMETERS, IN THE CORE (lane core-params, 2026-12-07;
 docs/plans/NOT_IN_CORE_2026-12-07.md row 33). The tidymodels engine "mojolearn" chose the estimator for a parsnip model
 and mode and turned parsnip's main arguments into the estimator's parameters in R (r/mojolearn/R/tidymodels.R

@@ -416,8 +416,8 @@ Nothing written by any lane today has been compiled or run.
   `tools/ops/check_python_signatures.py`).
 - README, SUPPORT_MATRIX, CHANGELOG and docs-site counts (433 estimators / 540 functions are stale; the manifest
   has 435 / 551 and will move again). Add Lean to the README once it has run.
-- The copyright line `SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors` in every source file and
-  generator template, as one scripted commit after the compile round (conditions in FOLLOWUPS.md).
+- The copyright line `SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors`: in every hand-written Mojo file
+  under src/ since 2026-12-16. Generated files and their templates carry the license line and "GENERATED" only.
 - AGENTS.md: the path edits for `src/`, the two build-stage sentences (PTX pin, owned host math), the
   `~/mojolearn-ops/box_job.sh` lines.
 - Layering: 138 rule-b edges left (the metricsfn 16 and the META / model_selection cluster first).

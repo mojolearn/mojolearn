@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FORMS TEST'S STAND-IN LIBRARY, IN MOJO: the one library the nine forms tests load in place of the real one.
 
 It exports the C functions of src/capi/mojolearn_core.h with their real names and argument lists (the C calling

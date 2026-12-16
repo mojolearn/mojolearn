@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Source-only NI19--NI36 experiments, 2026-10-06; all new arms default OFF.
 
 These are scheduling/storage candidates with the existing arithmetic graph,

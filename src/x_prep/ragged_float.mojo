@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Ragged stable float-word sorting using the caller's public key policy.
 
 Offsets are admitted shape metadata. Values remain device resident. Scratch

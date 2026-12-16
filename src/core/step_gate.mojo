@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The gate shared by the executor's linear-algebra step ops (lane
 n7-device-linalg-ops, 2026-11-08; plan EXECUTOR_N7_OPS (git history)).

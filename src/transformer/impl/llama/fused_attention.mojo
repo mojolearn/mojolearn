@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Fused attention for profile `mojolearn.identical.transformer.fp32.v1`:
 the SAME arithmetic as the eager seams S11-S19 (forward) and stages 17-24

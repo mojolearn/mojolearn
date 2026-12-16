@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CROSS-SPECTRAL, TIME-FREQUENCY, JACKKNIFE AND COVARIANCE FUNCTIONS' ENTRY (lane new-csp, 2026-12-06): one
 Python-free `NativeDescriptorCall` per column for signal.csd_array_multitaper (MNE), signal.coherence_multitaper,

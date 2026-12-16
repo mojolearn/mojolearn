@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IDENTICAL: the prep lane's `eigh` stage (op 18) as the round-robin Jacobi
 on every vendor AND in the host column (lane fam-prep-metrics, 2026-10-04).

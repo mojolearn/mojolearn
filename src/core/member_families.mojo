@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The member ABI's family table (core/member_abi.mojo): every family number,
 and for each the eight process-wide table slots (tier x vendor) its images
 publish their member entry in and a caller resolves it from.

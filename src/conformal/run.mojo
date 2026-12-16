@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host column of a conformal request (lane cov-nf-c-gpu-conformal, 2026-12-01): `run_host(address, count)` runs
 conformal/request.mojo's ops on the host cores with the family's host functions (each row-independent loop split

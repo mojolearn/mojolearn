@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE STANDALONE LAYERS AND THE LAYER SPECIFICATIONS AS A MEMBER OF THE C LIBRARY (family 64 NN_LAYER; lane NN2a,
 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 8). One entry, `nn_layer_member_v2`, for:

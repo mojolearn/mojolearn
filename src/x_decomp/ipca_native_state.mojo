@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IncrementalPCA output storage and single-release resident identity."""
 from x_decomp.ipca_native_api import IPCANativeDriver, IPCAOutputs
 

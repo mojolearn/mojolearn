@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of `providers/python/autograd_program_pyapi.mojo` (wave 8 run
 split): the buffer format kind, the builtin class words a list input is read
 against, the session shape of an imported value, the typed layout check of a

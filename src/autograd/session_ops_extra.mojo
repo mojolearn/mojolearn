@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE ROUND'S ADDITIONS AS SESSION OPS (sub-lane session-ops-extra, Andrew 2026-11-25).
 #
 # Session codes 180..189 (autograd/session_layer_rules.mojo OPS_LAYER_EXTRA_FIRST; dispatched by

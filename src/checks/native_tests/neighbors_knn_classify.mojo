@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The k-NN search and classifier bodies of the host column on the original's literals (lane py2mojo-D6, 2026-11-22;
 ported from python/mojolearn/tests/test_peer1_provider_boundary.py
 `test_neighbors_return_completed_distance_label_and_probability_results`).

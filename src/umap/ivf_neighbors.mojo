@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """UMAP's graph through the IVF k-NN graph (`UMAP(neighbors='ivf')`,
 `mojolearn.neighbors_graph(method='ivf')`; lane sc-ann-1-umap, 2026-11-28).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The ECG beat functions on the GPU column (lane NEW-BIOMED, 2026-12-06): ecg/qrs.mojo's steps as kernels over the
 same bodies (ecg/qrs_body.mojo, signal/sig_body.mojo), so the words and the beat indices equal the host column's.

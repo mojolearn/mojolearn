@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCHEMA'S TEXT READINGS, ONE BODY EACH (lane SCHEMA-READER, 2026-12-06): Python's repr / str / type name of a
 named value, the placeholder fill of a refusal text, and Python's int() / float() of a str (docs/plans/
 SCHEMA_READER_SPEC.md C2, C3, C4). Imported by core/member_schema.mojo (the reader) and by the hook and finish

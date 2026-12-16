@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CNN LAYERS' STATE AND THEIR FORWARD / BACKWARD, IN CORE (lane nn-cnn, 2026-12-07; C_LIBRARY_NN_SURFACE.md 2.2,
 family 64 kinds 0-11). The work the Python doors do over Python fields, moved into typed Mojo values: the layer's

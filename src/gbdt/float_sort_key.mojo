@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IEEE float32 to an unsigned radix key, shared by host and device sorts."""
 from std.memory import bitcast
 

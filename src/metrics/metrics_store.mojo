@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The metrics GPU image's resident store and its scope transport entry (lane vdf-scope-cluster4, 2026-11-24).
 
 ONE store for the two members the `_mojolearn_metrics` image runs (SpectralClustering, core/spectral_member.mojo;

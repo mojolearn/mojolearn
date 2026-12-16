@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family's native checks (lane nf-lpqp, 2026-12-01) through the table "mojolearn.optimize.v1" of this
 binary's column (optimize/host/native.mojo on the CPU build; on the GPU build optimize/native.mojo, whose words are

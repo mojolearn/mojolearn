@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AgglomerativeClustering door RUN (`cluster/cfb_agglo_run.mojo`) without
 Python.
 

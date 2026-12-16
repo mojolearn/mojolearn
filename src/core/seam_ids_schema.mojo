@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEAM IDS OF LANE w55-schema-tables (2026-12-13), in its range 700-709: the ids a unit answers under
 core/split_unit.mojo SPLIT_OP_SEAM for the estimator schema's packed tables. A LEAF: constants only, no import
 (tools/ops/check_split_seams.py reads the seam ids from core/seam_ids*.mojo)."""

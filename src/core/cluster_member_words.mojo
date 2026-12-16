@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Float32 data blocks carried inside a member's NEW parameter words (lane
 mf-clu6).
 

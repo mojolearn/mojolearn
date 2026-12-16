@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Two independent input refusals share one completion wait, without changing
 # their existing predicate, scan geometry or first-index reduction.
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MEMBER ROUTE IN CORE (lane CAPI, 2026-12-05; GPU column and both numeric modes: lane CAPI-DEVICES,
 2026-12-06): for (family, device, numeric mode, vendor), the filled `MemberPlan` (the family's member entry and its
 `DeviceRoute`) a member call needs, with NO Python and NO image loaded by Python, or a refusal in words.

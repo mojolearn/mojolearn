@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLASS LABELS OF ONE FIT AS A VALUE, WITHOUT THE ENCODERS (lane w57-decls, 2026-12-13): `MemberLabels`, the
 struct every unit's state record carries (core/member_schema_state.mojo `MemberSchemaRecord.labels`), its small
 accessors, and the label words a caller's request and an archive name (`MEMBER_CLASSES_LABELS`,

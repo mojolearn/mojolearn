@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Direct native transport to the existing host linkage body. No Python objects,
 # callbacks or arithmetic changes belong in this dispatcher.
 from checks.numerics import GLOBAL_NUMERIC_MODE

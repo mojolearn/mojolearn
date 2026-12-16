@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MULTI-GPU FUNCTIONS' TYPED ENTRY (lane P1b MULTI-GPU-REST, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4 and
 row P1b of section 7): the 17 public functions of parallel_ensemble, parallel_forecasting, parallel_gaussian_process,
 parallel_graph, parallel_preprocessing and parallel_model_selection, their drivers moved into core (the old doors:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Bagging's rows as scikit-learn 1.9.1 draws and hands them to a member (lane w3f3-h, 2026-11-24).
 
 scikit-learn 1.9.1 (sklearn/ensemble/_bagging.py):

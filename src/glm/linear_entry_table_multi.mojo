@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multi-output Ridge table of the linear family: the
 `_mojolearn_estimators` entries `MultiOutputRegressor`'s one-program ridge
 (`bindings/trees_public_meta_door.mojo::_multioutput_ridge_fit` and its

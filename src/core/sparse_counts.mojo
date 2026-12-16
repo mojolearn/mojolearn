@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPARSE DESCRIPTOR'S ARRAY COUNTS (lane old-python-core r2 F11; capi/mojolearn_core.h MOJOLEARN_SPARSE_COUNTED).
 A caller that knows the lengths of the arrays it lends (an adapter over a language whose arrays carry their length:
 Python, R, Julia) sets MOJOLEARN_SPARSE_COUNTED 8 in the descriptor's flags and appends three int64 words after the

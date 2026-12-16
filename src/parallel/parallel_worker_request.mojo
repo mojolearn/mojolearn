@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed request of a parallel worker RPC (lane parallel-workers-typed-rpc,
 2026-11-12).
 

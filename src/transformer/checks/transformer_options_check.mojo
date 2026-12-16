@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The gate for the block OPTIONS (lane/block-options, 2026-09-17):
 `TransformerBlock(..., rope_theta, rope_scaling, rope_dim, max_positions,

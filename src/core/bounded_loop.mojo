@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The bounded loop's shared vocabulary: the register block words, the chunk
 # rule and the per-op timers. Moved byte for byte out of
 # `autograd/program_loop.mojo` (lane thin-edges-1, 2026-11-28), which keeps

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Returns -> LedoitWolf -> minimum-variance weights, end to end in core (lane new-finance, 2026-12-06): the
 documented research path (the RESULT's example) as one native check.
 

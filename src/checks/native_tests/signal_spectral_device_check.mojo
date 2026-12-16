@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The spectral estimators' device column equals the host column BIT FOR BIT (lane new-signal, 2026-12-06): dpss
 (with ratios, every norm), psd_array_multitaper (fixed and adaptive weights, complex output, the F-test) and the
 Lomb-Scargle family run through signal/device/*'s runners and signal/host/*'s on the same inputs; every output word

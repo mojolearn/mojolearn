@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE COVARIANCE FAMILY IN CORE (lane new-finance, 2026-12-06): EmpiricalCovariance, ShrunkCovariance,
 LedoitWolf and OAS (core/covariance_member.mojo) on the library's own column, with NO Python. The wiring lane adds
 the two dispatch lines to core/member_route_resolve.mojo `member_route` (WIRING LINES of

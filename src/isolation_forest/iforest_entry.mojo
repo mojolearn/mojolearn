@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IsolationForest's native entry (lane ma-pub-trees unit 3, 2026-11-21).
 
 The two iforest images (`_mojolearn_iforest` on a GPU vendor,

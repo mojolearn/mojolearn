@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native execution and minibatch training of captured operation graphs.
 # All graph/epoch/batch walks, random streams and optimizer state live here.
 from sequence.exec_trait import Exec

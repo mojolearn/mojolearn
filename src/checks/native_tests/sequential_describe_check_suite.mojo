@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's description built in core (lane NN2a, 2026-12-07): autograd/sequential_admit.mojo (the layer
 methods' admission) and autograd/sequential_describe.mojo (the records and the program words) against the words the
 Python door writes for the same calls, read from the door's source (bindings/sequential_description_pack.mojo and

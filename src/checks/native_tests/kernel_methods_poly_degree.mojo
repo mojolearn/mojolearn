@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelRidge's polynomial degree reaches the fit and the prediction (ported
 from python/mojolearn/tests/test_cpu_kernel_variants.py
 `test_polynomial_degree_affects_host_fit_and_inference`).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Mamba3 IDENTICAL nonfinite refusal without downloading every operand.
 
 The reduction compares integers only. Its code is 2*index plus 0 for NaN

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Native checks of the random-streams family (lane nf-randstreams, 2026-12-01), on the host column, against
 closed forms, an independent Philox written here and properties derived in the check (no external oracle):

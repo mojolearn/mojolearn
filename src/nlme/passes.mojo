@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FO, FOCE AND FOCEI BY DIRECTIONAL PASSES (lane nlme-passes-1; the product's form since 2026-12-01: it replaced the
 second-order jets over the structural parameters, docs/TOMBSTONES.md MOJOLEARN_NLME_JETS). The objectives of nlme/subject.mojo (its module note has the notation) and their

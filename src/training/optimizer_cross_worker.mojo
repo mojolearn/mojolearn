@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """An optimizer as a Worker of the existing cross-vendor Coordinator (lane dist-optim, 2026-12-07): the gradient
 all-reduce ACROSS PROCESSES through the one coordination mechanism, core/cross_vendor_native_run.mojo's protocol
 (`mojolearn.cross-vendor.v1`), unchanged on the Coordinator's side.

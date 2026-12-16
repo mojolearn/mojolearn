@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Standalone wrapper of `neighbors/checks/knn_identity_check_suite.mojo`: the checks, fixtures and helpers live there
 # (a module with main() cannot be imported; split by lane fx-checks-orphans, 2026-11-18).
 # Import from the suite, never from this file.

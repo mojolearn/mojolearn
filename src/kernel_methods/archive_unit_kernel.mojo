@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE KERNEL UNIT'S MODEL FILES (lane split-seams-b, 2026-12-08): the branches of core/archive_member_entry.mojo
 `_save_members` / `_load_of` for KernelRidge, Nystroem, RBFSampler, SVC, SVR, GaussianProcessRegressor and
 GaussianProcessClassifier, moved here unchanged, in their order (core/archive_unit_linear.mojo's note). Family code

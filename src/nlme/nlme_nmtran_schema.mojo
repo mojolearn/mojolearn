@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONTROL STREAM HOOK OF `NonlinearMixedEffects.from_nmtran` (lane lack-b3, 2026-12-07; docs/plans/
 SCHEMA_READER_SPEC.md C16, C56; core/schema/nlme.json, the named constructor): the control stream's text (or the path
 of its file: nlme/nmtran_entry.mojo `nmtran_text`, the door's `_nm_text` moved), parsed by nlme/nmtran.mojo, merged

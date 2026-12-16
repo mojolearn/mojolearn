@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The native arguments and outcome of `gbdt_fit`, and the gbdt binding ABI
 (lane calltable-gbdt-forest-dart, 2026-11-11).
 

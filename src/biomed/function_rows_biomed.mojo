@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane NEW-BIOMED (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the entry
 tables of the biomedical functions on this library's column.
 

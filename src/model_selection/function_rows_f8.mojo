@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F8 FN-MSEL (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the
 model-selection typed function entry `mojolearn.msel.functions.v1` (core/msel_fn_entry.mojo: default_folds,
 train_test_split, check_cv, get_scorer, get_scorer_names, split_descriptor). ONE core entry for both columns: it reads

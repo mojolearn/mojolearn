@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Scrublet operations table (lane sc-scrublet-1, 2026-11-28; DB_OP_FIT lane sc-scrublet-2): the doublet
 detector's x_prep entries of the GPU binding `_mojolearn_x_prep` (x_prep/scrublet_device.mojo) and of its CPU column
 `_mojolearn_x_prep_host` (x_prep/host/scrublet_host.mojo) as one `NativeDescriptorCall` per image. The doublet

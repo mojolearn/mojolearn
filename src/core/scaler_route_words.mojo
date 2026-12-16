@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The StandardScaler / MinMaxScaler member route's two flag bits. Moved unchanged out of preprocessing/scaler_member.mojo
 by lane untangle-front (2026-12-09): core/member_route_rows.mojo `scaler_route_row` writes them and the member reads
 them, and shared code never imports family code. scaler_member.mojo imports both back. Words only."""

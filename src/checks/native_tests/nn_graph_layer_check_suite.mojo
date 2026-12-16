@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GCNConv, SAGEConv, MoEBlock and Embedding built in core (lane nn-graph, 2026-12-07): the construction of
 sequence/nn_graph_layer_member.mojo against the doors' draws and copies, recomputed here from the core functions the
 doors call (bindings/xcnn_graph_native_door.mojo `_graph_init` / `_linear_init`, bindings/sequence_moe_native_door.mojo

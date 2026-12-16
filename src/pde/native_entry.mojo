@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PDE GPU IMAGE'S TYPED TABLE (audit lane A1, wave 5): one operation, RUN of one request on the device column
 (pde/pde_plan.mojo `pde_request_read` over the door's words, then pde/device/pde_device.mojo `pde_run_device`), the
 body the by-name `x_pde_run` export runs. Another image's door reaches it here (an explicit device or a numeric mode

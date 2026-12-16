@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NESTING FIELDS OF A DOTTED RESULT (lane core-state, 2026-12-07; split out of core_state_check.mojo by lane
 w40-heavy-import, 2026-12-12): core/result_store.mojo ResultNesting lists each path once with its form and count, and
 carries no field when every form is the default. It reads result_store only, so it compiles in seconds; in

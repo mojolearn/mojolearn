@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # autograd/optim.mojo against a float64 host oracle written here (lane
 # ag-optim, 2026-10-19): SGD, SGD with momentum (dampening), Nesterov, Adam,

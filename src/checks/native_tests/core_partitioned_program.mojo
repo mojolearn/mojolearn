@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native partitioned programs on one device, moved from
 test_partitioned_program.py (2026-11-14), through the typed entries the
 public door calls (autograd/partition_entries.mojo partition_open_native,

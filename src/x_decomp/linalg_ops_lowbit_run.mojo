@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the linalg low-bit owner (bindings/linalg_ops_lowbit_door.mojo):
 the native provider's operation code of each linalg binding entry. Typed Mojo
 only, no Python import (tools/python_free_dirs.sh). The codes are the

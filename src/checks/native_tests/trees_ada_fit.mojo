@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AdaBoost fit's typed RUN (`ada_fit_run`, xtrees/trees_ada_fit_run.mojo) against the boost door's fitted state
 (lane mf-ada, 2026-11-23).
 

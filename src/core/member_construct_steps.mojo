@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONSTRUCTION'S STEPS AND THE SETTINGS A RESTORE CARRIES, FROM THE SCHEMA (lane core-state, 2026-12-07;
 docs/plans/NOT_IN_CORE_2026-12-07.md rows 28 and 31). Every adapter SEQUENCED a construction as two or three C calls
 and decided which: Python's template (`_construct_with`, `_held_groups` + the hidden bind_params, the dict param sent as

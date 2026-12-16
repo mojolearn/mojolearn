@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent packed Holt-Winters state and query expectations.
 
 Dyadic level/trend/season formulas give exact representable predictions, so

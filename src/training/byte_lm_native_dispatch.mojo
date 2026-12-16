@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Typed ByteLM engine table over the common native descriptor provider.
 # Session handles are minted only by its compiled boundary and retain their
 # exact ByteLMSession owner there; no CPython object layout enters this file.

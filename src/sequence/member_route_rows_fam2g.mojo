@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTES OF THE NEURAL AND SEQUENCE FAMILIES (lane fam2-g, 2026-12-06): Mlp (19), Sequence (20), Cnn (21)
 and ForecastSeq (43) on this library's column (host or one GPU vendor) and mode, for the C library and the Mojo API.
 Forecast (37, ARIMA) moved unchanged to tsa/member_route_rows_forecast.mojo (lane layer-seq, 2026-12-10: its row

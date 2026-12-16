@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A fitted Holt-Winters model's in-sample prediction and stored level
 (ported from python/mojolearn/tests/test_holtwinters_inference.py
 `test_saved_model_forecasts_and_predicts`, its numerical half).

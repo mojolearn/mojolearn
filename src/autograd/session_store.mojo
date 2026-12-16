@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The NN_SESSION family's state store (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): the slot of one state
 (Session, BatchSource, ImportedProgram, GraphIR, Program), the process-wide store (a named shared slot: one value per
 process whichever image reads it) and its mint and lookup, moved UNCHANGED out of autograd/session_member.mojo (which

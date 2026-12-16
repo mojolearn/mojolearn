@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native LocalOutlierFactor scratch and staged execution plans.
 
 Public fit arrays and requested results are borrowed output descriptors. All

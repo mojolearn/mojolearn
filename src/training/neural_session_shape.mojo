@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Session address and extent admission shared by native device/host bindings.
 
 fast-kernels (2026-12-07): the `fast` refusal ("neural MLP sessions: IDENTICAL required") is deleted. A session is two

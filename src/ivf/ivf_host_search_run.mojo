@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN bodies of the IVF-Flat host search and extend (bindings/ivf_host_search.mojo):
 the index built from admitted arrays, the search, the extend, and the
 resident registry with its lock word. Typed Mojo only, no Python import

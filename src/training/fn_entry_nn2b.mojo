@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TRAINING FUNCTIONS' TYPED ENTRY (lane NN2b OPTIM-FN, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 14):
 the work the Python doors do around the training image's two typed tables, moved into core, Python-free, for the
 public training functions of `mojolearn` and `mojolearn.training`:

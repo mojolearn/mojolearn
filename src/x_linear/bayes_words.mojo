@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The result layout of BayesianRidge's and ARDRegression's fits (the
 XL_OP_FIT words of ALGO_BAYES / ALGO_ARD) with their posterior, in one place
 for the fit kernels (x_linear/bayes.mojo, x_linear/device.mojo,

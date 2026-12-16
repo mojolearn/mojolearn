@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Weighted accuracy and weighted R2. RAFT's `scores.cuh` has no weighted
 arm and cuML 26.08's Python weights both in cupy, so these follow the

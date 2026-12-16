@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Public CPU neural inference on the host column (moved from
 python/mojolearn/tests/test_neural_inference.py, lane tmig-training-2,
 2026-11-15), through the typed RUN entries `_mojolearn_neural_host` calls

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NAIVE BAYES ROUTE WORDS AND ROW PLUMBING (lane untangle3, 2026-12-09: SPLIT out of
 naive_bayes/naive_bayes_member.mojo with their statements unchanged; that module imports them back;
 untangle2-meta-RESULT OWED O7, stats -> kernel). The route flags of an x_prep image (`naive_bayes_route_image_flags`, a

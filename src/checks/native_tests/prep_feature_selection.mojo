@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """VarianceThreshold, the univariate scores (f_classif, chi2, f_regression, r_regression) and SelectKBest programs
 against scikit-learn's values (lane py2mojo-B, 2026-11-22; ported from python/mojolearn/tests/test_x_prep_selection.py
 `test_variance_threshold`, `test_scores_and_kbest` and the score half of `test_score_edges_and_rfe_getter`).

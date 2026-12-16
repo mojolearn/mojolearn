@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENCY WORDS OF A METRIC PROGRAM'S INPUTS (lane vdf-xm-wire2; bindings/arena_prog_run.mojo,
 bindings/metric_store_refusal.mojo), in a process with no Python.
 

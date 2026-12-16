@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """svm/host: the host oracle that SHIPS in a CPU host binding
 (bindings/_mojolearn_svm_host.mojo; python/mojolearn/host_surface.py names

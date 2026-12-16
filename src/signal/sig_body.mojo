@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The arithmetic of the signal family's filters (lane nf-signal, 2026-12-01), written ONCE and called by the device
 kernels (signal/device/sig_device.mojo) and the host column (signal/host/sig_host.mojo), so the two agree bit for

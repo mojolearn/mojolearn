@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The lowering of imported ONNX models against the eager session, moved from
 test_import_lower.py (2026-11-15), through the typed native import the public
 `importers.import_model` door calls (autograd/import_reader.mojo `onnx_read`,

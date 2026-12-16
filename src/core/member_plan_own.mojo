@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A NESTED ESTIMATOR'S OWN CONSTRUCTION WORDS AS PLAIN WORDS (lane nested-meta, P3 a4; 2026-12-09): for an owner that
 keeps a nested estimator as NEW words and rebuilds its plan from them (the IterativeImputer owner,
 x_prep/meta_iterimp_owner.mojo `_new`), the words its META's member set reads from the plan itself: its fit option

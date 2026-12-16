@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native ZIP/ZIP64 directory and payload-span planning.
 
 Dependent record offsets and duplicate-member precedence are ordered. Names,

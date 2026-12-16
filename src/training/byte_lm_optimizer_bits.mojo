@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The byte LM resident session's optimizer admission: every optimizer
 scalar compared BY BITS, so a signed zero (`-0.0` against `0.0`) or a NaN

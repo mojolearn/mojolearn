@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PRESENTED FORM OF A METHOD'S OUTPUT, ANSWERED BEFORE THE CALL (lane core-labels-out, 2026-12-07;
 docs/plans/NOT_IN_CORE_2026-12-07.md rows 5 and 7). Python-free.
 

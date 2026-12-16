@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into the host bindings through gemm/checks/gemm_identical.mojo and gemm/neural_dispatch.mojo.
 """The host column's answer for the device GEMM entries (lane mamba-one-body,

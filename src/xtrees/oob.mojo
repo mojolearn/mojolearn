@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Bagging's out-of-bag bookkeeping in the binding (lane
 apple-fast-py2mojo-trees, 2026-10-03): the per-row member counts, the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The model-agnostic explainers on the device (lane cgr2-metrics-shap,
 2026-10-03): xtrees/agnostic.mojo's units, one thread per unit, every stage

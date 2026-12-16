@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM's host-only registry, profile, bounds and copy-isolation checks
 (training/checks/byte_lm_config_check.mojo), its fixtures on the host parallel pool.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_unicode.mojo IN A SPLIT BUILD (lane w55-layers, 2026-12-13; staged over it by tools/ops/capi_split.py):
 the same name through the formats unit's entry (core/split_unit.mojo SPLIT_OP_SEAM; capi/split/unit_formats.mojo
 answers with the direct call). The unit writes its table into the process's named slot, which this image then reads

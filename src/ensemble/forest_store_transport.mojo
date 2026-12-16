@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOREST IMAGES' STORE TRANSPORT (lane vdf-scope-trees, 2026-11-24).
 
 A forest GPU image that keeps a device store (core/device_store.mojo; the

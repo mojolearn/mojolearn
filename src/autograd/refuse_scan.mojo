@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # Lane ag-pass6-host (2026-10-19, PASS6_IDEAS idea J): the autograd rules'
 # refusal scan with its answer read at the caller's own wait. It reuses

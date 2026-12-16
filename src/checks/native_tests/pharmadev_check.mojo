@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The drug-development family's native checks on the host column (lane nf-pharmadev, 2026-12-01). The TestSuite
 wrapper of the suite modules in pharmadev/checks/ (a module with `main` cannot be imported, so the bodies live in the
 suites). The integrator places this file at checks/native_tests/pharmadev_check.mojo, where

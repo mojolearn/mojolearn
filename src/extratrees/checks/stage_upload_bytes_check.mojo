@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WP8 full-byte comparison, SIMD tail and unchanged-upload skip gate."""
 from max.gpu.host import DeviceContext
 from extratrees.impl.decisiontree.batched_levelalgo.builder import _stage_upload_if_changed

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE x_decomp DEVICE POOL'S SLOT (moved UNCHANGED out of x_decomp/resident.mojo by sub-lane split-stack-linalg,
 2026-12-08; resident.mojo imports every name back, so `from x_decomp.resident import X_DECOMP_POOL, pool_buffer` still
 reads the same slot). A LEAF of the linalg stack: the pool's layout, its process-wide SharedSlot (one value per NAME in

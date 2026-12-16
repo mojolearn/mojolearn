@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host random-forest and decision-tree fits and predictions for the Mojo checks that replaced numeric Python
 tests (lane py2mojo-C, 2026-11-22; docs/plans/PY2MOJO_CONVERSION.md batches 3 and 4). Importable; no `main()`, no
 `test_*`.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FUNCTION ROUTE ROWS OF THE SPLIT C LIBRARY (lane split-build, 2026-12-08): staged over
 core/function_route_rows.mojo by `tools/ops/capi_build.sh --split` (tools/ops/capi_split.py `stage`), and ONLY there.
 The same name, `function_rows_route(table)`, and the same answer: the route of the table from the rows that hold it,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SPECTRAL ESTIMATORS' FUNCTION ENTRY (lane new-signal, 2026-12-06): one Python-free `NativeDescriptorCall` per
 column for the public functions signal.dpss (scipy.signal.windows.dpss), signal.psd_array_multitaper (MNE),

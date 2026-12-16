@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The signal family against its pinned reference fixtures (lane oracle-G4, 2026-12-04).
 
 Each public function of `mojolearn.signal` has one file under checks/oracle_fixtures/signal/ (written once, offline,

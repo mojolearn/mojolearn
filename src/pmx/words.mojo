@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The math of the pharmacometric simulation diagnostics, written ONCE (AGENTS.md "One body per operation"):
 every device kernel of pmx/device.mojo and every host task of pmx/host.mojo calls these bodies, so the host

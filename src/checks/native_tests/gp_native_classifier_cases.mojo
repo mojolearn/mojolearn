@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original 48x3 binary/OVR GP workload through actual typed providers.
 
 Original labels were ranked from the Python random.gauss Float64 observations

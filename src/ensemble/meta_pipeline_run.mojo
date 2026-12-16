@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PIPELINE KIND'S RUN (lane w25-pipeline, 2026-12-12; Andrew: "it should be in core no?"): scikit-learn's
 Pipeline as a META member kind (core/meta_words.mojo META_PIPE_CLASSIFIER 17 / META_PIPE_REGRESSOR 18), its nested
 members the steps that are not 'passthrough' / None, in step order, in the META state's own `plans` / `states` (so

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRICS' TYPED FUNCTION ENTRY (lane P3-F1 FN-METRICS, 2026-12-06; lane P3-F1B; audit-p3-f1b;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences": the work a Python metrics door does between its
 UNPACK and the family's program, moved into core, Python-free). The generic C function call (core/function_call.mojo)

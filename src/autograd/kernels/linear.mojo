@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The tape's fused linear kernels: OP_AGK_GEMM_EPI's one-thread body and
 OP_COLSUM_DIV (the linear node's bias gradient). Moved here unchanged from

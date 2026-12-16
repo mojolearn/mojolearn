@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SVGP's latent mean, latent variance and ELBO against the float64 closed form (lane py2mojo-D6, 2026-11-22; ported
 from python/mojolearn/tests/test_x_neighbors_sanity.py `test_svgp`).
 

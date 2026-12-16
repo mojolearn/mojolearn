@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Gaussian process family's native entry table (lane gp-entry-table,
 2026-11-12).
 

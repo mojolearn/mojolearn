@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P1a MULTI-GPU-CLASSICAL (2026-12-07; core/function_route.mojo THE ROUTE ROWS): the
 typed entries of `mojolearn.parallel_classical` (core/parallel_classical_fn_entry.mojo), one core entry for both
 columns each (host code: the drivers' sequence around the members' own routes):

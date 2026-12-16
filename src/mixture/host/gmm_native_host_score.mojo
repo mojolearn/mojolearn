@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host GaussianMixture scoring body of the typed transport
 (`mixture_native_api_v1`), shared by the host binding's descriptor
 (mixture/host/gmm_native_host.mojo) and the inference-only binding's

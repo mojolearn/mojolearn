@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.cross_vendor.PROTOCOL
 """`cross_vendor.state_hash` against its pinned reference fixture (lane oracle-G1, 2026-12-04), and the PROTOCOL
 constant.

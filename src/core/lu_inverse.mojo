@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """One small matrix's LU inverse, per thread, over raw pointers: the body the ARIMA Kalman initialization (series,
 `arima/impl/batched_kalman.mojo`) and the pharmacometrics matrix exponential and ODE solves (`pkpd/expm_bodies.mojo`,

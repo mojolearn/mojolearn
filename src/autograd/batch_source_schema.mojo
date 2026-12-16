@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BatchSource's construction hook (core/schema/nn_session.json, the C16 hook of its `path`), a LEAF of the schema
 table: lane wire-core2 (2026-12-07) moved `batch_source_new_hook` here from autograd/session_member.mojo, unchanged,
 to break the module cycle core/member_schema_table.mojo (which imports every schema hook) -> autograd/session_member.mojo

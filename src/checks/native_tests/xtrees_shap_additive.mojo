@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """TreeExplainer on a host DART regressor is additive (lane bm-rest-rte, 2026-11-23; ported from
 python/mojolearn/tests/test_meta_members_native.py `test_dart_tree_explainer_is_additive`).
 

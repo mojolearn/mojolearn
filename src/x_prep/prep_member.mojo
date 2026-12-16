@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Prep family as MEMBERS (core/member_abi.mojo): RobustScaler (kind 0),
 MaxAbsScaler (kind 1), Binarizer (kind 2), Normalizer (kind 3),
 PolynomialFeatures (kind 4), QuantileTransformer (kind 5) and

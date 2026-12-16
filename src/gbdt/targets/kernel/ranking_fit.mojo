@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Fit-owned buffers bridging query derivatives to the existing tree search and leaf walker."""
 
 from max.gpu import block_dim, block_idx, thread_idx

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into the Mamba host binding through autograd/kernels/mamba3.mojo (its HOST_COLUMN launch); product code.
 """The Mamba-3 S16 q/k/v backward on the host, at CPU speed (lane neural-cpu,

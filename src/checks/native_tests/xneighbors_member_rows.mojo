@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FITTED-ROWS SLOT of the XNeighbors member (lane vdf-scope-cluster5, core/xneighbors_member.mojo
 `_rows_fold_op`, `_rows_dev_download`; x_neighbors/device_ops.mojo `_buf`, x_neighbors/iter_device.mojo
 `op_knn_sq_tiled`).

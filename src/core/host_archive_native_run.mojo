@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed UMAP control checks of the host archive loader (RUN): the integer range refusal and the
 finite float32 rounding of saved controls."""
 from std.math import isfinite

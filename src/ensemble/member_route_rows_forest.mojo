@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RANDOMFOREST'S ROUTE ROW (Forest, 14): moved unchanged from core/member_route_resolve.mojo `_own_route` by lane
 split-build, 2026-12-08, into a rows file of its own so the trees unit of the split C library holds it (the other three
 of the resolver's own families are core/member_route_rows_own.mojo, in the classical unit). The resolver keeps the

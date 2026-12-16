@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """KernelExplainer over the resident linear block (lane vdf-explain, 2026-11-24): the device route
 `agnostic_device.kshap_solve_linear` (masks, synthetic rows, the linear decision, means, link and solve without

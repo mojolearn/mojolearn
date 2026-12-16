@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A Generator's draws on the GPU side equal the CPU column, word for word
 (lane vdf-sched, 2026-11-24: `Generator(device=...)`).
 

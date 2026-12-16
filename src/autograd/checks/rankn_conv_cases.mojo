@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Lane ag-rankn-conv (plan AUTOGRAD_RANKN (git history) section 2.8): checks of
 # the tape's rank-4 conv2d, max_pool2d and avg_pool2d on any executor
 # (HostExec, Metal, NVIDIA, AMD).

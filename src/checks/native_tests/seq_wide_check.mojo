@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential in float64 and float16 (lane seq-dtypes, 2026-12-07; sequence/seq_wide.mojo), on the column the driver
 is built for (the CPU column's host split, or the GPU column's one-thread-per-element launches of the same bodies).
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Parity of the old `bindings/mojolearn/tests/test_numeric_profile.py` (last held at e8b04101e1^): the numeric
 profile registry, its refusals, the process defaults, the speed warning and the transformer and Mamba families'
 profile resolution, on the core's own functions (core/numeric_profile_table.mojo, the bodies the C function surface

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The signal designs on the host column (lane gpu-owed-2, 2026-12-02): signal/design_words.mojo's units across the
 host cores, the device kernels' bodies (signal/device/design_device.mojo), so every word is the device's.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Classic attention layers of a Sequential description (lane nn-attention, 2026-11-23).
 
   code  layer                 arguments                                 parameters (params_ order)

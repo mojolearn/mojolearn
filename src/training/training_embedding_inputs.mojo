@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Embedding input storage/layout only. Lookup and duplicate-gradient folds
 # remain in the existing embedding kernels.
 from std.memory import bitcast

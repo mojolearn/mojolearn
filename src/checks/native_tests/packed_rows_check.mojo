@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PACKED-ROWS NATIVE CHECK (lane w55-schema-tables, 2026-12-13): the reader of core/packed_rows.mojo on a row
 written by hand in the format's own words, and the estimator schema read through it
 (core/member_schema_decode.mojo over the rows of core/member_schema_rows.mojo), each so that it can fail:

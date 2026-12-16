@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NonlinearMixedEffects.from_nmtran's NAMED VALUES (lane split-seams-b, 2026-12-08): the NLME part of
 core/member_state_ops.mojo `_nmtran_record` (the control stream parsed again and merged with the caller's values:
 nlme/nmtran_values.mojo `nmtran_settings`), moved here unchanged; the record's update stays in the shared state

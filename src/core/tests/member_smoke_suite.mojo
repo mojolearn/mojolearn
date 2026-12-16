@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CASES OF core/tests/core_member_smoke.mojo (lane w48-finish, 2026-12-12: split from that driver so a registered
 entry, checks/native_tests/core_member_smoke_cases.mojo, runs them in the CPU plan; before, only a full
 tools/ops/core_only_build.sh run and the release fault arms ran them). `run_checks()` runs every case; the driver's

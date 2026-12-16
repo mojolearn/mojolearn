@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """training/seam_byte_schedule.mojo IN A SPLIT BUILD (lane w57-trainer, 2026-12-13; the release: lane w58-finish;
 staged over it by tools/ops/capi_split.py, overlay "training/seam_byte_schedule.mojo", for the front and every unit):
 the same names, each one call of the training stack unit (capi/split/unit_nntrain.mojo answers SEAM_NNRT_ENTRY with

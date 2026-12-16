@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original DBSCAN workload descriptors; independent refs recorded beside inputs. Also the int32 destination
 canary the DBSCAN checks share (moved from dbscan_native.mojo when it became a TestSuite file, lane ts-b5).
 

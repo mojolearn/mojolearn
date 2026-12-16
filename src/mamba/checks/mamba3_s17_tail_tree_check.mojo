@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HOST CHECK: the Mamba-3 backward S17 chunk-end tail (`d_dacs_rec`) of the
 host column against a float64 restatement of the same sum, on a three-chunk
 row with a partial last chunk, and the tail's tree against the GEMM

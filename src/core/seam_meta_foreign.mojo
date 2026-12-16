@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE'S CALL INTO THE META PLAN STORE FOR A FOREIGN NESTED META (lane meta-rest, wave 6; the form of
 core/seam_nn_optim.mojo): core/member_meta_archive.mojo (the clone, pickle, model file and load of a meta-estimator)
 asks which nested meta-estimators of a META plan the other Mojolearn library made, and which C state of that library

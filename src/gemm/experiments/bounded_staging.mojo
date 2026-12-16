@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A02 bounded one/two/four-plane staging with unchanged FP32 leaves.
 
 Existing packed production bodies admit only one/two pages. This separate

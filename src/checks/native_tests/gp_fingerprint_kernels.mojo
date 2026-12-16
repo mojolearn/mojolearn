@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Gaussian-process fingerprint kernels (lane chem-graph-4, 2026-11-29),
 TanimotoKernel and MinMaxKernel, through the cell every column runs
 (gaussian_process/gp_fp_items.mojo `gp_fp_value`) and the host column's

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN body of `providers/python/autoarima_search_pyapi.mojo` (wave 8 run
 split): the AutoARIMA information-criterion penalty, moved unchanged."""

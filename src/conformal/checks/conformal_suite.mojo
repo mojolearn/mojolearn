@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The conformal family's native checks (lane nf-conformal, 2026-12-01): hand-solved cases and invariants, exact
 words, no external oracle. The standalone wrapper is conformal/checks/conformal_native_check.mojo (moved to

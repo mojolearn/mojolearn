@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The Sequential model-file operations of the whole-model descriptor
 # (sequence/neural_model_dispatch.mojo MODEL_SAVE_CHECKPOINT ..
 # MODEL_IMPORT_PARAMS), shared by the host and the device dispatch. RUN only:

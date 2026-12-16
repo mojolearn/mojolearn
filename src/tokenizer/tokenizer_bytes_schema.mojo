@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TOKEN-BYTES CONSTRUCTIONS' HOOKS (lane lm1b, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A3.3: the BYTES value
 kind, MOJOLEARN_VALUE_BYTES 15, read by a param with `"bytes": true`): `BpeTokenizer.from_token_bytes(tokens)` and

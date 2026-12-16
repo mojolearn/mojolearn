@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE SLIDING-WINDOW INFERENCE KERNELS (lane nn-3d-infer, 2026-11-29; autograd/sliding_window.mojo drives them).
 #
 # Codes OP_SWI_FIRST..OP_SWI_LAST (7140..7159), a family of their own in sequence/dispatch.mojo, tested after every

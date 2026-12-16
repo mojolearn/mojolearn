@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's float16 weights, resident on the device (lane fp16-infer-2, 2026-11-29).
 
 `Sequential.predict(X, dtype='float16')` (and predict_proba, the label predict and the float16 sliding window) runs

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed KPSS flag and select_d loops moved word for word from bindings/kpss_host_test.mojo."""
 from std.sys.compile import is_defined
 from std.math import isfinite

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MULTI-GPU DRIVERS' MERGES AND ADMISSION (lane P1b MULTI-GPU-REST, 2026-12-07): core/parallel_drive.mojo's pure
 bodies against values that follow from their definitions, host column, no state and no device:
 

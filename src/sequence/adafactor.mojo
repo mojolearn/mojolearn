@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Adafactor, as PyTorch 2.5 states it (`torch/optim/_adafactor.py`,
 `_single_tensor_adafactor`): relative step alpha = max(eps2, RMS(p)) rho_t,

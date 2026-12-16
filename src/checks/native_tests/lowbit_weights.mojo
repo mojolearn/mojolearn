@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent weight conversion fixtures formerly checked with NumPy.
 
 Keep the original 40x32 and 32x24 shapes/uniform range using a native fixture

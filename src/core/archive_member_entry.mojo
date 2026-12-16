@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE BODIES OF THE C LIBRARY (lane P3-S1 SAVE-LOAD, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 section 6): the three bodies the C entries `mojolearn_model_save`, `mojolearn_model_load` and `mojolearn_model_format`
 call (the entries themselves are the wiring lane's, capi/mojolearn_core_capi.mojo; their exact text is in

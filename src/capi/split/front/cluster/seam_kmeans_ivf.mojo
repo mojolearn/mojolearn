@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """cluster/seam_kmeans_ivf.mojo IN A SPLIT BUILD (audit of lane untangle2-map, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "cluster/seam_kmeans_ivf.mojo", for the front and every unit): the same names, each
 one call of the cluster unit (core/split_unit.mojo SPLIT_OP_SEAM, ids core/seam_ids_map.mojo 503-505;

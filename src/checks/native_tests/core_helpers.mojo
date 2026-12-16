@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Row byte gather fixtures moved from test_native_helpers.py
 (`test_gather_rows_bytes_checks_and_copies_exactly`).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the native decomposition owners: the typed x_decomp kit
 (lane entangled-decompkit, 2026-11-12; was the Python-holding `DecompKit` of
 bindings/decomp_kit_native.mojo, which held the connected entries dict, the

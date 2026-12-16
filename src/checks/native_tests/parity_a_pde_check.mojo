@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PDE cases the old Python test covered and no current check does (audit parity-tests E, chunk 6, 2026-12-09; from
 e8b04101e1^ bindings/mojolearn/tests/test_pde_boundary.py). The other closed forms are in pde/checks/pde_suite.mojo.
 Each case runs a typed plan (pde/pde_run.mojo) through RUN on the host column (pde/host/pde_host.mojo `pde_run_host`)

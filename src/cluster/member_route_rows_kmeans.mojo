@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE KMEANS ROUTE ROW (lane untangle2-map, 2026-12-09; untangle-classical-AUDIT F, O4): KMeans (24) on this library's
 column, its statements moved unchanged out of glm/member_route_rows_own.mojo `own_route_row` (the KMeans branch of each
 column and its member), so the unit that holds the k-means code (unit cluster, tools/ops/capi_units.json) answers the

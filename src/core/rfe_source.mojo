@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RFE'S WORDS AND ITS IMPORTANCE SOURCE (lane seams, 2026-12-10; layer-ens-audit.md 'Owed': "RFE words/types
 (RfeSource, RFE_*, rfe_block_of) to a core words module"): moved UNCHANGED out of x_prep/prep_select_run.mojo, which
 imports them back. Shared by the RFE fit's RUN (x_prep/prep_select_run.mojo, the prep group), the meta admission

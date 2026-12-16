@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed DBSCAN core-array loops moved word for word from bindings/py2mojo_cluster_est.mojo."""
 from std.memory import unsafe_memcpy
 

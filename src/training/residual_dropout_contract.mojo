@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NN59 portable residual-dropout layer graph; no GPU imports.
 
 Philox mapping is core.philox_neural's (block low/high, stream, 0), keyed by

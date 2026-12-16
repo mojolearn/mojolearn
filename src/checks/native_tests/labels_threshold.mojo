@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent threshold comparison and refusal contracts for label ABI v3."""
 from std.memory import bitcast
 from core.labels_native_api import LabelsNativeDriver, LabelsThresholdRequest

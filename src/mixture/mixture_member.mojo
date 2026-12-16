@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GaussianMixture as a MEMBER (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
 One entry, `mixture_member_v2`, published by each mixture image that can fit

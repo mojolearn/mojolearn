@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_prep transport dispatch of the host binding (x_prep/transport_abi.mojo),
 published at `_mojolearn_x_prep_host` init (`publish_x_prep_transport_host`).
 The host binding exports only `x_prep_run`: XP_RUN runs the same host program

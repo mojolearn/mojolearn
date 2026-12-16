@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Transport policy is operation-local and independent of selection arithmetic.
 from std.sys.compile import is_defined
 

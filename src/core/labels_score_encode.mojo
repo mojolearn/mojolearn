@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The existing classification metrics signed-label encoding entry.
 
 DENSE-RANGE ENCODE (lane fb-metrics, 2026-11-17; full board d95f805cce vs

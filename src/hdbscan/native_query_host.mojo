@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original CPU query algorithms and ownership transfers; no Python calls."""
 from core.hostptr import f32_ptr, i32_ptr
 from core.shared_slot import SharedSlot

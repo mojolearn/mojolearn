@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN pieces of the linear expansion door (bindings/x_linear_native_door.mojo):
 the typed calls of the x_linear operations entry, the fit request words,
 and the byte copies that assemble and slice its float32 words. Typed Mojo

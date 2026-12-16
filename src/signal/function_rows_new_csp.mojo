@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane NEW-CSP (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.signal.cross.v1` (signal/cross_entry.mojo: csd_array_multitaper, coherence_multitaper,
 tfr_array_multitaper, multitaper_jackknife, covariances). The CPU column compiles the host entry

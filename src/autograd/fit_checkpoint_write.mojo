@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The periodic checkpoint writer of a Sequential fit (lane dist-train, 2026-12-07; autograd/model_fit_plan.mojo
 THE FIT PLAN): `Sequential.fit(..., checkpoint_every=k, checkpoint_path=path)` writes `path` every k optimizer
 batches, at a batch boundary, through the core's one Sequential checkpoint builder (autograd/model_checkpoint.mojo

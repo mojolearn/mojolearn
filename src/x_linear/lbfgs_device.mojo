@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DEVICE L-BFGS (lane cgr4-device-optim, 2026-10-03): x_linear/lbfgs.mojo's
 minimizer with its state resident on the device. Before this lane the grid

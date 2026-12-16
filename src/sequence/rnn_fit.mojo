@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE RECURRENT ESTIMATORS' FIT LOOPS (lane untangle-nn, 2026-12-09): `rnn_fit`, `rnn_fit_stream` and the helpers
 only they call (`_stream_weights`, `RnnBest`, `_copy_words`, `_rnn_options_step`, the stream fit's sabotage

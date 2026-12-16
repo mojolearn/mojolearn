@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SIGNAL HOST IMAGE'S TYPED TABLE (audit lane A1, wave 5): one operation, RUN of one program on the host
 column (signal/sig_plan.mojo words, signal/host/sig_host.mojo `sig_run_host_words`, split across the host's cores
 there), the body the by-name `x_signal_run` export runs. A GPU image's door reaches it for device="cpu" beside a GPU

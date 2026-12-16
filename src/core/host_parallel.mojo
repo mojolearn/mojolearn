@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ONE HOST THREAD SPLIT: `sync_parallelize` with a PINNED floating-point
 environment (lane cpu, 2026-09-27, DEVIATION 5900).
 

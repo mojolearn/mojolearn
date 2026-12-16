@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`op_cc_iterate` (connected_components' min-label iteration, the step
 the former dense `cc_step_item` took) on the host as a SPARSE walk: the

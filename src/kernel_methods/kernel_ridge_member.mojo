@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelRidge as a MEMBER (core/member_abi.mojo, family
 `MEMBER_FAMILY_KERNEL_RIDGE`), after core/linear_member.mojo.
 

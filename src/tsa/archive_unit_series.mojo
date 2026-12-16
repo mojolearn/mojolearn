@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """EXPONENTIALSMOOTHING'S MODEL FILES (lane split-seams-b, 2026-12-08): the branches of core/archive_member_entry.mojo
 `_save_members` / `_load_of` for ExponentialSmoothing (family FORECAST_X: the series unit), moved here unchanged
 (core/archive_unit_linear.mojo's note). ARIMA's (family FORECAST: the nnmodels unit) moved unchanged to

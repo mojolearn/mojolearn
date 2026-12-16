@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native archive text and escape decoding, with scalar values kept in Mojo.
 
 UTF-8 and escape boundaries depend on preceding bytes. UTF-32 words are

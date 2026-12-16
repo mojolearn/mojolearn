@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Kaplan-Meier estimator on the device (lane gpu-owed, 2026-12-02): RUN_KM_FIT and RUN_KM_AT of the survival
 GPU binding, dispatched by survival/survival_device.mojo `run_device` with its context. The arithmetic is

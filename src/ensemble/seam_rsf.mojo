@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RANDOM SURVIVAL FOREST'S TABLES, HANDED OUT (lane untangle2-meta, 2026-12-09; OWED O1 of untangle-series-stats).
 The RSF is the forest's fit (ensemble/randomforest.mojo `fit_forest`, its level kernels) over the RSF objective, so its
 code is the trees family's (ensemble/rsf_*.mojo, moved from survx/ unchanged). The Survx route row

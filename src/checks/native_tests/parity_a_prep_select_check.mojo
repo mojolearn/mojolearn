@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RFE's counts and mutual information's discrete_features refusals, the parts of the old door tests no current check
 covers (audit parity-tests E, chunk 4, 2026-12-09; from e8b04101e1^ bindings/mojolearn/tests/
 test_native_prep_select_door.py `test_rfe_matches_former` (n_features_to_select=0.4, step=0.25, and the defaults) and

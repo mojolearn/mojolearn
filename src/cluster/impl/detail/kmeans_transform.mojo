@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The `n x k` distance matrix of `KMeans.transform` (2026-09-15).
 
 Reference: `cuvs::cluster::kmeans::detail::kmeans_transform`

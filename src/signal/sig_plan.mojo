@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The signal family's programs (lane nf-signal, 2026-12-01): the typed request the door (bindings/signal_door.mojo)
 hands to RUN, as Int64 words at one address (so an explicit device="cpu" beside a GPU set, or the other numeric

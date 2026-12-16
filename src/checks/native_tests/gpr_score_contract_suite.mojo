@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Pure score storage, snapshot admission and input-range ownership checks."""
 from std.memory import bitcast
 from gaussian_process.gp_native_score import GPRScoreValues, GPRScoreProgram, gpr_score_prepare

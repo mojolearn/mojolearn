@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU IVF image's entry of the parallel IVF table
 (core/parallel_entry_table.mojo, family PARALLEL_TABLE_IVF; lane
 calltable-parallel-archive, 2026-11-11).

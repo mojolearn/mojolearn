@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Shared plumbing of the cluster lane's seam checks (pass 2,
 lane/algos-cluster): the planted fixture, bit comparisons, the VACUOUS guard

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelPCA typed options and scratch plans over the unchanged Xn operations."""
 from neighbors.neighbors_native_driver import XnDriver
 from core.native_array_layout import NativeArrayLayout

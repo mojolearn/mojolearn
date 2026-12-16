@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """What every conformal method shares (lane nf-conformal, 2026-12-01): the pinned finite-sample rank, the order
 statistic it selects, the fold assignment and the uniform draws, the fixed-order sum.

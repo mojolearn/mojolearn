@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE READER-3 NATIVE CASES (lane R1 READER-3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row R1: "core/tests/
 core_member_smoke.mojo gains one case per new reading"), run by core/tests/core_member_smoke.mojo `main`
 (`run_checks`). One case per new reading of ABI 9: an ESTIMATOR value (3.3: role, need, an unresolved handle, a

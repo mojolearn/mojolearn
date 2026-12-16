@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN STACK UNIT'S SEAM WORDS (sub-lane split-stack-nn, round 3 untangle, 2026-12-08; seam ids 100-199): the
 numbers a family unit's call into the neural stack (autograd / training runtime and the sequence, mamba, transformer
 and x_cnn kernels it dispatches) carries through `core/split_unit.mojo` SPLIT_OP_SEAM to the neural stack units. Since

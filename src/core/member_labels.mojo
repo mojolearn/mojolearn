@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CALLER'S NUMERIC CLASS LABELS, ENCODED ONCE IN CORE (lane CORE-ADMIT, 2026-12-05; Andrew's decision 2:
 "numeric class labels in core"). Python-free.
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The tree-CTR host statement's checks (gbdt/checks/tree_ctr_check.mojo): the tensor and its candidates, the groups
 against a pairwise comparison of the member tuples, the ordered Borders and FeatureFreq columns against an O(n^2)
 tally, the level driver against the single-column entries, and the grid.

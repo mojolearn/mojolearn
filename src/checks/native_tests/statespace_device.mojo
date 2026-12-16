@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane nf-kalman (2026-12-01): every state-space operation and form on the device writes the host column's words
 (statespace/checks/device_suite.mojo). REGISTRATION: moved to checks/native_tests/ by the integrator
 (statespace/REGISTRATION.md)."""

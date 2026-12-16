@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Shared stateless logits owner, extracted without changing numerical transport.
 from std.sys.compile import is_defined
 from core.hostptr import f32_ptr

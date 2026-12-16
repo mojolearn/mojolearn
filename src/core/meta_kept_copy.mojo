@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONSTRUCTION COPY OF ONE NESTED HANDLE, A LEAF (lane w60-live-state, 2026-12-13): `meta_kept_copy`, moved
 unchanged out of core/member_meta_archive.mojo so core/member_host_params.mojo (which the archive imports: no cycle)
 reads it too: set_params of a meta-estimator whose caller freed a nested estimator remakes it from this copy

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The cross-image heap check (lane stream-fits-2): does a struct built in one binding image survive being grown,
 replaced and freed in another? It settles whether the opened batch source may stay on its owner across the

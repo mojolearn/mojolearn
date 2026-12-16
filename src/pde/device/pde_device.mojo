@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The PDE family on the device (lane nf-pde, 2026-12-01); the arithmetic is pde/pde_body.mojo's, the host column is
 pde/host/pde_host.mojo (the same sequence of the same bodies, the same words).

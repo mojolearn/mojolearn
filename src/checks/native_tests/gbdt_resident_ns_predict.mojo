@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resident GBDT predict of a Depthwise / Lossguide model, bit for bit.
 
 Lane fix-gbdt-prebinned-infer (2026-11-13). `ResidentGbdtModel` applies a

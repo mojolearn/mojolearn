@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ONE OBSERVATION'S AND ONE SUBJECT'S SCALAR TERMS of the nonlinear mixed-effects objectives (lane nlme-1), shared
 by every method's bodies (nlme/passes.mojo: FO, FOCE, FOCEI; nlme/laplace_hd.mojo: Laplace; nlme/saem.mojo).

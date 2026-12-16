@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane N-NLME (pass 3, 2026-12-06; core/function_route.mojo THE ROUTE ROWS): the entry
 table `mojolearn.pharmacometrics.nmtran.v1` (nlme/nmtran_entry.mojo), which answers the public function
 `pharmacometrics.read_nmtran` (an NM-TRAN control stream's specification). The entry is host code with no kernel

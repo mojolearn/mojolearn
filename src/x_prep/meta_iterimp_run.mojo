@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ITERATIVEIMPUTER META KIND's RUN (lane ENS2, wave 6: step 2 of the IterativeImputer conversion; the
 resume point is in pyout-w4-L7-RESULT.md `# wave 6d`). The kind is core/ensemble_member.mojo `META_ITERIMP`;
 this file holds its request boxes and its FIT / TRANSFORM bodies, which run the door's typed RUN

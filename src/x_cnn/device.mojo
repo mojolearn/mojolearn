@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CNN LANE ON THE DEVICE: x_cnn/ops.mojo's element functions, one
 thread per element, and the pinned GEMM (`identical_gemm_into`, full FP32, never

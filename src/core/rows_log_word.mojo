@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`_log_or_inf` of one binary64 word (`py2mojo_rows` ROWS_LOG), with no GPU
 or host-thread import, so the device kernel (`core/py2mojo_rows.mojo`) and

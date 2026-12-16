@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MANIFOLD SCHEMA'S PARAMETER HOOKS (pass 3, lane M-MANI, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16): a
 door's computation kept in one core function each, called by core/member_schema_table.mojo `schema_hook` at the
 parameter's value stage with the hook signature `(e, at, finals, mut words, validate)` (`validate` False: pack only,

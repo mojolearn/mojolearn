@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Seam 5540: the LR schedules' ONE rounding (sequence/lr_exact.mojo), against pinned exact words.
 
 StepLR, ExponentialLR and OneCycleLR (linear and cos) are closed forms of the step, evaluated exactly and rounded

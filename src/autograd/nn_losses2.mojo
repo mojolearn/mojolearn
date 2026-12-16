@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # Lane p090n-optim (2026-12-01): the element bodies of the losses `Sequential.compile(loss=...)` gained after
 # lane nn-losses: torch.nn.BCELoss (on probabilities), PoissonNLLLoss (log_input and full, eps 1e-8),

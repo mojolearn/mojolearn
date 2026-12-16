@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DECOMPOSITION FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
 of capi/split/unit_neural.mojo): Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne (fam2e: the kind rule, the kind
 word of Decomposition and XDecomp, the route words), and the linalg, fft / decomposition and graph / manifold function

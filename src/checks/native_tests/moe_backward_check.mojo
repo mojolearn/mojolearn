@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The MoE block's tape backward checked three ways (sequence/checks/moe_backward_check.mojo): host tape against the
 host walk word for word, a float64 reference, and (device column) the device tape against the host tape.
 

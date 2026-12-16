@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`X^T dZ` with the pinned fold of `xty_kernel` / `xtdz_multi_kernel`, read
 row-coalesced (lane apple-identical-steps, 2026-09-26). Apple, IDENTICAL.
 

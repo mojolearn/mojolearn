@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resident session entry of the device binding `_mojolearn_byte_lm`
 (lane byte-lm-sessions-native, 2026-11-11). ABI and caller helpers in
 `core/byte_lm_entry_table_sessions.mojo`; published by

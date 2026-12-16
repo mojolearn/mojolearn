@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONFORMAL ROUTE ROW (lane misc-a2, 2026-12-07; family CONFORMAL 55, misc-a-RESULT.md W-META-1): the four
 conformal estimators (core/conformal_member.mojo) on this library's column, with NO Python. The signature and meaning
 of core/member_route_resolve.mojo `member_route`'s rows (the wiring lane adds the dispatch lines: misc-a2-RESULT.md

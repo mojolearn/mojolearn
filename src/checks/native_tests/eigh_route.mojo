@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device dense eigh route (`DevExec.eigh` -> `DevExec.eigh_into`, lane
 perf-decomp-eigh 2026-11-13) against its host twin `eigh_op_sym_host`, word
 for word, on the three routes the restored host-driven path takes:

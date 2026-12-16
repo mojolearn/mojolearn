@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The native right-hand-side catalogue of the ODE solvers (lane pk-ode-1). No callback: a model is a rate matrix K
 plus a list of terms from a fixed catalogue, the same structure for every subject, with each subject's own numbers:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AUTOARIMA'S SEARCH, FIT AND FORECAST AS ONE CORE BODY (lane P3-N-AUTOARIMA, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 5.1
 and the AutoARIMA item that row N-FCST of 7.1 left refused). Python-free: typed words, addresses, the ARIMA operations
 entry of a `DeviceRoute` and the ARIMA MEMBER (tsa/forecast_member.mojo `forecast_member_v2`), whose own NEW / FIT /

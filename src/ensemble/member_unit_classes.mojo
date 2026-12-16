@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE UNIT CLASSES of a classifier member set (lane mf-del8, 2026-11-23): the
 classes a unit's own rows hold, and its codes re-coded onto them.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The part of checks/native_tests/testsuite_cases.mojo that imports nothing of the core (lane parity-link, 2026-12-11).
 
 A check that reaches the product through the Mojo API LINKS the built C library (src/mojo_api/LINKING.md) and must not

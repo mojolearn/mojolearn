@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The KMeans fold image's store as a scope transport entry (lane vdf-scope-cluster, 2026-11-24).
 
 The `resident()` scope keeps one cache per binding family on the family's own store, reached through a transport

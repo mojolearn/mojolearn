@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PKPD OPERATIONS TABLE, HANDED OUT (lane untangle2-map, 2026-12-09). The linalg function table's row
 (decomposition/function_rows_f3a.mojo `fn_f3a_route`) names this column's pkpd table as its companion at
 LINALG_FN_PKPD, once per function plan.

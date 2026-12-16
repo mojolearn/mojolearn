@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Interleaved old/new split tiles across the proposed dispatch domain."""
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceContext

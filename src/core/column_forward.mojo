@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CPU COLUMN BESIDE A GPU LIBRARY (lane dev-cpu, 2026-12-09; AGENTS.md "No release without CPU and GPU working",
 decided item 8: a device request the old package served is served). The old package served `device='cpu'` on a GPU
 installation: it loaded the CPU identical images beside the device images and routed such an estimator to them

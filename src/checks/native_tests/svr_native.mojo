@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual SVR providers, independent two-point optima and the 150x5 surface workload.
 
 The planted workload, salts, noise and quality bounds come from

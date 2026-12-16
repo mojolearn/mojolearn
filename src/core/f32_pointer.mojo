@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The float32 word pointer shared by the input casts (core/cast_in.mojo,
 core/label_cast.mojo) and the sequence ops (sequence/ops.mojo, which defined

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F2b FN-SURVSC (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the typed
 function entries of the survival functions (`mojolearn.survival.functions.v1`, survival/host_entry.mojo) and of the
 scorecard and inference functions (`mojolearn.preprocessing.scorecard.functions.v1`, core/scorecard_fn_entry.mojo).

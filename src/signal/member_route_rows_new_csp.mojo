@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE SIGNAL_SPATIAL FAMILY IN CORE (lane new-csp, 2026-12-06): CSP and SPoC (core/csp_member.mojo) on
 the library's own column, with NO Python. The wiring lane adds the two dispatch lines to
 core/member_route_resolve.mojo `member_route` (WIRING LINES of ~/mojolearn-evidence/briefs-20261206/new-csp-RESULT.md):

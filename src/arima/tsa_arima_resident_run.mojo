@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `bindings/tsa_arima_resident.mojo` (wave 8 run split): the eleven
 plan words of `arima_resident_prepare`, typed Mojo only. Imports no Python
 (tools/python_free_dirs.sh); body moved unchanged (lane rs-sequence-tokenizer,

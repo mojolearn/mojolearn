@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """UMAP'S SPECTRAL START, HANDED OUT (lane untangle3, 2026-12-09; untangle2-map-AUDIT.md section I: the 4 umap ->
 spectral edges). The spectral start's solve is the cluster family's (spectral/umap_spectral_init.mojo, device;
 spectral/host/umap_spectral_components_host.mojo, host: both moved there unchanged by this lane). The UMAP family asks

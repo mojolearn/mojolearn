@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The recurrent models (LSTM, GRU and RNN regressors and classifiers) as
 MEMBERS (core/member_abi.mojo).
 

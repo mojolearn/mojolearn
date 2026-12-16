@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The launcher of the estimated Holt-Winters fit (`initialization_method=
 "estimated"`). Moved out of `hw_estimate.mojo` (lane cpu3-seq, 2026-10-04) so

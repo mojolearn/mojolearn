@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEIGHBOR STACK'S ENTRY TABLES, HANDED OUT (sub-lane split-stack-nbr, round 3, 2026-12-08). The route rows of
 the families that use the neighbor search (core/member_route_rows_fam2b / fam2d / fam2e / fam2f / graph / p3nbr,
 core/function_rows_f7) put these NativeDescriptorCall entries into a state's DeviceRoute or a function's companion

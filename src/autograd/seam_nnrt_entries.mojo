@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN STACK'S ROUTE ENTRIES (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): the kernel tables, function
 tables and member entry of the neural stack that a family's route row puts into its plan (core/member_route_rows_*.mojo,
 core/function_rows_*.mojo, tsa/forecast_x_rows.mojo). In the single library each is the direct name, inlined

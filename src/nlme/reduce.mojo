@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SUM OVER SUBJECTS (lane nlme-1): one fixed pairwise tree, the same on
 every vendor and on the host column. A pass sums each chunk of RED_CHUNK

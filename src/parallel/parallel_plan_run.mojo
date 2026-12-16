@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed admission of the native multi-GPU driver doors (RUN): the selected
 device indices, the installed vendor's refusals and the numeric-mode word.
 `bindings/parallel_plan_door.mojo` unpacks the Python values into these

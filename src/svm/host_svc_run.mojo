@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The explicit host SVC's and SVR's RUN decisions (lane typed-core-L4, 2026-12-04; docs/plans/TYPED_CORE.md): the
 operation, the kernel code, the native index bounds, the class and pair checks, the epilogue mode of each operation and
 the epilogue's output layout. Typed words in, typed words out; the doors (bindings/host_svc_native_door.mojo,

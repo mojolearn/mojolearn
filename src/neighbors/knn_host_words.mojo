@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host k-NN search's metric words (lane untangle2-map, 2026-12-09): moved unchanged out of
 neighbors/knn_host_predict.mojo, which imports them back. A leaf of the nbr stack (tools/ops/layering.json): no
 imports, so the host oracles of other families (hdbscan, spectral, umap, the trustworthiness metric) pass the metric

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FUNCTION ENTRY OF THE BYTE LANGUAGE MODEL (lane lm2b, 2026-12-07; core/schema/functions/lm_byte.json; the route
 row core/function_rows_lm2b.mojo): `SmallByteLanguageModelTrainer.parameter_registry(shape=None)` (also reachable as

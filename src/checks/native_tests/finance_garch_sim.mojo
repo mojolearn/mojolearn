@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GARCH simulation, normal and standardized Student-t innovations (audit-new-finance, 2026-12-06;
 sequence/garch_sim.mojo through sequence/garch_sim_impl.mojo on the host executor). The draws are the product's
 streams, not numpy's, so nothing here compares a path with arch: every expectation is a MOMENT OF THE MODEL, derived

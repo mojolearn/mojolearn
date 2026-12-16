@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU column's fast spelling of the two O(n^3) cells, gemm (DEVIATION
 5300) and sqdist (DEVIATION 5302) (lane decomp-cpu, 2026-09-28). Host only:

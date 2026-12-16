@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The diffusion map on the device (lane sc-graph-1, 2026-11-28; Scanpy
 `tl.diffmap`; the arithmetic is `spectral/diffmap_words.mojo`'s).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native preprocessing program records, independent of Python admission.
 
 One stage is a fixed 16-word ABI record. Appends preserve that record's order;

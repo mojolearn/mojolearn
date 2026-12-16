@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLUSTER / NEIGHBORS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the
 form of capi/split/unit_neural.mojo): Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral
 (fam2d: their kind rule, kind word and route words), Graph (lane untangle2-meta) and KMeans (lane untangle2-map, O4),

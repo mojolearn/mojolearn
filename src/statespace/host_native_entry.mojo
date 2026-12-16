@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STATE-SPACE HOST IMAGE'S TYPED TABLE (lane typed-core-L9, wave 6): one operation, RUN of one request on the
 host column (statespace/request.mojo `ss_request_read` over the door's words, then statespace/host.mojo
 `ss_run_host`, the filters split across the host's cores there; the by-name `x_statespace_run` export of the same

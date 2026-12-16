@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the CausalLM typed host decode loop (lane LMD, wave 7b; moved
 unchanged out of bindings/causal_lm_public_door.mojo `_host_decode_tokens`,
 written by lane LMS, wave 6 part 3).

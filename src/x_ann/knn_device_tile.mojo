@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The threadgroup width of the exact k-NN graph kernels: a leaf read by
 `x_ann/knn_device.mojo` (every build) and by its fast-only chunked arm

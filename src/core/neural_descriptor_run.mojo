@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed neural descriptor provider records (RUN, no Python).
 
 A connected provider is two parts. The door

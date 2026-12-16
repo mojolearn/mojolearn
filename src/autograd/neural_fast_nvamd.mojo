@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`fast` on NVIDIA and AMD for the neural families: the identical-only faster routes as the fast default
 (lane fast-2-neural, 2026-12-02; Andrew 2026-12-02: no A/B, what is known faster is THE fast path).

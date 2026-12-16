@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPLIT C LIBRARY (lane split-build, 2026-12-08): the core's C library built as ONE FRONT library and FAMILY
 UNITS, behind the unchanged C interface (capi/mojolearn_core.h, the same exported mojolearn_* symbols, the same library
 name the adapters load). Built only by `tools/ops/capi_build.sh --split` (tools/ops/capi_split.py); the single-unit

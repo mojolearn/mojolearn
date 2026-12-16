@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RECIPE TOOLS' CALLS INTO SEQUENTIAL (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): `recipe(...)` writes
 a Sequential's layer table and compile options into a recipe (recipe/recipe_entry.mojo) and `verify_recipe(...)` sets
 them on a Sequential made by name (recipe/recipe_run_entry.mojo), through the NnSequential member's own functions

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Float64 -> float32 narrowing, moved from
 test_native_convert.py (the native functions of that file).
 

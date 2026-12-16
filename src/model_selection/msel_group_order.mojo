@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GROUP ORDER of permutation_test_score's permuted targets (lane misc-a, 2026-12-07; core/msel_search_run.mojo
 THE TARGETS: MSEL_TARGETS_GROUP_KEY .. GROUP_INVERSE): the rows grouped by their sorted-order group code, stably, the
 m + 1 group offsets and each row's position in that order. The Python door makes them with two `group_sort` stages

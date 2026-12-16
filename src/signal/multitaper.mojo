@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MULTITAPER SPECTRAL ESTIMATION (lane new-signal, 2026-12-06): mne.time_frequency.psd_array_multitaper's
 estimator, its names, defaults and arithmetic, over float32 words like the rest of the signal family, written ONCE

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MDS's SMACOF in Mojo (lane py-runtime-b, 2026-10-05): `_expansion_decomp.
 MDS._single` (metric and non-metric, the latter's disparities through

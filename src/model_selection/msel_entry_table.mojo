@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The model-selection helper table: the fold, index, gather and fold-store
 helpers the base bindings export for the native model-selection doors
 (`bindings/msel_*.mojo`, compiled into `_mojolearn_runtime_model_selection_host`),

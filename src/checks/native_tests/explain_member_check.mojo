@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE EXPLAINER MEMBER'S NATIVE CHECK (lane misc-a2, 2026-12-07): TreeExplainer made by name the way the C library
 makes it (core/member_state_ops.mojo `member_state_new_named`: the fitted RandomForestRegressor copied by the
 construction, its handle bits in NEW word 1, the background as matrix words), then shap_values through the core's

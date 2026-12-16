@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multi-GPU classical drivers' mode rule in a `fast` library. Moved unchanged out of
 parallel/parallel_classical_fn_entry.mojo, which names it only inside its `comptime if MEMBER_ROUTE_MODE != 1`
 branches (`MEMBER_ROUTE_MODE` is the kernel form, 1 in every identical build and in a fast-rows build). Imports only

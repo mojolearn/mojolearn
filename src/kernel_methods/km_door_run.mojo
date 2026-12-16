@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the kernel methods (KernelRidge, Nystroem, RBFSampler): every decision of the public door as typed Mojo
 (docs/plans/TYPED_CORE.md; lane typed-core-L5, 2026-12-04). Imports no Python.
 

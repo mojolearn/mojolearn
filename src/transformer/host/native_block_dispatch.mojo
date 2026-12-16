@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # CPU training entry table: same provider transport, original host numerical
 # owners. Inference-only and training-host implementations remain distinct.
 from checks.numerics import GLOBAL_NUMERIC_MODE

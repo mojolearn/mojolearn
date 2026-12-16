@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Matrix admission through the core's current descriptor reader and host shape check.
 
 Exercise valid dense input, the rank refusals, empty axes, and non-real dtypes.

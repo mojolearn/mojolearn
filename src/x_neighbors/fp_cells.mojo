@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The fingerprint metric words, chunk rules and per-cell bodies (Tanimoto on bit-packed rows, MinMax on counts, the
 dense Tanimoto of the Gaussian-process kernel), moved unchanged out of `x_neighbors/fp_items.mojo` (lane

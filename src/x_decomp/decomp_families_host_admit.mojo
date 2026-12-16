@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INPUT ADMISSION OF THE DECOMPOSITION AND MANIFOLD MEMBER FAMILIES (lane fam1-e, 2026-12-06): every input
 check the Python doors of PLS (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38) and Tsne (42)
 make before their member call and the member does NOT repeat on its own path, as a Python-free core function with

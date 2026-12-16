@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BF16 GEMM cases preserve the native-host and widened-fp32 relationships.
 
 The same nine shapes/operand forms as test_linalg_lowbit. Conversion bits

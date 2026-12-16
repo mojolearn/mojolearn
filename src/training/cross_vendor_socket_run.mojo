@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CROSS-VENDOR SOCKETS OF THE C LIBRARY (lane P1c, 2026-12-07): resolve, listen, accept, connect and the bound
 port, as typed Mojo over libc with no interpreter. The door's forms (bindings/native_posix_transport_unpack.mojo

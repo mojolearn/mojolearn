@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE ADAPTER between the Monte Carlo family and the counter-based random streams (lane nf-montecarlo,
 2026-12-01). Every draw of every mcrisk body comes through the functions of this file and nothing else.

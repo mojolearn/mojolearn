@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host arena of one x_prep program run by a typed caller (the prep,
 select and classify members): `max(words, 1)` zeroed float32 words from libc
 `calloc`. A large block is fresh zero pages the system maps on first touch,

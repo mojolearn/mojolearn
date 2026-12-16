@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The centered Gram and cross moments of `core/blocked_moments.mojo` over a
 `DevicePlan` (lane ne2-i-j, 2026-11-07; plan NATIVE_ENTRY_POINTS_AFTER_0866 (git history)

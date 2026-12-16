@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The scalar spherical harmonic transforms' tables (lane fft-1, 2026-11-29; torch-harmonics `RealSHT` and
 `InverseRealSHT`, v0.6 `quadrature.py` and `legendre.py`, restated). Host code only, float64, made ONCE per

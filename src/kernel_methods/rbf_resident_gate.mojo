@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The switch of the resident RBFSampler fit_transform (kernel_methods/rbf_resident.mojo, fast-only), in a leaf
 every build reads: kernel_methods/native_descriptor_dispatch.mojo tests it and publishes it in its flag word

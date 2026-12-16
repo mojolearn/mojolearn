@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN half of the IsolationForest run door of `bindings/_mojolearn_iforest.mojo`
 (wave 8 run split, 2026-11-12): the run's output copies and info words. Moved

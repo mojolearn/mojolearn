@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-clu6: the cluster members' new setting words and the refusals they
 raise in the class's order, called on the member entries directly (no image
 entry is reached: every route slot is `entry_ref_unresolved`, so a case that

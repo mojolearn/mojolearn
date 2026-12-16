@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HALVING SEARCHES AND THE COMPOSITIONS (lane w28-compose, 2026-12-12), driven through the core's C steps as a C
 caller drives them (parity_b_common: made by name, fitted, asked, read). The cases run in parallel (one per host task),
 each on its own states.

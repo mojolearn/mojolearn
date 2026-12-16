@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native Logistic scalar contracts: analytic words plus independent NumPy plans.
 
 The source reference data evaluates original NumPy expressions, never the Mojo

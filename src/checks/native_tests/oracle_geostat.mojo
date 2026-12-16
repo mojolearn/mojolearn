@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The geostatistics family against its pinned reference fixtures (lane oracle-G2, 2026-12-04).
 
 `VariogramModel` (variogram / covariance), `vario_estimate`, and (lane oracle-G2b, 2026-12-04) `standard_bins` and

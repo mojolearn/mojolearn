@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN pieces of the IVF-Flat five-buffer contract (bindings/ivf_index_arrays.mojo):
 the admitted index record, the cell bound, the reads and writes of the index,
 search and extend buffers at plain addresses, and the host merge and shard

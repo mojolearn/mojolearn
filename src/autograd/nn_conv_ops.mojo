@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE KERNEL BODIES OF THE CONVOLUTION AND SHAPE LAYERS OF SEQUENTIAL (lane nn-conv, 2026-11-23).
 #
 # One `seq_kernel` body a code, shared by HostExec and DeviceExec through sequence/dispatch.mojo, so

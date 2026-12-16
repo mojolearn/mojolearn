@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the manifold estimators: the typed manifold kit (lane
 entangled-mkit, 2026-11-12; was the Python-holding `MKit` of
 bindings/mani_kit.mojo and its `ManifoldMatrix` / `ManifoldDevice` matrices).

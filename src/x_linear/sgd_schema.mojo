@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The six Sgd classes on the schema path (lane fam1-a, 2026-12-06): the member's 20 NEW words (core/sgd_member.mojo)
 from the 21 words core/schema/sgd.json packs. Python-free.
 

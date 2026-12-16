@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The biomedical additions' GPU column equals their host column, word for word (lane NEW-BIOMED, 2026-12-06;
 suite module, no `main`: checks/native_tests/biomed_device.mojo runs `run_checks` on a GPU build). The same bodies run
 on both columns (ecg/qrs_body.mojo, combat/combat_body.mojo, survival/cox_tv.mojo, survival/cox_tv_diag.mojo, the

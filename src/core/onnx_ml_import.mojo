@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CLASSICAL ONNX IMPORT (ONNX-ML, domain `ai.onnx.ml`; lane onnx-port, 2026-12-10): an `.onnx` file whose graph is one
 ONNX-ML model node is a MODEL FILE FORMAT of the C library. `mojolearn_model_load` / `_load_as` (every language's

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A RECURRENT CLASSIFIER'S STEPS IN THE CORE'S LABEL AND SCORE PATHS (lane wire-core3, 2026-12-07: lane lack-b3's
 WIRING W-SEQ-YVAL, W-SEQ-LABELS, W-SEQ-SCORE; mlpseq's wiring 2). Python-free.
 

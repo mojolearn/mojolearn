@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU column of the doublet detector (lane sc-scrublet-1, 2026-11-28): the stages of
 x_prep/scrublet_device.mojo on the host, each a stage of independent items cut into contiguous ranges across the

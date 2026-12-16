@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The arithmetic of the neural-operator family (`mojolearn.neuralops`, lane nf-neural-ops, 2026-12-01), written
 ONCE and called by the device kernel (neuralops/device/no_device.mojo) and the host column

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F7 FN-GRAPH (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the two typed
 function entries of the graph, ANN and manifold functions.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # CPU training siblings use the common provider ABI and their original host
 # numerical owners. No GPU implementation or Python dispatch enters this file.
 from checks.numerics import GLOBAL_NUMERIC_MODE

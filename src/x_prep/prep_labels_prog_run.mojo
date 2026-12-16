@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the label owner (LabelEncoder, LabelBinarizer, MultiLabelBinarizer):
 the typed requests and the stage builders of every x_prep program the label
 door runs (lane dw-prep-encode, 2026-11-21).

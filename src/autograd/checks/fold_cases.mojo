@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The tape's blocked fold over large and lopsided shapes (lane ag-pass3-fold,
 # autograd/ops.mojo "THE BLOCKED FOLD"). For each shape and axis (all, rows,
 # cols) two paths are checked against a float64 host sum of the same terms:

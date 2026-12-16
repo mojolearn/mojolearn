@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Random projection inverse_transform WITHOUT compute_inverse_components (Andrew 2026-12-06: do what scikit-learn
 does, the pseudo-inverse of components_; orchestrator's decision 2026-12-06: made ONCE per fitted state and kept,
 core/xdecomp_member.mojo `_rp_lazy_inverse`). Host column: x_decomp/rp_owner.mojo `rp_project_run` with `pinv`

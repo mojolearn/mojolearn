@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Dump the implemented Mamba-2 backward tail for the external oracle.
 
 This runner emits ONE comparable parameter gradient and claims ONE seam. It

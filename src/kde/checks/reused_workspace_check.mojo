@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Exact partial-pool reuse, overwritten queries/weights, budget/lifetime gates."""
 from std.memory import bitcast
 from max.gpu.host import DeviceContext

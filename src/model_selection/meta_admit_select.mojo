@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META ADMISSION OF RFE AND ITERATIVEIMPUTER WITHOUT PYTHON (lane p3-e1d META-SELECT, pass 3, 2026-12-06;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row E1d, 3.5). The contract of core/meta_admit_named.mojo:
 

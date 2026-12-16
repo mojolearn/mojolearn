@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed optimizer configuration and checkpoint values for OpsSession.
 
 Packed integer/float lists remain adapters for the existing native API. Public

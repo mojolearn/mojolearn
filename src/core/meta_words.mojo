@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META FAMILY'S WORDS AND TYPES, MODEL-FREE (lane split-seams-a, round 3, 2026-12-08): what the core's shared code
 (the C entry, core/member_state_ops.mojo, core/member_host_params.mojo, core/member_meta_archive.mojo) names of the
 META family without running a META member: the ENSEMBLE kinds and NEW words (moved unchanged from

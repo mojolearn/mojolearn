@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """GARCH(p, o, q) with a constant or zero mean and normal errors, as the arch
 package states it (`arch/univariate/volatility.py` `GARCH`: `backcast`,

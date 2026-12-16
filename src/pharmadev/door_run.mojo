@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of the drug-development door's data passes (lane FW-FN1, wave 6): the loops over rows, subjects and curves
 that the door (bindings/pharmadev_native_door.mojo) ran around its typed `PdDriver` calls, MOVED UNCHANGED from it:

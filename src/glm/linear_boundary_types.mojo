@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed requests crossing the linear estimator's native execution boundary.
 
 The caller owns the admitted buffers until RUN returns. No request owns a

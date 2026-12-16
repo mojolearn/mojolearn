@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Graph metadata transformations and diagnostics; no tensor arithmetic here.
 from std.memory import bitcast
 from autograd.program import OpsProgram

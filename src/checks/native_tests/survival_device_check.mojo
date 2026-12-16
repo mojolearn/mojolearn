@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Cox model and the survival metrics through RUN (lane survival-3, 2026-11-29; survival/run.mojo,
 survival/survival_device.mojo): the host column on the CPU build; on the GPU build the device column too, whose words
 must equal the host column's bit for bit (every output word of every request).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Immutable native entry tables published by loaded extension images.
 
 Publication and lookup are small metadata operations, with no independent

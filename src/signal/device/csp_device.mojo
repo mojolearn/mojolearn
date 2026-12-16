@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CSP and SPoC on the device (lane new-csp, 2026-12-06): `CspDevice`, signal/csp.mojo's `CspColumn` over one
 device float32 arena. ONE UPLOAD of X (and of the class codes), every operation a launch of one thread per unit

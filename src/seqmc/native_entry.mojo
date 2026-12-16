@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEQUENTIAL-MODELS GPU IMAGE'S TYPED TABLE (lane typed-core-L8 wave 5): one operation, RUN of one
 hidden-Markov-model or particle-filter device request (seqmc/words.mojo words, seqmc/device.mojo `run_device`), the
 body of the former by-name `x_seqmc_run` export. Request: a [words address], p [word count]; the entry answers 0. A

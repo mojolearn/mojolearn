@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The KNNImputer over a model-selection fold's rows on the device (lane vdf-scope-cluster6,
 core/xneighbors_member.mojo `_rows_fold_op` for the imputer kind; neighbors/knn_imputer_run.mojo, the cell ops
 starting their result from the uploaded X, x_neighbors/nan_cells_device.mojo THE FOLD X WORD).

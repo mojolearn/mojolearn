@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MoEBlock.backward on resident x / dy / dx (lane vdf-seq, 2026-11-24,
 addendum 3 of the vd-functions briefs): `autograd/route_ops.mojo::moe_backward_io`
 with the three tensors already in the executor's memory (read and written in

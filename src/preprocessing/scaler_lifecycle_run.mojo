@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of StandardScaler.partial_fit (lane py-msel-prep-cnn, 2026-11-14).
 
 The merge of a fitted state with one more batch, on typed values only: the

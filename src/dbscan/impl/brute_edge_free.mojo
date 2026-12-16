@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Brute-force DBSCAN without a CSR (the default brute route of identical mode since 2026-11-20; was the
 experiment MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE; its _OFF old route was deleted 2026-11-23).

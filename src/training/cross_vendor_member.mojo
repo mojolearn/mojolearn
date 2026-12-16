@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CROSS_VENDOR FAMILY (77) AS A MEMBER (lane P1c, pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md
 5.4, 7.1 row P1c and Q5's recommendation, taken: the coordination is product logic, so it lives in core). The classes

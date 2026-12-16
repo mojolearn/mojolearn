@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A model-selection fold of the C library's GPU LogisticRegression is gathered ON THE DEVICE (lane
 w81-logistic-fold, 2026-12-14; glm/logistic_member.mojo `_fold_op`, core/member_fold_x.mojo).
 

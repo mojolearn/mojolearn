@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed rules of the seven shard drivers (RUN): the numeric-mode, fitted,
 width, feature-count and shape refusals of the RBFSampler, scaler, Gaussian
 process classifier, forest, reference-shard, parallel-query and distributed

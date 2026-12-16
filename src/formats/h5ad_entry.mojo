@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE .h5ad READER'S TYPED ENTRY (lane hdf5, 2026-12-07; brief item 3): core/h5ad_read.mojo through the generic C
 function call (core/schema/functions/h5ad.json; route row core/function_rows_h5ad.mojo), so every language reads an

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE FORECAST FAMILY (37, ARIMA) on this library's column (host or one GPU vendor) and mode, for the C
 library and the Mojo API (lane layer-seq, 2026-12-10: moved here unchanged from sequence/member_route_rows_fam2g.mojo,
 lane fam2-g 2026-12-06, so the route row sits with the series code it names: the ARIMA operations entries and the

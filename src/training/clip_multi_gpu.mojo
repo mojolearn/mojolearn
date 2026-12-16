@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Whole-tensor gradient ownership with the original global clipping tree.
 
 Each tensor norm keeps the original contraction length and kernel. Only the

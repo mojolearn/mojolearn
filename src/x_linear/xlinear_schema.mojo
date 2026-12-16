@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The XLinear classes on the schema path (lane fam1-a, 2026-12-06): the member's NEW words (core/xlinear_member.mojo,
 the per-kind counts of `_xl_word_count`) from the words core/schema/xlinear.json packs. Python-free.
 

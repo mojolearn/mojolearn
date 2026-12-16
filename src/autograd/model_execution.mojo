@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native whole-model execution shared by public packed doors and direct sibling
 # dispatch. Input metadata has already been admitted to CastIn/native vectors.
 # No provider object or CPython entry is used inside these operations.

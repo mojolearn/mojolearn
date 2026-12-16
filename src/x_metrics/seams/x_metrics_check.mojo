@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The metrics lane's seam gate (DEVIATIONS 6100-6108, IDENTITY_PATHS rows
 190-197). For each seam of the x_metrics units: first show the fixture

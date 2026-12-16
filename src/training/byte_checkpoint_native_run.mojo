@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed write and typed read of the streamed byte-LM archive (RUN, no Python).
 
 Read (lane pools-frame, 2026-11-21): `byte_checkpoint_read_header` reads and

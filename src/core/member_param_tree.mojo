@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A NESTED VALUE OF THE CALLER'S LANGUAGE, READ BY THE CORE (lane core-params, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md
 rows 11, 12, 18). The adapters wrote three formats of their own for values the C wire had no kind for: the Python
 adapter JSON-encoded a Worker's (host, port) pair, expected_commits, a checkpoint dict, a check's data / fit_params /

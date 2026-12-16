@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP STACK'S SEAM WORDS (sub-lane split-stack-prep, round 3, 2026-12-08): the seam ids (this stack's range,
 250-299) and the entry numbers of x_prep/seam_prep.mojo, read by its two forms and by the prep unit's root
 (capi/split/unit_prep.mojo). A LEAF: constants and the address <-> entry conversion only, no stack or family import,

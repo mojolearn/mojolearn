@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INPUT ADMISSION OF THE SCALER, PREP AND SELECT MEMBER FAMILIES IN CORE (lane fam1-f, 2026-12-06): the
 input checks their Python doors make before the member call and the members do not repeat, with the doors' words,
 so a C / R / Mojo caller is refused as a Python caller is. Python-free; it imports no adapter.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """LABELS INTO STORED VOXELS, AS NIBABEL WRITES THEM (lane formats2, 2026-12-07; brief item 3): what
 bindings/mojolearn/adapters/medimage.py `write_nifti` got from nibabel when it saved `like._image_class(volume,

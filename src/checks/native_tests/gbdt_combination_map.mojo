@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The combination map's host checks (gbdt/checks/combination_map_check.mojo): derived codes reproduce the fit's
 groups (column- and row-major), unseen tuples and categories and the refusals, the tree-CTR model columns against the
 simple table's own values, and the text round trip.

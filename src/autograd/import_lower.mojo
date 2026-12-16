@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The lowering of an import graph onto session operations, in Mojo
 (plan MODEL_IMPORT (git history) section 7, step 2 of the native import boundary).

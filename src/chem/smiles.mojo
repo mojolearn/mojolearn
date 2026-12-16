@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The SMILES reader of the chem family (lane nf-chem, 2026-12-01): OpenSMILES text into the packed graph of
 chem/graph.mojo. Host column only: reading text is input conversion that runs before any device work (as a

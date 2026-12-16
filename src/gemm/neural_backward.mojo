@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing linear-gradient routing under the selected neural GEMM profile.
 
 The table and its negative controls are reused unchanged. Forward, dInput,

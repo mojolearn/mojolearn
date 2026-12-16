@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The samplers of the Bayesian sampling family (lane nf-mcmc, 2026-12-01): random-walk Metropolis, Hamiltonian
 Monte Carlo with a fixed number of leapfrog steps, and the No-U-Turn sampler, with Stan's windowed warmup (dual

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mcrisk/checks/risk_check.mojo` as one TestSuite test: its `run_checks()` runs every case of that check."""
 from std.testing import TestSuite
 from mcrisk.checks.risk_check import run_checks

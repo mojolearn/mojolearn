@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ADABOOST FIT'S TYPED VALUES (lane untangle3, 2026-12-09: SPLIT out of xtrees/trees_ada_fit_run.mojo with
 their statements unchanged; that module imports them back). The META member (ensemble/ensemble_member.mojo `_fit_ada`)
 builds `AdaFitPlan`, reads `AdaFitResult` and releases its rounds with the two release helpers; the AdaBoost admission

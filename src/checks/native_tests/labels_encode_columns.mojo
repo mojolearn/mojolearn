@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/member_labels.mojo `member_labels_encode_columns` (lane labels-2d): a multi-output classifier's rows x outputs
 labels, each output encoded on its own (its sorted classes, its codes), the codes laid out rows x outputs row-major,
 each output's class count kept. Cases (independent, across the host cores by `check_cases`):

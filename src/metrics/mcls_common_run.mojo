@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN pieces shared by the classification metric doors: typed only, no
 # Python import (tools/python_free_dirs.sh). Lane metric-programs-2
 # (2026-11-12): split from mcls_common.mojo.

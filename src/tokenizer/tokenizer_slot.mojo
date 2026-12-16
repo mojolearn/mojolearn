@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE LM_TOKENIZER STATE AS A VALUE (lane w58-finish, 2026-12-13): the slot struct `TokSlot`, its kind and form
 words, its store and family number, the slot lookup `tok_member_slot` and a TokenBatches slot's gather request

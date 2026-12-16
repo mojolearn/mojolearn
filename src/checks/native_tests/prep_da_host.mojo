@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host-column fits of LinearDiscriminantAnalysis and QuadraticDiscriminantAnalysis (moved out of
 prep_discriminant.mojo by lane oracle-G5b, 2026-12-04, so checks/native_tests/oracle_classify.mojo runs the same
 fits; a module with `main()` cannot be imported). Importable; no `main()`, no `test_*`.

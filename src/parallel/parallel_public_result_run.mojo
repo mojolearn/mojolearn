@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed part of the public parallel output boundary (RUN): which results a
 driver widens to float64, and the widening itself over two admitted blocks.
 `bindings/parallel_public_result_door.mojo` unpacks the result's storage and

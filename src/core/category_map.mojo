@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Native category encoding: arbitrary category values to dense codes
 (lane cat-ctr, 2026-11-21; docs/plans/FUTURE_WORK_2026-11-21.md section 1,

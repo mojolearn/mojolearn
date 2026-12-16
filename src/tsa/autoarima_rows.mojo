@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF AUTOARIMA (FORECAST_X kind 7; lane P3-N-AUTOARIMA, 2026-12-06) on this library's column and mode, for
 the C library and the Mojo API. tsa/forecast_x_rows.mojo `forecast_x_route` (lane P3-N-FCST's file) calls
 `autoarima_plan` for kind 7 after its request rule (device, vendor, mode refusals in core/member_route_rule.mojo's

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_store.mojo IN A SPLIT BUILD (lane w73-providers, 2026-12-14; staged over it by tools/ops/capi_split.py):
 the same name, the call made through the prep unit's entry (core/split_unit.mojo SPLIT_OP_SEAM;
 capi/split/unit_prep.mojo answers SEAM_PREP_STORE_PUBLISH with x_prep/store_transport_device.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the classifier x_prep program (lane entangled-programs, 2026-11-12), the run half of
 x_prep/prep_classify_prog_run.mojo, moved here unchanged by lane untangle2-map (2026-12-09; the orchestrator's decision
 on untangle-classical-AUDIT A's doubt: the module was listed as a leaf but carried a whole program run compiled into

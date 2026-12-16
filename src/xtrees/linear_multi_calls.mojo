@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed native calls of the ridge multi table
 (core/linear_entry_table_multi.mojo; lane calltable-base-helpers,
 2026-11-11). No Python: a caller passes buffer addresses and plain words

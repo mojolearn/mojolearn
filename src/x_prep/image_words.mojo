@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WORDS AN X_PREP IMAGE PUBLISHES TO ITS DOORS, ONCE (lane afam2-f, 2026-12-06): the compile-time switches and
 binding words the Python x_prep images (bindings/_mojolearn_x_prep.mojo, bindings/_mojolearn_x_prep_host.mojo)
 register as probes (`x_prep_fast_unique`, `x_prep_spline_fused`, `x_prep_target_scratch`, `x_prep_idn_fam`,

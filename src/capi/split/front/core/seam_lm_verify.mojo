@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_lm_verify.mojo IN A SPLIT BUILD (lane split-build round 2; staged over it by tools/ops/capi_split.py): the
 two language-model verify commands through the language unit's entry. Once per command. Imports no model."""
 from core.split_unit import split_unit_seam, SEAM_VERIFY_GENERATION, SEAM_VERIFY_CAUSAL_LM

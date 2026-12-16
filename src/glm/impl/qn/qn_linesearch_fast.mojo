@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The batched backtracking line search of a `fast` build (`ls_backtrack_batched`, QN_FAST_LS_BATCH), moved
 unchanged from glm/impl/qn/qn_linesearch.mojo. `ls_backtrack` there imports it inside its QN_FAST_LS_BATCH

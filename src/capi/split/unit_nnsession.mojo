@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL SESSION / TRAINING UNIT of the split C library (lane split-build round 3, 2026-12-08: from the neural
 unit, split by rows file; core/split_unit.mojo): NnSession (nn1), NnBlock (nn3), NnOptim, NnSchedule, NnGenerator
 (nn2b), the nn1 and nn2b function tables, their schema hooks and the host door's NN_OPTIM device word

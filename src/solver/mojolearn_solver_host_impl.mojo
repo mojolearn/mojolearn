@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed host solver bodies moved word for word from bindings/_mojolearn_solver_host.mojo."""
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from checks.kernel_matrix import (

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Exact output invariance when a request crosses the 512-query batch boundary."""
 from max.gpu.host import DeviceContext
 from std.memory import bitcast

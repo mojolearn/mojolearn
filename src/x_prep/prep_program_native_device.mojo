@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Image-local adapter to the existing preprocessing program executor."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.scaler_native_api import PrepProgramKernels, PrepProgramRequest

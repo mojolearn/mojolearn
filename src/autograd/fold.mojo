@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The tape's blocked fold as a free function over an executor, so the tape
 # (autograd/tape.mojo), the losses (autograd/losses.mojo) and the metrics
 # (autograd/metrics.mojo) sum in one order: the same two launches with the

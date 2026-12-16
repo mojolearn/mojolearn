@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original literal TSVD query case over actual typed native providers.
 
 Expected integers are analytic dot products of the original 2x3 source and

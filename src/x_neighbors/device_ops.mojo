@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # Hand-maintained (its generator was deleted 2026-12-03). The GPU driver of every op: host_ops.mojo is the
 # CPU column over the SAME items (x_neighbors/items.mojo) in the same order; change both together.

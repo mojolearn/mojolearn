@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NN_SCHEDULE AND NN_GENERATOR ROUTE ROWS (lane NN2b OPTIM-FN, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8,
 14): the member families NN_SCHEDULE (67) and NN_GENERATOR (68) on this library's column and numeric mode, with NO
 Python and NO table a Python image publishes. The signature and meaning of core/member_route_resolve.mojo

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Concurrent use of one `DeviceStore` (core/device_store.mojo; lane linalg-owner, 2026-11-22).
 
 A store is one process slot (X_PREP_STORE, the one resident store every binding reads) and the doors release the GIL around put,

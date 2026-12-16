@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GradientBoosting binary probabilities and class codes against a float64 oracle (lane py2mojo-C, 2026-11-22;
 ported from `checks/gbdt_binary_prediction_smoke.py`, which lane src-no-python deleted on 2026-12-09 as covered here;
 recoverable at 6889935b23).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KFold's contiguous fold ids as float32 words (lane mf-split5, 2026-11-23): ONE body for LassoCV /
 ElasticNetCV's integer cv, called by the estimators' own door (bindings/x_linear_cv_unpack.mojo
 `_xl_kfold_ids_f32`; before, the base binding's `fold_ids` by name, then a cast) and by the x_linear member

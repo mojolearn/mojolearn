@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SHARED LABEL AND SCORE PATHS' CALLS INTO THE SEQUENCE FAMILY'S STEP PASSES (lane split-seams-b, 2026-12-08):
 core/member_sequence_steps.mojo's two functions that run sequence/xseq_steps.mojo's parallel passes
 (core/sequence_steps_run.mojo, moved unchanged). In the single library the direct calls below; a split build stages

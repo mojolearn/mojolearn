@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Morgan (ECFP-style circular) fingerprints of the chem family (lane nf-chem, 2026-12-01), one item per molecule,
 the same statements on the device (chem/chem_dev.mojo, one thread per molecule) and the host (chem/chem_host.mojo).

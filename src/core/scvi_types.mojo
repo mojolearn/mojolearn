@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """scVI's typed values (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): the configuration words, the layout of
 the flat parameter vector, the counts of one call, the fit and inference options and the fit's answer, moved

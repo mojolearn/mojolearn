@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The shared-nearest-neighbor graph and PAGA (lane sc-graph-1, 2026-11-28) through the door's RUN
 (neighbors/graph_fit_run.mojo `snn_run`, `paga_run`; x_neighbors/graph_par.mojo `sn_drive`, `pg_drive`) on the host
 x_neighbors image.

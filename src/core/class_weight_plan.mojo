@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed class-weight validation and existing Float64-to-Float32 publication."""
 from std.math import isfinite
 from core.host_parallel import host_parallelize

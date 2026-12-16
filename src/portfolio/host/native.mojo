@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The portfolio binding's typed operations table ("mojolearn.portfolio.v1"), host image (lane nf-portfolio-rsf, 2026-12-01):
 portfolio/native.mojo's operations, words and checks (`portfolio_native_words`, shared), each run on the host column

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE THIN2-CORE NATIVE CHECK (lane thin2-core, 2026-12-09): what the second adapter wave moved into the core, checked
 on the host column through the core bodies the C library calls:
 

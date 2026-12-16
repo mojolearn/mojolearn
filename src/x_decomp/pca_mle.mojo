@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """PCA `n_components='mle'`: Minka's MLE of the rank (scikit-learn
 `_pca.py::_infer_dimension` / `_assess_dimension`) in software binary64

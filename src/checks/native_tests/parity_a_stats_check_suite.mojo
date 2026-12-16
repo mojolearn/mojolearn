@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The hypothesis tests' size rules, method words and confidence intervals in the core (lane checks-a, 2026-12-09;
 suite module, no `main`: checks/native_tests/parity_a_stats_check.mojo runs each check). From the old package's
 bindings/mojolearn/tests/test_stats.py at e8b04101e1^ (`test_mannwhitneyu_refusals`, `test_wilcoxon`,

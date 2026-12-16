@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The stationary kernels' one cell epilogue: `RBF` and `Matern` (nu 0.5, 1.5, 2.5) from a cell's scaled squared
 distance `d2` (sklearn `kernels.py:1568-1570` and `:1720-1730`, in the reference order).

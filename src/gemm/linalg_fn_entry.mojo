@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR ALGEBRA'S TYPED FUNCTION ENTRY (lane P3-F3a FN-LINALG, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 4.4 "a RUN the door sequences" and row F3a of 7.1): the work the Python doors of `mojolearn.linalg`, `mojolearn.matmul`,
 `mojolearn.linalg_fast` (has_bf16) and `mojolearn.lowbit` do between their UNPACK and the

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multi-output ExtraTrees REGRESSOR on the host column (audit trees-multi2, 2026-12-09): the ExtraTrees builder's
 multi-output regression passes (extratrees/impl/decisiontree/batched_levelalgo: `node_feature_score_host`'s MULTI
 regression arm, `multi_reg_gain_per_split`, `set_leaf_predictions_exact_host`'s per-target leaf) through

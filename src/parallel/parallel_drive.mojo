@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MULTI-GPU DRIVERS IN CORE (lane P1b MULTI-GPU-REST, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4 and the
 P1b row of section 7): the drivers of the old Python doors (bindings/parallel_public_native_door.mojo,
 bindings/parallel_shard_native_door.mojo, bindings/parallel_forecast_native_door.mojo,

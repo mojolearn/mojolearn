@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """cluster/seam_pq_codebooks.mojo IN A SPLIT BUILD (lane untangle3, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "cluster/seam_pq_codebooks.mojo", for the front and every unit): the same name, one call
 of the cluster unit (capi/split/unit_cluster.mojo answers SEAM_PQ_CODEBOOKS with the direct call) with the caller's

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """QSAR descriptors of the chem family (lane nf-chem, 2026-12-01): one row of DESC_COUNT float32 values per
 molecule, one item per molecule, the same statements on the device and the host. Columns, by RDKit's names:

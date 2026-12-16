@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Publication of `_mojolearn_transformer`'s CausalLM resident sessions
 (lane calltable-causal-lm, 2026-11-11). The block descriptor entry is NOT
 published in the CausalLM table: `publish_neural_transformer_device`

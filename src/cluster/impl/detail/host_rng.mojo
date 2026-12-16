@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The k-means host RNG (`HostRng`, splitmix64), moved unchanged out of cluster/impl/detail/kmeans.mojo by the audit of
 lane untangle2-map (2026-12-09, section I), which imports it back (its importers keep reading it there). A words leaf
 of the cluster family (tools/ops/layering.json): no imports, so the nbr stack's k-means++ seeding

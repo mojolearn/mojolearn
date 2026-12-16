@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_neural.mojo IN A SPLIT BUILD (lane split-build round 2, 2026-12-08; staged over it by
 tools/ops/capi_split.py): the same names, each call made through the neural unit's entry (core/split_unit.mojo
 SPLIT_OP_SEAM; capi/split/unit_neural.mojo answers with the direct call). Once per construction, save or load (the

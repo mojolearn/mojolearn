@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FlowSOM's per-cell bodies (lane flowsom-1, 2026-11-29), ONE spelling each: the device kernels
 (x_cluster/flowsom_kernels.mojo) and the host column (x_cluster/host/host_ops.mojo `fs_*`) both call them, so the

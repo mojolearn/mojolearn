@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed pandas block preparation; external object decoding stays at UNPACK."""
 from std.memory import bitcast
 from core.cast_in import cast_in_kind, cast_w64_bits, f64_to_f32_bits

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multi-output tree classifier on the host column (lane trees-multioutput, 2026-12-09): scikit-learn's
 DecisionTreeClassifier / RandomForestClassifier on a y of shape (n_samples, n_outputs), one tree per draw over
 every output, the node's impurity the mean over the outputs of each output's Gini (or entropy), a leaf holding one

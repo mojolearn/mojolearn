@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD in the FITS of the gbdt, DART and IsolationForest images and the gbdt member's fold keys and
 pairs (lane vdf-scope-trees4, 2026-11-24; core/fold_x_device.mojo, core/member_fold_x.mojo; the members'
 `_fold_op` in core/gbdt_member.mojo, core/dart_member.mojo, core/isolation_forest_member.mojo), in a process with

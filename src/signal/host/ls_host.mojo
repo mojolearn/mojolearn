@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Lomb-Scargle family on the host column (lane new-signal, 2026-12-06): signal/lombscargle.mojo's units across
 the host cores, the device kernels' bodies (signal/device/ls_device.mojo), so every word is the device's.

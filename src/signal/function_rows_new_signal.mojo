@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane NEW-SIGNAL (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.signal.spectral.v1` (signal/spectral_entry.mojo: dpss, psd_array_multitaper, multitaper_ftest,
 lombscargle, lombscargle_model, lombscargle_false_alarm_probability). The CPU column compiles the host entry

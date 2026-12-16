@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROWS of CalibratedClassifierCV.fit's typed RUN (lane mf-cal7, 2026-11-23;
 xtrees/trees_calibrated_fit_run.mojo module note, xtrees/trees_meta_vote_run.mojo `VoteRows`), in a process with no
 Python.

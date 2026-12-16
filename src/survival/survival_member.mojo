@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SURVIVAL FAMILY AS A MEMBER (family 44 SURVIVAL; lane N-SURV, pass 3 wave 1, 2026-12-06; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 5.1, 7.1 row N-SURV): `KaplanMeierFitter` (kind 0) and `CoxPHFitter` (kind 1) through the
 member ABI (core/member_abi.mojo), so the C library (and every adapter over it) serves what the Python package does.

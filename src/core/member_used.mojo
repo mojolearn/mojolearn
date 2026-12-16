@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A STATE RAN ON (lane P3-F9, 2026-12-06): the member-generic answer of the Python estimators'
 `numeric_mode_used()` and `vendor_used()` (bindings/mojolearn/_mode.py NumericModeMixin.numeric_mode_used / vendor_used,
 their native body bindings/mode_metadata_native_door.mojo `_readback`), ONCE for every estimator of every family, from

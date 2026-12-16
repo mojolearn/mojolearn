@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE MULTI-OUTPUT TREE CLASSIFIER'S HOST BODIES (lane trees-multioutput, 2026-12-09). GPU-free: the forest member
 (ensemble/forest_member_run.mojo), the host image (ensemble/mojolearn_rf_host_run.mojo, ensemble/host/rf_oracle.mojo)

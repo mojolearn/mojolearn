@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into both x_cluster bindings (no std.gpu, no max.gpu).
 """OPTICS xi extraction as parallel cells (lane cgr4-device-optim-optics,

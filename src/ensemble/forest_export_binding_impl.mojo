@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed export checks and the leaf copy, moved word for word from
 bindings/forest_export_binding.mojo (re-exported there under the same names)."""
 from std.memory import unsafe_memcpy

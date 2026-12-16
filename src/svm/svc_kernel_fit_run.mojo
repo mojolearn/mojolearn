@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the kernel SVC's fit: the gamma, the per-row bounds, the binary
 machine or the one-vs-one machines with scikit-learn's multiclass layout,
 and libsvm's Platt cross-validation, as typed drivers over the SVM binding's

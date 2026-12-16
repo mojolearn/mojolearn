@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Data movement and orders the decomp lane's Python did one element at a
 time (lane/py-decomp-nbrs, 2026-09-28): gathers and scatters by an int32

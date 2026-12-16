@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE OF THE GBDT MEMBER (lane lack-a2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md section 6; the
 owed work core/archive_member_entry.mojo named for lane M-GBDT): `mojolearn-gbdt-1`, the file GradientBoosting.save
 writes (bindings/archive_schema_native_door.mojo `_typed_save_gbdt`, the writer core/native_archive_writer.mojo

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The survival metrics (lane survival-2, 2026-11-29; the O(n log n) rank-count form and one body for the host and
 device columns: lane survival-3), as lifelines 0.27 `utils.concordance_index` and scikit-survival 0.22 `metrics`.

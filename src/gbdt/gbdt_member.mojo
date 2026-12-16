@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GradientBoosting as a MEMBER (core/member_abi.mojo), family 16
 (`MEMBER_FAMILY_GBDT`).
 

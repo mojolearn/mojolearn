@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane misc-a (2026-12-07; core/function_route.mojo THE ROUTE ROWS): the host model
 functions' entry `mojolearn.host.functions.v1` (core/host_fn_entry.mojo: host_model, host_predict,
 host_predict_proba) and the cross-validation tools' entry `mojolearn.msel.cv.v1` (core/msel_cv_entry.mojo:

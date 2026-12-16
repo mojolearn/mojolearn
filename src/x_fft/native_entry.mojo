@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FFT GPU IMAGE'S TYPED TABLE (audit lane A1, wave 5): one operation, RUN of one program on the device column
 (x_fft/fft_plan.mojo `fft_program_read` over the door's words, then x_fft/device/fft_device.mojo `fft_run_device`),
 the body the by-name `x_fft_run` export runs. Another image's door reaches it here (an explicit device or a numeric

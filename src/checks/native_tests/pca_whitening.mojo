@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original PCA whitening numerical fixtures with independent expectations.
 
 The zero-scale and cutoff states are literal. The fitted8x2 matrix has centered,

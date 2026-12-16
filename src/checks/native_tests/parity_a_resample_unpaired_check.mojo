@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The unpaired (two-sample) bootstrap of the host column against its definition and SciPy's BCa construction
 (audit parity-tests E, chunk 6, 2026-12-09; from e8b04101e1^ bindings/mojolearn/tests/test_resample_options.py, the
 `paired=False` half of its `main`). src/checks/native_tests/resample_bca_interval.mojo covers the one-sample and

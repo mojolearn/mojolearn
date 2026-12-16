@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """UMAP from a supplied neighbour graph on the CPU column (lane
 sc-umap-graph-1, 2026-11-28): umap/supplied_graph.mojo's two entries with

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed state consumed by the linear estimator's native operations.
 
 The boundary retains owners of exposed coefficient/mean buffers. These native

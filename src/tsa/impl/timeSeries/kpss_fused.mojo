@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The KPSS test of a batch as ONE LAUNCH (lane/apple-fast-tsa2, then
 lane/apple-fast-gap-tsa's packed `kpss_rounds`; FAST + Apple only, reached

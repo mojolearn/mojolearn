@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Host marshaling helpers of the cluster-fit-b family owner
 # (bindings/cluster_fit_b_native.mojo, lane mcb2-cfb): reads of a kernel's
 # small per-row flag output, no arithmetic on data.

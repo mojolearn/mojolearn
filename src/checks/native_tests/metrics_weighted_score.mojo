@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Weighted accuracy and weighted R^2 against their definitions (ported
 from python/mojolearn/tests/test_weighted_score.py
 `test_weighted_accuracy_and_r2_match_the_definition`).

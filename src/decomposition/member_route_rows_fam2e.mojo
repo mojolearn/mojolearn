@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE ROWS OF THE DECOMPOSITION AND MANIFOLD FAMILIES (lane fam2-e, family wave pass 2, 2026-12-06): Pls 22,
 Decomposition 31, XDecomp 32, Manifold 33, Cholesky 38, Tsne 42, on the C library's column (the CPU column or one GPU
 vendor, `identical` or `fast`), with NO Python and NO image a Python adapter loads: every entry below is named

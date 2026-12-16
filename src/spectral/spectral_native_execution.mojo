@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native spectral marshalling and result ownership, shared by boundary adapters.
 
 The backend selects the established image's numerical functions. All loads,

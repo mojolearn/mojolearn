@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RECORDED VJPS OF THE FUSED NODE KINDS (lane ag-ho-fused, H2 of
 # plan AUTOGRAD_HIGHER_ORDER (git history) section 1.2). backward_recorded
 # (autograd/higher.mojo, lane H1) calls lower_fused_vjp for every active

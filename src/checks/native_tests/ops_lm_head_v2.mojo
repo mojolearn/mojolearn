@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The executor op OPS_LM_HEAD_V2 (autograd/lm_head_v2_op.mojo, the chunked
 LM head as one session op with its VJP) against the oracle
 (training/checks/chunked_lm_head_oracle.mojo), word for word, on the host

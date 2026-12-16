@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HOST DOOR'S CALLS INTO THE RECURRENT ESTIMATORS' STATE DICT (lane split-seams-a, round 3, 2026-12-08; the form of
 core/seam_neural.mojo): core/member_host_door.mojo answers a Sequence estimator's state_dict (query 3) and
 load_state_dict (query 4) with sequence/sequence_state_dict.mojo's bodies. In the single library these are the direct

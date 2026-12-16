@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original OneClassSVM workloads and independent kernel/KKT references.
 
 Each reference row is independent and parallel. Coordinate and dual sums inside

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # SEQUENTIAL'S RESAMPLING AND REARRANGING LAYERS AS SESSION OPS (lane session-ops-resize, 2026-11-25).
 #
 # Session codes 150..153 (autograd/session_layer_rules.mojo OPS_LAYER_RESIZE_FIRST; dispatched by

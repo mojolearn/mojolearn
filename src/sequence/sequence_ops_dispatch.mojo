@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The sequence layer operations of the whole-model descriptor that run on
 # either executor (sequence/neural_model_dispatch.mojo SEQ_LAYER_NORM,
 # SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD), shared by the host and the device

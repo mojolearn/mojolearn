@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed planning of a causal model configuration (RUN, no Python).
 
 `causal_config_plan` decides a `ModelPlan` from the consumed configuration

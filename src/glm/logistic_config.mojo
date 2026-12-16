@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed scalar configuration for the existing QN operations.
 
 These are bounded configuration decisions, not data kernels. NumPy's scalar

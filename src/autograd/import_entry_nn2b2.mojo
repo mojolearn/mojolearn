@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.import_model` AND `mojolearn.importers.onnx.read` THROUGH THE C FUNCTION CALL (lane nn2b2, 2026-12-07;
 docs/plans/C_LIBRARY_NN_SURFACE.md 2.1: "function; output a state 62.2 ImportedProgram / 62.3 GraphIR"). Each makes a
 new state of the NN_SESSION family (62): the session member builds it (autograd/session_member.mojo

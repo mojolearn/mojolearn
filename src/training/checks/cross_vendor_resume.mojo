@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Root-only fixed-profile NVIDIA/AMD checkpoint continuation driver.
 
 Separate executable: checkpoint_check.mojo's existing default gates are unchanged.

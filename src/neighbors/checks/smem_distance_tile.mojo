@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The IDENTICAL tiled k-NN arm's distances through a SHARED-MEMORY tile
 (DEVIATION 3000), and the tile's own per-row top-k with a key merge in place

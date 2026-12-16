@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Shared native LayerNorm launch scheduling. The binding, resident entry,
 # and autograd adapter all call these same routines.
 from sequence.exec_trait import Exec

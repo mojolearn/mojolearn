@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The category encoders against their pinned reference fixtures (lane oracle-G5b, 2026-12-04).
 
 `OrdinalEncoder`, `OneHotEncoder` and `LabelEncoder` each have one file under checks/oracle_fixtures/encode/ (written

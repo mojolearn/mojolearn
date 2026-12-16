@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The prep lane's seam oracles (DEVIATIONS 5400-5409, IDENTITY_PATHS rows
 140-149): each seam restated as plain host code, in BOTH spellings -- the

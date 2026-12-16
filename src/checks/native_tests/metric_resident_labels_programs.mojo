@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device encode + map of ONE resident label vector feeding a program slot
 (lane vdf-xm-wire4, 2026-11-24): log_loss and the curve doors against the
 host-input route and the CPU column, byte for byte.

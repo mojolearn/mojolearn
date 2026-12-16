@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TYPED SEARCH RUN (lane mf-search4, 2026-11-23): GridSearchCV and
 RandomizedSearchCV fitted over NATIVE MEMBERS with Mojo values only, the
 body of the search META kind (core/ensemble_member.mojo,

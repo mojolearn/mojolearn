@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FFT FAMILY (61) AS A MEMBER: the four spherical harmonic transform plans (lane N-SIGSPEC, pass 3, 2026-12-06;
 docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 row "SIGNAL (new), FFT (new)": "plans kept per state"; 7.1 row N-SIGSPEC):
 `fft.RealSHT`, `fft.InverseRealSHT`, `fft.RealVectorSHT`, `fft.InverseRealVectorSHT` (bindings/mojolearn/fft.py:412,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE COX ELASTIC-NET REGULARIZATION PATH (lane NEW-BIOMED, 2026-12-06; exact zeros: audit-new-biomed, 2026-12-06):
 a SEQUENCE of penalty strengths fitted on the existing Cox estimator's partial likelihood (survival/cox.mojo: the same

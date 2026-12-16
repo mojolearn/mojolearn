@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROB UNIT'S SEAM IDS (lane untangle-classical, 2026-12-09): the ids the prob family unit
 (capi/split/unit_prob.mojo: NaiveBayes, Discriminant, Gp) answers under core/split_unit.mojo SPLIT_OP_SEAM, in this
 lane's range 400-409. A leaf: no imports, so the single form (gaussian_process/seam_prob.mojo), its split form

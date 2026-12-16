@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """spatial_neighbors (lane spatial-1, 2026-11-29) through the door's RUN (neighbors/spatial_run.mojo
 `spatial_graph_run`; x_neighbors/spatial_par.mojo `sp_drive`) on the host x_neighbors image.
 

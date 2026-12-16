@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Mamba-1 zero-state prefill VJP's result type and its conv1d weight
 layout kernel. The device VJP is assembled on the tape
 (autograd/rules_mamba.mojo::mamba1_tape_backward), which launches this file's

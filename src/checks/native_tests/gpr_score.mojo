@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native GPR score composition with analytic and independent saved oracles.
 
 The original 60x4 case retains the public default kernel, ridge, data stream

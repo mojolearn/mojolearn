@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SPLIT ROUTE ROW (lane N-SPLIT, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.0): the member
 family SPLIT (57) on this library's column (host or one GPU vendor) and numeric mode, with NO Python and NO table a
 Python image publishes. The signature and meaning of core/member_route_resolve.mojo `member_route` (fam2-common.md:58-63,

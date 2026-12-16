@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The safetensors reader's half-precision widening, moved from
 `test_models_loader.py::test_safetensors_reader_dtypes_round_trip_and_widen_exactly`
 (lane tests-to-mojo-models, 2026-11-16).

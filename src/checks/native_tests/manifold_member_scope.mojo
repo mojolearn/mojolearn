@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCOPED FOLD of the UMAP member (lane vdf-scope-cluster7, core/manifold_member.mojo `_fit` / `_transform` /
 `_store` / `_own_rows`, the slot form of core/neighbors_entry_table_umap.mojo, umap/ops_entry_device.mojo,
 umap/sparse_estimator.mojo `sparse_fit_transform_device`, umap/transform.mojo `transform_device`,

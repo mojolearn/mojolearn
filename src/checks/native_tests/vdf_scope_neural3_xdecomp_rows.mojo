@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROUTE of the XDecomp members (lane vdf-scope-neural3, 2026-11-24): a fold taken ON THE DEVICE out
 of the whole X held in the x_decomp device pool (x_decomp/member_store.mojo `x_decomp_store_v1`, the transport the
 member door puts in `route.fifth`), read in place by the family's GPU operations through their X pool word, gives

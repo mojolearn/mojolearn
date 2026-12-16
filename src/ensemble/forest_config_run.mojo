@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forest configuration as plain values, and the fit request built from
 it (RUN of bindings/trees_public_forest_door.mojo; no Python import).
 

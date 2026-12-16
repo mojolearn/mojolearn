@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A model file's field readers: the index of a named member, its text, its dtype words and the exact-dtype refusal.
 Moved unchanged out of glm/native_archive_linear.mojo by lane untangle-front (2026-12-09): core/native_archive_reader.mojo
 and the archive readers of preprocessing/, cholesky/ and autograd/ read them as well as the linear one, and shared code

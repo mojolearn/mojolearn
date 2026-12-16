@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The gbdt quantizers' float32 compare, decided on bit patterns (one body for the fit, predict and importance
 quantizers, host and device). Pure: no GPU imports. Kept out of `checks/numerics.mojo` so a gbdt change does not
 rebuild every binding that imports the shared numerics."""

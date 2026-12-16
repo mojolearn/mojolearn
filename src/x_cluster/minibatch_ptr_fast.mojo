@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MiniBatchKMeans' FAST zero-copy entry (`minibatch_entry_ptr`) and its two
 device-gather helpers (`_gather_slot`, `_kpp_indices_slot`), cut unchanged

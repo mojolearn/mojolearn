@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SGDOneClassSVM's tail replay (lane/apple-fast-w2-sgdoc, 2026-10-04):
 MOJOLEARN_SGDOC_FAST_TAIL: FAST + Apple DEFAULT (the `_OFF` rollback was deleted 2026-11-15, docs/TOMBSTONES.md).

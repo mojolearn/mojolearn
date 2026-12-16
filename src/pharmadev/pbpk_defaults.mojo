@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The reference physiology of `mojolearn.pharmadev.pbpk_simulate` when the caller gives none (lane nf-pharmadev,
 2026-12-01): a 70 kg adult, volumes in L and flows in L/h, in the order of pharmadev/codes.mojo (PB_V0 .. PB_Q0 + 10).

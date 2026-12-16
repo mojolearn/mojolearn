@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE RANK-N VIEW COPY (lane ag-rankn-core, 2026-10-20;
 # plan AUTOGRAD_RANKN (git history) sections 1.3 and 2.4).
 #

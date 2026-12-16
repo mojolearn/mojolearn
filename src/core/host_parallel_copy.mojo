@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ONE PARALLEL HOST BYTE COPY (lane fix-c3-c5-no-copies, 2026-11-08).
 
 `host_parallel_copy_bytes(dst, src, nbytes)` copies a contiguous span in

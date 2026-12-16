@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """x_prep/seam_prep.mojo IN A SPLIT BUILD (sub-lane split-stack-prep, round 3, 2026-12-08; staged over it by
 tools/ops/capi_split.py for the front and every unit): the same names, each asking the prep unit
 (capi/split/unit_prep.mojo, core/split_unit.mojo SPLIT_OP_SEAM) for the entry's C pointer, or for the one whole

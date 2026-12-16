@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of ExponentialSmoothing's public operations: one call through the
 estimator's resolved operations entry (core/device_route.mojo `DeviceRoute`, slot `entry`) over typed
 addresses and words. No Python import, no Python object; the boundary

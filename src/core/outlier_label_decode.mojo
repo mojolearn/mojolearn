@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RadiusNeighborsClassifier's GIVEN outlier_label THAT IS NOT ONE OF THE FIT'S CLASSES, decoded (lane doors-meta D4,
 2026-12-09; deleted-doors-audit-RESULT.md D4). A LEAF of the core.
 

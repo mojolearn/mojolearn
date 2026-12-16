@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`_mojolearn_transformer`'s CausalLM session entry (lane
 causal-lm-sessions-native, 2026-11-11), family CAUSAL_SESSIONS_TRANSFORMER of
 `core/causal_lm_entry_table_sessions.mojo`.

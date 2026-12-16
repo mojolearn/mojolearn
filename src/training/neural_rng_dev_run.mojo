@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `Generator.dropout` and `Generator.dropout_backward` on training
 device arrays (lane vdf-tail-d, 2026-11-24): operation OPT_NATIVE_NEURAL_RNG_DEV
 of the training image's optimizer native table (training/optimizer_native_api.mojo,

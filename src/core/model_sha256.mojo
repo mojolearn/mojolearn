@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """model_sha256: THE ONE SHA-256 of a fitted model, for every class whose model file the core writes.
 
 Audit deleted-api-audit P2 (2026-12-09). The old package gave `model_sha256()` on the classical models host_model()

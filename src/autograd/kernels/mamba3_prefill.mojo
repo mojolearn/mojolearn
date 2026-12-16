@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Mamba-3 zero-state prefill VJP's result types and the scratch helpers
 its launches allocate with. The device VJP is assembled on the tape
 (autograd/rules_mamba3.mojo::mamba3_tape_backward_on); the CPU column's hand

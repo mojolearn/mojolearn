@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # AFNO2D's spectral MLP node: its launches forward and its VJP (lane fft-2, 2026-11-29; autograd/spectral_afno.mojo
 # makes the block, autograd/spectral_api.mojo SpectralRules answers the node's tag 206 with saved kind SPX_AFNO_KIND

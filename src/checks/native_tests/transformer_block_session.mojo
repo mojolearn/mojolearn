@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Transformer block session as a registry handle, reached natively on a
 GPU column (lane transformer-session-native, 2026-11-12).
 

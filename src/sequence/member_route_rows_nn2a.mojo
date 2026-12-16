@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE ROWS OF LANE NN2a (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8, 14 row NN2a): the member family
 NN_SEQUENTIAL (63) on this library's column (host or one GPU vendor) and numeric mode, with NO Python and NO table a
 Python image publishes. The signature and meaning of core/member_route_resolve.mojo `member_route` (as

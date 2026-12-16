@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The mutual reachability MST without the m x m graph, on the device.
 
 DEVIATION 1620 (`hdbscan/impl/detail/sparse_mr.mojo` has the block): past

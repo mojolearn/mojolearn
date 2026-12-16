@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # CPU SVC/SVR through the same common provider ABI as the GPU family.
 # Numerical calls and checks are retained from _mojolearn_svm_host.
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError

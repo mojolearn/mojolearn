@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DecisionTreeClassifier and DecisionTreeRegressor (splitter='best') as MEMBERS (core/member_abi.mojo), family 13 (`MEMBER_FAMILY_TREE`).
 
 One entry, `tree_member_v2`, published by each image that serves the

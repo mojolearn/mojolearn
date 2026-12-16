@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Element bodies of the data-side autograd family: dropout forward and VJP.
 # Shared by HostExec and DeviceExec through sequence/dispatch.mojo.
 #

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """rankdata (lane flowsom-1, 2026-11-29; bindings/prep_rankdata_run.mojo over x_prep/sc_prep.mojo THE RANKDATA) on
 the host program runner, against scipy.stats.rankdata's documented values:
 

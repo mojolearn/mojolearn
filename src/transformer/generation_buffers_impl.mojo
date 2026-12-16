@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the generation buffer door (`bindings/generation_buffers_door.mojo`): typed words only, no Python.
 
 The id conversion, the layout words of a new Array, the shape check of a state buffer and the state copy. The door

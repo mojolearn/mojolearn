@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`transformers/models/mamba/modeling_mamba.py`: ONE Mamba-1 block, on the
 device, under profile `mojolearn.identical.mamba1.fp32.v1`. Arithmetic order

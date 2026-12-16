@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host generation policy, shared by every accelerator and the CPU.
 
 Only logits cross this boundary. All vendors use this one ordered sampler:

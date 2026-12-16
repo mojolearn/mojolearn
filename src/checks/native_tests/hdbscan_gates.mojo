@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The HDBSCAN gates (hdbscan/checks/hdbscan_check.mojo): refusals, core distances, mutual reachability ties, the
 condensed tree, stabilities and labels against the oracle.
 

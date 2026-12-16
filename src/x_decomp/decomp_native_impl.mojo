@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed output marshaling for the native decomposition owners
 (bindings/mcd_native.mojo): the exact dtype casts `Array.astype` made of a
 fitted 0/1 mask or a +-1 label column, and the count of a 0/1 mask."""

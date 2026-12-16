@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Grouped LightGBM objectives on the CPU. Scratch belongs to one ordered training pool."""
 from x_decomp.host_cells import host_cells
 from gbdt.sort_ops_host import FRS_BINS, FRS_TILE, stable_radix_pairs_u32_host

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Concurrent host decomposition fits in one process (lane r3-small, 2026-11-22).
 
 Lane py2mojo-D6 found that two host randomized PCA fits running at the same time crashed the process (rc 139,

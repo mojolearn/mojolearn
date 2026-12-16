@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SURVX GPU IMAGE'S TYPED TABLE (lane typed-core-L8 wave 5): one operation, RUN of one survx device request (a
 read or a fit; survx/survx_device.mojo `survx_run_device`), the body of the former by-name `x_survx_run` export.
 Request: a [words address], p [word count]; the entry answers 0. A refusal propagates as the native error (the door

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane doors-device (2026-12-09): the core bodies behind P1 (the caller-held resident scope) and P11 (Array's
 reductions), in a process with no adapter. Each test names its fail-proof edit.
 

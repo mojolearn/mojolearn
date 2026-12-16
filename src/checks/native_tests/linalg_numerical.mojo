@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original linalg numerical cases, independent of the Python binding layer.
 
 Inputs preserve NumPy seed 5 and every original dimension. QR uses its Gram

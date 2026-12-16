@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Independent integer oracle for the native BF16 conversion contract.
 
 All 65,536 upper halves are narrowed with discarded tails zero, below tie,

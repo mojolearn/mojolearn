@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The kernels and launches of the half-precision Linear (autograd/amp_half.mojo, module note): a GPU executor of a
 `fast` build with the matrix-units route. amp_half.mojo imports them inside its AMP_HALF_KERNELS branches."""

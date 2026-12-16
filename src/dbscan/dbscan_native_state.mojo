@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed reference identity and take-once handle state for DBSCAN prediction."""
 from dbscan.dbscan_native_api import DBSCANNativeDriver
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """make_pipeline, make_union AND make_column_transformer (lane w28-compose, 2026-12-12): scikit-learn's maker functions
 (sklearn/pipeline.py `make_pipeline`, `make_union`, `_name_estimators`; sklearn/compose/_column_transformer.py
 `make_column_transformer`, `_get_transformer_list`) as NAMED CONSTRUCTORS of the core (the schema's C56 "constructs":

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The optimizer's device plan, read ONCE per process and passed down as a
 # value (plan MULTI_GPU_ENCAPSULATION_20261103 (git history), target 5). This is
 # the only runtime reader of MOJOLEARN_OPTIMIZER_DEVICE_COUNT: the samba

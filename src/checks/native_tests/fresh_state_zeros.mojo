@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Fresh optimizer state reads zeros (lane unfilled-storage-audit, 2026-11-15).
 
 Optimizer moments are STATE: a step reads them before it writes them, so a

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """t-SNE on the host: `x_ann/tsne_device.mojo`'s launches as loops over the
 SAME cells (`x_ann/tsne_core.mojo`), in the same order.

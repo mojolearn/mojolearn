@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """QNRegressor as a MEMBER: kind 1 of the Logistic family
 (core/logistic_member.mojo `logistic_member_v2` hands every kind-1 call and
 every state minted here to `qn_regressor_member`).

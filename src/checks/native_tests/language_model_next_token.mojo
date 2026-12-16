@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device ids must be the host column's, which follow from equal bits
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A language model's greedy next token (lane p090n-bytelm, 2026-12-01): OP_AGM_NEXT_TOKEN (autograd/model_ops.mojo),
 the body of model_predict OUT_NEXT_TOKEN (Sequential.next_tokens), on a hand-written logits table.
 

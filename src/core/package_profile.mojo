@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Compile-time defaults for the distribution being built."""
 
 from std.sys.compile import is_defined

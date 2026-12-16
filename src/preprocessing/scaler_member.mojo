@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """StandardScaler and MinMaxScaler as MEMBERS (core/member_abi.mojo).
 
 One entry, `scaler_member_v2`, published by each preprocessing image

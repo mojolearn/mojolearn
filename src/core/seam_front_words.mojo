@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WORDS OF THE FRONT'S FAMILY SEAMS (lane untangle-front, 2026-12-09): the names and the one type the shared core
 needs to call a family through core/seam_door_family.mojo and core/seam_capi_results.mojo, moved unchanged out of the
 family modules that define them (each imports its words back):

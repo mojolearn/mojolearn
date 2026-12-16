@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ARROW ARRAY NATIVE CHECK (lane caps-behind-c, 2026-12-10): core/arrow_table_plan.mojo `table_numeric_array`,
 a y, a function's array or a method's declared array given as a `mojolearn_table` of Arrow number columns
 (MOJOLEARN_X_TABLE in its dtype word): the old door's pyarrow / Polars array read, behind the C interface.

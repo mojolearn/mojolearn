@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCHEDULE SESSION CELL'S WORDS (lane w57-trainer, 2026-12-13; the release entry: lane w58-finish): what the
 owner of a byte-LM schedule session (`ByteScheduleSession`, training/byte_lm_door_run.mojo) needs to make one and to
 destroy it on the heap of the library that compiles the cooperative sessions. Constants and one function type, no

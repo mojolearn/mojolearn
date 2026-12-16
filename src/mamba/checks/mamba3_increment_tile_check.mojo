@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Compare complete S20 increment buffers for scalar, shared-V and tiled plans."""
 from std.memory import bitcast
 from max.gpu.host import DeviceContext

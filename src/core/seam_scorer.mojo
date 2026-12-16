@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE SEARCH SCORER'S VALUE, ASKED OF THE METRICS (lane seams, 2026-12-10; layer-ens-audit.md 'Owed': "a scorer seam
 (the meta unit asks the metricsfn unit for one candidate's score by address and words ...; once per candidate x fold
 score, never per row)"). The model-selection code (the search RUN, model_selection/msel_search_run.mojo; the scorer

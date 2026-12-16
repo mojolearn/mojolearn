@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Complete portable state for native captured-program data parallelism.
 # Files contain the canonical unpartitioned bytes, never device IDs or just
 # hashes. Restoring repartitions those bytes onto the requested topology.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The one kernel k-means++ needs that is a fusion of two RAFT primitives.
 
 NO REFERENCE FILE, but it is a direct translation of two consecutive RAFT calls in

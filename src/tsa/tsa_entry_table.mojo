@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Holt-Winters operations table: every native entry the
 ExponentialSmoothing owner (bindings/tsa_hw_native_door.mojo) calls in
 `_mojolearn_tsa` (device), `_mojolearn_tsa_host` (CPU, with the fit) or

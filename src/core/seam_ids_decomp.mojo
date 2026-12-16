@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DECOMPOSITION UNIT'S STACK-STYLE SEAM IDS (lane untangle-classical, 2026-12-09): the ids the decomposition
 family unit (capi/split/unit_decomposition.mojo) answers under core/split_unit.mojo SPLIT_OP_SEAM for another
 family's coarse use of its tables, in this lane's range 410-419 (the front's admission / archive seams of that unit

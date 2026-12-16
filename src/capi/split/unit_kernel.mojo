@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE KERNEL-METHODS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
 of capi/split/unit_neural.mojo): KernelSvm, KernelRidge, KernelApprox (fam2b; round 3: NaiveBayes, Discriminant and
 Gp moved to the prob unit, capi/split/unit_prob.mojo, after this unit measured 12.0 GiB with all six), with the

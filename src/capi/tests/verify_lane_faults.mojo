@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # release-only fault driver (no native-check marker: a round never runs it; it compares lanes with their references)
 """The fault arms' driver of the core verify lanes (lane coverage, 2026-12-08): each test runs named core verify lanes
 (core/core_verify.mojo `verify_outcomes`, the lane's one call on this library's column) and requires MATCHED, the

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The multi-output ExtraTrees classifier on the host column (lane trees-multi2, 2026-12-09): the ExtraTrees
 builder's multi-output passes (extratrees/impl/decisiontree/batched_levelalgo: `node_feature_score_host` /
 `_multi_cell_host`, `multi_gain_per_split`, `set_leaf_predictions_exact_host`'s per-output leaf) through

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Agglomerative clustering, every linkage (lane/algos-cluster, option parity).
 Reference: scikit-learn `sklearn/cluster/_agglomerative.py` (`ward_tree`

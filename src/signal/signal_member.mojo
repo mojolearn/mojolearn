@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SIGNAL FAMILY (60) AS A MEMBER (lane N-SIGSPEC, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 row
 "SIGNAL (new)", 7.1 row N-SIGSPEC): `signal.Pelt` and `signal.WaveletPacket` (bindings/mojolearn/_signal_api.py:987,
 :851) as states of the C library made by name (core/schema/signal.json), with no Python object and no table a Python

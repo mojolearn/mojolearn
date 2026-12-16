@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CSP and SPoC's device column equals the host column BIT FOR BIT (lane new-csp, 2026-12-06): the fit (filters_,
 patterns_, mean_, std_, the eigenvalues) and the transform ('average_power' log and standardized, 'csp_space') of
 every case of signal/checks/csp_suite.mojo (two classes in both orders, the mixed sources, three classes through

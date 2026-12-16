@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TEXT OF A STATE'S FIT NOTICES (lane RECONCILE, 2026-12-06; the DECISIONS audit's NEED: a C caller saw UMAP's
 n_neighbors truncation only as the numeric triple (20, given, rows) of MOJOLEARN_BLOCK_NOTICES). The core's ONE
 table of notice code -> warning text with its values filled in, and its category, in the words, order and number

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The BPE device constants, state words and prefix-scan kernels the GPU tokenizer shares
 (`tokenizer/gpu/*`), and `BpeMerges`, the merge list a device trainer hands back.

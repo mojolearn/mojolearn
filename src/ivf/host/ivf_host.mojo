@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IVF-FLAT's build and search on the host, for a box with no GPU
 (lane/cpu-training-embedding-ivf, 2026-09-15; the ivf and ivf-euclidean
 lanes of the old tools/identity_break.py, at 838ad63a2e).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Minimal caller of the binary-forward body (OP_AG_BIN_FWD), the first
 # operation of the split autograd family; it reproduced the Metal argument
 # binding failure of the former combined body. It deliberately bypasses

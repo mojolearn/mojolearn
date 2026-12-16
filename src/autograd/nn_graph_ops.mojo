@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE NEURAL-OPERATOR FAMILY'S STEP AS AN EXEC OPERATION (lane nf-leftovers-2, 2026-12-02): codes 7720..7729.
 #

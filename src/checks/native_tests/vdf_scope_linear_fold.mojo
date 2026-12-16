@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD of the linear member group (lane vdf-scope-linear, 2026-11-24; core/fold_x_device.mojo,
 core/member_fold_x.mojo, core/linear_member.mojo `_fold_op`), in a process with no Python.
 

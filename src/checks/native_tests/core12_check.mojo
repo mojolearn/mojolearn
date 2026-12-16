@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE12 NATIVE CHECK (lane core12, 2026-12-10): the core sides of the last adapter pass's "FOR the next core
 lane" items (last-py, last-g1, last-g2, last-g3, core11 R1), one test per mechanism the core can drive without a
 state or a device, expected values from the definitions:

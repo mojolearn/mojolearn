@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed tree flattening moved word for word from bindings/_mojolearn_rf.mojo.
 The shell turns the flat lists into Python objects."""
 from ensemble.forest_export_binding_impl import copy_forest_export_leaves

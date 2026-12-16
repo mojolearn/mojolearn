@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Main-thread-only bounded control gate; direct FAST launch uses eight rows."""
 from max.gpu.host import DeviceContext
 from umap.checks.sparse_estimator_check import bits, fit_case

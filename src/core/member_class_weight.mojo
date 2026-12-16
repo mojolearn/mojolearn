@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CLASS WEIGHTS OF A CLASSIFIER MEMBER (lane mf-adm3, 2026-11-23): the
 typed RUN of `class_weight` inside a member's FIT (core/member_abi.mojo), so
 that a classifier with `class_weight='balanced'` or a dict is a native member

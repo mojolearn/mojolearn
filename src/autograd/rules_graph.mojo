@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # GCNConv and SAGEConv backward on the tape (lane x9-moe-gcn-rules, 2026-11-09; plan row X9,
 # plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history)). The resident form of both layers (the GPU binding,
 # bindings/xcnn_graph_native.mojo `_gcn_backward_dev` / `_sage_backward_dev`) records its forward here and runs

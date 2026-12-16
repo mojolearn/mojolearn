@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native GP score storage and the existing R² program's distinct GP policy."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr

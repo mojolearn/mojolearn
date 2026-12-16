@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN pieces of the decomposition owners' shared helpers
 (bindings/decomp_owner_common.mojo): the typed refusals on extents. Typed
 Mojo only, no Python import (tools/python_free_dirs.sh); moved unchanged

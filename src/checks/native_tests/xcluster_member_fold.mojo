@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FOLD X WORD of the XCluster member's MiniBatchKMeans and BisectingKMeans (lane vdf-scope-cluster3,
 core/xcluster_member.mojo `_fold_op`; x_cluster/device_ops.mojo `put_addr`, x_cluster/minibatch_ptr.mojo
 `minibatch_entry_ptr_idn`, x_cluster/resident.mojo `xc_resident_query`; `VARIANTS_CAP_FOLD_X`).

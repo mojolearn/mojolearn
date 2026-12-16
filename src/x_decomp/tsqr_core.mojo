@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """BLOCKED TSQR (lane neural-pass140, 2026-10-02): the shape rules and the
 scalar steps shared by the device kernels (x_decomp/tsqr_device.mojo) and

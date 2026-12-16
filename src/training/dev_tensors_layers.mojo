@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The RMS-normalization and embedding layers on training device arrays (lane vdf-linalg2, 2026-11-24).
 
 `training.rms_norm_forward/backward` and `embedding_forward/backward` took host buffers only: a training loop that

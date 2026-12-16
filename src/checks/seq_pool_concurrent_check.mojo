@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The sequence executor's process pool (sequence/exec_device.mojo `_SeqPool`)
 under concurrent executors (lane r5-proving, 2026-11-23).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META ADMISSION OF TRANSFORMEDTARGETREGRESSOR, BY NAME (lane w25-pipeline, 2026-12-12): scikit-learn's
 TransformedTargetRegressor(regressor=None, *, transformer=None, func=None, inverse_func=None, check_inverse=True) made
 by the C library from its checked named values (ensemble/meta_admit_named.mojo), the regressor (None: the schema's

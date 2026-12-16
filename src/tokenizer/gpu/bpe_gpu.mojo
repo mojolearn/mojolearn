@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """BPE ENCODE, DECODE AND TRAINING ON THE GPU, EVERY VENDOR (lane vdf-parallel, 2026-11-24;
 addenda 2 and 3 of the vd-functions briefs).

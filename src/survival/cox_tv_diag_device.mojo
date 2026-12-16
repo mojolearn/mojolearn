@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The Schoenfeld residuals and the proportional-hazards test on the GPU column (lane gpu-gaps, 2026-12-08; the GPU
 library refused both before, naming the CPU library). survival/cox_tv_diag.mojo `cox_schoenfeld_host` and

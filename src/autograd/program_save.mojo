@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native checkpoint and verification-sidecar writer. The complete save,
 # including seeded inputs, model replay and consumed output digests, is one
 # native operation. It uses the existing model-verification wire format.

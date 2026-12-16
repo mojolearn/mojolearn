@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Hashed fixtures for the Mamba-2 (SSD) identity block, profile
 `mojolearn.identical.mamba2.fp32.v1` (`mamba/IDENTICAL_MAMBA2_CONTRACT.md`).

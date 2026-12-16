@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTES OF THE MIXEDMODELS (48) AND BAYES (49) FAMILIES IN CORE (lane N-MIXBAYES, pass 3, 2026-12-06;
 C_LIBRARY_PASS3_SPEC.md 5.1): for (family, device, numeric mode, vendor), the filled `MemberPlan` a member call needs,
 with NO Python and NO image loaded by Python, on this library's column, or a refusal in words.

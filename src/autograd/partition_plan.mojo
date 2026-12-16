@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Physical residency is separate from this immutable logical graph. Tensor
 # splitting partitions independent output columns, never the contraction K.
 from std.memory import unsafe_memcpy

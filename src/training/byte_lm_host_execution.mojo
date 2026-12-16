@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Same host model computations/copy order as the compiled public doors. The
 # provider and legacy native doors share these owners; no Python ABI lives here.
 # Lane x7b-step-ops-host-arm (2026-11-09): the training step and the training

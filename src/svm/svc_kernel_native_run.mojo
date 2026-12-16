@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the kernel SVC's inference and of `coef_`: typed plans over the
 SVM binding's entry tables (core/svc_native_api.mojo SvcDrivers), no Python.
 The caller (bindings/svc_kernel_native_door.mojo) releases the GIL around

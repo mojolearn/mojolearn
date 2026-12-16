@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The spectral estimators' analytic checks (lane new-signal, 2026-12-06): properties that follow from the
 mathematics, no reference library. Each `check_*` raises on the first failure; `run_checks()` runs them all; the

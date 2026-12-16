@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The exactly rounded sum of a float32 vector (`_portable_math.fsum` of its
 values, bit for bit) and AdaBoost's normalized sample weights, on the device

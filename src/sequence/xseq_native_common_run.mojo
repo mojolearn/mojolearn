@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of `bindings/xseq_native_common.mojo` (wave 8 run split): the
 splitmix64 child seed of `XseqStream.child_seed`, typed Mojo only. Imports no
 Python (tools/python_free_dirs.sh). The arithmetic is the former method body

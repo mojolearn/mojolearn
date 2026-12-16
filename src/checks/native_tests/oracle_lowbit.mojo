@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.lowbit` against its pinned reference fixtures (lane oracle-G2, 2026-12-04).
 
 `pack_one`, `widen_bf16` and `materialize_one`, one file each under checks/oracle_fixtures/lowbit/ (written once,

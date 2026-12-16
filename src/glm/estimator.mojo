@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host-pointer surfaces for the GLM section: OLS, Ridge, logistic regression.
 
 **THIS IS THE ENTRY THE PYTHON PACKAGE USES.** `bindings/

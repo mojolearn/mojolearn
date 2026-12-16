@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IterativeImputer with the built-in Bayesian ridge against scikit-learn (lane bm-rest-iterimp, 2026-11-23; ported
 from python/mojolearn/tests/test_x_prep_iterative.py `test_iterative` and the built-in-estimator parts of
 `test_iterative_options`).

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE VERIFY, SPLIT BY UNIT (sub-lane split-verify, round 3 of lane split-build, 2026-12-08): what the verify's
 FRONT (core/core_verify.mojo: the lane index, the runner, the comparison with the reference, the report) and the UNIT
 that runs a lane (core/verify_run.mojo: the lane's construction, fit, calls and digest, the same statements as before)

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PCA and TruncatedSVD refusals the old Python tests covered and no current check does (audit parity-tests E, chunk 6,
 2026-12-09; from e8b04101e1^ bindings/mojolearn/tests/test_pca_full_surface.py and test_pca_whitening_surface.py).
 

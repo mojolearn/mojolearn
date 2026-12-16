@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Private transport to the existing x_cluster agglo_entry numerical owner.
 # All spans are borrowed for one call; no Python object enters this ABI.
 comptime HIERARCHY_CLUSTER_ABI = "mojolearn.hierarchy.cluster.v1"

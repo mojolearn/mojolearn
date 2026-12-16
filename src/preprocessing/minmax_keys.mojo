@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn.
 """The total-order keys of the MinMaxScaler extrema and the row-tile height, moved unchanged from
 preprocessing/minmax.mojo. A leaf: preprocessing/minmax.mojo and the fast-only preprocessing/minmax_fast.mojo

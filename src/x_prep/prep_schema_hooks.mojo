@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Prep encoders' schema hooks (lane parity-main G06, 2026-12-08): the per-column forms origin/main's door took and
 the C path refused ("categories other than 'auto' (one list per column) are not supported yet", "drop given as one
 category per column is not supported yet"). Each hook writes the encoder member's own words (core/prep_member.mojo

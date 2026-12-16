@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THETA BOUNDS AND FIXED PARAMETERS (lane pmx-gaps-2): the map from the vector the outer optimiser moves (x) to the
 outer parameter vector phi every backend reads (nlme/layout.mojo). Typed Mojo, host driver arithmetic only (at most

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META KINDS' ADMISSION, BY NAME (lane P3-W1, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.5, lane E0's wiring
 W-3): the one place the C library asks a META kind's admission for the plan of a meta-estimator made by name
 (capi/mojolearn_core_capi.mojo `mojolearn_estimator_new_with_handles`, after the reader checked its construct stage

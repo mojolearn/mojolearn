@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Select family as MEMBERS (core/member_abi.mojo): VarianceThreshold
 (kind 0) and SelectKBest (kind 1, the four score functions with a typed
 program); RFE is not published (its estimator loop is the Python-held

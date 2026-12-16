@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The host-address operations of the x_decomp kernel-call table
 # (x_decomp/descriptor_schema.mojo), generic over the image's executor:
 # x_decomp/descriptor_device.mojo instantiates them on DevExec (the GPU

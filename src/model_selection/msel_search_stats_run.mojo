@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the search's score tables and of the permutation test's p-value
 (device wave, lane dw-msel-parallel, 2026-11-21): the per-candidate mean and
 standard deviation over the folds, the candidates' ranks, the index of the

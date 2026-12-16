@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SpectralClustering's discretize on the device in float-float (lane
 n9b-device-svd-qr, 2026-11-09): x_cluster/spectral_df64.mojo's bodies as

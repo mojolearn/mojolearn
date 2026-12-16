@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Concurrent native context publication, staging and device-pool ownership.
 
 Run in a fresh process before any x_decomp/x_neighbors operation. Each of

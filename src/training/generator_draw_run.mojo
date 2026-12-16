@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the training Generator: typed words only, no Python.
 
 The door (`bindings/generator_draw_native_door.mojo`) turns one public draw

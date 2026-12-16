@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`knn_affinity_f32` on the host (the CPU route `bindings/_mojolearn_core_host.mojo`'s body; HOST ONLY). The GPU binding runs `core/dense_coo_device.mojo`, the same bytes. Moved out of core/dense_coo.mojo (cpu-gpu-cleanup c-core) so the GPU binding imports no host threads."""
 from std.builtin.sort import sort

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The resample binding's typed operations table ("mojolearn.resample.v1"), host
 image (lane dw-decomp, 2026-11-21). Seven operations with addresses, integer
 words and Float64 scalars, carried by the shared native descriptor transport

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DECODE PROGRAM READ'S WORDS, ONE BODY (lane lm3c, 2026-12-07): how many forwards a read of the decode program
 may run, and what its result words mean, for the Python door (bindings/causal_lm_public_door.mojo `_read_program`)

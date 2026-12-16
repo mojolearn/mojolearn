@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Recurrent trainer on the tape (rnn_fit's only backward since 2026-10-19).
 #
 # The hand-written recurrence kernels stay: OP_CELL_FWD_H / OP_CELL_BWD_H

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-ens6: the NEW words of the member settings this lane added, minted and refused by the members'
 own entries in a process with no Python (no image needed: MEMBER_OP_NEW reads only the words).
 

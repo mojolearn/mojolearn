@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE GENERALIZED LOMB-SCARGLE PERIODOGRAM over float64 words (lane new-signal, 2026-12-06): scipy.signal.lombscargle
 (x, y, freqs, precenter=False, normalize=False, *, weights=None, floating_mean=False), statement for statement where

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The trees family's RUN modules, reached without Python (lane
 doorsplit-trees, 2026-11-11): one case per RUN module split out of the
 trees doors (gbdt/trees_gbdt_fit_run.mojo, gbdt/trees_gbdt_run.mojo,

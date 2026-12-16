@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Every SVC and SVR gate (svm/svc_main.mojo `run_checks("all")`: the host gates, then the device gates against the
 oracle, launch invariance, the refusals, the card's emission and the signed-zero ties).
 

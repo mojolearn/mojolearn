@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NLME SCHEMA'S PARAMETER HOOK (lane N-NLME, pass 3, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16;
 core/schema/nlme.json): every constructor value of `NonlinearMixedEffects` read at once, in the Python door's order
 and words, into the NLME member's NEW words (nlme/settings_words.mojo `nlme_settings_words`, the one body; the layout

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Louvain's reported modularity against the modularity of the labels it returns, and its quality against networkx
 (lane py2mojo-D6, 2026-11-22; ported from python/mojolearn/tests/test_x_neighbors_sanity.py `test_louvain`).
 

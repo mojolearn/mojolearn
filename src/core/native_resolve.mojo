@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The way in without Python: an image's exported C resolver (lane
 typed-core-L8, wave 3; docs/plans/PYTHON_OUT_OF_CORE.md, "The way in").
 

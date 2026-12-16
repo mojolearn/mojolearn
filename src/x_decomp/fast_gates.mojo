@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The compile-time switches of x_decomp's fast-only modules, in one module that every build reads. A leaf: it
 imports the floor, checks/ and gemm/afn_apple_gate.mojo only, never an x_decomp module, so a reader of a switch

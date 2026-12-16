@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The shared steps of the parity_c_* native checks (lane checks-c, 2026-12-09): the neural, sequential, session and
 generation behaviours of old Python tests with no successor (parity-audit-E chunks 5 to 8, verdict MISSING; the
 REMAINDER item 3 of checks-b-RESULT.md), driven through the core the way the C library drives a state made by name.

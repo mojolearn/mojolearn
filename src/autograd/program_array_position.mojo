@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ARRAY POSITION of a training checkpoint (`ProgramArrayPosition`), moved UNCHANGED out of
 autograd/program_training_checkpoint.mojo (which imports it back) by sub-lane split-stack-nn (round 3 untangle,
 2026-12-08): the session state store (autograd/session_store.mojo) holds one per Program state without compiling the

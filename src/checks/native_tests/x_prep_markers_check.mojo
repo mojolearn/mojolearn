@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """rank_genes_groups' x_prep units (lane sc-stats-1, 2026-11-28; x_prep/markers.mojo) on the host program runner
 (x_prep/host/program.mojo `run_program_host_ptr`, the same units the device launches one thread each).
 

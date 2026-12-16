@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native checks of lane extras-into-core (formats/single_cell_names.mojo): the AnnData / MuData front-ends' name and
 layout work now in core. Every expectation is written out by hand from the inputs here (light fixtures: a handful of
 names, a 3 x 4 table), as pandas' get_indexer / Index.intersection / isin and NumPy's tile / repeat / reshape give them,

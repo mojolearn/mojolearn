@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the native MinCovDet / EllipticEnvelope owner
 (bindings/mcd_native.mojo is UNPACK and PACK): fast_mcd's one-feature
 shortcut or the one XD_MCD call, correct_covariance, reweight_covariance,

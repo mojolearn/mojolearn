@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native metadata for repeated replay of an admitted graph snapshot.
 from autograd.program import OpsProgram
 

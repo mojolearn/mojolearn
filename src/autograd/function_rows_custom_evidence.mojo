@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane custom-evidence (2026-12-07; core/function_route.mojo THE ROUTE ROWS): one table.
 
   mojolearn.model_verify.v1         core/model_verify_entry.mojo: verify_model (the old package's `verify-model`:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The two passes of the leaf walk UNDER SPLIT CONSTRAINTS on the host: the
 CPU column of `gbdt/methods/leaves_estimation/constrained_walk.mojo`'s two

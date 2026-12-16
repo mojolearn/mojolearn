@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forest member RUN shared by the Tree (13), Forest (14) and ExtraTrees
 (15) families (core/member_abi.mojo). Each family file
 (core/tree_member.mojo, core/forest_member.mojo, core/extra_trees_member.mojo)

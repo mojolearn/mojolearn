@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed rules of the CausalLM model owner's words (core/causal_owner.mojo).
 
 Also the decode state's words: the state check's four refusals in the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESULT READERS OF THE C INTERFACE, ONE BODY EACH (moved unchanged out of capi/mojolearn_core_capi.mojo,
 2026-12-14): mojolearn_result_get / _shape / _count / _name / _form / _fields / _read / _notice over the core's RESULT
 store (core/result_store.mojo). The C library's exports and the forms test's stand-in library's exports (src/capi/

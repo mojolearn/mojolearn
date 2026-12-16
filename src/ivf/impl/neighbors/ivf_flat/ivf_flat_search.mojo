@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IVF-FLAT's search: coarse select, probe, select again.
 
 Reference: `search_impl` (`:40-306`) and `search_with_filtering`

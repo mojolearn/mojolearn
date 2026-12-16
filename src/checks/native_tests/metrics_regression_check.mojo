@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The regression metrics' group B gates (metrics/checks/regression_metrics_check.mojo): r2_score and kl_divergence,
 the float reductions over n.
 

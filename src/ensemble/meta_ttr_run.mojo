@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TRANSFORMED-TARGET KIND'S RUN (lane w25-pipeline, 2026-12-12): scikit-learn's TransformedTargetRegressor
 (core/meta_words.mojo META_TTR 21). Its nested members: the regressor (plan 0) and, when given, the target transformer
 (plan 1), in the META state's own `plans` / `states` (export, import, clone, digest and `regressor__param` get /

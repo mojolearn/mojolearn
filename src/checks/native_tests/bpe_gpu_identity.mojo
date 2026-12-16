@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The identical GPU tokenizer (tokenizer/gpu/bpe_gpu.mojo) against the host column
 (tokenizer/encoding.mojo), on a small fixture built for the pre-tokenizer's edge cases (lane
 vdf-parallel, 2026-11-24):

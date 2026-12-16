@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.Sequential.fit
 """SEQUENTIAL'S FIT PLAN (lane dist-train, 2026-12-07): autograd/model.mojo's PLANNED instance on the host column
 (THE FIT PLAN, autograd/model_fit_plan.mojo), with expectations derived by hand (exact float32 values).

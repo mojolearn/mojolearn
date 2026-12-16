@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE HUGGING FACE MODEL FUNCTIONS' ENTRY ON A GPU COLUMN (lane LM3, 2026-12-07): the request of
 transformer/hf_models_fn_entry.mojo, its operations 0, 2 and 3 run as on the host (`hf_models_common`: a table look

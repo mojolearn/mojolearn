@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """core/seam_meta_foreign.mojo IN A SPLIT BUILD (lane meta-rest, wave 6; staged over it by tools/ops/capi_split.py,
 row in tools/ops/capi_units.json): the call through the meta unit's entry (SEAM_META_PLAN_FOREIGN,
 core/seam_ids_foreign.mojo; capi/split/unit_meta.mojo answers with `meta_plan_foreign`). A plan of any other family

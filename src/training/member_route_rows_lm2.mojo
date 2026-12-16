@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE LM_BYTE MEMBER FAMILY IN CORE (lane LM2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md section 8
 row 71): for (family, device, numeric mode, vendor), the filled `MemberPlan` of a byte language model state on this
 library's column, or a refusal in words (core/member_route_rule.mojo, the same three refusals in the same order as

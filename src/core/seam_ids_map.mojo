@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEAM IDS OF LANE UNTANGLE2-MAP (2026-12-09; its range 500-539, core/split_unit.mojo SPLIT_OP_SEAM). A leaf: no
 imports, so the single forms, their split forms (capi/split/front/**) and the unit roots read the same words. Id 500
 (the nbr stack's whole host k-NN search) is core/seam_ids_nbr.mojo's, beside the stack's other searches.

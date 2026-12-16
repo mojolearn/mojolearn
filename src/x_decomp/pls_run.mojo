@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN piece of the native PLS owner (PLSRegression, PLSCanonical, CCA;
 bindings/pls_native.mojo is UNPACK and PACK): `_PLS._center_scale`, the one
 XD_PLS_FIT component loop, the rotations through `_pinv`, the coefficients

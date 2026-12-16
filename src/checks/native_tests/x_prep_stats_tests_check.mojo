@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The statistics functions' programs (lane stats-kit-1, 2026-11-29; bindings/stats_tests_run.mojo builders and, since
 lane stats-kit-2, its float64 tail passes `st_rank_tails` / `st_t_tails`;
 x_prep/stats_tests.mojo units) on the host program runner (x_prep/host/program.mojo `run_program_host_ptr`, the

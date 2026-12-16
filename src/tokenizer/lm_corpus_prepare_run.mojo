@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of corpus preparation (`lm_corpus.prepare`, the private tokenize
 step, and the manifest facts the corpus and batches constructors need):
 typed values only, no Python.

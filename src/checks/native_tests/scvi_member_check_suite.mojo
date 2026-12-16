@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SCVI's settings in core (lane nn-scvi, 2026-12-07): autograd/scvi_schema.mojo (the NEW words -> the model and train
 descriptors, the door's per-setting checks, the model file's path) against the door's own words, read from its
 source (bindings/scvi_pyapi_door.mojo; file:line beside each check). No data, no kernel.

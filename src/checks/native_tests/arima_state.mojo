@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native ARIMA fitted-state checks and exact dyadic prediction expectations.
 
 Original MLE/maxiter5/order111 and order100+one-regressor settings are retained

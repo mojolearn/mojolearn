@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DBSCAN door RUN: the checks on typed values and the typed fit plan.
 
 `bindings/cfb_dbscan.mojo` is the UNPACK/PACK side: it reads the estimator's

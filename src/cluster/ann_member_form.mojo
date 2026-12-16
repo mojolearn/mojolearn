@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MEMBER FORM OF THE INDEX KINDS (lane M-NBR, pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.1 "IVFIndex", 5.1
 "NEIGHBORS (11) new kinds"): the fitted state, fit, search, extend and fitted-array exports of `IVFIndex` and of the
 four ANN indexes (`IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex`) as kinds of the neighbors member

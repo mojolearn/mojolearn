@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """EXPERIMENT MOJOLEARN_CNN_FAST_MAX_CONV (lane max-kernels-ab, 2026-12-08; Andrew: "in fast mode we just use MAX's
 tuned matmul or convolution"): the Conv2d forward of a `fast` build on NVIDIA runs MAX's own convolution,

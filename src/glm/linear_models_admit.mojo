@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INPUT ADMISSION OF THE LINEAR-MODEL MEMBER FAMILIES ON THE C PATH (lane fam1-a, 2026-12-06): Logistic (1),
 XLinear (2), Sgd (3), Cd (4) and LinearSvm (5). The checks the Python doors make on the data before the member call
 and the members do NOT repeat, with the doors' words, so a C / R / Mojo caller is refused as Python refuses

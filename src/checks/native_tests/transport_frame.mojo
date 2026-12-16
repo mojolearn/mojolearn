@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed transport frame and the typed byte-LM archive write.
 
 Four independent fixtures, one host task each: the header text, the header

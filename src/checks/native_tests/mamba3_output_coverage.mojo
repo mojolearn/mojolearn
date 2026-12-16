@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Shared buffers for the Mamba-3 output-coverage suites (lane
 fix-mamba3-unfilled-rest, 2026-11-13).
 

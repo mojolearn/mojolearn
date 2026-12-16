@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """LANE apple-fast-py2mojo-prep (2026-10-03): the data-path loops that ran in
 python/mojolearn/_expansion_prep.py, as x_prep units (x_prep/common.mojo's

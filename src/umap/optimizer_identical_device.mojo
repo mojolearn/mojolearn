@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IDENTICAL UMAP layout optimizer on the device: one thread per vertex, one
 epoch snapshot, every vertex's update a fixed-order fold.
 

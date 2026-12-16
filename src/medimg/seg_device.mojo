@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The segmentation metrics on the device (lane nf-medimg, 2026-12-01): the launches of the table's operations 1
 (overlap counts) and 2 (surface distances) (medimg/plan.mojo); every element's, line's and lane's arithmetic is a

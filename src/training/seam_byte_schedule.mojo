@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE COOPERATIVE BYTE-LM SCHEDULE'S THREE ENTRIES (lane w57-trainer, 2026-12-13; the release: lane w58-finish): what
 training/cross_vendor_trainer_member.mojo (ParallelByteLanguageModelTrainer, the meta unit's CrossVendor family) needs
 of the cooperative multi-GPU byte-LM sessions (training/byte_lm_door_run.mojo: the replica, model-pool and offload

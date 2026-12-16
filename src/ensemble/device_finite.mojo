@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FAST on Apple (lane apple-fast-rfet-scan): the RandomForest and ExtraTrees
 fits refuse a non-finite training cell through a device scan of the X they
 already uploaded, so the Python layer skips its one-thread host scan of

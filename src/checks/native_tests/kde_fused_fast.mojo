@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """KernelDensity's fused FAST score pass (DEVIATION 2490) against the staged pass, its FLOAT_MIN sentinel and its
 batch invariance (lane py2mojo-D, batch P, 2026-11-22; ported from python/mojolearn/tests/test_kde_fused_fast.py
 `test_fused_equals_staged_within_float32_fold_tolerance`, `test_all_out_of_range_row_scores_float_min_not_minus_inf`

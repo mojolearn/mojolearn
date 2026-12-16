@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SURVIVAL AND SURVX ROUTE ROWS (lane N-SURV, pass 3 wave 1, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1,
 7.0, 7.1 row N-SURV): the member families SURVIVAL (44) and SURVX (45) on this library's column (host or one GPU
 vendor) and numeric mode, with NO Python and NO table a Python image publishes. The signature and meaning of

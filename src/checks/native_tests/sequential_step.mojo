@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's public training step (lane p090n-step, 2026-12-01): a step request equals the same batch of a fit,
 loss_and_grads followed by apply_gradients equals a step, the step mark leaves the fit's words as they were, and the
 training-mode forward of a model without dropout is the predict's output. The fixtures are in

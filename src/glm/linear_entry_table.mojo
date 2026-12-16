@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Tier/vendor-qualified native tables used by Ridge and LinearRegression.
 
 Slot spellings are explicit so every reader and publisher shares the same

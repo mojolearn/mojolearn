@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original Spectral numerical graphs over the typed production providers.
 
 Expected relations are the original tests' independent column/diagonal and

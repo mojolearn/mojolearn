@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Host quantization refusal gate; does not construct a DeviceContext."""
 
 from std.testing import TestSuite

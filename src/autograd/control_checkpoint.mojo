@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # One checkpoint container for a conditional or bounded loop. Components share
 # one parameter table: restoring a handle once preserves aliasing across all
 # branches and the predicate. Validation completes before session mutation.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HDBSCAN as a MEMBER (core/member_abi.mojo, family MEMBER_FAMILY_HDBSCAN, kind 0; lane L4d, wave 6).
 
 The public HDBSCAN door's RUN, MOVED in body for body (no kernel, request or order changed): the fit's typed driver

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The statistics functions' units (lane stats-kit-1, 2026-11-29): `mannwhitneyu`, `ranksums`, `wilcoxon`,
 `ttest_ind`, `ttest_rel`, `ttest_1samp`, `false_discovery_control` and `multipletests`, in the prep lane's

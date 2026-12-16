@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CausalLM session table, reached natively on a GPU column (lane
 causal-lm-sessions-native, 2026-11-11).
 

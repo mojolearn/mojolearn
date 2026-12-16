@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The x_decomp kernel-call table of the GPU binding (x_decomp/descriptor_schema.mojo):
 # one `abi("C")` dispatch function, exported by bindings/_mojolearn_x_decomp.mojo
 # as the capsule `x_decomp_native_api_v1`. Address operations run on DevExec

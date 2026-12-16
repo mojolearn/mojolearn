@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """verify_check_model: `python -m mojolearn verify --check MODEL` in core (audit deleted-api-audit P1, 2026-12-09).
 
 The old package's `verify --check MODEL --estimator CLASS --inputs FILE [--method M]` (python/mojolearn/__main__.py

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE KERNEL FAMILIES' WORDS THE SHARED DOOR READS (lane split-seams-b, 2026-12-08): KernelRidge's FIT flag
 (`kernel_family_fit_flags`, KERNEL_RIDGE_Y_TESTED), KernelSvm's fingerprint kernel codes and test
 (`kernel_svm_fingerprint`), and KernelSvm's family-local KERNEL_SVM_FP_ADMITTED, moved here from

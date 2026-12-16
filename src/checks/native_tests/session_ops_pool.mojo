@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential's pools as Session ops (sub-lane session-ops-pool, 2026-11-25; session codes 140..148,
 autograd/session_ops_pool.mojo), through the call the Python door makes (`OpsSession.op(code, [x], ints, [])`).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The host COO scan of a dense float64 matrix (spectral/spectral_preparation_host.mojo calls it). Moved unchanged out
 of core/core_host_impl.mojo by lane untangle-front (2026-12-09): its one product caller is the spectral family, and

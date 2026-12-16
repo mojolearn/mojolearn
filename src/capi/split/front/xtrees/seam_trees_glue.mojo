@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """xtrees/seam_trees_glue.mojo IN A SPLIT BUILD (lane untangle2-meta, 2026-12-09; staged over it by
 tools/ops/capi_split.py, overlay "xtrees/seam_trees_glue.mojo", for the front and every unit): the same name, the x_trees
 glue's code address asked of the trees unit (capi/split/unit_trees.mojo answers SEAM_TREES_GLUE with the address of its

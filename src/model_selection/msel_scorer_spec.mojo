@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCORER SPECIFICATION (lane P3-F8 FN-MSEL, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 "make_scorer",
 3.3 `"type": "scorer"`, Q12): `make_scorer` and `get_scorer` without a Python object.
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of the model-selection helper table
 (core/msel_entry_table.mojo): the GPU base binding's (`bindings/_mojolearn.mojo`)
 model-selection helpers as typed runs, its one `abi("C")` entry, and its

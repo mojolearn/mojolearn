@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ASK OF A UNIT'S VERIFY TABLE (lane w55-fn-verify-tables, 2026-12-13; `VerifyAsk`, the ask words and the
 request's address readers moved unchanged out of core/split_verify.mojo): what the FRONT asks of the unit that holds a
 verify lane's packed row (VERIFY_ASK_LANE: row `at` of core/verify_table_<unit>.mojo), and what the unit answers, in

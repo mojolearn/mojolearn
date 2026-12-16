@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A SPARSE DESCRIPTOR WHOSE PARTS ARE DESCRIBED (lane core12, 2026-12-10; last-py N2: was python_capi `_sparse_in`'s
 refusal "a sparse matrix's data are float32, float64, int32 or int64 and its indices int32 or int64, contiguous").
 

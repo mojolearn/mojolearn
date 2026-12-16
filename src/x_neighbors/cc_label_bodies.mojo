@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The one body of min-label connected components (lane sc-leftovers-1,
 2026-11-28; AGENTS.md "One body per operation"): hooking one edge and
 pointer jumping one node, `@always_inline` so every kernel that runs them

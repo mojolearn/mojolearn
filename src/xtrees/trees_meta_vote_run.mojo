@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of VotingClassifier / VotingRegressor predict, predict_proba and
 transform (lane bm-meta, 2026-11-22; docs/plans/PYTHON_AT_THE_BOUNDARY.md
 section 2.2). No Python: typed member outputs in, the fold written into the

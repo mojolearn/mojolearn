@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META MEMBER'S RFE FIT, ASKED OF THE PREP STACK (lane seams, 2026-12-10; layer-ens-audit.md 'Owed': "the RFE fit
 run behind a prep seam, once per RFE fit"; the rule-b edge ensemble/ensemble_member.mojo -> x_prep/prep_select_run.mojo).
 The META member's RFE kind (ensemble/ensemble_member.mojo `_fit_rfe`) builds an `RfeFitPlan` (x_prep/rfe_fit_words.mojo,

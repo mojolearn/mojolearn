@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native state of the arena owners: `DeviceRows`, `DeviceCache`, the
 `resident()` scope and model selection's resident store owner.
 

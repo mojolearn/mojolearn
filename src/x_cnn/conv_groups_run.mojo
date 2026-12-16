@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of a grouped Conv2d / Conv1d over whole buffers (lane typed-core-L9, wave 6): the per-group loops that
 bindings/xcnn_conv_native_door.mojo ran between its typed entry calls, with a fresh Python Array per group for each

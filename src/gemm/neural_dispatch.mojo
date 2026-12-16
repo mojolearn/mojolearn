@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Neural-only model dispatcher for the NN01--NN16 A/B source experiments.
 
 Existing signatures, unchanged OFF route, one selected host/device numerical

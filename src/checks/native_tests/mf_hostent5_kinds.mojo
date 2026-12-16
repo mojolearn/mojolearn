@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The last classes with no member entry, as member kinds (lane mf-hostent5, 2026-11-23), in a process with no
 Python and no tree image: the typed bodies the door and the member share and the kinds' words, capabilities and
 refusals.

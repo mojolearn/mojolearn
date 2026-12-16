@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SVGP in float-float (lane/neural-pass106, 2026-10-01), the fallback when the
 float32 factors fail (taxi: Sigma = Kuu + jitter I + B / noise has

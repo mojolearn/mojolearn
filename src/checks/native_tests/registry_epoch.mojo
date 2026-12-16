@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The per-registry weight epoch (core/weight_epoch.mojo `RegistryKey`; lane
 fix-samba-weight-epoch-per-model, 2026-11-13): a write stamped on one
 registry leaves every other registry's resident key current, a process-epoch

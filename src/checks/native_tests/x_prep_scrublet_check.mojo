@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The doublet detector's bodies and host column (lane sc-scrublet-1, 2026-11-28; x_prep/scrublet.mojo,
 x_prep/host/scrublet_host.mojo, the same bodies the device kernels run one thread per item).
 

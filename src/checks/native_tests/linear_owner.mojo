@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed Ridge/OLS RUN checks with independent small-system expectations.
 
 Eight Ridge cases preserve weighted/unweighted, scalar-weight, intercept and

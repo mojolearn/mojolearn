@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """PHILIPS PAR/REC IN CORE (lane formats2, 2026-12-07; brief item 1): what the old mojolearn.adapters.medimage read
 through nibabel's PARRECImage (nibabel/parrec.py, nib.load's defaults: scaling 'dv', strict_sort False, origin

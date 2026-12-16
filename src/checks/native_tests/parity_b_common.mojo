@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The shared steps of the parity_b_* native checks (lane checks-b, 2026-12-09): the behaviours of old Python tests
 with no successor (parity-audit-E chunks 5 to 8, verdict MISSING), driven through the core the way the C library
 drives a state made by name. No `main()` and no `test_*` here: a helper module, never a check file of its own.

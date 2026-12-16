@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Single-target QN metadata owner; the existing provider owns the solver."""
 from glm.logistic_native_api import QnFitRequest, QnNativeDriver
 

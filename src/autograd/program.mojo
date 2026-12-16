@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CAPTURED PROGRAMS of an operation session (lane ag-program, 2026-10-19).
 
 An inference session (`OpsSession`, record off) logs every operation call

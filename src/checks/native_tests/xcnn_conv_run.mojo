@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Conv2d / Conv1d / ReLU / BasicBlock RUN half (`x_cnn/conv_run.mojo`),
 reached without Python (lane doorsplit-cnn-xseq, 2026-11-11). One case per
 group of RUN functions: literal words, raw float32 copies and the layers' own

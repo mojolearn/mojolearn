@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Mamba3 IDENTICAL byte transfers; no floating-point operations.
 
 One bulk copy each way through a pinned stage. The legacy per-call host copy

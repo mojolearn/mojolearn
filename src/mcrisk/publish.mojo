@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The scalar finish of a Monte Carlo price (lane nf-montecarlo, 2026-12-01): from the two tree sums of the unit
 payoffs to the four result words [price, standard error, payoff sum, payoff square sum]. Runs on the host for both

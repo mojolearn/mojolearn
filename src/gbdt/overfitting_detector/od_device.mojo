@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The overfitting detector on the device (lane t1-tree-builder-ops,
 2026-11-08; plan EXECUTOR_T1_TREE_OPS (git history), tree op TREE_OP_OD_STEP).

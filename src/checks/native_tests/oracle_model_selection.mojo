@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The splitters of `mojolearn.model_selection` against their pinned scikit-learn fixtures, and the invariants of
 the shuffled ones (lane oracle-G7, 2026-12-04).
 

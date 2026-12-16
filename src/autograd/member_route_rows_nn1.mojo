@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE NEURAL SESSION FAMILY (lane NN1, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8): NN_SESSION
 (62: ops.Session, ops.BatchSource, ImportedProgram, GraphIR, ops.Program) on this library's column and mode, for the
 C library. The wiring lane adds the two entry points to core/member_route_resolve.mojo `member_route` (and

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native shape/admission decisions for existing training device tensors."""
 from core.tensor_view import TensorView, base_format
 

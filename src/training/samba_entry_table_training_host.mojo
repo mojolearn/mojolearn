@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Publication of `_mojolearn_training_host`'s neural primitive entry in the
 Samba table (`core/samba_entry_table.mojo`, family SAMBA_TABLE_TRAINING,
 vendor 0). Called once at module init; a repeated init publishes the same

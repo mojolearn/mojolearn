@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BatchSource's admission refusals and THE SEAL's index line (lane checks-a, 2026-12-09; suite module, no `main`:
 checks/native_tests/parity_a_batch_source_check.mojo runs it). From the old test test_batch_source_boundary
 (python_capi/tests/test_parity_batch_source.py, archive/python-tests-disaster-20261209) rows the parity audit marked

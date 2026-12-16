@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PCA fit RUN (lane typed-core-L7, 2026-12-04; docs/plans/TYPED_CORE.md section 1): the route, the kept-component
 rule and the refusals the door (bindings/pca_fit_native_door.mojo `pca_fit_operation`) made inline, on typed words.
 Python-free (`*_run.mojo`). The oracle check (checks/native_tests/oracle_decomposition_fit.mojo) builds its request

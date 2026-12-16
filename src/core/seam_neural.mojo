@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FRONT'S CALLS INTO THE NEURAL FAMILIES (lane split-build round 2, 2026-12-08): the few places the core's shared
 code (core/member_state_ops.mojo, core/archive_member_entry.mojo) calls a neural member's
 own body. In the single library they are these direct calls, inlined (@always_inline: the same code as before the

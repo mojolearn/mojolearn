@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The numbers of a model verification report (`python -m mojolearn_capi verify-model`;
 the old bindings/mojolearn/_verify_model.py is at 838ad63a2e).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU column of the UMAP operations table
 (core/neighbors_entry_table_umap.mojo): the host UMAP bodies of the CPU
 metrics binding (bindings/_mojolearn_metrics_host.mojo), over

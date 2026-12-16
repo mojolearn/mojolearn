@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The x_decomp native kernel-call table (plan NATIVE_ENTRY_POINTS_AFTER_0866,
 # workstream F, lane ne3-f-kernel-table, 2026-11-07), in the shape of
 # x_neighbors/descriptor_schema.mojo: an ABI name, an operation count and the

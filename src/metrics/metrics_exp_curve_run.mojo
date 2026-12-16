@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # RUN of the curve metrics (bindings/metrics_exp_curve_door.mojo): the typed
 # program pieces of the curve and its fold. No Python import
 # (tools/python_free_dirs.sh).

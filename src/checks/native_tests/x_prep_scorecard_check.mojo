@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The scorecard and inference bodies and their CPU column (lane scorecard-1, 2026-11-29; x_prep/scorecard.mojo,
 x_prep/host/scorecard_host.mojo through the table entry `scorecard_ops_host_v1`, the same bodies the device kernels
 run one thread per unit), against values worked by hand:

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Sequential training over the autograd tape (moved from
 python/mojolearn/tests/test_autograd_model.py, lane tmig-training-2,
 2026-11-15), through the entries the Sequential door calls

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Device-resident grouped ranking. One workspace serves a fixed ordered training pool.
 
 Keys are sorted by descending score, then stably by query. The existing device radix

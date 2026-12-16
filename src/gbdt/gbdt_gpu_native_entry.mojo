@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE GBDT GPU IMAGE'S ENTRY, PYTHON-FREE (lane fam2-c, 2026-12-06): `_GbdtGpuImage` (the GbdtImage of
 gbdt/gbdt_entry.mojo), `_GbdtMemberGpuImage` (the Gbdt member's resident release) and the native operation bodies

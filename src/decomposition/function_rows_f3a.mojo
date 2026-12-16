@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F3a FN-LINALG (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the two
 typed function tables of `mojolearn.linalg`, `mojolearn.matmul`, `mojolearn.linalg_fast` and `mojolearn.lowbit`.
 

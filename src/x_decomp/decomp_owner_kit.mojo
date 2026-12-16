@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The decomposition owners' kit steps beyond the randomized PCA kit
 (lane mca2-decomp-a, 2026-10-22): `_Kit.eigh`, `_Kit.lu` / `lu_solve`,

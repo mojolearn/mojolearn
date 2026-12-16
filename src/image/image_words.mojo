@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The count checks of the table "mojolearn.image.v1" (lane image-resample, 2026-11-29), shared word for word by
 the device table (image/image_native.mojo) and the host one (image/host/image_native.mojo). No GPU import."""

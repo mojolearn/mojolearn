@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The IVF-Flat operations table (core/ivf_entry_table.mojo) and its typed RUN
 (ivf/ivf_query_run.mojo) without Python, on the CPU column.
 

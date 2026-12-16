@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RECURRENT NETWORKS: RNN (tanh, relu), LSTM and GRU layers under a linear
 head, trained by backpropagation through time with one of the lane's

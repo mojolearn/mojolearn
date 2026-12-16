@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane mf-del5, in a process with no Python: CalibratedClassifierCV's two cv refusals
 (xtrees/trees_calibrated_fit_run.mojo `cal_cv_check`, the one body of its door and its META kind) and a
 regressor's stratified splitter on the member path (bindings/msel_split_spec_run.mojo `msel_target_codes_run`,

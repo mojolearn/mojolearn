@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The LM_TOKENIZER family's own core work (lane LM1, pass 3, 2026-12-07), against values that follow from the rule it
 reproduces:
 

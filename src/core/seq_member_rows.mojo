@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROUTE of the x_sequence members (lane vdf-scope-neural, 2026-11-24; core/member_abi.mojo
 MEMBER_CAN_ROW_INDEX / MEMBER_CAN_SCOPE): where one member operation's X rows are.
 

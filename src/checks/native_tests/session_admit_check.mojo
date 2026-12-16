@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The session's per-operation admission in core (lane NN1, 2026-12-07; autograd/session_op_admit.mojo
 `session_eager`), driven over TYPED FINALS as the C library hands them (a `List[SchemaValue]` in the Python
 signature's order), on the CPU column.

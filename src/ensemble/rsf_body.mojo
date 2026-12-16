@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The random survival forest's arithmetic, written ONCE (lane nf-portfolio-rsf, 2026-12-01): the log-rank split
 statistic, a leaf's Nelson-Aalen and Kaplan-Meier curves, the walk of one row down one tree and the ensemble average.

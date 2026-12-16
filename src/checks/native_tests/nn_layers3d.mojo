@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The 3-D decoder ops of Sequential (lane nn-layers-3d, 2026-11-29).
 
 Ops on the tape (autograd/nn_conv.mojo nn_conv_transpose3d, nn_upsample3d), each case:

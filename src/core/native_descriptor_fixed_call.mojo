@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Synchronous descriptor calls with fixed, caller-local request envelopes."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_call_output import NativeCallOutput

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Owned GP tables and scratch; public arrays and provider pins stay outside.
 
 Views borrow these owners for synchronous descriptor calls. Metadata copies

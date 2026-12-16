@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A FITTED COPY OWNS ITS NESTED STATES (lane w39-owners, 2026-12-12; core/meta_fitted_copy.mojo,
 core/member_meta_archive.mojo `meta_walk_copy`, parallel/parallel_drive.mojo `par_twin_fitted`).
 

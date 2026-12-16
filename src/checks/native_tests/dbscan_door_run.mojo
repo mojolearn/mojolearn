@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DBSCAN door RUN (`cluster/dbscan_door_run.mojo`) without Python.
 
 Each fixture is one typed check or request builder: accepted and refused

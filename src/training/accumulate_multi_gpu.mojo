@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Partition gradient columns; retain the original microbatch tree per cell.
 
 One host thread drives each device: it uploads its column range of every

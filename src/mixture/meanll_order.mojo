@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The mean log likelihood's fold order (lane/gap-serial-gpu, 2026-10-02).
 
 The convergence quantity `mean(lse)` folds in fixed CHUNKED LEVELS: level

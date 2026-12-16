@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # THE KERNEL BODIES OF SCATTER_ADD AND THE SEGMENT REDUCTIONS (lane nn-blocks-scatter, 2026-11-25).
 #
 # One `@always_inline` body per code, shared by HostExec and DeviceExec through sequence/dispatch.mojo, so the host

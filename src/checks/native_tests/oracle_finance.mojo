@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Lane new-finance's endpoints against their pinned reference fixtures (checks/oracle_fixtures/finance/, written
 once, offline, by tools/oracle/gen_finance.py: scikit-learn's covariance estimators and log_likelihood, arch's GARCH
 with Student-t innovations, the Rockafellar-Uryasev program by SciPy's HiGHS). The case words and tolerances are

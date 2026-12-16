@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The string operations of `classical_native_call` and of its tree door, in
 # the classical owner's code table (core/native_operation_codes.mojo reads
 # this file once per process, at table fill, and gives these names the route

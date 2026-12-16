@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Executed-path control-flow VJPs. Branch decisions are discrete: predicates
 # run without recording, while selected operations and loop-carried state use
 # one recording tape. No state copy or reset severs an iteration's parents.

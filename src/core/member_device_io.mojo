@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DEVICE HAND-OFF's one helper (lane w29-device-io, 2026-12-12; the form and its lifetime rule are the module note
 of core/member_abi.mojo, "THE DEVICE HAND-OFF").
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The spectral estimators' analytic checks on the host column (lane new-signal, 2026-12-06): the checks are
 signal/checks/spectral_suite.mojo (its module note derives each expectation); one test each here."""
 from std.testing import TestSuite

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR FAMILY'S DEVICE DECISION, HANDED OUT (lane untangle3, 2026-12-09; untangle2-meta-AUDIT.md section I,
 O9). The causal family's device nuisances (causal/device.mojo `dev_scores`, causal/device_dr.mojo `_scores`) score a
 fitted logistic model on rows already on the device: glm/qn_infer.mojo `qn_scores_resident` on the caller's

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The host image's solver and owner operations (x_decomp/descriptor_owner_ops.mojo;
 # lane pyout-decomp-linalg, 2026-11-11): each branch is the body of the
 # door bindings/_mojolearn_x_decomp_host.mojo registered under the

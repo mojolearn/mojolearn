@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The public small MLP (8 -> 16 -> 3, `SmallMLPTrainer`) as ONE captured
 program on the executor (plan EXECUTOR_CONSOLIDATION_AND_CLEANUP row X2).
 

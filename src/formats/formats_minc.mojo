@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MINC1 AND MINC2 IN CORE (lane hdf5, 2026-12-07; brief item 2): what nibabel.load read for a `.mnc` file through
 its Minc1Image (NetCDF classic, nibabel/minc1.py) and Minc2Image (HDF5, nibabel/minc2.py), Python-free, on the core's

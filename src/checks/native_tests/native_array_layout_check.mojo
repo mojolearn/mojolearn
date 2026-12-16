@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native allocation metadata: literal layouts, dtype widths and refusals.
 
 All 45 independent fixtures use the existing host pool. Huge dimensions only

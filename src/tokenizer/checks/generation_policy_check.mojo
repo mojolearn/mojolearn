@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 from std.testing import assert_equal
 from transformer.generation_policy_impl import generation_pick
 

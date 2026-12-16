@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed cross-vendor replicated training (RUN): the coordinator's lockstep
 step, the worker's command handling, the batch feed, the rate table, the
 readiness flag, the ordered host fold and the state digests.

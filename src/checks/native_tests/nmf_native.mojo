@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Actual NMF graphs and mathematical oracles, without reproducing a solver.
 
 The 6x3 input, rank two, three iterations and seed seven are the original

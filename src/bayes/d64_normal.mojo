@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The standard normal quantile over float64 words (lane cov-nf-c-gpu-bayesbe, 2026-12-01, the GPU-gap round): the
 rank normalization of the convergence diagnostics (bayes/diagnostics.mojo `z_scale`) on the host loop and in the

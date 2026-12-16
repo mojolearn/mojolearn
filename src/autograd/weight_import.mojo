@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WEIGHT IMPORT (lane ag-weight-import, 2026-10-19): PyTorch state_dict
 tensors and Hugging Face safetensors tensors into a Sequential model's flat
 parameter vector (`model_import_params`) or into a session's uploaded

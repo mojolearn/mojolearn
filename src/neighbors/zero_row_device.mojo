@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Row refusals of the k-NN over rows that have NO host words (lane vdf-scope-cluster7, 2026-11-24).
 
 A model-selection fold taken on the device (a metrics-store or x_prep slot) has no host copy, so the refusals that

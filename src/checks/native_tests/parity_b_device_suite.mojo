@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DEVICE PARAMETER OF EVERY ESTIMATOR (lane checks-b, 2026-12-09): the old device-boundary tests with no
 successor check (parity-audit-E chunks 5-8: test_neighbors_cluster_device_boundary, test_neural_block_device_boundary,
 test_scaler_device_boundary, test_sequential_device_boundary, test_trees_boost_device_boundary,

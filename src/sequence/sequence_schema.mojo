@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RECURRENT SCHEMA'S PARAMETER HOOK (lane P3 M-MLPSEQ, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 2.4 "optimizer_options
 ... a dict value (C5 DICT exists) read by the member"; docs/plans/SCHEMA_READER_SPEC.md C16): `optimizer_options` of
 the six recurrent estimators (core/schema/sequence.json), PyTorch's optimizer arguments merged over the optimizer's

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """MLPRegressor (Adam) and MLPClassifier (SGD) loss curves against scikit-learn's from the same initial weights
 (lane py2mojo-A, 2026-11-22; ported from python/mojolearn/tests/test_x_sequence_mlp.py `test_against_sklearn`).
 

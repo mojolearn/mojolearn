@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The PCA owned-fit table (lane calltable-cn-ann, 2026-11-11): the
 `pca_fit_owned` body of the GPU binding `_mojolearn_estimators`
 (decomposition/pca_ops_entry_device.mojo) and of its CPU column

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The spectral family on the tape (lane fft-2, 2026-11-29): autograd/spectral_api.mojo's transforms and their
 rules, and autograd/spectral_afno.mojo's AFNO2D block, through ImportRules.
 

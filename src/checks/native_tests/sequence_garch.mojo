@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GARCH(1, 1) recovers a simulated process (ported from
 python/mojolearn/tests/test_x_sequence_garch.py
 `test_recovers_and_matches_arch`, its recovery half).

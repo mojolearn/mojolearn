@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR UNIT'S MODEL FILES (lane split-seams-b, 2026-12-08): the branches of core/archive_member_entry.mojo
 `_save_members` / `_load_of` for the classes of the linear unit's families (StandardScaler, MinMaxScaler,
 LinearRegression, Ridge, ElasticNet, Lasso, LogisticRegression), moved here unchanged, in their order. Reached through

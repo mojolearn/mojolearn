@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WEIGHTED SUPPORT MAP of the C library's GPU OneClassSVM (lane w81-logistic-fold, 2026-12-14;
 cluster/member_route_rows_fam2d.mojo `_device_slots`, the XNeighbors OneClassSVM branch).
 

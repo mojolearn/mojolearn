@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Original GP theta precision/FTZ domain through the typed provider.
 
 The adjacent binary64 inputs deliberately differ. Their agreement checks

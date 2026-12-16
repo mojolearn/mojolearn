@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed rules and request plans of the multi-device causal language model
 (RUN): the route a vendor gives a layer map, the layer map's admission, the
 closed / lost refusals, the agreement of the layer owners on weight format,

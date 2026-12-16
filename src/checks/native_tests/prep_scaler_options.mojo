@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """StandardScaler and MinMaxScaler options against scikit-learn: NaN in fit and transform, StandardScaler
 sample_weight, partial_fit for both, an all-NaN feature (lane py2mojo-A, 2026-11-22; ported from
 python/mojolearn/tests/test_x_prep_scaler_options.py `test_standard_nan_fit_and_transform`,

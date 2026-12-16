@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NearestNeighborMatch against its pinned causalml fixture (lane oracle-G4b, 2026-12-04).
 
 checks/oracle_fixtures/causal/ is written once, offline, by tools/oracle/gen_causal.py (causalml's

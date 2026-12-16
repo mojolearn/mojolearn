@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The mixed-models family on the host column (lane nf-mixed, 2026-12-01): the TestSuite wrapper of
 mixedmodels/checks/mixedmodels_cases.mojo (its docstring lists every check and its reference). The integrator places
 this file at checks/native_tests/mixedmodels_check.mojo (mixedmodels/REGISTRATION.md), where the native-check runner

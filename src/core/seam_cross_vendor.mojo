@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CORE VERIFY'S CALL INTO THE CROSS_VENDOR MEMBER (lane split-seams-a, round 3, 2026-12-08; the form of
 core/seam_neural.mojo): the loopback verify lane's peer polls a Coordinator's `bound_port` word, whose address
 core/cross_vendor_member.mojo `cross_vendor_port_word` gives. In the single library a direct call, inlined

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`gemm/checks/gemm_gather_ftz_check.mojo` as one TestSuite test: its `run_checks()` runs every fixture of that check."""
 from std.testing import TestSuite
 from gemm.checks.gemm_gather_ftz_check import run_checks

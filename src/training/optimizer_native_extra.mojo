@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The public training operations of the optimizer native table that are not
 optimizer steps (training/optimizer_native_api.mojo OPT_NATIVE_VENDOR ..
 OPT_NATIVE_MLP_SESSIONS): the parts both images share. RUN only: typed words

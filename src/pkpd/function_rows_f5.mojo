@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F5 FN-SCI (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the typed
 function entries of astro, pde, portfolio, optimize, mcrisk, pharmadev and pharmacometrics. Each typed entry is ONE
 core entry for every column (core/<family>_fn_entry.mojo: the door's RUN, Python-free); the row names the column's

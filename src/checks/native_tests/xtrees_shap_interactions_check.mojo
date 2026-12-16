@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SHAP interaction values and the imported models' exactness on the host column (lane shap-interact-1,
 2026-11-29; xtrees/shap.mojo, xtrees/shap_host.mojo, xtrees/shap_imported.mojo, xtrees/tree_import_shap_host.mojo,
 xtrees/tree_import_decimal.mojo, xtrees/tree_import_units.mojo: the same units the device kernels run).

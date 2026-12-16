@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FUNCTION ENTRY OF `pharmacometrics.read_nmtran` (lane N-NLME, pass 3, 2026-12-06; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 4.4 row "RUN the door sequences", 6 "NM-TRAN control streams", 7.1 row N-NLME): the NM-TRAN

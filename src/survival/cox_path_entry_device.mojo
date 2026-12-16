@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The GPU column's entry of `survival.cox_elastic_net_path` (lane NEW-BIOMED, 2026-12-06): the table
 `mojolearn.survival.coxpath.v1` of survival/cox_path_entry.mojo (the same request and refusals), the path on the

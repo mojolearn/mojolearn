@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The dead-key ring of the native model records: released model identity
 words, kept for polling by the family stores keyed by model identity.
 

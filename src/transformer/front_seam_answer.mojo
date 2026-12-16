@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LMCAUSAL UNIT'S ANSWER TO THE C ROOT'S CausalLM.blocks SEAM (lane untangle-front, 2026-12-09; asked by
 capi/split/unit_lmcausal.mojo `_seam`): the split form of core/seam_capi_results.mojo sends the attribute read here
 (core/seam_ids_front.mojo layout: addresses [the caller's List[ResultArray]], ints [seam, entry address, handle]),

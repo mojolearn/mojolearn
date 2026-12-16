@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENT ROUTE, round 5 (lane vdf-scope-neural5, 2026-11-24): the TruncatedSVD fold lease, inverse_transform
 on a fold, the randomized TruncatedSVD fit over a fold taken on the device, and the IncrementalPCA resident bound.
 Each device-resident form gives the same bytes as the same GPU operation over the fold's rows gathered on the host

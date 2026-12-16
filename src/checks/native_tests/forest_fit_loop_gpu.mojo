@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The forests' fit loop record (`fit_loop_`) on the device column (lane
 alm-left, 2026-11-24; the host column is forest_fit_loop.mojo).
 

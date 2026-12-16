@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IsolationForest fit then export: one fit, the fitted forest read out.
 
 Lane fix-iforest-double-fit (2026-11-13). The bindings' `fit` sequence

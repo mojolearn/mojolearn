@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of the splitters (device wave, lane dw-msel-parallel, 2026-11-21):
 every fold computation of bindings/msel_split_door.mojo on typed values.
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.ops.gradcheck` in Mojo (sub-lane p090n-gradcheck, 2026-12-01): autograd/nn_gradcheck.mojo
 `gradcheck_session` on the host column and the device column. The programs are captured in an inference session and
 checked in a recording one, as the Python wrapper does.

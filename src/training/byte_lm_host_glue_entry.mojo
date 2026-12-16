@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM glue entry and the trainer table publication of the CPU
 binding `_mojolearn_byte_lm_host` (lane calltable-byte-lm, 2026-11-11). ABI
 in `training/byte_lm_glue_abi.mojo`; table in `core/byte_lm_entry_table.mojo`.

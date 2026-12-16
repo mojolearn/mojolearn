@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The process count of live `resident()` scope states
 (bindings/arena_cache_run.mojo `arena_scopes_live`; lane vdf-tail-b,
 2026-11-24): `mc_slots_open` reads no context while it is zero.

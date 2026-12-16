@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The vsearch (IVF family) FAST switches on Apple (lane af-vsearch,
 2026-10-03; promoted lane apple-fast-vsv-promote, 2026-10-04): one build
