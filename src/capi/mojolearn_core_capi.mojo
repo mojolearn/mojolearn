@@ -2415,7 +2415,7 @@ def _state_outputs(entry: MemberStatePtr, handle: Int, operation: Int, query: In
 #| /* One operation over a fitted state with the method's KEYWORDS and SEVERAL OUTPUTS (the form of kneighbors,
 #|  * predict(return_std=True), sample, a forecaster's predict(h)). op, x, y, weights, flags and value as
 #|  * mojolearn_member_call (NEW, FREE, OUTPUTS, EXPORT and IMPORT are refused here; PARTIAL_FIT is one step with its
-#|  * keywords, ESTIMATOR / TREE / BYTES values through handles, with no query, no dst and no array block). ABI 10: op
+#|  * keywords, ESTIMATOR / TREE / BYTES values through handles, and its declared arrays; no query, no dst). ABI 10: op
 #|  * MOJOLEARN_OP_FIT runs a FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width is
 #|  * known only after the fit): the flags' query field is the method's *fit_output (mojolearn_estimator_method), no dst,
 #|  * result may NOT be NULL; a plain fit (query 0), with or without KEYWORDS (ESTIMATOR values through handles) or its
@@ -2940,11 +2940,15 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if flags < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_call_named: flags is a method's query + 1 (0 none, at most "
             + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
-    if op == MEMBER_OP_PARTIAL_FIT and (query != 0 or n_dst != 0 or n_arrays != 0):
+    if op == MEMBER_OP_PARTIAL_FIT and (query != 0 or n_dst != 0):
         # lane core8 (mojo-audit FOR capi-root2 1): a PARTIAL_FIT here is the plain step with its keywords (ESTIMATOR
-        # / TREE / BYTES values through handles), as mojolearn_member_fit's step; one compare for every other call
-        return _arguments("mojolearn_member_call_named: a PARTIAL_FIT through this call is one step with keywords: "
-            + "flags carry no query, no dst and no array block")
+        # / TREE / BYTES values through handles), as mojolearn_member_fit's step; one compare for every other call.
+        # 2026-12-16: and with the ARRAY BLOCK its method declares (the recurrent estimators' partial_fit(X, y, lengths,
+        # h_0, c_0, validation_data)), matched below by the one block reader a FIT's declared arrays take
+        # (`member_array_block`); a block the method does not declare is refused there by the array's name. Was: every
+        # block refused here, so partial_fit(X, y, lengths=...) was refused in every language
+        return _arguments("mojolearn_member_call_named: a PARTIAL_FIT through this call is one step with keywords "
+            + "and the arrays its method declares: flags carry no query and no dst")
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):
@@ -3209,6 +3213,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                         ragged_taken = member_call_ragged(entry[].record.name, rmm.ragged_x, n_arrays, array_keys,
                                                           arrays, ranks, shapes, array_dtypes, call, ragged_x_held,
                                                           ragged_y_held)
+            if not ragged_taken and op == MEMBER_OP_PARTIAL_FIT and array_keys != 0:
+                # 2026-12-16: a partial step given a NAMED array its method does not declare is refused by that name in
+                # the words a fit's undeclared keyword array is (core/member_fit_arrays.mojo); refusal path only
+                var given_names = _key_names(n_arrays, array_keys)
+                for g in range(len(given_names)):  # small-loop(the call's arrays, refusal path only)
+                    if given_names[g].byte_length() > 0:
+                        return _refused("TypeError: " + entry[].record.name + ".partial_fit() got an unexpected "
+                            + "keyword argument '" + given_names[g] + "'")
             if not ragged_taken:
                 return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": "
                     + entry[].record.name + "'s method of operation " + String(op) + " takes no array block (a fit "
@@ -3276,6 +3288,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(ids_held)
             _ = len(ragged_x_held)
             _ = len(ragged_y_held)
+            _ = len(block.ptrs)  # the declared arrays' words (lengths, h_0, ...), read through call.arrays in the step
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block entries' copies
             if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:

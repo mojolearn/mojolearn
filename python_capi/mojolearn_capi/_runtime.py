@@ -6788,8 +6788,10 @@ class _Estimator:
     def _fit_keyword_arrays(self, slot, X, y, w, kw):
         """lane wire-gen2 (lack-a2 W10; wire-core contract A3.1 (b), lack-a2 W9): a FIT whose keyword ARRAYS travel in
         mojolearn_member_call_named's array block under their keyword (a tuple keyword's items in order under the
-        repeated key: eval_set=[(X_val, y_val)] or (X_val, y_val, w_val)); the other keywords as named values; no
-        RESULT (the plain fit). The arrays are passed by pointer in their own dtype (the core casts once)."""
+        repeated key: eval_set=[(X_val, y_val)] or (X_val, y_val, w_val)); the other keywords as named values. A partial
+        step (op PARTIAL_FIT) is the same call: the flags' query field is the fit output, 0 for a fit and a partial step.
+        A fit with an output (fit_transform(X, graph=...), fit_predict(X, connectivity=...)) asks it in a RESULT, sized
+        by the core (`_result_call`). The arrays are passed by pointer in their own dtype (the core casts once)."""
         d = self.__dict__
         # (lane py-thin: the block is `_keyword_array_block`'s, the one keyword-array reader; this copy deleted)
         rest, (na, akeys, aaddr, aranks, ashapes, adtypes, akeep) = _keyword_array_block(slot, kw)
@@ -6798,22 +6800,34 @@ class _Estimator:
         wa = _w_in(w)
         # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
         named = _with_feature_names(_keywords(rest), X) or _EMPTY
-        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        packed = named.c()
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = packed
+        out = None
         with d["_lock"]:
             h = self._live()
-            rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
-                                    ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
-                                    texts, tuples, handles, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
-                                    None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0)
-                                    | CALL_NOTICES, None, None)
-            self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
-            text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
-            if text is not None:
-                raise _exception(text)
-            self._fit_done()
-            self._warn_noticed(h, rc, 4)  # (wire6 W6-2; the user's line: here <- _fit <- fit)
+            if slot.fit_output:
+                # 2026-12-16: the fit's output in a RESULT (the core's FIT with its fit output in the query field, no
+                # dst). Was: the flags' query 0 for every fit here, so fit_transform / fit_predict given a keyword
+                # array ran the plain fit and returned the estimator, not the output
+                out = self._result_call(h, slot.op, x, ya, wa, packed, slot.fit_output,
+                                        block=(na, akeys, aaddr, aranks, ashapes, adtypes))
+                self._fit_done()
+            else:
+                # (2026-12-16: the flags are CALL_NOTICES alone for a fit and a partial step. Was: a partial step's
+                # MOJOLEARN_OP_PARTIAL_FIT in the query field, which the core refuses, so partial_fit(X, y, lengths=)
+                # of the recurrent estimators was refused)
+                rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
+                                        ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
+                                        integers, texts, tuples, handles, na, akeys, aaddr, aranks, ashapes, adtypes,
+                                        0, None, None, None, None, CALL_NOTICES, None, None)
+                self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
+                text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
+                if text is not None:
+                    raise _exception(text)
+                self._fit_done()
+                self._warn_noticed(h, rc, 4)  # (wire6 W6-2; the user's line: here <- _fit <- fit)
         del akeep, keep
-        return self
+        return self if out is None else out
 
     def _fit_arrays(self, slot, arrays):
         """A fit whose data is the method's array block (wire-core contract A3.1 (b): a fit method that declares
