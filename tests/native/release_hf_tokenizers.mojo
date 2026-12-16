@@ -8,8 +8,8 @@ tests/custom_models/hf_tokenizers.json; for each model of its "models", on the l
     never committed: at the release they come from the dataset store (tools/dataset_store.sh pull
     models/custom_models/<file>), where they were put once from the pinned URL. An absent file, an unpinned SHA-256
     (null) or a different one fails the check (red, never skipped).
-  THE IDS: Tokenizer.from_pretrained(file), then for every case encode(text, add_special_tokens False,
-    allow_special True) must give exactly the case's ids for that model: the ids Hugging Face's library gave
+  THE IDS: Tokenizer.from_pretrained(file), then for every case encode(text, add_special_tokens False;
+    allow_special left at its default, True, as a Hugging Face user calls it) must give exactly the case's ids for that model: the ids Hugging Face's library gave
     (tokenizers 0.22.2, the table's "reference"). Correctness evidence from an outside answer, not a same-bits
     reference: every column must give these ids.
   THE TEXT BACK: decode(ids) must give the text again, or the case's "decoded_<model>" where Hugging Face's decode
@@ -166,7 +166,6 @@ def check_hf_tokenizer(id: String) raises:
                 decoded = text.copy()
             var kw = kw_text("text", text)
             kw.put_bool("add_special_tokens", False)
-            kw.put_bool("allow_special", True)
             var fields = call0(tok, String("encode"), kw)
             var f = field_at(fields, String("ids"))
             require(f >= 0, id + ": encode answered no ids")
