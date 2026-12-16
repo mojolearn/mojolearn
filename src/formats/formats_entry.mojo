@@ -16,7 +16,7 @@ THE REQUEST (descriptor; borrowed until return):
   addresses (MEDIMAGE_FN_ADDRESSES 6): 0 labels (one_hot, write_*: the array as given, its dtype word int 9), 1 the
     first text (source | images | path | directory | destination: a TEXT, or a TEXTS list joined by chr(31)), 2 the
     second text (read_pairs' masks), 3 dtype's text (write_nifti, write_mask), 4 series_description's text, 5 like
-    (write_*: the uint8 `_like` field of the MedicalImage a read answered)
+    (write_*: the uint8 `geometry` field of the MedicalImage a read answered)
   ints (MEDIMAGE_FN_INTS 21): 0 labels' rank, 1 .. 8 its extents, 9 its dtype (MEMBER code), 10 slice_axis, 11
     classes, 12 like's byte count, 13 / 14 the first text's byte length and item count (0: one str, else a list of
     that many items), 15 / 16 the second text's, 17 dtype's byte length, 18 series_description's, 19 dtype given
@@ -27,10 +27,10 @@ DICOM files is those files joined by chr(30) (the C form of Python's nested list
 THE RESULT WORD: the RESULT this entry mints (core/fn_entry_kit.mojo FnResult): a read's fields are MedicalImage's
 (array, affine, spacing, orientation, slice_axis (-1: None), format, header (a NIfTI file's header bytes), files (the
 DICOM files in array order: what Python kept as `datasets`), dtype (the numpy name of the array's dtype as Python
-returned it), `_like` (below)); one_hot's `out`; read_pairs' `X` and `masks`; write_nifti's `path`, write_dicom's
+returned it), `geometry` (below)); one_hot's `out`; read_pairs' `X` and `masks`; write_nifti's `path`, write_dicom's
 `files`, write_mask's `written`.
 THE LIKE FIELD: what a writer needs of the image it writes beside, in ONE uint8 field of the read's answer, so every
-language gives the image back as a value it already holds (Python: the MedicalImage itself, read at its `_like`
+language gives the image back as a value it already holds (Python: the MedicalImage itself, read at its `geometry`
 field, as woe_transform reads woe_binning's `_binning`; every other language: that output's array). The RESULT is
 never held across calls and no handle is in any signature (was: `like` the RESULT handle of the read, which every
 adapter had freed by the time the caller held the image, so no write could be made). Layout, little-endian words
@@ -107,7 +107,7 @@ comptime _Q_DESCRIPTION_GIVEN = 20
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
-#: the `_like` field's first bytes ("MLLIKE1" and a NUL) and its head (those 8 bytes and the six int64 counts)
+#: the `geometry` field's first bytes ("MLLIKE1" and a NUL) and its head (those 8 bytes and the six int64 counts)
 comptime _LIKE_MAGIC = "MLLIKE1"
 comptime _LIKE_HEAD = 56
 
@@ -116,7 +116,7 @@ def _read_result() -> FnResult:
     """A read's RESULT fields, in the schema's order (core/schema/functions/medimage.json)."""
     var names: List[String] = [String("array"), String("affine"), String("spacing"), String("orientation"),
                                String("slice_axis"), String("format"), String("header"), String("files"),
-                               String("dtype"), String("_like")]
+                               String("dtype"), String("geometry")]
     var dtypes: List[Int] = [FN_F32, FN_F64, FN_F64, FN_TEXT, FN_I64, FN_TEXT, FN_U8, FN_TEXT, FN_TEXT, FN_U8]
     return FnResult(names^, dtypes^)
 
@@ -143,7 +143,7 @@ def _f64_bytes(values: List[Float64]) -> List[UInt8]:
 
 
 def _like_bytes(v: MiVolume) -> List[UInt8]:
-    """The `_like` field of a read (module note THE LIKE FIELD): built once per read, a few hundred bytes."""
+    """The `geometry` field of a read (module note THE LIKE FIELD): built once per read, a few hundred bytes."""
     var format = mi_text_bytes(v.format)
     var files = List[UInt8]()
     for k in range(len(v.files)):  # small-loop(the series' files, once per read)
@@ -196,7 +196,7 @@ def _put_volume(mut r: FnResult, v: MiVolume):
     _put(r, 8, field_text("dtype", dtype))
     var like = _like_bytes(v)
     var n_like = len(like)
-    _put(r, 9, field_vector("_like", FN_U8, n_like, like^))
+    _put(r, 9, field_vector("geometry", FN_U8, n_like, like^))
 
 
 def _texts(address: Int, length: Int, count: Int) raises -> List[String]:
@@ -510,7 +510,7 @@ def _read_pairs(q: FnIntPtr, a: FnIntPtr) raises -> Int:
 
 
 def _bytes_text(data: List[UInt8], start: Int, end: Int) -> String:
-    """The bytes [start, end) of the `_like` field as text."""
+    """The bytes [start, end) of the `geometry` field as text."""
     var part = List[UInt8](capacity=max(end - start, 0))
     for i in range(start, end):  # small-loop(one short value's bytes)
         part.append(data[i])
@@ -518,7 +518,7 @@ def _bytes_text(data: List[UInt8], start: Int, end: Int) -> String:
 
 
 struct _Like(Movable):
-    """The image a write is given: its read's `_like` field (module note THE LIKE FIELD), the fields the writers read
+    """The image a write is given: its read's `geometry` field (module note THE LIKE FIELD), the fields the writers read
     (lane formats2: the affine and spacing too, which a write to another format's file converts from, as nibabel's
     from_image)."""
     var format: String
@@ -541,7 +541,7 @@ struct _Like(Movable):
 
 
 def _like_of(address: Int, count: Int, who: String) raises -> _Like:
-    """The `_like` field lent as `like` (uint8, `count` bytes), read back; anything that is not a read's `_like` field
+    """The `geometry` field lent as `like` (uint8, `count` bytes), read back; anything that is not a read's `geometry` field
     is refused in the writer's words. Once per write: a few hundred bytes."""
     var refusal = String("TypeError: ") + who + ": like is the MedicalImage read_image or read_mask returned"
     if address == 0 or count < _LIKE_HEAD:

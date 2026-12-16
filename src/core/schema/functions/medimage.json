@@ -1,7 +1,7 @@
 {
   "module": "adapters.medimage",
   "source": "lane core-formats (2026-12-07; Andrew: everything behind the C interface; docs/plans/NOT_IN_CORE_2026-12-07.md row 39): the functions of the old mojolearn.adapters.medimage (bindings/mojolearn/adapters/medimage.py), which read NIfTI volumes and DICOM series through nibabel and pydicom, made one-hot masks through an ops.Session and wrote segmentations back through the same libraries, as ONE core body for every language: the typed entry medimg/formats_entry.mojo (table mojolearn.medimage.functions.v1, routed by medimg/function_rows_medimage.mojo) over medimg/formats_nifti.mojo, medimg/formats_dicom.mojo, medimg/formats_orient.mojo and medimg/formats_io.mojo. predict_labels is the model's own method Sequential.predict_labels (core/schema/nn_sequential.json, query 126): Python's function was one call of it.",
-  "note": "THE C FORM. A source is a TEXT (one path: a NIfTI file, a directory of DICOM files or one .dcm file) or a TEXTS list (a DICOM series given as its files); in read_pairs each item of images / masks is one source, a DICOM file list inside an item joined by chr(30). A read answers the RESULT of Python's MedicalImage: array (float32 images (n_slices, channels, height, width); masks (n_slices, height, width) int64 when stored unscaled as integers, else float32 / float64 as the reader computes them), affine, spacing, orientation (one letter per axis, '' for None), slice_axis (-1 for None), format, header (a NIfTI file's header and extension bytes; empty for DICOM), files (the DICOM files in array order: what Python kept as the pydicom datasets; empty for NIfTI), dtype (the numpy name of the array's dtype as Python returned it), and _like: what a writer needs of the image (format, header, files, affine, spacing and Python's private _order and _voxel_shape) as ONE uint8 field (formats/formats_entry.mojo THE LIKE FIELD). A write takes the image as `like`: Python's MedicalImage itself (read at its _like field, as woe_transform reads woe_binning's _binning), every other language that answer's _like array; it re-reads the DICOM files it names. No RESULT is held between the read and the write (was: `like` the read's RESULT handle, which every adapter had already freed, so no write could be made). Python's nibabel / pydicom objects (the header object, the datasets) have no C form; their bytes and paths do.",
+  "note": "THE C FORM. A source is a TEXT (one path: a NIfTI file, a directory of DICOM files or one .dcm file) or a TEXTS list (a DICOM series given as its files); in read_pairs each item of images / masks is one source, a DICOM file list inside an item joined by chr(30). A read answers the RESULT of Python's MedicalImage: array (float32 images (n_slices, channels, height, width); masks (n_slices, height, width) int64 when stored unscaled as integers, else float32 / float64 as the reader computes them), affine, spacing, orientation (one letter per axis, '' for None), slice_axis (-1 for None), format, header (a NIfTI file's header and extension bytes; empty for DICOM), files (the DICOM files in array order: what Python kept as the pydicom datasets; empty for NIfTI), dtype (the numpy name of the array's dtype as Python returned it), and geometry: what a writer needs of the image (format, header, files, affine, spacing and Python's private _order and _voxel_shape) as ONE uint8 field (formats/formats_entry.mojo THE LIKE FIELD). A write takes the image as `like`: Python's MedicalImage itself (read at its geometry field, as woe_transform reads woe_binning's _binning), every other language that answer's geometry array; it re-reads the DICOM files it names. No RESULT is held between the read and the write (was: `like` the read's RESULT handle, which every adapter had already freed, so no write could be made). Python's nibabel / pydicom objects (the header object, the datasets) have no C form; their bytes and paths do.",
   "functions": [
     {
       "name": "read_image",
@@ -21,7 +21,7 @@
          "stage": "construct", "value": "int", "doc": "For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice."}
       ],
       "result_class": {"name": "MedicalImage", "doc": "An image or mask read from a file, with the file's geometry.",
-        "fields": {"array": "array", "affine": "affine", "spacing": "spacing", "orientation": "orientation", "slice_axis": "slice_axis", "format": "format", "header": "header", "datasets": "files", "dtype": "dtype", "_like": "_like"}},
+        "fields": {"array": "array", "affine": "affine", "spacing": "spacing", "orientation": "orientation", "slice_axis": "slice_axis", "format": "format", "header": "header", "datasets": "files", "dtype": "dtype", "geometry": "geometry"}},
       "outputs": [
         {"name": "array", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "(n_slices, channels, height, width) float32: one channel, or for a 4-D volume file its fourth axis."},
         {"name": "affine", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The (4, 4) voxel-to-world matrix: a volume file's affine as nibabel reports it (RAS+ millimetres), a DICOM series' first slice (LPS millimetres, mapping (row, column, slice))."},
@@ -32,7 +32,7 @@
         {"name": "header", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "The volume file's header bytes (a NIfTI header and its extensions, an Analyze or MGH header, a PAR file's text, the text MINC1 or MINC2 for a MINC file, an AFNI dataset's HEAD file; empty for DICOM)."},
         {"name": "files", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The DICOM files in array order (empty for NIfTI)."},
         {"name": "dtype", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The numpy name of the array's dtype."},
-        {"name": "_like", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "What write_nifti, write_dicom and write_mask need of this image, as one uint8 array: give it to them as like."}
+        {"name": "geometry", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "What write_nifti, write_dicom and write_mask need of this image, as one uint8 array: give it to them as like."}
       ],
       "conformance": {"verify_none": "It reads a file, which a function conformance case cannot state; capi/tests/function_conformance_core_formats.json holds its refusals and checks/native_tests/medimage_formats_check.mojo reads NIfTI and DICOM files it writes from light fixtures."}
     },
@@ -54,7 +54,7 @@
          "stage": "construct", "value": "int", "doc": "As for read_image; use the same value as for the images."}
       ],
       "result_class": {"name": "MedicalImage", "doc": "An image or mask read from a file, with the file's geometry.",
-        "fields": {"array": "array", "affine": "affine", "spacing": "spacing", "orientation": "orientation", "slice_axis": "slice_axis", "format": "format", "header": "header", "datasets": "files", "dtype": "dtype", "_like": "_like"}},
+        "fields": {"array": "array", "affine": "affine", "spacing": "spacing", "orientation": "orientation", "slice_axis": "slice_axis", "format": "format", "header": "header", "datasets": "files", "dtype": "dtype", "geometry": "geometry"}},
       "outputs": [
         {"name": "array", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "(n_slices, height, width) labels: int64 for integer storage, else float32 / float64 as the file's scaling gives them."},
         {"name": "affine", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "As read_image's."},
@@ -65,7 +65,7 @@
         {"name": "header", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "As read_image's."},
         {"name": "files", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "As read_image's."},
         {"name": "dtype", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The numpy name of the file's stored type (the array's dtype as Python returned it)."},
-        {"name": "_like", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "As read_image's."}
+        {"name": "geometry", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "As read_image's."}
       ],
       "conformance": {"verify_none": "It reads a file, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo reads the label maps it writes from light fixtures."}
     },
@@ -133,9 +133,9 @@
       "arrays": [
         {"name": "labels", "role": "data", "dtypes": ["I32", "I64", "U8", "F32", "F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "pack": {"address": 0},
          "dtype_text": "TypeError: write_nifti: labels of dtype {dtype_name} are not labels (integers, or float32 / float64 whole numbers)", "doc": "(n_slices, height, width) integer labels, as predict_labels returns them."},
-        {"name": "like", "role": "data", "dtypes": ["U8"], "from_result": "_like", "shape": "[w]", "pack": {"address": 5},
+        {"name": "like", "role": "data", "dtypes": ["U8"], "from_result": "geometry", "shape": "[w]", "pack": {"address": 5},
          "shape_text": "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned", "dtype_text": "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned",
-         "doc": "The image the labels were predicted from, read by read_image from a volume file: the MedicalImage itself (other languages: its _like array)."}
+         "doc": "The image the labels were predicted from, read by read_image from a volume file: the MedicalImage itself (other languages: its geometry array)."}
       ],
       "params": [
         {"name": "path", "type": "ignored", "required": true, "default": null, "path": "write",
@@ -159,9 +159,9 @@
       "arrays": [
         {"name": "labels", "role": "data", "dtypes": ["I32", "I64", "U8", "F32", "F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "pack": {"address": 0},
          "dtype_text": "TypeError: write_dicom: labels of dtype {dtype_name} are not labels (integers 0 to 65535)", "doc": "(n_slices, rows, columns) integer labels 0 to 65535."},
-        {"name": "like", "role": "data", "dtypes": ["U8"], "from_result": "_like", "shape": "[w]", "pack": {"address": 5},
+        {"name": "like", "role": "data", "dtypes": ["U8"], "from_result": "geometry", "shape": "[w]", "pack": {"address": 5},
          "shape_text": "TypeError: write_dicom: like is the MedicalImage read_image or read_mask returned", "dtype_text": "TypeError: write_dicom: like is the MedicalImage read_image or read_mask returned",
-         "doc": "The series the labels were predicted from, read by read_image from DICOM: the MedicalImage itself (other languages: its _like array)."}
+         "doc": "The series the labels were predicted from, read by read_image from DICOM: the MedicalImage itself (other languages: its geometry array)."}
       ],
       "params": [
         {"name": "directory", "type": "ignored", "required": true, "default": null, "path": "dir",
@@ -186,9 +186,9 @@
       "arrays": [
         {"name": "labels", "role": "data", "dtypes": ["I32", "I64", "U8", "F32", "F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "pack": {"address": 0},
          "dtype_text": "TypeError: write_mask: labels of dtype {dtype_name} are not labels", "doc": "(n_slices, height, width) integer labels."},
-        {"name": "like", "role": "data", "dtypes": ["U8"], "from_result": "_like", "shape": "[w]", "pack": {"address": 5},
+        {"name": "like", "role": "data", "dtypes": ["U8"], "from_result": "geometry", "shape": "[w]", "pack": {"address": 5},
          "shape_text": "TypeError: write_mask: like is the MedicalImage read_image or read_mask returned", "dtype_text": "TypeError: write_mask: like is the MedicalImage read_image or read_mask returned",
-         "doc": "The image the labels were predicted from: the MedicalImage read_image or read_mask returned (other languages: its _like array)."}
+         "doc": "The image the labels were predicted from: the MedicalImage read_image or read_mask returned (other languages: its geometry array)."}
       ],
       "params": [
         {"name": "destination", "type": "ignored", "required": true, "default": null, "path": "write",

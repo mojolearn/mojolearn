@@ -7894,7 +7894,7 @@ def _function_call_body(f, arrays, values, outs=()):
         if fr is not None and not hasattr(a, "__array_interface__") and not _is_seq(a):
             # (lane wiring-core, parity-main G08 W1: a dict or result object given for the array is read at its field:
             # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; read_image's
-            # MedicalImage given as write_mask's like, at `_like`; layout only). A value with no such field goes on as
+            # MedicalImage given as write_mask's like, at `geometry`; layout only). A value with no such field goes on as
             # given, so the core refuses it in the array's own words (was: Python's KeyError / AttributeError)
             got = a.get(fr) if isinstance(a, dict) else getattr(a, fr, None)
             if got is not None:
