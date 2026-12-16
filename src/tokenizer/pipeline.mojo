@@ -43,6 +43,9 @@ from tokenizer.pre_steps import (
 from tokenizer.post_steps import PostItem
 from tokenizer.step_types import *
 from tokenizer.token_model import TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL
+from tokenizer.nmt_accents import nmt_apply, strip_accents_apply
+from tokenizer.precompiled import precompiled_apply
+from tokenizer.unigram import UnigramScratch, unigram_encode_piece
 from tokenizer.wordlevel import wordlevel_append
 
 comptime PIPELINE_SPLIT_BYTES = 16384
@@ -103,11 +106,11 @@ def normalizer_apply(step: TextStep, tables: StepTables, text: Span[UInt8, _], m
     if k == NORM_BERT:
         step_unserved("BertNormalizer")  # w418: return bert_normalize(step, tables, text, dst)
     if k == NORM_STRIP_ACCENTS:
-        step_unserved("StripAccents")    # w419: return strip_accents(step, tables, text, dst)
+        return strip_accents_apply(step.marks, text, dst)
     if k == NORM_NMT:
-        step_unserved("Nmt")             # w419: return nmt_normalize(step, tables, text, dst)
+        return nmt_apply(text, dst)
     if k == NORM_PRECOMPILED:
-        step_unserved("Precompiled")     # w419: return precompiled_normalize(step, tables, text, dst)
+        return precompiled_apply(step.precompiled.value(), text, dst)
     raise Error("tokenizer: unknown normalizer step " + String(k))
 
 
@@ -165,7 +168,9 @@ def decoder_apply(step: TextStep, tokens: TokenTexts, mut dst: TokenTexts) raise
         raise Error("tokenizer: unknown decoder step " + String(k))
 
 
-def model_append(m: TokenModel, piece: Span[UInt8, _], mut scratch: BpeScratch, mut ids: List[Int]) raises:
+def model_append(
+    m: TokenModel, piece: Span[UInt8, _], mut scratch: BpeScratch, mut search: UnigramScratch, mut ids: List[Int]
+) raises:
     """The model over one piece: its ids appended to `ids`."""
     if m.kind == MODEL_BPE:
         bpe_model_append(m, piece, scratch, ids)
@@ -174,7 +179,7 @@ def model_append(m: TokenModel, piece: Span[UInt8, _], mut scratch: BpeScratch, 
     elif m.kind == MODEL_WORDPIECE:
         step_unserved("WordPiece")  # w418: wordpiece_append(m, piece, ids)
     elif m.kind == MODEL_UNIGRAM:
-        step_unserved("Unigram")    # w419: unigram_append(m, piece, ids)
+        unigram_encode_piece(m.unigram.value(), piece, search, ids)
     else:
         raise Error("tokenizer: unknown model " + String(m.kind))
 
@@ -219,11 +224,12 @@ def pipeline_pieces(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special
 def _model_run(m: TokenModel, pieces: Pieces, lo: Int, hi: Int, mut ids: List[Int]) raises:
     """The ids of the pieces [lo, hi)."""
     var scratch = BpeScratch()
+    var search = UnigramScratch()
     for k in range(lo, hi):  # small-loop(one worker's pieces)
         if pieces.fixed[k] >= 0:
             ids.append(pieces.fixed[k])
         else:
-            model_append(m, Span(pieces.text)[pieces.starts[k] : pieces.end(k)], scratch, ids)
+            model_append(m, Span(pieces.text)[pieces.starts[k] : pieces.end(k)], scratch, search, ids)
 
 
 def pipeline_ids(m: TokenModel, pieces: Pieces) raises -> List[Int]:
