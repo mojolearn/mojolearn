@@ -12,10 +12,11 @@ the door calls the same functions with the words it unpacked. Independent
 fixtures run across the host's cores. The drivers themselves are covered by the
 C library's smokes (capi/tests/function_smoke.c replaying
 capi/tests/function_estimator_cases_p1a.json / _p1b.json: each driver against the
-plain one-device estimator; capi/tests/smoke_p1b.h, smoke_p1c2.h) and
-python_capi/tests/test_parallel_ivf.py (the old installed-wheel tests,
-bindings/mojolearn/tests/test_parallel_public_drivers.py and siblings, went with
-the old package; last held at 838ad63a2e).
+plain one-device estimator; capi/tests/smoke_p1b.h, smoke_p1c2.h) and the
+member cases py_distributed_ivf_* of capi/tests/member_cases_old_python.json
+(DistributedIVFIndex against the plain IVF index, GPU columns; the old
+installed-wheel tests, bindings/mojolearn/tests/test_parallel_public_drivers.py
+and siblings, went with the old package; last held at 838ad63a2e).
 
 Unit 8 (old-python-core r4 F, 2026-12-08, from the old test_distributed_ivf.py's
 synthetic index: 7 stored rows in 3 lists, offsets [0, 3, 3, 7], ids
