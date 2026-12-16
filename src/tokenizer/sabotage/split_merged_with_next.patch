@@ -1,0 +1,12 @@
+diff --git a/tokenizer/split_pretokenize.mojo b/tokenizer/split_pretokenize.mojo
+--- a/tokenizer/split_pretokenize.mojo
++++ b/tokenizer/split_pretokenize.mojo
+@@ -170,7 +170,7 @@
+         var k = m - 1
+         while k >= 0:  # small-loop(the spans of one piece, backwards)
+             var hit = matched[k] != invert
+-            if hit and not previous and len(rb) > 0:
++            if hit and len(rb) > 0:  # SABOTAGE faults-split-merged-with-next: consecutive matches all join the piece after them (Punctuation MergedWithNext, every column)
+                 rb[len(rb) - 1] = begin[k]
+             else:
+                 rb.append(begin[k])

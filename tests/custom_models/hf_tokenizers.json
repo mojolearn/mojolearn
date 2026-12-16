@@ -35,6 +35,14 @@
     "Qwen--Qwen3-0.6B": {"repo": "Qwen/Qwen3-0.6B", "revision": null, "url": "https://huggingface.co/Qwen/Qwen3-0.6B/resolve/main/tokenizer.json", "file": "hf_tokenizers/Qwen--Qwen3-0.6B.tokenizer.json", "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4", "bytes": 11422654,
       "layout": "as Qwen2.5"},
     "unsloth--Llama-3.2-1B": {"repo": "unsloth/Llama-3.2-1B", "revision": null, "url": "https://huggingface.co/unsloth/Llama-3.2-1B/resolve/main/tokenizer.json", "file": "hf_tokenizers/unsloth--Llama-3.2-1B.tokenizer.json", "sha256": "6b9e4e7fb171f92fd137b777cc2714bf87d11576700a1dcd7a399e7bbe39537b", "bytes": 17209920,
-      "layout": "Split(llama3) + ByteLevel(use_regex false); ignore_merges; post_processor Sequence[ByteLevel, TemplateProcessing]; 256 special tokens"}
+      "layout": "Split(llama3) + ByteLevel(use_regex false); ignore_merges; post_processor Sequence[ByteLevel, TemplateProcessing]; 256 special tokens"},
+    "google-bert--bert-base-uncased": {"repo": "google-bert/bert-base-uncased", "revision": null, "url": "https://huggingface.co/google-bert/bert-base-uncased/resolve/main/tokenizer.json", "file": "hf_tokenizers/google-bert--bert-base-uncased.tokenizer.json", "sha256": null, "bytes": 466062,
+      "layout": "WordPiece without model.type; BertNormalizer (lowercase, strip_accents null); BertPreTokenizer; TemplateProcessing [CLS] $A [SEP]; WordPiece decoder"},
+    "distilbert--distilbert-base-uncased": {"repo": "distilbert/distilbert-base-uncased", "revision": null, "url": "https://huggingface.co/distilbert/distilbert-base-uncased/resolve/main/tokenizer.json", "file": "hf_tokenizers/distilbert--distilbert-base-uncased.tokenizer.json", "sha256": null, "bytes": 466062,
+      "layout": "as bert-base-uncased"},
+    "google-bert--bert-base-multilingual-cased": {"repo": "google-bert/bert-base-multilingual-cased", "revision": null, "url": "https://huggingface.co/google-bert/bert-base-multilingual-cased/resolve/main/tokenizer.json", "file": "hf_tokenizers/google-bert--bert-base-multilingual-cased.tokenizer.json", "sha256": null, "bytes": 1961828,
+      "layout": "WordPiece, 119547 entries; BertNormalizer lowercase false (no accent stripping)"},
+    "sentence-transformers--all-MiniLM-L6-v2": {"repo": "sentence-transformers/all-MiniLM-L6-v2", "revision": null, "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer.json", "file": "hf_tokenizers/sentence-transformers--all-MiniLM-L6-v2.tokenizer.json", "sha256": null, "bytes": 466247,
+      "layout": "WordPiece with model.type; the file's truncation (128, LongestFirst) and padding (Fixed 128, pad_id 0) apply to every encode"}
   }
 }

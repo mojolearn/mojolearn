@@ -329,6 +329,11 @@ def truncate_ids(pp: PostProcessor, mut a: List[Int], mut b: List[Int], has_b: B
             raise Error("ValueError: tokenizer: truncation max_length " + String(limit) + " is below the "
                         + String(added) + " ids the post_processor adds")
         limit -= added
+    if limit == 0:
+        # every sequence emptied, whatever the strategy (truncation.rs: max_length 0)
+        a.clear()
+        b.clear()
+        return
     var total = len(a) + (len(b) if has_b else 0)
     if total <= limit:
         return
@@ -406,11 +411,12 @@ def _apply_step(step: PostStep, seqs: List[List[Int]], types: List[List[Int]], a
                 out_seqs.append(seqs[which].copy())
                 out_types.append(_fill(len(seqs[which]), tids[i]))
         return
-    # BertProcessing / RobertaProcessing
+    # BertProcessing / RobertaProcessing (RobertaProcessing sets every type id to 0 first, with or without special
+    # tokens: roberta.rs)
     if not add_special:
         for i in range(len(seqs)):  # small-loop(the sequences of one encode)
             out_seqs.append(seqs[i].copy())
-            out_types.append(types[i].copy())
+            out_types.append(_fill(len(seqs[i]), 0) if step.kind == POST_ROBERTA else types[i].copy())
         return
     for i in range(len(seqs)):  # small-loop(the sequences of one encode)
         var ids = List[Int](capacity=len(seqs[i]) + 2)

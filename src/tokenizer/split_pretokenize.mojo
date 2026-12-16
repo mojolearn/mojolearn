@@ -7,8 +7,9 @@
 THE STEPS (`class_split_from_json` fills the TextStep; the bodies have the pipeline's pre-tokenizer form):
 
   WhitespaceSplit    `whitespace_split_pre`: split on every white-space character (White_Space), removed
-  Punctuation        `punctuation_pre`: split on every punctuation character (ASCII punctuation or general category
-                     P*) with the step's behavior (default Isolated)
+  Punctuation        `punctuation_pre`: split on every punctuation character (ASCII punctuation, or the P* lists of
+                     the Rust crate the format calls, unicode_categories 0.1.1: tokenizer/impl/bert_classes_table.mojo)
+                     with the step's behavior (default Isolated)
   BertPreTokenizer   `bert_pre_tokenize`: WhitespaceSplit, then Punctuation Isolated on each piece
   Whitespace         `whitespace_pre`: the matches of the regex `\\w+|[^\\w\\s]+` (maximal runs of word characters,
                      maximal runs of characters that are neither word nor white space), the rest removed; `\\w` is
@@ -32,7 +33,9 @@ off ASCII) and one over its spans. Serial by nature within one piece; the pipeli
 core (tokenizer/pipeline.mojo).
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_STRING, json_member
-from tokenizer.impl.unicode_steps import StepTables, char_at, UC_MARK, UC_ND, UC_PC, UC_PUNCTUATION
+from tokenizer.impl.bert_classes_table import BERT_PUNCTUATION_RANGES
+from tokenizer.impl.unicode_steps import StepTables, char_at, UC_MARK, UC_ND, UC_PC
+from tokenizer.text_normalize import bert_class_has
 from tokenizer.step_types import (
     TextStep, Pieces, PRE_BERT, PRE_WHITESPACE, PRE_WHITESPACE_SPLIT, PRE_PUNCTUATION, SPLIT_REMOVED, SPLIT_ISOLATED,
     SPLIT_MERGED_WITH_PREVIOUS, SPLIT_MERGED_WITH_NEXT, SPLIT_CONTIGUOUS,
@@ -72,10 +75,9 @@ def class_split_from_json(doc: JsonDoc, node: Int, kind: Int, mut tables: StepTa
             step.behavior = split_behavior_code(doc.text[b])
     else:
         step.behavior = SPLIT_REMOVED
-    if kind != PRE_WHITESPACE_SPLIT:
-        tables.need_characters()
     if kind == PRE_WHITESPACE:
-        tables.need_properties()
+        tables.need_characters()  # \w: marks, Nd, Pc
+        tables.need_properties()  # \w: Alphabetic
         step.number = -1
         for k in range(len(tables.property_names)):  # small-loop(the binary properties' names, once per load)
             if tables.property_names[k] == "Alphabetic":
@@ -88,12 +90,12 @@ def class_split_from_json(doc: JsonDoc, node: Int, kind: Int, mut tables: StepTa
 @always_inline
 def is_bert_punctuation(tables: StepTables, cp: Int) -> Bool:
     """punctuation.rs `is_punc` / bert.rs `is_bert_punc`: ASCII punctuation (Rust's `is_ascii_punctuation`) or
-    general category P*."""
+    the crate's punctuation lists."""
     if cp < 0:
         return False
     if cp < 0x80:
         return (cp >= 33 and cp <= 47) or (cp >= 58 and cp <= 64) or (cp >= 91 and cp <= 96) or (cp >= 123 and cp <= 126)
-    return tables.is_in(cp, UC_PUNCTUATION)
+    return bert_class_has(BERT_PUNCTUATION_RANGES, cp)
 
 
 def _in_pairs(pairs: List[Int], cp: Int) -> Bool:

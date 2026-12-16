@@ -10,11 +10,16 @@ lowercase (true), number strip_accents (-1 null, the default, follows lowercase;
 
 THE STEP (`bert_normalize`), each part over the whole text, in this order:
 
-  clean_text            drop U+0000, U+FFFD and every "other" character (general category C*) but \\t \\n \\r, then
-                        write every white-space character (White_Space) as one space (`clean_text_bytes`)
+  clean_text            drop U+0000, U+FFFD and every "other" character but \\t \\n \\r, then write every white-space
+                        character (White_Space) as one space (`clean_text_bytes`)
   handle_chinese_chars  a space before and after every CJK ideograph (`is_cjk_ideograph`, `cjk_space_bytes`)
-  strip_accents         canonical decomposition (NFD), then every nonspacing mark (Mn) dropped
+  strip_accents         canonical decomposition (NFD), then every nonspacing mark dropped
                         (`drop_nonspacing_marks_bytes`)
+
+"Other" and "nonspacing mark" are the lists of the Rust crate the format calls (unicode_categories 0.1.1: its Cc, Cf
+and Co lists, which hold no Cn and of the private use areas only the six range ends; its Mn list), kept in
+tokenizer/impl/bert_classes_table.mojo (tools/tokenizer/gen_bert_classes.py), not the pinned Unicode database's
+categories, which differ from them for characters assigned since.
   lowercase             every character replaced by its full lowercase, each alone (StepTables `append_lower`)
 
 It answers False when the text's first character was removed (clean_text, or a text that starts with a mark under
@@ -24,13 +29,14 @@ FAST BODY: a text of ASCII bytes takes `bert_ascii`, one pass over the bytes (NF
 occur below U+0080; clean_text and lowercase are byte rules there). It is chosen by a property of the input (every
 byte < 0x80), gives the general body's bytes, and checks/native_tests/wordpiece_check.mojo compares the two.
 
-Cost (AGENTS.md "Care"): per text one pass per option that is on, each O(bytes) with a binary search over the
-category runs per non-ASCII character; NFD is the unicode_nfc body. Serial by nature within one text; the pipeline
+Cost (AGENTS.md "Care"): per text one pass per option that is on, each O(bytes) with a binary search over a class's
+runs per non-ASCII character; NFD is the unicode_nfc body. Serial by nature within one text; the pipeline
 runs documents and pieces on every core (tokenizer/pipeline.mojo).
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, json_member
 from tokenizer.impl.unicode_nfc import normalize_form
-from tokenizer.impl.unicode_steps import StepTables, char_at, UC_MN, UC_OTHER
+from tokenizer.impl.bert_classes_table import BERT_OTHER_RANGES, BERT_MARK_NONSPACING_RANGES
+from tokenizer.impl.unicode_steps import StepTables, char_at
 from tokenizer.step_types import TextStep, NORM_BERT
 from tokenizer.vocab import added_white_space
 
@@ -64,7 +70,8 @@ def bert_normalizer_from_json(doc: JsonDoc, node: Int, mut tables: StepTables) r
             step.number = 0
         else:
             raise Error("TypeError: tokenizer: normalizer BertNormalizer option strip_accents must be a bool or null")
-    tables.need_characters()
+    if step.flag_c:
+        tables.need_characters()  # the lowercase mapping
     if bert_strips(step):
         tables.need_forms()
     return step^
@@ -88,13 +95,38 @@ def is_cjk_ideograph(cp: Int) -> Bool:
             or (cp >= 0x2F800 and cp <= 0x2FA1F))
 
 
+def _hex6(table: Span[UInt8, _], at: Int) -> Int:
+    var value = 0
+    for k in range(6):  # small-loop(the six digits of one code point)
+        var c = Int(table[at + k])
+        value = value * 16 + (c - 48 if c <= 57 else c - 55)
+    return value
+
+
+def bert_class_has(table: StaticString, cp: Int) -> Bool:
+    """`cp` is in one of the class's runs (tokenizer/impl/bert_classes_table.mojo: records of twelve hex digits,
+    first then last, ascending). Binary search in place; no allocation."""
+    var view = table.as_bytes()
+    var lo = 0
+    var hi = len(view) // 12 - 1
+    while lo <= hi:  # small-loop(binary search over the runs: about ten steps)
+        var mid = (lo + hi) // 2
+        if cp < _hex6(view, 12 * mid):
+            hi = mid - 1
+        elif cp > _hex6(view, 12 * mid + 6):
+            lo = mid + 1
+        else:
+            return True
+    return False
+
+
 @always_inline
-def _is_control(tables: StepTables, cp: Int) -> Bool:
-    """bert.rs `is_control`: \\t \\n \\r are not; any other character of category C* is (a byte that starts no
-    character, -1, is category Cn)."""
+def _is_control(cp: Int) -> Bool:
+    """bert.rs `is_control`: \\t \\n \\r are not; a character of the crate's `is_other` lists is (its Cc, Cf and Co
+    lists: no Cn, no Cs; tools/tokenizer/gen_bert_classes.py)."""
     if cp == 9 or cp == 10 or cp == 13:
         return False
-    return tables.is_in(cp, UC_OTHER)
+    return bert_class_has(BERT_OTHER_RANGES, cp)
 
 
 def _copy_char(text: Span[UInt8, _], i: Int, w: Int, mut dst: List[UInt8]):
@@ -108,7 +140,7 @@ def clean_text_bytes(tables: StepTables, text: Span[UInt8, _], mut dst: List[UIn
     var i = 0
     while i < len(text):  # small-loop(the bytes of one text: one pass)
         var c = char_at(text, i)
-        if c[0] == 0 or c[0] == 0xFFFD or _is_control(tables, c[0]):
+        if c[0] == 0 or c[0] == 0xFFFD or _is_control(c[0]):
             if i == 0:
                 first_kept = False
         elif added_white_space(c[0]):
@@ -139,7 +171,7 @@ def drop_nonspacing_marks_bytes(tables: StepTables, text: Span[UInt8, _], mut ds
     var i = 0
     while i < len(text):  # small-loop(the bytes of one text: one pass)
         var c = char_at(text, i)
-        if c[0] >= 0x300 and tables.is_in(c[0], 1 << UC_MN):
+        if c[0] >= 0x300 and bert_class_has(BERT_MARK_NONSPACING_RANGES, c[0]):
             if i == 0:
                 first_kept = False
         else:
