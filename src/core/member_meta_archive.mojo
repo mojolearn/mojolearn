@@ -22,12 +22,14 @@ THE FORMAT "mojolearn-meta-1". Every number is an int64 word, little-endian (a f
 int64 byte count, the bytes, then zero bytes up to the next multiple of 8; every item starts at a multiple of 8 from the
 file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words / TEXTs.
 
-  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 2 | int64 the file's byte length | NAMED (depth 0)
+  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 3 (2 still read) | int64 the file's byte length
+           | NAMED (depth 0)
   NAMED    a state made by name, its settings and (the top) its fit:
            TEXT class | int64 fitted (1 the top, 0 a nested estimator's settings) | int64 n | n x (TEXT key, VALUE)
            | int64 g | g x (int64 grid dict, TEXT key, int64 count, count x VALUE)    the search's param grid
            | I64S fold train | I64S train ends | I64S fold test | I64S test ends          folds given after construction
-           | (fitted only) I64S fitted shape | int64 L | L x LABELS | MEMBER (depth + 1)
+           | (fitted only) I64S fitted shape | int64 L | L x LABELS | (version 3) int64 the dtype of the fit's numeric
+           labels (-1: none, text labels or no labels) | MEMBER (depth + 1)
   VALUE    int64 kind | int64 number bits | int64 integer | int64 cols | TEXT text | F64S numbers | TEXTS keys
            | I64S exact | TEXTS texts | int64 h | h x (int64 marker: -1 'drop', -2 'passthrough', 0 none,
            1 a CHILD NAMED follows: the nested estimator's own settings, recursively; 2 a CHILD FOREIGN follows: the
@@ -107,7 +109,8 @@ written and read BY THAT LIBRARY, through the forwarded C entries (core/column_f
      plan is put in its place) and frees that state there; the outer's IMPORT takes the nested state.
 A FOREIGN node whose library word is THIS library's (a file a GPU library saved, loaded in the CPU library it named) is
 read here directly; a library this one neither is nor forwards to is refused in words naming it (install it beside
-this library). Version 2: version 1 files are refused in words (fit them again).
+this library). Version 2: version 1 files are refused in words (fit them again). Version 3 (the label dtype word of a
+fitted NAMED) reads version 2 files as before.
 
 THE ITERATIVEIMPUTER (lane iterimp-save, 2026-12-10; was refused here "not saved to bytes yet"): its C owner
 (x_prep/meta_iterimp_owner.mojo, section THE SAVE) answers EXPORT by index and IMPORT like any META member: its own
@@ -149,6 +152,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_HOME_HOST, MEMBER_F64, MEMBER_I64, MEMBER_SERIES_MAJOR,
 )
+from core.member_abi import MEMBER_F32, MEMBER_I32, member_keeps_label_dtype  # the label dtype word (version 3)
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
     MEMBER_FAMILY_NEIGHBORS,
@@ -232,7 +236,13 @@ comptime STATE_VALUES_WAITING = 2
 comptime _IN_PROCESS_ABI = -1
 #: Version 2 (lane meta-rest): a nested state of META_BLOCK_NESTED carries a mark (CHILD or FOREIGN) and a VALUE's
 #: marker 2 is a FOREIGN node (module note THE FOREIGN CHILD).
-comptime META_ARCHIVE_VERSION = 2
+#: Version 3: a fitted NAMED carries, after its LABELS, the dtype of the fit's numeric labels (`META_LABELS_DTYPE_FROM`):
+#: a VotingClassifier (a held classifier, a best_estimator_) fitted on int32 labels answered classes_ and predict in
+#: int64 after a load. A version 2 file still loads (no such word: the stored dtype answers, as before).
+comptime META_ARCHIVE_VERSION = 3
+#: The oldest version this library reads, and the first version whose fitted NAMED carries the label dtype word.
+comptime META_ARCHIVE_VERSION_OLDEST = 2
+comptime META_LABELS_DTYPE_FROM = 3
 #: The deepest nesting a file may hold (a NAMED's nested settings and a MEMBER's nested states each count one level
 #: per CHILD; a Pipeline-free three-deep meta-estimator needs five).
 comptime META_ARCHIVE_DEPTH_CAP = 10
@@ -1219,15 +1229,18 @@ def _malformed(what: String, need: Int, at: Int, left: Int) -> Error:
 
 struct _Reader(Movable):
     """A bounded view of the caller's bytes: `base` the file's first byte, `pos` the next item, `end` this node's end
-    (a CHILD reads only its own bytes). Every read checks what remains first."""
+    (a CHILD reads only its own bytes). Every read checks what remains first. `version` the file's version word
+    (`meta_archive_load` sets it; a CHILD keeps its parent's): which items a fitted NAMED holds."""
     var base: Int
     var pos: Int
     var end: Int
+    var version: Int
 
     def __init__(out self, base: Int, pos: Int, end: Int):
         self.base = base
         self.pos = pos
         self.end = end
+        self.version = META_ARCHIVE_VERSION
 
     def need(self, count: Int, what: String) raises:
         if count < 0 or count > self.end - self.pos:
@@ -1315,6 +1328,7 @@ struct _Reader(Movable):
             raise Error("ValueError: mojolearn: the model bytes are truncated or malformed: " + what + " at offset "
                 + String(at) + " says " + String(length) + " bytes, " + String(self.end - self.pos) + " remain")
         var sub = _Reader(self.base, self.pos, self.pos + length)
+        sub.version = self.version
         self.pos += length
         return sub^
 
@@ -1430,6 +1444,13 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         for q in range(len(labels.words)):  # small-loop(the classes of one output)
             w.bits(labels.words[q])
         w.raw(Int(labels.text.unsafe_ptr()), len(labels.text))
+    # version 3: the dtype of the fit's NUMERIC labels (int32 labels: MEMBER_I32), which LABELS stores as int64 / float64
+    # words, so the load answers classes_ and predict in it as the fitted state did (`_load_fit`); -1 for text labels
+    # (their form is the LABELS word above) and for no labels. One word per fitted NAMED
+    var labels_dtype = -1
+    if record.y_dtype >= 0 and len(record.labels) > 0 and not record.labels[0].is_text():
+        labels_dtype = record.y_dtype & 255
+    w.word(labels_dtype)
     # core-owed-b (2026-12-11; adapter audit cxa-adapters-b: SGDClassifier, LinearSVC, Perceptron, RidgeClassifier,
     # PassiveAggressiveClassifier, LogisticRegressionCV restored from a state blob were refused "... needs its class
     # count at import"): the k-NN rule below holds for EVERY classifier made by name whose hand-over is this archive (a
@@ -1937,9 +1958,11 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
             + "got " + String(length))
     var r = _Reader(bytes, 16, length)
     var version = r.word("the version")
-    if version != META_ARCHIVE_VERSION:
+    if version < META_ARCHIVE_VERSION_OLDEST or version > META_ARCHIVE_VERSION:
         raise Error("ValueError: mojolearn: the model bytes are mojolearn-meta-1 version " + String(version)
-            + "; this library reads version " + String(META_ARCHIVE_VERSION))
+            + "; this library reads versions " + String(META_ARCHIVE_VERSION_OLDEST) + " to "
+            + String(META_ARCHIVE_VERSION))
+    r.version = version  # a version 2 file's fitted NAMEDs hold no label dtype word (`_load_fit`)
     var total = r.word("the file length")
     if total != length:
         raise Error("ValueError: mojolearn: the model bytes hold " + String(length) + " bytes; the file says "
@@ -1994,6 +2017,15 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
         var objects = False
         for _ in range(outputs):  # small-loop(the outputs' class labels)
             labels.append(_read_labels(r, made.record.name, objects))
+        var labels_dtype = -1
+        if r.version >= META_LABELS_DTYPE_FROM:
+            labels_dtype = r.word("the label dtype")
+            if labels_dtype >= 0 and not (
+                    len(labels) > 0 and not labels[0].is_text() and (
+                        labels_dtype == MEMBER_I32 or labels_dtype == MEMBER_I64 or labels_dtype == MEMBER_F32
+                        or labels_dtype == MEMBER_F64 or member_keeps_label_dtype(labels_dtype))):
+                raise Error("ValueError: mojolearn: the model bytes are malformed: the " + made.record.name
+                    + "'s label dtype word " + String(labels_dtype) + " is no dtype of its numeric classes")
         var head = _read_head(r, depth)
         if not head.present:
             raise Error("ValueError: mojolearn: the model bytes hold no fitted state for the " + made.record.name)
@@ -2008,6 +2040,11 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
             # lane w15-audit (item 2): the fit's y word as a fit on object labels keeps it (core/member_state_ops.mojo
             # `member_state_fit`: TEXT | MEMBER_TEXT_OBJECTS); a state blob's envelope sets the same word after this
             made.record.y_dtype = MEMBER_LABELS_TEXT | MEMBER_TEXT_OBJECTS
+        elif labels_dtype >= 0:
+            # version 3: the dtype of the fit's numeric labels, so classes_ and predict answer in it as the fitted
+            # state did (int32 labels predict int32); set once per load, read by every predict as for a fitted state.
+            # A state blob's envelope sets the same word after this
+            made.record.y_dtype = labels_dtype
     except error:
         _free_made(made)
         raise error^
