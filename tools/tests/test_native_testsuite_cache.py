@@ -598,3 +598,40 @@ def test_nc_target_changes_the_key_through_the_shell_flags(tmp_path):
     clean = _column_flags("cpu", {})
     other = _column_flags("cpu", {"NC_TARGET": "--target-cpu x86-64-v4"})
     assert _keys(tmp_path, flags=other) != _keys(tmp_path, flags=clean)
+
+
+def test_the_rows_are_the_same_for_any_worker_count_and_a_refusal_in_a_worker_keeps_its_words(tmp_path, monkeypatch):
+    """2026-12-16: check_fields splits the checks over forked workers (fork_map). The rows, in the names' order, and
+    every key are the serial ones for any worker count; an error raised for one check in a worker is raised here with
+    its own type and words."""
+    _tree(tmp_path)
+    for i in range(6):   # six more checks: the shared module and one of their own each
+        (tmp_path / f"src/core/own_{i}.mojo").write_text(f"def own() -> Int:\n    return {i}\n")
+        (tmp_path / f"src/checks/native_tests/tc{i}.mojo").write_text(
+            "# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\nfrom core.shared import shared\n"
+            f"from core.own_{i} import own\n")
+    names = ["tb", "ta"] + [f"tc{i}" for i in range(6)]
+
+    def rows(workers):
+        return [(n, cache.key_of(f)) for n, f in cache.check_fields(tmp_path.resolve(), "cpu", names, FLAGS, "900",
+                                                                     ENV, library="L", workers=workers)]
+    serial = rows(1)
+    assert [n for n, _ in serial] == names and len({k for _, k in serial}) == len(names)
+    assert rows(3) == serial and rows(8) == serial
+    copy_sha = cache.member_copy_sha
+
+    def refuse(ntg, path):
+        if path.name == "tc4.mojo":
+            raise ValueError("refused: tc4 has no member copy")
+        return copy_sha(ntg, path)
+    monkeypatch.setattr(cache, "member_copy_sha", refuse)
+    for workers in (1, 3):
+        with pytest.raises(ValueError, match=r"^refused: tc4 has no member copy$"):
+            rows(workers)
+
+
+def test_fork_map_answers_in_order_for_any_worker_count():
+    items = list(range(37))
+    for workers in (None, 1, 2, 5, 64):
+        assert cache.fork_map(lambda x: (x, x * x), items, workers) == [(x, x * x) for x in items]
+    assert cache.fork_map(str, [], 4) == []
