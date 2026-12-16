@@ -206,9 +206,10 @@ def adapter_own_forms(mut failures: Int) raises:
           "the notice categories named")
     # (THE KEY SEGMENTS) a RESULT field's keys as the core decodes them (mojolearn_result_key, the stand-in's forward of
     # the one decoder), the boundary between keys kept in the flat name: a key's own '.' or '%' stays "%2E" / "%25"
-    # (a text key with a dot is one key, never two levels; a float key's repr has a dot), a text key of digits and a
-    # bool key read as their texts
+    # (a text key with a dot is one key, never two levels, and the two real levels "a" then "b" read differently; a
+    # float key's repr has a dot), a text key of digits and a bool key read as their texts
     check(failures, result_key_name(String("npde_tests.a%2Eb")) == "npde_tests.a%2Eb" and
+          result_key_name(String("npde_tests.a.b")) == "npde_tests.a.b" and
           result_key_name(String("t.%s7.%r1%2E5")) == "t.7.1%2E5" and result_key_name(String("plain.0")) == "plain.0"
           and result_key_name(String("m.x%25y.%T")) == "m.x%25y.True",
           "a dotted key decoded by the core, one key per '.'")
