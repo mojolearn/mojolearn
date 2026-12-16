@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # fast-only: imported only inside a fast branch; no identical build reads this file
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """FAST-only Euclidean minimum spanning tree without the dense matrix (Apple).
 
 The PAIRWISE route materialises `m * m` distances and `m * m` indices
