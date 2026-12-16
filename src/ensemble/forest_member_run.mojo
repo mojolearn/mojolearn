@@ -257,18 +257,13 @@ comptime FM_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 7
 #: fits the codes it is given). Family-local flag; off (every older caller), a fit refuses fewer than 2 classes
 #: as before. The RF layout ignores it (its door refuses fewer than 2 classes itself).
 comptime FM_FLAG_ONE_CLASS = 2097152
-#: THE CALLER'S FIT OUTPUTS (lane typed-core-L3, wave 4e): a FIT whose `call.flags` has `FM_FLAG_FIT_DST` gives
-#: the destinations the fit writes its feature importances and out-of-bag outputs into, as the estimator's own
-#: fit door handed the image its fresh output Arrays (no copy after the fit): `call.dst` is MEMBER_I64 1 x 2,
-#: word 0 the importance destination (float32 x features, zero-filled by the caller; 0: none asked), word 1 the
-#: out-of-bag destination (float64 rows x classes, or rows for a regressor, zero-filled; 0: none asked). The
-#: state then keeps no copy of either (MEMBER_BLOCK_FEATURE_IMPORTANCES and FM_BLOCK_OOB are not exported);
-#: `oob_score_` stays FM_BLOCK_OOB_SCORE. Family-local flag; off (every older caller), nothing changes.
-#: VALUES (audit lane XC, wave 6): FM_FLAG_FIT_DST and FM_FLAG_TREE_START sat on 2^37 and 2^38, the values of the
-#: shared MEMBER_Y_COLUMNS and MEMBER_SEEDS_LENT (core/member_abi.mojo), which a meta caller forwarding its call's
-#: flags (core/ensemble_member.mojo `inner.flags = call[].flags`) could set; they moved to the family-local range
-#: (2^47, 2^48), where no shared flag takes a value. FM_FLAG_FIT_LOOP (2^20) and FM_FLAG_ONE_CLASS (2^21) are clear.
-comptime FM_FLAG_FIT_DST = 140737488355328   # 2^47
+#: (2026-12-16) FM_FLAG_FIT_DST (2^47, the caller's fit output destinations) was deleted: the Python fit door that
+#: set it is gone and no C path sets it (capi/mojolearn_core_capi.mojo passes the schema's fit flags, 2^20 | 2^21 for
+#: the tree families), so the fit always writes the slot's own importances and out-of-bag arrays.
+#: VALUES (audit lane XC, wave 6): FM_FLAG_TREE_START sat on 2^38, the value of the shared MEMBER_SEEDS_LENT
+#: (core/member_abi.mojo), which a meta caller forwarding its call's flags (core/ensemble_member.mojo `inner.flags =
+#: call[].flags`) could set; it moved to the family-local 2^48. FM_FLAG_FIT_LOOP (2^20) and FM_FLAG_ONE_CLASS (2^21)
+#: are clear.
 # FM_FLAG_TREE_START (2^48): ensemble/forest_member_flags.mojo (lane untangle2-meta, moved unchanged), imported back
 from ensemble.forest_member_flags import (
     FM_FLAG_TREE_START, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES, FM_BLOCK_NODE_COUNTS,
@@ -1209,12 +1204,9 @@ def _multi_output_fit_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntr
     splitter='random' through the ExtraTrees builder's multi-output passes, within the same bound); then the shape and its capacity refusals
     (ensemble/forest_multi_output.mojo `multi_output_admit`)."""
     var name = _public_name(slot, estimator)
-    if (call[].flags & FM_FLAG_FIT_DST) != 0:
-        raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
-            + "caller's destinations")
     # audit trees-multi2 B: the ExtraTrees builder takes the same n_outputs x stride bound as the RF builder
     # (multi_output_admit's MULTI_OUTPUT_PLANES_MAX; its WIDE passes above its 32 per-thread slots), so the one
-    # refusal above covers both
+    # capacity refusal of multi_output_admit covers both
     var shape = multi_output_admit(call[].y.cols, call[].class_counts, name)
     if slot[].oob and shape.stride > 2:
         # scikit-learn's BaseForest.fit (lane trees-multi2): the OOB estimates take a multilabel-indicator y (every
@@ -1231,14 +1223,11 @@ def _multi_output_reg_targets(slot: _SlotPtr, call: MutPointer[MemberCall, MutUn
     target count, within the builder's leaf planes (ensemble/forest_multi_output.mojo MULTI_OUTPUT_PLANES_MAX, the
     classifier's cap); every tree and forest regressor fits it (the RF layout's RandomForestRegressor /
     DecisionTreeRegressor, and since audit trees-multi2 ExtraTreesRegressor / splitter='random' on the ExtraTrees
-    builder). A fit writing to the caller's destinations is refused as the classifier's."""
+    builder)."""
     var name = _public_name(slot, estimator)
     # audit trees-multi2: ExtraTreesRegressor / splitter='random' fit several targets on the ExtraTrees builder (its
     # multi-output regression passes, extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
     # `upload_dataset_targets_multi`); the refusal that stood here is gone
-    if (call[].flags & FM_FLAG_FIT_DST) != 0:
-        raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
-            + "caller's destinations")
     var targets = call[].y.cols
     if targets > MULTI_OUTPUT_PLANES_MAX:
         raise Error("ValueError: mojolearn: a multi-output " + name + " holds " + String(targets) + " target values "
@@ -1491,8 +1480,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # FM_FLAG_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector too, after the forest's in the one buffer
     var tree_importance = (call[].flags & FM_FLAG_TREE_IMPORTANCE) != 0
     if tree_importance:
-        if slot[].et or (call[].flags & FM_FLAG_FIT_DST) != 0 or len(slot[].ints) <= XF_P_TREES:
-            raise Error("member ABI: per-tree importances are an RF-layout fit's own (no fit destinations)")
+        if slot[].et or len(slot[].ints) <= XF_P_TREES:
+            raise Error("member ABI: per-tree importances are an RF-layout fit's own")
         importances = True
     # THE CLASS WEIGHTS (lane M-TREES, FM_OPTION_CLASS_WEIGHT): option word 1 = FOREST_CW_BALANCED, the schemas'
     # constructor `class_weight='balanced'` packed as a fit option word of every fit of the state (spec C21); the
@@ -1716,11 +1705,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         x_addr = Int(x_cols.unsafe_ptr())
     if on_device:
         x_addr = fold.index  # XF_FIT_ROWS: x = the int64 row ids
-    # THE CALLER'S FIT OUTPUTS (FM_FLAG_FIT_DST): the image writes the caller's destinations, not the slot's
-    # (no slot copy is allocated for them).
-    var to_caller = (call[].flags & FM_FLAG_FIT_DST) != 0
     var imp = List[Float32]()
-    if importances and not to_caller:
+    if importances:
         # the forest's vector, then (FM_FLAG_TREE_IMPORTANCE) each tree's: cols x (1 + trees) words, once per fit
         imp = List[Float32](length=cols * (1 + (slot[].ints[XF_P_TREES] if tree_importance else 0)), fill=0.0)
     # The out-of-bag outputs the estimator's oob fit writes (zero-filled, as
@@ -1737,8 +1723,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var oob_out = List[Float64]()
     var oob_score = List[Float64]()
     if slot[].oob:
-        if not to_caller:
-            oob_out = List[Float64](length=rows * oob_cols, fill=0.0)
+        oob_out = List[Float64](length=rows * oob_cols, fill=0.0)
         oob_score = List[Float64](length=1, fill=0.0)
     var w_max = 0.0
     if weighted and not slot[].classifier and not slot[].et:
@@ -1748,15 +1733,6 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var asks_loop = (call[].flags & FM_FLAG_FIT_LOOP) != 0
     var imp_addr = Int(imp.unsafe_ptr()) if importances else 0
     var oob_addr = Int(oob_out.unsafe_ptr()) if slot[].oob else 0
-    if to_caller:
-        _dense(call[].dst, MEMBER_I64, "the fit output destinations", estimator)
-        if call[].dst.rows * call[].dst.cols != 2:
-            raise Error("ValueError: mojolearn: the fit output destinations are two words")
-        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-        imp_addr = Int(words[0]) if importances else 0
-        oob_addr = Int(words[1]) if slot[].oob else 0
-        if (importances and imp_addr == 0) or (slot[].oob and oob_addr == 0):
-            raise Error("ValueError: mojolearn: a requested fit output has no destination")
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
                         oob=oob_addr,
                         score=Int(oob_score.unsafe_ptr()) if slot[].oob else 0,
@@ -1815,7 +1791,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         for k in range(cols, len(imp)):  # small-loop(the trees' importances: trees x features words, once per fit)
             slot[].tree_imp.append(imp[k])
         imp.resize(cols, 0.0)
-    if importances and not to_caller:
+    if importances:
         slot[].imp = imp^
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
     # `fit_loop_` as the Python door's tuple (FM_BLOCK_FIT_LOOP_MS; bindings/forest_fit_loop_pack.mojo
@@ -1824,10 +1800,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if loop_words[0] >= 0:
         slot[].fit_loop_ms = [Float64(loop_words[0]), FitLoop(loop_words[0], loop_words[1], True).milliseconds()]
     if slot[].oob:
-        if not to_caller:
-            slot[].oob_out = oob_out^
-            slot[].oob_rows = rows
-            slot[].oob_cols = oob_cols
+        slot[].oob_out = oob_out^
+        slot[].oob_rows = rows
+        slot[].oob_cols = oob_cols
         slot[].oob_score = oob_score^
     _unprepared(slot, key)
     slot[].fitted = True
