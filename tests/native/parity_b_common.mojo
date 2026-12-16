@@ -299,6 +299,15 @@ def pb_fit_y_i64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[In
     _ = len(y)
 
 
+def pb_fit_labels_as(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[UInt8], y_dtype: Int) raises:
+    """A classifier's fit on NUMERIC labels of dtype word `y_dtype` (int32, uint8, bool ...), `y` their bytes as the
+    caller's array holds them (one value per row, little-endian): the core widens them once and keeps the dtype for
+    classes_ and predict (core/member_present.mojo `member_present_label_dtype`)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, y_dtype)
+    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(y)
+
+
 def pb_fit_labels_u8(handle: Int, x: List[UInt8], rows: Int, cols: Int, y: List[Float32]) raises:
     """A classifier's fit on NUMERIC labels of a uint8 X (bit-packed fingerprint rows, numpy.packbits' form)."""
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)

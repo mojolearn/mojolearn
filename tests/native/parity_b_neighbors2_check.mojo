@@ -39,6 +39,9 @@ with no successor check (ids of checks-b-work/missing.tsv in brackets), driven b
   check_text_form_after_load     (w22-core) LogisticRegression on text labels given as objects / as a fixed-width
                                  array: classes_' form word and predict's texts kept after a model-file load and after
                                  the loaded state's state blob is loaded
+  check_label_dtype_after_load   LogisticRegression on int32 labels 1 / 4, GaussianNB on uint8 labels 3 / 7: predict
+                                 answers the labels' dtype and values after a model-file load (the file's
+                                 classes_dtype member) and after the loaded state's state blob is loaded; was int64
 
 Moved to the function conformance owner (item 2 of the RESULT): [92] estimator.check is the function `check`
 (core/schema/functions/check.json), not an estimator method.
@@ -48,8 +51,10 @@ Light: at most 240 rows; serial.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from mojo_api.capi_extern import SCHEMA_VALUE_NONE
+from mojo_api.capi_extern import MEMBER_I32, MEMBER_U8  # the label dtypes of check_label_dtype_after_load
 from native.parity_b_common import (
     Kw, Failures, Sparse, pb_new, pb_new0, pb_free, pb_fit, pb_fit_codes, pb_fit_labels, pb_fit_labels_u8,
+    pb_fit_labels_as,
     pb_call_u8, pb_fit_predict,
     pb_fit_text_labels, pb_fit_sparse, pb_call, pb_call_kw, pb_call_sparse, pb_call_rows0_refusal, pb_attr,
     pb_attr_texts, pb_param, pb_save, pb_load, pb_used, pb_fit_text_objects, pb_classes_text_form, pb_state_save,
@@ -482,6 +487,56 @@ def check_text_form_after_load() raises:
     _text_form_round(False)
 
 
+def _label_dtype_round(name: String, y: List[UInt8], dtype: Int, shown_dtype: String) raises:
+    """One fit of `name` on _x4() with numeric labels `y` (their bytes) of dtype word `dtype`, then its model file
+    loaded, then the loaded state's state blob loaded: predict's dtype word and values are the fit's at every step.
+    The class table of a model file holds int64 words; the dtype is the file's classes_dtype member
+    (core/archive_member_common.mojo ARCHIVE_LABELS_DTYPE)."""
+    var h = pb_new0(name)
+    var loaded = 0
+    var pickled = 0
+    try:
+        pb_fit_labels_as(h, _x4(), 4, 1, y, dtype)
+        var q: List[Float32] = [0.0, 3.0]
+        var fitted_out = pb_call(h, String("predict"), q, 2, 1)
+        var fitted = fitted_out[0].copy()
+        require(fitted.dtype == dtype, name + " on " + shown_dtype + " labels: predict dtype word "
+            + String(fitted.dtype))
+        loaded = pb_load(pb_save(h))
+        var back_out = pb_call(loaded, String("predict"), q, 2, 1)
+        var back = back_out[0].copy()
+        require(back.dtype == dtype, name + " on " + shown_dtype + " labels, model file loaded: predict dtype word "
+            + String(back.dtype))
+        require(same_values(f64s(back), f64s(fitted)), name + " model file loaded: predict " + shown(f64s(back))
+            + " vs " + shown(f64s(fitted)))
+        pickled = pb_state_load(pb_state_save(loaded))
+        var again_out = pb_call(pickled, String("predict"), q, 2, 1)
+        var again = again_out[0].copy()
+        require(again.dtype == dtype, name + " on " + shown_dtype + " labels, loaded then pickled: predict dtype word "
+            + String(again.dtype))
+    finally:
+        if pickled != 0:
+            pb_free(pickled)
+        if loaded != 0:
+            pb_free(loaded)
+        pb_free(h)
+
+
+def check_label_dtype_after_load() raises:
+    # a model file stores a classifier's numeric classes as int64 words whatever dtype the fit's labels had; the dtype
+    # is now the file's `classes_dtype` member. Was: int32 / uint8 labels came back as int64 after a model-file load
+    var i32 = List[UInt8]()
+    var codes: List[Int] = [1, 1, 4, 4]
+    for i in range(4):  # small-loop(four int32 labels, little-endian)
+        i32.append(UInt8(codes[i]))
+        i32.append(UInt8(0))
+        i32.append(UInt8(0))
+        i32.append(UInt8(0))
+    _label_dtype_round(String("LogisticRegression"), i32, MEMBER_I32, String("int32"))
+    var u8: List[UInt8] = [UInt8(3), UInt8(3), UInt8(7), UInt8(7)]
+    _label_dtype_round(String("GaussianNB"), u8, MEMBER_U8, String("uint8"))
+
+
 def check_radius_fingerprint() raises:
     # numpy.packbits' uint8 rows, as the old test passed them (the core refuses a float array of fingerprints in the
     # old door's words: they are integer words of bits, never numbers it casts)
@@ -521,7 +576,7 @@ def check_radius_fingerprint() raises:
 
 def run_checks() raises:
     var failures = Failures()
-    failures.ran = 11
+    failures.ran = 12
     try:
         check_leiden_fit_predict()
     except error:
@@ -566,6 +621,10 @@ def run_checks() raises:
         check_text_form_after_load()
     except error:
         failures.note(String("text_form_after_load"), error)
+    try:
+        check_label_dtype_after_load()
+    except error:
+        failures.note(String("label_dtype_after_load"), error)
     failures.raise_if_any(String("parity_b neighbors2"))
 
 
@@ -611,6 +670,10 @@ def test_radius_fingerprint() raises:
 
 def test_text_form_after_load() raises:
     check_text_form_after_load()
+
+
+def test_label_dtype_after_load() raises:
+    check_label_dtype_after_load()
 
 
 def main() raises:
