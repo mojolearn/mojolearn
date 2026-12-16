@@ -538,8 +538,17 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
     if root < 0 or doc.kind[root] != JSON_OBJECT:
         raise Error("tokenizer: not a JSON object")
     var model = _get(doc, root, "model")
-    if _kind_text(doc, _get(doc, model, "type")) != "BPE":
-        raise Error("tokenizer: model.type " + _kind_text(doc, _get(doc, model, "type"))
+    var mtype = _get(doc, model, "type")
+    if mtype < 0 or doc.kind[mtype] == JSON_NULL:
+        # Older files (openai-community/gpt2, FacebookAI/roberta-base) omit model.type; Hugging Face then reads the
+        # first model whose fields fit, and a vocab object with a merges list is BPE's layout
+        var v = _get(doc, model, "vocab")
+        var mg = _get(doc, model, "merges")
+        if v < 0 or doc.kind[v] != JSON_OBJECT or mg < 0 or doc.kind[mg] != JSON_ARRAY:
+            raise Error("tokenizer: model.type is absent and the model is not BPE's layout (a vocab object and a "
+                        + "merges list); WordPiece and Unigram are not supported")
+    elif _kind_text(doc, mtype) != "BPE":
+        raise Error("tokenizer: model.type " + _kind_text(doc, mtype)
                     + " is not supported (BPE is; WordPiece and Unigram are other algorithms)")
     if _truthy(doc, _get(doc, model, "byte_fallback")):
         raise Error("tokenizer: model.byte_fallback true (SentencePiece-style BPE: Llama 2, Mistral, Gemma) is not "
