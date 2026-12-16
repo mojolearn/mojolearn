@@ -27,7 +27,9 @@ integer or boolean column is refused, as pandas' nullable columns are
 (core/classical_pandas_impl.mojo `pd_mask_check`).
 
 Formats read (one character): "b" boolean (bit-packed), "c" "C" "s" "S" "i"
-"I" "l" "L" int8 .. uint64, "e" "f" "g" float16 .. float64. Anything else is
+"I" "l" "L" int8 .. uint64, "e" "f" "g" float16 .. float64, and a DICTIONARY
+(any integer index) whose values are one of those: the number column it
+encodes, row r its dictionary value [index r]. Anything else is
 refused by the boundary with its format string. The Arrow-backed TEXT column
 of a pandas frame has its own reader (bindings/arrow_c_data_unpack.mojo,
 gbdt/data/category_map.mojo); this module reads numbers only.
@@ -45,6 +47,8 @@ from core.member_abi import (
 from core.member_abi import member_keeps_label_dtype  # lane caps2-core: `table_label_word`
 # lane interchange: a fixed-size list (a matrix in one buffer) goes through the one strided admission
 from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2
+# a DICTIONARY of numbers: the index read and the refusal of an index outside the dictionary are the table X's
+from core.category_map import _arrow_index_at, category_arrow_index_refusal
 
 comptime _AT_U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _AT_I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -61,7 +65,12 @@ comptime _AT_ARRAY_NULL_COUNT = 1
 comptime _AT_ARRAY_OFFSET = 2
 comptime _AT_ARRAY_N_BUFFERS = 3
 comptime _AT_ARRAY_BUFFERS = 5
+comptime _AT_ARRAY_DICTIONARY = 7
 comptime _AT_ARRAY_RELEASE = 8
+# what a unit of rows found (`_arrow_piece_rows`): a null in an integer or boolean column; a dictionary index outside
+# its dictionary
+comptime _AT_ROWS_NULL = 1
+comptime _AT_ROWS_INDEX = 2
 # float64 quiet NaN: the word a null of a floating column is written as
 comptime ARROW_NAN64 = UInt64(0x7FF8000000000000)
 
@@ -157,9 +166,25 @@ struct ArrowPiece(Copyable, Movable):
     var start: Int
     # lane interchange: the ArrowArray's null_count (-1: not computed by the producer), read for the zero-copy rule only
     var nulls: Int
+    # A DICTIONARY piece (`indices` != 0; 0: a plain column, nothing below is read): `offset`, `validity`, `data`,
+    # `kind`, `itemsize` and `bits` above are then its DICTIONARY's values (`dict_rows` of them), and row i's value is
+    # dictionary value [index (index_offset + i)], the indices `index_size`-byte integers at `indices`
+    # (`index_validity` 0: no null index). Set by `_plan_dictionary` after construction.
+    var indices: Int
+    var index_size: Int
+    var index_signed: Bool
+    var index_offset: Int
+    var index_validity: Int
+    var dict_rows: Int
 
     def __init__(out self, rows: Int, offset: Int, validity: Int, data: Int, format: ArrowFormat,
                  column: Int, start: Int, nulls: Int):
+        self.indices = 0
+        self.index_size = 0
+        self.index_signed = False
+        self.index_offset = 0
+        self.index_validity = 0
+        self.dict_rows = 0
         self.rows = rows
         self.offset = offset
         self.validity = validity
@@ -220,15 +245,78 @@ comptime _AT_PieceP = MutPointer[ArrowPiece, MutUntrackedOrigin]
 
 
 @always_inline
+def _arrow_store_value(validity: Int, data: Int, kind: Int, itemsize: Int, bits: Bool, floating: Bool, at: Int,
+                       target_kind: Int, width: Int, destination: Int, index: Int) -> Bool:
+    """THE ONE STORE of an Arrow number: element `at` of the values buffer `data` (its validity bitmap `validity`, 0:
+    no null) written as item `index` of the destination, of `target_kind` and `width` bytes
+    (core/sequential_input_plan.mojo `_sequence_store`, the store of a list or ndarray input). A null of a floating
+    column is written as NaN; a null of an integer or boolean column answers False (nothing written). A plain
+    column's row and a dictionary's value both go through here: one conversion per input dtype."""
+    if validity != 0 and not _arrow_bit(validity, at):
+        if floating:
+            _sequence_store(ARROW_NAN64, CAST_KIND_FLOAT, target_kind, width, destination, index)
+            return True
+        return False
+    var raw = UInt64(1) if (bits and _arrow_bit(data, at)) else UInt64(0)
+    if not bits:
+        raw = pd_raw_at(data, at * itemsize, itemsize, True)
+    _sequence_store(cast_w64_bits(raw, kind, itemsize), kind, target_kind, width, destination, index)
+    return True
+
+
+def _arrow_dictionary_rows(piece: ArrowPiece, lo: Int, hi: Int, destination: Int, cols: Int, target_kind: Int,
+                           width: Int) -> Int:
+    """Rows `lo` .. `hi` of a DICTIONARY piece of numbers: row i is dictionary value [index i], written by the plain
+    column's store (`_arrow_store_value`), so the column is the plain (decoded) column it encodes: a null index or a
+    null dictionary value is NaN in a floating dictionary and _AT_ROWS_NULL in an integer or boolean one; an index
+    outside 0 .. dict_rows - 1 is _AT_ROWS_INDEX (the caller refuses). Run by `_arrow_piece_rows`' callers' workers."""
+    var offset = piece.offset
+    var validity = piece.validity
+    var data = piece.data
+    var kind = piece.kind
+    var itemsize = piece.itemsize
+    var bits = piece.bits
+    var column = piece.column
+    var start = piece.start
+    var indices = piece.indices
+    var index_size = piece.index_size
+    var index_signed = piece.index_signed
+    var index_offset = piece.index_offset
+    var index_validity = piece.index_validity
+    var dict_rows = piece.dict_rows
+    var floating = kind == CAST_KIND_FLOAT
+    var status = 0
+    for i in range(lo, hi):  # native input marshaling: one dictionary index per row of this unit
+        var at = index_offset + i
+        var index = (start + i) * cols + column
+        if index_validity != 0 and not _arrow_bit(index_validity, at):
+            if floating:
+                _sequence_store(ARROW_NAN64, CAST_KIND_FLOAT, target_kind, width, destination, index)
+            else:
+                status |= _AT_ROWS_NULL
+            continue
+        var code = _arrow_index_at(indices, index_size, index_signed, at)
+        if code < 0 or code >= dict_rows:
+            status |= _AT_ROWS_INDEX
+            continue
+        if not _arrow_store_value(validity, data, kind, itemsize, bits, floating, offset + code, target_kind, width,
+                                  destination, index):
+            status |= _AT_ROWS_NULL
+    return status
+
+
+@always_inline
 def _arrow_piece_rows(piece: ArrowPiece, lo: Int, hi: Int, destination: Int, cols: Int, target_kind: Int,
-                      width: Int) -> Bool:
+                      width: Int) -> Int:
     """Write rows `lo` .. `hi` of one piece into its destination column
     (`cols` columns, C order; 1 for a one-column result) as items of
-    `target_kind` and `width` bytes (core/sequential_input_plan.mojo
-    `_sequence_store`, the store of a list or ndarray input). A null of a
-    floating piece is written as NaN. Returns False when a null sits in an
-    integer or boolean piece (the caller refuses; every other row is still
-    written)."""
+    `target_kind` and `width` bytes (`_arrow_store_value`). A null of a
+    floating piece is written as NaN. Returns 0, or _AT_ROWS_NULL when a
+    null sits in an integer or boolean piece (the caller refuses; every
+    other row is still written). A dictionary piece (one test per unit of
+    rows, nothing per row of a plain column) is `_arrow_dictionary_rows`'."""
+    if piece.indices != 0:
+        return _arrow_dictionary_rows(piece, lo, hi, destination, cols, target_kind, width)
     var offset = piece.offset
     var validity = piece.validity
     var data = piece.data
@@ -240,26 +328,18 @@ def _arrow_piece_rows(piece: ArrowPiece, lo: Int, hi: Int, destination: Int, col
     var floating = kind == CAST_KIND_FLOAT
     var clean = True
     for i in range(lo, hi):  # native input marshaling: one Arrow value per row of this unit
-        var at = offset + i
-        var index = (start + i) * cols + column
-        if validity != 0 and not _arrow_bit(validity, at):
-            if floating:
-                _sequence_store(ARROW_NAN64, CAST_KIND_FLOAT, target_kind, width, destination, index)
-            else:
-                clean = False
-            continue
-        var raw = UInt64(1) if (bits and _arrow_bit(data, at)) else UInt64(0)
-        if not bits:
-            raw = pd_raw_at(data, at * itemsize, itemsize, True)
-        _sequence_store(cast_w64_bits(raw, kind, itemsize), kind, target_kind, width, destination, index)
-    return clean
+        if not _arrow_store_value(validity, data, kind, itemsize, bits, floating, offset + i, target_kind, width,
+                                  destination, (start + i) * cols + column):
+            clean = False
+    return 0 if clean else _AT_ROWS_NULL
 
 
 def arrow_table_write(plan: ArrowTablePlan, destination: Int, target_letter: String, width: Int,
                       name: String) raises:
     """Write every piece of `plan` into `destination` (plan.count() items of
     `width` bytes of kind `target_letter`). Refuses a null in an integer or
-    boolean column, as pandas refuses a missing nullable value.
+    boolean column, as pandas refuses a missing nullable value, and a
+    dictionary index outside its dictionary.
 
     ONE split over the whole table (lane loop-audit-4, 2026-11-28): the
     pieces are cut into row units of at most `chunk` rows (the task count
@@ -281,12 +361,12 @@ def arrow_table_write(plan: ArrowTablePlan, destination: Int, target_letter: Str
         total_rows += r
         total_work += r * max(plan.pieces[k].itemsize, 1)
     var tasks = host_predict_task_count_work(total_rows, total_work) if total_rows > 0 else 1
-    var clean = True
+    var status = 0  # _AT_ROWS_* of every unit, or-ed
     if tasks <= 1:
         # under the grain floor: the calling thread, no unit lists, no dispatch
         for k in range(npieces):  # driver-loop: over Arrow (column, batch) pieces of a table under the grain floor
-            clean = _arrow_piece_rows(plan.pieces[k], 0, max(plan.pieces[k].rows, 0), destination, cols,
-                                      target_kind, width) and clean
+            status |= _arrow_piece_rows(plan.pieces[k], 0, max(plan.pieces[k].rows, 0), destination, cols,
+                                        target_kind, width)
     else:
         var chunk = max(host_predict_chunk(total_rows, tasks), 1)
         var unit_piece = List[Int]()
@@ -310,25 +390,28 @@ def arrow_table_write(plan: ArrowTablePlan, destination: Int, target_letter: Str
         def _units(t: Int) {imm pieces, imm up, imm ul, imm flag_ptr, imm units, imm per, imm chunk,
                             imm destination, imm cols, imm target_kind, imm width}:
             var u1 = min(units, (t + 1) * per)
+            var found = 0
             for u in range(t * per, u1):  # this task's units
                 var k = up[u]
                 var lo = ul[u]
                 var hi = min(pieces[k].rows, lo + chunk)
-                if not _arrow_piece_rows(pieces[k], lo, hi, destination, cols, target_kind, width):
-                    flag_ptr.unsafe_store(t, UInt8(1))
+                found |= _arrow_piece_rows(pieces[k], lo, hi, destination, cols, target_kind, width)
+            if found != 0:
+                flag_ptr.unsafe_store(t, UInt8(found))
 
         if groups <= 1:
             _units(0)
         else:
             host_parallelize(_units, groups)
         for t in range(groups):  # driver-loop: over native worker results (at most one per core)
-            if flags[t] != UInt8(0):
-                clean = False
+            status |= Int(flags[t])
         _ = len(flags)  # the lists the tasks read through pointers outlive them
         _ = len(unit_piece)
         _ = len(unit_lo)
         _ = len(plan.pieces)
-    if not clean:
+    if (status & _AT_ROWS_INDEX) != 0:
+        raise Error(category_arrow_index_refusal())
+    if (status & _AT_ROWS_NULL) != 0:
         raise Error("TypeError: mojolearn: " + name + " holds a missing value in Arrow integer or boolean storage; "
                     + "missing values are admitted in floating columns only (as NaN)")
 
@@ -371,9 +454,11 @@ def table_numeric_array(name: String, descriptor: Int, accept: Int, mut held: Li
     at most 4 bytes) or int64 (integers and booleans). A null in a floating column is NaN, in an integer or boolean
     column refused (pandas' nullable rule, the old door's). `accept` (bits 1 << MEMBER_*; 0: any) is what the reader
     takes: when the written dtype is not among them it is float64, else float32, else int64, whichever is (a method's
-    float32-only array is written float32 here, with no second cast). Refused in words: a piece that is not an Arrow column, a
-    dictionary, text, temporal or nested column (by its format), a released export, pieces that do not cover each
-    column's rows. Once per call that gives such a table; nothing here runs for any other array."""
+    float32-only array is written float32 here, with no second cast). A DICTIONARY column of numbers is the number column
+    it encodes (row r is dictionary value [index r]; its dtype its values'; the same nulls rule for a null index or a null
+    dictionary value; an index outside its dictionary refused). Refused in words: a piece that is not an Arrow column, a
+    text, temporal or nested column or a dictionary of those (by its format), a released export, pieces that do not cover
+    each column's rows. Once per call that gives such a table; nothing here runs for any other array."""
     var listed = List[Int64]()
     if arrow_fixed_list_strided(name, descriptor, listed):
         # lane interchange: a FIXED-SIZE LIST of numbers (a matrix in one buffer: "+w:<n>") is the strided array it is,
@@ -477,7 +562,14 @@ def arrow_fixed_list_strided(name: String, descriptor: Int, mut words: List[Int6
     var cs = _AT_I64P(unsafe_from_address=child_schema)
     var format = arrow_format(Int(cs[_AT_SCHEMA_FORMAT]))
     var dtype = _member_of_format(format) if format.valid() else -1
-    if dtype < 0 or Int(cs[_AT_SCHEMA_DICTIONARY]) != 0:
+    if Int(cs[_AT_SCHEMA_DICTIONARY]) != 0:
+        # DECIDED: a fixed-size list whose values are a DICTIONARY stays refused. This route is the matrix read by
+        # pointer from one values buffer; a dictionary's buffer holds indices, so serving it would be a decode into a
+        # copy, which a struct of dictionary columns already is (`_table_plan`, table X: `_arrow_numbers`)
+        raise Error("TypeError: mojolearn: " + what + " of dictionary-encoded values: a matrix is read from plain "
+                    + "integer or floating values (give its columns as a struct of columns, where a dictionary of "
+                    + "numbers is read as its numbers)")
+    if dtype < 0:
         raise Error("TypeError: mojolearn: " + what + " of '" + arrow_text(Int(cs[_AT_SCHEMA_FORMAT]), 16)
                     + "' values: a matrix is read from integer or floating values (booleans are bits: give a struct "
                     + "of columns)")
@@ -548,8 +640,8 @@ def _by_pointer(plan: ArrowTablePlan, accept: Int, source: Int, dtype: Int) -> B
     written once as before. Once per admitted table: a few compares."""
     if plan.rank != 1 or len(plan.pieces) != 1 or plan.rows <= 0:
         return False
-    if plan.pieces[0].bits or not plan.pieces[0].clean():
-        return False
+    if plan.pieces[0].bits or not plan.pieces[0].clean() or plan.pieces[0].indices != 0:
+        return False  # (a dictionary piece's buffer is its dictionary's values, not its rows: it is written)
     if accept != 0:
         return (accept & (1 << source)) != 0
     return source == dtype
@@ -623,10 +715,67 @@ def _table_written(plan: ArrowTablePlan, accept: Int, mut letter: String, mut wi
     return dtype
 
 
+def _plan_dictionary(mut plan: ArrowTablePlan, what: String, schema: Int, array: Int, index: ArrowFormat, n: Int,
+                     feature: Int, start: Int) raises:
+    """One DICTIONARY piece of `_table_plan` (a pandas / pyarrow / Polars dictionary-encoded column; `index` the
+    format of its indices): a dictionary of boolean, integer or floating values is the number column it encodes, so
+    the dtype promoted is its dictionary VALUES' and the piece added reads value[index] per row
+    (`_arrow_dictionary_rows`; the nulls rule is the plain column's). Any other dictionary (text, temporal, nested, a
+    dictionary of a dictionary) is refused in words. Words and formats only: no element is read. Once per piece."""
+    var s = _AT_I64P(unsafe_from_address=schema)
+    var a = _AT_I64P(unsafe_from_address=array)
+    var ds = _AT_I64P(unsafe_from_address=Int(s[_AT_SCHEMA_DICTIONARY]))
+    var format = arrow_format(Int(ds[_AT_SCHEMA_FORMAT]))
+    var integer_index = index.valid() and (index.kind == CAST_KIND_SIGNED or index.kind == CAST_KIND_UNSIGNED)
+    if not integer_index or not format.valid() or Int(ds[_AT_SCHEMA_DICTIONARY]) != 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow column of format '"
+                    + arrow_text(Int(s[_AT_SCHEMA_FORMAT]), 16) + "' (a dictionary of '"
+                    + arrow_text(Int(ds[_AT_SCHEMA_FORMAT]), 16) + "' values); only boolean, integer and floating "
+                    + "Arrow columns and dictionaries of those are admitted")
+    var length = Int(a[_AT_ARRAY_LENGTH])
+    var offset = Int(a[_AT_ARRAY_OFFSET])
+    if length != n or offset < 0:
+        raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(length)
+                    + " rows (offset " + String(offset) + ") where its piece says " + String(n))
+    if Int(a[_AT_ARRAY_N_BUFFERS]) != 2:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
+                    + String(Int(a[_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+    var buffers = _AT_I64P(unsafe_from_address=Int(a[_AT_ARRAY_BUFFERS]))
+    var indices = Int(buffers[1])
+    if indices == 0 and n > 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without indices")
+    var dict_array = Int(a[_AT_ARRAY_DICTIONARY])
+    if dict_array == 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without its dictionary")
+    var da = _AT_I64P(unsafe_from_address=dict_array)
+    var dict_rows = Int(da[_AT_ARRAY_LENGTH])
+    var dict_offset = Int(da[_AT_ARRAY_OFFSET])
+    if dict_rows < 0 or dict_offset < 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
+    if Int(da[_AT_ARRAY_N_BUFFERS]) != 2:
+        raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array with "
+                    + String(Int(da[_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+    var dict_buffers = _AT_I64P(unsafe_from_address=Int(da[_AT_ARRAY_BUFFERS]))
+    var values = Int(dict_buffers[1])
+    if values == 0 and dict_rows > 0:
+        raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array without its values buffer")
+    plan.column_format(format)
+    # (null_count -1: a dictionary piece is never read by pointer, `_by_pointer`)
+    var piece = ArrowPiece(n, dict_offset, Int(dict_buffers[0]), values, format, feature, start, -1)
+    piece.indices = indices
+    piece.index_size = index.itemsize
+    piece.index_signed = index.kind == CAST_KIND_SIGNED
+    piece.index_offset = offset
+    piece.index_validity = Int(buffers[0])
+    piece.dict_rows = dict_rows
+    plan.add(piece^)
+
+
 def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
     """The `mojolearn_table` at `descriptor` read as an ArrowTablePlan: every piece checked (an ARROW piece of a
-    boolean, integer or floating column, not released, its length and buffers) and the columns' dtype promoted; the
-    pieces must cover each column's rows. Words and formats only: no element is read. Once per table."""
+    boolean, integer or floating column or a dictionary of those, not released, its length and buffers) and the
+    columns' dtype promoted (a dictionary's is its values'); the pieces must cover each column's rows. Words and
+    formats only: no element is read. Once per table."""
     if descriptor == 0:
         raise Error("ValueError: mojolearn core: " + name + ": a table (MOJOLEARN_X_TABLE) needs its mojolearn_table "
                     + "descriptor")
@@ -665,11 +814,16 @@ def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
         if Int(s[_AT_SCHEMA_RELEASE]) == 0 or Int(a[_AT_ARRAY_RELEASE]) == 0:
             raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
         var format = arrow_format(Int(s[_AT_SCHEMA_FORMAT]))
-        if not format.valid() or Int(s[_AT_SCHEMA_DICTIONARY]) != 0:
+        if Int(s[_AT_SCHEMA_DICTIONARY]) != 0:
+            # a DICTIONARY column (its format is its indices'): the number column it encodes when its values are
+            # numbers, else refused in words. One word of the schema per piece; a plain column goes on as before
+            _plan_dictionary(plan, what, schema, array, format, n, feature, start[feature])
+            start[feature] += n
+            continue
+        if not format.valid():
             raise Error("TypeError: mojolearn: " + what + " is an Arrow column of format '"
                         + arrow_text(Int(s[_AT_SCHEMA_FORMAT]), 16)
-                        + ("' (a dictionary)" if Int(s[_AT_SCHEMA_DICTIONARY]) != 0 else "'")
-                        + "; only boolean, integer and floating Arrow columns are admitted")
+                        + "'; only boolean, integer and floating Arrow columns and dictionaries of those are admitted")
         var length = Int(a[_AT_ARRAY_LENGTH])
         var offset = Int(a[_AT_ARRAY_OFFSET])
         if length != n or offset < 0:
