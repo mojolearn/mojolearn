@@ -4,6 +4,12 @@
   "reference": {"library": "tokenizers", "version": "0.22.2", "made_by": "make_expected.py (kept beside the reference answers, ~/mojolearn-evidence/tokenizer-hf-20261216/)",
                 "file": "hf_tokenizers/expected.json", "sha256": "4d73582661f3393b289a9693dd3a1c22f9c8fe64479e91f391f49ba6c19456f0"},
   "models": {
+    "google-t5--t5-small": {"repo": "google-t5/t5-small", "revision": null, "url": "https://huggingface.co/google-t5/t5-small/resolve/main/tokenizer.json", "file": "hf_tokenizers/google-t5--t5-small.tokenizer.json", "sha256": null, "bytes": 1389353,
+      "layout": "no model.type (a vocab list: Unigram); Precompiled; WhitespaceSplit + Metaspace with add_prefix_space"},
+    "albert--albert-base-v2": {"repo": "albert/albert-base-v2", "revision": null, "url": "https://huggingface.co/albert/albert-base-v2/resolve/main/tokenizer.json", "file": "hf_tokenizers/albert--albert-base-v2.tokenizer.json", "sha256": null, "bytes": 1312669,
+      "layout": "as t5-small, after Replace, Replace, NFKD, StripAccents and Lowercase"},
+    "FacebookAI--xlm-roberta-base": {"repo": "FacebookAI/xlm-roberta-base", "revision": null, "url": "https://huggingface.co/FacebookAI/xlm-roberta-base/resolve/main/tokenizer.json", "file": "hf_tokenizers/FacebookAI--xlm-roberta-base.tokenizer.json", "sha256": null, "bytes": 9096718,
+      "layout": "as t5-small with 250002 tokens"},
     "openai-community--gpt2": {"repo": "openai-community/gpt2", "revision": null, "url": "https://huggingface.co/openai-community/gpt2/resolve/main/tokenizer.json", "file": "hf_tokenizers/openai-community--gpt2.tokenizer.json", "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6", "bytes": 1355256,
       "layout": "no model.type (read as BPE); ByteLevel; <|endoftext|> at 50256 inside the vocabulary"},
     "FacebookAI--roberta-base": {"repo": "FacebookAI/roberta-base", "revision": null, "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/main/tokenizer.json", "file": "hf_tokenizers/FacebookAI--roberta-base.tokenizer.json", "sha256": "847bbeab6174d66a88898f729d52fa8d355fafe1bea101cf960dd404581df70e", "bytes": 1355863,

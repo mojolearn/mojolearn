@@ -6,8 +6,6 @@ objects read into the pipeline's steps (tokenizer/step_types.mojo). A
 out takes the format's default; a kind or an option value the format does not
 have is refused by its name. Read once per load.
 
-The lines marked `# w418` / `# w419` are the WordPiece and Unigram agent
-tasks'.
 """
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
@@ -16,15 +14,22 @@ from core.native_json_value import (
 from tokenizer.impl.regex import regex_compile
 from tokenizer.impl.unicode_steps import StepTables
 from tokenizer.metaspace import metaspace_from_json
+from tokenizer.nmt_accents import strip_accents_marks
+from tokenizer.precompiled import precompiled_from_json
 from tokenizer.step_types import *
 from tokenizer.token_model import (
-    TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL, UNK_NONE, UNK_ABSENT,
+    SpellingTable, TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL, UNK_NONE, UNK_ABSENT,
 )
 from tokenizer.bpe_model import bpe_model
+from tokenizer.unigram import unigram_from_json
 from tokenizer.text_normalize import bert_normalizer_from_json
 from tokenizer.split_pretokenize import class_split_from_json
 from tokenizer.wordpiece import wordpiece_model
 from tokenizer.wordpiece_decoder import wordpiece_decoder_from_json
+
+
+comptime BYTE_LEVEL_PATTERN = "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"
+"""What a ByteLevel step with use_regex cuts at."""
 
 
 def step_member(doc: JsonDoc, node: Int, key: String) -> Int:
@@ -99,6 +104,8 @@ def _step_pattern(doc: JsonDoc, node: Int, mut tables: StepTables, mut step: Tex
     var regex = step_member(doc, p, String("Regex"))
     if plain >= 0 and doc.kind[plain] == JSON_STRING:
         step.text = List[UInt8](doc.text[plain].as_bytes())
+        if len(step.text) == 0:
+            step.regex = regex_compile(String(""), tables)  # it matches nothing, everywhere
         return
     if regex < 0 or doc.kind[regex] != JSON_STRING:
         raise Error("tokenizer: " + step_name(doc, node) + " pattern is neither a String nor a Regex")
@@ -150,11 +157,15 @@ def normalizer_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut st
     elif kind == "BertNormalizer":
         steps.append(bert_normalizer_from_json(doc, node, tables))
     elif kind == "StripAccents":
-        raise Error("tokenizer: normalizer StripAccents is not supported yet")  # w419: steps.append(...)
+        var step = TextStep(NORM_STRIP_ACCENTS)
+        step.marks = strip_accents_marks()
+        steps.append(step^)
     elif kind == "Nmt":
-        raise Error("tokenizer: normalizer Nmt is not supported yet")  # w419: steps.append(TextStep(NORM_NMT))
+        steps.append(TextStep(NORM_NMT))
     elif kind == "Precompiled":
-        raise Error("tokenizer: normalizer Precompiled is not supported yet")  # w419: steps.append(precompiled_from_json(doc, node))
+        var step = TextStep(NORM_PRECOMPILED)
+        step.precompiled = precompiled_from_json(doc, node)
+        steps.append(step^)
     else:
         raise Error("tokenizer: normalizer " + kind + " is not a step of the format")
 
@@ -173,6 +184,8 @@ def pre_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut steps: Li
         var step = TextStep(PRE_BYTE_LEVEL)
         step.flag_a = step_flag(doc, node, String("add_prefix_space"), True)
         step.flag_b = step_flag(doc, node, String("use_regex"), True)
+        if step.flag_b:
+            step.regex = regex_compile(String(BYTE_LEVEL_PATTERN), tables)
         steps.append(step^)
     elif kind == "Split":
         var step = TextStep(PRE_SPLIT)
@@ -181,6 +194,7 @@ def pre_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut steps: Li
         step.flag_a = step_flag(doc, node, String("invert"), False)
         steps.append(step^)
     elif kind == "Digits":
+        tables.need_characters()
         var step = TextStep(PRE_DIGITS)
         step.flag_a = step_flag(doc, node, String("individual_digits"), False)
         steps.append(step^)
@@ -297,7 +311,6 @@ def model_vocab(doc: JsonDoc, model: Int, mut m: TokenModel) raises:
     var vocab = step_member(doc, model, String("vocab"))
     if vocab < 0 or doc.kind[vocab] != JSON_OBJECT:
         raise Error("tokenizer: model.vocab is not an object")
-    from tokenizer.token_model import SpellingTable
     var n = json_count(doc, vocab)
     m.vocab = SpellingTable(n)
     for k in range(n):  # driver-loop: over vocabulary entries (the model definition, read once)
@@ -336,5 +349,21 @@ def model_from_json(doc: JsonDoc, model: Int) raises -> TokenModel:
         model_unk(doc, model, m)
         wordpiece_model(doc, model, m)
     else:
-        raise Error("tokenizer: model Unigram is not supported yet")  # w419: unigram_model(doc, model, m)
+        _unigram_model(doc, model, m)
     return m^
+
+
+def _unigram_model(doc: JsonDoc, model: Int, mut m: TokenModel) raises:
+    """The Unigram model: its spellings into `m.vocab` (an id is a position of
+    the file's list), its scores and trie into `m.unigram`."""
+    var arena = List[UInt8]()
+    var offset = List[Int]()
+    var unigram = unigram_from_json(doc, model, arena, offset)
+    var n = len(offset) - 1
+    m.vocab = SpellingTable(n)
+    for k in range(n):  # driver-loop: over vocabulary entries (the model definition, read once)
+        m.vocab.add(Span(arena)[offset[k] : offset[k + 1]], k)
+    m.unk_id = unigram.unk_id if unigram.unk_id >= 0 else UNK_NONE
+    m.fuse_unk = True
+    m.byte_fallback = unigram.byte_fallback
+    m.unigram = unigram^

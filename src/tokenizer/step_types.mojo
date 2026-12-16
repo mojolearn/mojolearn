@@ -23,6 +23,7 @@ The dispatch is tokenizer/pipeline.mojo, the reader tokenizer/pipeline_json.mojo
 """
 from tokenizer.impl.regex import Regex
 from tokenizer.metaspace import Metaspace
+from tokenizer.precompiled import Precompiled
 
 # normalizer steps
 comptime NORM_NFC = 1
@@ -35,9 +36,9 @@ comptime NORM_PREPEND = 7          # content
 comptime NORM_REPLACE = 8          # pattern (text or regex), content
 comptime NORM_BYTE_LEVEL = 9
 comptime NORM_BERT = 10            # flag_a clean_text, flag_b handle_chinese_chars, flag_c lowercase, number strip_accents (-1 null, 0, 1)
-comptime NORM_STRIP_ACCENTS = 11
+comptime NORM_STRIP_ACCENTS = 11   # marks
 comptime NORM_NMT = 12
-comptime NORM_PRECOMPILED = 13     # data: the charsmap's bytes
+comptime NORM_PRECOMPILED = 13     # precompiled
 # pre-tokenizer steps
 comptime PRE_BYTE_LEVEL = 30       # flag_a add_prefix_space, flag_b use_regex
 comptime PRE_SPLIT = 31            # pattern (text or regex), behavior, flag_a invert
@@ -82,7 +83,9 @@ struct TextStep(Copyable, Movable):
     var behavior: Int
     var text: List[UInt8]
     var content: List[UInt8]
-    var data: List[UInt8]
+    var marks: List[Int]
+    """StripAccents: the marks' range table."""
+    var precompiled: Optional[Precompiled]
     var regex: Optional[Regex]
     """A pattern step's compiled Regex; absent, the pattern is `text`."""
     var metaspace: Optional[Metaspace]
@@ -97,7 +100,8 @@ struct TextStep(Copyable, Movable):
         self.behavior = SPLIT_ISOLATED
         self.text = List[UInt8]()
         self.content = List[UInt8]()
-        self.data = List[UInt8]()
+        self.marks = List[Int]()
+        self.precompiled = Optional[Precompiled]()
         self.regex = Optional[Regex]()
         self.metaspace = Optional[Metaspace]()
 

@@ -11,10 +11,6 @@ Every step is one general body (tokenizer/step_types.mojo says the forms);
 this module only composes them, so any step follows any other. The kinds and
 the module that implements each: src/tokenizer/README.md.
 
-A WordPiece or Unigram step's line is marked `# w418` / `# w419` below and in
-tokenizer/pipeline_json.mojo: that agent task replaces the refusal by its
-call, and nothing else here.
-
 Cores: the pieces are independent, so the model runs over them on every core
 (`pipeline_ids`), each worker its own contiguous pieces; the ids are joined in
 the pieces' order, so they do not depend on the worker count. The steps
@@ -40,9 +36,12 @@ from tokenizer.normalize_steps import (
 from tokenizer.pre_steps import (
     pre_byte_level, pre_delimiter, pre_digits, pre_fixed_length, pre_metaspace, pre_scripts, pre_split,
 )
-from tokenizer.post_steps import PostItem
+from tokenizer.post_process import PostProcessor
 from tokenizer.step_types import *
 from tokenizer.token_model import TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL
+from tokenizer.nmt_accents import nmt_apply, strip_accents_apply
+from tokenizer.precompiled import precompiled_apply
+from tokenizer.unigram import UnigramScratch, unigram_encode_piece
 from tokenizer.wordlevel import wordlevel_append
 from tokenizer.text_normalize import bert_normalize
 from tokenizer.split_pretokenize import bert_pre_tokenize, whitespace_pre, whitespace_split_pre, punctuation_pre
@@ -64,8 +63,7 @@ struct Pipeline(Movable):
     spaces."""
     var added: AddedTokens
     var tables: StepTables
-    var post: List[PostItem]
-    """What encode answers with special tokens: ids and the text's place."""
+    var post: PostProcessor
     var settings: List[UInt8]
     """The file's steps and model options as text (the fingerprint)."""
 
@@ -77,16 +75,11 @@ struct Pipeline(Movable):
         self.has_decoder = False
         self.added = AddedTokens()
         self.tables = StepTables()
-        self.post = List[PostItem]()
+        self.post = PostProcessor()
         self.settings = List[UInt8]()
 
 
 # ---------------------------------------------------------------- the dispatch
-
-
-def step_unserved(name: String) raises:
-    """The refusal of a step this library does not serve, by its name."""
-    raise Error("tokenizer: the step " + name + " is not supported yet")
 
 
 def normalizer_apply(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
@@ -107,11 +100,11 @@ def normalizer_apply(step: TextStep, tables: StepTables, text: Span[UInt8, _], m
     if k == NORM_BERT:
         return bert_normalize(step, tables, text, dst)
     if k == NORM_STRIP_ACCENTS:
-        step_unserved("StripAccents")    # w419: return strip_accents(step, tables, text, dst)
+        return strip_accents_apply(step.marks, text, dst)
     if k == NORM_NMT:
-        step_unserved("Nmt")             # w419: return nmt_normalize(step, tables, text, dst)
+        return nmt_apply(text, dst)
     if k == NORM_PRECOMPILED:
-        step_unserved("Precompiled")     # w419: return precompiled_normalize(step, tables, text, dst)
+        return precompiled_apply(step.precompiled.value(), text, dst)
     raise Error("tokenizer: unknown normalizer step " + String(k))
 
 
@@ -169,7 +162,9 @@ def decoder_apply(step: TextStep, tokens: TokenTexts, mut dst: TokenTexts) raise
         raise Error("tokenizer: unknown decoder step " + String(k))
 
 
-def model_append(m: TokenModel, piece: Span[UInt8, _], mut scratch: BpeScratch, mut ids: List[Int]) raises:
+def model_append(
+    m: TokenModel, piece: Span[UInt8, _], mut scratch: BpeScratch, mut search: UnigramScratch, mut ids: List[Int]
+) raises:
     """The model over one piece: its ids appended to `ids`."""
     if m.kind == MODEL_BPE:
         bpe_model_append(m, piece, scratch, ids)
@@ -178,9 +173,31 @@ def model_append(m: TokenModel, piece: Span[UInt8, _], mut scratch: BpeScratch, 
     elif m.kind == MODEL_WORDPIECE:
         wordpiece_append(m, piece, ids)
     elif m.kind == MODEL_UNIGRAM:
-        step_unserved("Unigram")    # w419: unigram_append(m, piece, ids)
+        unigram_encode_piece(m.unigram.value(), piece, search, ids)
     else:
         raise Error("tokenizer: unknown model " + String(m.kind))
+
+
+def pipeline_close_added(mut p: Pipeline) raises:
+    """The added tokens ready to be looked for: those marked normalized by
+    their normalized contents, in normalized text; special ones first, so that
+    of two equal contents the special one holds. Once per load."""
+    for turn in range(2):  # small-loop(the special tokens, then the others)
+        for a in range(p.added.count()):  # small-loop(the added tokens, at load)
+            if p.added.special[a] != (turn == 0):
+                continue
+            if p.added.single_word[a]:
+                p.tables.need_characters()
+            var at = p.added.offset[a]
+            var content = List[UInt8](Span(p.added.arena)[at : at + p.added.length[a]])
+            if not p.added.normalized[a]:
+                p.added.raw.add(Span(content), a)
+                continue
+            for s in range(len(p.normalizer)):  # small-loop(the normalizer steps)
+                var rewritten = List[UInt8]()
+                _ = normalizer_apply(p.normalizer[s], p.tables, Span(content), rewritten)
+                content = rewritten^
+            p.added.after.add(Span(content), a)
 
 
 # ---------------------------------------------------------------- encode
@@ -188,8 +205,8 @@ def model_append(m: TokenModel, piece: Span[UInt8, _], mut scratch: BpeScratch, 
 
 def pipeline_pieces(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special: Bool) raises -> Pieces:
     """The text's pieces after every step before the model: what the model
-    reads. `is_text` False (encode_bytes) skips the normalizer, as bytes are
-    no text to normalize."""
+    reads. `is_text` False (encode_bytes): the normalization forms are skipped,
+    since bytes need not be text; every other step reads any bytes."""
     var raw = Pieces()
     p.added.split(Span(text), True, False, allow_special, p.tables, raw)
     var pieces = Pieces()
@@ -199,12 +216,13 @@ def pipeline_pieces(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special
             continue
         var section = List[UInt8](Span(raw.text)[raw.starts[k] : raw.end(k)])
         var at_start = raw.at_start[k]
-        if is_text:
-            for s in range(len(p.normalizer)):  # small-loop(the normalizer's steps)
-                var rewritten = List[UInt8](capacity=len(section) + 8)
-                if not normalizer_apply(p.normalizer[s], p.tables, Span(section), rewritten):
-                    at_start = False
-                section = rewritten^
+        for s in range(len(p.normalizer)):  # small-loop(the normalizer's steps)
+            if not is_text and p.normalizer[s].kind <= NORM_NFKD:
+                continue
+            var rewritten = List[UInt8](capacity=len(section) + 8)
+            if not normalizer_apply(p.normalizer[s], p.tables, Span(section), rewritten):
+                at_start = False
+            section = rewritten^
         p.added.split(Span(section), False, not at_start, allow_special, p.tables, pieces)
     for s in range(len(p.pre)):  # small-loop(the pre-tokenizer's steps)
         var cut = Pieces()
@@ -223,11 +241,12 @@ def pipeline_pieces(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special
 def _model_run(m: TokenModel, pieces: Pieces, lo: Int, hi: Int, mut ids: List[Int]) raises:
     """The ids of the pieces [lo, hi)."""
     var scratch = BpeScratch()
+    var search = UnigramScratch()
     for k in range(lo, hi):  # small-loop(one worker's pieces)
         if pieces.fixed[k] >= 0:
             ids.append(pieces.fixed[k])
         else:
-            model_append(m, Span(pieces.text)[pieces.starts[k] : pieces.end(k)], scratch, ids)
+            model_append(m, Span(pieces.text)[pieces.starts[k] : pieces.end(k)], scratch, search, ids)
 
 
 def pipeline_ids(m: TokenModel, pieces: Pieces) raises -> List[Int]:
@@ -257,14 +276,16 @@ def pipeline_ids(m: TokenModel, pieces: Pieces) raises -> List[Int]:
     var model_at = UnsafePointer(to=m)
     var pieces_at = UnsafePointer(to=pieces)
     var first_at = first.unsafe_ptr()
-    var parts_at = parts.unsafe_ptr()
-    var errors_at = errors.unsafe_ptr()
+    var parts_at = Int(parts.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
 
     def _part(t: Int) {imm model_at, imm pieces_at, imm first_at, imm parts_at, imm errors_at}:
         try:
-            _model_run(model_at[], pieces_at[], first_at[t], first_at[t + 1], parts_at[t])
+            var mine = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=parts_at) + t
+            _model_run(model_at[], pieces_at[], first_at[t], first_at[t + 1], mine[])
         except error:
-            errors_at[t] = String(error)
+            var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + t
+            mine[] = String(error)
 
     host_parallelize(_part, tasks)
     for t in range(tasks):  # small-loop(the workers)
@@ -296,7 +317,8 @@ def pipeline_tokens(p: Pipeline, ids: List[Int], skip_special: Bool) raises -> T
         var a = p.added.of_id(id)
         if a >= 0:
             if not (skip_special and p.added.special[a]):
-                tokens.add(p.added.content(a))
+                var at = p.added.offset[a]
+                tokens.add(Span(p.added.arena)[at : at + p.added.length[a]])
             continue
         var e = p.model.vocab.entry(id)
         if e >= 0:

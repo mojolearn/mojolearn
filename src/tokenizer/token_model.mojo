@@ -13,6 +13,7 @@ reads and gives two bodies:
 The dispatch is tokenizer/pipeline.mojo (`model_append`) and
 tokenizer/pipeline_json.mojo (`model_from_json`).
 """
+from tokenizer.unigram import Unigram
 
 comptime MODEL_BPE = 0
 comptime MODEL_WORDPIECE = 1
@@ -185,8 +186,8 @@ struct TokenModel(Copyable, Movable):
     var merge_value: List[Int]
     var merge_mask: Int
     # Unigram (tokenizer/unigram.mojo)
-    var scores: List[Float64]
-    """A score per vocabulary position."""
+    var unigram: Optional[Unigram]
+    """The scores and the search's trie; `vocab` holds the spellings."""
 
     def __init__(out self, kind: Int):
         self.kind = kind
@@ -202,4 +203,4 @@ struct TokenModel(Copyable, Movable):
         self.merge_key = List[Int]()
         self.merge_value = List[Int]()
         self.merge_mask = 0
-        self.scores = List[Float64]()
+        self.unigram = Optional[Unigram]()

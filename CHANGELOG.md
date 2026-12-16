@@ -46,7 +46,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **More Hugging Face tokenizers load from their `tokenizer.json`.** `Tokenizer.from_pretrained` reads the BPE files of
   GPT-2, RoBERTa, GPT-NeoX and Pythia, Mamba, OLMo, Phi-2, Falcon-RW, SmolLM and SmolLM2, StarCoder2, Qwen2.5, Qwen3 and
   Llama 3.2, and gives the same ids as Hugging Face's library. A file it does not read (SentencePiece-style byte
-  fallback, WordPiece, Unigram) is refused by name.
+  fallback, WordPiece) is refused by name.
+- **Unigram tokenizers load from their `tokenizer.json`** (T5, ALBERT, XLM-RoBERTa), with the Metaspace, Precompiled, Nmt
+  and StripAccents steps.
 - **BPE vocabularies are trained in parallel**, across the CPU's cores or on the GPU, with the same vocabulary either way.
 
 ### Fixed
