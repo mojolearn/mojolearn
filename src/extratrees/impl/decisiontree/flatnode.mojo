@@ -360,6 +360,12 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     (`decisiontree.hpp:107`). Node 0 is the root
     (`decisiontree.cuh:400` starts at `idx = 0`)."""
 
+    var leaf_units: List[Int32]
+    """Not in their struct. A fit with row weights only, else empty: one word
+    a node; a LEAF's word is its summed row weights in the fit's fixed-point
+    weight units (the integer total the weighted leaf pass divided by), an
+    internal node's word 0. The export folds them into each node's cover."""
+
     def num_nodes(self) -> Int:
         """Not in their struct; they call `tree.sparsetree.size()`
         directly (`decisiontree.cuh:374`)."""

@@ -197,7 +197,7 @@ def build_tree(
             )
     var depth: Int32 = 0
     var t = TreeMetaDataNode[F32](
-        treeid, depth, n_leaves, Int32(num_outputs), vector_leaf^, nodes^
+        treeid, depth, n_leaves, Int32(num_outputs), vector_leaf^, nodes^, List[Int32]()
     )
     return t^
 
@@ -785,7 +785,7 @@ def run_checks() raises:
 
     # ---------------- the empty-tree assert ---------------------------
     var empty = TreeMetaDataNode[F32](
-        9, 0, 0, 1, List[Float32](), List[SparseTreeNode[F32]]()
+        9, 0, 0, 1, List[Float32](), List[SparseTreeNode[F32]](), List[Int32]()
     )
     var empty_rows: List[Float32] = [0.0, 0.0, 0.0]
     var empty_preds: List[Float32] = [0.0]
