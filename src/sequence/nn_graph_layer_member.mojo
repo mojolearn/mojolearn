@@ -2346,7 +2346,9 @@ def _moe_routing_fetch(slot: _SlotP) raises:
 def _moe_scratch_mark(sess: Int) -> Int:
     """The count of buffers the session's executor has allocated and not freed (the host executor's `bufs`, the
     device executor's `base`: one entry per `alloc`, appended at the end): taken after a call's own session tensors
-    are made, just before the MoE body runs on that executor."""
+    and a forward's three routing buffers are made (so they sit below it), and after the previous forward's routing
+    buffers were dropped (`_moe_routing_drop` removes entries below the count, so it never runs between a mark and
+    its `_moe_scratch_free`), just before the MoE body runs on that executor."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return len(session_at[HostExec](sess)[].ex.bufs)
     else:
