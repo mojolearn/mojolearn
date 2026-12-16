@@ -1550,3 +1550,19 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_cw
 # trees-multi-device-argmax-drop-last: the device per-output argmax reads one class column fewer of every output block: the argmax-by-output case of checks/native_tests/trees_multi_output_device.mojo differs from the host vote's first maximum (gpu)
 # C smoke: none (identity.trees-multi.rf-predict on every GPU column)
 checks/native_tests/trees_multi_output_device.mojo	ensemble/sabotage/trees_multi_device_argmax_drop_last.patch
+# ---- the WordPiece steps of the tokenizer pipeline (2026-12-16)
+# faults-wordpiece-prefix: tokenizer/wordpiece.mojo:120 a match at byte 1 is looked up without continuing_subword_prefix
+# (Tokenizer.from_pretrained of a WordPiece file, every column). Caught by unit 0 ("a" then "##é"). C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/wordpiece_prefix.patch
+# faults-bert-normalizer-marks: tokenizer/text_normalize.mojo:174 strip_accents keeps U+0300..U+036F (BertNormalizer,
+# every column). Caught by unit 2 (e-acute). C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/bert_normalizer_marks.patch
+# faults-split-merged-with-next: tokenizer/split_pretokenize.mojo:173 consecutive matches all join the next piece
+# (Punctuation MergedWithNext, every column). Caught by unit 3 ("a..b"). C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/split_merged_with_next.patch
+# faults-wordpiece-decoder-first: tokenizer/wordpiece_decoder.mojo:92 the first token gets a space like the others
+# (WordPiece decoder, every column). Caught by unit 4. C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/wordpiece_decoder_first.patch
+# faults-bert-processing-pair-type: tokenizer/post_process.mojo:438 the second sequence's [SEP] gets type id 0
+# (BertProcessing pair, every column). Caught by unit 5. C smoke: none.
+checks/native_tests/wordpiece_check.mojo	tokenizer/sabotage/bert_processing_pair_type.patch
