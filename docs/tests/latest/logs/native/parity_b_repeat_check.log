@@ -1,13 +1,13 @@
-3720870 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58f6c0000000, nodemask=2)
-3720870 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x707d00000000, nodemask=1)
+2624005 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bdf40000000, nodemask=2)
+2624005 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31f900000000, nodemask=1)
 
 Running 6 tests for bin/tslink-inc/native/parity_b_repeat_check.mojo 
-    PASS [ 1233.842 ] test_prep_twice
-    PASS [ 25.847 ] test_seq_cpu_device
-    PASS [ 10.224 ] test_seq_default_device
-    PASS [ 1.383 ] test_mlp_multi_output
-    PASS [ 26.648 ] test_seq_save_and_clone
-    PASS [ 1.134 ] test_umap_target_metric
+    PASS [ 1259.211 ] test_prep_twice
+    PASS [ 29.454 ] test_seq_cpu_device
+    PASS [ 9.591 ] test_seq_default_device
+    PASS [ 1.197 ] test_mlp_multi_output
+    PASS [ 21.207 ] test_seq_save_and_clone
+    PASS [ 0.997 ] test_umap_target_metric
 --------
-Summary [ 1299.082 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 1321.660 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

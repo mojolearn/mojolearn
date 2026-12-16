@@ -7,13 +7,13 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-3403871 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x507200000000, nodemask=1)
-3404164 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ba6c0000000, nodemask=2)
-assignment method 0: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
+2361258 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b6bc0000000, nodemask=2)
+2361384 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51d1c0000000, nodemask=1)
 assignment method 1: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
+assignment method 0: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
 
 Running 1 tests for bin/tsgen/ts_spectral_assignment.mojo 
-    PASS [ 10.804 ] test_assignment
+    PASS [ 18.763 ] test_assignment
 --------
-Summary [ 10.804 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.763 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

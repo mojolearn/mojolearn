@@ -5,12 +5,13 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-3414313 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x583540000000, nodemask=2)
+2374797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ae4c0000000, nodemask=2)
+2374797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7026c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_core_partitioned_program.mojo 
-    PASS [ 1.271 ] test_partitioned_program
+    PASS [ 2.082 ] test_partitioned_program
 --------
-Summary [ 1.271 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.082 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,9 +1,9 @@
-3434254 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ad400000000, nodemask=2)
-3434254 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x324180000000, nodemask=1)
+2389437 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71f380000000, nodemask=1)
+2389437 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x185cc0000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_parity_b_device_check.mojo 
-    PASS [ 270.016 ] test_device_words
-    PASS [ 59.231 ] test_scaler_device_bytes
+    PASS [ 292.463 ] test_device_words
+    PASS [ 69.127 ] test_scaler_device_bytes
 --------
-Summary [ 329.248 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 361.591 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

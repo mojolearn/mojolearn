@@ -1,8 +1,8 @@
-3430361 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x523500000000, nodemask=1)
-3430361 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x782e40000000, nodemask=2)
+2373181 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a6180000000, nodemask=2)
+2373181 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x110ec0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_adafactor.mojo 
-    PASS [ 7.960 ] test_host_fixtures
+    PASS [ 4.510 ] test_host_fixtures
 --------
-Summary [ 7.960 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.510 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

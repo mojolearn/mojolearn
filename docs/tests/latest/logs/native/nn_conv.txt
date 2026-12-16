@@ -7,18 +7,18 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-NN_CONV model all-codes-2d loss 1.324464 -> 1.1058329 params 153
-NN_CONV model all-codes-2d digest 166064140317302937
 NN_CONV autoencoder reconstruction mse 0.1378704309463501 -> 0.003991552162915468
 NN_CONV autoencoder gate first met at epoch 2 of 10
 NN_CONV autoencoder digest 15298337081220664827
+NN_CONV model all-codes-2d loss 1.324464 -> 1.1058329 params 153
+NN_CONV model all-codes-2d digest 166064140317302937
 NN_CONV decoder reconstruction mse 0.04354582354426384 -> 0.006410868838429451
 NN_CONV decoder gate first met at epoch 6 of 10
 NN_CONV decoder digest 15320939220376713660
 PASS NN_CONV units 31
 
 Running 1 tests for bin/tsgen/ts_nn_conv.mojo 
-    PASS [ 1588.668 ] test_nn_conv
+    PASS [ 1418.072 ] test_nn_conv
 --------
-Summary [ 1588.668 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1418.072 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,18 @@
 check: parity_a_tail4_check_suite
 own_sha256: c01a6e47b38b55fab1a094a616ab88dce141907e59839904bb4e4004301fc06b
 rc: 0
-seconds: 2
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-3721836 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aab80000000, nodemask=2)
-3721836 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1303c0000000, nodemask=1)
+2622928 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a0840000000, nodemask=2)
+2622928 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x104c00000000, nodemask=1)
 
 Running 2 tests for bin/tslink-inc/native/parity_a_tail4_check_suite.mojo 
-    PASS [ 889.170 ] test_long_tail_four
-    PASS [ 0.039 ] test_check_codec_known_vectors
+    PASS [ 875.958 ] test_long_tail_four
+    PASS [ 0.034 ] test_check_codec_known_vectors
 --------
-Summary [ 889.210 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 875.992 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

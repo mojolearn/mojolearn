@@ -1,8 +1,8 @@
-3407138 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b5200000000, nodemask=2)
-3407138 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51aec0000000, nodemask=1)
+2382101 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x52ec40000000, nodemask=1)
+2382588 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b5a80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_causal_lm_core_check.mojo 
-    PASS [ 12.658 ] test_causal_lm_core
+    PASS [ 18.919 ] test_causal_lm_core
 --------
-Summary [ 12.658 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.919 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

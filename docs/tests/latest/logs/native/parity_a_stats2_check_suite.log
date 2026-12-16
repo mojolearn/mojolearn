@@ -1,8 +1,8 @@
-3719426 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a41c0000000, nodemask=2)
-3719426 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31e000000000, nodemask=1)
+2621441 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1add40000000, nodemask=2)
+2621441 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x128f00000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_stats2_check_suite.mojo 
-    PASS [ 173.966 ] test_conformal_causal_mixed_models
+    PASS [ 174.064 ] test_conformal_causal_mixed_models
 --------
-Summary [ 173.966 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 174.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,13 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-3404297 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x785b40000000, nodemask=2)
-3404466 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x124f40000000, nodemask=1)
+2372741 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13e800000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_nn_gradcheck.mojo 
-    PASS [ 4.175 ] test_nn_gradcheck
+    PASS [ 7.184 ] test_nn_gradcheck
 --------
-Summary [ 4.175 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.184 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,17 @@
 check: parity_a_device_check_suite
 own_sha256: 12ed21ac0d2a660c6ecbd0735214fd18231c5f720948a3e817b1461ffb2ed1e0
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-3720981 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5aa5c0000000, nodemask=2)
+2621507 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ac100000000, nodemask=2)
+2621507 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x338100000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_device_check_suite.mojo 
-    PASS [ 79.676 ] test_device_boundary
+    PASS [ 141.814 ] test_device_boundary
 --------
-Summary [ 79.676 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 141.814 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

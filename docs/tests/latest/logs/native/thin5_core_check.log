@@ -1,14 +1,14 @@
-3431721 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b94c0000000, nodemask=2)
+2385270 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19b680000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_thin5_core_check.mojo 
-    PASS [ 1.171 ] test_fold_tail_and_tail_of_sizes
-    PASS [ 0.488 ] test_tail_of_call_lays_the_answer_out
-    PASS [ 0.081 ] test_per_key_sizes_and_refusals
-    PASS [ 0.169 ] test_per_key_call_answers_each_key_as_its_own_call
-    PASS [ 0.045 ] test_method_output_container
-    PASS [ 0.098 ] test_per_key_one_key_and_none
-    PASS [ 0.020 ] test_method_container_of_one_and_rows
-    PASS [ 0.036 ] test_bool32_strided_refused
+    PASS [ 0.952 ] test_fold_tail_and_tail_of_sizes
+    PASS [ 0.541 ] test_tail_of_call_lays_the_answer_out
+    PASS [ 0.088 ] test_per_key_sizes_and_refusals
+    PASS [ 0.187 ] test_per_key_call_answers_each_key_as_its_own_call
+    PASS [ 0.032 ] test_method_output_container
+    PASS [ 0.106 ] test_per_key_one_key_and_none
+    PASS [ 0.022 ] test_method_container_of_one_and_rows
+    PASS [ 0.046 ] test_bool32_strided_refused
 --------
-Summary [ 2.111 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 1.977 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

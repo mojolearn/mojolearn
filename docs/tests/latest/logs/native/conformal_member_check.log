@@ -1,8 +1,8 @@
-3420499 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78abc0000000, nodemask=2)
+2382199 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b5a00000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_conformal_member_check.mojo 
-    PASS [ 8.114 ] test_scr_intervals_are_the_score_order_statistics
-    PASS [ 3.837 ] test_scr_conformity_scores_keep_the_rows_order
+    PASS [ 6.081 ] test_scr_intervals_are_the_score_order_statistics
+    PASS [ 1.569 ] test_scr_conformity_scores_keep_the_rows_order
 --------
-Summary [ 11.952 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 7.651 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

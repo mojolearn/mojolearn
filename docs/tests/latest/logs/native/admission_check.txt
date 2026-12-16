@@ -1,24 +1,24 @@
 check: admission_check
-own_sha256: 4a57349b80482f19f677813ca2cc38ca4a5e029bd58fb14c0c76338bc05e6495
+own_sha256: d84b1a8314c88fb5521d5f7f5b201e5dd41c15391991376ffcd55b33873d18f9
 rc: 0
 seconds: 1
-cases: 18
+cases: 19
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 23608
 --- first error ---
-    PASS [ 0.013 ] test_int_na_as_integers
-    PASS [ 0.010 ] test_datetime_units
-    PASS [ 0.002 ] test_datetime_rata_die_epoch
-    PASS [ 0.015 ] test_datetime_f64_seconds
-    PASS [ 0.001 ] test_kind_refusals
-    PASS [ 1.979 ] test_digest_record
-    PASS [ 0.015 ] test_device_word
-    PASS [ 0.026 ] test_result_object_check
-    PASS [ 0.031 ] test_names_order
-    PASS [ 0.002 ] test_names_exact
-    PASS [ 0.007 ] test_names_reorder
-    PASS [ 0.016 ] test_densify_limit_words
+    PASS [ 0.020 ] test_int_na_as_integers
+    PASS [ 0.011 ] test_datetime_units
+    PASS [ 0.006 ] test_datetime_rata_die_epoch
+    PASS [ 0.017 ] test_datetime_f64_seconds
+    PASS [ 0.002 ] test_kind_refusals
+    PASS [ 10.267 ] test_digest_record
+    PASS [ 0.007 ] test_device_word
+    PASS [ 0.019 ] test_result_object_check
+    PASS [ 0.028 ] test_names_order
+    PASS [ 0.004 ] test_names_exact
+    PASS [ 0.002 ] test_names_reorder
+    PASS [ 0.011 ] test_densify_limit_words
 --------
-Summary [ 2.360 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 10.668 ] 19 tests run: 19 passed , 0 failed , 0 skipped 
 

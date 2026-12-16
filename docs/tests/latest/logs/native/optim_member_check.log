@@ -1,11 +1,11 @@
-3437825 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a9a00000000, nodemask=2)
+2394646 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72b5c0000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_optim_member_check.mojo 
-    PASS [ 0.450 ] test_sgd_step_in_place
-    PASS [ 0.271 ] test_lion_step_in_place
-    PASS [ 0.011 ] test_import_shapes
-    PASS [ 0.031 ] test_from_config_words
-    PASS [ 0.007 ] test_compile_groups_decode
+    PASS [ 0.413 ] test_sgd_step_in_place
+    PASS [ 0.274 ] test_lion_step_in_place
+    PASS [ 0.013 ] test_import_shapes
+    PASS [ 0.029 ] test_from_config_words
+    PASS [ 0.005 ] test_compile_groups_decode
 --------
-Summary [ 0.771 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.735 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

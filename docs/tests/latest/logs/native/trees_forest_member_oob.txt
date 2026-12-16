@@ -1,16 +1,16 @@
 check: trees_forest_member_oob
 own_sha256: 09d5ed9e9b3c242a47b14090c080c48c93cf2c0177034996221b02bb7c2718cb
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-3433841 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73e140000000, nodemask=1)
+2366057 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x594d40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_forest_member_oob.mojo 
-    PASS [ 63.147 ] test_forest_member_oob_matches_the_forest_fit
+    PASS [ 15.343 ] test_forest_member_oob_matches_the_forest_fit
 --------
-Summary [ 63.147 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.343 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

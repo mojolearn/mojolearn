@@ -1,16 +1,16 @@
 check: rankn_graph
 own_sha256: 9f127a4b9e07586e954ace873a3eb5a2ef9df272215eab1723a7fa4026b0e264
 rc: 0
-seconds: 2
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 23552
+maxrss_kb: 26624
 --- first error ---
-3433630 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x520340000000, nodemask=1)
+2366396 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x396200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_rankn_graph.mojo 
-    PASS [ 8.985 ] test_fixture
+    PASS [ 4.813 ] test_fixture
 --------
-Summary [ 8.985 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.813 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

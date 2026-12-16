@@ -1,8 +1,8 @@
-3401943 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x536980000000, nodemask=1)
-3401943 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bdbc0000000, nodemask=2)
+2360006 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10fc40000000, nodemask=1)
+2360134 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39f600000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ann_cagra_filtered.mojo 
-    PASS [ 6.583 ] test_cagra_filtered
+    PASS [ 5.663 ] test_cagra_filtered
 --------
-Summary [ 6.583 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.663 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

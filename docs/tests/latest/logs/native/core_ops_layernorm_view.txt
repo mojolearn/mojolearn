@@ -7,11 +7,11 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 26624
 --- first error ---
-3415185 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x502c40000000, nodemask=1)
-3415185 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b8000000000, nodemask=2)
+2394420 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72edc0000000, nodemask=1)
+2394420 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3916c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_ops_layernorm_view.mojo 
-    PASS [ 1.517 ] test_ops_layernorm_view
+    PASS [ 5.063 ] test_ops_layernorm_view
 --------
-Summary [ 1.517 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.063 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

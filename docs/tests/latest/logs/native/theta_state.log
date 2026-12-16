@@ -1,8 +1,7 @@
-3428096 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b5540000000, nodemask=2)
-3428227 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x327fc0000000, nodemask=1)
+2397287 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38ffc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_theta_state.mojo 
-    PASS [ 4.449 ] test_theta_state
+    PASS [ 1.654 ] test_theta_state
 --------
-Summary [ 4.449 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.654 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

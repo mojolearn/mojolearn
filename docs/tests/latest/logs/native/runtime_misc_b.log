@@ -1,9 +1,9 @@
-3426084 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bd980000000, nodemask=2)
+2388604 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bab00000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_runtime_misc_b.mojo 
-    PASS [ 0.107 ] test_digest_rank
-    PASS [ 0.025 ] test_set_numeric_mode
-    PASS [ 0.153 ] test_verdict_shape
+    PASS [ 0.105 ] test_digest_rank
+    PASS [ 0.021 ] test_set_numeric_mode
+    PASS [ 0.611 ] test_verdict_shape
 --------
-Summary [ 0.286 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.738 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

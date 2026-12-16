@@ -1,16 +1,16 @@
 check: sequence_croston
 own_sha256: a6e1be15143d2ff1da637d9e38e88539309c0e63c3301926251de8501fc41719
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
-3406259 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x717340000000, nodemask=1)
+2387555 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b5fc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequence_croston.mojo 
-    PASS [ 0.993 ] test_croston
+    PASS [ 0.970 ] test_croston
 --------
-Summary [ 0.993 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.970 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

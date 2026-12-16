@@ -1,17 +1,17 @@
 check: parity_core_reads_check
 own_sha256: ee9c644cd8ae417a0c1d1877824d522a608b2f50b4abedfde858738840bce5f5
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
 maxrss_kb: 26624
 --- first error ---
-3405551 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b61c0000000, nodemask=2)
+2390747 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a3200000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_parity_core_reads_check.mojo 
-    PASS [ 0.187 ] test_conv2d_config_pairs
-    PASS [ 0.003 ] test_achi2_sparse_csr_fill
+    PASS [ 0.153 ] test_conv2d_config_pairs
+    PASS [ 0.001 ] test_achi2_sparse_csr_fill
 --------
-Summary [ 0.191 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.154 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

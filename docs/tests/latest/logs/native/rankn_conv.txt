@@ -7,11 +7,10 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 26624
 --- first error ---
-3401693 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38c800000000, nodemask=2)
-3401693 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x139840000000, nodemask=1)
+2361729 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5acd00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_rankn_conv.mojo 
-    PASS [ 1.470 ] test_fixture
+    PASS [ 2.206 ] test_fixture
 --------
-Summary [ 1.470 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.206 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

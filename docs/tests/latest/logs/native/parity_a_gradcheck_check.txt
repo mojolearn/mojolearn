@@ -1,16 +1,17 @@
 check: parity_a_gradcheck_check
 own_sha256: d0a18756688e4c304f416990f55f215c3024d2592832705a6115fc87b3c335b4
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-3408866 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b1980000000, nodemask=2)
+2363219 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b6400000000, nodemask=2)
+2363219 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x501e00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_gradcheck_check.mojo 
-    PASS [ 2.365 ] test_parity_gradcheck
+    PASS [ 1.998 ] test_parity_gradcheck
 --------
-Summary [ 2.365 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.998 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

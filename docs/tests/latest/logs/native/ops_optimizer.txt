@@ -1,16 +1,17 @@
 check: ops_optimizer
 own_sha256: 87e469c88e5b5d7d891f9074cb8c79e26a277b6856b0e10d606ecd9178df1d0e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-3431549 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a8f80000000, nodemask=2)
+2374465 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x599040000000, nodemask=2)
+2374465 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x319300000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_ops_optimizer.mojo 
-    PASS [ 4.896 ] test_fixtures
+    PASS [ 6.542 ] test_fixtures
 --------
-Summary [ 4.896 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.542 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

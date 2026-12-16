@@ -1,8 +1,8 @@
-3405172 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58bc80000000, nodemask=2)
-3405314 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x131340000000, nodemask=1)
+2376465 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b1240000000, nodemask=2)
+2376636 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x331640000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_nn_layers_check.mojo 
-    PASS [ 5.099 ] test_parity_nn_layers
+    PASS [ 9.181 ] test_parity_nn_layers
 --------
-Summary [ 5.099 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.181 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

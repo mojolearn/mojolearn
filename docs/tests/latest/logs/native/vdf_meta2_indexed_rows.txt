@@ -5,12 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
-3433974 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x510f40000000, nodemask=1)
+2376030 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a1e80000000, nodemask=2)
+2376030 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x332300000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_vdf_meta2_indexed_rows.mojo 
-    PASS [ 13.720 ] test_vdf_meta2_indexed_rows
+    PASS [ 10.269 ] test_vdf_meta2_indexed_rows
 --------
-Summary [ 13.720 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.269 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

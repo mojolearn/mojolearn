@@ -1,17 +1,17 @@
 check: w28_compose
 own_sha256: 15395e51b378e0c332ad2fe07b2254fbe2584089f3efd738d09e64d628aafd76
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 26624
 --- first error ---
-3434233 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x527180000000, nodemask=1)
-3434281 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x398080000000, nodemask=2)
+2367178 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x510280000000, nodemask=1)
+2367178 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bc300000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_w28_compose.mojo 
-    PASS [ 64.321 ] test_compose_cases
+    PASS [ 29.183 ] test_compose_cases
 --------
-Summary [ 64.321 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 29.183 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

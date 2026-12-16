@@ -12,13 +12,13 @@ NN_ATTENTION encoder_post_relu params 722 digest 766202546896300604
 NN_ATTENTION encoder_pre_gelu params 722 digest 13957272990074172077
 NN_ATTENTION decoder_post params 1026 digest 14852277848215339205
 PASS NN_ATTENTION layers 9
-3429213 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x128800000000, nodemask=1)
+2377057 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x709200000000, nodemask=1)
 NN_ATTENTION copy host loss 1.6571403 -> 0.00040081586 held-out token accuracy 1.0
 PASS NN_ATTENTION copy
 
 Running 2 tests for bin/tsgen/ts_nn_attention.mojo 
-    PASS [ 220.527 ] test_nn_attention_layers
-    PASS [ 11298.065 ] test_nn_attention_copy
+    PASS [ 94.407 ] test_nn_attention_layers
+    PASS [ 11745.302 ] test_nn_attention_copy
 --------
-Summary [ 11518.592 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11839.710 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

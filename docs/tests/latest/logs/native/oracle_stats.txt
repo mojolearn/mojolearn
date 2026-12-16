@@ -1,17 +1,16 @@
 check: oracle_stats
 own_sha256: 8e2077f186303e6401be15d26527659a2e0c903455c74457cbbd0af517b25435
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
-3427674 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39d980000000, nodemask=2)
-3427674 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33a500000000, nodemask=1)
+2388122 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x784680000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_stats.mojo 
-    PASS [ 12.522 ] test_stats_oracle
+    PASS [ 9.023 ] test_stats_oracle
 --------
-Summary [ 12.522 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.023 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

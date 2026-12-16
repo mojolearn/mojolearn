@@ -1,7 +1,7 @@
-3406259 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x717340000000, nodemask=1)
+2387555 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b5fc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequence_croston.mojo 
-    PASS [ 0.993 ] test_croston
+    PASS [ 0.970 ] test_croston
 --------
-Summary [ 0.993 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.970 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

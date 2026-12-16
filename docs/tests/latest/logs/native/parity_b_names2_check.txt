@@ -1,21 +1,21 @@
 check: parity_b_names2_check
 own_sha256: 19502084c8d578b15c195558b0b581f95917bc9fa3633c9ade6b3271044f35eb
 rc: 0
-seconds: 1
+seconds: 2
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-3725420 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bb1c0000000, nodemask=2)
-3725573 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x311d40000000, nodemask=1)
+2625643 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x798580000000, nodemask=2)
+2625643 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x734ac0000000, nodemask=1)
 
 Running 5 tests for bin/tslink-inc/native/parity_b_names2_check.mojo 
-    PASS [ 597.997 ] test_one_name_per_output_column
-    PASS [ 2.717 ] test_one_hot_names
-    PASS [ 5.580 ] test_target_encoder_names
-    PASS [ 2.538 ] test_voting_names
-    PASS [ 0.629 ] test_trees_embedding_names
+    PASS [ 667.012 ] test_one_name_per_output_column
+    PASS [ 7.840 ] test_one_hot_names
+    PASS [ 2.980 ] test_target_encoder_names
+    PASS [ 5.172 ] test_voting_names
+    PASS [ 1.195 ] test_trees_embedding_names
 --------
-Summary [ 609.464 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 684.202 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

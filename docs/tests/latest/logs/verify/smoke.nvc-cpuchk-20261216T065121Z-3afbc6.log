@@ -66,7 +66,7 @@ src/capi/tests/conformance_reader.h:308:15: warning: ‘cr_num’ defined but no
 src/capi/tests/conformance_reader.h:305:16: warning: ‘cr_int’ defined but not used [-Wunused-function]
   305 | static int64_t cr_int(const cr_record *r, int64_t node) {
       |                ^~~~~~
-3438475 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b4800000000, nodemask=2)
+2397565 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a9300000000, nodemask=2)
 capi_smoke: refused as expected (an unrouted family): NotImplementedError: mojolearn core: the Search member family (40) has no route in this library (cpu identical); routed: Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), Parallel (76), CrossVendor (77), NnSequential (63), NnLayer (64), NnScvi (69), NnOptim (66), Conformal (55)
 capi_smoke: refused as expected (a META from raw words): ValueError: member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, worker bound, reserved)
 capi_smoke: library column device 1 vendor 0 mode 1
@@ -74,12 +74,12 @@ capi_smoke: refused as expected (the other column): ValueError: device='gpu' nee
 capi_smoke: refused as expected (NEW on the other column): ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device
 capi_smoke: digest IVFPQIndex 2bdb0a43d9bf66cea7a690e5745685d889af7ee7770e197b4d4e8862f8f73dc1
 capi_smoke: digest IVFSQIndex e22ee6f099a36d28045d71099843aea4579e891f9af28c405e0bd14ee8093e6d
+2397740 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x108300000000, nodemask=1)
 capi_smoke: digest IVFRaBitQIndex f48400b999328ca40b3df3453a6d4f99616f72bfb8deceb3b17b39ede09baaec
 capi_smoke: digest CagraIndex c25c082d49a20aaa35510cd451175537b01ac4c70d2b08846b609d2b7a78201e
 capi_smoke: digest CoxTimeVaryingFitter e521aeee923a0ab29ad1ed96ede431675ed9402f5128d5815d3a0410cec81f1c
 capi_smoke: digest ComBat d66c4976ab24c21dc39f57aff33dd7b92b60b84f68cac16f157f487776036a9c
 capi_smoke: digest LogisticRegressionPropensityModel 305b0e81350033ea7128ce2f26ea350076d738514b1cfb037c469abd36417b69
-3438956 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x726740000000, nodemask=1)
 capi_smoke: digest IPWEstimator f07eae905ca1f159fa3a5bc8b64da36196b912d096f2e08adeed0862924652a2
 capi_smoke: digest DRLearner 5d4588ca4e8d247160416fd66118db8966bb6f6fdde63ef6551c0459180b89de
 capi_smoke: digest SLearner 77fc08b84c873cdcd72c4b24dc605af508cf78d7935ab3b1bd5ada35182ecd23
@@ -1583,10 +1583,10 @@ capi_smoke: p3search SKIP: Python's cv_results_ rows (capi/tests/fixtures/p3sear
 capi_smoke: refused as expected (refit=True with several metrics): ValueError: For multi-metric scoring, refit must be False or a scorer key.
 capi_smoke: refused as expected (groups of 3 for 12 rows): ValueError: groups has 3 labels for 12 samples
 capi_smoke: refused as expected (best_estimator_ with refit=False): AttributeError: 'GridSearchCV' object has no attribute 'best_estimator_'
-capi_smoke: metasave VotingClassifier saved 1928 bytes, loaded, same answers
-capi_smoke: metasave GridSearchCV saved 1472 bytes, loaded, same answers
-capi_smoke: metasave RandomizedSearchCV saved 1632 bytes, loaded, same answers
-capi_smoke: refused as expected (a saved file cut in half): ValueError: mojolearn: the model bytes hold 912 bytes; the file says 1824 (a truncated or damaged file)
+capi_smoke: metasave VotingClassifier saved 1936 bytes, loaded, same answers
+capi_smoke: metasave GridSearchCV saved 1480 bytes, loaded, same answers
+capi_smoke: metasave RandomizedSearchCV saved 1640 bytes, loaded, same answers
+capi_smoke: refused as expected (a saved file cut in half): ValueError: mojolearn: the model bytes hold 916 bytes; the file says 1832 (a truncated or damaged file)
 capi_smoke: refused as expected (a nested length larger than the file): ValueError: mojolearn: the model bytes are truncated or malformed: a nested estimator at offset 184 says 1099511627776 bytes, 0 remain
 capi_smoke: refused as expected (an unknown nested class): ValueError: mojolearn: the model bytes name the estimator class 'NoSuchEstimator', which this library does not describe (a damaged file, or one saved by a newer library)
 capi_smoke: refused as expected (a nesting deeper than the cap): ValueError: mojolearn: the model bytes nest deeper than 10 levels of nested estimators (a damaged or hostile file)
@@ -1979,9 +1979,9 @@ capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API
 capi_smoke: refused as expected (index base of state 0): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 0, 1
 capi_smoke: refused as expected (device_array cpu library): TypeError: numeric program input: a device array cannot be read by this library, the CPU library (it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())
 capi_smoke: refused as expected (a dst call of a two-output fit's predict_proba): ValueError: KNeighborsClassifier.predict_proba: this fit has 2 outputs, so the answer is one array per output: give 2 dsts (their columns: mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT
-3438475 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b4840000000, nodemask=2)
-capi_smoke: member cases: 3942 replayed, 78 of another column skipped
-CONFORMANCE replayed 3942 failed 0
+2397565 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a9340000000, nodemask=2)
+capi_smoke: member cases: 3974 replayed, 80 of another column skipped
+CONFORMANCE replayed 3974 failed 0
 capi_smoke: PASS
 In file included from src/capi/tests/function_cases_load.h:26,
                  from src/capi/tests/function_smoke.c:229:
@@ -1991,7 +1991,7 @@ src/capi/tests/conformance_reader.h:308:15: warning: ‘cr_num’ defined but no
 src/capi/tests/conformance_reader.h:305:16: warning: ‘cr_int’ defined but not used [-Wunused-function]
   305 | static int64_t cr_int(const cr_record *r, int64_t node) {
       |                ^~~~~~
-3856017 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a6140000000, nodemask=2)
+2815196 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a8bc0000000, nodemask=2)
 function_smoke: case 0 refine
 function_smoke: case 1 knn_graph
 function_smoke: case 2 neighbors_graph
@@ -2687,10 +2687,10 @@ function_smoke: case 693 optimize.solve_qp
 function_smoke: case 694 optimize.solve_qp
 function_smoke: case 695 optimize.solve_qp
 function_smoke: case 696 optimize.solve_qp
-3863745 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x109940000000, nodemask=1)
 function_smoke: case 697 optimize.solve_qp
 function_smoke: case 698 optimize.solve_qp
 function_smoke: case 699 optimize.solve_qp
+2823833 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x734f00000000, nodemask=1)
 function_smoke: case 700 optimize.solve_qp
 function_smoke: case 701 optimize.solve_qp
 function_smoke: case 702 optimize.solve_qp

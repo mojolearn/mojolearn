@@ -7,10 +7,10 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3411473 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5aaf00000000, nodemask=2)
+2372167 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b7080000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_rows8b_multi_output.mojo 
-    PASS [ 1.437 ] test_mf_rows8b_multi_output
+    PASS [ 2.659 ] test_mf_rows8b_multi_output
 --------
-Summary [ 1.437 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.659 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

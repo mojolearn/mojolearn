@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-3404502 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a6c40000000, nodemask=2)
+2389377 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bb1c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_onnx_reader.mojo 
-    PASS [ 12.547 ] test_onnx_reader_against_the_old_reader
+    PASS [ 18.571 ] test_onnx_reader_against_the_old_reader
 --------
-Summary [ 12.547 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.571 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

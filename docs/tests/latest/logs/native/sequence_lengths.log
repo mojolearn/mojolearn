@@ -1,19 +1,18 @@
-3408329 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3afdc0000000, nodemask=2)
-3408503 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7330c0000000, nodemask=1)
+2388423 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b3000000000, nodemask=2)
 SEQ_LENGTHS gru padding: one step and a whole fit + predict unchanged by the padded values
 SEQ_LENGTHS lstm padding: one step and a whole fit + predict unchanged by the padded values
-SEQ_LENGTHS lstm alone: 6 rows bit-equal padded vs unpadded (output + 1010 gradients); batch outputs bit-equal; batch gradient vs float64 sum of alone: max |diff| / sum|terms| 2.159803229896996e-07
-SEQ_LENGTHS lstm alone digest 11462252448795322985
 SEQ_LENGTHS gru alone: 6 rows bit-equal padded vs unpadded (output + 762 gradients); batch outputs bit-equal; batch gradient vs float64 sum of alone: max |diff| / sum|terms| 2.8132602632982216e-07
 SEQ_LENGTHS gru alone digest 6625148272757374558
-SEQ_LENGTHS baseline gru tracks: loss (first epoch mean) 0.3343702843412757 -> (last) 0.025142319427686743 held-out accuracy 0.9765625
-SEQ_LENGTHS baseline gru digest 7763521905502084169
+SEQ_LENGTHS lstm alone: 6 rows bit-equal padded vs unpadded (output + 1010 gradients); batch outputs bit-equal; batch gradient vs float64 sum of alone: max |diff| / sum|terms| 2.159803229896996e-07
+SEQ_LENGTHS lstm alone digest 11462252448795322985
 SEQ_LENGTHS baseline lstm tracks: loss (first epoch mean) 0.4908094294369221 -> (last) 0.024153204198228195 held-out accuracy 0.9765625
 SEQ_LENGTHS baseline lstm digest 12760364198490876278
+SEQ_LENGTHS baseline gru tracks: loss (first epoch mean) 0.3343702843412757 -> (last) 0.025142319427686743 held-out accuracy 0.9765625
+SEQ_LENGTHS baseline gru digest 7763521905502084169
 PASS SEQ_LENGTHS 6
 
 Running 1 tests for bin/tsgen/ts_sequence_lengths.mojo 
-    PASS [ 466.982 ] test_sequence_lengths
+    PASS [ 655.918 ] test_sequence_lengths
 --------
-Summary [ 466.982 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 655.918 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,20 +1,20 @@
 check: parity_b_score_check
 own_sha256: fac8154c70af8dc2f561797ce651fe13eac124eb8efc14455d9328351695251b
 rc: 0
-seconds: 3
+seconds: 2
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
-3726083 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3911c0000000, nodemask=2)
-3726201 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x131980000000, nodemask=1)
+2627404 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b85c0000000, nodemask=2)
+2627404 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x130580000000, nodemask=1)
 
 Running 4 tests for bin/tslink-inc/native/parity_b_score_check.mojo 
-    PASS [ 655.696 ] test_regressor_score_is_r2
-    PASS [ 1186.409 ] test_classifier_score_is_accuracy
-    PASS [ 10.285 ] test_score_refusals
-    PASS [ 0.356 ] test_ridgecv
+    PASS [ 566.247 ] test_regressor_score_is_r2
+    PASS [ 1187.800 ] test_classifier_score_is_accuracy
+    PASS [ 15.599 ] test_score_refusals
+    PASS [ 0.359 ] test_ridgecv
 --------
-Summary [ 1852.747 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1770.007 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

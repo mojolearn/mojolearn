@@ -1,13 +1,13 @@
-3435094 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x328e40000000, nodemask=1)
+2364503 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x183880000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_meta_cross_check.mojo 
-    PASS [ 0.283 ] test_plan_store_skips_a_marked_foreign_entry
-    PASS [ 0.029 ] test_plan_clone_refuses_another_librarys_entry
-    PASS [ 0.253 ] test_state_lookup_refuses_another_librarys_state
-    PASS [ 0.445 ] test_admission_hands_a_marked_clone_to_the_entry
-    PASS [ 0.005 ] test_failed_admission_frees_both_kinds_of_clone
-    PASS [ 9.625 ] test_clone_round_trip_the_route_relies_on
-    PASS [ 0.035 ] test_old_member_device_rule
+    PASS [ 0.238 ] test_plan_store_skips_a_marked_foreign_entry
+    PASS [ 0.024 ] test_plan_clone_refuses_another_librarys_entry
+    PASS [ 0.227 ] test_state_lookup_refuses_another_librarys_state
+    PASS [ 0.396 ] test_admission_hands_a_marked_clone_to_the_entry
+    PASS [ 0.004 ] test_failed_admission_frees_both_kinds_of_clone
+    PASS [ 3.926 ] test_clone_round_trip_the_route_relies_on
+    PASS [ 0.034 ] test_old_member_device_rule
 --------
-Summary [ 10.677 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 4.853 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

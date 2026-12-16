@@ -7,13 +7,14 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
-3428255 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a6f80000000, nodemask=2)
+2382038 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72c840000000, nodemask=1)
+2382038 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18d900000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_parity_a_iterimp_check.mojo 
-    PASS [ 25.546 ] test_iterimp_orders
-    PASS [ 13.894 ] test_iterimp_max_iter_zero
-    PASS [ 395.939 ] test_iterimp_skip_complete
-    PASS [ 1013.448 ] test_iterimp_missing_zero
+    PASS [ 88.115 ] test_iterimp_orders
+    PASS [ 27.872 ] test_iterimp_max_iter_zero
+    PASS [ 788.687 ] test_iterimp_skip_complete
+    PASS [ 1456.822 ] test_iterimp_missing_zero
 --------
-Summary [ 1448.829 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 2361.498 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

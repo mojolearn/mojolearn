@@ -1,12 +1,12 @@
-3713754 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a0fc0000000, nodemask=2)
-3714152 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1344c0000000, nodemask=1)
+2615849 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x197400000000, nodemask=2)
+2615849 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50a000000000, nodemask=1)
 
 Running 5 tests for bin/tslink-inc/native/lock_device_cluster_check.mojo 
-    PASS [ 13.675 ] test_kmeans_threads
-    PASS [ 4.421 ] test_minibatch_kmeans_threads
-    PASS [ 11.028 ] test_bisecting_kmeans_threads
-    PASS [ 30.590 ] test_bayesian_gaussian_mixture_threads
-    PASS [ 7.274 ] test_optics_threads
+    PASS [ 34.237 ] test_kmeans_threads
+    PASS [ 8.677 ] test_minibatch_kmeans_threads
+    PASS [ 4.903 ] test_bisecting_kmeans_threads
+    PASS [ 36.986 ] test_bayesian_gaussian_mixture_threads
+    PASS [ 6.900 ] test_optics_threads
 --------
-Summary [ 66.989 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 91.704 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

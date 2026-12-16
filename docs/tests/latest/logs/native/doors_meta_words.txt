@@ -5,18 +5,18 @@ seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26380
 --- first error ---
-3417259 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b2b80000000, nodemask=2)
+2384846 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19e800000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_doors_meta_words.mojo 
     PASS [ 0.016 ] test_codec_classed
-    PASS [ 0.052 ] test_fit_refusal_words
-    PASS [ 0.043 ] test_outlier_decode
-    PASS [ 0.241 ] test_outlier_warning_and_score
-    PASS [ 2.925 ] test_kfold_sides
-    PASS [ 0.005 ] test_lpo_unrank
-    PASS [ 0.252 ] test_scorer_spec
+    PASS [ 0.054 ] test_fit_refusal_words
+    PASS [ 0.039 ] test_outlier_decode
+    PASS [ 0.279 ] test_outlier_warning_and_score
+    PASS [ 0.895 ] test_kfold_sides
+    PASS [ 0.002 ] test_lpo_unrank
+    PASS [ 0.229 ] test_scorer_spec
 --------
-Summary [ 3.536 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 1.518 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

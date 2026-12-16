@@ -1,14 +1,14 @@
-3432025 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ba100000000, nodemask=2)
+2393647 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bd580000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_adapters_dedup_check.mojo 
-    PASS [ 0.061 ] test_result_form_hides_reserved_fields
-    PASS [ 0.060 ] test_digest_tree_writes_the_structure_text
+    PASS [ 0.050 ] test_result_form_hides_reserved_fields
+    PASS [ 0.041 ] test_digest_tree_writes_the_structure_text
     PASS [ 0.009 ] test_digest_tree_text_with_nul
-    PASS [ 0.011 ] test_function_tree_is_not_folds_shaped_data
-    PASS [ 0.059 ] test_folds_as_a_tree
-    PASS [ 0.043 ] test_untyped_whole_float_resolves_by_param
-    PASS [ 0.004 ] test_container_rows_width_and_items
-    PASS [ 0.212 ] test_array_contiguous_copies_any_layout
+    PASS [ 0.010 ] test_function_tree_is_not_folds_shaped_data
+    PASS [ 0.051 ] test_folds_as_a_tree
+    PASS [ 0.030 ] test_untyped_whole_float_resolves_by_param
+    PASS [ 0.007 ] test_container_rows_width_and_items
+    PASS [ 0.154 ] test_array_contiguous_copies_any_layout
 --------
-Summary [ 0.464 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.357 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,20 @@
 check: archive_standard
 own_sha256: f7f2a0893b4b12d462c3f788a2856cbc33a245d1a14be5c1afae64169fc7b84e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-3420306 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a6cc0000000, nodemask=2)
-3420427 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x105880000000, nodemask=1)
+2397414 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x780bc0000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_archive_standard.mojo 
-    PASS [ 5.616 ] test_valid
-    PASS [ 1.725 ] test_refusal
-    PASS [ 1.205 ] test_statistic_refusal
-    PASS [ 0.478 ] test_saved
-    PASS [ 0.286 ] test_view
+    PASS [ 6.266 ] test_valid
+    PASS [ 3.095 ] test_refusal
+    PASS [ 2.804 ] test_statistic_refusal
+    PASS [ 0.944 ] test_saved
+    PASS [ 0.701 ] test_view
 --------
-Summary [ 9.312 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 13.813 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

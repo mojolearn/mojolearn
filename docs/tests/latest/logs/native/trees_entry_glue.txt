@@ -5,13 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-3174045 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38aa00000000, nodemask=2)
-3174057 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1291c0000000, nodemask=1)
+653958 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a1200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_entry_glue.mojo 
-    PASS [ 6.142 ] test_unpublished_then_published_operations
+    PASS [ 3.515 ] test_unpublished_then_published_operations
 --------
-Summary [ 6.142 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.515 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

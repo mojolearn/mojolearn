@@ -1,10 +1,10 @@
-3442666 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bc340000000, nodemask=2)
-3442736 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x112b80000000, nodemask=1)
+2365888 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x186f80000000, nodemask=2)
+2365888 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5264c0000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_trees_boost_quality.mojo 
-    PASS [ 482.934 ] test_random_trees_embedding
-    PASS [ 1122.894 ] test_dart
-    PASS [ 2315.008 ] test_dart_options
+    PASS [ 383.392 ] test_random_trees_embedding
+    PASS [ 1386.344 ] test_dart
+    PASS [ 5018.325 ] test_dart_options
 --------
-Summary [ 3920.837 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 6788.062 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

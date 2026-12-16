@@ -1,16 +1,16 @@
 check: oracle_boosting
 own_sha256: 77f81a1dd72782170f57df1581de6e4288ca1a958d974493d5a328819296280b
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24368
+maxrss_kb: 22528
 --- first error ---
-3435133 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a6540000000, nodemask=2)
+2371827 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x598bc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_boosting.mojo 
-    PASS [ 12.949 ] test_boosting_oracle
+    PASS [ 8.953 ] test_boosting_oracle
 --------
-Summary [ 12.949 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.953 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

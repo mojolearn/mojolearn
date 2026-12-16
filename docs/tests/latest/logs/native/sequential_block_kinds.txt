@@ -1,18 +1,17 @@
 check: sequential_block_kinds
 own_sha256: 6cca9b6195fd4f799cc24cc8af94cdebdb7ca788992f4bfc8fefda57e7c3a890
 rc: 0
-seconds: 2
+seconds: 3
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-3427363 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x797540000000, nodemask=2)
-3427527 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x732580000000, nodemask=1)
-3427363 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x797580000000, nodemask=2)
+2387975 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72e800000000, nodemask=1)
+2387975 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72e840000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_sequential_block_kinds.mojo 
-    PASS [ 1281.175 ] test_sequential_block_kinds
+    PASS [ 1555.084 ] test_sequential_block_kinds
 --------
-Summary [ 1281.175 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1555.084 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

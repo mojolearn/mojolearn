@@ -1,28 +1,28 @@
-3726001 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b8240000000, nodemask=2)
-3726001 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50e900000000, nodemask=1)
+2625875 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78efc0000000, nodemask=2)
+2625875 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x330500000000, nodemask=1)
 
 Running 21 tests for bin/tslink-inc/native/parity_b_nlme_check.mojo 
-    PASS [ 152.651 ] test_fit_attributes
-    PASS [ 1091.194 ] test_covariance_forms
-    PASS [ 54.364 ] test_input_order
-    PASS [ 29.868 ] test_save_load_predicts
-    PASS [ 28.474 ] test_predict_rules
-    PASS [ 0.338 ] test_record_refusals
-    PASS [ 0.504 ] test_refusals_by_name
-    PASS [ 0.417 ] test_simulate_seed
-    PASS [ 112.074 ] test_three_compartment
-    PASS [ 96.379 ] test_combined_error_forms
-    PASS [ 0.218 ] test_gaps2_defaults
-    PASS [ 31.422 ] test_fixed_theta_counts
-    PASS [ 51.380 ] test_omega_sigma_fixed
-    PASS [ 20.810 ] test_parameterization
-    PASS [ 0.974 ] test_gaps2_refusals
-    PASS [ 19.955 ] test_focei_ignores_saem
-    PASS [ 12.821 ] test_saem_attributes
-    PASS [ 13.188 ] test_saem_one_eta
-    PASS [ 1.775 ] test_saem_refusals
-    PASS [ 0.200 ] test_saem_defaults
-    PASS [ 0.069 ] test_unknown_method
+    PASS [ 169.569 ] test_fit_attributes
+    PASS [ 1194.830 ] test_covariance_forms
+    PASS [ 97.841 ] test_input_order
+    PASS [ 42.309 ] test_save_load_predicts
+    PASS [ 29.244 ] test_predict_rules
+    PASS [ 0.277 ] test_record_refusals
+    PASS [ 0.552 ] test_refusals_by_name
+    PASS [ 0.355 ] test_simulate_seed
+    PASS [ 118.364 ] test_three_compartment
+    PASS [ 113.599 ] test_combined_error_forms
+    PASS [ 0.122 ] test_gaps2_defaults
+    PASS [ 45.932 ] test_fixed_theta_counts
+    PASS [ 101.084 ] test_omega_sigma_fixed
+    PASS [ 57.128 ] test_parameterization
+    PASS [ 1.550 ] test_gaps2_refusals
+    PASS [ 32.139 ] test_focei_ignores_saem
+    PASS [ 24.777 ] test_saem_attributes
+    PASS [ 137.047 ] test_saem_one_eta
+    PASS [ 2.351 ] test_saem_refusals
+    PASS [ 0.138 ] test_saem_defaults
+    PASS [ 0.043 ] test_unknown_method
 --------
-Summary [ 1719.087 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
+Summary [ 2169.261 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,17 @@
 check: parity_a_import_check_suite
 own_sha256: e44c78f297c340724714c8c9554f748dffa3ee2b14939e6ec590c8d36d36ff7c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-3722051 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58af80000000, nodemask=2)
+2622386 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x791300000000, nodemask=2)
+2622386 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x313f00000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_import_check_suite.mojo 
-    PASS [ 27.517 ] test_import_fixtures_and_sweeps
+    PASS [ 27.460 ] test_import_fixtures_and_sweeps
 --------
-Summary [ 27.517 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 27.460 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

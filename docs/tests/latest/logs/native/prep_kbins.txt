@@ -5,16 +5,16 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 25600
+maxrss_kb: 30720
 --- first error ---
-3437587 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x531f40000000, nodemask=1)
-3437587 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79e900000000, nodemask=2)
+2391764 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10be00000000, nodemask=1)
+2391764 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x789140000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_kbins.mojo 
-    PASS [ 21.107 ] test_strategies
-    PASS [ 5.095 ] test_onehot
-    PASS [ 11.535 ] test_kbins_quantile_methods
-    PASS [ 11.654 ] test_kbins_sample_weight
+    PASS [ 34.259 ] test_strategies
+    PASS [ 12.936 ] test_onehot
+    PASS [ 15.892 ] test_kbins_quantile_methods
+    PASS [ 14.942 ] test_kbins_sample_weight
 --------
-Summary [ 49.393 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 78.030 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

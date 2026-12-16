@@ -1,21 +1,20 @@
 check: parity_b_leiden_check
 own_sha256: 93fb6e812eb3dc29a1aafce5769280c013e57df9693f99bf424a748130a8bd5d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-3723223 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a9b40000000, nodemask=2)
-3723223 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7382c0000000, nodemask=1)
+2623668 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b6e40000000, nodemask=2)
 
 Running 5 tests for bin/tslink-inc/native/parity_b_leiden_check.mojo 
-    PASS [ 3.243 ] test_defaults
-    PASS [ 9.414 ] test_two_triangles
-    PASS [ 0.720 ] test_kl_partition_types
-    PASS [ 0.549 ] test_refusals
-    PASS [ 4.652 ] test_names_and_resolution
+    PASS [ 2.207 ] test_defaults
+    PASS [ 1.562 ] test_two_triangles
+    PASS [ 0.860 ] test_kl_partition_types
+    PASS [ 0.794 ] test_refusals
+    PASS [ 3.151 ] test_names_and_resolution
 --------
-Summary [ 18.580 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 8.576 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,19 +1,18 @@
-3421175 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x581c40000000, nodemask=2)
-3421321 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30e740000000, nodemask=1)
+2379407 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38c200000000, nodemask=2)
 
 Running 12 tests for bin/tsgen/ts_prep_count_data.mojo 
-    PASS [ 3.588 ] test_row_totals
-    PASS [ 6.131 ] test_rule
-    PASS [ 0.293 ] test_log1p
-    PASS [ 1.966 ] test_asinh
-    PASS [ 1.512 ] test_scale
-    PASS [ 1.918 ] test_ranks
-    PASS [ 55.237 ] test_chunked_ranks
-    PASS [ 5.275 ] test_percentiles
-    PASS [ 3.394 ] test_loess
-    PASS [ 4.377 ] test_loess_window
-    PASS [ 0.193 ] test_regress
-    PASS [ 1.752 ] test_select
+    PASS [ 1.180 ] test_row_totals
+    PASS [ 4.353 ] test_rule
+    PASS [ 0.516 ] test_log1p
+    PASS [ 1.180 ] test_asinh
+    PASS [ 1.830 ] test_scale
+    PASS [ 0.293 ] test_ranks
+    PASS [ 122.832 ] test_chunked_ranks
+    PASS [ 3.426 ] test_percentiles
+    PASS [ 2.376 ] test_loess
+    PASS [ 2.492 ] test_loess_window
+    PASS [ 0.587 ] test_regress
+    PASS [ 1.425 ] test_select
 --------
-Summary [ 85.641 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 142.495 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

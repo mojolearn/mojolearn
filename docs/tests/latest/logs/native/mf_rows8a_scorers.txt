@@ -1,16 +1,16 @@
 check: mf_rows8a_scorers
 own_sha256: e9379de8cd9204619b37e4824ea79decaf713d9727c25848c8ed08ebfca20332
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-3425491 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x128040000000, nodemask=1)
+2395046 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x793d40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_rows8a_scorers.mojo 
-    PASS [ 15.947 ] test_mf_rows8a_scorers
+    PASS [ 2.781 ] test_mf_rows8a_scorers
 --------
-Summary [ 15.947 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.781 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

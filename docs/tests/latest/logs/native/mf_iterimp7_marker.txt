@@ -1,16 +1,16 @@
 check: mf_iterimp7_marker
 own_sha256: 4f80e883ce41d2e530d00ab6391e7d5f34b0a5b506e06597490a1399cdada715
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22288
+maxrss_kb: 32768
 --- first error ---
-3436598 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x128300000000, nodemask=1)
+2396034 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bfc80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_iterimp7_marker.mojo 
-    PASS [ 9.012 ] test_mf_iterimp7_marker
+    PASS [ 0.697 ] test_mf_iterimp7_marker
 --------
-Summary [ 9.012 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.697 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

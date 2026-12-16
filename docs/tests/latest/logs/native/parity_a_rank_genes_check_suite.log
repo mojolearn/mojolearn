@@ -1,8 +1,8 @@
-3719280 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x796dc0000000, nodemask=2)
-3719280 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x52f500000000, nodemask=1)
+2621974 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b90c0000000, nodemask=2)
+2622091 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x508580000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_rank_genes_check_suite.mojo 
-    PASS [ 715.509 ] test_rank_genes_groups
+    PASS [ 687.668 ] test_rank_genes_groups
 --------
-Summary [ 715.509 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 687.668 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

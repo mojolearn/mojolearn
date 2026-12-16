@@ -7,13 +7,12 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3404114 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5106c0000000, nodemask=1)
-3404114 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x586280000000, nodemask=2)
+2378879 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b77c0000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_parity_a_numeric_profile_check.mojo 
-    PASS [ 2.187 ] test_parity_numeric_profile_registry
-    PASS [ 3.735 ] test_parity_numeric_profile_models
-    PASS [ 0.953 ] test_parity_numeric_profile_process
+    PASS [ 6.558 ] test_parity_numeric_profile_registry
+    PASS [ 4.849 ] test_parity_numeric_profile_models
+    PASS [ 0.870 ] test_parity_numeric_profile_process
 --------
-Summary [ 6.877 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 12.278 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

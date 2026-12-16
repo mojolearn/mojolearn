@@ -7,11 +7,11 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3412890 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ba500000000, nodemask=2)
-3413200 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x712e40000000, nodemask=1)
+2372581 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b3600000000, nodemask=2)
+2372754 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50ae80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_spectral_prediction.mojo 
-    PASS [ 28.087 ] test_prediction
+    PASS [ 78.784 ] test_prediction
 --------
-Summary [ 28.087 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 78.784 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

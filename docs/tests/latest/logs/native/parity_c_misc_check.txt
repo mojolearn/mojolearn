@@ -1,19 +1,19 @@
 check: parity_c_misc_check
 own_sha256: 2585c853ece15734db009616f7c0e9ec58c11de6ab0fa2faf917fa464825960a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-3726084 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b0680000000, nodemask=2)
-3726084 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x316300000000, nodemask=1)
+2626431 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aec00000000, nodemask=2)
+2626431 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1119c0000000, nodemask=1)
 
 Running 3 tests for bin/tslink-inc/native/parity_c_misc_check.mojo 
-    PASS [ 21.852 ] test_tsne
-    PASS [ 0.679 ] test_bpe_refusals
-    PASS [ 1.150 ] test_layer_norm
+    PASS [ 27.728 ] test_tsne
+    PASS [ 0.620 ] test_bpe_refusals
+    PASS [ 1.725 ] test_layer_norm
 --------
-Summary [ 23.681 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 30.073 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

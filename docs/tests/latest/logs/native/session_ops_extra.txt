@@ -7,17 +7,17 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
-3434460 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59a500000000, nodemask=2)
+2394885 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x397dc0000000, nodemask=2)
 SESSION_OPS_EXTRA unit 0 digest 17666425569970039875
+SESSION_OPS_EXTRA unit 4 digest 17804746399912113030
+SESSION_OPS_EXTRA unit 5 digest 14176535105233549209
 SESSION_OPS_EXTRA unit 1 digest 13466416952338852971
 SESSION_OPS_EXTRA unit 2 digest 7472480254844203257
 SESSION_OPS_EXTRA unit 3 digest 3406428637542561228
-SESSION_OPS_EXTRA unit 4 digest 17804746399912113030
-SESSION_OPS_EXTRA unit 5 digest 14176535105233549209
 PASS SESSION_OPS_EXTRA units 6
 
 Running 1 tests for bin/tsgen/ts_session_ops_extra.mojo 
-    PASS [ 2.958 ] test_session_ops_extra
+    PASS [ 1.974 ] test_session_ops_extra
 --------
-Summary [ 2.958 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.974 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

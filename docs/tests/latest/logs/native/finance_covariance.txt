@@ -5,18 +5,18 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 30580
 --- first error ---
-3431276 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30c700000000, nodemask=1)
-3431276 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b69c0000000, nodemask=2)
+2395473 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18e400000000, nodemask=2)
+2395473 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x318ec0000000, nodemask=1)
 
 Running 6 tests for bin/tsgen/ts_finance_covariance.mojo 
-    PASS [ 0.052 ] test_bodies
-    PASS [ 60.327 ] test_ledoit_wolf
-    PASS [ 24.076 ] test_oas
-    PASS [ 29.797 ] test_shrunk_and_empirical
-    PASS [ 19.471 ] test_queries
-    PASS [ 1.622 ] test_functions
+    PASS [ 0.051 ] test_bodies
+    PASS [ 24.399 ] test_ledoit_wolf
+    PASS [ 18.607 ] test_oas
+    PASS [ 17.384 ] test_shrunk_and_empirical
+    PASS [ 44.698 ] test_queries
+    PASS [ 1.861 ] test_functions
 --------
-Summary [ 135.348 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 107.004 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

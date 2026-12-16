@@ -1,16 +1,16 @@
 check: vdf2_tail2_fold
 own_sha256: e0a2960abecc8999bcfab67a93e26203acb7cf0f08ceaa2b952cc6d115dbc4c8
 rc: 0
-seconds: 2
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 26624
 --- first error ---
-3433259 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59f380000000, nodemask=2)
+2366339 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x101600000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_vdf2_tail2_fold.mojo 
-    PASS [ 0.304 ] test_host_fixtures
+    PASS [ 0.302 ] test_host_fixtures
 --------
-Summary [ 0.304 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.302 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,14 +5,14 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-3422524 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70d240000000, nodemask=1)
+2392151 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39cc00000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_core_state_check.mojo 
-    PASS [ 4.394 ] test_fitted_blob_round_trips_bit_for_bit
-    PASS [ 0.463 ] test_settings_blob_round_trips_unfitted
-    PASS [ 2.149 ] test_meta_clone_is_made_from_settings
+    PASS [ 3.620 ] test_fitted_blob_round_trips_bit_for_bit
+    PASS [ 0.478 ] test_settings_blob_round_trips_unfitted
+    PASS [ 2.182 ] test_meta_clone_is_made_from_settings
 --------
-Summary [ 7.007 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 6.280 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

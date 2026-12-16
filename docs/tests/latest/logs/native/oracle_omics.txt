@@ -1,16 +1,16 @@
 check: oracle_omics
 own_sha256: b7d15f58b14b333c66185cf3c021f3bc0345a45e7838575f744f9a257c8f2588
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-3702769 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3898c0000000, nodemask=2)
+2384466 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79d200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_omics.mojo 
-    PASS [ 1.247 ] test_omics_oracle
+    PASS [ 4.799 ] test_omics_oracle
 --------
-Summary [ 1.247 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.799 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

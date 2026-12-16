@@ -1,7 +1,8 @@
-3428597 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x790a40000000, nodemask=2)
+2396161 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13efc0000000, nodemask=1)
 LOSSBLOCK one_block_squared layers 3 rows 11 outputs 2 loss 0.3930883 old 0.3930883 ref 0.3930883234083405 rel 3.167579597831495e-08 same_old True rows_same True l2_digest 1429443078654781057 loss_digest 1053377247 PASS
 LOSSBLOCK one_block_binary layers 3 rows 11 outputs 1 loss 0.8813805 old 0.8813805 ref 0.881380527885433 rel 3.3443173295843716e-08 same_old True rows_same True l2_digest 11510750841214017153 loss_digest 1063363111 PASS
 LOSSBLOCK higgs_shape layers 2 rows 512 outputs 1 loss 0.8906119 old 0.8906117 ref 0.8906117853073714 rel 1.1415835686895292e-07 same_old False rows_same True l2_digest 7356651440348442651 loss_digest 1063517988 PASS
+2396161 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ae500000000, nodemask=2)
 LOSSBLOCK softmax_tails layers 3 rows 1000 outputs 5 loss 0.901948 old 0.90194786 ref 0.901947794153817 rel 2.0068220754616937e-07 same_old False rows_same True l2_digest 4042717865968719815 loss_digest 1063708176 PASS
 LOSSBLOCK six_layers layers 6 rows 37 outputs 2 loss 8.931115 old 8.931116 ref 8.931116774275495 rel 1.8181643746769762e-07 same_old False rows_same True l2_digest 8226194564688190579 loss_digest 1091495385 PASS
 LOSSBLOCK grid_b64_o1 layers 2 rows 64 outputs 1 loss 0.9306911 old 0.9306911 ref 0.9306910761870075 rel 5.0308552105786785e-08 same_old True rows_same True l2_digest 6082852993451467259 loss_digest 1064190406 PASS
@@ -21,7 +22,7 @@ LOSSBLOCK epoch_higgs batches 1954 epoch 0.60393477 ref 0.6039348585128784 rel 1
 PASS lossblock_cases 19
 
 Running 1 tests for bin/tsgen/ts_autograd_lossblock_cpu.mojo 
-    PASS [ 369.776 ] test_lossblock_cpu
+    PASS [ 280.966 ] test_lossblock_cpu
 --------
-Summary [ 369.776 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 280.966 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

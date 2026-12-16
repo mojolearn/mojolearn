@@ -1,23 +1,23 @@
 check: parity_b_names_check
 own_sha256: 4758054c44488f6a6420e70a554de72a2eec4bc616ebccb86ec99abb9cf5ad24
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
 maxrss_kb: 26624
 --- first error ---
-3730893 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ab600000000, nodemask=2)
+2630300 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x583300000000, nodemask=2)
 
 Running 8 tests for bin/tslink-inc/native/parity_b_names_check.mojo 
-    PASS [ 2.512 ] test_one_to_one_names
-    PASS [ 2.500 ] test_class_prefixed_names
-    PASS [ 0.627 ] test_polynomial_names
-    PASS [ 3.088 ] test_selected_names
-    PASS [ 0.263 ] test_spline_names
-    PASS [ 0.329 ] test_isotonic_name
-    PASS [ 1.292 ] test_imputer_drops_empty
-    PASS [ 0.272 ] test_not_fitted
+    PASS [ 2.248 ] test_one_to_one_names
+    PASS [ 3.106 ] test_class_prefixed_names
+    PASS [ 0.634 ] test_polynomial_names
+    PASS [ 1.058 ] test_selected_names
+    PASS [ 0.255 ] test_spline_names
+    PASS [ 0.259 ] test_isotonic_name
+    PASS [ 0.230 ] test_imputer_drops_empty
+    PASS [ 0.277 ] test_not_fitted
 --------
-Summary [ 10.887 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 8.071 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

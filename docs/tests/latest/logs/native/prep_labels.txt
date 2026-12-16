@@ -5,16 +5,16 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24368
+maxrss_kb: 32768
 --- first error ---
-3428847 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x380a40000000, nodemask=2)
-3428847 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x722440000000, nodemask=1)
+2385020 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x112880000000, nodemask=1)
+2385189 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x582e80000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_labels.mojo 
-    PASS [ 4.292 ] test_label_encoder
-    PASS [ 5.178 ] test_label_binarizer
-    PASS [ 25.985 ] test_multilabel_binarizer
-    PASS [ 3.168 ] test_multilabel_indicator
+    PASS [ 8.074 ] test_label_encoder
+    PASS [ 8.919 ] test_label_binarizer
+    PASS [ 55.347 ] test_multilabel_binarizer
+    PASS [ 10.263 ] test_multilabel_indicator
 --------
-Summary [ 38.624 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 82.605 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

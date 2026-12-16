@@ -1,8 +1,7 @@
-3436320 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58a840000000, nodemask=2)
-3436344 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x311100000000, nodemask=1)
+2364557 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78d200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_meta_runs_gil_free.mojo 
-    PASS [ 22.830 ] test_meta_runs_gil_free
+    PASS [ 10.423 ] test_meta_runs_gil_free
 --------
-Summary [ 22.830 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.423 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

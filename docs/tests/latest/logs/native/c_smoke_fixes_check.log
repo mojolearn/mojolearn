@@ -1,14 +1,15 @@
-3432342 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x338dc0000000, nodemask=1)
+2361547 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5abcc0000000, nodemask=2)
+2361547 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x702c00000000, nodemask=1)
 
 Running 8 tests for bin/tsgen/ts_c_smoke_fixes_check.mojo 
-    PASS [ 6.111 ] test_set_params_held_nested
-    PASS [ 0.023 ] test_sparse_dst_values_only
+    PASS [ 3.455 ] test_set_params_held_nested
+    PASS [ 0.028 ] test_sparse_dst_values_only
     PASS [ 0.001 ] test_index_base_add_body
-    PASS [ 5.856 ] test_gp_kernel_handle
-    PASS [ 1.023 ] test_index_base_positions
-    PASS [ 1.086 ] test_causal_lm_generate_and_stream_ids
+    PASS [ 2.834 ] test_gp_kernel_handle
+    PASS [ 1.295 ] test_index_base_positions
+    PASS [ 1.129 ] test_causal_lm_generate_and_stream_ids
     PASS [ 0.001 ] test_index_base_add
-    PASS [ 0.736 ] test_streamed_class_weight_keys_reaching_no_class
+    PASS [ 0.764 ] test_streamed_class_weight_keys_reaching_no_class
 --------
-Summary [ 14.838 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 9.507 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,20 +1,21 @@
 check: parity_b_misc_check
 own_sha256: a5fd4973410d3c18eadb37318cfb70fc310b3f33dba4e4beca77ceaa081baa04
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-3723938 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3911c0000000, nodemask=2)
+2625387 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59abc0000000, nodemask=2)
+2625387 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x520dc0000000, nodemask=1)
 
 Running 5 tests for bin/tslink-inc/native/parity_b_misc_check.mojo 
-    PASS [ 12.446 ] test_leave_p_out_order
-    PASS [ 0.202 ] test_kfold_too_many_splits
-    PASS [ 1.911 ] test_classical_mds_refusal
-    PASS [ 3.388 ] test_sgd_fit_loop_after
-    PASS [ 0.369 ] test_sgd_fit_loop_before
+    PASS [ 8.628 ] test_leave_p_out_order
+    PASS [ 0.339 ] test_kfold_too_many_splits
+    PASS [ 5.667 ] test_classical_mds_refusal
+    PASS [ 4.983 ] test_sgd_fit_loop_after
+    PASS [ 0.193 ] test_sgd_fit_loop_before
 --------
-Summary [ 18.319 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 19.811 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

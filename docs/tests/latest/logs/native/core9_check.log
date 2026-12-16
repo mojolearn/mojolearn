@@ -1,12 +1,12 @@
-3711840 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a3500000000, nodemask=2)
+2614359 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19d4c0000000, nodemask=2)
 
 Running 6 tests for bin/tslink-inc/native/core9_check.mojo 
-    PASS [ 3.390 ] test_class_word_kept
-    PASS [ 1.181 ] test_default_class_added
-    PASS [ 0.401 ] test_text_labels_encode
-    PASS [ 0.029 ] test_text_label_missing_refused
-    PASS [ 0.038 ] test_text_label_mixed_refused
+    PASS [ 3.077 ] test_class_word_kept
+    PASS [ 1.207 ] test_default_class_added
+    PASS [ 0.471 ] test_text_labels_encode
+    PASS [ 0.050 ] test_text_label_missing_refused
+    PASS [ 0.052 ] test_text_label_mixed_refused
     PASS [ 0.021 ] test_text_labels_no_str_refused
 --------
-Summary [ 5.063 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 4.880 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

@@ -5,14 +5,14 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-3413016 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73c480000000, nodemask=1)
+2380890 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78cdc0000000, nodemask=2)
 
 Running 3 tests for bin/tsstage/checks/native_tests/training_small_mlp_relations.mojo 
-    PASS [ 0.997 ] test_predict
-    PASS [ 0.359 ] test_apply
-    PASS [ 0.357 ] test_steps
+    PASS [ 0.798 ] test_predict
+    PASS [ 0.744 ] test_apply
+    PASS [ 0.335 ] test_steps
 --------
-Summary [ 1.714 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1.878 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

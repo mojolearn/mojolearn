@@ -1,24 +1,24 @@
 check: interchange_check
-own_sha256: e8d4b1bdf3f9eefb39a90cbf2f37cb4261acca39af83c11f88b3407459b12381
+own_sha256: 5ace3a4faf03f314ee8ca98e0e42df6d26ea6142168f552628b4e26e533ddfa8
 rc: 0
 seconds: 0
-cases: 11
+cases: 16
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 26624
 --- first error ---
-Running 11 tests for bin/tsgen/ts_interchange_check.mojo 
-    PASS [ 0.028 ] test_a_host_tensor_is_the_strided_array_of_its_values
-    PASS [ 0.231 ] test_element_strides_become_byte_strides_and_convert_as_strided
-    PASS [ 0.020 ] test_device_tensors_and_refusals
-    PASS [ 0.001 ] test_dlpack_free_calls_the_deleter_once
-    PASS [ 0.026 ] test_one_clean_arrow_chunk_is_read_in_place
-    PASS [ 0.023 ] test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype
-    PASS [ 0.010 ] test_a_fixed_size_list_is_the_strided_matrix
-    PASS [ 0.066 ] test_a_result_field_out_as_dlpack_without_a_copy
-    PASS [ 0.010 ] test_a_result_field_out_as_arrow_without_a_copy
-    PASS [ 0.001 ] test_a_lend_releases_its_owner_once
-    PASS [ 0.004 ] test_a_lent_matrix_is_a_fixed_size_list_arrow_imports
+    PASS [ 0.030 ] test_one_clean_arrow_chunk_is_read_in_place
+    PASS [ 0.020 ] test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype
+    PASS [ 0.020 ] test_a_fixed_size_list_is_the_strided_matrix
+    PASS [ 0.086 ] test_a_result_field_out_as_dlpack_without_a_copy
+    PASS [ 0.009 ] test_a_result_field_out_as_arrow_without_a_copy
+    PASS [ 0.002 ] test_a_lend_releases_its_owner_once
+    PASS [ 0.002 ] test_a_lent_matrix_is_a_fixed_size_list_arrow_imports
+    PASS [ 0.162 ] test_a_category_is_one_key_whatever_piece_carries_it
+    PASS [ 0.031 ] test_a_missing_value_is_the_one_missing_category_in_every_piece
+    PASS [ 0.057 ] test_fixed_width_text_that_spells_numbers_is_read_as_them_and_other_text_refused_by_its_cell
+    PASS [ 0.018 ] test_an_arrow_text_column_outside_cat_features_and_another_arrow_type_are_refused_by_name
+    PASS [ 0.012 ] test_an_eval_set_table_is_keyed_as_x_and_refused_under_its_own_name
 --------
-Summary [ 0.423 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 0.877 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

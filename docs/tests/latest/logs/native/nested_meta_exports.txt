@@ -5,15 +5,15 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-3719206 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x129300000000, nodemask=1)
-3719724 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bd200000000, nodemask=2)
+2619981 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18b1c0000000, nodemask=2)
+2620417 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11f5c0000000, nodemask=1)
 
 Running 3 tests for bin/tslink-inc/native/nested_meta_exports.mojo 
-    PASS [ 62.278 ] test_exports_outlive_their_meta
-    PASS [ 23.020 ] test_fitted_copies_answer_their_shape
-    PASS [ 9.150 ] test_fingerprint_gp_copy_answers_bits
+    PASS [ 75.666 ] test_exports_outlive_their_meta
+    PASS [ 22.025 ] test_fitted_copies_answer_their_shape
+    PASS [ 11.008 ] test_fingerprint_gp_copy_answers_bits
 --------
-Summary [ 94.449 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 108.700 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

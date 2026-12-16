@@ -1,16 +1,16 @@
 check: xseq_entry_glue
 own_sha256: 417a3e13df18fc55811d861f8bf3bb090bce138d94bf1972f0b4b03cee2f3930
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-3427981 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x500040000000, nodemask=1)
+2394996 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x394900000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xseq_entry_glue.mojo 
-    PASS [ 10.596 ] test_unpublished_then_published_cases
+    PASS [ 1.963 ] test_unpublished_then_published_cases
 --------
-Summary [ 10.596 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.963 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

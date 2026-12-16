@@ -1,7 +1,8 @@
-3419011 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a4e40000000, nodemask=2)
+2381907 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x706f00000000, nodemask=1)
+2381907 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x793b40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_metric_input_residency_words.mojo 
-    PASS [ 0.995 ] test_metric_input_residency_words
+    PASS [ 3.419 ] test_metric_input_residency_words
 --------
-Summary [ 0.995 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.419 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

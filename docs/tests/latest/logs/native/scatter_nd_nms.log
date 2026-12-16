@@ -1,22 +1,21 @@
-3407752 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b5600000000, nodemask=2)
-3407752 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13f9c0000000, nodemask=1)
+2391020 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bd9c0000000, nodemask=2)
 SCATTER_ND_NMS none digest 4026744663028208291
-SCATTER_ND_NMS unit 0 seconds 0.00024558
+SCATTER_ND_NMS unit 0 seconds 0.00019747700000000002
 SCATTER_ND_NMS add digest 18043973804428409083
-SCATTER_ND_NMS unit 1 seconds 3.0491000000000003e-05
+SCATTER_ND_NMS unit 1 seconds 2.9921e-05
 SCATTER_ND_NMS fold digest 7664914972476253369
-SCATTER_ND_NMS unit 2 seconds 4.4022e-05
-SCATTER_ND_NMS unit 3 seconds 3.6372000000000003e-05
+SCATTER_ND_NMS unit 2 seconds 3.3931000000000004e-05
+SCATTER_ND_NMS unit 3 seconds 3.3911e-05
 SCATTER_ND_NMS onnx digest 2266514228234221561
-SCATTER_ND_NMS unit 4 seconds 0.000130695
+SCATTER_ND_NMS unit 4 seconds 8.8483e-05
 SCATTER_ND_NMS nan digest 13430748789709677259
-SCATTER_ND_NMS unit 5 seconds 2.3961000000000003e-05
+SCATTER_ND_NMS unit 5 seconds 2.6411000000000002e-05
 SCATTER_ND_NMS ties digest 8353262553370483457
-SCATTER_ND_NMS unit 6 seconds 1.83e-05
+SCATTER_ND_NMS unit 6 seconds 1.7181e-05
 PASS SCATTER_ND_NMS units 7
 
 Running 1 tests for bin/tsgen/ts_scatter_nd_nms.mojo 
-    PASS [ 26.230 ] test_scatter_nd_nms
+    PASS [ 2.602 ] test_scatter_nd_nms
 --------
-Summary [ 26.230 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.602 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,8 +1,8 @@
-3402736 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18e3c0000000, nodemask=2)
-3402937 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10aa40000000, nodemask=1)
+2360837 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b6a80000000, nodemask=2)
+2360837 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10b9c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_member_abi.mojo 
-    PASS [ 3.200 ] test_member_abi
+    PASS [ 7.046 ] test_member_abi
 --------
-Summary [ 3.200 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.046 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

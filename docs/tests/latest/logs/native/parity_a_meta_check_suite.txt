@@ -1,16 +1,17 @@
 check: parity_a_meta_check_suite
 own_sha256: 253e7fada9ad3bbd043abe8a554dd03eb1d36725dc2b85ad1a30c2c0d85b265a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 26624
 --- first error ---
-3716781 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38f180000000, nodemask=2)
+2619301 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1be0c0000000, nodemask=2)
+2619301 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1102c0000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_meta_check_suite.mojo 
-    PASS [ 20.610 ] test_meta_boundary
+    PASS [ 22.683 ] test_meta_boundary
 --------
-Summary [ 20.610 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.683 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

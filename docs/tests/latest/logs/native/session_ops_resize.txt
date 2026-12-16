@@ -1,11 +1,11 @@
 check: session_ops_resize
 own_sha256: 04a24b93e953ea3a09ec93f053257e2d71cd173cebd6b7ba8c009e4df002766a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
 SESSION_OPS_RESIZE interpolate bilinear per-axis 2 x 1.5 digest 152415721232817326
 SESSION_OPS_RESIZE interpolate bilinear x1.5 recompute digest 7819479050343101250
@@ -17,8 +17,8 @@ SESSION_OPS_RESIZE pad replicate 2d digest 13928732600957417547
 SESSION_OPS_RESIZE pad replicate 1d digest 11323736214343090107
 
 Running 2 tests for bin/tsgen/ts_session_ops_resize.mojo 
-    PASS [ 3.357 ] test_session_ops_resize_cases
-    PASS [ 0.053 ] test_session_ops_resize_refusals
+    PASS [ 3.373 ] test_session_ops_resize_cases
+    PASS [ 0.038 ] test_session_ops_resize_refusals
 --------
-Summary [ 3.410 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.412 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

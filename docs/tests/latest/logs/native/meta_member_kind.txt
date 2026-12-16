@@ -5,12 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 26624
 --- first error ---
-3437477 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11b600000000, nodemask=1)
+2368729 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x594b00000000, nodemask=2)
+2368796 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70c300000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_meta_member_kind.mojo 
-    PASS [ 102.158 ] test_meta_member_kind
+    PASS [ 46.699 ] test_meta_member_kind
 --------
-Summary [ 102.158 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 46.699 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,8 @@
-3720075 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a2380000000, nodemask=2)
+2620950 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b7300000000, nodemask=2)
+2620950 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x310d40000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_bayes_check_suite.mojo 
-    PASS [ 66.110 ] test_mcmc_samplers_and_user_models
+    PASS [ 56.981 ] test_mcmc_samplers_and_user_models
 --------
-Summary [ 66.110 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 56.981 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

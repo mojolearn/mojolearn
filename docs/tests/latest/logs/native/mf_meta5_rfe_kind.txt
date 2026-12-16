@@ -1,18 +1,18 @@
 check: mf_meta5_rfe_kind
 own_sha256: af6cf19cc9805cf45fcff59f651a1d5c6cf22a686416d35e2692318f24d46ba7
 rc: 0
-seconds: 3
+seconds: 2
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27680
+maxrss_kb: 24576
 --- first error ---
-3431698 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x787780000000, nodemask=2)
-3431698 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x729800000000, nodemask=1)
+2364886 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x583b00000000, nodemask=2)
+2364886 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x529fc0000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_mf_meta5_rfe_kind.mojo 
-    PASS [ 713.322 ] test_rfe_kind_equals_run
-    PASS [ 703.089 ] test_rfe_kind_over_meta_base
+    PASS [ 278.172 ] test_rfe_kind_equals_run
+    PASS [ 651.926 ] test_rfe_kind_over_meta_base
 --------
-Summary [ 1416.411 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 930.098 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,12 +1,12 @@
-3427141 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11ac80000000, nodemask=1)
-3427141 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x385c00000000, nodemask=2)
+2384198 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x785fc0000000, nodemask=2)
+2384198 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11eb40000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_parity_a_stats_check.mojo 
-    PASS [ 5.682 ] test_mwu_sizes
-    PASS [ 1.398 ] test_wilcoxon_sizes
-    PASS [ 0.718 ] test_multitest_words
-    PASS [ 0.007 ] test_trim_sizes
-    PASS [ 0.477 ] test_t_interval
+    PASS [ 10.620 ] test_mwu_sizes
+    PASS [ 1.440 ] test_wilcoxon_sizes
+    PASS [ 3.938 ] test_multitest_words
+    PASS [ 0.010 ] test_trim_sizes
+    PASS [ 1.785 ] test_t_interval
 --------
-Summary [ 8.284 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 17.796 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

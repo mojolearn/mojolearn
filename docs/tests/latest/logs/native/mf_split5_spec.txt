@@ -1,16 +1,17 @@
 check: mf_split5_spec
 own_sha256: 85d97d91210f68cc6de9ea8c431537a210b7d784d4a8bfa526ba88746e479773
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-3437068 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72b100000000, nodemask=1)
+2366332 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a8f40000000, nodemask=2)
+2366332 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12dbc0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_mf_split5_spec.mojo 
-    PASS [ 36.292 ] test_mf_split5_spec
+    PASS [ 29.897 ] test_mf_split5_spec
 --------
-Summary [ 36.292 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 29.897 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

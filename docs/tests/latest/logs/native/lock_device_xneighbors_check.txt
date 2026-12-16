@@ -1,23 +1,23 @@
 check: lock_device_xneighbors_check
 own_sha256: 6fd1fc99c17d9c3b68245a7f67b291b1362633084155a7b565713ff3d996de82
 rc: 0
-seconds: 0
+seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 22528
 --- first error ---
-3717954 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x113900000000, nodemask=1)
-3717954 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x380540000000, nodemask=2)
+2620246 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a34c0000000, nodemask=2)
+2620706 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32fec0000000, nodemask=1)
 
 Running 7 tests for bin/tslink-inc/native/lock_device_xneighbors_check.mojo 
-    PASS [ 6.264 ] test_polynomial_count_sketch_threads
-    PASS [ 2.659 ] test_additive_chi2_threads
-    PASS [ 3.354 ] test_skewed_chi2_threads
-    PASS [ 3.594 ] test_knn_imputer_threads
-    PASS [ 13.212 ] test_nearest_centroid_threads
-    PASS [ 9.389 ] test_local_outlier_factor_threads
-    PASS [ 10.214 ] test_phenograph_threads
+    PASS [ 7.392 ] test_polynomial_count_sketch_threads
+    PASS [ 2.149 ] test_additive_chi2_threads
+    PASS [ 3.426 ] test_skewed_chi2_threads
+    PASS [ 3.726 ] test_knn_imputer_threads
+    PASS [ 2.551 ] test_nearest_centroid_threads
+    PASS [ 4.084 ] test_local_outlier_factor_threads
+    PASS [ 5.831 ] test_phenograph_threads
 --------
-Summary [ 48.689 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 29.162 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

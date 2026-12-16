@@ -1,9 +1,9 @@
-3727612 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18cb40000000, nodemask=2)
+2628126 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3aae00000000, nodemask=2)
 
 Running 3 tests for bin/tslink-inc/native/parity_c_transformer_check.mojo 
-    PASS [ 5.206 ] test_surface_refusals
-    PASS [ 1.665 ] test_state_and_session
-    PASS [ 1.020 ] test_state_refusals
+    PASS [ 7.517 ] test_surface_refusals
+    PASS [ 3.060 ] test_state_and_session
+    PASS [ 1.962 ] test_state_refusals
 --------
-Summary [ 7.892 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 12.540 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

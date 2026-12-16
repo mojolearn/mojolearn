@@ -1,16 +1,16 @@
 check: core_program_loop_append
 own_sha256: 26a2e8ae77779fa806f84a836dafc628ee48b71b7c5dde59760d91324400e4b4
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
-3410153 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ab0c0000000, nodemask=2)
+2368804 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5afc00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_program_loop_append.mojo 
-    PASS [ 3.145 ] test_program_loop_append
+    PASS [ 2.809 ] test_program_loop_append
 --------
-Summary [ 3.145 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.809 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

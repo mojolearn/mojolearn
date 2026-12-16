@@ -1,8 +1,7 @@
-3425172 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x706e40000000, nodemask=1)
-3425172 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59c3c0000000, nodemask=2)
+2382093 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11f380000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_mf_lin6_cv.mojo 
-    PASS [ 8.133 ] test_mf_lin6_cv
+    PASS [ 25.377 ] test_mf_lin6_cv
 --------
-Summary [ 8.133 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 25.377 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-3692732 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0040000000, nodemask=2)
+2378216 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bf840000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_r9d_scorers.mojo 
-    PASS [ 1.574 ] test_mf_r9d_scorers
+    PASS [ 11.353 ] test_mf_r9d_scorers
 --------
-Summary [ 1.574 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.353 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

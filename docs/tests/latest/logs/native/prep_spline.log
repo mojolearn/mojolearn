@@ -1,8 +1,8 @@
-3426131 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ac4c0000000, nodemask=2)
+2384406 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5aae80000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_prep_spline.mojo 
-    PASS [ 14.363 ] test_spline
-    PASS [ 26.430 ] test_spline_options
+    PASS [ 17.004 ] test_spline
+    PASS [ 40.210 ] test_spline_options
 --------
-Summary [ 40.794 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 57.214 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

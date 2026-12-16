@@ -1,16 +1,16 @@
 check: nn_pgseq
 own_sha256: fc253145d39d854bc027d358c16bbcd4e81b20513302ffdc87ea57ae5898e4aa
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 24576
 --- first error ---
-3520085 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a0400000000, nodemask=2)
+2371123 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a0b00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_nn_pgseq.mojo 
-    PASS [ 7.101 ] test_nn_pgseq
+    PASS [ 3.328 ] test_nn_pgseq
 --------
-Summary [ 7.101 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.328 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

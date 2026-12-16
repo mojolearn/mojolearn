@@ -1,17 +1,16 @@
 check: training_autograd_model
 own_sha256: 95d73226325dc60bb3a0389c8f69433c0f37212825044ab00bd8c44006b58c55
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24576
 --- first error ---
-3407112 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39a940000000, nodemask=2)
-3407325 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x120240000000, nodemask=1)
+2374168 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bae40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_training_autograd_model.mojo 
-    PASS [ 114.222 ] test_autograd_model
+    PASS [ 117.609 ] test_autograd_model
 --------
-Summary [ 114.222 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 117.609 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

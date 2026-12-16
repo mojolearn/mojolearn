@@ -1,16 +1,17 @@
 check: umap_ops
 own_sha256: 64546b7fbebe4e7023bde1278cc39a50e79db52ee31882015f9f9020a2253a4c
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26200
 --- first error ---
-3420213 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x193840000000, nodemask=2)
+2389574 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a01c0000000, nodemask=2)
+2389574 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x534e00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_umap_ops.mojo 
-    PASS [ 25.167 ] test_cases
+    PASS [ 70.697 ] test_cases
 --------
-Summary [ 25.167 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 70.697 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
-3721719 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59a140000000, nodemask=2)
-3721719 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x525840000000, nodemask=1)
+2623238 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aab00000000, nodemask=2)
+2623238 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x528840000000, nodemask=1)
 
 Running 4 tests for bin/tslink-inc/native/parity_b_cholesky_check.mojo 
-    PASS [ 21.102 ] test_failed_factor
-    PASS [ 8.521 ] test_loaded_solves
-    PASS [ 1.276 ] test_load_refusals
-    PASS [ 14.357 ] test_round_trip
+    PASS [ 17.998 ] test_failed_factor
+    PASS [ 7.113 ] test_loaded_solves
+    PASS [ 2.772 ] test_load_refusals
+    PASS [ 10.387 ] test_round_trip
 --------
-Summary [ 45.257 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 38.271 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -5,13 +5,13 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 30720
 --- first error ---
-3429193 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19fcc0000000, nodemask=2)
+2394560 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0980000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_prep_simple_imputer.mojo 
-    PASS [ 15.801 ] test_simple_imputer_strategies
-    PASS [ 13.450 ] test_simple_imputer_numeric_missing
+    PASS [ 8.695 ] test_simple_imputer_strategies
+    PASS [ 14.853 ] test_simple_imputer_numeric_missing
 --------
-Summary [ 29.252 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 23.548 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

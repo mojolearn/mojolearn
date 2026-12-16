@@ -1,7 +1,8 @@
-3415369 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x396680000000, nodemask=2)
+2386313 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b7600000000, nodemask=2)
+2386313 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5156c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_member_class_weight.mojo 
-    PASS [ 10.988 ] test_member_class_weight
+    PASS [ 26.829 ] test_member_class_weight
 --------
-Summary [ 10.988 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 26.829 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,4 +1,4 @@
-3412023 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79d340000000, nodemask=2)
+2383383 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b3100000000, nodemask=2)
 PASS pass1/softmax_cross_entropy_vs_rows_mean elements 16 bits equal, digest 6136466020378330744
 PASS pass1/softmax_cross_entropy_vs_dense elements 16 digest 6136466020378330744
 PASS pass1/sequential_fused_vs_composed elements 67 digest 14122068851798763795
@@ -15,7 +15,7 @@ PASS pass1/core/accumulate/reshape_operand elements 12 digest 399904006550703507
 PASS pass1_cases 5
 
 Running 1 tests for bin/tsgen/ts_autograd_pass1_cpu.mojo 
-    PASS [ 0.945 ] test_pass1_cpu
+    PASS [ 0.805 ] test_pass1_cpu
 --------
-Summary [ 0.945 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.805 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

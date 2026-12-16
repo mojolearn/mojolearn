@@ -5,15 +5,16 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-3414833 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18f600000000, nodemask=2)
+2630464 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bcd40000000, nodemask=2)
+2630593 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13e8c0000000, nodemask=1)
 
 Running 4 tests for bin/tsgen/ts_archive_linear.mojo 
-    PASS [ 1.618 ] test_plan
-    PASS [ 2.774 ] test_refusal
-    PASS [ 1.482 ] test_scalar
-    PASS [ 0.280 ] test_bytes_repr
+    PASS [ 2.101 ] test_plan
+    PASS [ 1.311 ] test_refusal
+    PASS [ 1.226 ] test_scalar
+    PASS [ 0.173 ] test_bytes_repr
 --------
-Summary [ 6.155 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 4.813 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

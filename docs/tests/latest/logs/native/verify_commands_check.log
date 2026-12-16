@@ -1,16 +1,17 @@
-3706001 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1aa940000000, nodemask=2)
+2473588 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x318d00000000, nodemask=1)
+2473588 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a0d40000000, nodemask=2)
 
 Running 10 tests for bin/tsgen/ts_verify_commands_check.mojo 
-    PASS [ 0.067 ] test_lcg_rule
-    PASS [ 0.068 ] test_challenge_bump
-    PASS [ 0.136 ] test_commitment
-    PASS [ 0.061 ] test_oracle
-    PASS [ 0.217 ] test_answer_values
-    PASS [ 0.036 ] test_answer_text_shape_tamper
-    PASS [ 0.037 ] test_answer_member_checks
-    PASS [ 0.029 ] test_answer_absent_and_moved_extent
-    PASS [ 0.011 ] test_answer_per_call
-    PASS [ 1.054 ] test_show_paths_record
+    PASS [ 0.090 ] test_lcg_rule
+    PASS [ 0.079 ] test_challenge_bump
+    PASS [ 0.135 ] test_commitment
+    PASS [ 0.069 ] test_oracle
+    PASS [ 3.319 ] test_answer_values
+    PASS [ 0.056 ] test_answer_text_shape_tamper
+    PASS [ 0.055 ] test_answer_member_checks
+    PASS [ 0.039 ] test_answer_absent_and_moved_extent
+    PASS [ 0.014 ] test_answer_per_call
+    PASS [ 1.620 ] test_show_paths_record
 --------
-Summary [ 1.720 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 5.481 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

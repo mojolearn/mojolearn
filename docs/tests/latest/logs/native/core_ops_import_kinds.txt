@@ -1,16 +1,17 @@
 check: core_ops_import_kinds
 own_sha256: 80c7bfebe10142a7725ca90e9bbc7565ad4ed2e1bbae7febf979c55cb74843a5
 rc: 0
-seconds: 2
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3431330 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x517cc0000000, nodemask=1)
+2374835 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x531840000000, nodemask=1)
+2374835 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79c240000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_ops_import_kinds.mojo 
-    PASS [ 66.753 ] test_ops_import_kinds
+    PASS [ 24.875 ] test_ops_import_kinds
 --------
-Summary [ 66.753 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.875 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,10 +1,11 @@
-3426750 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x183bc0000000, nodemask=2)
+2390553 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3006c0000000, nodemask=1)
+2390819 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x791640000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_discriminant.mojo 
-    PASS [ 36.779 ] test_lda
-    PASS [ 28.523 ] test_qda
-    PASS [ 10.341 ] test_priors
-    PASS [ 81.097 ] test_solvers_and_shrinkage
+    PASS [ 35.102 ] test_lda
+    PASS [ 25.334 ] test_qda
+    PASS [ 10.513 ] test_priors
+    PASS [ 98.336 ] test_solvers_and_shrinkage
 --------
-Summary [ 156.742 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 169.286 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

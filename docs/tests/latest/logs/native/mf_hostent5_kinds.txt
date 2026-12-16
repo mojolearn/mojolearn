@@ -1,16 +1,17 @@
 check: mf_hostent5_kinds
 own_sha256: ac023e10528b7fd1053dae996f197f567e95ef5db0e7b8c4a30667a81a5af370
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3437965 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5abe80000000, nodemask=2)
+2392771 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x525b00000000, nodemask=1)
+2392771 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b7e80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_hostent5_kinds.mojo 
-    PASS [ 7.167 ] test_mf_hostent5_kinds
+    PASS [ 5.022 ] test_mf_hostent5_kinds
 --------
-Summary [ 7.167 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.022 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

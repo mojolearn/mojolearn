@@ -1,4 +1,4 @@
-3432366 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a5dc0000000, nodemask=2)
+2364038 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b3080000000, nodemask=2)
 NEURAL_BLOCKS silu params 68 digest 15390720245286528476
 NEURAL_BLOCKS gelu params 68 digest 15702544291471133839
 NEURAL_BLOCKS gelu_tanh params 68 digest 13442410410682244557
@@ -17,10 +17,9 @@ NEURAL_BLOCKS lstm params 254 digest 7523404038236957900
 NEURAL_BLOCKS gru params 204 digest 13875279828165859179
 NEURAL_BLOCKS selective_scan_n4 params 123 digest 12107700610124185639
 NEURAL_BLOCKS selective_scan_n8 params 175 digest 3944575162351859353
-3432366 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x135f00000000, nodemask=1)
+2364038 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x305f00000000, nodemask=1)
 NEURAL_BLOCKS ssd_scan_h1 params 1735 digest 13223243358280786975
-3432366 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a5e00000000, nodemask=2)
-3432366 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x135f40000000, nodemask=1)
+2364038 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x305f40000000, nodemask=1)
 NEURAL_BLOCKS ssd_scan_h2 params 1932 digest 11601189536576961029
 NEURAL_BLOCKS trapezoid_scan_h2 params 162 digest 9596372206100812605
 NEURAL_BLOCKS trapezoid_scan_h1 params 109 digest 5371293045682281016
@@ -32,9 +31,9 @@ PASS NEURAL_BLOCKS lm_head token loss 2
 PASS NEURAL_BLOCKS embedding seeded probe 7 ids 32 outputs
 
 Running 3 tests for bin/tsgen/ts_neural_blocks.mojo 
-    PASS [ 7518.655 ] test_neural_blocks
-    PASS [ 6.810 ] test_lm_head_token_loss
-    PASS [ 0.104 ] test_embedding_seeded_probe
+    PASS [ 9353.552 ] test_neural_blocks
+    PASS [ 3.612 ] test_lm_head_token_loss
+    PASS [ 0.086 ] test_embedding_seeded_probe
 --------
-Summary [ 7525.571 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 9357.250 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 
