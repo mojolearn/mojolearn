@@ -1510,7 +1510,7 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
         return
     if not children:
         raise Error("NotImplementedError: mojolearn core C API: a parameter grid value that is an estimator is not "
-            + "saved to bytes (lane META-SAVE: grid over estimators)")
+            + "saved to bytes")
     w.word(len(v.handles))
     for i in range(len(v.handles)):  # small-loop(the handles of one estimator value)
         var h = Int(v.handles[i])

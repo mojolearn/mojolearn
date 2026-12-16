@@ -599,7 +599,8 @@ def _km_admit(entry: MemberStatePtr) raises -> Bool:
     var kernel = _param(entry, "kernel")
     if kernel.kind == SCHEMA_VALUE_TEXT and kernel.text == "laplacian":
         raise Error("ValueError: parallel kernel methods refuse kernel='laplacian' by name: its L1 "
-                    + "distance matrix has no distributed row seam in this lane")
+                    + "distance matrix is not computed across several devices; use another kernel or the "
+                    + "single-device estimator")
     return ridge
 
 

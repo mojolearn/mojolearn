@@ -550,7 +550,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:167-168 p3gbdt_rules R13 (:1916)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "grow_policy", "kind": "str", "value": "Region"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: grow_policy='Region' is EGrowPolicy::Region, which no lane implements (greedy_search_helper.cpp:325-350); reachable values are ('SymmetricTree', 'Depthwise', 'Lossguide')"}},
+     "refusal": {"text": "NotImplementedError: mojolearn: grow_policy='Region' is not implemented; the values it takes are ('SymmetricTree', 'Depthwise', 'Lossguide')"}},
 
     {"name": "p3gbdt_rules_r14_grow_policy",
      "fixture": "capi/tests/smoke_p3gbdt.h:169-170 p3gbdt_rules R14 (:1920)",

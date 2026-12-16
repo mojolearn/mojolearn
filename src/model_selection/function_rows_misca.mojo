@@ -30,4 +30,4 @@ def fn_misca_route(table: String) raises -> FunctionRoute:
         return FunctionRoute(EntryRef(host_fn_entry_v1, entry_ref_word(m, v, HOST_FN_OPERATION_COUNT)))
     if table == MSEL_CV_ABI:
         return FunctionRoute(EntryRef(msel_cv_entry_v1, entry_ref_word(m, v, MSEL_CV_OPERATION_COUNT)))
-    raise Error("RuntimeError: mojolearn core: no lane misc-a function row for table '" + table + "'")
+    raise Error("RuntimeError: mojolearn core: no function row for table '" + table + "'")
