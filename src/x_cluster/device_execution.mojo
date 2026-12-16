@@ -17,8 +17,9 @@ from x_cluster.entries import (
 )
 from x_cluster.minibatch_ptr import (
     MBK_DEVSCAN_ANY, MBK_IDN_RESIDENT, MBK_NONFINITE_MSG, MBK_ZEROCOPY,
-    minibatch_entry_ptr, minibatch_entry_ptr_idn,
+    minibatch_entry_ptr_idn,
 )
+# `minibatch_entry_ptr` (x_cluster/minibatch_ptr_fast.mojo, fast-only) is imported inside `comptime if MBK_ZEROCOPY`
 from x_cluster.out import ClusterOut
 
 
@@ -70,6 +71,7 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
     # the Apple zero-copy routes read host pointers, so a fold word skips them and takes the slot forms below
     # (lane vdf2-tail), which read X only as a device slot in every mode.
     comptime if MBK_ZEROCOPY:
+        from x_cluster.minibatch_ptr_fast import minibatch_entry_ptr
         if which == ENTRY_MINIBATCH and count > 0 and source >= 0:
             var a0 = read_f32(auxiliary, auxiliary_count) if auxiliary_count > 0 else List[Float32]()
             var xp = f32_ptr(source)
