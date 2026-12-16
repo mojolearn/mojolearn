@@ -63,6 +63,26 @@ u64_text <- function(raw8) {
   paste0(sprintf("%d", limbs[[1L]]), paste(sprintf("%04d", limbs[-1L]), collapse = ""))
 }
 
+# THE EXACT DECIMAL TEXTS of a 64-bit integer answer (core/schema/int_ranges/int_ranges.json: a bit64::integer64 where
+# bit64 is installed, else its decimal texts; never a double), in R's column-major order. bit64's own text, not the
+# glue's, so the check does not read the answer with the code that made it.
+int_text <- function(x) {
+  if (inherits(x, "integer64")) return(as.character(x))
+  if (is.character(x)) return(as.vector(x))
+  stop(sprintf("a 64-bit integer answer came as %s (%s), neither a bit64::integer64 nor its decimal text",
+               class(x)[[1L]], typeof(x)))
+}
+
+# R's numbers of an integer answer (exact below 2^53), its dim kept: the package's own reading of one.
+num <- function(x) mojolearn:::.ml_whole(x, "a forms test value")
+
+# Doubles whose 8 bytes are the int64 words given as little-endian bytes, 8 per word (the glue's carrier's attr
+# "ml_int64", or a dst the core wrote as int64), made in base R.
+words_of <- function(...) {
+  bytes <- as.raw(c(...))
+  readBin(bytes, "double", n = length(bytes) %/% 8L, size = 8L, endian = "little")
+}
+
 test_that("the library is the stub", {
   rec <- echo()
   expect_true(startsWith(rec, "function stub.echo"))
@@ -169,7 +189,7 @@ test_that("nested, sparse, byte strings, label forms", {
   n <- stub_call("stub.nested")
   expect_equal(as.numeric(n$a[[1L]]), c(1, 2))
   expect_equal(n$a[[2L]], "x")
-  expect_equal(n$b$k, 7)
+  expect_identical(int_text(n$b$k), "7")  # (a nested int64 field: answered by its key, exact)
   expect_false(is.null(stub_call("stub.sparse")$m))
   items <- stub_call("stub.bytes")$items
   expect_equal(length(items), 2L)
@@ -178,6 +198,38 @@ test_that("nested, sparse, byte strings, label forms", {
   l <- stub_call("stub.labels")
   expect_equal(l$fixed, c("cat", "dog"))
   expect_equal(l$objects, c("cat", "dog"))
+})
+
+test_that("an int64 output has its schema range's type: 2^53 + 1 exact, a 32-bit name an R integer, never a double", {
+  # (core/schema/int_ranges/int_ranges.json: a 64-bit integer is a bit64::integer64 where bit64 is installed, else its
+  # decimal texts; a name its definition bounds to 32 bits an R integer; the same type whatever the values)
+  r <- stub_call("stub.int64")
+  for (k in c("big", "rows")) {
+    expect_false(is.double(r[[k]]) && !inherits(r[[k]], "integer64"), info = k)
+  }
+  expect_identical(int_text(r$big), c("9007199254740993", "-9007199254740993"))
+  expect_identical(r$n_iter_, 3L)
+  # a matrix keeps its dim and R's column-major order of the core's row-major 0, 1, 2, 2^53 + 1
+  expect_identical(dim(r$rows), c(2L, 2L))
+  expect_identical(int_text(r$rows), c("0", "2", "1", "9007199254740993"))
+  if (need("bit64")) expect_true(inherits(r$big, "integer64"), info = class(r$big))
+  # R's numbers of it are refused past 2^53, never rounded
+  expect_error(num(r$big), "past 2^53", fixed = TRUE)
+  # an int64 scalar past 2^53 with no exact word kept is refused in words, never answered as the rounded 2^53
+  expect_error(stub_call("stub.int64_rounded"), "no exact int64", fixed = TRUE)
+})
+
+test_that("CSR indices round trip: the answered int64 indices go back to the core as int64, the same values", {
+  s <- stub_call("stub.sparse")$m
+  expect_identical(int_text(s$indices), c("0", "2", "1"))
+  expect_identical(int_text(s$indptr), c("0", "2", "3"))
+  expect_equal(num(s$shape), c(2, 3))
+  expect_equal(num(s$indices), c(0, 2, 1))
+  if (need("bit64")) {
+    rec <- echo(list(a = s$indices, b = s$indptr))
+    expect_true(has(record_line(rec, "array a"), "dtype=I64", "rank=1 shape=3", "sum=3"), info = rec)
+    expect_true(has(record_line(rec, "array b"), "dtype=I64", "rank=1 shape=3", "sum=5"), info = rec)
+  }
 })
 
 test_that("a dotted key is decoded by the core once per process, then read from memory", {
@@ -203,8 +255,11 @@ test_that("a dotted key is decoded by the core once per process, then read from 
 test_that("a state handle, warnings, every error class word", {
   # the core's form of a function's NEW state (lane w22-tools): a scalar int64 handle word, which the generated function
   # adopts by its handle_family (the dynamic call answers the word; this test frees nothing: R exposes no free by word)
+  # (an int64 output answered by its name's schema range: "model" is 64-bit, a bit64::integer64 or its decimal text,
+  # never a double)
   model <- stub_call("stub.state")$model
-  expect_true(is.numeric(model) && length(model) == 1L && model > 0)
+  expect_true(length(model) == 1L && num(model) > 0, info = class(model))
+  expect_false(is.double(model) && !inherits(model, "integer64"), info = class(model))
   seen <- list()
   value <- withCallingHandlers(stub_call("stub.warn")$value, warning = function(w) {
     seen[[length(seen) + 1L]] <<- list(class = class(w)[[1L]], text = conditionMessage(w))
@@ -281,12 +336,14 @@ test_that("a method output the core marks absent is left out: kneighbors(return_
   m <- fit(nearest_neighbors(n_neighbors = 2), matrix(1, nrow = 3, ncol = 1))
   both <- kneighbors(m, matrix(1, nrow = 2, ncol = 1))
   expect_equal(as.vector(t(both$distances)), c(0.5, 1.5, 2.5, 3.5))
-  expect_equal(as.vector(t(both$indices)), c(0, 1, 2, 3))
+  # (the indices are an int64 output, row indices: 64-bit by the schema, exact, never a double; their order kept)
+  expect_false(is.double(both$indices) && !inherits(both$indices, "integer64"), info = class(both$indices))
+  expect_equal(as.vector(t(num(both$indices))), c(0, 1, 2, 3))
   only <- kneighbors(m, matrix(1, nrow = 2, ncol = 1), return_distance = FALSE)
   expect_true(has(stub_call("stub.last")$call, "value return_distance"))
   expect_true(is.matrix(only))
   expect_equal(dim(only), c(2L, 2L))
-  expect_equal(as.vector(t(only)), c(0, 1, 2, 3))
+  expect_equal(as.vector(t(num(only))), c(0, 1, 2, 3))
 })
 
 test_that("R's NA: integer, logical and integer64 inputs lent as R holds them with INT_NA; the core's words only", {
@@ -394,22 +451,36 @@ test_that("handles: a function's new state above 2^53 is its exact word, freed o
   }
   invisible(gc())  # (a state an earlier case left to the collector is freed before the count, not inside it)
   before <- counts()
+  # the handle past 2^53, an int64 scalar output: answered by its name ("model", 64-bit) exactly, a bit64::integer64 or
+  # its decimal text, from the RESULT's exact word (the glue's carrier; the raw "mojolearn_int64" form is deleted)
   word <- stub_call("stub.big_state")$model
-  expect_true(inherits(word, "mojolearn_int64") && length(word) == 8L, info = class(word))
-  model <- mojolearn:::.ml_new_state_model(.Call(mojolearn:::C_ml_adopt_state, 0, word, ""), NULL)
+  expect_false(is.double(word) && !inherits(word, "integer64"), info = class(word))
+  text <- int_text(word)
+  expect_true(length(text) == 1L && nchar(text) >= 17L, info = text)
+  if (inherits(word, "integer64")) {
+    # (bit64's text against the word's own 8 bytes in base R, u64_text: the integer64 holds the exact word)
+    expect_identical(text, u64_text(writeBin(as.vector(unclass(word)), raw(), size = 8L, endian = "little")))
+  }
+  model <- mojolearn:::.ml_new_state_model(.Call(mojolearn:::C_ml_adopt_state, 0, text, ""), NULL)
   expect_equal(model$estimator, "KMeans")
   expect_equal(counts(), before + c(1, 0))
   # the handle travels on EXACTLY: the state's word as ml_state_word answers it (the text `.ml_given` compares) is the
-  # RESULT's word, digit for digit (the word's decimal text made from its 8 bytes in base R: u64_text)
-  text <- .Call(mojolearn:::C_ml_state_word, model$state)
-  expect_true(is.character(text) && nchar(text) >= 17L, info = text)
-  expect_identical(text, u64_text(unclass(word)))
+  # RESULT's word, digit for digit
+  expect_identical(.Call(mojolearn:::C_ml_state_word, model$state), text)
   expect_identical(u64_text(as.raw(c(1, 0, 0, 0, 1, 0, 0, 0))), "4294967297")  # (the helper itself: 2^32 + 1)
-  # an int64 field the glue read as doubles carries its exact words (attr "ml_words"): `.ml_word` hands those on;
-  # a double past 2^53 given as a handle is refused, never rounded to another state's handle
+  # `.ml_word` hands on the exact word of every form a handle comes in: a given handle's texts (attr "ml_words"), the
+  # carrier's words (attr "ml_int64": 2^60 + 1, whose double is 2^60), an answered integer64 or text, a plain double
   v <- structure(c(1, 2^60), ml_words = c("1", "1152921504606846977"))
   expect_identical(mojolearn:::.ml_word(v, 2L), "1152921504606846977")
+  carrier <- structure(c(1, 2^60), ml_int64 = words_of(1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x10))
+  expect_identical(mojolearn:::.ml_word(carrier, 2L), "1152921504606846977")
+  expect_identical(mojolearn:::.ml_word(c("1", "1152921504606846977"), 2L), "1152921504606846977")
+  if (need("bit64")) {
+    expect_identical(mojolearn:::.ml_word(bit64::as.integer64(c("1", "1152921504606846977")), 2L),
+                     "1152921504606846977")
+  }
   expect_identical(mojolearn:::.ml_word(c(0, 4294967297), 2L), "4294967297")
+  # a double past 2^53 given as a handle is refused, never rounded to another state's handle
   expect_error(.Call(mojolearn:::C_ml_adopt_state, 0, 2^60, ""), "past 2^53", fixed = TRUE)
   rm(model)
   invisible(gc())
@@ -434,11 +505,23 @@ test_that("a construction with an array block and x is one call", {
   # text), never a double; never a type chosen because the values fit
   k <- get_params(m)$n_clusters
   expect_true(is.integer(k), info = class(k))
-  x64 <- structure(c(2, 9007199254740993), ml_int64 = c(0, 0), ml_words = c("2", "9007199254740993"))
+  # (the glue's two exact forms: the carrier, its doubles with the words in attr "ml_int64"; and a dst the core wrote
+  # as int64, attr "ml_int64" TRUE and its own bytes the words. 2^53 + 1 is bytes 01 00 00 00 00 00 20 00)
+  big <- words_of(2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0x20, 0)
+  x64 <- structure(c(2, 9007199254740992), ml_int64 = big)
   e <- mojolearn:::.ml_int_answer(x64, "random_state")
-  expect_true(inherits(e, "integer64") || identical(e, c("2", "9007199254740993")), info = class(e))
-  expect_error(mojolearn:::.ml_int_answer(structure(3e9, ml_int64 = 0, ml_words = "3000000000"), "n_iter_"),
-               "outside the 32-bit range")
+  expect_identical(int_text(e), c("2", "9007199254740993"))
+  own <- structure(big, ml_int64 = TRUE, dim = c(1L, 2L))
+  e <- mojolearn:::.ml_int_answer(own, "rows")
+  expect_identical(int_text(e), c("2", "9007199254740993"))
+  expect_identical(dim(e), c(1L, 2L))
+  expect_identical(mojolearn:::.ml_int_answer(structure(words_of(3, 0, 0, 0, 0, 0, 0, 0), ml_int64 = TRUE), "n_iter_"),
+                   3L)
+  # (3e9 is bytes 00 5E D0 B2 00 00 00 00: past int32, refused for a 32-bit name in its exact text)
+  expect_error(mojolearn:::.ml_int_answer(structure(3e9, ml_int64 = words_of(0, 0x5E, 0xD0, 0xB2, 0, 0, 0, 0)),
+                                          "n_iter_"), "holds 3000000000, outside the 32-bit range")
+  expect_error(mojolearn:::.ml_int_answer(structure(words_of(0, 0x5E, 0xD0, 0xB2, 0, 0, 0, 0), ml_int64 = TRUE),
+                                          "n_iter_"), "holds 3000000000, outside the 32-bit range")
   u <- mojolearn:::.ml_construct("KMeans", list(n_clusters = 2L), input = list(w), input_name = "")
   expect_false(is.null(u$state))
   expect_error(mojolearn:::.ml_construct("KMeans", list(n_clusters = "refuse"), arrays = list(weights = w)),
