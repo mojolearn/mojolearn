@@ -38,11 +38,15 @@ comptime _Q_KEYS_COUNT = 2
 comptime _Q_KEYS_GIVEN = 3
 
 
-def _keys(address: Int, length: Int, count: Int) raises -> List[String]:
-    """The keys lent as TEXTS (count items joined by chr(31)); an empty list lends no bytes and no items."""
+def _keys(address: Int, length: Int, var count: Int) raises -> List[String]:
+    """The keys lent as TEXTS (count items joined by chr(31)); an empty list lends no bytes and no items. ONE key given
+    as a plain str (a TEXT value: its bytes and no item count, `keys="X"`) is the list of that one key (was read as no
+    keys at all)."""
     var items = List[String]()
     if count == 0:
-        return items^
+        if length == 0:
+            return items^
+        count = 1
     var text = fn_text(address, length)
     var bytes = text.as_bytes()
     var start = 0
