@@ -1270,7 +1270,10 @@ them for you.
   list it in `docs-site/api_exclude.txt` (name and reason). No "Known defect", "NOT IMPLEMENTED" or status notes;
   write `identical` and `fast` in lower case. Excluded names never appear in public docs, the README or the site.
 - The 162M two-route model is research and marketing material; it never appears in docs-site or the library docs.
-- We are beta (Andrew, 2026-12-06). The docs, mojolearn.org and the measurements are generated from the
+- No mention of beta or alpha (Andrew, 2026-12-16: "i want to remove mojolearn is in beta... no mention of beta or
+  alpha"). No public text states a maturity stage: the README files, the docs, mojolearn.org, package metadata and
+  descriptions, release names and notes. (The words stay where they are a parameter or a method: `alpha=`, `beta1`,
+  a Beta distribution.) The docs, mojolearn.org and the measurements are generated from the
   latest origin/main by one publish command, run only when Andrew says so. Old URLs may break; no redirects.
 
 ## 8. Temporary directions (for now only; each ends when Andrew says)

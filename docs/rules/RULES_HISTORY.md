@@ -1428,3 +1428,11 @@ native-check mechanism, marked to run at the release tier only (`tests/native/re
 tools (`tools/ops/evidence.py`, `evidence_record.py`, `evidence_status.py`, `byte_lm_evidence.py`,
 `custom_model_evidence.py`, `multi_gpu_evidence.py`) were deleted with their tests; the byte-LM gate of the release
 became the release gate's native row.
+
+## 2026-12-16: the maturity stage is no longer stated (replaced text, verbatim)
+
+Replaced in AGENTS.md part 7:
+
+> - We are beta (Andrew, 2026-12-06). The docs, mojolearn.org and the measurements are generated from the
+
+Why it changed: Andrew, 2026-12-16: "i want to remove mojolearn is in beta... no mention of beta or alpha".
