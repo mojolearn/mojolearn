@@ -13,21 +13,31 @@ predict_labels is the model's own method (Sequential.predict_labels, sequence/se
 function was one call of it.
 
 THE REQUEST (descriptor; borrowed until return):
-  addresses (MEDIMAGE_FN_ADDRESSES 5): 0 labels (one_hot, write_*: the array as given, its dtype word int 9), 1 the
+  addresses (MEDIMAGE_FN_ADDRESSES 6): 0 labels (one_hot, write_*: the array as given, its dtype word int 9), 1 the
     first text (source | images | path | directory | destination: a TEXT, or a TEXTS list joined by chr(31)), 2 the
-    second text (read_pairs' masks), 3 dtype's text (write_nifti, write_mask), 4 series_description's text
+    second text (read_pairs' masks), 3 dtype's text (write_nifti, write_mask), 4 series_description's text, 5 like
+    (write_*: the uint8 `_like` field of the MedicalImage a read answered)
   ints (MEDIMAGE_FN_INTS 21): 0 labels' rank, 1 .. 8 its extents, 9 its dtype (MEMBER code), 10 slice_axis, 11
-    classes, 12 like (the RESULT handle a read answered: Python's MedicalImage), 13 / 14 the first text's byte length
-    and item count (0: one str, else a list of that many items), 15 / 16 the second text's, 17 dtype's byte length,
-    18 series_description's, 19 dtype given (write_mask: none_flag_word), 20 series_description given
+    classes, 12 like's byte count, 13 / 14 the first text's byte length and item count (0: one str, else a list of
+    that many items), 15 / 16 the second text's, 17 dtype's byte length, 18 series_description's, 19 dtype given
+    (write_mask: none_flag_word), 20 series_description given
   floats: none.
 A source given as a list is a DICOM series (Python's `_is_dicom`); in read_pairs a list item that is itself a list of
 DICOM files is those files joined by chr(30) (the C form of Python's nested list).
 THE RESULT WORD: the RESULT this entry mints (core/fn_entry_kit.mojo FnResult): a read's fields are MedicalImage's
 (array, affine, spacing, orientation, slice_axis (-1: None), format, header (a NIfTI file's header bytes), files (the
-DICOM files in array order: what Python kept as `datasets`), order and voxel_shape (Python's private `_order`,
-`_voxel_shape`, which the writers read back), dtype (the numpy name of the array's dtype as Python returned it));
-one_hot's `out`; read_pairs' `X` and `masks`; write_nifti's `path`, write_dicom's `files`, write_mask's `written`.
+DICOM files in array order: what Python kept as `datasets`), dtype (the numpy name of the array's dtype as Python
+returned it), `_like` (below)); one_hot's `out`; read_pairs' `X` and `masks`; write_nifti's `path`, write_dicom's
+`files`, write_mask's `written`.
+THE LIKE FIELD: what a writer needs of the image it writes beside, in ONE uint8 field of the read's answer, so every
+language gives the image back as a value it already holds (Python: the MedicalImage itself, read at its `_like`
+field, as woe_transform reads woe_binning's `_binning`; every other language: that output's array). The RESULT is
+never held across calls and no handle is in any signature (was: `like` the RESULT handle of the read, which every
+adapter had freed by the time the caller held the image, so no write could be made). Layout, little-endian words
+(`_like_bytes`, read back by `_Like`): 8 bytes "MLLIKE1" and a NUL; six int64 counts (order, voxel_shape, spacing,
+header bytes, format bytes, files bytes); order and voxel_shape as int64 (Python's private `_order`,
+`_voxel_shape`); the 16 affine and the spacing float64 words; the format's bytes; the header's bytes; the files,
+each NUL-ended.
 
 ONE_HOT ON THE HOST: Python made the masks on the Session's device (eye(classes) taken by the labels, then permuted)
 and copied them back; the result is a host array of exact 0.0 / 1.0 words on every column, so the core writes it
@@ -45,12 +55,15 @@ from core.fn_entry_kit import (
     FnArray, fn_array, fn_text, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT,
     field_text, field_i64, field_vector, field_matrix, field_bytes,
 )
-from core.result_store import ResultArray, result_at, result_field, result_item_bytes
+from core.result_store import ResultArray
 from core.tensor_view import shape_text
 from core.member_schema_text import schema_repr_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from formats.formats_io import MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_is_dir, mi_ends_with
+from formats.formats_io import (
+    MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_is_dir, mi_ends_with, mi_i64, mi_f64, mi_put_u64, mi_put_f64,
+    mi_text_bytes,
+)
 from formats.formats_nifti import NiftiFile, nifti_volume, nifti_fill
 from formats.formats_load import mi_open_volume
 from formats.formats_write import mi_write_labels
@@ -59,7 +72,7 @@ from formats.formats_dicom import DicomSeries, dicom_files, dicom_series, dicom_
 comptime MEDIMAGE_FN_ABI = "mojolearn.medimage.functions.v1"
 comptime MEDIMAGE_FN_OPERATION_COUNT = 7
 comptime MEDIMAGE_FN_OPERATIONS = "0 read_image -;1 read_mask -;2 one_hot -;3 read_pairs -;4 write_nifti -;5 write_dicom -;6 write_mask -"
-comptime MEDIMAGE_FN_ADDRESSES = 5
+comptime MEDIMAGE_FN_ADDRESSES = 6
 comptime MEDIMAGE_FN_INTS = 21
 comptime MEDIMAGE_FN_FLOATS = 0
 
@@ -76,11 +89,12 @@ comptime _A_TEXT1 = 1
 comptime _A_TEXT2 = 2
 comptime _A_DTYPE = 3
 comptime _A_DESCRIPTION = 4
+comptime _A_LIKE = 5
 comptime _Q_RANK = 0
 comptime _Q_DTYPE = 9
 comptime _Q_SLICE_AXIS = 10
 comptime _Q_CLASSES = 11
-comptime _Q_LIKE = 12
+comptime _Q_LIKE_BYTES = 12
 comptime _Q_TEXT1_LEN = 13
 comptime _Q_TEXT1_COUNT = 14
 comptime _Q_TEXT2_LEN = 15
@@ -93,15 +107,17 @@ comptime _Q_DESCRIPTION_GIVEN = 20
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
-#: a read's RESULT fields, in the schema's order (core/schema/functions/medimage.json)
-comptime _READ_FIELDS = 11
+#: the `_like` field's first bytes ("MLLIKE1" and a NUL) and its head (those 8 bytes and the six int64 counts)
+comptime _LIKE_MAGIC = "MLLIKE1"
+comptime _LIKE_HEAD = 56
 
 
 def _read_result() -> FnResult:
+    """A read's RESULT fields, in the schema's order (core/schema/functions/medimage.json)."""
     var names: List[String] = [String("array"), String("affine"), String("spacing"), String("orientation"),
                                String("slice_axis"), String("format"), String("header"), String("files"),
-                               String("order"), String("voxel_shape"), String("dtype")]
-    var dtypes: List[Int] = [FN_F32, FN_F64, FN_F64, FN_TEXT, FN_I64, FN_TEXT, FN_U8, FN_TEXT, FN_I64, FN_I64, FN_TEXT]
+                               String("dtype"), String("_like")]
+    var dtypes: List[Int] = [FN_F32, FN_F64, FN_F64, FN_TEXT, FN_I64, FN_TEXT, FN_U8, FN_TEXT, FN_TEXT, FN_U8]
     return FnResult(names^, dtypes^)
 
 
@@ -126,11 +142,43 @@ def _f64_bytes(values: List[Float64]) -> List[UInt8]:
     return data^
 
 
-def _i64_bytes(values: List[Int]) -> List[UInt8]:
-    var data = field_bytes(len(values), FN_I64)
-    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
-    for k in range(len(values)):  # small-loop(a few axis values)
-        p[k] = Int64(values[k])
+def _like_bytes(v: MiVolume) -> List[UInt8]:
+    """The `_like` field of a read (module note THE LIKE FIELD): built once per read, a few hundred bytes."""
+    var format = mi_text_bytes(v.format)
+    var files = List[UInt8]()
+    for k in range(len(v.files)):  # small-loop(the series' files, once per read)
+        files.extend(mi_text_bytes(v.files[k]))
+        files.append(UInt8(0))
+    var words = len(v.order) + len(v.voxel_shape) + 16 + len(v.spacing)
+    var data = List[UInt8](length=_LIKE_HEAD + 8 * words + len(format) + len(v.header) + len(files), fill=UInt8(0))
+    var magic = mi_text_bytes(String(_LIKE_MAGIC))
+    for k in range(len(magic)):  # small-loop(the magic's seven bytes; the eighth stays NUL)
+        data[k] = magic[k]
+    var counts: List[Int] = [len(v.order), len(v.voxel_shape), len(v.spacing), len(v.header), len(format),
+                             len(files)]
+    for k in range(len(counts)):  # small-loop(the six counts)
+        mi_put_u64(data, 8 + 8 * k, UInt64(counts[k]), False)
+    var at = _LIKE_HEAD
+    for k in range(len(v.order)):  # small-loop(three axes or none)
+        mi_put_u64(data, at, UInt64(v.order[k]), False)
+        at += 8
+    for k in range(len(v.voxel_shape)):  # small-loop(three axes)
+        mi_put_u64(data, at, UInt64(v.voxel_shape[k]), False)
+        at += 8
+    for k in range(16):  # small-loop(the 4 x 4 affine; every read writes all 16 words)
+        mi_put_f64(data, at, v.affine[k] if k < len(v.affine) else 0.0, False)
+        at += 8
+    for k in range(len(v.spacing)):  # small-loop(a few spacings)
+        mi_put_f64(data, at, v.spacing[k], False)
+        at += 8
+    for k in range(len(format)):  # small-loop(the format's few bytes)
+        data[at + k] = format[k]
+    at += len(format)
+    for k in range(len(v.header)):  # small-loop(a header's bytes: 348 or 540 plus extensions)
+        data[at + k] = v.header[k]
+    at += len(v.header)
+    for k in range(len(files)):  # small-loop(the files' names)
+        data[at + k] = files[k]
     return data^
 
 
@@ -144,10 +192,11 @@ def _put_volume(mut r: FnResult, v: MiVolume):
     _put(r, 5, field_text("format", format))
     _put(r, 6, field_vector("header", FN_U8, len(v.header), v.header.copy()))
     _put(r, 7, field_text("files", v.files))
-    _put(r, 8, field_vector("order", FN_I64, len(v.order), _i64_bytes(v.order)))
-    _put(r, 9, field_vector("voxel_shape", FN_I64, len(v.voxel_shape), _i64_bytes(v.voxel_shape)))
     var dtype: List[String] = [v.dtype_name.copy()]
-    _put(r, 10, field_text("dtype", dtype))
+    _put(r, 8, field_text("dtype", dtype))
+    var like = _like_bytes(v)
+    var n_like = len(like)
+    _put(r, 9, field_vector("_like", FN_U8, n_like, like^))
 
 
 def _texts(address: Int, length: Int, count: Int) raises -> List[String]:
@@ -460,41 +509,18 @@ def _read_pairs(q: FnIntPtr, a: FnIntPtr) raises -> Int:
     return r.mint()
 
 
-def _result_texts(field: ResultArray) -> List[String]:
-    """A TEXT field's values (NUL-ended back to back)."""
-    var out = List[String]()
-    var start = 0
-    for k in range(len(field.data)):  # small-loop(one TEXT field's bytes)
-        if field.data[k] == 0:
-            var part = List[UInt8]()
-            for i in range(start, k):  # small-loop(one value's bytes)
-                part.append(field.data[i])
-            out.append(String(StringSlice(unsafe_from_utf8=Span(part))))
-            start = k + 1
-            if len(out) == field.rows:
-                break
-    return out^
-
-
-def _result_ints(field: ResultArray) -> List[Int]:
-    var out = List[Int]()
-    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
-    for k in range(field.count()):  # small-loop(a few axis values)
-        out.append(Int(p[k]))
-    return out^
-
-
-def _result_floats(field: ResultArray) -> List[Float64]:
-    var out = List[Float64]()
-    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
-    for k in range(field.count()):  # small-loop(the affine's 16 words, a few spacings)
-        out.append(p[k])
-    return out^
+def _bytes_text(data: List[UInt8], start: Int, end: Int) -> String:
+    """The bytes [start, end) of the `_like` field as text."""
+    var part = List[UInt8](capacity=max(end - start, 0))
+    for i in range(start, end):  # small-loop(one short value's bytes)
+        part.append(data[i])
+    return String(StringSlice(unsafe_from_utf8=Span(part)))
 
 
 struct _Like(Movable):
-    """The MedicalImage a write is given (the RESULT handle of a read): the fields the writers read (lane formats2:
-    the affine and spacing too, which a write to another format's file converts from, as nibabel's from_image)."""
+    """The image a write is given: its read's `_like` field (module note THE LIKE FIELD), the fields the writers read
+    (lane formats2: the affine and spacing too, which a write to another format's file converts from, as nibabel's
+    from_image)."""
     var format: String
     var header: List[UInt8]
     var files: List[String]
@@ -503,36 +529,73 @@ struct _Like(Movable):
     var affine: List[Float64]
     var spacing: List[Float64]
 
-    def __init__(out self, handle: Int, who: String) raises:
-        var kept = result_at(handle)
-        var at_format = 0
-        var at_header = 0
-        var at_files = 0
-        var at_order = 0
-        var at_shape = 0
-        var at_affine = 0
-        var at_spacing = 0
-        try:
-            at_format = result_field(kept, "format")
-            at_header = result_field(kept, "header")
-            at_files = result_field(kept, "files")
-            at_order = result_field(kept, "order")
-            at_shape = result_field(kept, "voxel_shape")
-            at_affine = result_field(kept, "affine")
-            at_spacing = result_field(kept, "spacing")
-        except:
-            raise Error("TypeError: " + who + ": like is the MedicalImage read_image or read_mask returned")
-        var formats = _result_texts(kept[].arrays[at_format])
-        self.format = formats[0].copy() if len(formats) > 0 else String("")
-        ref header = kept[].arrays[at_header]
-        self.header = List[UInt8](capacity=header.count())
-        for k in range(header.count()):  # small-loop(a NIfTI header's bytes: 348 or 540 plus extensions)
-            self.header.append(header.data[k])
-        self.files = _result_texts(kept[].arrays[at_files])
-        self.order = _result_ints(kept[].arrays[at_order])
-        self.voxel_shape = _result_ints(kept[].arrays[at_shape])
-        self.affine = _result_floats(kept[].arrays[at_affine])  # 16 words: every read writes its 4 x 4 affine
-        self.spacing = _result_floats(kept[].arrays[at_spacing])
+    def __init__(out self, var format: String, var header: List[UInt8], var files: List[String], var order: List[Int],
+                 var voxel_shape: List[Int], var affine: List[Float64], var spacing: List[Float64]):
+        self.format = format^
+        self.header = header^
+        self.files = files^
+        self.order = order^
+        self.voxel_shape = voxel_shape^
+        self.affine = affine^
+        self.spacing = spacing^
+
+
+def _like_of(address: Int, count: Int, who: String) raises -> _Like:
+    """The `_like` field lent as `like` (uint8, `count` bytes), read back; anything that is not a read's `_like` field
+    is refused in the writer's words. Once per write: a few hundred bytes."""
+    var refusal = String("TypeError: ") + who + ": like is the MedicalImage read_image or read_mask returned"
+    if address == 0 or count < _LIKE_HEAD:
+        raise Error(refusal)
+    var given = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    var data = List[UInt8](capacity=count)
+    for k in range(count):  # small-loop(the field's few hundred bytes, copied once)
+        data.append(given[k])
+    var magic = mi_text_bytes(String(_LIKE_MAGIC))
+    if data[len(magic)] != 0:
+        raise Error(refusal)
+    for k in range(len(magic)):  # small-loop(the magic's seven bytes)
+        if data[k] != magic[k]:
+            raise Error(refusal)
+    var counts = List[Int](capacity=6)
+    for k in range(6):  # small-loop(the six counts)
+        var c = mi_i64(data, 8 + 8 * k, False)
+        if c < 0 or c > count:
+            raise Error(refusal)
+        counts.append(c)
+    if _LIKE_HEAD + 8 * (counts[0] + counts[1] + 16 + counts[2]) + counts[3] + counts[4] + counts[5] != count:
+        raise Error(refusal)
+    var at = _LIKE_HEAD
+    var order = List[Int](capacity=counts[0])
+    for _ in range(counts[0]):  # small-loop(three axes or none)
+        order.append(mi_i64(data, at, False))
+        at += 8
+    var voxel_shape = List[Int](capacity=counts[1])
+    for _ in range(counts[1]):  # small-loop(three axes)
+        voxel_shape.append(mi_i64(data, at, False))
+        at += 8
+    var affine = List[Float64](capacity=16)
+    for _ in range(16):  # small-loop(the 4 x 4 affine)
+        affine.append(mi_f64(data, at, False))
+        at += 8
+    var spacing = List[Float64](capacity=counts[2])
+    for _ in range(counts[2]):  # small-loop(a few spacings)
+        spacing.append(mi_f64(data, at, False))
+        at += 8
+    var format = _bytes_text(data, at, at + counts[4])
+    at += counts[4]
+    var header = List[UInt8](capacity=counts[3])
+    for k in range(at, at + counts[3]):  # small-loop(a header's bytes: 348 or 540 plus extensions)
+        header.append(data[k])
+    at += counts[3]
+    var files = List[String]()
+    var start = at
+    for k in range(at, count):  # small-loop(the files' names)
+        if data[k] == 0:
+            files.append(_bytes_text(data, start, k))
+            start = k + 1
+    if start != count:
+        raise Error(refusal)
+    return _Like(format^, header^, files^, order^, voxel_shape^, affine^, spacing^)
 
 
 def _labels(q: FnIntPtr, a: FnIntPtr) raises -> FnArray:
@@ -585,7 +648,7 @@ def medimage_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         elif operation == _OP_WRITE_NIFTI or operation == _OP_WRITE_DICOM or operation == _OP_WRITE_MASK:
             var who = String("write_nifti") if operation == _OP_WRITE_NIFTI else (
                 String("write_dicom") if operation == _OP_WRITE_DICOM else String("write_mask"))
-            var like = _Like(q[_Q_LIKE], who)
+            var like = _like_of(a[_A_LIKE], q[_Q_LIKE_BYTES], who)
             var target = fn_text(a[_A_TEXT1], q[_Q_TEXT1_LEN])
             var dtype = fn_text(a[_A_DTYPE], q[_Q_DTYPE_LEN])
             var description = fn_text(a[_A_DESCRIPTION], q[_Q_DESCRIPTION_LEN])

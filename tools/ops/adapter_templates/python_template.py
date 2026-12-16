@@ -2976,6 +2976,11 @@ def result_class_spec(f):
     if not isinstance(rc, dict) or not rc.get("name"):
         return None
     fields = rc.get("fields")
+    if isinstance(fields, dict):
+        # {python name: output}: a field Python names otherwise is the pair (python name, output) the runtime's
+        # `_make_record` reads (MedicalImage's datasets is the output files; was the key alone, read as an output
+        # of that name: always None)
+        fields = [k if k == v else (k, v) for k, v in fields.items()]
     parts = []
     for part in rc.get("parts") or ():
         pf = part.get("fields") or {}
@@ -3228,7 +3233,8 @@ def function_lines(f, def_name=None):
         # fields and its part attributes (linprog's OptimizeResult with ineqlin / eqlin, solve_qp's QPResult with info)
         spec = result_class_spec(f)
         returned = "%s %s object with the attributes %s" % (
-            "an" if spec[0][0] in "AEIOU" else "a", spec[0], ", ".join(list(spec[1]) + [part[0] for part in spec[2]]))
+            "an" if spec[0][0] in "AEIOU" else "a", spec[0],
+            ", ".join([x if isinstance(x, str) else x[0] for x in spec[1]] + [part[0] for part in spec[2]]))
     else:
         returned = "a tuple of its outputs (%s); an output given only for some arguments is left out otherwise" % names
     doc += ["", "    Returns", "    -------", "    %s" % returned]

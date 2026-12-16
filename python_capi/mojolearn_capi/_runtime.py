@@ -4654,7 +4654,9 @@ def _field_method(field):
 
 def _make_record(spec, outputs):
     """A record of class spec[0] from `outputs` ({output name: value}): spec = (class name, fields or None (every
-    output), ((attribute, part class, {python name: output name}), ...))."""
+    output), ((attribute, part class, {python name: output name}), ...)). A field is an output's name, or a pair
+    (python name, output name) where Python's attribute is named otherwise (MedicalImage's `datasets`, the output
+    `files`)."""
     name, fields, parts = spec[:3]
     cls = _record_class(name)
     for method, field in (spec[3] if len(spec) > 3 else ()):
@@ -4662,7 +4664,9 @@ def _make_record(spec, outputs):
         # conf_int(alpha=None): the field kept at the call's alpha; another alpha is a new call of the function)
         if not hasattr(cls, method):
             setattr(cls, method, _field_method(field))
-    rec = cls((f, outputs.get(f)) for f in (fields if fields is not None else outputs))
+    # (was: every field read by its python name, so a renamed one, MedicalImage.datasets, was always None)
+    rec = cls(((f, outputs.get(f)) if isinstance(f, str) else (f[0], outputs.get(f[1])))
+              for f in (fields if fields is not None else outputs))
     for attribute, part, mapping in parts:
         rec[attribute] = _record_class(part)((py, outputs.get(out)) for py, out in mapping)
     return rec
@@ -7889,8 +7893,12 @@ def _function_call_body(f, arrays, values, outs=()):
         fr = from_result.get(key)
         if fr is not None and not hasattr(a, "__array_interface__") and not _is_seq(a):
             # (lane wiring-core, parity-main G08 W1: a dict or result object given for the array is read at its field:
-            # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; layout only)
-            a = a[fr] if isinstance(a, dict) else getattr(a, fr)
+            # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; read_image's
+            # MedicalImage given as write_mask's like, at `_like`; layout only). A value with no such field goes on as
+            # given, so the core refuses it in the array's own words (was: Python's KeyError / AttributeError)
+            got = a.get(fr) if isinstance(a, dict) else getattr(a, fr, None)
+            if got is not None:
+                a = got
         form = f.lists.get(key)
         if form == "per_key":
             # glue (lane thin5-core, D3; was `_per_key`): a dict of arrays goes as its named items "<array>.<key>"; the

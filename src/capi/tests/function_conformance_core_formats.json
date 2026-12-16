@@ -20,10 +20,11 @@
     {"function": "adapters.medimage.read_mask", "fixture": "a missing DICOM file: pydicom's open (its words through Python's FileNotFoundError)",
      "values": [{"key": "source", "kind": "str", "text": "mojolearn_conformance_no_such_slice.dcm"}], "arrays": [], "expect": [],
      "refusal": "FileNotFoundError: [Errno 2] No such file or directory: 'mojolearn_conformance_no_such_slice.dcm'"},
-    {"function": "adapters.medimage.write_nifti", "fixture": "like is not a live RESULT handle (core/result_store.mojo result_at's words)",
-     "values": [{"key": "like", "kind": "int", "integer": 3}, {"key": "path", "kind": "str", "text": "mojolearn_conformance_unwritten.nii"}],
-     "arrays": [{"key": "labels", "dtype": "I32", "shape": [1, 2, 2], "rows": 1, "cols": 4, "data": [0, 1, 1, 0]}],
+    {"function": "adapters.medimage.write_nifti", "fixture": "like is three bytes, not the _like field of a read (formats/formats_entry.mojo `_like_of`): refused before any file is written",
+     "values": [{"key": "path", "kind": "str", "text": "mojolearn_conformance_unwritten.nii"}],
+     "arrays": [{"key": "labels", "dtype": "I32", "shape": [1, 2, 2], "rows": 1, "cols": 4, "data": [0, 1, 1, 0]},
+                {"key": "like", "dtype": "U8", "shape": [3], "rows": 3, "cols": 0, "data": [1, 2, 3]}],
      "expect": [],
-     "refusal": "ValueError: mojolearn core C API: result 3 is not a live result"}
+     "refusal": "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned"}
   ]
 }

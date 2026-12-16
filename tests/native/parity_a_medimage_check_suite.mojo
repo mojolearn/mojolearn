@@ -19,12 +19,15 @@ directory the check removes. Expected arrays are the written values in another a
     6  oR434 read_pairs(images, masks, classes=2) gives X (8, 1, 2, 3) and float32 one-hot masks (8, 2, 2, 3) whose
        first four are the labels' slices one-hot; one pair alone is the first half; one mask for two images and a
        mask of other slices are refused ("one mask per image", "slices of shape")
-oR429 (a mask written back lines up with its image) and oR432 (a DICOM mask is written as a derived series) are
-already held by checks/native_tests/medimage_formats_check.mojo `test_nifti_mask_write_gzip` (the written labels keep
-the image's voxel shape and affine and read back) and `test_dicom_series_read_write` (DERIVED\\SECONDARY, the series
-description, the source image referenced, the labels read back), through the bodies the public writers call
-(formats/formats_entry.mojo `_write_nifti` / `_write_dicom`). The public writers' `like` is a RESULT handle the Mojo
-API's function call releases (mojo_api/functions.mojo :573-575), so this suite does not hold one.
+    7  oR429 the user's two calls: like = read_image(nifti); write_mask(labels, like, destination, dtype='int16') writes
+       the file it answers, read_mask reads the labels back with the image's affine and int16 stored; write_nifti's
+       default dtype stores uint8; write_dicom of that image, write_mask(series_description=) of it and a like of three
+       bytes are refused in their words
+    8  oR432 like = read_image([two DICOM files]); write_mask(labels, like, directory, series_description=...) answers
+       two files whose labels read_mask reads back; write_mask(dtype=) of a series and write_nifti of it are refused
+The writers' `like` is the read's `_like` output given back as a uint8 array (formats/formats_entry.mojo THE LIKE
+FIELD); was the read's RESULT handle, which the Mojo API's function call had already released, so no write was ever
+made from the public name (the file bodies stay checked by checks/native_tests/medimage_formats_check.mojo).
 The NIfTI and DICOM bytes are written with this program's own byte words and gzip (checks/native_tests/parity_a_files.mojo
 `set_le`, `put_le`, `gzip_stored`; lane parity-link: were formats/formats_io.mojo's, a core module this linked program
 cannot compile in). NIfTI-1's datatype codes: DT_UINT8 2, DT_INT16 4.
@@ -46,7 +49,7 @@ from mojo_api.capi_extern import MEMBER_F32, MEMBER_I32, MEMBER_OP_TRANSFORM, ME
 comptime NII_UINT8 = 2
 comptime NII_INT16 = 4
 
-comptime PARITY_MEDIMAGE_CASES = 7
+comptime PARITY_MEDIMAGE_CASES = 9
 
 
 # ---- NIfTI files
@@ -407,6 +410,125 @@ def _read_pairs(d: String) raises:
     expect_words(_pairs_refusal(one_i, small_m), "slices of shape", "a mask of other slices")
 
 
+# ---- write_mask, write_nifti and write_dicom, given the image a read returned (its `_like` output)
+
+
+def _like(image: FunctionOutputs) raises -> FunctionArray:
+    """The read's `_like` output as the uint8 array a writer takes as `like` (what every language gives back; Python
+    gives the MedicalImage itself, read at that field)."""
+    var words = image.get(String("_like"))
+    var data = List[UInt8](capacity=len(words))
+    for i in range(len(words)):  # small-loop(the field's few hundred bytes)
+        data.append(UInt8(Int(words[i])))
+    var n = len(data)
+    return FunctionArray.u8(data^, n, 0)
+
+
+def _write(function: String, labels: List[Int32], shape: List[Int], like: FunctionArray, keys: List[String],
+           values: List[SchemaValue]) raises -> FunctionOutputs:
+    var rows = shape[0]
+    var cols = len(labels) // max(rows, 1)
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.i32(labels.copy(), rows, cols).with_shape(shape))
+    arrays.append(like.copy())
+    var array_keys: List[String] = ["labels", "like"]
+    return call(String("adapters.medimage.") + function, keys, values, array_keys, arrays)
+
+
+def _write_refusal(function: String, labels: List[Int32], shape: List[Int], like: FunctionArray, keys: List[String],
+                   values: List[SchemaValue]) -> String:
+    try:
+        var r = _write(function, labels, shape, like, keys, values)
+        _ = len(r.names)
+    except problem:
+        return String(problem)
+    return String("")
+
+
+def _nifti_write(d: String) raises:
+    var image = d + "/image.nii"
+    write_bytes(image, _nifti([2, 3, 4], NII_INT16, _c_volume(2, 3, 4), False))
+    var read = _read(String("read_image"), image, -1)
+    var like = _like(read)
+    # labels (4, 2, 3): slice z, row x, column y, as read_image(slice_axis=2) answered the image
+    var labels = List[Int32]()
+    for z in range(4):  # small-loop(slices)
+        for x in range(2):  # small-loop(rows)
+            for y in range(3):  # small-loop(columns)
+                labels.append(Int32((z + x + y) % 3))
+    var shape: List[Int] = [4, 2, 3]
+    var target = d + "/seg.nii.gz"
+    var keys: List[String] = ["destination", "dtype"]
+    var values = List[SchemaValue]()
+    values.append(named_text(target))
+    values.append(named_text("int16"))
+    var written = _write(String("write_mask"), labels, shape, like, keys, values).text(String("written"))
+    require(len(written) == 1 and written[0] == target, "write_mask did not answer the file it wrote")
+    var back = _read(String("read_mask"), target, -1)
+    var got = back.get(String("array"))
+    require(len(got) == len(labels), "the written mask is not (4, 2, 3)")
+    for i in range(len(labels)):  # small-loop(voxels)
+        require(got[i] == Float64(labels[i]), "the written mask's label changed at " + String(i))
+    require(same_f64(back.get(String("affine")), read.get(String("affine"))), "the written mask lost the image's affine")
+    var stored = back.text(String("dtype"))
+    require(len(stored) == 1 and stored[0] == "int16", "write_mask's dtype='int16' is not the stored type")
+    # write_nifti's own default dtype is 'uint8'
+    var plain = d + "/plain.nii"
+    var written2 = _write(String("write_nifti"), labels, shape, like, one_key(String("path")),
+                          one_value(named_text(plain))).text(String("path"))
+    require(len(written2) == 1 and written2[0] == plain, "write_nifti did not answer its path")
+    var stored2 = _read(String("read_mask"), plain, -1).text(String("dtype"))
+    require(len(stored2) == 1 and stored2[0] == "uint8", "write_nifti's default dtype is not uint8")
+    expect_words(_write_refusal(String("write_dicom"), labels, shape, like, one_key(String("directory")),
+                                one_value(named_text(d + "/nope"))),
+                 "needs an image read from a DICOM series", "write_dicom of a NIfTI image")
+    var opt_keys: List[String] = ["destination", "series_description"]
+    var opt_values = List[SchemaValue]()
+    opt_values.append(named_text(d + "/nope.nii"))
+    opt_values.append(named_text("x"))
+    expect_words(_write_refusal(String("write_mask"), labels, shape, like, opt_keys, opt_values),
+                 "unexpected keyword argument 'series_description'", "write_mask(series_description=) of a NIfTI image")
+    var bytes3: List[UInt8] = [1, 2, 3]
+    expect_words(_write_refusal(String("write_mask"), labels, shape, FunctionArray.u8(bytes3^, 3, 0),
+                                one_key(String("destination")), one_value(named_text(d + "/nope.nii"))),
+                 "like is the MedicalImage read_image or read_mask returned", "write_mask of three bytes as like")
+
+
+def _dicom_write(d: String) raises:
+    var px0: List[Int] = [0, 1, 2, 3]
+    var px1: List[Int] = [4, 5, 6, 7]
+    write_bytes(d + "/s0.dcm", _slice(px0, 2, 2, 0, String("1.2.3.4.1"), String("1.2.3.4.1.1"), String("1"),
+                                      String("0")))
+    write_bytes(d + "/s1.dcm", _slice(px1, 2, 2, 2, String("1.2.3.4.1"), String("1.2.3.4.1.2"), String("1"),
+                                      String("0")))
+    var paths: List[String] = [d + "/s0.dcm", d + "/s1.dcm"]
+    var read = call(String("adapters.medimage.read_image"), one_key(String("source")), one_value(named_texts(paths)),
+                    List[String](), List[FunctionArray]())
+    var like = _like(read)
+    var labels: List[Int32] = [0, 1, 2, 3, 3, 2, 1, 0]
+    var shape: List[Int] = [2, 2, 2]
+    var keys: List[String] = ["destination", "series_description"]
+    var values = List[SchemaValue]()
+    values.append(named_text(d + "/seg"))
+    values.append(named_text("labels of the test"))
+    var written = _write(String("write_mask"), labels, shape, like, keys, values).text(String("written"))
+    require(len(written) == 2, "write_mask of a two-slice series did not answer two files")
+    var back = call(String("adapters.medimage.read_mask"), one_key(String("source")), one_value(named_texts(written)),
+                    List[String](), List[FunctionArray]()).get(String("array"))
+    require(len(back) == 8, "the written series is not (2, 2, 2)")
+    for i in range(8):  # small-loop(pixels)
+        require(back[i] == Float64(labels[i]), "the written series' label changed at " + String(i))
+    var opt_keys: List[String] = ["destination", "dtype"]
+    var opt_values = List[SchemaValue]()
+    opt_values.append(named_text(d + "/seg2"))
+    opt_values.append(named_text("int16"))
+    expect_words(_write_refusal(String("write_mask"), labels, shape, like, opt_keys, opt_values),
+                 "unexpected keyword argument 'dtype'", "write_mask(dtype=) of a DICOM series")
+    expect_words(_write_refusal(String("write_nifti"), labels, shape, like, one_key(String("path")),
+                                one_value(named_text(d + "/nope.nii"))),
+                 "needs an image read from a NIfTI file", "write_nifti of a DICOM series")
+
+
 def medimage_case(index: Int) raises:
     if index == 5:
         _unet_labels()
@@ -423,11 +545,17 @@ def medimage_case(index: Int) raises:
             _rescale(d)
         elif index == 4:
             _two_series(d)
-        else:
+        elif index == 6:
             _read_pairs(d)
+        elif index == 7:
+            _nifti_write(d)
+        else:
+            _dicom_write(d)
     except error:
+        drop_dir(d + "/seg")  # the series case 8 writes (drop_dir removes one level)
         drop_dir(d)
         raise error^
+    drop_dir(d + "/seg")
     drop_dir(d)
 
 
