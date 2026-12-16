@@ -37,7 +37,11 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     machine, never on the box: a missing, red or stale forms row makes the step run
                     tools/ops/adapter_forms.sh at HEAD and write the rows (verdict_table.py forms) before the
                     release run is submitted; a red language stops it by name. The table accumulates: a row
-                    proven at an earlier sha with the same key is carried, not rerun. Without it the step submits
+                    proven at an earlier sha with the same key is carried, not rerun, and so is a row that runs in
+                    the built library whose key moved while the library compiled to the bytes it last passed
+                    against (verdict_table.py CARRIED BY BUILT BYTES: the release run's second plan, once its
+                    library is built; a re-freeze after an edit that changes no `identical` code reruns none of
+                    them). Without it the step submits
                     the release run once (MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release: only the
                     stale or missing rows really run; its plan says how many, with the estimated wall time), and a rerun
                     reads it, fetches it, writes docs/tests/latest/ (verdict_table.py write, which refuses a red,
@@ -126,10 +130,14 @@ that changed": the default; a full record is `--record-all`). Every column (cpu 
 and ptx on the NVIDIA pod, hip on the AMD droplet) is tools/ops/core_verify_column.sh with priors: the machine's own
 records of that column and the last recorded release's (bench/results/release_evidence/core-verify/<column>.record.json.gz,
 committed by the record step). tools/release_changed.py decides each verify unit: it is taken from a prior only when
-the keys the build wrote beside the library are bound to the bytes under test, its key and its library bytes are the
-prior's (a single library: the whole library's), under the same harness and form, from a passed whole record of this
-version and mode; every other unit runs. The keys travel to the gates in the candidate's keys bundle
-(release_core_columns.KEYS_BUNDLE). The admission (admit) still compares every lane of every column, taken and new
+the keys the build wrote beside the library are bound to the bytes under test, its library bytes are the prior's (a
+single library: the whole library's) and its key is the prior's or, the key moved, the front's bytes are the prior's
+too (2026-12-16: the built bytes decide; "the same bytes" is the raw sha256 or the built-bytes digest of
+tools/ops/built_bytes.py, which two builds of one code in two job worktrees share), under the same harness and form,
+from a passed whole record of this version and mode; every other unit runs. The Linux build itself copies every front
+and unit an earlier job on the box built with the same store key instead of compiling it, and audits the copies again
+(tools/ops/capi_release_build_job.sh BUILT LIBRARIES REUSED ACROSS JOBS). The keys travel to the gates in the
+candidate's keys bundle (release_core_columns.KEYS_BUNDLE). The admission (admit) still compares every lane of every column, taken and new
 together. Each column's record (records/<column>.record.json.gz) goes into the evidence set for the next release.
 ACROSS A RELEASE (lane reuse-probe, 2026-12-11): every library is the SPLIT form (Linux: tools/ops/capi_release_build_job.sh,
 CAPI_FORM=split; Apple: apple-release-build.yml), whose units do not compile the version (it is in the front only), and
