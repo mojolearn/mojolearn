@@ -1136,14 +1136,14 @@ def cmd_compile(a) -> int:
 
     def worker():
         try:
-            compile_units()
+            compile_waiting()
         except BaseException as err:  # noqa: BLE001 -- reported below, the step ends red
             with cond:
                 crashed.append(f"{type(err).__name__}: {err}")
                 cond.notify_all()
             raise
 
-    def compile_units():
+    def compile_waiting():
         while True:
             with cond:
                 unit = take()

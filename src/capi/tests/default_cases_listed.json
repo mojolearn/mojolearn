@@ -106,6 +106,7 @@
   "adapters.medimage.write_nifti": "writes the file at its required path, like an image handle read_image made",
   "adapters.single_cell.intersect_names": "its required names are lists of name lists the schema does not size",
   "adapters.single_cell.name_positions": "its required index is a list of names the schema does not size",
+  "adapters.single_cell.category_codes": "its required index is a list of names the schema does not size",
   "adapters.single_cell.single_cell_plan": "its required function and container are names the schema states no choices for",
   "conformance_export": "writes the case file at its required out path",
   "host_model": "reads the model file at its required path",
