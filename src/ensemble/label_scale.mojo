@@ -11,9 +11,21 @@ is bounded by what one tree's rows sum to:
 - a bootstrap drawn uniformly: `choose_scale_drawn`;
 - a bootstrap drawn by the row weights (a drawn row then counts once): `choose_scale_weight_drawn`.
 
+WHEN A BOOTSTRAP FIT KEEPS `choose_scale`'s WORD. With S = sum |y|, s = choose_scale(S, n), Y = max |y| and d draws
+(d = n by default), the units are U = S s d / n + 2 and B = floor(Y s). s is kept when d B <= 2^30 - 1 (every row
+alike, or few rows drawn), or when U + 32 B + sqrt(96 U B) <= 2^30 - 1; otherwise it is halved until that holds. As
+s puts S s in (2^29 - n, 2^30 - n], a fit whose largest |y| is a small share of S (B ~ U / r with r large) keeps s
+when S s sits low enough in that band to leave 32 B + sqrt(96 U B) below it, and loses one bit otherwise; a share
+above about 1/32 always costs bits. No bootstrap: unchanged.
+
 The device's is ensemble/mojolearn_rf_run.mojo `rf_device_label_scale`. Once per fit and output."""
 from checks.fixed_point import choose_scale, choose_scale_drawn, choose_scale_weight_drawn
 from xtrees.common.label_bounds_host import MagnitudeBounds, host_label_bounds, host_weight_drawn_bounds
+
+#: The scale becomes a Float32 (`BinScales`) that every device multiplies by: it must be a normal Float32, or a
+#: device that flushes subnormals and the host column would quantize different words (and 2^128 is infinite).
+comptime _SCALE_MIN = Float64(1.1754943508222875e-38)
+comptime _SCALE_MAX = Float64(1.7014118346046923e38)
 
 
 @fieldwise_init
@@ -29,17 +41,26 @@ struct TreeRows(Copyable, Movable):
     var weighted_objective: Bool
     """No bootstrap, and the row weights enter the bins."""
     var weight_max: Float64
-    """The largest weight (read when `weighted_objective`)."""
+    """The largest weight (read when `weighted_objective` or `by_weight`; with `by_weight` the fit's own scan of the
+    weights, the word the draw's quanta are scaled from)."""
 
 
 def rf_label_scale(bounds: MagnitudeBounds, rows: Int, how: TreeRows) raises -> Float64:
     """The scale from a target's magnitudes over the fit's `rows` rows: `bounds.total` the sum of |y| (of |w y| when
-    the bootstrap draws by weight), `bounds.largest` the largest |y| (read with a bootstrap only)."""
+    the bootstrap draws by weight), `bounds.largest` the largest |y| (read with a bootstrap only). Refuses a scale
+    that is not a normal Float32 (targets all below about 1e-29 or summing above about 1e47)."""
+    var scale: Float64
     if how.weighted_objective:
-        return choose_scale(bounds.total * max(how.weight_max, Float64(0)), rows)
-    if how.by_weight:
-        return choose_scale_weight_drawn(bounds.total, how.weight_total, how.draws, bounds.largest)
-    return choose_scale_drawn(bounds.total, rows, how.draws, bounds.largest)
+        scale = choose_scale(bounds.total * max(how.weight_max, Float64(0)), rows)
+    elif how.by_weight:
+        scale = choose_scale_weight_drawn(
+            bounds.total, how.weight_total, how.weight_max, rows, how.draws, bounds.largest
+        )
+    else:
+        scale = choose_scale_drawn(bounds.total, rows, how.draws, bounds.largest)
+    if not (scale >= _SCALE_MIN and scale <= _SCALE_MAX):
+        raise Error("the targets exceed the Float32 fixed-point scale range")
+    return scale
 
 
 def rf_host_label_scale(y: Int, weights: Int, rows: Int, how: TreeRows) raises -> Float64:

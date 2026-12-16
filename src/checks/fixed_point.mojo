@@ -179,15 +179,23 @@ def _drawn_total_fits(mean_units: Int, max_units: Int, draws: Int, limit: Int) -
     return room * room >= 96 * mean_units * max_units
 
 
+#: The largest finite Float64 (a NaN or an infinity compares above it or not at all).
+comptime _FLOAT64_MAX = Float64(1.7976931348623157e308)
+
+
 def scale_for_drawn_total(
     scale: Float64, mean_total: Float64, max_magnitude: Float64, draws: Int, limit: Int
-) -> Float64:
+) raises -> Float64:
     """`scale` (a power of two at which `max_magnitude` is at most 2^30 units) halved until a tree's drawn total fits
-    `limit`. `mean_total`: the mean magnitude of the `draws` rows' total. Not halved when it fits already, which is
-    the ordinary case; none or one bit when no row dominates, at most six when one row holds everything and each
-    row is drawn once on average."""
-    if not (scale > 0.0):
-        return scale  # an infinite magnitude: the caller refuses the zero scale, as without a bootstrap
+    `limit`. `mean_total`: the mean magnitude of the `draws` rows' total, at least its true value. Not halved when
+    `draws * max` or the bound below fits already; when no row dominates it is kept or halved once
+    (ensemble/label_scale.mojo says when), at most six bits go when one row holds everything and each row is drawn
+    once on average.
+
+    A non-finite magnitude is refused: `Int` of a NaN or an infinity is not the same word on every host processor,
+    and such values have no fixed point (`choose_scale` returns 0 for an infinite sum)."""
+    if not (mean_total <= _FLOAT64_MAX and max_magnitude <= _FLOAT64_MAX and scale > 0.0):
+        raise Error("a fixed-point scale needs finite values; a target or weight is infinite or NaN")
     var fitted = scale
     while not _drawn_total_fits(Int(mean_total * fitted) + 2, Int(max_magnitude * fitted), draws, limit):
         fitted /= 2.0
@@ -211,20 +219,44 @@ def choose_scale_drawn(
 comptime _FLUSHED_PRODUCTS = Float64(2.524354896707238e-29)
 
 
+#: 2^-29: twice the weight one quantum of the draw stands for, as a fraction of the largest weight (below).
+comptime _QUANTUM_OF_LARGEST = Float64(1.862645149230957e-09)
+#: 2^-155: twice 1/s when the largest weight is subnormal (its quantum is its significand times 2^7, s = 2^156).
+comptime _QUANTUM_SUBNORMAL = Float64(2.189528850507527e-47)
+
+
 def choose_scale_weight_drawn(
-    weighted_sum: Float64, weight_total: Float64, draws: Int, max_magnitude: Float64
+    weighted_sum: Float64, weight_total: Float64, weight_max: Float64, row_count: Int, draws: Int,
+    max_magnitude: Float64,
 ) raises -> Float64:
     """The scale for a tree grown on `draws` rows drawn WITH REPLACEMENT IN PROPORTION TO THEIR WEIGHTS (a random
     forest's bootstrap with sample_weight: the weights steer the draw and a drawn row counts once). The sum over the
     rows says nothing about such a tree: a heavy row with a large |value| is drawn almost every time. `weighted_sum`
-    is the sum of `ftz(w |v|)` in Float32 products, `weight_total` the weights' sum, `max_magnitude` the largest
-    |v|: a draw's mean magnitude is their quotient, taken a little high (the flushed products, and a factor
-    1 + 2^-20 for the products' rounding) and never above `max_magnitude`."""
+    is the sum of `ftz(w |v|)` in Float32 products, `weight_total` the weights' sum and `weight_max` the largest
+    weight over the `row_count` rows, `max_magnitude` the largest |v|.
+
+    THE DRAW'S MEAN. The draw takes row i with probability q_i / Q, q_i its weight's QUANTUM
+    (ensemble/weighted_bootstrap_device.mojo `weight_quantum`): w_i times the power of two s that puts the largest
+    weight in [2^30, 2^31), truncated, and 1 for a nonzero weight that truncates to 0. So q_i <= w_i s + 1 and
+    Q >= W s - n, and with 1/s <= weight_max 2^-30 = u (2^-156 when the largest weight is subnormal) a draw's mean
+    magnitude is at most
+
+        (sum w |v| + n u max) / (W - n u)
+
+    (a light row with a large |v| is drawn far more often than its weight says when its quantum is the floor 1).
+    Taken high: the flushed products, a factor 1 + 2^-20 for the products' and the sums' rounding, u doubled; never
+    above `max_magnitude`, which is also the mean when the denominator is not positive."""
     if max_magnitude == 0.0:
         return 1.0
-    var lifted = weighted_sum + _FLUSHED_PRODUCTS
-    var mean = lifted / weight_total
-    mean = mean * 1.00000095367431640625
+    var unit = weight_max * _QUANTUM_OF_LARGEST
+    if not (unit >= _QUANTUM_SUBNORMAL):
+        unit = _QUANTUM_SUBNORMAL  # a subnormal largest weight: s is then 2^156
+    var slack = Float64(row_count) * unit
+    var low = weight_total - slack
+    var mean = max_magnitude
+    if low > 0.0:
+        var lifted = (weighted_sum + _FLUSHED_PRODUCTS) * 1.00000095367431640625 + slack * max_magnitude
+        mean = lifted / low
     if not (mean < max_magnitude):
         mean = max_magnitude
     var mean_total = mean * Float64(draws)
