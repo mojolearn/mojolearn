@@ -384,8 +384,8 @@ def _corpus_gpu_entry_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("tokenizer gpu entry: corpus encode takes 6 addresses and 4 words")
             value = corpus_gpu_encode(a[0], p[0], _words(a[1], p[1]), p[2], a[2], p[3], a[3], a[4], a[5])
         elif op == TOK_GPU_OP_VOCAB_LOAD:
-            if na != 9 or np != 8:
-                raise Error("tokenizer gpu entry: vocab load takes 9 addresses and 8 words")
+            if na != 10 or np != 9:
+                raise Error("tokenizer gpu entry: vocab load takes 10 addresses and 9 words")
             value = vocab_gpu_load(a, p)
         elif op == TOK_GPU_OP_VOCAB_ENCODE:
             if na != 3 or np != 2 or p[0] < 0:

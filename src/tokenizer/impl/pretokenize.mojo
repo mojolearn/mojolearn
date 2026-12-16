@@ -84,15 +84,15 @@ def _in_class(classes: UnicodeClasses, cp: Int, which: Int) -> Bool:
 
 
 def _run_end(
-    data: List[UInt8], start: Int, classes: UnicodeClasses, which: Int
+    data: List[UInt8], start: Int, n: Int, classes: UnicodeClasses, which: Int
 ) raises -> Int:
-    """End of the maximal run of codepoints in `which` beginning at `start`.
+    """End of the maximal run of codepoints in `which` beginning at `start`,
+    at most `n` (the end of the piece being cut).
 
     An invalid UTF-8 lead byte ends every run: it is in no Unicode category,
     so it can only be its own pre-token.
     """
     var j = start
-    var n = len(data)
     while j < n:
         # One-byte ASCII needs neither UTF-8 decoding nor a tuple result.
         # `_in_class` has the exact constant-time ASCII property map.
@@ -110,8 +110,8 @@ def _run_end(
     return j
 
 
-def _contraction_end(data: List[UInt8], i: Int) -> Int:
-    """`'(?:[sdmt]|ll|ve|re)` at `i`, or -1.
+def _contraction_end(data: List[UInt8], i: Int, n: Int) -> Int:
+    """`'(?:[sdmt]|ll|ve|re)` at `i` inside a piece ending at `n`, or -1.
 
     LOWERCASE ONLY, exactly as written: "IT'S" does not take this
     alternative, which is why the reference splits it as `IT`, `'`, `S`.
@@ -121,7 +121,6 @@ def _contraction_end(data: List[UInt8], i: Int) -> Int:
     here -- the two-letter branch is only reachable when the one-letter
     branch's set does not contain the next byte.
     """
-    var n = len(data)
     if i >= n or Int(data[i]) != 0x27:  # '\''
         return -1
     if i + 1 >= n:
@@ -142,13 +141,13 @@ def _contraction_end(data: List[UInt8], i: Int) -> Int:
 
 
 def pretoken_end(
-    data: List[UInt8], i: Int, classes: UnicodeClasses
+    data: List[UInt8], i: Int, n: Int, classes: UnicodeClasses
 ) raises -> Int:
-    """End offset of the pre-token beginning at byte `i`. Always > `i`."""
-    var n = len(data)
+    """End offset of the pre-token beginning at byte `i` of the piece ending
+    at `n` (`$` and the lookahead see the piece's end). Always > `i`."""
 
     # 1.  '(?:[sdmt]|ll|ve|re)
-    var apos = _contraction_end(data, i)
+    var apos = _contraction_end(data, i, n)
     if apos > 0:
         return apos
 
@@ -169,10 +168,10 @@ def pretoken_end(
         elif _in_class(classes, first, CLASS_SPACE):
             cls = CLASS_SPACE
         if cls != CLASS_SPACE:
-            return _run_end(data, start, classes, cls)
+            return _run_end(data, start, n, classes, cls)
 
     # 5.  \s++$   -- possessive: the maximal run must reach end of text
-    var ws_end = _run_end(data, i, classes, CLASS_SPACE)
+    var ws_end = _run_end(data, i, n, classes, CLASS_SPACE)
     if ws_end > i:
         if ws_end == n:
             return ws_end
@@ -206,20 +205,7 @@ def pretokenize(
     lists so the BPE loop can hash straight out of `data`."""
     var bounds = List[Int]()
     bounds.append(0)
-    var i = 0
-    var n = len(data)
-    while i < n:
-        var end = pretoken_end(data, i, classes)
-        if end <= i or end > n:
-            raise Error(
-                "pretoken_end returned "
-                + String(end)
-                + " at offset "
-                + String(i)
-                + ": the scan must advance and must stay in bounds"
-            )
-        bounds.append(end)
-        i = end
+    _cut_piece(data, 0, len(data), classes, PATTERN_GPT2, bounds)
     return bounds^
 
 
@@ -258,9 +244,8 @@ def _fold_letter(cp: Int) -> Int:
     return -1
 
 
-def _contraction_end_ci(data: List[UInt8], i: Int) raises -> Int:
-    """`(?i:'s|'t|'re|'ve|'m|'ll|'d)` at `i`, or -1."""
-    var n = len(data)
+def _contraction_end_ci(data: List[UInt8], i: Int, n: Int) raises -> Int:
+    """`(?i:'s|'t|'re|'ve|'m|'ll|'d)` at `i` inside a piece ending at `n`, or -1."""
     if Int(data[i]) != 0x27 or i + 1 >= n:
         return -1
     var s1 = _cp_at(data, i + 1)
@@ -288,12 +273,11 @@ def _is_crlf(cp: Int) -> Bool:
 
 
 def pretoken_end_llama(
-    data: List[UInt8], i: Int, classes: UnicodeClasses, max_digits: Int
+    data: List[UInt8], i: Int, n: Int, classes: UnicodeClasses, max_digits: Int
 ) raises -> Int:
-    """End of the pre-token at byte `i` under the Llama 3 (`max_digits` 3)
-    or Qwen 2 (`max_digits` 1) pattern. Always > `i`."""
-    var n = len(data)
-    var e = _contraction_end_ci(data, i)
+    """End of the pre-token at byte `i` of the piece ending at `n` under the
+    Llama 3 (`max_digits` 3) or Qwen 2 (`max_digits` 1) pattern. Always > `i`."""
+    var e = _contraction_end_ci(data, i, n)
     if e > 0:
         return e
     var s0 = _cp_at(data, i)
@@ -301,7 +285,7 @@ def pretoken_end_llama(
     var w0 = s0[1]
     # 2.  [^\r\n\p{L}\p{N}]?\p{L}+
     if _cls(classes, cp0, CLASS_LETTER):
-        return _run_end(data, i, classes, CLASS_LETTER)
+        return _run_end(data, i, n, classes, CLASS_LETTER)
     if (
         cp0 >= 0
         and not _is_crlf(cp0)
@@ -310,7 +294,7 @@ def pretoken_end_llama(
     ):
         var cp1 = _cp_at(data, i + w0)[0]
         if _cls(classes, cp1, CLASS_LETTER):
-            return _run_end(data, i + w0, classes, CLASS_LETTER)
+            return _run_end(data, i + w0, n, classes, CLASS_LETTER)
     # 3.  \p{N}{1,max_digits}
     if _cls(classes, cp0, CLASS_NUMBER):
         var j = i
@@ -329,13 +313,13 @@ def pretoken_end_llama(
         if _cls(classes, cp1, CLASS_OTHER):
             start = i + 1
     if start > i or _cls(classes, cp0, CLASS_OTHER):
-        var j = _run_end(data, start, classes, CLASS_OTHER)
+        var j = _run_end(data, start, n, classes, CLASS_OTHER)
         if j > start:
             while j < n and (Int(data[j]) == 0x0D or Int(data[j]) == 0x0A):
                 j += 1
             return j
     # 5.  \s*[\r\n]+  -- the run up to and including its last CR or LF
-    var ws_end = _run_end(data, i, classes, CLASS_SPACE)
+    var ws_end = _run_end(data, i, n, classes, CLASS_SPACE)
     if ws_end > i:
         var last_crlf = -1
         var j = i
@@ -362,30 +346,90 @@ def pretoken_end_llama(
     return i + 1
 
 
-def pretokenize_pattern(
-    data: List[UInt8], classes: UnicodeClasses, pattern: Int
-) raises -> List[Int]:
-    """`pretokenize` under `pattern` (PATTERN_GPT2, PATTERN_LLAMA3 or
-    PATTERN_QWEN2): `m + 1` boundaries, first 0 and last `len(data)`."""
-    if pattern == PATTERN_GPT2:
-        return pretokenize(data, classes)
-    if pattern != PATTERN_LLAMA3 and pattern != PATTERN_QWEN2:
-        raise Error("pretokenize: unknown pattern code " + String(pattern))
-    var digits = 3 if pattern == PATTERN_LLAMA3 else 1
-    var bounds = List[Int]()
-    bounds.append(0)
-    var i = 0
-    var n = len(data)
-    while i < n:
-        var end = pretoken_end_llama(data, i, classes, digits)
-        if end <= i or end > n:
+def _cut_piece(
+    data: List[UInt8], start: Int, stop: Int, classes: UnicodeClasses, pattern: Int, mut bounds: List[Int]
+) raises:
+    """The pre-tokens of `data[start:stop]` cut alone under `pattern` (the
+    piece's end is `$` and the lookahead's end): each pre-token's end appended
+    to `bounds` (the piece's start is already there)."""
+    var max_digits = 3 if pattern == PATTERN_LLAMA3 else 1
+    var i = start
+    while i < stop:
+        var end: Int
+        if pattern == PATTERN_GPT2:
+            end = pretoken_end(data, i, stop, classes)
+        else:
+            end = pretoken_end_llama(data, i, stop, classes, max_digits)
+        if end <= i or end > stop:
             raise Error(
-                "pretoken_end_llama returned "
+                "pretokenize: the cut returned "
                 + String(end)
                 + " at offset "
                 + String(i)
-                + ": the scan must advance and must stay in bounds"
+                + ": the scan must advance and must stay in its piece"
             )
         bounds.append(end)
         i = end
+
+
+# ------------------------------------------------ the Digits step
+#
+# A tokenizer.json pre_tokenizer `Sequence` may put Hugging Face's `Digits`
+# step before the cut (SmolLM, StarCoder): the text is split at the Unicode
+# numbers (`char::is_numeric`: the categories Nd, Nl and No, the same class as
+# the patterns' `\p{N}`), each number codepoint a piece of its own
+# (`individual_digits` true) or each maximal run of them one piece (false),
+# and the cut then runs on every piece alone. A space before a digit is
+# therefore a piece of its own (" 5" is " " then "5").
+
+comptime DIGITS_NONE = 0
+comptime DIGITS_INDIVIDUAL = 1
+comptime DIGITS_CONTIGUOUS = 2
+
+
+@always_inline
+def digits_cut_before(prev_number: Bool, cur_number: Bool, digits: Int) -> Bool:
+    """THE DIGITS STEP'S RULE, the one body every column calls: a piece
+    boundary falls between two adjacent units (codepoints, or one invalid
+    byte) when `digits` isolates each number (either unit is a number) or
+    keeps runs (exactly one of them is). The host walk below and the GPU's
+    per-byte kernel (tokenizer/gpu/vocab_gpu.mojo `vgpu_digit_cut_kernel`)
+    both decide with it."""
+    if digits == DIGITS_INDIVIDUAL:
+        return prev_number or cur_number
+    if digits == DIGITS_CONTIGUOUS:
+        return prev_number != cur_number
+    return False
+
+
+def pretokenize_pattern(
+    data: List[UInt8], classes: UnicodeClasses, pattern: Int, digits: Int = DIGITS_NONE
+) raises -> List[Int]:
+    """`pretokenize` under `pattern` (PATTERN_GPT2, PATTERN_LLAMA3 or
+    PATTERN_QWEN2), after the Digits step when `digits` names one: `m + 1`
+    boundaries, first 0 and last `len(data)`."""
+    if pattern != PATTERN_GPT2 and pattern != PATTERN_LLAMA3 and pattern != PATTERN_QWEN2:
+        raise Error("pretokenize: unknown pattern code " + String(pattern))
+    if digits != DIGITS_NONE and digits != DIGITS_INDIVIDUAL and digits != DIGITS_CONTIGUOUS:
+        raise Error("pretokenize: unknown digits code " + String(digits))
+    var n = len(data)
+    var bounds = List[Int]()
+    bounds.append(0)
+    if digits == DIGITS_NONE:
+        _cut_piece(data, 0, n, classes, pattern, bounds)
+        return bounds^
+    # One walk over the units (the cut's own grid: a codepoint, or one byte
+    # that begins no well-formed sequence), each piece cut as it closes.
+    var piece = 0
+    var prev = False
+    var i = 0
+    while i < n:
+        var s = decode_codepoint(data, i)
+        var cur = s[0] >= 0 and _in_class(classes, s[0], CLASS_NUMBER)
+        if i > piece and digits_cut_before(prev, cur, digits):
+            _cut_piece(data, piece, i, classes, pattern, bounds)
+            piece = i
+        prev = cur
+        i += s[1]
+    _cut_piece(data, piece, n, classes, pattern, bounds)
     return bounds^

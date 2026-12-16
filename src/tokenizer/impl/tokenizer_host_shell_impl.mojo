@@ -949,8 +949,11 @@ def vocab_fingerprint_hex(tok: VocabTokenizer, tail: List[UInt8]) -> String:
         for j in range(tok.ranks.length[i]):
             stream.append(tok.ranks.arena[tok.ranks.offset[i] + j])
     for i in range(len(tok.sp_id)):
+        # an added token matched in every text (tokenizer.json "special": false) encodes differently from a special
+        # one, so it is marked in the stream; a special token's words are the former ones
+        var always = String("n:") if tok.sp_special[i] == 0 else String("")
         tokenizer_append_bytes(
-            stream, string_bytes(String(tok.sp_id[i]) + ":" + String(tok.sp_length[i]) + ":")
+            stream, string_bytes(String(tok.sp_id[i]) + ":" + String(tok.sp_length[i]) + ":" + always)
         )
         for j in range(tok.sp_length[i]):
             stream.append(tok.sp_arena[tok.sp_offset[i] + j])

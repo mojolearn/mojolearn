@@ -37,10 +37,11 @@ THE ABI (`TOKENIZER_GPU_ENTRY_ABI`; addresses and ints are 64-bit words):
 The `mojolearn.models.Tokenizer` device side (lane vdf2-tokmodel, tokenizer/gpu/vocab_gpu.mojo):
 
   TOK_GPU_OP_VOCAB_LOAD     addresses [rank_arena, rank_offsets, rank_lengths, rank_buckets, sp_arena,
-                                       sp_offsets, sp_lengths, sp_ids, added_of]
+                                       sp_offsets, sp_lengths, sp_ids, added_of, sp_special]
                             ints [arena_bytes, n_ranks, n_buckets, mask, sp_arena_bytes, n_specials,
-                                  n_added_of, pattern]
-      The host `VocabTokenizer`'s tables (int64 words; the added tokens in the host's order)
+                                  n_added_of, pattern, digits]
+      The host `VocabTokenizer`'s tables (int64 words; the added tokens in the host's order, each
+      one's special flag; a rank of length 0 is a hole; digits the Digits step's code, 0 none)
       uploaded once. The result is the table's handle word (freed by TOK_GPU_OP_VOCAB_FREE).
   TOK_GPU_OP_VOCAB_ENCODE   addresses [handle, text, ids_out]   ints [n, allow_special]
       `VocabTokenizer.encode` of the n bytes at `text`: ids (int32, room max(n, 1)). The result is

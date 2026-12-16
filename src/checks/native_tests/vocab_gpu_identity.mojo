@@ -12,20 +12,27 @@ tokens overlap on purpose: `<|endoftext|>` and its prefix `<|end`, `<|e`, a self
 contractions, so the Llama 3 / Qwen 2 cut must stop at each segment's end). The texts cover the
 pre-tokenizer fixture of pretokenize_gpu_identity.mojo plus tokens at the start, the end, adjacent
 to each other and inside words; one long text runs many pointer-jumping levels. Decode covers
-added ids, rank ids, and the first bad id's position."""
+added ids, rank ids, and the first bad id's position.
+
+tokenizer.json forms (2026-12-16): `aa` is an added token the file marks "special": false, so it
+is matched with allow_special False too (the host's `n_always`); the table ends with a HOLE (an
+id with no token, `table_from_tokens(..., holes=True)`), which decode refuses on both columns; and
+every pattern runs with the Digits step off, isolating each number, and keeping number runs, over
+texts with ASCII, Arabic-Indic, superscript, fraction and Bengali numbers, a space before a digit
+and digits beside added tokens."""
 from std.testing import TestSuite, assert_equal, assert_true
 
 from tokenizer.encoding import string_bytes
-from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2
+from tokenizer.impl.pretokenize import (
+    PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS,
+)
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.impl.vocab_build import table_from_tokens
 from tokenizer.vocab import VocabTokenizer
-from tokenizer.gpu.vocab_gpu import vocab_gpu_decode, vocab_gpu_encode, vocab_gpu_free, vocab_gpu_load
-
-comptime IntP = MutPointer[Int, MutUntrackedOrigin]
+from tokenizer.gpu.vocab_gpu import vocab_gpu_decode, vocab_gpu_encode, vocab_gpu_free, vocab_gpu_load_tokenizer
 
 
-def _tokenizer(pattern: Int) raises -> VocabTokenizer:
+def _tokenizer(pattern: Int, digits: Int = DIGITS_NONE) raises -> VocabTokenizer:
     var arena = List[UInt8]()
     var lengths = List[Int]()
     for b in range(256):
@@ -38,10 +45,13 @@ def _tokenizer(pattern: Int) raises -> VocabTokenizer:
         for k in range(len(bytes)):
             arena.append(bytes[k])
         lengths.append(len(bytes))
-    var ranks = table_from_tokens(arena, lengths)
+    lengths.append(0)  # a hole: the last id has no token
+    var ranks = table_from_tokens(arena, lengths, True)
     var top = ranks.n_tokens()
     var tok = VocabTokenizer(ranks^, builtin_unicode_classes(), pattern)
+    tok.digits = digits
     var specials: List[String] = ["<|endoftext|>", "<|end", "<|e", "aa", "\n <sep>"]
+    var special: List[Bool] = [True, True, True, False, True]
     var sp_arena = List[UInt8]()
     var sp_lengths = List[Int]()
     var sp_ids = List[Int]()
@@ -51,25 +61,12 @@ def _tokenizer(pattern: Int) raises -> VocabTokenizer:
             sp_arena.append(bytes[k])
         sp_lengths.append(len(bytes))
         sp_ids.append(top + 3 + i)
-    tok.set_specials(sp_arena, sp_lengths, sp_ids)
+    tok.set_specials(sp_arena, sp_lengths, sp_ids, special)
     return tok^
 
 
 def _load(tok: VocabTokenizer) raises -> Int:
-    ref ranks = tok.ranks
-    var a: List[Int] = [
-        Int(ranks.arena.unsafe_ptr()), Int(ranks.offset.unsafe_ptr()), Int(ranks.length.unsafe_ptr()),
-        Int(ranks.buckets.unsafe_ptr()), Int(tok.sp_arena.unsafe_ptr()), Int(tok.sp_offset.unsafe_ptr()),
-        Int(tok.sp_length.unsafe_ptr()), Int(tok.sp_id.unsafe_ptr()), Int(tok.added_of.unsafe_ptr()),
-    ]
-    var p: List[Int] = [
-        len(ranks.arena), len(ranks.offset), len(ranks.buckets), ranks.mask, len(tok.sp_arena), len(tok.sp_id),
-        len(tok.added_of), tok.pattern,
-    ]
-    var handle = vocab_gpu_load(IntP(unsafe_from_address=Int(a.unsafe_ptr())), IntP(unsafe_from_address=Int(p.unsafe_ptr())))
-    _ = len(a)
-    _ = len(p)
-    return handle
+    return vocab_gpu_load_tokenizer(tok)
 
 
 def _texts() -> List[List[UInt8]]:
@@ -87,6 +84,11 @@ def _texts() -> List[List[UInt8]]:
         "   ",
         "x",
         "\n",
+        " 5",
+        "a  5 ",
+        "in 2026, 7 of 10 x1y22z333",
+        "٣٤٥ arabic ½ ² ৩ 🙂🙂 9🙂",
+        "aa1aa22<|endoftext|>3<|e4\n <sep>55",
     ]
     var out = List[List[UInt8]]()
     for i in range(len(texts)):
@@ -127,13 +129,15 @@ def _check(tok: VocabTokenizer, handle: Int, data: List[UInt8], allow: Bool) rai
 def test_every_pattern_matches_the_host_column() raises:
     var texts = _texts()
     var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    var digit_modes: List[Int] = [DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS]
     for p in range(len(patterns)):
-        var tok = _tokenizer(patterns[p])
-        var handle = _load(tok)
-        for t in range(len(texts)):
-            _check(tok, handle, texts[t], False)
-            _check(tok, handle, texts[t], True)
-        vocab_gpu_free(handle)
+        for d in range(len(digit_modes)):
+            var tok = _tokenizer(patterns[p], digit_modes[d])
+            var handle = _load(tok)
+            for t in range(len(texts)):
+                _check(tok, handle, texts[t], False)
+                _check(tok, handle, texts[t], True)
+            vocab_gpu_free(handle)
 
 
 def test_a_long_text_matches_the_host_column() raises:
@@ -145,7 +149,7 @@ def test_a_long_text_matches_the_host_column() raises:
                 long.append(texts[t][b])
     var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
     for p in range(len(patterns)):
-        var tok = _tokenizer(patterns[p])
+        var tok = _tokenizer(patterns[p], DIGITS_INDIVIDUAL)
         var handle = _load(tok)
         _check(tok, handle, long, False)
         _check(tok, handle, long, True)
@@ -160,6 +164,18 @@ def test_decode_refuses_the_first_bad_id() raises:
     var result = vocab_gpu_decode(handle, Int(bad.unsafe_ptr()), len(bad), Int(out.unsafe_ptr()), 64)
     # n_ranks + 1 is neither a rank nor an added id (the added ids start at n_ranks + 3)
     assert_equal(result, -1 - 1, "first bad id position")
+    # the hole (the last rank id, no token) is refused at its position on both columns
+    var hole: List[Int] = [5, 7, tok.n_ranks() - 1]
+    assert_equal(vocab_gpu_decode(handle, Int(hole.unsafe_ptr()), len(hole), Int(out.unsafe_ptr()), 64), -1 - 2,
+                 "the hole's position")
+    var host_hole = False
+    try:
+        var host = List[UInt8]()
+        for k in range(len(hole)):
+            tok.append_decoded(host, hole[k], k)
+    except:
+        host_hole = True
+    assert_true(host_hole, "the host refuses the hole")
     _ = len(out)
     var expect_raises = False
     try:

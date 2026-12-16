@@ -12,16 +12,23 @@ now, over the same pinned Unicode tables and the same merge loop
 (`impl/bpe.mojo`) the GPT-2 door uses, so a GPT-2 `Tokenizer` and
 `BpeTokenizer` give the same ids by construction.
 
-SPECIAL TOKENS. With `allow_special` the text is split at the added tokens'
-contents, leftmost first, the LONGER content winning at a tie in position
-(then the smaller bytes); the segments between them are encoded alone (a
-special token ends the text before it). Without it their characters are
+ADDED TOKENS. The text is split at the added tokens' contents, leftmost
+first, the LONGER content winning at a tie in position (then the smaller
+bytes): Hugging Face's leftmost-longest match; the segments between them are
+encoded alone (a token ends the text before it). A SPECIAL added token takes
+part only with `allow_special`; a token the file marks `"special": false`
+(GPT-NeoX's and Phi's runs of spaces) always does, as Hugging Face matches it
+in every text. Without `allow_special` a special token's characters are
 ordinary text. `decode` renders an added token's content; an added id wins
-over a rank with the same id.
+over a rank with the same id; an id that is a hole of the rank table (a
+tokenizer.json id with no token) and no added token is refused.
+
+DIGITS. `digits` (tokenizer/impl/pretokenize.mojo DIGITS_*) is a
+tokenizer.json's `Digits` step before the cut, applied to every segment.
 """
 
 from tokenizer.impl.bpe import bpe_append
-from tokenizer.impl.pretokenize import pretokenize_pattern
+from tokenizer.impl.pretokenize import pretokenize_pattern, DIGITS_NONE
 from tokenizer.impl.ranks import RankTable
 from tokenizer.impl.unicode_class import UnicodeClasses
 
@@ -30,10 +37,16 @@ struct VocabTokenizer(Movable):
     var ranks: RankTable
     var classes: UnicodeClasses
     var pattern: Int
+    var digits: Int
     var sp_arena: List[UInt8]
     var sp_offset: List[Int]
     var sp_length: List[Int]
     var sp_id: List[Int]
+    var sp_special: List[Int]
+    """1 for a special added token (matched only with `allow_special`), 0 for
+    one matched in every text; in the order of `sp_id`."""
+    var n_always: Int
+    """How many added tokens are matched in every text."""
     var added_of: List[Int]
     """id -> index into the specials, or -1; length `n_vocab()`."""
 
@@ -46,18 +59,24 @@ struct VocabTokenizer(Movable):
         self.ranks = ranks^
         self.classes = classes^
         self.pattern = pattern
+        self.digits = DIGITS_NONE
         self.sp_arena = List[UInt8]()
         self.sp_offset = List[Int]()
         self.sp_length = List[Int]()
         self.sp_id = List[Int]()
+        self.sp_special = List[Int]()
+        self.n_always = 0
         self.added_of = List[Int]()
 
     def set_specials(
-        mut self, arena: List[UInt8], lengths: List[Int], ids: List[Int]
+        mut self, arena: List[UInt8], lengths: List[Int], ids: List[Int], special: List[Bool]
     ) raises:
-        """The added tokens, `(content bytes, id)`, stored longest first and
-        then by bytes, the order the split prefers at a tie in position."""
+        """The added tokens, `(content bytes, id, special)`, stored longest
+        first and then by bytes, the order the split prefers at a tie in
+        position."""
         var n = len(lengths)
+        if len(special) != n or len(ids) != n:
+            raise Error("ValueError: added tokens: contents, ids and special flags differ in count")
         var offs = List[Int](capacity=n)
         var at = 0
         for k in range(n):
@@ -92,6 +111,9 @@ struct VocabTokenizer(Movable):
             self.sp_offset.append(len(self.sp_arena))
             self.sp_length.append(lengths[k])
             self.sp_id.append(ids[k])
+            self.sp_special.append(1 if special[k] else 0)
+            if not special[k]:
+                self.n_always += 1
             for i in range(lengths[k]):
                 self.sp_arena.append(arena[offs[k] + i])
             self.added_of[ids[k]] = r
@@ -122,7 +144,7 @@ struct VocabTokenizer(Movable):
         var seg = List[UInt8](capacity=end - start)
         for i in range(start, end):
             seg.append(text[i])
-        var bounds = pretokenize_pattern(seg, self.classes, self.pattern)
+        var bounds = pretokenize_pattern(seg, self.classes, self.pattern, self.digits)
         for k in range(len(bounds) - 1):
             bpe_append(out, self.ranks, seg, bounds[k], bounds[k + 1])
 
@@ -145,7 +167,7 @@ struct VocabTokenizer(Movable):
     def encode(self, text: List[UInt8], allow_special: Bool) raises -> List[Int]:
         var out = List[Int]()
         var n = len(text)
-        if not allow_special or len(self.sp_id) == 0:
+        if len(self.sp_id) == 0 or (not allow_special and self.n_always == 0):
             self.encode_ordinary(text, 0, n, out)
             return out^
         var i = 0
@@ -153,6 +175,8 @@ struct VocabTokenizer(Movable):
             var best_at = n
             var best = -1
             for r in range(len(self.sp_id)):
+                if not allow_special and self.sp_special[r] != 0:
+                    continue
                 var at = self._find(text, r, i, n)
                 # longest first already: a later special wins only by an
                 # earlier position
@@ -168,7 +192,7 @@ struct VocabTokenizer(Movable):
         return out^
 
     def pretokenize(self, text: List[UInt8]) raises -> List[Int]:
-        return pretokenize_pattern(text, self.classes, self.pattern)
+        return pretokenize_pattern(text, self.classes, self.pattern, self.digits)
 
     def append_decoded(self, mut out: List[UInt8], id: Int, k: Int) raises:
         if id >= 0 and id < len(self.added_of) and self.added_of[id] >= 0:
@@ -176,7 +200,7 @@ struct VocabTokenizer(Movable):
             var at = self.sp_offset[r]
             for i in range(self.sp_length[r]):
                 out.append(self.sp_arena[at + i])
-        elif id >= 0 and id < self.ranks.n_tokens():
+        elif id >= 0 and id < self.ranks.n_tokens() and self.ranks.length[id] > 0:
             self.ranks.append_token_bytes(out, id)
         else:
             raise Error(
@@ -187,6 +211,7 @@ struct VocabTokenizer(Movable):
                 + " is outside [0, "
                 + String(self.n_vocab())
                 + ") and no added token"
+                + (String(" (the vocabulary has no token at that id)") if id >= 0 and id < self.n_vocab() else String(""))
             )
 
 
