@@ -36,7 +36,7 @@ from x_cluster.common import nearest_all, sum_f64
 from x_cluster.post_bodies import FM_VAL
 from x_cluster.device_ops import DeviceOps
 from x_cluster.minibatch import MiniBatchParams, minibatch_fit
-from x_cluster.minibatch_fast import MINIBATCH_FAST_DEV
+from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 from core.device_pool import pool_give, pool_take
 from core.device_scan import device_first_nonfinite
 from x_cluster.out import ClusterOut
