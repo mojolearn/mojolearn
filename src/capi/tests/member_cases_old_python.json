@@ -1498,13 +1498,13 @@
      "expect": [{"of": "score", "values": [1.0]}]}
    ]},
   {"name": "py_multilabel_binarizer_takes_an_empty_set_and_another_integer_dtype",
-   "fixture": "test_boundary_returned_objects.py test_multilabel_binarizer_takes_label_sets, the mixed samples (the library half; the plain integer and text label sets and the unseen label are member_cases_csmoke_c.json p3prep_multilabel and p3prep_multilabel_text): the samples {1, 2}, set(), (3,) and an int16 [2] (here int32: an integer dtype other than the others' int64, described and converted by the core) fit_transform to [[1, 1, 0], [0, 0, 0], [0, 0, 1], [0, 1, 0]] (an empty sample has no label; its dtype is never read)",
+   "fixture": "test_boundary_returned_objects.py test_multilabel_binarizer_takes_label_sets, the mixed samples (the library half; the plain integer and text label sets and the unseen label are member_cases_csmoke_c.json p3prep_multilabel and p3prep_multilabel_text): the samples {1, 2}, set(), (3,) and an int16 [2] (here int8, the runner having no int16: a DESCRIBED sample, as the Python adapter sends a NumPy sample, of an integer dtype beyond the core's four, converted to int64 by the core; a plain int32 sample is kept int32 and refused beside int64 ones) fit_transform to [[1, 1, 0], [0, 0, 0], [0, 0, 1], [0, 1, 0]] (an empty sample has no label; its dtype is never read)",
    "estimator": "MultiLabelBinarizer",
    "calls": [
     {"method": "fit_transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [1, 2]},
                                            {"key": "y", "dtype": "I64", "rows": 0, "cols": 0, "data": []},
                                            {"key": "y", "dtype": "I64", "rows": 1, "cols": 0, "data": [3]},
-                                           {"key": "y", "dtype": "I32", "rows": 1, "cols": 0, "data": [2]}],
+                                           {"key": "y", "dtype": "I8", "shape": [1], "strides": [1], "data": [2]}],
      "expect": [{"values": [1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]}]}
    ]},
   {"name": "py_sequential_add_of_a_layer_name_is_that_layer",
