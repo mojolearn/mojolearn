@@ -163,7 +163,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "x_vector_row": true, "note": "The C form of the constructor's data (module note); Python decomposes in __init__. x_vector_row (w5-glcm): a 1-D signal is X of one row, as the module note says, also when it arrives as a rank-1 described X (Lean's fn683 fit of zeros(32) was refused 'Expected a 2D array for X')."},
         {
-          "name": "get_level", "op": "PREDICT", "query": 80, "inputs": [], "python_positional": ["level", "order", "decompose"],
+          "name": "get_level", "doc": "The nodes of the packet tree at `level` (1 to maxlevel), in 'natural' order ('aa', 'ad', 'da', 'dd') or 'freq' order (by frequency band). Returns (data, natural_index, path): the nodes' coefficients one row each, each node's natural index, and each node's path string.", "op": "PREDICT", "query": 80, "inputs": [], "python_positional": ["level", "order", "decompose"],
           "note": "signal/signal_member.mojo WP_GET_LEVEL (MEMBER_BLOCK_FAMILY + 16). The door checks order before level (old door signal_door); here level comes first (Python's positional order: get_level(level, order='natural', decompose=True)), so the order differs only for a call that is wrong twice. decompose is accepted and not read (every node exists since the fit, as the door never reads it). Lane wiring-rows (parity-main G12 W8): Python answers a list of node objects (path, node_name, level, data) as origin/main's `_Node` (python/mojolearn/_signal_api.py:840, old door signal_door `_wp_node`) from the core's path TEXT values (WP_BLOCK_LEVEL_PATHS) beside the rows.",
           "params": [
             {
@@ -194,7 +194,7 @@
           "python_answer": {"form": "nodes", "values": "data"}
         },
         {
-          "name": "__getitem__", "op": "PREDICT", "query": 81, "inputs": [], "python_positional": ["path"],
+          "name": "__getitem__", "doc": "The node at `path` ('' the root, 'a', 'ad', ...), as `tree[path]`: its coefficients and its path. Raises when no node has that path.", "op": "PREDICT", "query": 81, "inputs": [], "python_positional": ["path"],
           "note": "signal/signal_member.mojo WP_NODE (MEMBER_BLOCK_FAMILY + 17): tree[path]; a path that is no node is refused as the door's `_wp_missing` refuses it, with the tree's maxlevel.",
           "params": [
             {
@@ -212,7 +212,7 @@
           "python_answer": {"form": "node", "values": "data"}
         },
         {
-          "name": "reconstruct", "op": "PREDICT", "query": 82, "inputs": [], "python_positional": ["update"],
+          "name": "reconstruct", "doc": "Rebuild the signal from the leaves at maxlevel, including any coefficients changed with `tree[path] = ...`. With `update=True` the tree's data becomes the reconstruction. Returns the signal, float32.", "op": "PREDICT", "query": 82, "inputs": [], "python_positional": ["update"],
           "note": "signal/signal_member.mojo WP_RECONSTRUCT (MEMBER_BLOCK_FAMILY + 18).",
           "params": [
             {
@@ -227,7 +227,7 @@
           ]
         },
         {
-          "name": "__setitem__", "op": "PREDICT", "query": 83, "inputs": [], "python_positional": ["path", "data"],
+          "name": "__setitem__", "doc": "Replace the coefficients of the node at `path` with `data`, in the node's shape, as `tree[path] = data`; a later `reconstruct` uses them. Returns None.", "op": "PREDICT", "query": 83, "inputs": [], "python_positional": ["path", "data"],
           "python_answer": {"form": "none"},
           "note": "lane doors-data D3 (the deleted door signal_door.mojo:1826 `_wp_reconstruct` read the node holders' CURRENT data, so a caller could edit a node's coefficients, pywt's denoise idiom, and reconstruct): signal/signal_member.mojo WP_SET_NODE (MEMBER_BLOCK_FAMILY + 19) writes the node's coefficients in place in the tree (the root '' its data); reconstruct then reads the edited leaves. The words: data's matrix header at options 0 .. 2 and its float32 elements appended, the path's words from option 3 (packed first: the parameter order).",
           "params": [
