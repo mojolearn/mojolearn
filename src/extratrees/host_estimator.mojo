@@ -282,18 +282,15 @@ def fit_extra_trees_regressor_host_exact(
     `min_weight_fraction_leaf` folded into `min_samples_leaf`), the labels
     the search reads are `ftz(w * y)` quantized as `quantize_labels_host`
     quantizes y, and the leaf scale is `weighted_label_scale_ratio`."""
+    var draws = bootstrap_draws(n_rows, config.bootstrap, Int32(config.max_samples))
     var rw = HostRowWeights(False, List[Int32](), Int64(0), Float64(1.0))
     if len(weights) > 0:
-        rw = host_quantize_row_weights(
-            weights, Int(n_rows), config.min_weight_fraction_leaf,
-            bootstrap_draws(n_rows, config.bootstrap, Int32(config.max_samples)),
-        )
+        rw = host_quantize_row_weights(weights, Int(n_rows), config.min_weight_fraction_leaf, draws)
     var plan = regressor_plan(
         config, n_rows, n_features, fold_min_weight=not rw.weighted
     )
     var ql: Tuple[List[Int32], Float64]
     var leaf_scale: Float64
-    var draws = bootstrap_draws(n_rows, config.bootstrap, Int32(config.max_samples))
     if rw.weighted:
         var z = List[Float32](capacity=Int(n_rows))
         for i in range(Int(n_rows)):
@@ -464,6 +461,7 @@ def quantize_labels_host(
         raise Error("quantize_labels_host: y is shorter than n_rows")
     var bounds = host_label_bounds(Int(y.unsafe_ptr()), Int(n_rows), draws > 0)
     var scale = choose_scale_drawn(bounds.total, Int(n_rows), draws, bounds.largest)
+    _ = label_scale_exponent(scale)  # the device fit's range refusal, in its words
     var q = List[Int32]()
     for r in range(Int(n_rows)):
         q.append(Int32(quantize(Float64(y[r]), scale)))

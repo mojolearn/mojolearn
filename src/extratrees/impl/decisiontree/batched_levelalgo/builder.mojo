@@ -3669,11 +3669,18 @@ def _labels_into(
 
 def label_scale_exponent(scale: Float64) raises -> Int:
     """`e` with `scale == 2^e`: `choose_scale` returns a power of two
-    (DEVIATION 135), read here from its binary64 exponent field."""
+    (DEVIATION 135), read here from its binary64 exponent field. Refused
+    outside [2^-126, 2^126]: the fit carries `1 / scale` as a Float32, which
+    must be a normal number (a subnormal or zero inverse would turn every
+    leaf into 0, or into different words on a device that flushes); that
+    is targets whose magnitudes sum below about 2^-96 or above about 2^156."""
     var b = bitcast[DType.uint64](scale)
     if (b & UInt64(0x000FFFFFFFFFFFFF)) != UInt64(0) or scale <= 0.0:
         raise Error("label scale " + String(scale) + " is not a power of two")
-    return Int((b >> UInt64(52)) & UInt64(0x7FF)) - 1023
+    var e = Int((b >> UInt64(52)) & UInt64(0x7FF)) - 1023
+    if e < -126 or e > 126:
+        raise Error("the targets exceed the Float32 fixed-point scale range")
+    return e
 
 
 def quantize_labels_device_kernel(
