@@ -1686,7 +1686,7 @@
     {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "shape": [24, 3], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 5}}]},
     {"attribute": "cluster_centers_", "expect": [{"of": "cluster_centers_", "shape": [4, 3]}]},
     {"set_params": [{"key": "no_such_parameter", "kind": "int", "integer": 1}], "refusal": {"contains": "no_such_parameter"}},
-    {"set_params": [{"key": "no_such_parameter", "kind": "object", "text": "<object object>"}], "refusal": {"contains": "no_such_parameter"}},
+    {"set_params": [{"key": "no_such_parameter", "kind": "object", "text": "<object object>"}], "refusal": {"contains": ["ValueError", "no_such_parameter"]}},
     {"make": {"estimator": "KMeans", "construct": []}, "as": "$d"},
     {"get_params": true, "on": "$d", "expect": [{"of": "n_clusters", "values": [8]}]},
     {"save": true, "on": "$d", "refusal": {"contains": "fitted"}}
@@ -1769,7 +1769,7 @@
                 {"of": "2.1", "values": [8, 9, 10, 11]}, {"of": "2.0", "values": [0, 1, 2, 3, 4, 5, 6, 7]}]},
     {"method": "get_n_splits", "on": "$cv", "expect": [{"of": "n_splits", "values": [3]}]},
     {"make": {"estimator": "GaussianNB", "construct": []}, "as": "$nb"},
-    {"method": "partial_fit", "on": "$nb", "values": [{"key": "classes", "kind": "integers", "integers": [0, 1]}],
+    {"method": "partial_fit", "on": "$nb", "values": [{"key": "classes", "kind": "array", "tuple": [0, 1]}],
      "arrays": [{"key": "X", "dtype": "F64", "shape": [6, 3], "data": [0.0, 0.1, 0.2, 0.1, 0.2, 0.3, 0.2, 0.3, 0.4, 4.3, 4.4, 4.0, 4.4, 4.0, 4.1, 4.0, 4.1, 4.2]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 0, 0, 1, 1, 1]}]},
     {"method": "partial_fit", "on": "$nb", "arrays": [{"key": "X", "dtype": "F64", "shape": [6, 3], "data": [0.3, 0.4, 0.0, 0.4, 0.0, 0.1, 0.0, 0.1, 0.2, 4.1, 4.2, 4.3, 4.2, 4.3, 4.4, 4.3, 4.4, 4.0]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 0, 0, 1, 1, 1]}]},
     {"attribute": "classes_", "on": "$nb", "expect": [{"of": "classes_", "values": [0, 1]}]},
@@ -1795,7 +1795,7 @@
     {"method": "inverse_transform", "on": "$le", "arrays": [{"key": "y", "dtype": "I32", "shape": [3], "data": [1, 0, 2]}],
      "expect": [{"count": 3}, {"at": [0], "text": "b"}, {"at": [1], "text": "a"}, {"at": [2], "text": "c"}]},
     {"function": "model_selection.train_test_split", "values": [{"key": "test_size", "kind": "float", "number": 0.2}, {"key": "shuffle", "kind": "bool", "integer": 0}],
-     "arrays": [{"key": "arrays", "dtype": "F64", "shape": [10, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "arrays", "dtype": "F64", "shape": [10], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+     "arrays": [{"key": "arrays.0", "dtype": "F64", "shape": [10, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "arrays.1", "dtype": "F64", "shape": [10], "fill": {"rule": "arange", "start": 0, "step": 1}}],
      "expect": [{"of": "train.0", "shape": [8, 2], "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}, {"of": "test.0", "shape": [2, 2], "values": [16, 17, 18, 19]},
                 {"of": "train.1", "values": [0, 1, 2, 3, 4, 5, 6, 7]}, {"of": "test.1", "values": [8, 9]}]}
    ]},
