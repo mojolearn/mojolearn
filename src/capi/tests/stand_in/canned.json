@@ -255,6 +255,11 @@
        {"name": "passed", "dtype": "BOOL", "shape": [], "values": [0]},
        {"name": "report", "dtype": "TEXT", "shape": [], "texts": ["{\"passed\": false, \"mismatches\": [{\"input\": 0, \"difference\": 0.5, \"tolerance\": 0.01}]}"]}
      ]},
+    {"doc": "A SCHEMA FUNCTION THE SCHEMA ANSWER DOES NOT COVER (it takes an estimator and a scorer handle): a scorer's call, scorer(estimator, X, y), answered its canned score 1.0",
+     "path": "model_selection.scorer_call", "answer": "canned",
+     "arrays": [{"name": "X", "optional": false}, {"name": "y", "optional": false}, {"name": "sample_weight", "optional": true}],
+     "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "scalar": "1.0"}],
+     "fields": []},
     {"doc": "A SCHEMA FUNCTION THE SCHEMA ANSWER DOES NOT COVER (its output success carries the text form bool), canned in its declared outputs at the ranks the core answers them: OptimizeResult's fields, its digests 64 hex digits",
      "path": "optimize.linprog", "answer": "canned",
      "arrays": [{"name": "c", "optional": false}, {"name": "A_ub", "optional": true}, {"name": "b_ub", "optional": true},
