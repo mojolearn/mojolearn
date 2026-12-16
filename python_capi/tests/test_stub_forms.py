@@ -3092,6 +3092,83 @@ def test_kernel_pca_fit_transform_sends_its_fit_params_as_one_value():
     assert with_params.tobytes() == plain.tobytes()
 
 
+# ---- feature names and warnings (old test_boundary_threads_warnings.py; its Python threads over the real library are
+# python_capi/install_check/install_check.py's, its library halves member_cases_old_python.json
+# py_a_query_without_the_fits_feature_names_answers_the_same_values, py_partial_fit_keeps_the_first_feature_names and
+# tests/native/parity_a_refusals_check_suite.mojo case 14)
+
+@pytest.mark.parametrize("make", [lambda: ml.Ridge(alpha=1.0), lambda: ml.IsolationForest(n_estimators=4,
+                                                                                         random_state=0)],
+                         ids=["Ridge", "IsolationForest"])
+def test_a_dataframes_names_are_sent_and_a_notice_is_the_callers_warning_an_error_filter_stops(make, monkeypatch):
+    # (old test_the_feature_name_warning_is_the_callers_and_an_error_filter_stops_the_call: a DataFrame's columns go as
+    # the reserved feature_names_in, a NumPy X's as none; a notice the core leaves on the call (MOJOLEARN_NOTICED, its
+    # words read with mojolearn_estimator_notice) is raised as its UserWarning at the CALLER's line, and an error
+    # filter stops the call. The stand-in leaves no notice: the one call answers NOTICED and the notice read gives the
+    # core's words here)
+    import pandas as pd
+    x = np.array([[((3 * i + j) % 7) / 7.0 for j in range(3)] for i in range(20)], dtype=np.float32)
+    frame = pd.DataFrame(x, columns=["a", "b", "c"])
+    y = np.array([float(i % 4) for i in range(20)], dtype=np.float32)
+    model = make()
+    model.fit(frame, y) if isinstance(model, ml.Ridge) else model.fit(frame)
+    got = line(last_call(), "value feature_names_in")
+    assert "kind=TEXTS" in got and "count=3" in got and "a|b|c" in got, got
+    want = np.asarray(model.predict(frame)).tobytes()
+    assert "a|b|c" in line(last_call(), "value feature_names_in")
+    words = "X does not have valid feature names, but %s was fitted with feature names" % type(model).__name__
+    real = rt._member_call_named
+    monkeypatch.setattr(rt, "_member_call_named", lambda *args: real(*args) or rt.NOTICED)
+    monkeypatch.setattr(rt._Estimator, "_notices", lambda self, h: [(words, UserWarning)])
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        got = model.predict(x)  # the caller's line
+    assert "value feature_names_in" not in last_call()  # a NumPy X names no columns
+    names = [w for w in seen if issubclass(w.category, UserWarning) and "feature names" in str(w.message)]
+    assert names, [str(w.message) for w in seen]
+    assert str(names[0].message) == words and names[0].filename == __file__
+    assert np.asarray(got).tobytes() == want
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        with pytest.raises(UserWarning):
+            model.predict(x)
+
+
+def test_partial_fit_sends_each_dataframes_columns_in_its_order():
+    # (old test_partial_fit_keeps_the_first_dataframes_columns: each partial step sends the columns it is given, a
+    # NumPy X none; that the core keeps the first and refuses them reordered: member case
+    # py_partial_fit_keeps_the_first_feature_names)
+    import pandas as pd
+    frame = pd.DataFrame(np.eye(2, dtype=np.float32), columns=["left", "right"])
+    model = ml.MLPRegressor(hidden_layer_sizes=(2,), random_state=2)
+    model.partial_fit(frame, [0., 1.])
+    rec = last_call()
+    assert rec.startswith("member op=%d" % rt.OP_PARTIAL_FIT) and "left|right" in line(rec, "value feature_names_in")
+    model.partial_fit(frame.to_numpy(), [0., 1.])
+    assert "value feature_names_in" not in last_call()
+    model.partial_fit(frame[["right", "left"]], [0., 1.])
+    assert "right|left" in line(last_call(), "value feature_names_in")
+
+
+def test_a_fits_notice_is_raised_as_its_warning_class_at_the_callers_line(monkeypatch):
+    # (old test_a_weighted_bagging_without_bootstrap_warns_in_scikit_learns_words, the Python half: a notice the core
+    # leaves on a fit is raised as its Python warning class at the caller's line; the words of the weighted Bagging fit
+    # without bootstrap are the core's: tests/native/parity_a_refusals_check_suite.mojo case 14)
+    words = "When fitting BaggingClassifier with sample_weight it is recommended to use bootstrap=True, got False."
+    real = rt._member_call_named
+    monkeypatch.setattr(rt, "_member_call_named", lambda *args: real(*args) or rt.NOTICED)
+    monkeypatch.setattr(rt._Estimator, "_notices", lambda self, h: [(words, UserWarning)])
+    x = np.array([[((3 * i + j) % 7) / 7.0 for j in range(3)] for i in range(20)], dtype=np.float32)
+    y = np.array([i % 2 for i in range(20)], dtype=np.int64)
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        ml.BaggingClassifier(n_estimators=2, bootstrap=False, random_state=0).fit(
+            x, y, sample_weight=np.ones(20, dtype=np.float32))
+    assert "shape=20" in line(last_call(), "array sample_weight")
+    found = [w for w in seen if w.category is UserWarning and str(w.message) == words]
+    assert found and found[0].filename == __file__, [(w.category, str(w.message), w.filename) for w in seen]
+
+
 # ---- J. THE TABLE X (old test_gbdt_categorical_inputs.py): which piece each column of a numpy, pandas, Arrow or Polars
 # X becomes (the stand-in records the table's pieces, src/capi/tests/stand_in/stand_in.mojo `_table_pieces`:
 # <KIND>@<feature>:<rows>, a CODES / FIXED_TEXT piece's flags, a CELLS piece's cell tags). What the core keys, fits and
