@@ -27075,3 +27075,23 @@ each marker now live. Nothing here was deleted or rewritten.
 - Recoverable at `fcacba8b86` (`git checkout fcacba8b86 -- experiments/performance_ideas/I22`). No patch under
   experiments/removed/ (no define of its own; its defines' patches are there already) and no inline marker (no code
   site left). Bits: none (no product code changed).
+
+## A07 node histogram tasks: experiments/performance_ideas/A07/histogram_check.mojo and histogram_tasks.mojo deleted (lane w406-merge-checks, 2026-12-16)
+
+- What it was: A07's node histogram task qualification: `histogram_tasks.mojo` built node histograms through the N07
+  streamed histogram's tile body (`experiments.performance_ideas.N07.streamed_histogram._histogram_tile_body`) and
+  `histogram_check.mojo` gated it; A07/check.mojo called it last; the campaign and compile matrix carried two arms
+  for it (histogram_tasks256, degree_histogram_tasks256).
+- Why deleted: the N07 streamed histogram it builds on was deleted by e5ad4d891b ("delete T01/N07 streamed histogram
+  replicas (lost on NV+AMD) and its experiment code"), so histogram_tasks.mojo, histogram_check.mojo and through them
+  A07/check.mojo no longer built (tools/ops/check_imports_defined.py: module not found).
+- Proof nothing else builds or runs them: their only importers were each other and A07/check.mojo (git grep); no build
+  root, native check list, pixi task or workflow names them.
+- Kept: the rest of A07 (check.mojo's degree-bounded graph tasks and production_check.mojo's 512/256-row arms, with the
+  live opt-in defines MOJOLEARN_RBC_CANON_MERGE, MOJOLEARN_RBC_CANON_DEGREE_BUCKETS, MOJOLEARN_IDN_RF_TASK_ROWS256).
+  manifest.json, campaign.json and compile_matrix.json lose the deleted paths, the two histogram arms, the histogram
+  quality gate and the N07 dependency; the index rows lose the deleted links. Inline marker in A07/check.mojo.
+- Recoverable at `fcacba8b86` (`git checkout fcacba8b86 -- experiments/performance_ideas/A07`). No define of its own, so no
+  experiments/removed patch. Bits: none.
+- Left as found: the N07 card's manifest.json and compile_matrix.json still name its deleted sources (cards.json,
+  six_lane catalogs and tree inventories cross-reference N07); not a finding of the merge checks.
