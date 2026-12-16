@@ -1281,6 +1281,147 @@ def _lib(a, claim) -> int:
     return 0
 
 
+# ---- THE FAST TIER ------------------------------------------------------------------------------------------------
+# WHY (2026-12-16): every check is built as an identical library is, so code only a `fast` build compiles was first
+# compiled by the release's fast libraries and first run at the GPU gates; an AMD break of 2026-12-07 was found on
+# 2026-12-16. WHICH CHECKS, derived and never listed by hand: a check of the device column whose program's import
+# closure (in the check tree, what its program compiles: tools/ops/check_overlay.py) holds
+#   - a file marked fast-only (tools/ops/fast_only_lint.py MARKER), or
+#   - a file with a compile-time branch on a condition of that lint's table (`comptime if FAST_BUILD`, an `elif` on a
+#     named switch; the files that define the mode itself, which every check reaches, are left out).
+# A linked check (it imports the Mojo adapter) compiles no core, so it reaches neither. A check that reaches neither is
+# never built for fast. WHAT IS DONE WITH EACH (the word):
+#   run        compiled for fast on the CPU box for every target of FAST_TARGETS, and run at that vendor's GPU gate
+#   compile    compiled only: the check says so itself in one line after its marker, with the reason,
+#                  # fast-check: compile only: <reason>
+#              (its assertions hold for identical bits only: a fast build promises none)
+#   identical  not built: the check, or a check module it imports, asserts the identical mode at compile time, so a fast
+#              build of it cannot compile
+# The CPU box compiles and runs nothing of it (there is no fast library for the host: capi_build.sh refuses one). Metal
+# compiles on a Mac only: tools/ops/native_checks_gpu_job.sh with NC_MODE=fast there. Rows: tools/ops/verdict_table.py
+# THE FAST ROWS. Parallel: one parse of the import graph across the cores (check_sources.SourceGraph); the rest is reads.
+
+FAST_TARGETS = ("sm_89", "gfx942")
+FAST_WORDS = ("run", "compile", "identical")
+FAST_LINE_HEAD = "# fast-check:"
+_FAST_LINE = re.compile(r"^# fast-check: compile only: (\S.*)$", re.M)
+_FAST_BRANCH = re.compile(r"^[ \t]*(?:comptime (?:if|elif)|elif)\b([^:]*):", re.M)
+_IDENTICAL_ASSERT = re.compile(
+    r'^[ \t]*comptime assert \(?(?:GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL|is_defined\["MOJOLEARN_NUMERIC_IDENTICAL"\]\(\))'
+    r"(?!\s+or\b)", re.M)
+
+
+def fast_conditions() -> tuple[re.Pattern, frozenset]:
+    """(what finds a name of the lint's table in a branch's condition, the src-relative files that define the mode)."""
+    import fast_only_lint as fol
+    names = set()
+    for row in fol.CONDITIONS:
+        word = row["name"].split(" ", 1)[0]
+        names.add(re.escape(word[:-1]) + r"\w+" if word.endswith("*") else re.escape(word))
+    return (re.compile(r"(?<![\w.])(?:%s)(?!\w)" % "|".join(sorted(names))),
+            frozenset(home for row in fol.CONDITIONS for home, _text in row["facts"]))
+
+
+def fast_reason(rel: str, text: str, names: re.Pattern, mode_files) -> str:
+    """Why the file REL (src-relative) holds code only a fast build compiles, "" when it holds none."""
+    import fast_only_lint as fol
+    if fol.is_marked(text):
+        return f"{rel} is fast-only"
+    if rel in mode_files:
+        return ""
+    for m in _FAST_BRANCH.finditer(text):
+        hit = names.search(m.group(1))
+        if hit:
+            return f"{rel} branches on {hit.group(0)}"
+    return ""
+
+
+def fast_checks(repo, tree=None) -> dict[str, tuple[str, str]]:
+    """{check: (its word, why)} of every device check that reaches fast-only code (block note). TREE: the check tree,
+    staged here when none is given (src/ itself for a checkout that is not this tool's own). {} for a tree with no mode
+    policy. A `# fast-check:` line of another form is refused: it would silently change nothing."""
+    import tempfile
+    import fast_only_lint as fol
+    import native_checks_report as ncr
+    import native_testsuite_cache as ntc
+    repo = Path(repo).resolve()
+    if not (repo / "src/checks/mode_policy.mojo").is_file():
+        return {}
+    import check_overlay
+    if tree is None and repo == check_overlay.REPO.resolve():
+        with tempfile.TemporaryDirectory(prefix="fast_check_tree_") as tmp:
+            return fast_checks(repo, check_overlay.stage_tree(Path(tmp) / "tree"))
+    src = (repo / "src").resolve()
+    tree = Path(tree).resolve() if tree is not None else src
+    gpu = ncr.COLUMNS.index("gpu")
+    paths = {n: repo / rel for n, (rel, cols) in sorted(ncr.testsuite_paths(repo).items()) if cols[gpu]}
+    roots = {n: check_overlay.tree_path(tree, p, src).resolve() for n, p in paths.items() if not ntc.is_linked(p)}
+    sources = ntc.Sources(repo, list(roots.values()), src=tree)
+    names, mode_files = fast_conditions()
+    texts: dict[Path, str] = {}
+    why: dict[Path, str] = {}
+
+    def text(path):
+        if path not in texts:
+            texts[path] = path.read_text(errors="replace")
+        return texts[path]
+
+    def reason(path):
+        if path not in why:
+            why[path] = fast_reason(path.relative_to(tree).as_posix(), text(path), names, mode_files) \
+                if path.suffix == ".mojo" and path.is_relative_to(tree) else ""
+        return why[path]
+
+    def asserts(path):
+        m = _IDENTICAL_ASSERT.search(text(path))
+        return f"{path.name}:{text(path).count(chr(10), 0, m.start()) + 1} asserts the identical mode" if m else ""
+
+    out = {}
+    for n, root in roots.items():
+        own = text(root)
+        line = _FAST_LINE.search(own)
+        stray = [ln for ln in own.splitlines() if ln.startswith(FAST_LINE_HEAD) and not _FAST_LINE.match(ln)]
+        if stray:
+            raise ValueError(f"{n}: `{stray[0]}` is not `{FAST_LINE_HEAD} compile only: <reason>`")
+        reached = next((r for f in sorted(sources.closure(root)[0]) if f != root for r in [reason(f)] if r), "") \
+            or reason(root)
+        if not reached:
+            continue
+        helpers = [p for p in sorted(sources.graph.nodes.get(root, ((), ()))[0])
+                   if p.is_relative_to(tree) and fol.is_check_program("src/" + p.relative_to(tree).as_posix())]
+        mode = next((a for p in [root, *helpers] for a in [asserts(p)] if a), "")
+        out[n] = (("identical", mode) if mode else ("compile", line.group(1)) if line else ("run", reached))
+    return out
+
+
+def fast_names(checks: dict, *words) -> list[str]:
+    """The sorted names of fast_checks' rows with one of WORDS."""
+    return sorted(n for n, (word, _why) in checks.items() if word in words)
+
+
+def cmd_fast(a) -> int:
+    """OUT/fast.tsv (`<check>\\t<word>\\t<why>`), OUT/fast-compile.txt (compiled on the CPU box) and OUT/fast-run.txt
+    (run at the GPU gates), one name a line."""
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        checks = fast_checks(a.repo)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"check_tiers fast: REFUSED: {exc}", file=sys.stderr)
+        return 2
+    (out / "fast.tsv").write_text("".join(f"{n}\t{w}\t{why}\n" for n, (w, why) in sorted(checks.items())))
+    build, run = fast_names(checks, "run", "compile"), fast_names(checks, "run")
+    (out / "fast-compile.txt").write_text("".join(n + "\n" for n in build))
+    (out / "fast-run.txt").write_text("".join(n + "\n" for n in run))
+    import native_testsuite_groups as ntg
+    secs = len(build) * ntg.DEFAULT_CHECK_SECONDS
+    print(f"FAST TIER: {len(checks)} device checks reach fast-only code: {len(run)} compiled and run at the GPU gates, "
+          f"{len(build) - len(run)} compiled only, {len(checks) - len(build)} identical-only by their own assertion; "
+          f"with nothing carried about {round(secs / 60)} core minutes of compiles a target at "
+          f"{ntg.DEFAULT_CHECK_SECONDS} s a check ({out / 'fast.tsv'})")
+    return 0
+
+
 # ---- the box's last release run (the affected tier's <since>) -----------------------------------------------------
 
 def cmd_since(a) -> int:
@@ -1333,9 +1474,11 @@ def main(argv=None) -> int:
     s.add_argument("--adapters", required=True)
     s.add_argument("--units", default="none", help="the units the library rebuilt (lib's changed-units.txt)")
     s.add_argument("--out-dir", required=True)
+    s = sub.add_parser("fast")
+    s.add_argument("--out", required=True, help="the directory of fast.tsv, fast-compile.txt and fast-run.txt")
     a = p.parse_args(argv)
     return {"select": cmd_select, "tools": cmd_tools, "lib": cmd_lib, "since": cmd_since,
-            "cases": cmd_cases}[a.cmd](a)
+            "cases": cmd_cases, "fast": cmd_fast}[a.cmd](a)
 
 
 if __name__ == "__main__":
