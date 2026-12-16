@@ -92,6 +92,8 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        pair given back by name (the RESULT is freed when lu_factor returns, so lu_and_piv cannot be held). Both the
        plain pair and the kept pair's arrays solve [[4, 3], [6, 3]] x = [10, 12] to x = [1, 2] (float32, 1e-5); pair 2
        without a, pair 5, and lu_and_piv beside the arrays are refused in their words
+   32  host_model(path) by name of a saved IsolationForest answers the model as a state (one (family, handle) row,
+       owned here) that predicts the fitted model's bits (was a bare handle with no family: no language could use it)
 
 Not written here: oR258 (`test_ivf_search_refuses_an_unordered_or_repeated_list`) is PRODUCT GAP 4 (checks-a-RESULT.md):
 the core checks list_indices' dtype and length only (core/native_archive_reader.mojo:2294-2295), never its order or
@@ -105,10 +107,11 @@ from checks.native_tests.testsuite_base import check_cases_serial, require, fixt
 from native.parity_a_public import (
     has, expect_words, expect_none, one_key, one_value, made, plain, fit_y, fit_refused, predict64, pseudo, same_f32,
     same_f64, same_bytes, call, call_refusal, line_x, line_y, NdArg, nd_f32, nd_i64, nd_absent, admit_simple, fields_bytes,
-    same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu, head_f32,
+    same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu, head_f32, adopt_output,
 )
 from native.parity_a_files import (
-    tag_file, saved_members, saved_index, saved_bytes, i32_words, i64_payload_of_i32, codec_self_check,
+    tag_file, saved_members, saved_index, saved_bytes, i32_words, i64_payload_of_i32, codec_self_check, scratch_dir,
+    drop_dir, write_bytes,
 )
 from mojo_api.member import (
     Member, Value, NamedOutputs, named_text, named_int, named_float, named_bool, named_none, named_array,
@@ -126,7 +129,7 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.member import named_dict
 
-comptime PARITY_TAIL4_CASES = 32
+comptime PARITY_TAIL4_CASES = 33
 
 
 def _keys(a: String, b: String) -> List[String]:
@@ -1621,6 +1624,27 @@ def _lu_pair_arrays() raises:
     _refused(problem, "not both", "lu_and_piv beside the arrays")
 
 
+def _host_model_object() raises:
+    var x = pseudo(200 * 3, 71)
+    var q = pseudo(10 * 3, 72)
+    var model = IsolationForest(n_estimators=8, max_samples=Optional[Value](Value.integer(64)),
+                                contamination=Optional[Value](Value.number(0.1)), random_state=Optional[Int](13))
+    model.fit(x, 200, 3)
+    var want = predict64(model.member, q, 10, 3)
+    var d = scratch_dir(String("host_model"))
+    var path = d + "/forest.mojolearn"
+    try:
+        write_bytes(path, model.save())
+        var answered = call(String("host_model"), one_key(String("path")), one_value(named_text(path)),
+                            List[String](), List[FunctionArray]())
+        var loaded = adopt_output(answered, String("model"))
+        require(same_f64(predict64(loaded, q, 10, 3), want), "host_model's model does not predict as the fitted one")
+    except error:
+        drop_dir(d)
+        raise error^
+    drop_dir(d)
+
+
 def tail4_case(index: Int) raises:
     if index == 0:
         _dbscan_precedence()
@@ -1684,8 +1708,10 @@ def tail4_case(index: Int) raises:
         _profile_before_path()
     elif index == 30:
         _kpca_inverse()
-    else:
+    elif index == 31:
         _lu_pair_arrays()
+    else:
+        _host_model_object()
 
 
 def run_checks() raises:

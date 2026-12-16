@@ -603,6 +603,8 @@ PYTHON_ONLY_KEYS = {
     "python_in": "the output's place in Python's nested dict",
     # (lane thin6-core, item 1: "python_fields" moved to CORE_READ_KEYS: the core answers the mapping by name)
     "python_namedtuple": "Python's named tuple of a fixed-length output's values (scipy's ConfidenceInterval)",
+    "python_one": "Python's one object for a state output of one row (host_model's model); other languages read the "
+                  "state rows as every state output",
     "python_hidden": "an output Python's answer leaves out (solve's singular: numpy returns x; the warning carries "
                      "it); other languages read the field",  # lane owed-py
     "none_when_result": "Python's None for a result word value (others read the word)",

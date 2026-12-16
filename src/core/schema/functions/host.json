@@ -14,7 +14,9 @@
          "stage": "construct", "value": "str", "doc": "The saved model file."}
       ],
       "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
-      "outputs": [{"name": "model", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The loaded model: a state handle of this library (free it with mojolearn_member_free), with predict (and predict_proba for a classifier)."}],
+      "entry_result": true,
+      "outputs": [{"name": "model", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "state_family": "model_family", "python_one": true, "doc": "The loaded model, with predict (and predict_proba for a classifier): each language's model object, which owns it (C: the row (family, handle) of a state handle the caller frees with mojolearn_member_free)."},
+                  {"name": "model_family", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The loaded model's member family (the format's model, known only once the file is read)."}],
       "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_model path must be a str"},
         "verify_none": "Its answer is a state handle, a number that differs from run to run; host_predict's lane loads a saved file through the same load body and digests the loaded model's predictions."}
     },

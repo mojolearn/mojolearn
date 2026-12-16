@@ -211,7 +211,9 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              # lane forms-c: the keys added on 2026-12-08 after forms-a / forms-b round 2
              "python_shards", "python_namedtuple", "sklearn_tags", "sklearn_tags_when",
              # lane owed-py (marked by its audit): the old package's return forms and the entry-omitted outputs
-             "python_kept", "python_unpack", "core_unknown", "python_hidden", "entry_omits")
+             "python_kept", "python_unpack", "core_unknown", "python_hidden", "entry_omits",
+             # host_model's one loaded model as Python's object
+             "python_one")
 LANGUAGES = ("julia", "r", "go", "rust", "cpp", "matlab", "lean", "mojo")
 
 

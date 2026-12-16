@@ -99,7 +99,8 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 # stays, the word Python does not return)
 FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word", "optional", "given_param",
                          "handle_family", "text", "python_namedtuple",
-                         "python_hidden")  # (lane owed-py: an output Python's answer leaves out, solve's singular)
+                         "python_hidden",  # (lane owed-py: an output Python's answer leaves out, solve's singular)
+                         "python_one")  # a state_family output of one row as one object (host_model's model)
 #: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair; "python_unpack", whose
 #: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
 FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack")

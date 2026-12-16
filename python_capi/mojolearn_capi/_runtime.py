@@ -8231,6 +8231,10 @@ def _function_call_body(f, arrays, values, outs=()):
                 words = _ints_of(outputs[k])
                 outputs[k] = [None if words[i + 1] == 0 else _wrap_state(words[i], words[i + 1], None, fitted=True)
                               for i in range(0, len(words) - 1, 2)]
+                if form.get("python_one") and len(outputs[k]) == 1:
+                    # the manifest's "python_one": one state is Python's object itself (host_model's model, the old
+                    # package's loaded model), not a list of one
+                    outputs[k] = outputs[k][0]
             word = form.get("result_word")
             if word is not None and word in by:
                 # Python does not return the result word (has_rate: the language's form). (lane py-thin, core10 M12:

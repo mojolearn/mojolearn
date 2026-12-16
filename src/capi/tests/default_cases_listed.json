@@ -109,7 +109,7 @@
   "adapters.single_cell.category_codes": "its required index is a list of names the schema does not size",
   "adapters.single_cell.single_cell_plan": "its required function and container are names the schema states no choices for",
   "conformance_export": "writes the case file at its required out path",
-  "host_model": "reads the model file at its required path",
+  "host_model": "reads the model file at its required path (tests/native/parity_a_tail4_check_suite.mojo case 32 saves a model, loads it by name and predicts)",
   "import_model": "needs a saved model file or an estimator state (its required source)",
   "models.verify_catalog_entry": "needs a catalog entry's name (the schema states no choices) and runs that entry's verify",
   "ops.BatchSource.seal": "writes the sealed batch file at its required path",
