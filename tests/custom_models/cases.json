@@ -15,49 +15,49 @@
   "pretrained": {
     "mnist_12": {
       "name": "MNIST-12", "route": "onnx", "source": "ONNX model zoo, validated/vision/classification/mnist (opset 12)",
-      "files": [{"name": "mnist-12.onnx", "url": "https://github.com/onnx/models/raw/main/validated/vision/classification/mnist/model/mnist-12.onnx", "sha256": "5c688690f8bacf667d4c2074af5ad0646ca328d7ab03eccf944a65b320171bdd", "bytes": null}],
+      "files": [{"name": "mnist-12.onnx", "url": "https://github.com/onnx/models/raw/main/validated/vision/classification/mnist/model/mnist-12.onnx", "sha256": "5c688690f8bacf667d4c2074af5ad0646ca328d7ab03eccf944a65b320171bdd", "bytes": 26143}],
       "prepare": {"how": "onnx.version_converter.convert_version(model, 13)", "opset": 13},
-      "prepared": {"file": "mnist_12.onnx", "sha256": "d50d717f86c12bcc125c54890e346879ac8b3d40247bc2d60f284834a87ce43e", "bytes": null, "opset": null, "ops": null, "versions": null},
+      "prepared": {"file": "mnist_12.onnx", "sha256": "d50d717f86c12bcc125c54890e346879ac8b3d40247bc2d60f284834a87ce43e", "bytes": 26143, "opset": 13, "ops": {"Add": 3, "Conv": 2, "MatMul": 1, "MaxPool": 2, "Relu": 2, "Reshape": 2}, "versions": {"onnx": "1.23.2", "torch": "2.14.1+cpu", "torchvision": "0.29.2+cpu", "transformers": "5.20.2"}},
       "input": "image_mnist", "input_shape": [1, 1, 28, 28], "input_dtype": "F32", "shapes": null, "mem_mb": 1600,
       "note": "the prepared SHA-256 is the converted file the package commits (python_capi/mojolearn_capi/models/mnist-12-opset13.onnx; transformer/model_catalog.json converted_sha256)"
     },
     "mobilenet_v3_small": {
       "name": "MobileNet V3 Small", "route": "torchvision", "source": "torchvision MobileNet_V3_Small_Weights.IMAGENET1K_V1 (PyTorch)",
-      "files": [{"name": "mobilenet_v3_small-047dcff4.pth", "url": "https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth", "sha256_prefix": "047dcff4", "sha256": null, "bytes": null}],
+      "files": [{"name": "mobilenet_v3_small-047dcff4.pth", "url": "https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth", "sha256_prefix": "047dcff4", "sha256": "047dcff4addef86ea5bc2eff13c9614dc11f47ab1160d0a71a25e7db994f4e1f", "bytes": 10306551}],
       "prepare": {"how": "torch.onnx.export(torchvision.models.mobilenet_v3_small(weights=None) + the fetched state dict, opset_version=17, dynamo=True)", "arch": "mobilenet_v3_small"},
-      "prepared": {"file": "mobilenet_v3_small.onnx", "sha256": null, "bytes": null, "opset": null, "ops": null, "versions": null},
+      "prepared": {"file": "mobilenet_v3_small.onnx", "sha256": "64dacf62ec7bde78daa08afd898448832c9458260832736893814459cf2cd2e4", "bytes": 10442774, "opset": 18, "ops": {"Add": 6, "Conv": 52, "Gemm": 2, "HardSigmoid": 9, "HardSwish": 19, "Mul": 9, "ReduceMean": 10, "Relu": 14, "Reshape": 1}, "versions": {"onnx": "1.23.2", "torch": "2.14.1+cpu", "torchvision": "0.29.2+cpu", "transformers": "5.20.2"}},
       "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": null, "mem_mb": 1800
     },
     "resnet18": {
       "name": "ResNet-18", "route": "torchvision", "source": "torchvision ResNet18_Weights.IMAGENET1K_V1 (PyTorch)",
-      "files": [{"name": "resnet18-f37072fd.pth", "url": "https://download.pytorch.org/models/resnet18-f37072fd.pth", "sha256_prefix": "f37072fd", "sha256": null, "bytes": null}],
+      "files": [{"name": "resnet18-f37072fd.pth", "url": "https://download.pytorch.org/models/resnet18-f37072fd.pth", "sha256_prefix": "f37072fd", "sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec", "bytes": 46830571}],
       "prepare": {"how": "torch.onnx.export(torchvision.models.resnet18(weights=None) + the fetched state dict, opset_version=17, dynamo=True)", "arch": "resnet18"},
-      "prepared": {"file": "resnet18.onnx", "sha256": null, "bytes": null, "opset": null, "ops": null, "versions": null},
+      "prepared": {"file": "resnet18.onnx", "sha256": "782a314d100c49b9edf797c72d334d35e249a9b014bb6fd227d079d00147e264", "bytes": 46826672, "opset": 18, "ops": {"Add": 8, "Conv": 20, "Gemm": 1, "MaxPool": 1, "ReduceMean": 1, "Relu": 17, "Reshape": 1}, "versions": {"onnx": "1.23.2", "torch": "2.14.1+cpu", "torchvision": "0.29.2+cpu", "transformers": "5.20.2"}},
       "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": null, "mem_mb": 1800
     },
     "resnet50": {
       "name": "ResNet-50", "route": "onnx", "source": "ONNX model zoo, validated/vision/classification/resnet resnet50-v1-12 (opset 12)",
-      "files": [{"name": "resnet50-v1-12.onnx", "url": "https://github.com/onnx/models/raw/main/validated/vision/classification/resnet/model/resnet50-v1-12.onnx", "sha256": "3f03fdef724b22947eed826f1eef1dc5c34151bb4c37d634f1db89dfa2dd1526", "bytes": null}],
+      "files": [{"name": "resnet50-v1-12.onnx", "url": "https://github.com/onnx/models/raw/main/validated/vision/classification/resnet/model/resnet50-v1-12.onnx", "sha256": "3f03fdef724b22947eed826f1eef1dc5c34151bb4c37d634f1db89dfa2dd1526", "bytes": 102576593}],
       "prepare": {"how": "onnx.version_converter.convert_version(model, 13)", "opset": 13},
-      "prepared": {"file": "resnet50.onnx", "sha256": "6866e397b292b5cf7d678e15b85f44e2369ddf818d88a951db392a79a3d908d2", "bytes": null, "opset": null, "ops": null, "versions": null},
+      "prepared": {"file": "resnet50.onnx", "sha256": "6866e397b292b5cf7d678e15b85f44e2369ddf818d88a951db392a79a3d908d2", "bytes": 102576593, "opset": 13, "ops": {"Add": 16, "BatchNormalization": 53, "Conv": 53, "Flatten": 1, "Gemm": 1, "GlobalAveragePool": 1, "MaxPool": 1, "Relu": 49}, "versions": {"onnx": "1.23.2", "torch": "2.14.1+cpu", "torchvision": "0.29.2+cpu", "transformers": "5.20.2"}},
       "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": {"data": [1, 3, 224, 224]}, "mem_mb": 2000,
       "note": "the prepared SHA-256 is the 0.8.54 record's converted file (transformer/model_catalog.json converted_sha256)"
     },
     "smollm2_135m": {
       "name": "SmolLM2-135M", "route": "hf-causal-lm", "source": "Hugging Face HuggingFaceTB/SmolLM2-135M at revision 93efa2f097d58c2a74874c7e644dbc9b0cee75a2 (PyTorch, transformers)",
       "files": [
-        {"name": "config.json", "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/resolve/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/config.json", "sha256": null, "bytes": null},
-        {"name": "model.safetensors", "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/resolve/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/model.safetensors", "sha256": null, "bytes": null}
+        {"name": "config.json", "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/resolve/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/config.json", "sha256": "1d556eab73b69c7f11f64c557a2f9c6f440bd4c6b89bb2584a6b498c92603843", "bytes": 704},
+        {"name": "model.safetensors", "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/resolve/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/model.safetensors", "sha256": "80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1", "bytes": 269060552}
       ],
       "prepare": {"how": "torch.onnx.export(the logits of transformers.AutoModelForCausalLM.from_pretrained(<fetched files>), (input_ids,), opset_version=17, dynamo=True), use_cache=False"},
-      "prepared": {"file": "smollm2_135m.onnx", "sha256": null, "bytes": null, "opset": null, "ops": null, "versions": null},
+      "prepared": {"file": "smollm2_135m.onnx", "sha256": "de98b896b5c1d2f4771cf99aec1a8aced85122334704d5cd75e3a78609116df1", "bytes": 542697709, "opset": 18, "ops": {"Add": 211, "Concat": 60, "Expand": 60, "Gather": 1, "IsNaN": 30, "MatMul": 271, "Mul": 362, "Neg": 60, "Pow": 61, "Reciprocal": 61, "ReduceMean": 61, "Reshape": 210, "Sigmoid": 30, "Slice": 120, "Softmax": 30, "Sqrt": 61, "Transpose": 151, "Unsqueeze": 60, "Where": 30}, "versions": {"onnx": "1.23.2", "torch": "2.14.1+cpu", "torchvision": "0.29.2+cpu", "transformers": "5.20.2"}},
       "input": "token_ids_32", "input_shape": [1, 32], "input_dtype": "I64", "shapes": null, "mem_mb": 4000
     },
     "squeezenet1_1": {
       "name": "SqueezeNet 1.1", "route": "torchvision", "source": "torchvision SqueezeNet1_1_Weights.IMAGENET1K_V1 (PyTorch)",
-      "files": [{"name": "squeezenet1_1-b8a52dc0.pth", "url": "https://download.pytorch.org/models/squeezenet1_1-b8a52dc0.pth", "sha256_prefix": "b8a52dc0", "sha256": null, "bytes": null}],
+      "files": [{"name": "squeezenet1_1-b8a52dc0.pth", "url": "https://download.pytorch.org/models/squeezenet1_1-b8a52dc0.pth", "sha256_prefix": "b8a52dc0", "sha256": "b8a52dc049b60e4b6ab68ad0df457362afab8b6304b2febdc1650a5dab4d7e7b", "bytes": 4958839}],
       "prepare": {"how": "torch.onnx.export(torchvision.models.squeezenet1_1(weights=None) + the fetched state dict, opset_version=17, dynamo=True)", "arch": "squeezenet1_1"},
-      "prepared": {"file": "squeezenet1_1.onnx", "sha256": null, "bytes": null, "opset": null, "ops": null, "versions": null},
+      "prepared": {"file": "squeezenet1_1.onnx", "sha256": "66e9bb7dd6892db16b54fc872303290744a4fd53e4385049d930f7f7a7352188", "bytes": 5057229, "opset": 18, "ops": {"Concat": 8, "Conv": 26, "MaxPool": 3, "ReduceMean": 1, "Relu": 26, "Reshape": 1}, "versions": {"onnx": "1.23.2", "torch": "2.14.1+cpu", "torchvision": "0.29.2+cpu", "transformers": "5.20.2"}},
       "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": null, "mem_mb": 1600
     }
   },
