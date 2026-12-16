@@ -39,7 +39,7 @@ THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, modu
   4 OPTIMIZER. (d) The optimizer lanes `_OPTIMIZER_LANES`: step_all_reduce on device-resident parameters
     (params_to_device) must give the host-parameter step's digest. The optimizer's device count is its plan's
     (MOJOLEARN_OPTIMIZER_DEVICE_COUNT, read once a process): the tool runs this part once per device count and the
-    record's compare joins the counts.
+    record's compare joins the counts. The resident lane is gpu_only: on the CPU column the case is SKIPPED in words.
   8 PROFILES. (e) DistributedProgram and PartitionedProgram as their existing lanes check them: the profile bodies of
     the old commands (core/verify_profiles.mojo `verify_program_profile`), their reports written beside the record.
 (f), each fault of the dist lanes' sabotage patches caught, is the existing native-faults runner's
