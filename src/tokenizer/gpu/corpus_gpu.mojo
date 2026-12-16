@@ -60,13 +60,13 @@ from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_LEN, S_TOTAL, BpeMerges
 from tokenizer.gpu.bpe_gpu import (
     I32P, I64P, U8P, BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_device,
-    _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, _scan,
+    gpu_cut_runpos_kernel, _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, _scan,
 )
 from tokenizer.gpu.bpe_train_gpu import (
     PART_BYTES, BpeGpuGroups, bpe_gpu_count_part, bpe_gpu_count_text, bpe_gpu_merge,
 )
 from tokenizer.impl.tokenizer_host_shell_impl import _cut_documents
-from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, gpu_cut_runpos_kernel, gpu_cut_pack_kernel, pretokenize_gpu_into
+from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, gpu_cut_pack_kernel, pretokenize_gpu_into
 from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2
 
 # The device tokenizer's positions are int32 (`bpe_gpu.mojo`'s scans and piece tables).
