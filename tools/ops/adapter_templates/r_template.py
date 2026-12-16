@@ -293,9 +293,20 @@ def literal(value):
 
 def split_details(e):
     """Lane adapter-split-key: the roxygen @details line of each method of `e` cut per output (plan.py SPLIT rule, the
-    same words in every language: plan.split_doc); none for an estimator without one."""
-    return ["#' @details %s(): %s" % (m["name"], doc_line(plan.split_doc(plan.list_form(m))))
-            for m in e.get("offered_methods") or [] if plan.list_form(m)]
+    same words in every language: plan.split_doc); none for an estimator without one. Before them (2026-12-16) one
+    line per method with its own text (the schema's method "doc"): an R generic is shared by every model, so what this
+    model's method does is said on the model."""
+    return (["#' @details %s(): %s" % (m["name"], doc_line(m["doc"]))
+             for m in e.get("offered_methods") or [] if m.get("doc")]
+            + ["#' @details %s(): %s" % (m["name"], doc_line(plan.split_doc(plan.list_form(m))))
+               for m in e.get("offered_methods") or [] if plan.list_form(m)])
+
+
+def methods_description(e):
+    """The Rd description's sentences of the model's methods with their own text (2026-12-16; the schema's method
+    "doc"), "" when none has one."""
+    own = ["%s(): %s" % (m["name"], doc_line(m["doc"])) for m in e.get("offered_methods") or [] if m.get("doc")]
+    return (" Its methods: " + " ".join(own)) if own else ""
 
 
 def doc_line(text):
@@ -2159,8 +2170,8 @@ def man_pages(plans):
         # (needs the library); else its formals
         plain = not e.get("construct_input") and not any(_param_of(p).get("required") for p in e["params"])
         example = rd_examples("model <- %s()\nprint(model)" % name) if plain else None
-        pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core.%s%s" % (
-            e["doc"].rstrip("."), e["name"], table_doc(e), estimator_positions_doc(e)),
+        pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core.%s%s%s" % (
+            e["doc"].rstrip("."), e["name"], table_doc(e), estimator_positions_doc(e), methods_description(e)),
             [(name, None, constructor_formals(e))], args,
             "the model, made from data." if data else "an unfitted model; fit() returns the fitted one.",
             examples=example)

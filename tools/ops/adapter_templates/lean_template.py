@@ -700,7 +700,8 @@ def method_doc(e, m):
     # (lane adapter-names: a renamed method's doc gives its core name)
     note = "" if m.get("protocol") or not m.get("lean_name") else renamed_note(
         pname, m["lean_name"], shown="%s.%s" % (e["name"], m["name"]))
-    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m) + table_doc(e, m) + split
+    # (2026-12-16: the method's own text, the schema's method "doc", before the text of its standard name)
+    return doc((m.get("doc") or METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname))) + method_forms_doc(m) + table_doc(e, m) + split
                + note)
 
 

@@ -1134,10 +1134,16 @@ def base_call(m, var, x_arg, y_arg):
     return "_, err := modelOf(e).call(%s, %s, %s, opts)" % (var, x_arg, y_arg)
 
 
+def method_own_doc(m):
+    """The method's own text (the schema's method "doc", 2026-12-16) as a sentence after a leading space, or ""."""
+    return (" " + sentence(m["doc"])) if m.get("doc") else ""
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): what the caller hands over;
-    the runtime adds nothing (a rank-4 Tensor is already n rows of c*h*w in C order: Tensor.view)."""
-    out = ""
+    the runtime adds nothing (a rank-4 Tensor is already n rows of c*h*w in C order: Tensor.view). First the method's
+    own text (the schema's method "doc", 2026-12-16)."""
+    out = method_own_doc(m)
     if m.get("go_taken"):
         # lane left-rust (the naming rule's step 2, go_offered)
         out += " Its Go name: %s is another member's of this type (the package's names rule)." % m["go_taken"]
@@ -1497,6 +1503,9 @@ def admit_method_go(names, t, m, var, made, call_options):
     kinds = [o.get("kind") for o in outs]
     doc = "// %s runs the Python method %s (a typed core admission: the values in Python's order, checked by the core)" % (
         go, m["public"])
+    if m.get("doc"):
+        # (2026-12-16) the method's own text first, its own comment paragraph (the schema's method "doc")
+        doc = "// %s:%s\n//\n%s" % (go, method_own_doc(m), doc)
     if m.get("go_taken"):
         doc += " (its Go name: %s is another member's of this type, the package's names rule)" % m["go_taken"]
     if call_options:
@@ -1594,6 +1603,9 @@ def self_method_go(names, t, m, var, made, call_options, answer=None):
     call = "modelOf(e).callSelf(%s, %s, %s, %s)" % (var, x_arg, y_arg, opts)
     sig = ", ".join(formals + ["opts ...CallOption"])
     doc = "// %s runs the Python method %s" % (go, m["public"])
+    if m.get("doc"):
+        # (2026-12-16) the method's own text first, its own comment paragraph (the schema's method "doc")
+        doc = "// %s:%s\n//\n%s" % (go, method_own_doc(m), doc)
     if m.get("go_taken"):
         doc += " (its Go name: %s is another member's of this type, the package's names rule)" % m["go_taken"]
     if named:

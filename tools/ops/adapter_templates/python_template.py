@@ -135,6 +135,12 @@ METHOD_DOCS = {
     "score_samples": "The score of each row of `X` under the fitted estimator.",
 }
 GENERIC_DOC = "The fitted estimator's `%s`: the core runs it and returns its output."
+
+
+def method_lead(m, public):
+    """The first paragraph of a method's docstring: the method's own text (the schema's method "doc"), else the text
+    of its standard name (METHOD_DOCS), else GENERIC_DOC."""
+    return m.get("doc") or METHOD_DOCS.get(public, GENERIC_DOC % public)
 INPUT_DOCS = {
     "X": "X : array-like of shape (n_samples, n_features)\n    Passed to the core as it is when it is a dense float32, "
          "float64, int32 or int64 array (C or Fortran order); anything else is converted once.",
@@ -259,7 +265,7 @@ def label_sets_lines(e, m):
     (core/member_call_forms.mojo `member_call_label_sets`). Replaces the "python_ragged" counts / values layout."""
     slot = slot_name(e, m)
     public = def_name(m)
-    doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
+    doc = wrap(method_lead(m, public), "        ")
     doc += ["", "        Parameters", "        ----------", "        y : iterable of iterables",
             "            The samples' label sets: one collection of labels (numbers or texts) per sample."]
     return (["    def %s(self, y):" % public] + doc_head(doc, 8, public)
@@ -1686,7 +1692,7 @@ def method_lines(e, m):
         # already made the call and answers the object's attribute (G11 W6), which this must not replace with self
         pre.append("        %s" % call)
         call = "self"
-    lead = METHOD_DOCS.get(public, GENERIC_DOC % public)
+    lead = method_lead(m, public)
     if plan.list_form(m):
         lead += " " + plan.split_doc(plan.list_form(m))  # (the list form's words, the same in every language)
     doc = wrap(lead, "        ")
@@ -1991,7 +1997,7 @@ def block_method_lines(e, m):
     for q in m.get("params", []):
         if q.get("python_dict_flatten") and m.get("arrays_named"):
             pre.append("        %s, %s = _flatten_dict(%s)" % (arrays[0], q["name"], q["name"]))
-    doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
+    doc = wrap(method_lead(m, public), "        ")
     if m.get("arrays") or m.get("params"):
         doc += ["", "        Parameters", "        ----------"]
         if dict_of_params(m):

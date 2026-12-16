@@ -810,8 +810,9 @@ def mojo_split_offered(m):
 
 
 def mojo_forms_doc(m):
-    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in Mojo's words ("" for none)."""
-    extra = ""
+    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in Mojo's words ("" for none).
+    First the method's own text (the schema's method "doc", 2026-12-16)."""
+    extra = (" " + " ".join(m["doc"].split())) if m.get("doc") else ""
     if m.get("x_rank4"):
         # "x_rank4" (MOJOLEARN_INPUT_X4): X is the C form already: n rows of c * h * w values in C order
         extra += " Images (n, c, h, w) go as x of rows n and cols c * h * w, C order."

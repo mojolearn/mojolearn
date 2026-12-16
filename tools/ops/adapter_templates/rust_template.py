@@ -1453,8 +1453,8 @@ def admit_rs(e, m, cell, names):
 
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
-    caller hands over; the runtime adds nothing."""
-    out = []
+    caller hands over; the runtime adds nothing. First the method's own text (the schema's method "doc", 2026-12-16)."""
+    out = ["    /// %s" % " ".join(m["doc"].split())] if m.get("doc") else []
     # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
     # in the type's doc, no longer on each method)
     if m.get("x_rank4"):

@@ -661,6 +661,9 @@ def param_doc(devices, modes, p):
 def method_doc(m):
     words = ", ".join(q["name"] for q in m["params"])
     text = "The Python method %s%s." % (m["name"], (" (keywords: %s)" % words) if words else "")
+    if m.get("doc"):
+        # (2026-12-16) the method's own text (the schema's method "doc"), after the line naming it
+        text += " " + doc_line(m["doc"])
     return text + method_forms_doc(m)
 
 

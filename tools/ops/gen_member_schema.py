@@ -2511,6 +2511,30 @@ def check_unknown_text(d, where):
         problem(where, "unknown_text beside unknown_kept: a kept keyword is never refused")
 
 
+#: (2026-12-16) words that make a method's user text a status note (AGENTS.md "Public docs and docstrings": omit, never
+#: caveat): matched case-blind as whole words
+METHOD_DOC_STATUS_RE = re.compile(r"\b(todo|fixme|not implemented|not yet implemented|not yet supported|known defect|"
+                                  r"for now|work in progress|unverified)\b", re.I)
+
+
+def check_method_doc(doc, where):
+    """A method's "doc" (2026-12-16): its user documentation, carried by the manifest to every adapter (Python's
+    docstring, Julia's and R's method lines, the doc comments of the typed languages); the core library holds none of
+    it. One or more plain sentences on one line: not empty, ends with a full stop, no backslash (a docstring escape in
+    Python and Mojo, a macro in R's Rd), no status word."""
+    if not isinstance(doc, str) or not doc.strip():
+        problem(where, "doc is the method's user text: one or more sentences, not empty")
+        return
+    if doc != doc.strip() or "\n" in doc or "\\" in doc:
+        problem(where, "doc is one line with no surrounding spaces and no backslash")
+    if not doc.endswith("."):
+        problem(where, "doc ends with a full stop")
+    found = METHOD_DOC_STATUS_RE.search(doc)
+    if found:
+        problem(where, "doc holds the status word %r: user text says what the method does, never its state"
+                % found.group(0))
+
+
 def arrays_text(m):
     """True when a method's "unknown_text" is the C54 refusal of an unknown ARRAY name (it goes with "arrays" and
     carries no "{key}"); with "{key}" the same key is lane core9's refusal of an unknown KEYWORD. (The two uses met
@@ -2786,6 +2810,8 @@ def check_method(e, m, where):
     if not _keys(m, METHOD_KEYS | ({"fit_inputs_required"} if "c_pending" in e else set()), w):
         return
     check_unknown_text(m, w)  # lane core9
+    if "doc" in m:
+        check_method_doc(m["doc"], w)
     if "admit" in m and "inputs" not in m:
         # lane wire-gen (C59): an admit method takes no X-shaped input; its data is its array block (C54)
         m["inputs"] = []
