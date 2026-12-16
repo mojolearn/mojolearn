@@ -1351,10 +1351,11 @@ def test_generator_keys_are_skipped_and_authored_ones_refused(tmp_path):
 
 
 def test_pass3_repository_constants():
-    # the 48 public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49 less __version__, W1's)
+    # the public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49), less linalg_fast.EPILOGUES, deleted 2026-12-16
+    # with the fused-epilogue functions it named
     del gen._PROBLEMS[:]
     constants = gen.load_constants()
-    assert gen._PROBLEMS == [] and len(constants) == 49
+    assert gen._PROBLEMS == [] and len(constants) == 48
     # models.FAMILIES is made from core/schema/imports/hf_architectures.json (one source), in its row order
     families = next(c for c in constants if c["name"] == "FAMILIES")
     assert "rows" in families and list(families["value"])[:2] == ["llama", "smollm"]

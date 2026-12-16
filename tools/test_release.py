@@ -1007,7 +1007,7 @@ def test_a_green_gates_linked_rows_are_written_and_a_column_taken_by_content_doe
     assert RC.LINKED_WORD == {"nvidia": "cuda", "amd": "hip"}
     run = _linked_run(tmp_path, {"go-hip": 0})
     release = RC.Release.__new__(RC.Release)
-    release.commit = "c" * 40
+    release.state = {"commit": "c" * 40}
     seen = []
     monkeypatch.setattr(RC.Release, "linux_artifacts", lambda self: "a" * 64)
     monkeypatch.setattr(RC, "git", lambda *a: "c" * 40)
