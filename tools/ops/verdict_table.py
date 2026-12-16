@@ -33,6 +33,10 @@ same inputs have the same key):
                      reach) and the unit's name
   verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda, ptx,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
+  fast-compile <target>/<check>   THE FAST ROWS: a device check that reaches fast-only code (tools/ops/check_tiers.py
+                     THE FAST TIER) compiled on the CPU box for sm_89 and gfx942 as a fast library is, never run there:
+                     the check's program fields at the fast flags (its closure in the check tree, the fast-only files it
+                     reaches among them, the flags, the compiler), so only a change of what it compiles builds it again
 The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
 w53-core-reach), so a change to any library's bytes moves every linked check and adapter; a unit-front check holds the
 units' build keys only (units_build_key).
@@ -183,6 +187,12 @@ checked out over it, synced dirty, submitted with NC_KEYS_ONLY=1 (which records 
 writes); `import` refuses unless that tree is the commit byte for byte but SEED_OVERLAY, the compiler line, GPU model and
 driver are the run's, and the run was a clean sync.
 
+THE FAST COLUMNS (2026-12-16). `sm_89_fast` and `gfx942_fast` are device columns like the others, of the same device job
+with NC_MODE=fast: their rows are the checks of check_tiers.THE FAST TIER that run (native_testsuite.sh NC_MODE), keyed
+with the fast flags and the fast library's build keys, in docs/tests/latest/verdicts-<target>_fast.tsv. The GPU gates run
+them (tools/ops/capi_gpu_gate_job.sh CAPI_FAST_CHECKS) and the publish gate requires both (release_fast_gate). No row of a
+fast column is compared with another vendor's: each check asserts its own values.
+
     keys --column C --gpu MODEL --driver D [--filter F] ...   a device column's keys (native rows only)
     blobs --out FILE                                  the checkout's files as git blob ids (the seed's TREE_BLOBS)
     merge --table DIR (--from DIR | --from-repo) [--column C]   rows of the other table newer than this one's
@@ -231,7 +241,9 @@ ADAPTER_MACHINERY = ("tools/ops/adapter_tests_job.sh", "tools/ops/adapter_toolch
 #: the largest single log the repository copy takes
 MAX_BYTES = 20 * 1024 * 1024
 #: a row never timed: the estimate, seconds
-DEFAULT_SECONDS = {"native": 120, "adapter": 900, "verify": 60, "verify-smoke": 60}
+#: (fast-compile: the mean of a check program's compile, native_testsuite_groups.DEFAULT_CHECK_SECONDS, and half again for
+#: the device code: never timed counts this until a row has its seconds)
+DEFAULT_SECONDS = {"native": 120, "adapter": 900, "verify": 60, "verify-smoke": 60, "fast-compile": 135}
 NO_KEY = "-"
 #: CARRIED BY BUILT BYTES (module note): a row's built-bytes key is kept in its key cell after BYTES_SEP (the table's
 #: columns and every other reader of a row's "key" stay as they are; a tool older than this reads the whole cell as a
@@ -286,8 +298,20 @@ _SECRET = re.compile(
 #: w100a-gpu-evidence): made repository-relative
 _BOX_PATH = re.compile(r"/root/cpu-checks/wt/[^/\s'\"]+/|/root/mojolearn-[^/\s'\"]+/")
 #: a DEVICE COLUMN's name (module note THE DEVICE COLUMNS): its library target (NVIDIA sm_NN, AMD gfxNNN, Apple metal).
-#: Never a word the CPU column's logs use (native, adapter, verify)
-DEVICE_COLUMN = re.compile(r"^(sm_[0-9]+[a-z]?|gfx[0-9a-z]+|metal)$")
+#: Never a word the CPU column's logs use (native, adapter, verify). `_fast` after it: THE FAST COLUMNS (module note)
+DEVICE_COLUMN = re.compile(r"^(sm_[0-9]+[a-z]?|gfx[0-9a-z]+|metal)(_fast)?$")
+#: THE FAST ROWS' kind in the CPU column's table (module note)
+FAST_COMPILE = "fast-compile"
+
+
+def column_build(column: str) -> tuple[str, str]:
+    """(the library target, the numeric mode) of a device column's name: `sm_89_fast` is ("sm_89", "fast")."""
+    m = DEVICE_COLUMN.fullmatch(column)
+    if not m:
+        raise ValueError(f"{column} is no device column")
+    return m.group(1), "fast" if m.group(2) else "identical"
+
+
 #: the UTC time a box job's results tag carries (tools/box_persist_lib.sh: <prefix>-YYYYMMDDTHHMMSSZ-<hex>)
 _STAMP = re.compile(r"\d{8}T\d{6}Z")
 #: the device job's host line (tools/ops/native_checks_gpu_job.sh notes.txt): `host: <hostname> <GPU model>, <driver>`
@@ -1093,6 +1117,38 @@ def compute_device_keys(repo: Path, column: str, gpu: str, names: list[str], fla
     return out
 
 
+def fast_compile_rows(repo: Path, names: list[str], flags_of: dict[str, list[str]], check_tree: Path | None,
+                      environ=None) -> list[tuple[str, str, str, str]]:
+    """[(kind, name, key, note)] of THE FAST ROWS (module note): one per check of NAMES and target of FLAGS_OF (the
+    device column's check flags of the fast mode there, tools/ops/native_testsuite.sh flags gpu with NC_MODE=fast). The
+    key is what the program is compiled from: native_testsuite_cache.check_fields on the gpu column less what only a run
+    reads (its data, its timeout, the built units beside it). Its closure is read in the check tree, as the program
+    compiles; a check that compiles whole-core (native_testsuite_groups.whole_core_reason) in the checkout."""
+    import native_checks_report as ncr
+    import native_testsuite_cache as ntc
+    import native_testsuite_groups as ntg
+    paths = ncr.testsuite_paths(repo)
+    whole = {n for n in names if n in paths
+             and ntg.whole_core_reason("gpu", n, (Path(repo) / paths[n][0]).read_text(errors="replace"))}
+    out = []
+    for target, flags in flags_of.items():
+        keyed = {}
+        for group, tree in (([n for n in names if n not in whole], check_tree), (sorted(whole), None)):
+            keyed.update(ntc.check_fields(repo, "gpu", group, flags, "", environ, units=FAST_COMPILE, check_tree=tree)
+                         if group else [])
+        for n in names:
+            if n not in keyed:
+                out.append((FAST_COMPILE, f"{target}/{n}", NO_KEY, "no key: no compiler in the checkout, a fault in the "
+                                                                   "environment or not a core-compiled check"))
+                continue
+            fields = {k: v for k, v in keyed[n].items() if k not in ("data", "timeout", "units")}
+            unresolved = fields.get("unresolved") or []
+            out.append((FAST_COMPILE, f"{target}/{n}",
+                        key_of({"schema": KEY_SCHEMA, "kind": FAST_COMPILE, "target": target, "check": ntc.key_of(fields)}),
+                        ("tree-hash fallback: " + "; ".join(unresolved[:3])) if unresolved else ""))
+    return out
+
+
 #: the smoke row's note in a keys file: its unit and lane count (smoke_of reads the unit back)
 _SMOKE_NOTE = re.compile(r"^smoke unit (\S+) \((\d+) lanes\)")
 
@@ -1182,7 +1238,9 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     BYTES_NOW (CARRIED BY BUILT BYTES; bytes_keys of the library the job built): a PASSED row whose key moved is
     carried all the same when its stored built-bytes key equals its built-bytes key now (the copy in the carried list
     is marked `by: bytes`; the counts' `by_bytes`). A row with no stored bytes key, or none now, is decided by its key
-    alone."""
+    alone.
+    A FAST ROW (FAST_COMPILE, its own list in the run only when the keys hold any) is considered whenever KEYS holds it:
+    carried at its key, else compiled again."""
     import native_checks_report as ncr
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify, by_bytes = [], 0, 0, 0, 0, 0
@@ -1219,7 +1277,7 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         if (kind, name) == SMOKE:
             run["verify"].append(smoke)
         else:
-            run[kind].append(name.split("/", 1)[1] if kind == "verify" else name)
+            run.setdefault(kind, []).append(name.split("/", 1)[1] if kind == "verify" else name)
     # a considered check with no line in KEYS is missing, never silently dropped
     for name in sorted(set(native or ()) - {n for k, n in keys if k == "native"}):
         run["native"].append(name)
@@ -1257,8 +1315,10 @@ def estimate(run: dict, rows: dict, cores: int) -> int:
             return DEFAULT_SECONDS[kind]
     native = (sum(secs("native", n) for n in run["native"]) + ntg.DEFAULT_CHECK_SECONDS * len(run["native"])) \
         / max(1, cores)
+    # (a fast row is one compile and no run: its own compile seconds, spread over the cores)
+    fast = sum(secs(FAST_COMPILE, n) for n in run.get(FAST_COMPILE, ())) / max(1, cores)
     adapter = max([secs("adapter", a) for a in run["adapter"]] or [0])
-    return int(native + adapter)
+    return int(native + fast + adapter)
 
 
 def cmd_plan(a) -> int:
@@ -1292,6 +1352,8 @@ def cmd_plan(a) -> int:
     (out / "run-native.txt").write_text("".join(n + "\n" for n in run["native"]))
     (out / "run-adapters.txt").write_text(",".join(run["adapter"]) + "\n")
     (out / "run-units.txt").write_text((",".join(run["verify"]) or "none") + "\n")
+    fast = run.get(FAST_COMPILE, [])
+    (out / "run-fast.txt").write_text("".join(n + "\n" for n in fast))
     (out / "carried.txt").write_text("".join(
         f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}"
         + (" by the built library's bytes (its key moved)" if r.get("by") == "bytes" else "") + "\n" for r in carried))
@@ -1301,12 +1363,18 @@ def cmd_plan(a) -> int:
     why = f"{counts['stale']} stale, {counts['missing']} missing, {counts['failed']} failed before" + (
         f", {counts['for_verify']} for the verify lanes" if counts["for_verify"] else "")
     secs = estimate(run, rows, cores)
+    # THE FAST ROWS' cost, said before anything compiles
+    fast_rows = sum(1 for kind, _ in keys if kind == FAST_COMPILE)
+    fast_per = ", ".join(f"{t} {sum(1 for n in fast if n.startswith(t + '/'))}" for t in CT.FAST_TARGETS)
+    fast_min = round(estimate({"native": [], "adapter": [], FAST_COMPILE: fast}, rows, 1) / 60)
     lines = [f"EVIDENCE PLAN: {n_run} rows really run ({why}), {len(carried)} carried; estimated wall time about "
              f"{max(1, round(secs / 60))} min on {cores} cores (the native compiles included, the library build not)",
              f"EVIDENCE run: {len(run['native'])} native checks, adapters {','.join(run['adapter']) or 'none'}, verify "
              f"units {','.join(run['verify']) or 'none'}"
              + (f" (the verify smoke, unit {smoke_of(notes)}; the per-unit verify is the release's)"
                 if SMOKE in keys else ""),
+             *([f"EVIDENCE fast tier: {len(fast)} of {fast_rows} fast compiles to make ({fast_per}), about {fast_min} core "
+                f"minutes (recorded compile seconds, {DEFAULT_SECONDS[FAST_COMPILE]} s where none)"] if fast_rows else []),
              f"EVIDENCE tree-hash fallbacks: {len(falls)}" + (f" ({'; '.join(falls[:5])})" if falls else ""),
              *([f"EVIDENCE built bytes: {counts['by_bytes']} of the carried rows are carried by the built library's "
                 f"bytes (their key moved, the bytes they last passed against did not); {len(now)} rows have a bytes "
@@ -1429,6 +1497,25 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                 stored.parent.mkdir(parents=True, exist_ok=True)
                 stored.write_text(with_own(src.read_text(errors="replace"), own))
         row("native", name, verdict, r.get("seconds"), _copy_log(log, table, f"logs/native/{name}.log"), detail)
+    # THE FAST ROWS (module note): RUN/fast-<target>/, a build of tools/ops/native_testsuite.sh with NC_MODE=fast. A
+    # check passed when its program is there (logs/testsuite-built-gpu.txt: name, the log of the compile that made it, its
+    # share of the seconds); one whose own compile failed has a result file (results/<check>.txt); one with neither was
+    # not compiled and keeps its row. One copy of a program's log serves the checks it holds
+    for target in sorted({n.split("/", 1)[0] for k, n in keys if k == FAST_COMPILE}):
+        made = run / f"fast-{target}"
+        listed = made / "logs" / "testsuite-built-gpu.txt"
+        done = {}
+        for cells in (ln.split() for ln in (listed.read_text().splitlines() if listed.is_file() else [])):
+            if len(cells) == 3:
+                # (0 s: a program copied from the cache, no measure of its compile)
+                done[cells[0]] = ("passed", cells[2].lstrip("0"), cells[1], f"compiled for fast {target}, not run here")
+        for r in (ncr.read_results(made) if made.is_dir() else []):
+            if r["task"] not in done and not r.get("reused") and r["rc"] not in (0, None) and not ncr.machine_stopped(r):
+                done[r["task"]] = ("failed", r.get("seconds"), f"build-ts-{r['task']}", r.get("first_error") or "")
+        for name, (verdict, secs, stem, detail) in sorted(done.items()):
+            if keys.get((FAST_COMPILE, f"{target}/{name}"), NO_KEY) != NO_KEY:
+                row(FAST_COMPILE, f"{target}/{name}", verdict, secs,
+                    _copy_log(made / "logs" / f"{stem}.log", table, f"logs/{FAST_COMPILE}/{target}/{stem}.log"), detail)
     summary = run / "adapters" / "SUMMARY.md"
     c_ran = False
     for name, word, rest in _ADAPTER_LINE.findall(summary.read_text(errors="replace") if summary.is_file() else ""):
@@ -1833,7 +1920,7 @@ def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = N
     as not run on any column so the table never hides them (lane w50-tools; the w48-finish Apple-column rows reached
     SUMMARY.md only)."""
     elsewhere = elsewhere or {}
-    count = {k: sum(1 for r in rows.values() if r["kind"] == k) for k in ("native", "adapter", "verify")}
+    count = {k: sum(1 for r in rows.values() if r["kind"] == k) for k in ("native", "adapter", "verify", FAST_COMPILE)}
     shas = sorted({r["ran_sha"] for r in rows.values()})
     smoke = rows.get(SMOKE)
     if tier == "release":
@@ -1856,7 +1943,10 @@ def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = N
         "whole (older tables are not kept here).", "",
         f"- {count['native']} native checks, {count['adapter']} replays of every conformance case over the built "
         "library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)"]
-        + verify + [
+        + verify + ([
+        f"- {count[FAST_COMPILE]} compiles of a GPU check for the `fast` mode (`fast-compile <target>/<check>`): the check "
+        "compiled for that GPU;",
+        "  it runs on the GPU itself, in the tables named `verdicts-<target>_fast.tsv`"] if count[FAST_COMPILE] else []) + [
         f"- written for: the {'release' if tier == 'release' else 'merge to main'} of `{sha}`",
         f"- the rows were proven at {len(shas)} commit{'s' if len(shas) != 1 else ''}", "",
         "## How to read a row", "",
@@ -1926,9 +2016,10 @@ def device_sections(dest: Path) -> str:
             continue
         shas = {r["ran_sha"] for r in rows.values()}
         native = sum(1 for r in rows.values() if r["kind"] == "native")
+        what = ("every check that reaches code only the `fast` mode compiles and that can run there, built for `fast`"
+                if column_build(column)[1] == "fast" else "every native check of the device column")
         out += [f"## Device column `{column}`", "",
-                f"`{column_table(column)}` shows that commit `{head.get('sha', '?')}` passes every native check of the "
-                "device column:", "",
+                f"`{column_table(column)}` shows that commit `{head.get('sha', '?')}` passes {what}:", "",
                 f"- GPU: `{head.get('gpu', 'unknown')}`, driver `{head.get('driver', 'unknown')}`",
                 f"- {native} native checks, every one passed for the exact code of that commit, proven at {len(shas)} "
                 f"commit{'s' if len(shas) != 1 else ''}; their logs are in `{column_logs(column)}`",
@@ -1986,8 +2077,14 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
                           stderr=subprocess.DEVNULL, text=True).stdout.strip()
     if here == sha:
         import native_checks_report as ncr
+        # (a fast column's checks: those of THE FAST TIER that run)
+        try:
+            column_checks = (CT.fast_names(CT.fast_checks(Path(repo)), "run") if column_build(column)[1] == "fast"
+                             else ncr.column_names(ncr.load_checks(Path(repo)), "gpu"))
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            return 1, f"REFUSED: the checks of the {column} column could not be read at this commit: {e}"
         problems += [f"native {n}: a check of the device column at this commit, not planned by the job"
-                     for n in ncr.column_names(ncr.load_checks(Path(repo)), "gpu") if n not in keyed]
+                     for n in column_checks if n not in keyed]
     if problems:
         return 1, (f"REFUSED: {len(problems)} rows of {sha[:12]} on {column} are not green (nothing written): "
                    + "; ".join(problems[:30]) + (f"; and {len(problems) - 30} more" if len(problems) > 30 else ""))
@@ -2310,6 +2407,16 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
             problems.append(f"{kind} {name}: {why} ({row['detail']})")
     for n in sorted(n for n, (_, cols) in ncr.testsuite_paths(Path(repo)).items() if cols[ncr.COLUMNS.index("cpu")]):
         need("native", n)
+    # THE FAST ROWS: every device check that reaches fast-only code compiled for fast, per target (and, at the publish
+    # gate, run on both GPUs: release_fast_gate below)
+    try:
+        fast = CT.fast_checks(Path(repo))
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        fast = {}
+        problems.append(f"{FAST_COMPILE}: the checks of the fast tier could not be read in the checkout: {e}")
+    for target in CT.FAST_TARGETS:
+        for n in CT.fast_names(fast, "run", "compile"):
+            need(FAST_COMPILE, f"{target}/{n}")
     # a marked check outside the discovered directories is in no table: it never ran (check_tiers.undiscovered)
     problems += [f"native {p}: a check file no tier plans (never run)" for p in CT.undiscovered(Path(repo))]
     for x in CT.ADAPTERS:
@@ -2335,6 +2442,7 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
             need("verify", c, lambda r: r["ran_sha"] == sha, "admitted at another commit")
     if devices:
         problems += release_device_gate(Path(repo), sha, columns)
+        problems += release_fast_gate(Path(repo), sha, columns, fast)
     return not problems, problems
 
 
@@ -2360,7 +2468,8 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
     dest = Path(repo) / LATEST
     problems, tables = [], []
     for kind in kinds:
-        found = [c for c in device_columns_in(dest) if c.startswith(kind)]
+        # (never a fast column: release_fast_gate's)
+        found = [c for c in device_columns_in(dest) if c.startswith(kind) and column_build(c)[1] == "identical"]
         mine = []
         for column in found:
             head, rows = read_table(dest, column_table(column))
@@ -2386,6 +2495,37 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
                 problems.append(f"native {n}: NOT ASSERTED on every GPU column ({', '.join(c for c, _ in tables)}): "
                                 "the release runs it on one two-GPU machine (tools/ops/native_checks_gpu_job.sh on a "
                                 "pod with two GPUs: tools/nvidia_central.sh submit --gpus 2)")
+    return problems
+
+
+#: the GPU gate step that runs each fast column (THE FAST COLUMNS), by the library target's vendor prefix
+FAST_STEP = {"sm_": "gate-nvidia", "gfx": "gate-amd"}
+
+
+def release_fast_gate(repo: Path, sha: str, columns, checks: dict) -> list[str]:
+    """What is missing, red or of another commit among THE FAST COLUMNS' rows (module note) for the GPU columns named in
+    COLUMNS: for each target of check_tiers.FAST_TARGETS whose vendor is among them, the table verdicts-<target>_fast.tsv
+    written for EXACTLY SHA with every check of CHECKS (check_tiers.fast_checks) that runs, passed. No vendor's rows
+    are compared with another's. Apple's fast checks have no gate here (they compile on a Mac only)."""
+    wanted = CT.fast_names(checks, "run")
+    kinds = {_DEVICE_TABLE_OF[c] for c in columns if c in _DEVICE_TABLE_OF}
+    problems = []
+    for target in CT.FAST_TARGETS if wanted else ():
+        kind = next(k for k in FAST_STEP if target.startswith(k))
+        if kind not in kinds:
+            continue
+        column = target + "_fast"
+        head, rows = read_table(Path(repo) / LATEST, column_table(column))
+        if head.get("format") != FORMAT or head.get("sha") != sha:
+            problems.append(f"device {column}: no table of {sha[:12]} ({head.get('sha', 'none')[:12]} in {LATEST}): "
+                            f"tools/release_capi.py {FAST_STEP[kind]} runs the {len(wanted)} fast checks and writes it")
+            continue
+        for n in wanted:
+            row = rows.get(("native", n))
+            if row is None:
+                problems.append(f"native {n} on {column}: no verdict in {column_table(column)}")
+            elif row["verdict"] != "passed":
+                problems.append(f"native {n} on {column}: {row['verdict']} ({row['detail'] or row['ran_sha'][:10]})")
     return problems
 
 
@@ -2429,14 +2569,15 @@ def cmd_device_keys(a, repo: Path, names: list[str]) -> int:
     import tempfile
     m = capi_split.load_map()
 
-    def build_keys(target):
+    def build_keys(target, mode="identical"):
         try:
-            return CT.library_facts(m, target, "identical")[0]
+            return CT.library_facts(m, target, mode)[0]
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            print(f"verdict_table keys: WARNING: no {target} library build keys ({exc}): every linked and unit-front "
+            print(f"verdict_table keys: WARNING: no {target} {mode} library build keys ({exc}): every linked and unit-front "
                   "check of the column has no key and runs")
             return None
-    library, units = device_library_keys(build_keys(a.column), build_keys("host"))
+    # (a fast column's own library is the target's fast one; the CPU library beside it is identical in every mode)
+    library, units = device_library_keys(build_keys(*column_build(a.column)), build_keys("host"))
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_device_keys(repo, a.column, a.gpu, names, a.flags.split(), a.timeout, library, units,
@@ -2460,10 +2601,18 @@ def cmd_keys(a) -> int:
         if a.names and Path(a.names).is_file() else []
     if a.column != "cpu":
         if not DEVICE_COLUMN.fullmatch(a.column):
-            print(f"verdict_table keys: {a.column} is no device column (sm_NN, gfxNNN, metal)")
+            print(f"verdict_table keys: {a.column} is no device column (sm_NN, gfxNNN, metal; _fast after it)")
             return 2
         return cmd_device_keys(a, repo, names)
     adapters = CT.ADAPTERS if a.adapters == "all" else tuple(x for x in a.adapters.split(",") if x)
+    # THE FAST ROWS: the checks (check_tiers.py fast: fast-compile.txt) and each target's fast check flags; a list with
+    # no flags for a target would silently key nothing there
+    fast_names = [ln.strip() for ln in Path(a.fast_names).read_text().splitlines() if ln.strip()] if a.fast_names else []
+    fast_flags = {t: f.split() for t, _, f in (x.partition("=") for x in a.fast_flags)}
+    lacking = [t for t in CT.FAST_TARGETS if not fast_flags.get(t)] if fast_names else []
+    if lacking:
+        print(f"verdict_table keys: REFUSED: no --fast-flags of {', '.join(lacking)} for the {len(fast_names)} fast checks")
+        return 2
     facts = CT.unit_facts(repo, "host", "identical")
     units = {u: v["key"] for u, v in facts.items()}
     if a.unit_keys_out:
@@ -2502,6 +2651,7 @@ def cmd_keys(a) -> int:
         specs: dict = {}
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
                             check_tree=tree, reach=reach, tier=a.tier, specs=specs)
+        rows += fast_compile_rows(repo, fast_names, fast_flags, tree) if fast_names else []
     write_keys(Path(a.out), a.sha, a.tier, rows, specs=specs)
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
     smoke = next((r[3] for r in rows if (r[0], r[1]) == SMOKE), "")
@@ -2534,6 +2684,10 @@ def main(argv=None) -> int:
                    help="write the seam reach here (check_tiers.py lib --unit-reach)")
     s.add_argument("--lib-facts-out", default="",
                    help="write the library build keys and seams here (check_tiers.py lib --lib-facts)")
+    s.add_argument("--fast-names", default="",
+                   help="the checks compiled for fast (check_tiers.py fast: fast-compile.txt): THE FAST ROWS")
+    s.add_argument("--fast-flags", action="append", default=[], metavar="TARGET=FLAGS",
+                   help="a target's check flags in the fast mode (NC_MODE=fast native_testsuite.sh flags gpu)")
     s.add_argument("--column", default="cpu", help="cpu, or a device column (sm_89, gfx942, metal): its native rows")
     s.add_argument("--gpu", default="", help="a device column's GPU model (in every row's key)")
     s.add_argument("--driver", default="", help="a device column's driver (in every row's key)")
