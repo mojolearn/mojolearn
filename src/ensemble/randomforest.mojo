@@ -3275,6 +3275,7 @@ def fit_forest_prepared[
                 List[Scalar[O.DataT]](),
                 List[SparseTreeNode[O.DataT]](),
                 Int32(0),
+                List[Int32](),
             )
         )
 

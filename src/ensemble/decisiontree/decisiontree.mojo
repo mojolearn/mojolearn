@@ -428,6 +428,11 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     var sparsetree: List[SparseTreeNode[Self.dtype]]
     # `decisiontree.hpp:100`
     var num_outputs: Int32
+    # NOT theirs. A fit over a weighted objective only (`Bin.weighted`), else empty: one word a node; a LEAF's word
+    # is its summed row weights in the fit's fixed-point weight units (the leaf kernel's `cover` form,
+    # `builder.mojo` `set_leaf_predictions`), an internal node's word 0. The export folds them into each node's
+    # cover (ensemble/forest_export_binding_impl.mojo `forest_export_tree_covers`).
+    var leaf_units: List[Int32]
 
 
 def get_tree_summary_text[

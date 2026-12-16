@@ -217,6 +217,7 @@ def build_tree_from_spec(
         vector_leaf=vector_leaf^,
         sparsetree=sparsetree^,
         num_outputs=Int32(num_outputs),
+        leaf_units=List[Int32](),
     )
 
 
@@ -551,6 +552,7 @@ def importance_tree(
         vector_leaf=vector_leaf^,
         sparsetree=sparsetree^,
         num_outputs=1,
+        leaf_units=List[Int32](),
     )
 
 
@@ -609,6 +611,7 @@ def arm_predict_proba() raises -> Int:
                 vector_leaf=vl^,
                 sparsetree=st^,
                 num_outputs=2,
+                leaf_units=List[Int32](),
             )
         )
 
