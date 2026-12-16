@@ -1,7 +1,7 @@
 diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
 --- a/sequence/nn_graph_layer_member.mojo
 +++ b/sequence/nn_graph_layer_member.mojo
-@@ -2240,7 +2240,7 @@ def _embedding_forward_tensor(slot: _SlotP, sess: Int, wp: _F32P, ids: Int, t: Int, dims: List[Int]) raises -> Int:
+@@ -2190,7 +2190,7 @@ def _embedding_forward_tensor(slot: _SlotP, sess: Int, wp: _F32P, ids: Int, t: Int, dims: List[Int]) raises -> Int:
          try:
              # on the session's own queue: no drain before (leftovers 2026-12-07; was session_tensor_ready)
              var token = _embedding_token(slot)
