@@ -7311,7 +7311,8 @@ def fused_forward_launch_arm(
 
 
 from autograd.neural_fast_nvamd import NF_ATTN_FLASH  # lane fast-3-neural: the NVIDIA/AMD `fast` forward is one pass
-from transformer.impl.llama.fused_attention_fast import attention_flash_fast_supported, fused_forward_flash_fast
+# transformer/impl/llama/fused_attention_fast.mojo is fast-only: imported inside the `comptime if NF_ATTN_FLASH`
+# branch of `fused_forward_launch_ran` below, never at module level.
 
 
 def fused_forward_launch_ran(
@@ -7344,6 +7345,7 @@ def fused_forward_launch_ran(
     it must equal at head_dim 64. Sabotage bits are never reported."""
     ran = ATTN_ARM_BASELINE
     comptime if NF_ATTN_FLASH:
+        from transformer.impl.llama.fused_attention_fast import attention_flash_fast_supported, fused_forward_flash_fast
         if attention_flash_fast_supported(hd):
             fused_forward_flash_fast(
                 ctx, ctxv, amax, denom, q_rope, k_cache, v_cache, b, l, nh, nkv, hd, s, pos0, key_lo, window, scale,
