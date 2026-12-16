@@ -158,6 +158,15 @@ def resolve_n_sampled_rows(
     return n_rows
 
 
+def bootstrap_draws(n_rows: Int32, bootstrap: Bool, n_sampled_rows: Int32) raises -> Int:
+    """The rows a tree's bootstrap draws (`resolve_n_sampled_rows`), 0 for a
+    fit without one, where every row enters a tree once: the `draws` of
+    `choose_scale_drawn`, the same on the host column and every device."""
+    if not bootstrap:
+        return 0
+    return Int(resolve_n_sampled_rows(n_rows, bootstrap, n_sampled_rows))
+
+
 def row_sample_for_host(
     n_rows: Int32,
     bootstrap: Bool,
@@ -408,7 +417,8 @@ def fit_classification_device(
     var weighted = False
     if weights_addr != 0:
         weighted = device_dataset.set_row_weights(
-            ctx, weights_addr, min_weight_fraction, drop_zero_rows=not bootstrap
+            ctx, weights_addr, min_weight_fraction, drop_zero_rows=not bootstrap,
+            draws=bootstrap_draws(n_rows, bootstrap, n_sampled_rows),
         )
     var n_sampled = resolve_n_sampled_rows(
         device_dataset.n_rows, bootstrap, n_sampled_rows
@@ -559,6 +569,7 @@ def fit_regression_device_f32(
             min_weight_fraction, scale, x_addr=x_addr, x_row_major=x_row_major,
             drop_zero_rows=not bootstrap,  # lane sk-weq-trees
             x_dev_rows=x_dev_rows, y_dev=y_dev,
+            draws=bootstrap_draws(n_rows, bootstrap, n_sampled_rows),
         )
     else:
         dataset = upload_dataset_labels_quantized(
@@ -620,6 +631,7 @@ def fit_regression_device_multi(
     var dataset = upload_dataset_targets_multi(
         ctx, x_col_major, y_addr, n_rows, n_cols, n_targets, weights_addr, min_weight_fraction,
         drop_zero_rows=not bootstrap, x_addr=x_addr, x_row_major=x_row_major,
+        draws=bootstrap_draws(n_rows, bootstrap, n_sampled_rows),
     )
     var n_sampled = resolve_n_sampled_rows(dataset.n_rows, bootstrap, n_sampled_rows)
     if weights_addr != 0 and not dataset.weighted:

@@ -177,13 +177,13 @@ from checks.numerics import (
 )
 from core.philox import launch_uniform_int
 from core.abs_sum_blocked import device_abs_sum_blocked
-from xtrees.common.weight_scan_device import device_scan_weights
+from xtrees.common.weight_scan_device import device_max_abs, device_scan_weights
 from xtrees.common.weight_compact_device import (
     device_gather_rows,
     device_gather_rows_colmajor,
     device_nonzero_weight_rows,
 )
-from extratrees.checks.fixed_point import choose_scale
+from extratrees.checks.fixed_point import choose_scale, choose_scale_drawn
 from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles, QuantileResult
 # lane fast-4-trees (2026-12-03): `fast` builds take their own fused quantile route (fast-only file).
 from ensemble.decisiontree.batched_levelalgo.quantiles_fast import compute_quantiles_fast
@@ -3033,11 +3033,13 @@ struct DeviceDataset(Movable):
         weights_addr: Int,
         min_weight_fraction: Float64,
         drop_zero_rows: Bool = False,
+        draws: Int = 0,
     ) raises -> Bool:
         """`set_row_weights_device` on the caller's `n_rows` Float32 words
         (borrowed through this call), uploaded here. `drop_zero_rows`
         (lane sk-weq-trees; the classifier passes `not bootstrap`) first
-        drops the zero-weight rows (`drop_zero_weight_rows`)."""
+        drops the zero-weight rows (`drop_zero_weight_rows`). `draws`: the
+        rows a tree's bootstrap draws, 0 without one."""
         var n = Int(self.n_rows)
         if weights_addr == 0 or n <= 0:
             return False
@@ -3048,7 +3050,7 @@ struct DeviceDataset(Movable):
         ctx.enqueue_copy(dst_buf=dw, src_ptr=src)
         if drop_zero_rows:
             _ = self.drop_zero_weight_rows(ctx, dw)
-        var weighted = self.set_row_weights_device(ctx, dw, min_weight_fraction)
+        var weighted = self.set_row_weights_device(ctx, dw, min_weight_fraction, draws)
         _ = dw^
         return weighted
 
@@ -3057,6 +3059,7 @@ struct DeviceDataset(Movable):
         ctx: DeviceContext,
         mut dw: DeviceBuffer[DType.float32],
         min_weight_fraction: Float64,
+        draws: Int = 0,
     ) raises -> Bool:
         """lane sk-kernels: the Float32 row weights `dw` (`n_rows` of them,
         already on the device; lane sk-weq-trees split the upload off into
@@ -3069,7 +3072,12 @@ struct DeviceDataset(Movable):
         row. `min_weight_fraction` becomes `min_weight_units`, scikit-learn's
         `min_weight_fraction_leaf * total weight` in units, rounded up (a
         side's integer units reach the bound exactly when they reach its
-        ceiling). Returns True when the fit is weighted."""
+        ceiling). Returns True when the fit is weighted.
+
+        `draws` (0 without a bootstrap): the rows a tree draws. A bootstrap
+        sums a row's units as often as it drew it, so the scale is then
+        `choose_scale_drawn`'s, from the largest weight as well (one more
+        launch and one word read back, once per such fit)."""
         var n = Int(self.n_rows)
         if n <= 0:
             return False
@@ -3080,7 +3088,8 @@ struct DeviceDataset(Movable):
             raise Error("sample weights must have positive total")
         if scan.all_unit:
             return False
-        var scale = choose_scale(scan.total, n)
+        var heaviest = device_max_abs(ctx, dw, n) if draws > 0 else Float64(0)
+        var scale = choose_scale_drawn(scan.total, n, draws, heaviest)
         if scale < Float64(1.1754943508222875e-38) or scale > Float64(1.7014118346046923e38):
             raise Error("sample weights exceed the Float32 fixed-point scale range")
         self.d_weights = ctx.enqueue_create_buffer[DType.int32](n)
@@ -3782,6 +3791,7 @@ def upload_dataset_targets_multi(
     drop_zero_rows: Bool,
     x_addr: Int = 0,
     x_row_major: Bool = False,
+    draws: Int = 0,
 ) raises -> DeviceDataset:
     """audit trees-multi2: a MULTI-OUTPUT regressor's dataset (`upload_dataset_labels_quantized_weighted` target by
     target). X as `upload_dataset` puts it; `y_addr` the caller's host float32 targets, `n_rows` x `n_targets`
@@ -3792,7 +3802,9 @@ def upload_dataset_targets_multi(
     the targets are a driver loop, a few per fit) and its labels quantized into the row-major rows x t plane. Every
     target keeps its own scale (a common one would truncate a small-valued target next to a large one). The scales go
     to `d_tscales`: `1 / s_o` for the candidate pass, then the leaf scale (`1 / s_o`, or weighted
-    `1 / weighted_label_scale_ratio(s_o, weight scale)`), the single-output fit's `inv_scale` per target."""
+    `1 / weighted_label_scale_ratio(s_o, weight scale)`), the single-output fit's `inv_scale` per target. `draws` (0
+    without a bootstrap): the rows a tree draws; a WEIGHTED bootstrap's weight and label scales are
+    `choose_scale_drawn`'s (a row's units enter a sum as often as it was drawn)."""
     var t = Int(n_targets)
     if y_addr == 0:
         raise Error("multi-output targets: null float32 buffer address")
@@ -3835,7 +3847,7 @@ def upload_dataset_targets_multi(
         _ = rows^
     var weighted = False
     if has_w:
-        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction)
+        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction, draws)
     var d_z = ctx.enqueue_create_buffer[DType.float32](max(n * t, 1))
     dataset.d_labels = ctx.enqueue_create_buffer[DType.int32](max(n * t, 1))
     if n > 0:
@@ -3855,7 +3867,9 @@ def upload_dataset_targets_multi(
         if n > 0:
             var column = d_z.create_sub_buffer[DType.float32](o * n, n)
             mag = device_abs_sum_blocked(ctx, column, n)
-            var s = choose_scale(mag, n)
+            var label_draws = draws if weighted else 0
+            var largest = device_max_abs(ctx, column, n) if label_draws > 0 else Float64(0)
+            var s = choose_scale_drawn(mag, n, label_draws, largest)
             var e = label_scale_exponent(s)
             ctx.enqueue_function[quantize_target_column_kernel](
                 dataset.d_labels.unsafe_ptr(), column.unsafe_ptr(), Int32(n), Int32(t), Int32(o), Int32(e),
@@ -3994,6 +4008,7 @@ def upload_dataset_labels_quantized_weighted(
     drop_zero_rows: Bool = False,
     x_dev_rows: Int = 0,
     y_dev: Int = 0,
+    draws: Int = 0,
 ) raises -> DeviceDataset:
     """lane sk-final: `upload_dataset_labels_quantized` for a regressor with
     per-row weights (`weights_addr`: `n_rows` float32 words, borrowed
@@ -4012,7 +4027,11 @@ def upload_dataset_labels_quantized_weighted(
     keeps only positively weighted rows); the dataset's `n_rows` is then the
     kept count. Without a zero weight nothing moves.
 
-    `y_dev` as `upload_dataset_labels_quantized`'s (lane vdf2-tail2)."""
+    `y_dev` as `upload_dataset_labels_quantized`'s (lane vdf2-tail2).
+
+    `draws` (0 without a bootstrap): the rows a tree draws; the weight and
+    the label scale are then `choose_scale_drawn`'s, so a node's W and Z stay
+    inside their slots however often the bootstrap draws a heavy row."""
     if y_dev == 0 and len(y) != Int(n_rows):
         raise Error(
             "labels must be n_rows long; got "
@@ -4053,7 +4072,7 @@ def upload_dataset_labels_quantized_weighted(
         _ = rows^
     var weighted = False
     if has_w:
-        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction)
+        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction, draws)
     var d_z = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     if weighted and n > 0:
         ctx.enqueue_function[et_weighted_labels_kernel](
@@ -4068,7 +4087,9 @@ def upload_dataset_labels_quantized_weighted(
         ctx.enqueue_copy(dst_buf=d_z, src_buf=d_y)
     # reads back one word, so the copies and the product have landed
     var mag = device_abs_sum_blocked(ctx, d_z, n)
-    var scale = choose_scale(mag, n)
+    var label_draws = draws if weighted else 0
+    var largest = device_max_abs(ctx, d_z, n) if label_draws > 0 else Float64(0)
+    var scale = choose_scale_drawn(mag, n, label_draws, largest)
     var e = label_scale_exponent(scale)
     if n > 0:
         ctx.enqueue_function[quantize_labels_device_kernel](
