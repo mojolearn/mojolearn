@@ -1412,6 +1412,49 @@ def test_a_pytorch_tensor_in_gives_a_tensor_out_and_a_device_one_is_served_throu
         rt._DEVICE_CLASSES.pop(_TorchDevice, None)
 
 
+def test_a_cupy_array_is_served_through_cupys_host_copy_and_answered_under_its_device(monkeypatch):
+    # (old test_device_arrays.py test_pytorch_and_cupy_device_arrays_are_served_through_their_own_host_copy, its CuPy
+    # half: CuPy is not in the test environment, so a module named cupy stands for it; the adapter's path is the one a
+    # CuPy array takes: its own DLPack export says CUDA, cupy.asnumpy makes the one host copy, the answer is made by
+    # cupy.asarray under the input's device)
+    import sys
+    import types
+    entered = []
+
+    class Device:
+        def __enter__(self):
+            entered.append(True)
+
+        def __exit__(self, *exc):
+            return False
+
+    class CupyArray:
+        def __init__(self, arr):
+            self.arr, self.device, self.made = arr, Device(), _tensor(arr, 2)
+
+        def __dlpack_device__(self):
+            return (2, 0)
+
+        def __dlpack__(self, stream=None, max_version=None):
+            return _device_capsule(self.made[0])()
+
+    copies = []
+    cupy = types.ModuleType("cupy")
+    cupy.asnumpy = lambda a: copies.append(a) or a.arr.copy()
+    cupy.asarray = lambda a: ("cupy", np.asarray(a))
+    monkeypatch.setitem(sys.modules, "cupy", cupy)
+    rt._DEVICE_CLASSES[CupyArray] = "cupy"
+    try:
+        x = np.arange(12, dtype=np.float32).reshape(4, 3)
+        c = CupyArray(x)
+        found = rt._array_in(c, "X")
+        assert found.copied and found.dtype == rt.LAYOUT_STRIDED and len(copies) == 1
+        out = ml.Ridge().fit(c, np.ones(4, np.float32)).predict(c)
+        assert out[0] == "cupy" and out[1].shape == (4,) and entered
+    finally:
+        rt._DEVICE_CLASSES.pop(CupyArray, None)
+
+
 # ---- D. ARRAYS: the copy rule, each array one descriptor of the caller's memory (old test_runtime.py
 # test_view_or_copy / test_arrays_the_core_converts_are_described_never_copied / test_rank_3_x / test_sparse_x /
 # test_out_is_the_callers_buffer / test_without_numpy; test_boundary_value_forms.py strided / Fortran layouts;
