@@ -4,9 +4,18 @@ the release's wheels in a fresh venv, from a directory outside the checkout, `py
 tree. One small fit and predict over the real library, the same fit in every language's install check: KMeans with
 2 clusters and seed 0 over the 6 rows below. It prints what the library says it is (runtime_report: its version,
 vendor and schema hash), the column it runs on and the predicted rows; exit 1 when the prediction is not one label per
-row."""
+row.
+
+Then what only the installed Python package over the real library can show, Python threads calling the library (old
+python_capi/tests/test_boundary_threads_warnings.py, in git history, moved here: no stand-in has the real library's
+threads, and the forms test's thread case, test_stub_forms.py test_calls_from_threads_keep_their_own_records, shows
+only the adapter's records): searches and cross-validations repeated 12 times and run by 4 threads at once give the
+first call's scores; two threads' partial_fit on one MLPRegressor either both train or one is refused "already
+training", and the state equals that many serial calls. A failure prints `INSTALL_CHECK error: ...` (the reason
+install_checks.sh shows) and exits 1. Four threads at most, a few seconds."""
 import json
 import sys
+import threading
 
 import numpy as np
 
@@ -19,4 +28,144 @@ report = ml.runtime_report()
 print("INSTALL_CHECK report " + (report if isinstance(report, str) else json.dumps(report, sort_keys=True, default=str)))
 print("INSTALL_CHECK column " + json.dumps(ml.column(), sort_keys=True, default=str))
 print("INSTALL_CHECK rows %d" % (labels.shape[0] if labels.ndim == 1 else -1))
-sys.exit(0 if labels.shape == (6,) else 1)
+
+# ---- Python threads over the real library (the old test's calls and literals)
+
+_TESTS = [[0, 3, 6, 9], [1, 4, 7, 10], [2, 5, 8, 11]]
+
+
+def _folds(n):
+    every = list(range(n))
+    return [(np.array([i for i in every if i not in t]), np.array(t)) for t in _TESTS]
+
+
+def _reg():
+    x = np.array([[((5 * i + 3 * j) % 13) / 6.5 - 1.0 for j in range(3)] for i in range(12)], dtype=np.float32)
+    y = np.array([float(x[i, 0]) * 2.0 - float(x[i, 2]) + ((i % 3) - 1) * 0.1 for i in range(12)], dtype=np.float32)
+    return x, y
+
+
+def _cls():
+    x = np.array([[0.0, 0.1], [0.2, 0.0], [1.0, 1.1], [1.2, 0.9], [2.0, 2.1], [2.2, 1.9],
+                  [0.1, 0.3], [1.1, 1.0], [2.1, 2.0], [0.3, 0.2], [1.3, 1.2], [2.3, 2.2]], dtype=np.float32)
+    y = np.array([0, 0, 1, 1, 2, 2, 0, 1, 2, 0, 1, 2], dtype=np.int32)
+    return x, y
+
+
+def _search_ridge_r2(_):
+    x, y = _reg()  # fresh arrays every call
+    scorer = ml.model_selection.make_scorer(ml.metrics.r2_score)
+    search = ml.model_selection.GridSearchCV(ml.Ridge(), {"alpha": [1.0]}, cv=_folds(len(x)), scoring=scorer,
+                                             error_score="raise", refit=False).fit(x, y)
+    return np.array([search.cv_results_["split%d_test_score" % f][0] for f in range(3)])
+
+
+def _search_logistic_accuracy(_):
+    x, y = _cls()
+    scorer = ml.model_selection.make_scorer(ml.metrics.accuracy_score, normalize=False)
+    search = ml.model_selection.GridSearchCV(ml.LogisticRegression(max_iter=50), {"C": [1.0]}, cv=_folds(len(x)),
+                                             scoring=scorer, error_score="raise", refit=False).fit(x, y)
+    return np.array([search.cv_results_["split%d_test_score" % f][0] for f in range(3)])
+
+
+def _cvs_linear_svc(_):
+    x, y = _cls()
+    return np.asarray(ml.cross_val_score(ml.LinearSVC(), x, y, cv=3))
+
+
+def _cvs_ridge_r2(_):
+    x = np.array([[((7 * i + 2 * j) % 11) / 5.5 - 1.0 for j in range(2)] for i in range(30)], dtype="f4")
+    y = (x[:, 0] + x[:, 1]).astype("f4")
+    return np.asarray(ml.cross_val_score(ml.Ridge(), x, y, cv=3, scoring="r2"))
+
+
+CALLS = [_search_ridge_r2, _search_logistic_accuracy, _cvs_linear_svc, _cvs_ridge_r2]
+failures = []
+
+
+def _repeated_calls_give_the_first_calls_scores(call):
+    first = call(0)
+    for i in range(12):
+        got = call(i)
+        if not np.array_equal(got, first, equal_nan=True):
+            failures.append("%s: repeat %d answered %r, the first call %r" % (call.__name__, i, got, first))
+            return
+
+
+def _concurrent_calls_give_one_calls_scores(call):
+    first = call(0)
+    barrier = threading.Barrier(4)
+    results, errors = [None] * 4, []
+
+    def worker(i):
+        try:
+            barrier.wait()
+            results[i] = [call(i) for _ in range(3)]
+        except BaseException as error:  # reported below
+            errors.append(error)
+
+    workers = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
+    for t in workers:
+        t.start()
+    for t in workers:
+        t.join(timeout=600)
+        if t.is_alive():
+            failures.append("%s: a thread did not finish within 600 s" % call.__name__)
+            return
+    if errors:
+        failures.append("%s: a thread raised %r" % (call.__name__, errors[0]))
+        return
+    for i, got in enumerate(r for rows in results for r in rows):
+        if not np.array_equal(got, first, equal_nan=True):
+            failures.append("%s: concurrent call %d answered %r, one call %r" % (call.__name__, i, got, first))
+            return
+
+
+def _mlp_state(mlp):
+    if ml.column()["numeric_mode"] == "identical":
+        return mlp.training_digest_
+    return tuple(np.asarray(a).tobytes() for a in list(mlp.coefs_) + list(mlp.intercepts_))
+
+
+def _overlapping_partial_fit_keeps_every_accepted_epoch():
+    from concurrent.futures import ThreadPoolExecutor
+
+    x = np.arange(32, dtype=np.float32).reshape(16, 2) / 16
+    y = x[:, 0].copy()
+    options = dict(hidden_layer_sizes=(3,), batch_size=2, random_state=7)
+    mlp = ml.MLPRegressor(**options).partial_fit(x, y)
+    start = threading.Barrier(2)
+
+    def update():
+        start.wait()
+        try:
+            mlp.partial_fit(x, y)
+        except RuntimeError as error:
+            if "already training" not in str(error):
+                raise
+            return 0
+        return 1
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(update) for _ in range(2)]
+        accepted = sum(f.result() for f in futures)
+    if accepted < 1:
+        failures.append("partial_fit: neither of two overlapping threads trained")
+        return
+    serial = ml.MLPRegressor(**options)
+    for _ in range(accepted + 1):
+        serial.partial_fit(x, y)
+    if _mlp_state(mlp) != _mlp_state(serial) or (mlp.n_iter_, mlp.t_) != (serial.n_iter_, serial.t_):
+        failures.append("partial_fit: two overlapping threads (%d trained) left another state than %d serial calls"
+                        % (accepted, accepted + 1))
+
+
+for _call in CALLS:
+    _repeated_calls_give_the_first_calls_scores(_call)
+    _concurrent_calls_give_one_calls_scores(_call)
+_overlapping_partial_fit_keeps_every_accepted_epoch()
+for _failure in failures:
+    print("INSTALL_CHECK error: threads: " + _failure)
+if not failures:
+    print("INSTALL_CHECK threads: 4 calls repeated 12 times and run by 4 threads at once, overlapping partial_fit")
+sys.exit(0 if labels.shape == (6,) and not failures else 1)
