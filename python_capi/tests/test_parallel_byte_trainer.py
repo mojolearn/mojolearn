@@ -71,39 +71,13 @@ def _batches(tmp_path, count=64):
     return ml.TokenBatches(str(directory), B, L)
 
 
-def test_strided_shards_commit_the_bits_of_contiguous_shards():
-    reference, other = _make(), _make()
-    try:
-        expected = reference.train_step(SHARDS)
-        wide = np.zeros((2, B, 2 * (L + 1)), np.int32)
-        wide[:, :, ::2] = SHARDS
-        got = other.train_step(wide[:, :, ::2])
-        assert _losses(got) == _losses(expected)
-        assert _raw(other) == _raw(reference)
-        assert wide[:, :, ::2].tolist() == SHARDS.tolist()   # the caller's buffer is read, never written
-    finally:
-        reference.close()
-        other.close()
-
-
-@pytest.mark.parametrize("layout", ["fortran", "readonly", "shared"])
-def test_each_layout_commits_the_bits_of_its_contiguous_copy(layout):
-    reference, other = _make(), _make()
-    try:
-        if layout == "fortran":
-            shards = np.asfortranarray(SHARDS)
-        elif layout == "readonly":
-            shards = SHARDS.copy()
-            shards.setflags(write=False)
-        else:   # one buffer for both shards (a zero stride over the shard axis)
-            shards = np.broadcast_to(SHARDS[:1], SHARDS.shape)
-        expected = reference.train_step(np.ascontiguousarray(shards))
-        got = other.train_step(shards)
-        assert _losses(got) == _losses(expected)
-        assert _raw(other) == _raw(reference)
-    finally:
-        reference.close()
-        other.close()
+# (Moved, 2026-12-16: test_strided_shards_commit_the_bits_of_contiguous_shards and
+# test_each_layout_commits_the_bits_of_its_contiguous_copy [fortran, shared] are the C program's member case
+# member_cases_old_python.json py_parallel_byte_every_shard_layout_commits_the_bits_of_its_contiguous_copy (the case
+# runner's strides word); [readonly] and the strided descriptor are the Python adapter's, test_stub_forms.py
+# test_every_array_is_one_descriptor_of_the_callers_memory; test_a_nonfinite_gradient_is_refused_without_committing is
+# py_parallel_byte_a_nonfinite_gradient_is_refused_without_committing. This file keeps the one row no case can state:
+# shards stacked from two earlier answers, TokenBatches.ids of two steps.)
 
 
 def test_train_step_from_a_corpus_commits_the_bits_of_train_step_on_its_ids(tmp_path):
@@ -117,31 +91,4 @@ def test_train_step_from_a_corpus_commits_the_bits_of_train_step_on_its_ids(tmp_
             assert _raw(owner) == _raw(reference)
     finally:
         reference.close()
-        owner.close()
-
-
-def _refused(call, *args):
-    with pytest.raises((ValueError, RuntimeError)) as info:
-        call(*args)
-    return str(info.value)
-
-
-def test_a_nonfinite_gradient_is_refused_without_committing():
-    owner = _make()
-    try:
-        before = _raw(owner)
-        n = len(before[1][0]) // 4
-        poisoned = np.zeros(n, np.float32)
-        poisoned[n // 2] = np.nan
-        # the session's device scan refuses (its message carries no class)
-        assert "nonfinite" in _refused(owner.apply_gradient, poisoned)
-        assert _raw(owner) == before
-        owner.fold_reset()
-        assert "nonfinite" in _refused(owner.fold_add, poisoned)
-        assert "nonfinite" in _refused(owner.fold_reset, poisoned)
-        # the fold keeps working after a refusal, and the trainer still steps
-        owner.fold_reset(np.zeros(n, np.float32))
-        assert bytes(owner.fold_export()) == bytes(4 * n)
-        assert int(owner.train_step(SHARDS)[1]) == 1   # completed_steps
-    finally:
         owner.close()
