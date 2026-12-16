@@ -374,3 +374,20 @@ def test_the_library_build_key_moves_with_a_code_edit_of_a_build_step_and_not_wi
     assert core_reach.build_common("host", "identical", flags) == base
     script.write_bytes(text.replace(b"\nsplit=0\n", b"\nsplit=1\n"))
     assert core_reach.build_common("host", "identical", flags) != base
+
+
+def test_the_architecture_is_read_from_both_forms_of_the_amd_triple_and_from_the_ptx_target(tmp_path, monkeypatch):
+    # the host ISA baseline (objdump over real code) is not under test here
+    monkeypatch.setattr(cs.sys, "platform", "darwin")
+
+    def problems(data, target):
+        path = tmp_path / "unit.so"
+        path.write_bytes(b"\x00" + data + b"\x00")
+        return cs.library_target_problems(path, target), cs.ARCHS_READ[str(path)]
+    assert problems(b"amdgpu9.42-amd-amdhsa-unknown-gfx942", "gfx942") == ([], ["gfx942"])  # Mojo 1.2.0
+    assert problems(b"amdgcn-amd-amdhsa--gfx942", "gfx942") == ([], ["gfx942"])
+    assert problems(b".target sm_80, debug", "sm_80") == ([], ["sm_80"])
+    # another architecture's device code is refused, and a refusal text naming one is not device code
+    assert problems(b"amdgpu9.0a-amd-amdhsa-unknown-gfx90a", "gfx942")[0]
+    assert problems(b"amdgpu9.42-amd-amdhsa-unknown-gfx942", "sm_80")[0]
+    assert problems(b"this build serves sm_80, sm_89 and gfx942", "gfx942") == ([], [])

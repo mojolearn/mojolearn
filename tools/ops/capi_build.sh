@@ -281,11 +281,11 @@ fi
 # pinned x86-64-v3 (0.3.0 shipped AVX-512 host code that died with SIGILL on a Zen 3 host)
 case "$target" in sm_*|gfx*)
     # read from the DEVICE CODE's own markers (audit of lane lost-mechanisms): the PTX `.target sm_NN` line and the
-    # AMD code object's `amdgcn-amd-amdhsa--gfxNNN` triple, not any `sm_` / `gfx` word (the core's own refusal texts
+    # AMD code object's triple (`amdgpu9.42-amd-amdhsa-unknown-gfx942`, or the older `amdgcn-amd-amdhsa--gfxNNN`), not any `sm_` / `gfx` word (the core's own refusal texts
     # name sm_80, sm_89 and gfx942, so a bare-word read passed a library with no device code for its target); and, as
     # the old build_sets.sh required, exactly ONE architecture, the target
     archs=$({ strings -a "$out" 2>/dev/null || tr -c '[:print:]' '\n' < "$out"; } \
-        | grep -oE '(\.target[[:space:]]+sm_[0-9]+[a-z]*|amdgcn-amd-amdhsa-[a-z]*-gfx[0-9a-f]+)' \
+        | grep -oE '(\.target[[:space:]]+sm_[0-9]+[a-z]*|amd(gcn|gpu[0-9.]*)-amd-amdhsa-[a-z]*-gfx[0-9a-f]+)' \
         | grep -oE '(sm_[0-9]+[a-z]*|gfx[0-9a-f]+)$' | sort -u | tr '\n' ',' | sed 's/,$//' || true)
     [ "$archs" = "$target" ] || {
         echo "capi_build: REFUSING $out: device code for '${archs:-none}', the target is $target (one architecture per library)"; exit 1; } ;;
