@@ -88,7 +88,8 @@ from arima.impl.linalg.batched.least_squares import (
 )
 from arima.impl.timeSeries.jones_body import JONES_MAX_PARAMS, test_invparams
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams, validate_order
-from arima.impl.fast_arma_ls import FLS_MAX_COLS, FLS_TPB, fast_arma_ls_kernel
+# `FLS_MAX_COLS`, `FLS_TPB` and `fast_arma_ls_kernel` (arima/impl/fast_arma_ls.mojo, fast-only) are NOT imported at
+# module scope: the import is function-local, inside the `comptime if X0_FAST_LS` branch that launches the kernel.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from tsa.impl.timeSeries.arima_helpers import prepare_data
@@ -534,6 +535,7 @@ def arma_least_squares(
     # TOMBSTONE: MOJOLEARN_IDN_X0_PAR_LS (opt-in IDENTICAL arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 8c2c6d7d01.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_X0_PAR_LS.patch; record in docs/TOMBSTONES.md.
     comptime if X0_FAST_LS:
+        from arima.impl.fast_arma_ls import FLS_MAX_COLS, FLS_TPB, fast_arma_ls_kernel
         if (
             n_obs_d >= X0_FAST_LS_MIN_OBS
             and p + q + k <= FLS_MAX_COLS
