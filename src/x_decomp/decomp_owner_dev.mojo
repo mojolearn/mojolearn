@@ -22,8 +22,9 @@ from x_decomp.resident import (
     GRP_FAST_FUSED,
     GRP_FAST_SRP_STRAT,
     dev_project_run,
-    grp_fit_fused_run,
 )
+# (`grp_fit_fused_run`, x_decomp/resident_fast.mojo, is fast-only: imported inside `grp_fit_fused`'s
+# `comptime if GRP_FAST_FUSED` branch, never here)
 from x_decomp.lda_fit import LdaArgs
 from x_decomp.lda_fit_dev import lda_fit_dev_run
 from x_decomp.kit_device import lda_online_dev_run
@@ -173,6 +174,7 @@ struct DevDecomp(DecompDev):
     def grp_fit_fused(src: F32Ptr, cnt: Int, dst: Int, host_out: F32Ptr, count: Int, seed: Int, mode: Int, sd: Int,
                       sgrid: Int, sc: Float64, thr: Float64) raises -> Int:
         comptime if GRP_FAST_FUSED:
+            from x_decomp.resident_fast import grp_fit_fused_run
             return grp_fit_fused_run(src, cnt, dst, host_out, count, seed, mode, sd, sgrid, sc, thr)
         raise Error("x_decomp: this build has no fused random-projection fit")
 
