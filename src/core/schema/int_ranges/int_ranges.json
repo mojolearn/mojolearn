@@ -12,7 +12,21 @@
     "         double. Every other language returns its int64 carrier for both (the same mathematical value).",
     "tools/ops/gen_member_schema.py writes each integer attribute's and output's range into capi/mojolearn_api.json",
     "(\"int_range\") and the list below as its top-level \"int32_names\"; R/estimators_generated.R carries it as",
-    "`.ml_int32_names` (R/model.R `.ml_int_answer`). A name added here changes its R type on every estimator at once."
+    "`.ml_int32_names` (R/model.R `.ml_int_answer`). A name added here changes its R type on every estimator at once.",
+    "  r_int32  R ONLY (decided 2026-12-16): a POSITION is an R integer, because R indexes by integers and a",
+    "         bit64::integer64 or a double index silently selects nothing (x[bit64::as.integer64(2)] is numeric(0)).",
+    "         An R vector or matrix has at most 2^31 - 1 rows, so nothing is lost; a position outside int32 is refused",
+    "         in words, never rounded, and the type never depends on the data. The list names every output and",
+    "         attribute that is a position under every estimator and function that uses the name (a row, column,",
+    "         neighbour or leaf index; a CSR's column indices). tools/ops/adapter_templates/r_template.py adds them",
+    "         to R's `.ml_int32_names`; nothing else reads them: the manifest, MATLAB's int32 list, the conformance",
+    "         check and every other language keep these names int64. A position output whose NAME is not always one",
+    "         (a splitter's train and test, which train_test_split also uses for the caller's arrays) is an R",
+    "         integer by its method or function instead: the schema's \"positions\" mark, R's `pairs` of a",
+    "         splitter's split and `position_outputs` of a function (R/model.R `.ml_result_read`, `.ml_int_outs`)."
+  ],
+  "r_int32": [
+    "control_index", "control_index_", "drop_idx_", "indices", "selected_experts_", "treated_index", "treated_index_"
   ],
   "int32": [
     "best_index_", "d_model", "degree", "epochs", "extra_tree_depth_", "fit_status_", "head_dim", "in_channels",
