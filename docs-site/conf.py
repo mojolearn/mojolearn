@@ -82,7 +82,10 @@ extensions = [
     "sphinx_sitemap",
 ]
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
-exclude_patterns = ["_build", "_site", "site_root", "tools", "README.md"]
+# user_guide/several_gpus.md names classes of api_exclude.txt's group "REMOVE AFTER THE GPU GATES"
+# (Program.distribute, Coordinator): it is not built until that group leaves (a page out of the contents is
+# still built and published by Sphinx); then this entry goes and the page joins the guide's contents.
+exclude_patterns = ["_build", "_site", "site_root", "tools", "README.md", "user_guide/several_gpus.md"]
 templates_path = ["_templates"]
 myst_enable_extensions = ["colon_fence", "deflist"]
 myst_heading_anchors = 3
