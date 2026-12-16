@@ -45,15 +45,25 @@ def hex2(b: Int) -> String:
     return hex_of(one, 0, 1)
 
 
-def table_from_tokens(arena: List[UInt8], lengths: List[Int]) raises -> RankTable:
+def table_from_tokens(arena: List[UInt8], lengths: List[Int], holes: Bool = False) raises -> RankTable:
     """A rank table from token bytes back to back in rank order (rank = id).
-    Refuses an empty token, a repeated token and a missing single byte."""
+    Refuses an empty token, a repeated token and a missing single byte.
+
+    With `holes`, a zero length is an id the table holds no bytes for (a
+    tokenizer.json id owned by an added token, or one its vocabulary skips):
+    it keeps its place, so every other id and every merge rank stay what the
+    file says, and it is never inserted in the lookup, so no text reaches it
+    and the merge loop never ranks it."""
     var n = len(lengths)
     var table = RankTable()
     table._reserve(n)
     var at = 0
     for k in range(n):
         var m = lengths[k]
+        if m == 0 and holes:
+            table.offset.append(len(table.arena))
+            table.length.append(0)
+            continue
         if m <= 0:
             raise Error("ValueError: token " + String(k) + " is empty")
         if at + m > len(arena):
@@ -217,7 +227,8 @@ def check_loose(table: RankTable, chk: MergeCheck, ignore_merges: Bool) raises:
     if ignore_merges:
         return
     for i in range(table.n_tokens()):
-        if not chk.made[i] and table.length[i] != 1:
+        # a hole (length 0, `table_from_tokens` with holes) holds no token to make
+        if not chk.made[i] and table.length[i] > 1:
             raise Error(
                 "ValueError: id "
                 + String(i)

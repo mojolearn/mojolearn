@@ -539,20 +539,23 @@ struct SpelledMerges(Movable):
 
 
 def spelled_vocab_tokens(
-    v: SpelledVocab, inv: List[Int], mut arena: List[UInt8], mut lengths: List[Int]
+    v: SpelledVocab, inv: List[Int], size: Int, mut arena: List[UInt8], mut lengths: List[Int]
 ) raises -> SpelledFailure:
-    """Place every spelling at its id and lay the tokens out in rank
-    order. Returns the first refusal (code SPELLED_OK when none)."""
+    """Place every spelling at its id in [0, size) and lay the tokens out in
+    rank order; an id no spelling names is laid out empty (a hole, which only
+    `table_from_tokens(..., holes=True)` accepts). `size` = the item count
+    keeps the dense rule (every id in [0, n) named once). Returns the first
+    refusal (code SPELLED_OK when none)."""
     var n = len(v.ids)
-    var toks = List[List[UInt8]](capacity=n)
-    var placed = List[Bool](length=n, fill=False)
-    for _ in range(n):
+    var toks = List[List[UInt8]](capacity=size)
+    var placed = List[Bool](length=size, fill=False)
+    for _ in range(size):
         toks.append(List[UInt8]())
     for k in range(n):
         var i = -1
         if v.id_is_int[k]:
             i = v.ids[k]
-        if not v.id_is_int[k] or i < 0 or i >= n or placed[i]:
+        if not v.id_is_int[k] or i < 0 or i >= size or placed[i]:
             return SpelledFailure(k, SPELLED_BAD_ID, 0, 0)
         if v.key_kind[k] == 1:
             return SpelledFailure(k, SPELLED_NOT_STR, 0, 0)
@@ -564,7 +567,7 @@ def spelled_vocab_tokens(
             return SpelledFailure(k, SPELLED_UNSPELL, 0, bad)
         toks[i] = out^
         placed[i] = True
-    for i in range(n):
+    for i in range(size):
         lengths.append(len(toks[i]))
         for j in range(len(toks[i])):
             arena.append(toks[i][j])
