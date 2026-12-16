@@ -20,7 +20,7 @@
         {"name": "order", "type": "number", "default": 3, "pack": {"int": 2}, "kind_texts": ["", "TypeError: order must be an int, got {repr}", "TypeError: order must be an int, got {repr}", "TypeError: order must be an int, got {repr}", "TypeError: order must be an int, got None"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: pan_tompkins_detect: order must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Order of the Butterworth band-pass (applied forward and backward: zero phase)."}
       ],
       "outputs": [
-        {"name": "qrs_inds", "kind": "array", "dtype": "I32", "shape": "[m,n]", "pack": {"address": 1}, "doc": "Each line's beat samples (0-based, ascending), left-aligned in its row, then -1."},
+        {"name": "qrs_inds", "kind": "array", "dtype": "I32", "shape": "[m,n]", "pack": {"address": 1}, "positions": true, "doc": "Each line's beat samples (positions in the line, in the caller's index base, ascending), left-aligned in its row, then -1."},
         {"name": "counts", "kind": "array", "dtype": "I32", "shape": "[m]", "pack": {"address": 2}, "doc": "The number of beats of each line."}
       ],
       "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one 3 s line at fs 100 Hz with a QRS-like spike each second (samples 47-53 of every 100), the default 5-15 Hz order-3 band-pass", "values": [{"key": "fs", "kind": "float", "number": 100.0}], "arrays": [{"key": "sig", "dtype": "F32", "rows": 1, "cols": 300, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.2, 0.6, 1.0, 0.4, -0.2, -0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.2, 0.6, 1.0, 0.4, -0.2, -0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.2, 0.6, 1.0, 0.4, -0.2, -0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}]}}
@@ -35,7 +35,7 @@
       "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
       "arrays": [
         {"name": "sig", "role": "data", "dtypes": ["F32"], "shape": "[m,n]", "cast": "F32", "cast_from": ["F64", "I32", "I64"], "pack": {"address": 0}, "doc": "The ECG lines, one per row."},
-        {"name": "peak_inds", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 1}, "doc": "Each line's peak samples, left-aligned, then -1."}
+        {"name": "peak_inds", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 1}, "positions": true, "positions_none": true, "doc": "Each line's peak samples (positions in the line, in the caller's index base), left-aligned, then -1."}
       ],
       "params": [
         {"name": "search_radius", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got None"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: search_radius must be a positive number of samples"}, "stage": "construct", "value": "int", "doc": "Samples searched on each side of a peak."},
@@ -43,7 +43,7 @@
         {"name": "peak_dir", "type": "enum", "default": "compare", "spellings": {"up": 0, "down": 1, "both": 2, "compare": 3}, "pack": {"int": 5}, "enum_text": "ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}", "kind_texts": ["ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}", "ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}", "ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}", "", "ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}"], "stage": "construct", "value": "str", "doc": "'up' maxima, 'down' minima, 'both' the largest magnitude, 'compare' whichever of up and down deviates more on average."}
       ],
       "outputs": [
-        {"name": "corrected_peak_inds", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 2}, "doc": "The corrected peaks, in the input's layout (-1 kept)."}
+        {"name": "corrected_peak_inds", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 2}, "positions": true, "doc": "The corrected peaks, in the input's layout and the caller's index base (-1 kept)."}
       ]
     },
     {

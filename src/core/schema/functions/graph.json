@@ -35,7 +35,7 @@
       "dims": {"n": {"int": 1}, "k": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "doc": "Row i lists the k neighbors of node i (int32 / int64), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL)."}
+        {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "positions": true, "doc": "Row i lists the k neighbors of node i (int32 / int64, as positions in the caller's index base: kneighbors' indices as they come back), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL; the sparse matrix's own indices as the language keeps them)."}
       ],
       "params": [
         {"name": "prune_snn", "type": "number", "default": 0.06666666666666667, "default_python": "1 / 15", "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value."},
