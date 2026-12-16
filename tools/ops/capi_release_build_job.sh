@@ -311,6 +311,47 @@ fi
 # idle; lane w8-boxlock, tools/ops/build_lock_lib.sh THE ORDER). A library that waited BUILD_LOCK_WAIT seconds for the
 # lock, or that the scheduler ended on a DEADLOCK, is red with the reason (rc 75 / 76).
 BUILD_LOCK_WHO="capi_release_build_job $TAG"
+# A COMPILER CRASH BESIDE THE OTHER LIBRARIES (audit of 2026-12-16). What is known (docs/plans/WAITING_ON_2026-12-09.md
+# 0e): the crashes of 2026-12-10 were in two builds that ran beside OTHER build jobs (other worktrees, other
+# toolchain environments); one build alone, its units side by side, had none; the cause was never found. The build
+# lock above keeps other jobs out. This job's own libraries side by side (one worktree, one toolchain, seven columns)
+# have never been run, so whether they can crash each other is not known. No count of libraries is fixed on that
+# doubt (the cores are paid for: AGENTS.md hard rules). Instead the job is made safe against it: a library whose
+# build failed with a front or unit compile ended by signal 11 (its line `capi_split: <unit> rc=139`, or rc=-11) is
+# built ONCE more, after every other library of this job has ended, with no other library running. The units of it
+# that built and passed the first time are in the unit store (unit_store.py A RED BUILD KEEPS WHAT BUILT) and are
+# copied; the crashed ones are compiled. The first log is kept (logs/<library>.crashed.log) and SUMMARY.md names the
+# library and its crashed units whatever the second build does, so the crash is reported, never hidden. A library
+# that fails without such a line, or fails again, is red as before.
+declare -A CRASH_RETRIED=()
+CRASH_RETRY=()
+crashed_units() {  # <library unit>: the fronts and units of its build whose compile ended by signal 11, on one line
+    grep -a -E '^capi_split: +[a-z]+ +rc=(139|-11) ' "$RES/logs/$1.log" 2> /dev/null | awk '{printf "%s ", $2}'
+}
+crash_note() {  # <library unit>: its SUMMARY words when it was built once more after a crash, else nothing
+    [ -n "${CRASH_RETRIED[$1]:-}" ] || return 0
+    echo "; COMPILER CRASH (signal 11) in ${CRASH_RETRIED[$1]% } while other libraries were building: built once more with no other library running (logs/$1.crashed.log)"
+}
+sched_on_done() {  # <name> <rc>: a split library that failed on a compiler crash waits for its one build alone
+    local name=$1 rc=$2 who
+    [ "$FORM" = split ] && [ "$rc" != 0 ] && [ "$rc" != none ] && [ -z "${CRASH_RETRIED[$name]:-}" ] || return 0
+    who=$(crashed_units "$name")
+    [ -n "$who" ] || return 0
+    CRASH_RETRIED[$name]=$who
+    cp -p "$RES/logs/$name.log" "$RES/logs/$name.crashed.log" 2> /dev/null
+    CRASH_RETRY+=("$name")
+    say "COMPILER CRASH in $name (signal 11: ${who% }; rc $rc): it is built once more when no other library of this job runs"
+}
+sched_on_tick() {  # one crashed library at a time, only when nothing of this job runs or waits
+    [ ${#CRASH_RETRY[@]} -gt 0 ] && [ ${#SCHED_PID[@]} -eq 0 ] && [ ${#QUEUE[@]} -eq 0 ] || return 0
+    local name=${CRASH_RETRY[0]} rest t m
+    CRASH_RETRY=("${CRASH_RETRY[@]:1}")
+    rest=${name#capi-}; t=${rest%-*}; m=${rest##*-}
+    unset "SCHED_SINCE[$name]"
+    rm -f "$RES/rc/$name"
+    sched_front "$name	capi-split-$t	$(split_est "$t" "$m")	lock"
+    say "building $name once more, alone (its first log: logs/$name.crashed.log)"
+}
 sched_loop
 kill "$SAMPLER" 2> /dev/null
 
@@ -365,13 +406,15 @@ for u in "${UNITS[@]}"; do
     rc=$(cat "$RES/rc/$u" 2> /dev/null || echo none)
     case "$rc" in
         # (split: how many of its front and units an earlier job had built, and how many were compiled here; reuse_of)
-        0) BUILT=$(( BUILT + 1 )); LINES+=("- $u: built ($(awk -F': *' '/Maximum resident set size/ {printf "%.0f GiB peak", $2 / 1048576}' "$RES/time/$u.txt" 2> /dev/null)$([ "$FORM" = split ] && echo "; units: $(reuse_of "$u")"))") ;;
-        none) NOTRUN=$(( NOTRUN + 1 )); LINES+=("- $u: not run ($(cat "$RES/notrun/$u" 2> /dev/null || echo 'the job ended first'))") ;;
+        0) BUILT=$(( BUILT + 1 )); LINES+=("- $u: built ($(awk -F': *' '/Maximum resident set size/ {printf "%.0f GiB peak", $2 / 1048576}' "$RES/time/$u.txt" 2> /dev/null)$([ "$FORM" = split ] && echo "; units: $(reuse_of "$u")")$(crash_note "$u"))") ;;
+        none)NOTRUN=$(( NOTRUN + 1 )); LINES+=("- $u: not run ($(cat "$RES/notrun/$u" 2> /dev/null || echo 'the job ended first'))") ;;
         # (rc 75 / 76: the scheduler ended it unstarted, no build lock or a DEADLOCK; its reason is in notrun/)
         # (rc 6: a library placed from the unit store did not pass the build's audits, unit_store.py --audit-fetched)
-        *) FAILED=$(( FAILED + 1 )); LINES+=("- $u (rc $rc): $({ [ -s "$RES/notrun/$u" ] && head -c 400 "$RES/notrun/$u"; } || grep -m 1 -a -E ' error: |REFUSING: ' "$RES/logs/$u.log" | cut -c1-220)$([ "$FORM" = split ] && echo "; units: $(reuse_of "$u")")") ;;
+        *) FAILED=$(( FAILED + 1 )); LINES+=("- $u (rc $rc): $({ [ -s "$RES/notrun/$u" ] && head -c 400 "$RES/notrun/$u"; } || grep -m 1 -a -E ' error: |REFUSING: ' "$RES/logs/$u.log" | cut -c1-220)$([ "$FORM" = split ] && echo "; units: $(reuse_of "$u")")$(crash_note "$u")") ;;
     esac
 done
+# (the crash is said on its own line too, green or red: it is a finding for Modular and for the next job's plan)
+[ ${#CRASH_RETRIED[@]} -eq 0 ] || LINES+=("- COMPILER CRASHES: ${#CRASH_RETRIED[@]} of ${#UNITS[@]} libraries had a compile ended by signal 11 while the libraries were building side by side, and were built once more alone (A COMPILER CRASH BESIDE THE OTHER LIBRARIES in tools/ops/capi_release_build_job.sh; logs/*.crashed.log)")
 
 # the library choice, built once here into the results (each library's build also builds it into its own directory; the
 # units ran side by side, so the copy the wheels take is this one, made after all of them)
@@ -571,7 +614,7 @@ case "$NATIVE_RESULT" in red:*) [ "$RESULT" = green ] && RESULT="red: native arc
     [ -f "$RES/dist/SHA256SUMS" ] && { echo "## SHA256SUMS"; cat "$RES/dist/SHA256SUMS"; echo; }
     echo "- library form: $FORM$([ "$FORM" = single ] && echo ' (CAPI_FORM=single: for comparison only, never released)')"
     if [ "$FORM" = split ]; then
-        echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (split: the libraries side by side, each one's units side by side, one ledger and one count of running compiles; units an earlier job built are copied from the unit store, ${MOJOLEARN_UNIT_STORE:-no directory store})"
+        echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (split: the libraries side by side, each one's units side by side, one ledger and one count of running compiles; units an earlier job built are copied from the unit store, ${MOJOLEARN_UNIT_STORE:-no directory store}$([ -d "${MOJOLEARN_UNIT_STORE:-}" ] && du -sk "$MOJOLEARN_UNIT_STORE" 2> /dev/null | awk 'NR == 1 {printf ", which holds %d GiB (a cache: never pruned)", $1 / 1048576}'))"
     else
         echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (memory-bound: one library per ~100 GiB)"
     fi
