@@ -1217,6 +1217,11 @@ def verify_causal_lm(device: String, formats_text: String, out_path: String, lef
     if left_path.byte_length() > 0 or right_path.byte_length() > 0:
         if left_path.byte_length() == 0 or right_path.byte_length() == 0:
             raise Error("ValueError: " + _WORDS + "verify-causal-lm: --compare takes LEFT and RIGHT")
+        # 2026-12-16: a comparison runs nothing, so device, formats and output (a capture's) are refused beside it;
+        # they were ignored
+        if device.byte_length() > 0 or formats_text.byte_length() > 0 or out_path.byte_length() > 0:
+            raise Error("ValueError: " + _WORDS + "verify-causal-lm: a comparison (compare_left, compare_right) "
+                + "runs nothing; device, formats and output are a capture's and are not taken with it")
         var notes = String("")
         var equal = causal_lm_compare(_read_file_text(left_path), _read_file_text(right_path), notes)
         var line = String('{"status": ') + _quoted(String("NUMERICAL_MATCH_UNQUALIFIED") if equal

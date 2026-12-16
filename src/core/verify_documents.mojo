@@ -560,10 +560,16 @@ def verify_show_paths(lanes_text: String, out_path: String, from_path: String, a
     lane) run ONE AFTER ANOTHER with the record on (core/core_verify.mojo `_outcomes_recorded`: the record is
     process-wide, so this run is serial by nature of what it measures), the evidence document written to `out_path`
     with each cell's record (`evidence_document` "activity"), and one line per lane: its outcome and its record. Exit:
-    the run's verdict. Verification tool, once per call."""
+    the run's verdict. With `from_path`, `as_json` prints the saved document itself as JSON (the same exit), and lanes
+    or out given beside it are refused (exit 2: nothing runs, so neither could be honoured; they were ignored before
+    2026-12-16). Verification tool, once per call."""
     try:
         var lines = List[String]()
         if from_path.byte_length() > 0:
+            if lanes_text.byte_length() > 0 or out_path.byte_length() > 0:
+                lines.append(_WORDS + "from_doc prints a saved document and runs nothing: lanes and out are not "
+                    + "taken with it")
+                return _answer(lines, EXIT_USAGE, String(""))
             var doc = JsonDoc()
             var root = _parse_document(_read_text(from_path), doc, String("the document"))
             var cells = json_member(doc, root, String("cells"))
@@ -576,10 +582,16 @@ def verify_show_paths(lanes_text: String, out_path: String, from_path: String, a
                 held += 1
                 lines.append(json_string(doc, json_member(doc, c, String("lane"))) + "  "
                     + json_string(doc, json_member(doc, c, String("outcome"))) + "  " + record)
+            var code = EXIT_VERIFIED
             if held == 0:
                 lines.append(_WORDS + from_path + " holds no activity record (write one with verify_show_paths)")
-                return _answer(lines, EXIT_CANNOT_RUN, String(""))
-            return _answer(lines, EXIT_VERIFIED, String(""))
+                code = EXIT_CANNOT_RUN
+            if as_json:
+                var text = _doc_text(doc, root)
+                lines = List[String]()
+                lines.append(text)
+                return _answer(lines, code, text)
+            return _answer(lines, code, String(""))
         var r = VerifyRun()
         r.requested = _csv(lanes_text)
         r.lanes = verify_select(r.requested, String(""), False, r.units)
@@ -1103,13 +1115,13 @@ def verify_compare(a_path: String, b_path: String, commitment_a: String, commitm
         json_put(doc, row, String("b"), json_add_string(doc, other))
         json_put(doc, row, String("verdict"), json_add_string(doc, word))
         json_push(doc, rows, row)
+    # the first document's lane names, once (2026-12-16: each cell of the second document scanned all of the first's,
+    # the N x N compares the loop above had dropped)
+    var a_names = Dict[String, Int]()
+    for i in range(len(a_cells)):  # small-loop(the first document's cells, once)
+        a_names[a_cells[i][0]] = i
     for j in range(len(b_cells)):  # small-loop(the second document's cells): those only it holds
-        var found = False
-        for i in range(len(a_cells)):  # small-loop(the first document's cells)
-            if a_cells[i][0] == b_cells[j][0]:
-                found = True
-                break
-        if not found:
+        if b_cells[j][0] not in a_names:
             incomparable += 1
             var row = json_add_object(doc)
             json_put(doc, row, String("lane"), json_add_string(doc, b_cells[j][0]))
