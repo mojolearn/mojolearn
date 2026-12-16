@@ -6,12 +6,15 @@
 THE OPTIONS (`metaspace_from_json`):
 
   `replacement`       one character (any), written for a space
-  `prepend_scheme`    "always" (the default), "first" or "never"
-  `add_prefix_space`  older files: true is "always", false is "never"; false
-                      beside `prepend_scheme` "always" is refused as Hugging
-                      Face refuses it
-  `split`             true (the default): cut before every replacement
-  `str_rep`           older files: carried beside `replacement`, ignored
+  `prepend_scheme`    "always" (when absent), "first" or "never"; null is
+                      refused
+  `add_prefix_space`  older files: true or null changes nothing; false is
+                      "never", and refused as Hugging Face refuses it beside
+                      any other scheme, the default "always" included (so
+                      false alone is refused, false with "never" is read)
+  `split`             true (when absent or null): cut before every replacement
+  `str_rep`           older files: a string carried beside `replacement`,
+                      ignored
 
 AS PRE-TOKENIZER (`metaspace_apply`), one segment at a time: every space
 becomes the replacement; then the replacement is put in front of a segment
@@ -79,7 +82,8 @@ def metaspace_from_json(doc: JsonDoc, node: Int) raises -> Metaspace:
     for i in range(len(view)):  # small-loop(the bytes of one character)
         replacement.append(view[i])
     var scheme = METASPACE_ALWAYS
-    var s = _given(doc, node, String("prepend_scheme"))
+    # an absent prepend_scheme is "always"; a null one is refused (the library's reader takes no null for it)
+    var s = json_member(doc, node, String("prepend_scheme"))
     if s >= 0:
         ref name = doc.text[s]
         if doc.kind[s] == JSON_STRING and name == "always":
@@ -90,9 +94,14 @@ def metaspace_from_json(doc: JsonDoc, node: Int) raises -> Metaspace:
             scheme = METASPACE_NEVER
         else:
             raise Error("tokenizer: Metaspace prepend_scheme must be always, first or never, got " + name)
+    var r_old = _given(doc, node, String("str_rep"))
+    if r_old >= 0 and doc.kind[r_old] != JSON_STRING:
+        raise Error("tokenizer: Metaspace str_rep is not a string")
+    # add_prefix_space false is "never", and refused beside any other scheme, the default "always" included
+    # (tokenizers 0.22.2 pre_tokenizers/metaspace.rs, the reader's `if let Some(false) = helper.add_prefix_space`)
     if not _flag(doc, node, String("add_prefix_space"), True):
-        if s >= 0 and scheme == METASPACE_ALWAYS:
-            raise Error("tokenizer: Metaspace add_prefix_space false does not match prepend_scheme always")
+        if scheme != METASPACE_NEVER:
+            raise Error("tokenizer: Metaspace add_prefix_space false does not match declared prepend_scheme")
         scheme = METASPACE_NEVER
     return Metaspace(replacement^, scheme, _flag(doc, node, String("split"), True))
 

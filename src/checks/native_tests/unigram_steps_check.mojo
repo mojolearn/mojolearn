@@ -146,11 +146,23 @@ def _option(json: String, scheme: Int, split: Bool, label: String) raises:
 def _option_cases(label: String) raises:
     _option(String('{"replacement":"_"}'), METASPACE_ALWAYS, True, label)
     _option(String('{"replacement":"_","str_rep":"_","add_prefix_space":true}'), METASPACE_ALWAYS, True, label)
-    _option(String('{"replacement":"_","add_prefix_space":false}'), METASPACE_NEVER, True, label)
+    # the library's answers (tokenizers 0.22.2, ~/mojolearn-evidence/tokenizer-hf2-20261216/probe-out.txt):
+    # add_prefix_space false is read only beside "never"; true beside "never" is "never"
+    _option(String('{"replacement":"_","add_prefix_space":false,"prepend_scheme":"never"}'), METASPACE_NEVER, True,
+            label)
+    _option(String('{"replacement":"_","add_prefix_space":true,"prepend_scheme":"never"}'), METASPACE_NEVER, True,
+            label)
     _option(String('{"replacement":"_","prepend_scheme":"first","split":false}'), METASPACE_FIRST, False, label)
     _option(String('{"replacement":"_","prepend_scheme":"never","split":null}'), METASPACE_NEVER, True, label)
     _refused(String('{"replacement":"ab"}'), 0, String("replacement"), label)
     _refused(String('{"replacement":"_","prepend_scheme":"last"}'), 0, String("prepend_scheme"), label)
+    _refused(String('{"replacement":"_","prepend_scheme":null}'), 0, String("prepend_scheme"), label)
+    _refused(String('{"replacement":"_","str_rep":1}'), 0, String("str_rep"), label)
+    _refused(String('{"replacement":"_","add_prefix_space":false}'), 0, String("does not match"), label)
+    _refused(
+        String('{"replacement":"_","prepend_scheme":"first","add_prefix_space":false}'), 0,
+        String("does not match"), label
+    )
     _refused(
         String('{"replacement":"_","prepend_scheme":"always","add_prefix_space":false}'), 0,
         String("does not match"), label
@@ -189,6 +201,13 @@ def _accent_cases(label: String) raises:
     var rest = List[UInt8]()
     require(not strip_accents_apply(marks, Span(lead), rest), label + ": a dropped first mark is reported")
     _same(rest, String("e"), label + " after the first")
+    # marks encoded after Unicode 9.0.0 stay, as in the library: U+0898 (14.0), U+1ABF (13.0), U+07FD (11.0);
+    # U+08D4 (9.0) goes
+    var late: List[UInt8] = [0x61, 0xE0, 0xA2, 0x98, 0xE1, 0xAA, 0xBF, 0xDF, 0xBD, 0xE0, 0xA3, 0x94]
+    var kept = List[UInt8]()
+    _ = strip_accents_apply(marks, Span(late), kept)
+    var kept_want: List[UInt8] = [0x61, 0xE0, 0xA2, 0x98, 0xE1, 0xAA, 0xBF, 0xDF, 0xBD]
+    require(_text(kept) == _text(kept_want), label + ": marks after Unicode 9.0.0: got " + _text(kept))
 
 
 # ---------------------------------------------------------------- grapheme clusters
