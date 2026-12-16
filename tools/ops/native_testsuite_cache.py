@@ -393,8 +393,9 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
         front = Sources(repo, [front_path(m) for _, ident, members in units if ident not in whole_core
                                for m in members], src=check_tree)
     trees: dict[int, str] = {}
-    out = []
-    for kind, ident, members in units:
+
+    def one(unit):
+        kind, ident, members = unit
         on_front = check_tree is not None and ident not in whole_core
         walk = front if on_front else sources
         files, unresolved = set(), set()
@@ -414,8 +415,12 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
         if unresolved:
             trees[id(walk)] = trees.get(id(walk)) or walk.tree()
             fields["tree"] = trees[id(walk)]
-        out.append((kind, ident, fields))
-    return out
+        return kind, ident, fields
+    # each program keyed on its own: split over the cores (fork_map, the plan's order), every reachable file hashed once
+    # before the split
+    for walk in (sources,) + ((front,) if front is not None else ()):
+        walk.graph.hash_files(walk.graph.nodes)
+    return fork_map(one, units)
 
 
 # --- THE VERDICT KEY of one check (lane w9-test-tiers; lane w26-evidence, 2026-12-12) --------------------------------
