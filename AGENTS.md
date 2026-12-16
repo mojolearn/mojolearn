@@ -903,6 +903,11 @@ count. "The library's public functions" means the C functions the library export
   `lq`, to check it, to help it or to unblock it. The ONE designated integration compile-fix lane per
   integration branch, named by the orchestrator in its brief, repairs the integration branch from that batch
   compile's log; it starts no compile on the laptop. Lanes never touch main.
+- **Audit and fix, never audit and report (Andrew, 2026-12-16: "get rid of dead code that we identify as we go and fix
+  changes instead of audit and report. audit and fix").** An agent fixes every defect it finds in the same task, older
+  ones included, and deletes the dead code it identifies once it has proved that nothing reaches it: one item at a time
+  with its proof, no sweeps. It leaves one only when another running agent owns the file or Andrew must decide, and
+  says which. The permanent records (tombstones, `experiments/removed/`) and everything verify needs stay.
 - A lane makes its code easy to compile: read the call path and the Mojo syntax, keep each switch's code
   self-contained, follow "Mojo rules that cost a build round", and list every binding the integrator must build.
 - **One worktree per lane:** `~/mojolearn-wt/<lane>` on branch `lane/<lane>` (`tools/lean_worktree.sh` when old
