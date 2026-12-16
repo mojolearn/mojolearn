@@ -117,11 +117,9 @@ def test_a_user_objective_of_a_callable_is_refused_without_calling_it():
 _COV = np.array([[0.04, 0.006], [0.006, 0.09]], dtype=np.float32)
 
 
-def test_a_portfolio_answer_is_a_result_object():
-    res = ml.portfolio.min_variance(_COV)
-    assert type(res).__name__ == "PortfolioResult"
-    weights = np.asarray(res.weights)
-    assert weights.shape == (2,) and weights.dtype == np.float32
+# (Moved, 2026-12-16: test_a_portfolio_answer_is_a_result_object is test_stub_forms.py
+# test_a_result_class_answer_is_its_object_of_the_answered_fields over the stand-in, which now answers result-class
+# functions; the weights' values and extent are verify's portfolio.min_variance lane.)
 
 
 def test_a_callable_budget_is_refused_without_calling_it():

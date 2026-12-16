@@ -2459,6 +2459,16 @@ def test_a_test_result_unpacks_and_reads_by_name(name):
         assert list(res._asdict())[:2] == ["statistic", "pvalue"]
 
 
+def test_a_result_class_answer_is_its_object_of_the_answered_fields():
+    # (old test_boundary_function_results.py test_a_portfolio_answer_is_a_result_object: the stand-in answers a function
+    # whose result is a result class, tools/ops/gen_expected_calls.py `answer_of`; the adapter builds the class from the
+    # RESULT's fields, each in its declared dtype. The weights' values and extent are the library's: verify)
+    res = ml.portfolio.min_variance(np.array([[0.04, 0.006], [0.006, 0.09]], dtype=np.float32))
+    assert type(res).__name__ == "PortfolioResult"
+    weights = np.asarray(res.weights)
+    assert weights.dtype == np.float32 and weights.ndim == 1
+
+
 def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
     # a str where a list of str is taken, is no array: refused in Python's words before any C call, never sent as its
