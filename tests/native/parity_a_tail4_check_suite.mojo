@@ -1611,8 +1611,9 @@ def _lu_pair_arrays() raises:
         problem = String(error)
     _refused(problem, "needs the array a", "pair 2 without a")
     problem = String("")
+    var some_a = kept_a.copy() if len(kept_a) == 4 else lu.copy()
     try:
-        _ = _lu_solve_arrays(lu, piv, kept_a if len(kept_a) == 4 else lu, 5, none_keys, none_values)
+        _ = _lu_solve_arrays(lu, piv, some_a, 5, none_keys, none_values)
     except error:
         problem = String(error)
     _refused(problem, "pair must be 0, 1 or 2", "pair 5")
