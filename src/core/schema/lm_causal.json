@@ -371,7 +371,7 @@
         {"name": "decode_bytes", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 3, "inputs": [],
          "arrays": [{"name": "ids", "dtypes": ["I32", "I64"], "rank": 1}],
          "params": [],
-         "outputs": [{"name": "data", "kind": "data", "dtype": "U8", "rank": [1, 1], "doc": "The bytes; an added token renders its content; an id outside the vocabulary is refused by value and position."}]},
+         "outputs": [{"name": "data", "kind": "data", "dtype": "U8", "rank": [1, 1], "doc": "The bytes; an added token renders its content; an id with no token or past the vocabulary renders nothing (as Hugging Face's decode skips it, so generated ids always decode); a negative id is refused by value and position."}]},
         {"name": "pretokenize", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 4, "inputs": [], "python_result": "bytes_list",
          "arrays": [{"name": "data", "dtypes": ["U8"], "rank": 1, "optional": true}],
          "params": [{"name": "text", "type": "ignored", "default": null, "form_of": "data", "kind_texts": ["TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "", "", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes"], "stage": "call", "value": "str", "doc": "The data as str (its UTF-8 bytes), or the `data` array."}],

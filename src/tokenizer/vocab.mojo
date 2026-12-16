@@ -26,8 +26,9 @@ every text; False reads them as ordinary text); a token the file marks
 previous token's end), `rstrip` the whitespace after it (Rust's
 `char::is_whitespace`, `added_white_space`), as Hugging Face's
 `find_matches` does. `decode` renders an added token's content; an added id
-wins over a rank with the same id; an id that is a hole of the rank table (a
-tokenizer.json id with no token) and no added token is refused.
+wins over a rank with the same id; an id with no token (a hole of the rank
+table) or past the table renders nothing, as Hugging Face's decode skips it;
+a negative id is refused.
 
 DIGITS. `digits` (tokenizer/impl/pretokenize.mojo DIGITS_*) is a
 tokenizer.json's `Digits` step before the cut, applied to every segment.
@@ -261,17 +262,11 @@ struct VocabTokenizer(Movable):
                 out.append(self.sp_arena[at + i])
         elif id >= 0 and id < self.ranks.n_tokens() and self.ranks.length[id] > 0:
             self.ranks.append_token_bytes(out, id)
-        else:
-            raise Error(
-                "ValueError: id "
-                + String(id)
-                + " at position "
-                + String(k)
-                + " is outside [0, "
-                + String(self.n_vocab())
-                + ") and no added token"
-                + (String(" (the vocabulary has no token at that id)") if id >= 0 and id < self.n_vocab() else String(""))
-            )
+        elif id < 0:
+            raise Error("ValueError: id " + String(id) + " at position " + String(k) + " is negative")
+        # else: an id with no token (a hole of the table) or past it (a model has more output rows than tokens:
+        # Qwen's 151936 against 151665) renders nothing, as Hugging Face's decode skips it, so generated ids always
+        # decode
 
 
 def _white_back(text: List[UInt8], p: Int, lo: Int) raises -> Int:

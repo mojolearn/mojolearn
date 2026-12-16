@@ -38,8 +38,9 @@ ENCODE (`vocab_gpu_encode_device`):
      id (`vgpu_special_id_kernel`), then the ids packed by an integer scan.
 
 DECODE is a gather: per id its byte length (an added token's content wins over a rank with the
-same id; an id that is neither records its position, the first by an atomic min, refused after
-the call in the host's words), a scan, a per-id copy.
+same id; an id with no token or past the table is 0 bytes, as Hugging Face's decode skips it; a
+negative id records its position, the first by an atomic min, refused after the call in the host's
+words), a scan, a per-id copy.
 
 TRANSFERS: the text (or the ids) is uploaded once per call; the result and the state words come
 back once, after the last kernel. No host step inside the call touches the data.
@@ -90,6 +91,12 @@ struct VocabGpuTable(Movable):
     var sp_by_first: DeviceBuffer[DType.int64]
     var tprio: DeviceBuffer[DType.int64]
     var tleft: DeviceBuffer[DType.int64]
+    var tpstart: DeviceBuffer[DType.int64]
+    var byte_id: DeviceBuffer[DType.int64]
+    var missing: Int
+    """A byte with no token (the host's `RankTable.missing_bytes`): 0 none, 1 dropped, 2 the unk id per byte, 3 one
+    unk id per run (fuse_unk)."""
+    var unk: Int
     var rank_rule: Int
     """RANK_RULE_*: ranks are ids (whole pre-token first), or the pair rule with or without the whole lookup."""
     var mask: Int
@@ -104,8 +111,13 @@ struct VocabGpuTable(Movable):
         out self, ctx: DeviceContext, arena_addr: Int, arena_bytes: Int, off_addr: Int, len_addr: Int,
         ntok: Int, buckets_addr: Int, nbuckets: Int, mask: Int, sp_arena_addr: Int, sp_arena_bytes: Int,
         sp_off_addr: Int, sp_len_addr: Int, sp_id_addr: Int, sp_special_addr: Int, nsp: Int, added_of_addr: Int,
-        nadded: Int, pattern: Int, digits: Int, prio_addr: Int, left_addr: Int, rank_rule: Int,
+        nadded: Int, pattern: Int, digits: Int, prio_addr: Int, left_addr: Int, rank_rule: Int, pstart_addr: Int,
+        nmerges: Int, byte_id_addr: Int, missing: Int, unk: Int,
     ) raises:
+        if missing < 0 or missing > 3:
+            raise Error("tokenizer (gpu): unknown missing-byte code " + String(missing))
+        self.missing = missing
+        self.unk = unk
         if rank_rule != RANK_RULE_IDS and rank_rule != RANK_RULE_PAIRS and rank_rule != RANK_RULE_PAIRS_WHOLE:
             raise Error("tokenizer (gpu): unknown rank rule code " + String(rank_rule))
         self.rank_rule = rank_rule
@@ -146,10 +158,14 @@ struct VocabGpuTable(Movable):
         self.sp_id = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.sp_special = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.added_of = ctx.enqueue_create_buffer[DType.int64](max(nadded, 1))
-        # the pair rule's tables (one word per id), uploaded only when the rule is on
-        var nrule = ntok if rank_rule != RANK_RULE_IDS else 0
+        # the pair rule's tables (per merge: position, left length; per id: its merges' start), uploaded only when
+        # the rule is on; the single bytes' ids only when a byte has no token
+        var nrule = nmerges if rank_rule != RANK_RULE_IDS else 0
+        var nstart = ntok + 1 if rank_rule != RANK_RULE_IDS else 0
         self.tprio = ctx.enqueue_create_buffer[DType.int64](max(nrule, 1))
         self.tleft = ctx.enqueue_create_buffer[DType.int64](max(nrule, 1))
+        self.tpstart = ctx.enqueue_create_buffer[DType.int64](max(nstart, 1))
+        self.byte_id = ctx.enqueue_create_buffer[DType.int64](256)
         _up8(ctx, self.arena, arena_addr, arena_bytes)
         _up64(ctx, self.toff, off_addr, ntok)
         _up64(ctx, self.tlen, len_addr, ntok)
@@ -163,6 +179,10 @@ struct VocabGpuTable(Movable):
         if nrule > 0:
             _up64(ctx, self.tprio, prio_addr, nrule)
             _up64(ctx, self.tleft, left_addr, nrule)
+        if nstart > 0:
+            _up64(ctx, self.tpstart, pstart_addr, nstart)
+        if missing != 0:
+            _up64(ctx, self.byte_id, byte_id_addr, 256)
         self.sp_first = ctx.enqueue_create_buffer[DType.int64](257)
         self.sp_by_first = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         _up64(ctx, self.sp_first, Int(h_first.unsafe_ptr()), 257)
@@ -396,8 +416,9 @@ def vgpu_decode_len_kernel(
     ids: I64P, nids: Int64, tlen: I64P, ntok: Int64, added_of: I64P, nadded: Int64, sp_len: I64P,
     lens: I32P, st: I32P,
 ):
-    """One thread per id: its byte length (an added token's content first, then a rank's bytes);
-    an id that is neither records its position (the first wins, an atomic min)."""
+    """One thread per id: its byte length (an added token's content first, then a rank's bytes); an id
+    with no token or past the table is 0 bytes (Hugging Face's decode skips it, the host's `append_decoded`);
+    a negative id records its position (the first wins, an atomic min)."""
     var i = _gtid()
     if i >= Int(nids):
         return
@@ -408,8 +429,8 @@ def vgpu_decode_len_kernel(
         m = Int(sp_len[r])
     elif id >= 0 and id < Int(ntok) and Int(tlen[id]) > 0:
         m = Int(tlen[id])
-    else:
-        # outside the table, or a hole of it (a tokenizer.json id with no token): refused as the host does
+    elif id < 0:
+        # a negative id: refused as the host does (a hole or an id past the table renders nothing)
         _ = Atomic.min(st + G_BAD, Int32(i))
     lens.unsafe_store(i, Int32(m))
 
@@ -520,6 +541,8 @@ def vocab_gpu_encode_device(
     var outi = ctx.enqueue_create_buffer[DType.int32](n)
     var cnt = ctx.enqueue_create_buffer[DType.int32](n)
     var pfx = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    # a dropped byte's piece packed here by the merge kernel (each piece its own range), only when one is dropped
+    var cbuf = ctx.enqueue_create_buffer[DType.uint8](n if t.missing == 1 else 1)
     mflag.enqueue_fill(UInt8(0))
     # The units of every segment, each bounded by its own end (no `<|endoftext|>` literal: allow 0).
     ctx.enqueue_function[gpu_unit_kernel](
@@ -544,8 +567,9 @@ def vocab_gpu_encode_device(
     ctx.enqueue_function[gpu_merge_kernel](
         text, _p64(d_offs), Int64(ndocs), Int64(n), _p8(tflag), _p8(t.arena), _p64(t.toff), _p64(t.tlen),
         _p64(t.buckets), Int64(t.mask), Int64(-1), _p32(bnd), _p32(outi), _p32(cnt), st,
-        _p64(t.tprio), _p64(t.tleft), Int64(0) if t.rank_rule == RANK_RULE_IDS else Int64(1),
-        Int64(0) if t.rank_rule == RANK_RULE_PAIRS else Int64(1),
+        _p64(t.tprio), _p64(t.tleft), _p64(t.tpstart), Int64(0) if t.rank_rule == RANK_RULE_IDS else Int64(1),
+        Int64(0) if t.rank_rule == RANK_RULE_PAIRS else Int64(1), _p64(t.byte_id), _p8(cbuf), Int64(t.missing),
+        Int64(t.unk),
         grid_dim=nblk, block_dim=BPE_TPB,
     )
     if has_sp:
@@ -570,6 +594,7 @@ def vocab_gpu_encode_device(
     _ = outi^
     _ = cnt^
     _ = pfx^
+    _ = cbuf^
 
 
 comptime VocabGpuPtr = MutPointer[VocabGpuTable, MutUntrackedOrigin]
@@ -586,7 +611,8 @@ def vocab_gpu_load(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     of the `VocabGpuTable`) is the result."""
     var ctx = bpe_gpu_ctx()
     var table = VocabGpuTable(ctx, a[0], p[0], a[1], a[2], p[1], a[3], p[2], p[3], a[4], p[4], a[5], a[6],
-                              a[7], a[9], p[5], a[8], p[6], p[7], p[8], a[10], a[11], p[9])
+                              a[7], a[9], p[5], a[8], p[6], p[7], p[8], a[10], a[11], p[9], a[12], p[10], a[13], p[11],
+                              p[12])
     var slot = alloc[VocabGpuTable](1)
     slot.unsafe_write(table^)
     return Int(slot)
@@ -602,16 +628,19 @@ def vocab_gpu_load_tokenizer(tok: VocabTokenizer) raises -> Int:
         Int(ranks.buckets.unsafe_ptr()), Int(tok.sp_arena.unsafe_ptr()), Int(tok.sp_offset.unsafe_ptr()),
         Int(tok.sp_length.unsafe_ptr()), Int(tok.sp_id.unsafe_ptr()), Int(tok.added_of.unsafe_ptr()),
         Int(tok.sp_special.unsafe_ptr()), Int(ranks.prio.unsafe_ptr()), Int(ranks.left.unsafe_ptr()),
+        Int(ranks.pair_start.unsafe_ptr()), Int(ranks.byte_id.unsafe_ptr()),
     ]
-    # the pair rule (one word per id) only when the host table carries it; its addresses are then never read
+    # the pair rule (per merge, and each id's start) only when the host table carries it; its addresses are then
+    # never read. A byte with no token: 1 dropped, 2 the unk id per byte, 3 one per run
     var rule = RANK_RULE_IDS
-    if len(ranks.prio) > 0:
-        if len(ranks.prio) != len(ranks.offset) or len(ranks.left) != len(ranks.offset):
+    if len(ranks.pair_start) > 0:
+        if len(ranks.pair_start) != len(ranks.offset) + 1 or len(ranks.left) != len(ranks.prio):
             raise Error("tokenizer (gpu): the pair rule's tables do not cover every id")
         rule = RANK_RULE_PAIRS_WHOLE if ranks.whole_first else RANK_RULE_PAIRS
     var p: List[Int] = [
         len(ranks.arena), len(ranks.offset), len(ranks.buckets), ranks.mask, len(tok.sp_arena), len(tok.sp_id),
-        len(tok.added_of), tok.pattern, tok.digits, rule,
+        len(tok.added_of), tok.pattern, tok.digits, rule, len(ranks.prio),
+        0 if not ranks.missing_bytes else (1 if ranks.unk_id < 0 else (3 if ranks.fuse_unk else 2)), ranks.unk_id,
     ]
     var handle = vocab_gpu_load(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(a.unsafe_ptr())),
                                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr())))
@@ -659,7 +688,8 @@ def vocab_gpu_encode(handle: Int, text_addr: Int, n: Int, allow: Bool, ids_addr:
 def vocab_gpu_decode(handle: Int, ids_addr: Int, nids: Int, out_addr: Int, cap: Int) raises -> Int:
     """Decode: the ids (int64) uploaded once, the gather on the device, the bytes
     (room `cap` at `out_addr`) read back once. Returns the byte count, or -1 - p for the first id at
-    position p that is neither an added token nor a rank (nothing is written then)."""
+    position p that is negative (nothing is written then; an id with no token or past the table renders
+    nothing)."""
     var table = _table(handle)
     if nids == 0:
         return 0

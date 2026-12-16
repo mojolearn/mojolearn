@@ -43,7 +43,7 @@ from tokenizer.encoding import string_bytes
 from tokenizer.impl.byte_unicode import codepoint_to_byte
 from tokenizer.impl.unicode_class import builtin_unicode_classes, UNICODE_VERSION_PINNED
 from tokenizer.impl.unicode_nfc import NfcTables, nfc_tables, nfc_is_ascii, nfc_normalize
-from tokenizer.impl.vocab_build import MergeCheck, check_loose, has_loose, table_from_tokens, unspell_error
+from tokenizer.impl.vocab_build import MergeCheck, check_loose, has_loose, pair_tables, table_from_tokens, unspell_error
 from tokenizer.impl.tokenizer_host_shell_impl import (
     SpelledVocab, SpelledMerges, SPELLED_OK, SPELLED_BAD_ID, SPELLED_NOT_STR, SPELLED_RAISED, SPELLED_NOT_PAIR,
     SPELLED_NOT_LEVEL, spelled_vocab_tokens, spelled_merges_list, vocab_check_pairs, vocab_encode_ids,
@@ -370,7 +370,8 @@ def _config_pattern(doc: JsonDoc, pre: Int, mut s: HfTokSettings) raises:
     s.pattern = found^
 
 
-def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: Int, ignore_merges: Bool) raises -> VocabTokenizer:
+def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: Int, ignore_merges: Bool, unk_id: Int,
+                        fuse_unk: Bool) raises -> VocabTokenizer:
     """`_table_from_spelled` :1256-1363 over the JSON: `{spelling: id}` and the merge list (`"a b"` strings or
     `[a, b]` pairs); every check in core (impl/vocab_build.mojo, tokenizer_host_shell_impl.mojo), a refusal naming
     the item's Python repr.
@@ -475,16 +476,40 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
             raise Error("ValueError: " + label + " names " + _json_value_repr(doc, part) + " is not a string")
         raise Error(unspell_error(label + " names " + _json_value_repr(doc, part), mf.bad))
     if not chk.rising or has_loose(table, chk):
-        # FacebookAI/roberta-base: its ids are not in merge order, and it holds tokens no merge makes, so merging
-        # by id (with the whole pre-token looked up first) would give other ids than Hugging Face's. The pair rule
-        # (tokenizer/impl/ranks.mojo `RankTable.prio`) merges exactly as Hugging Face does: (x, y) only when the
-        # list holds it, by merge position; the whole pre-token is looked up first only when the file says
-        # ignore_merges. A token no merge makes is then reached only that way, as in Hugging Face's library
-        # (the former refusal "neither a single byte nor made by a merge" is not needed for this reader).
-        table.prio = chk.prio.copy()
-        table.left = chk.left.copy()
-        table.whole_first = ignore_merges
+        # FacebookAI/roberta-base: its ids are not in merge order, and it holds tokens no merge makes; Llama 3.2
+        # makes one token by two merges. Merging by id (with the whole pre-token looked up first) would give other
+        # ids than Hugging Face's. The pair rule (tokenizer/impl/ranks.mojo `RankTable.prio`) merges exactly as
+        # Hugging Face does: (x, y) only when the list holds it, by its own merge position; the whole pre-token is
+        # looked up first only when the file says ignore_merges. A token no merge makes is then reached only that
+        # way, as in Hugging Face's library (the former refusal "neither a single byte nor made by a merge" is not
+        # needed for this reader).
+        pair_tables(chk, table, ignore_merges)
+    if table.missing_bytes:
+        # a byte with no token: Hugging Face's BPE drops it, or with model.unk_token makes it the unk id (fused by
+        # fuse_unk); ranks.mojo `RankTable.missing_bytes`
+        if unk_id == -2:
+            raise Error("tokenizer: model.unk_token is neither in the vocabulary nor an added token, and a single "
+                        + "byte has no token (Hugging Face's encode fails on that byte)")
+        table.unk_id = unk_id
+        table.fuse_unk = fuse_unk
     return VocabTokenizer(table^, builtin_unicode_classes(), 0)
+
+
+def _unk_id(doc: JsonDoc, model: Int, vocab: Int, s: HfTokSettings) raises -> Int:
+    """model.unk_token's id (-1 for none): its entry in model.vocab, else the added token of that content (Hugging
+    Face looks it up in the vocabulary, the added tokens' ids included); -2 for a name the file does not hold, which
+    `_table_from_spelled` refuses only when a byte has no token (Hugging Face's encode fails on such a byte)."""
+    var node = _get(doc, model, "unk_token")
+    if node < 0 or doc.kind[node] != JSON_STRING:
+        return -1
+    var name = doc.text[node].copy()
+    var v = _get(doc, vocab, name)
+    if v >= 0 and doc.kind[v] == JSON_NUMBER:
+        return json_number_int(doc, v)
+    for k in range(len(s.added_names)):  # small-loop(the added tokens)
+        if s.added_names[k] == name:
+            return s.added_ids[k]
+    return -2
 
 
 def _post_step(doc: JsonDoc, step: Int, mut s: HfTokSettings, mut templated: Bool) raises:
@@ -564,6 +589,9 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
     elif _kind_text(doc, mtype) != "BPE":
         raise Error("tokenizer: model.type " + _kind_text(doc, mtype)
                     + " is not supported (BPE is; WordPiece and Unigram are other algorithms)")
+    if _truthy(doc, _get(doc, model, "dropout")):
+        # BPE dropout makes Hugging Face's encode random; refused rather than ignored
+        raise Error("tokenizer: model.dropout is not supported (it makes encode random)")
     if _truthy(doc, _get(doc, model, "byte_fallback")):
         raise Error("tokenizer: model.byte_fallback true (SentencePiece-style BPE: Llama 2, Mistral, Gemma) is not "
                     + "supported yet")
@@ -659,9 +687,12 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
     s.device = device
     # `vocab_spelled_public_binding`: the settings first, then the table
     _settle(s)
-    var tok = _table_from_spelled(doc, vocab, s.added_ids, merges, s.ignore_merges)
+    var tok = _table_from_spelled(doc, vocab, s.added_ids, merges, s.ignore_merges, _unk_id(doc, model, vocab, s),
+                                  _truthy(doc, _get(doc, model, "fuse_unk")))
     tok.pattern = _pattern_code(s.pattern)
     var t = _finish(tok^, s)
+    # truncation and padding: the file's own are not applied (transformers' tokenizer call switches both off
+    # unless the caller asks; nothing the caller gave is dropped), so encode answers every id of the text
     t.bos_token_id = s.bos_ids[0] if len(s.bos_ids) > 0 else -1
     t.eos_token_id = s.eos_ids[len(s.eos_ids) - 1] if len(s.eos_ids) > 0 else -1
     if cfg >= 0 and cfg_doc.kind[cfg] == JSON_OBJECT:
@@ -761,8 +792,8 @@ def _encode_bytes(t: HfTokenizer, bytes: List[UInt8], allow: Bool) raises -> Lis
 
 
 def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
-    """decode_bytes(ids) (`_vocab_decode` / `_vocab_decode_gpu`): an id outside the vocabulary refused by value and
-    position."""
+    """decode_bytes(ids) (`_vocab_decode` / `_vocab_decode_gpu`): an id with no token or past the table renders
+    nothing (Hugging Face's decode skips it); a negative id refused by value and position."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return vocab_decode_ids(t.tok, ids)
     else:
@@ -774,10 +805,8 @@ def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
             var at = -1 - total
             if at >= nids:
                 raise Error("RuntimeError: tokenizer (gpu) decode reported position " + String(at))
-            raise Error("ValueError: id " + String(ids[at]) + " at position " + String(at) + " is outside [0, "
-                        + String(t.n_vocab) + ") and no added token"
-                        + (String(" (the vocabulary has no token at that id)") if ids[at] >= 0 and ids[at] < t.n_vocab
-                           else String("")))
+            # the host's words (tokenizer/vocab.mojo `append_decoded`): only a negative id is refused
+            raise Error("ValueError: id " + String(ids[at]) + " at position " + String(at) + " is negative")
         if total > cap:
             raise Error("RuntimeError: tokenizer (gpu) decoded " + String(total) + " bytes into room for " + String(cap))
         out.resize(total, UInt8(0))

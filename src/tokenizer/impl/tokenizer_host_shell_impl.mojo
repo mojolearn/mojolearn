@@ -903,14 +903,20 @@ def vocab_fingerprint_hex(tok: VocabTokenizer, tail: List[UInt8]) -> String:
         tokenizer_append_bytes(stream, string_bytes(String(tok.ranks.length[i]) + ":"))
         for j in range(tok.ranks.length[i]):
             stream.append(tok.ranks.arena[tok.ranks.offset[i] + j])
-    if len(tok.ranks.prio) > 0:
+    if len(tok.ranks.pair_start) > 0:
         # the pair rule (ranks.mojo `RankTable.prio`) gives other ids than the same tokens merged by id, so its
         # merge positions and left parts are in the stream; a table without it streams the former words
         tokenizer_append_bytes(stream, string_bytes(String("pairs:") + (String("whole:") if tok.ranks.whole_first else String(""))))
-        for i in range(len(tok.ranks.prio)):
-            tokenizer_append_bytes(
-                stream, string_bytes(String(tok.ranks.prio[i]) + "," + String(tok.ranks.left[i]) + ";")
-            )
+        for i in range(len(tok.ranks.pair_start) - 1):  # per id: its merges (position, left length)
+            for q in range(tok.ranks.pair_start[i], tok.ranks.pair_start[i + 1]):
+                tokenizer_append_bytes(
+                    stream, string_bytes(String(tok.ranks.prio[q]) + "," + String(tok.ranks.left[q]) + ";")
+                )
+            stream.append(47)
+    if tok.ranks.missing_bytes:
+        # a byte with no token is dropped or the unk id: the rule is in the stream (absent: the former words)
+        tokenizer_append_bytes(stream, string_bytes(String("unk:") + String(tok.ranks.unk_id)
+                                                    + (String(":fuse") if tok.ranks.fuse_unk else String(""))))
     for i in range(len(tok.sp_id)):
         # an added token matched in every text (tokenizer.json "special": false) encodes differently from a special
         # one, so it is marked in the stream; a special token's words are the former ones

@@ -48,17 +48,30 @@ struct RankTable(Copyable, Movable):
     var prio: List[Int]
     """THE PAIR RULE (empty: ranks are ids). A tokenizer.json whose merge
     results do not take rising ids (FacebookAI/roberta-base renumbered its
-    vocabulary) is merged as Hugging Face merges: the adjacent pair (x, y)
-    joins only when the merge list holds exactly (x, y), the lowest merge
-    position first. `prio[id]` is the position of the merge that makes `id`
-    (-1 for none) and `left[id]` its left part's byte length; each id is made
-    by one merge at most (vocab_build `check_merge`)."""
+    vocabulary), holds a token no merge makes, or makes one token by two
+    merges (Llama 3.2: "ĠĠ ĠĠ" and "Ġ ĠĠĠ") is merged as Hugging Face merges:
+    the adjacent pair (x, y) joins only when the merge list holds exactly
+    (x, y), the lowest merge position first. The merges that make `id` are
+    `pair_start[id] .. pair_start[id + 1]`; for each, `prio` its position in
+    the list and `left` its left part's byte length (`pair_rank`)."""
     var left: List[Int]
+    var pair_start: List[Int]
     var whole_first: Bool
     """Under the pair rule, look a whole pre-token up before merging only
     when the file says `ignore_merges` (Hugging Face's rule). Without the
     pair rule the whole lookup always comes first (tiktoken's rule, the same
     answer when ids rise with the merges)."""
+    var missing_bytes: Bool
+    """A single byte has no token (GPT-NeoX, SmolLM and StarCoder leave out
+    0xC0, 0xC1, 0xF5 .. 0xFF and some control bytes, which `table_from_tokens`
+    with holes accepts): `bpe_append` then follows Hugging Face's BPE for a
+    character not in the vocabulary: without `unk_id` it is dropped (the
+    bytes either side join); with it each such byte is the unk id, a run of
+    them one unk id with `fuse_unk`."""
+    var byte_id: List[Int]
+    """The id of each single byte, -1 for none (256 entries)."""
+    var unk_id: Int
+    var fuse_unk: Bool
 
     def __init__(out self):
         self.arena = List[UInt8]()
@@ -68,7 +81,12 @@ struct RankTable(Copyable, Movable):
         self.mask = 0
         self.prio = List[Int]()
         self.left = List[Int]()
+        self.pair_start = List[Int]()
         self.whole_first = True
+        self.missing_bytes = False
+        self.byte_id = List[Int](length=256, fill=-1)
+        self.unk_id = -1
+        self.fuse_unk = False
 
     def n_tokens(self) -> Int:
         return len(self.offset)
@@ -129,6 +147,18 @@ struct RankTable(Copyable, Movable):
             if self._equals(id, data, start, count):
                 return id
             slot = (slot + 1) & self.mask
+        return -1
+
+    def pair_rank(self, r: Int, x_len: Int) -> Int:
+        """The pair rule's priority of the adjacent pieces (x of `x_len`
+        bytes, y) whose join is token `r`: the position of the listed merge
+        (x, y) among those that make `r` (`pair_priority`), -1 when none."""
+        if r < 0:
+            return -1
+        for q in range(self.pair_start[r], self.pair_start[r + 1]):  # small-loop(the merges making one token: 1 or 2)
+            var p = pair_priority(r, x_len, self.left[q], self.prio[q])
+            if p >= 0:
+                return p
         return -1
 
     def token_bytes(self, id: Int) raises -> List[UInt8]:
