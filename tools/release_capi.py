@@ -201,7 +201,9 @@ GATE_COLUMNS = {
 #: the linked languages' install checks on a GPU gate (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): the
 #: directory of their results under the job's, and the languages whose rows (<language>-<vendor>) the gate step wants
 LINKED_DIR = "install-linked"
-LINKED_LANGUAGES = ("go", "rust", "cpp", "mojo")
+LINKED_LANGUAGES = VT.LINKED_LANGUAGES
+#: a gate's vendor -> the vendor word of its linked rows (tools/ops/verdict_table.py THE LINKED ROWS)
+LINKED_WORD = {step[len("gate-"):]: word for word, step in VT.LINKED_VENDORS.items()}
 STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
          "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "crates", "record")
 #: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
@@ -986,11 +988,37 @@ class Release:
                    if not any(name.startswith(lang + "-") and word == "0" for name, word in rows.items())]
         return ("no green row of %s (rc/: %s)" % (", ".join(missing), ", ".join(sorted(rows)) or "empty")) if missing else ""
 
+    def linked_owed(self, vendor):
+        """What is missing among this release's linked rows of VENDOR's GPU gate (verdict_table.install_gate, THE LINKED
+        ROWS: executed at the frozen commit, of the release's Linux wheels); [] when every one is there."""
+        return VT.install_gate(ROOT, self.commit, self.linux_artifacts(), linked=(LINKED_WORD[vendor],), languages=False)
+
+    def write_linked(self, vendor, job, dest):
+        """THE LINKED ROWS from a green gate job's install-linked/ (verdict_table.write_install): written at the frozen
+        commit beside the other install rows, then read back as the publish gate reads them. Checks of other wheels than
+        the release's, or of another commit, fail the step. Nothing is executed here."""
+        run_dir = sorted(Path(dest).rglob(LINKED_DIR + "/SUMMARY.md"))[-1].parent
+        want = self.linux_artifacts()
+        if VT.install_artifacts(run_dir) != want:
+            raise Failed("the linked install checks of %s installed other wheels (%s) than the release's "
+                         "dist/linux/SHA256SUMS (%s)" % (job, VT.install_artifacts(run_dir)[:12] or "none named", want[:12]))
+        if git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout is at %s, not the frozen %s: the linked rows are written at the frozen commit" % (
+                git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        rc, written = VT.write_install(ROOT, run_dir, job=job, unit=LINKED_WORD[vendor])
+        if rc != 0:
+            raise Failed("the linked install checks of %s (%s): %s" % (job, run_dir, written))
+        problems = self.linked_owed(vendor)
+        if problems:
+            raise Failed("the linked rows of %s after the write: %s" % (self.commit[:12], "; ".join(problems)))
+
     def gate(self, vendor):
         step = "gate-" + vendor
         if not self.done("candidate"):
             raise Owed("the candidate is not published to its GitHub release yet")
-        if self.taken_by_content(vendor):
+        # (the linked rows are of this release's packages, never carried: without them the job runs, and its columns are
+        # reused by their keys)
+        if self.taken_by_content(vendor) and not self.linked_owed(vendor):
             for c, (src, _lib) in COLUMNS.items():
                 if src == step:
                     self.keep_report(c, self.advance(c))
@@ -1067,6 +1095,7 @@ class Release:
                     step, COLUMNS[c][1], str(lib_sha)[:12], str(self.library_sha(COLUMNS[c][1]))[:12]))
             self.keep_report(c, reports[-1])
             self.keep_record(c, reports[-1].parent / "column.record.json.gz")
+        self.write_linked(vendor, st["tag"], dest)
         return "green (%s)" % st["tag"]
 
     def step_gate_nvidia(self):

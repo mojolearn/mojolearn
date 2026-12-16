@@ -994,6 +994,37 @@ def test_the_gpu_gates_run_and_read_the_linked_languages_install_checks(tmp_path
     assert "no green row of mojo" in RC.Release.linked_installs(tmp_path / "short")
 
 
+def test_a_green_gates_linked_rows_are_written_and_a_column_taken_by_content_does_not_stand_for_them(tmp_path, monkeypatch):
+    """tools/ops/verdict_table.py THE LINKED ROWS: the gate step writes a green job's install-linked/ as its vendor's
+    install rows, refuses checks of other wheels, and runs the job when the rows are missing though every column was
+    recorded for these bytes. The job keeps the two files the writer needs."""
+    import inspect
+    job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
+    assert "'install-linked/artifacts.sha256'" in job and "'install-linked/commit'" in job
+    source = inspect.getsource(RC.Release.gate)
+    assert "if self.taken_by_content(vendor) and not self.linked_owed(vendor):" in source
+    assert 'self.write_linked(vendor, st["tag"], dest)' in source
+    assert RC.LINKED_WORD == {"nvidia": "cuda", "amd": "hip"}
+    run = _linked_run(tmp_path, {"go-hip": 0})
+    release = RC.Release.__new__(RC.Release)
+    release.commit = "c" * 40
+    seen = []
+    monkeypatch.setattr(RC.Release, "linux_artifacts", lambda self: "a" * 64)
+    monkeypatch.setattr(RC, "git", lambda *a: "c" * 40)
+    monkeypatch.setattr(RC.VT, "write_install", lambda root, d, job, unit: seen.append((d, job, unit)) or (0, "written"))
+    monkeypatch.setattr(RC.VT, "install_gate", lambda root, sha, digest, linked, languages: [])
+    (run / "artifacts.sha256").write_text("b" * 64 + "\n")
+    with pytest.raises(RC.Failed, match="installed other wheels"):
+        release.write_linked("amd", "tag-1", tmp_path)
+    assert seen == []
+    (run / "artifacts.sha256").write_text("a" * 64 + "\n")
+    release.write_linked("amd", "tag-1", tmp_path)
+    assert seen == [(run, "tag-1", "hip")]
+    monkeypatch.setattr(RC.VT, "install_gate", lambda root, sha, digest, linked, languages: ["install go-hip: stale"])
+    with pytest.raises(RC.Failed, match="go-hip: stale"):
+        release.write_linked("amd", "tag-1", tmp_path)
+
+
 def test_a_deliberate_mistake_check_that_writes_no_rows_fails_the_freeze_by_name(tmp_path, monkeypatch):
     r, calls = _freezing(tmp_path, monkeypatch, [0], sabotage_rows=False)
     with pytest.raises(RC.Failed, match="deliberate-mistake rows of cccccccccccc after the check .*sabotage go: no "

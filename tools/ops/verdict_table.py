@@ -137,9 +137,10 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
         macOS wheels MACOS_SHA256SUMS lists, the toolbox's of the archives NATIVE-SHA256SUMS lists; --devices: the
         release checks' rows of the device tables, one of them asserted: release_device_gate)
     forms [--run build/adapter_forms] [--repo R]       the laptop's forms run into verdicts-forms.tsv (THE FORMS ROWS)
-    install --run DIR [--job J] [--unit mltbx] [--repo R]   the release's install checks into verdicts-install.tsv (THE
+    install --run DIR [--job J] [--unit mltbx|cuda|hip] [--repo R]   the release's install checks into verdicts-install.tsv (THE
                                                        INSTALL ROWS); --unit mltbx: the toolbox workflow's result,
-                                                       its row only (THE MLTBX ROW)
+                                                       its row only (THE MLTBX ROW); cuda or hip: a GPU gate's
+                                                       install-linked/ (THE LINKED ROWS)
     brew --run DIR [--job J] [--repo R]                the Mac's brew install check into verdicts-install.tsv (THE
                                                        BREW ROW)
 
@@ -588,9 +589,41 @@ INSTALL_EXTRA = {"julia": ("packaging/julia/", "tools/ops/julia_artifacts.jl", "
 # the manifest and generator every adapter reads, and the workflow itself.
 MLTBX = "mltbx"
 MLTBX_FILES = (".github/workflows/matlab-toolbox.yml",)
+# THE LINKED ROWS (2026-12-16): the install checks of the languages that link the core when a program is built, run on
+# each GPU gate (tools/release_capi.py gate-nvidia, gate-amd; tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED:
+# tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO over the candidate's Linux wheels and archives): the program
+# takes that GPU's library with no library named. Kind `install`, names `<language>-<vendor>` (go-hip, cpp-cuda: the
+# vendor word of columns.json), and on AMD `bound-hip`, the device memory a linked program holds, the measurement that
+# decides the linked default (adapters/select/mojolearn_select.c SEL_LINKED_AMD; with the switch at 0 the run has no
+# such row and none is wanted). Written by the gate step (`install --unit cuda|hip --run <the job's install-linked/>`),
+# beside the other install rows and never over them, keyed as they are: the language's files and program, the install
+# script, the artifacts (the Linux wheels' SHA256SUMS, the same lines the release's dist/linux/SHA256SUMS holds), and
+# the two files that say which library a linked program takes and how it is bounded (LINKED_FILES). The publish gate
+# wants every one executed at the release's commit.
+LINKED_LANGUAGES = ("go", "rust", "cpp", "mojo")
+#: {the vendor word of the rows: the release step that runs them}
+LINKED_VENDORS = {"cuda": "gate-nvidia", "hip": "gate-amd"}
+BOUND = "bound-hip"
+LINKED_SWITCH = "adapters/select/mojolearn_select.c"
+LINKED_FILES = (LINKED_SWITCH, "src/core/process_setup.mojo")
+#: every linked row there can be: {name: the language whose program it runs} (the bound row runs the C++ program)
+LINKED_ROWS = {**{f"{x}-{v}": x for v in LINKED_VENDORS for x in LINKED_LANGUAGES}, BOUND: "cpp"}
 #: THE ROWS THE PUBLISH GATE WANTS (install_gate), the one list: the nine languages (the Linux install checks), brew
-#: (the Mac's, kind `brew`) and the toolbox (mltbx, written from the MATLAB workflow)
-GATE_INSTALL_ROWS = tuple(CT.FORMS_ADAPTERS) + (BREW, MLTBX)
+#: (the Mac's, kind `brew`), the toolbox (mltbx, written from the MATLAB workflow) and the linked rows of the GPU gates
+GATE_INSTALL_ROWS = tuple(CT.FORMS_ADAPTERS) + (BREW, MLTBX) + tuple(LINKED_ROWS)
+
+
+def linked_names(repo: Path, vendor: str) -> tuple[str, ...]:
+    """The linked rows of VENDOR (THE LINKED ROWS) the checkout REPO's GPU gate makes: the languages', and bound-hip
+    on AMD unless the selector's switch reads 0 (a switch that cannot be read wants the row)."""
+    names = tuple(f"{x}-{vendor}" for x in LINKED_LANGUAGES)
+    if vendor != "hip":
+        return names
+    try:
+        text = (Path(repo) / LINKED_SWITCH).read_text(errors="replace")
+    except OSError:
+        text = ""
+    return names if re.search(r"^#define SEL_LINKED_AMD 0$", text, re.M) else names + (BOUND,)
 
 
 def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
@@ -605,9 +638,10 @@ def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
         return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
                        "artifacts": artifacts})
     # (its own program, INSTALL_PROGRAMS, is in this key and in no forms key)
+    language, also = LINKED_ROWS.get(adapter, adapter), LINKED_FILES if adapter in LINKED_ROWS else ()
     files = {p: b for p, b in blobs.items()
-             if (forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL
-             or CT._under(p, (INSTALL_PROGRAMS[adapter],) + INSTALL_EXTRA.get(adapter, ()))}
+             if (forms_reads(language, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL or p in also
+             or CT._under(p, (INSTALL_PROGRAMS[language],) + INSTALL_EXTRA.get(language, ()))}
     return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
                    "artifacts": artifacts})
 
@@ -627,16 +661,23 @@ def write_install(repo: Path, run: Path, job: str = "laptop", unit: str = "") ->
     checkout the box read the programs and the adapters' sources from). JOB: the box job that ran them (the release
     build's). The languages only: brew is not on that machine (THE BREW ROW, write_brew); its row is kept. UNIT `mltbx`
     (THE MLTBX ROW): RUN is the toolbox workflow's result and only its row is written, the languages' rows and logs
-    kept; the install checks' write keeps the mltbx row in turn."""
-    names, keep = (tuple(CT.FORMS_ADAPTERS), (MLTBX,)) if not unit else ((unit,), tuple(CT.FORMS_ADAPTERS))
-    if unit and unit != MLTBX:
-        return 1, f"REFUSED: --unit {unit}: only {MLTBX} is written on its own (the others come from install_checks.sh)"
+    kept; the install checks' write keeps the mltbx row in turn. UNIT `cuda` or `hip` (THE LINKED ROWS): RUN is a GPU
+    gate job's install-linked/ and only that vendor's rows are written; every write keeps the rows of the others."""
+    if unit and unit != MLTBX and unit not in LINKED_VENDORS:
+        return 1, (f"REFUSED: --unit {unit}: only {MLTBX} is written on its own, and the linked rows of "
+                   f"{' or '.join(LINKED_VENDORS)} (the others come from install_checks.sh)")
+    names = (linked_names(repo, unit) if unit in LINKED_VENDORS else (unit,) if unit else tuple(CT.FORMS_ADAPTERS))
+    # (the rows this write stands for: a bound row the switch no longer makes goes with its vendor's write)
+    mine = set(names) | {n for n in LINKED_ROWS if unit in LINKED_VENDORS and n.endswith("-" + unit)}
+    keep = tuple(n for n in tuple(CT.FORMS_ADAPTERS) + (MLTBX,) + tuple(LINKED_ROWS) if n not in mine)
     artifacts, why = _install_run(repo, run)
     if why:
         return 1, why
+    detail = ("a program linked against the release's package took this GPU's library with no library named"
+              if unit in LINKED_VENDORS else
+              "the language's release package installed and its program run over the real library")
     return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
-                               lambda blobs, a: install_key(blobs, a, artifacts),
-                               "the language's release package installed and its program run over the real library",
+                               lambda blobs, a: install_key(blobs, a, artifacts), detail,
                                job=job, names=names, keep=keep)
 
 
@@ -2146,9 +2187,11 @@ INSTALL_HOW = ("the release's Linux build runs them (tools/ops/install_checks.sh
 MLTBX_HOW = ("after the candidate: gh workflow run matlab-toolbox.yml --ref <candidate tag> -f tag=<candidate tag>, "
              "then gh run download <run id> -n mltbx-result -D <dir> and python3 tools/ops/verdict_table.py install "
              "--unit mltbx --run <dir> --job gh-<run id> (docs/release/MATLAB.md)")
+LINKED_HOW = ("tools/release_capi.py %s runs them on the GPU and writes them (python3 tools/ops/verdict_table.py install "
+              "--unit %s --run <the job's install-linked/>)")
 
 
-def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None) -> list[str]:
+def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None, linked=(), languages=True) -> list[str]:
     """What is missing, red, stale, of another commit or of other artifacts among the install rows (THE INSTALL ROWS,
     GATE_INSTALL_ROWS) for the release of SHA whose Linux wheels' SHA256SUMS has the sha256 ARTIFACTS: every language of
     check_tiers.FORMS_ADAPTERS needs its row passed, executed at SHA (never carried) and at the key its files have at
@@ -2156,7 +2199,9 @@ def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None) -
     languages' write: the Mac's row may come later); a string (the publish gate) also wants the brew row, of the macOS
     wheels whose dist/macos/SHA256SUMS has that sha256, "" refused as not named. NATIVE (THE MLTBX ROW): None leaves it
     out (build-linux: the toolbox is made later, from the candidate); a string (the publish gate) also wants the
-    toolbox's row, of the native archives whose NATIVE-SHA256SUMS has that sha256, "" refused as not named. No
+    toolbox's row, of the native archives whose NATIVE-SHA256SUMS has that sha256, "" refused as not named. LINKED (THE
+    LINKED ROWS): the vendors whose rows are wanted, of ARTIFACTS (none at build-linux; a gate step its own; the publish
+    gate LINKED_VENDORS). LANGUAGES False: the languages' own rows are not asked for (a gate step's question). No
     ARTIFACTS ("") checks nothing and says so."""
     unnamed = []
     if not re.fullmatch(r"[0-9a-f]{64}", artifacts or ""):
@@ -2176,7 +2221,10 @@ def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None) -
         return [f"install: the checkout's files could not be read ({e}): no install row can be checked for {sha[:12]}"]
     problems = []
     # (kind, name, the digest its key is made with) of every row of GATE_INSTALL_ROWS this gate wants
-    made_of = {BREW: brew, MLTBX: native}
+    made_of = {BREW: brew, MLTBX: native, **({} if languages else dict.fromkeys(CT.FORMS_ADAPTERS))}
+    vendor_of = {n: v for v in linked for n in linked_names(repo, v)}
+    made_of.update({n: artifacts if n in vendor_of else None for n in LINKED_ROWS})
+    how = {MLTBX: MLTBX_HOW, **{n: LINKED_HOW % (LINKED_VENDORS[v], v) for n, v in vendor_of.items()}}
     wanted = [(BREW_KIND if x == BREW else "install", x, made_of.get(x, artifacts)) for x in GATE_INSTALL_ROWS
               if made_of.get(x, artifacts) is not None]
     if brew is not None and not re.fullmatch(r"[0-9a-f]{64}", brew):
@@ -2186,7 +2234,7 @@ def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None) -
     for kind, x, digest in wanted:
         row = rows.get((kind, x))
         if row is None:
-            problems.append(f"install {x}: no verdict in the install table" + (f": {MLTBX_HOW}" if x == MLTBX else ""))
+            problems.append(f"install {x}: no verdict in the install table" + (f": {how[x]}" if x in how else ""))
         elif row["verdict"] != "passed":
             problems.append(f"install {x}: {row['verdict']}")
         elif row["ran_sha"] != sha:
@@ -2235,7 +2283,8 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
     passed and admitted at SHA; INSTALL (the publish gate: the sha256 of the release's dist/linux/SHA256SUMS; True, a
     gate that names no artifacts, is refused): every language's install row too, THE BREW ROW of the macOS wheels
     whose dist/macos/SHA256SUMS has the sha256 BREW (none named: refused) and the toolbox's (THE MLTBX ROW, of the
-    native archives whose NATIVE-SHA256SUMS has the sha256 NATIVE; "" is refused) (install_gate, GATE_INSTALL_ROWS).
+    native archives whose NATIVE-SHA256SUMS has the sha256 NATIVE; "" is refused), and the linked languages' rows of the
+    GPU gates (THE LINKED ROWS) (install_gate, GATE_INSTALL_ROWS).
     There is no per-language end-to-end row. DEVICES (the publish gate): the release checks' rows of the device
     tables too (release_device_gate). The order: the CPU column's native checks, the C program's replay, the forms
     rows, the install rows, verify of each named column, the device tables. No waiver."""
@@ -2271,7 +2320,8 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
     if install is not False and install is not None:
         # (an empty digest asks for the rows too, and is refused: never a gate that skips them)
         problems += install_gate(Path(repo), sha, install if isinstance(install, str) else "",
-                                 brew=brew if isinstance(brew, str) else "", native=native or "")
+                                 brew=brew if isinstance(brew, str) else "", native=native or "",
+                                 linked=tuple(LINKED_VENDORS))
     for c in columns:
         if c == "cpu":
             units = unit_names(repo)
@@ -2556,8 +2606,9 @@ def main(argv=None) -> int:
     s = sub.add_parser("install")
     s.add_argument("--run", required=True, help="the release's install checks' directory (rc/, seconds/, logs/)")
     s.add_argument("--job", default="laptop", help="the box job that ran them (the rows' job field)")
-    s.add_argument("--unit", default="", choices=["", MLTBX],
-                   help="mltbx: RUN is .github/workflows/matlab-toolbox.yml's mltbx-result; only its row is written")
+    s.add_argument("--unit", default="", choices=["", MLTBX, *LINKED_VENDORS],
+                   help="mltbx: RUN is .github/workflows/matlab-toolbox.yml's mltbx-result; cuda or hip: RUN is a GPU "
+                        "gate job's install-linked/ (THE LINKED ROWS); only those rows are written")
     s = sub.add_parser("brew")
     s.add_argument("--run", required=True, help="the Mac's `install_checks.sh brew` directory (rc/, seconds/, logs/)")
     s.add_argument("--job", default="laptop", help="the machine that ran it (the row's job field)")

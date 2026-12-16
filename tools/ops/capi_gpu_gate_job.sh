@@ -103,7 +103,9 @@ if [ "${CAPI_INSTALL_LINKED:-0}" = 1 ] && [ -n "${CAPI_EXPECT_AUTO:-}" ]; then
         rm -rf "$RES/linked"   # the candidate's wheels and archives stay in its GitHub release; the results persist
     fi
 fi
-printf '%s\n' 'install-linked.log' 'install-linked/SUMMARY.md' 'install-linked/commit' 'install-linked/toolchains.log' \
+# (commit and artifacts.sha256: the linked rows' writer refuses a run that names neither, verdict_table.py _install_run)
+printf '%s\n' 'install-linked.log' 'install-linked/SUMMARY.md' 'install-linked/commit' \
+    'install-linked/artifacts.sha256' 'install-linked/native.sha256' 'install-linked/toolchains.log' \
     'install-linked/busy_cores.txt' 'install-linked/logs/*' 'install-linked/rc/*' 'install-linked/seconds/*' \
     'install-linked/detail/*' >> "$RES/persist-keep.txt"
 # the wheels themselves stay on the box (they are the candidate's, held in its GitHub release); the reports persist
