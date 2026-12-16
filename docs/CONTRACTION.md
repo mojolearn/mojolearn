@@ -61,3 +61,60 @@ The tool's own tests (`tools/tests/test_contraction_census.py`, through `tools/r
 Fix it in the source: write the fused multiply-add explicitly where it is meant, or use the pinned product where two
 roundings are meant, on every column together (bits change). A site that was read and found not to reach `identical`
 bits is listed with its reason in `tools/ops/contraction_census_allow.tsv`; the goal is that file with no entry.
+
+## The latest census (overwritten at each run; older runs are in git history)
+
+Job `cpc1-0010` on the rented CPU machine, 2026-12-16.
+
+Census of 9910b592b4
+targets host,sm_89,gfx942; 17ab39c8cd50, 32 cores, 238 GiB; wall 3188 s
+targets: 3 clean: 3 sites: 0 red: 0
+result: clean
+
+busy cores mean 28.6, max 31.9 of 32 (sampled every 60 s while the compiles ran)
+
+## sites per unit (units with a site, an allowed site or a FAST-only kernel; the others are clean)
+
+| target | unit and counts |
+|---|---|
+| host | cluster sites=0 allowed=1 fast_only=0 |
+| host | meta sites=0 allowed=1 fast_only=0 |
+| host | metricsfn sites=0 allowed=1 fast_only=0 |
+| host | nnrt sites=0 allowed=2 fast_only=0 |
+| host | nnseq sites=0 allowed=2 fast_only=0 |
+| sm_89 | cluster sites=0 allowed=6 fast_only=29 |
+| sm_89 | decomposition sites=0 allowed=0 fast_only=7 |
+| sm_89 | kernel sites=0 allowed=0 fast_only=16 |
+| sm_89 | linalg sites=0 allowed=0 fast_only=1 |
+| sm_89 | linear sites=0 allowed=0 fast_only=10 |
+| sm_89 | lmcausal sites=0 allowed=1 fast_only=0 |
+| sm_89 | meta sites=0 allowed=1 fast_only=0 |
+| sm_89 | metricsfn sites=0 allowed=1 fast_only=0 |
+| sm_89 | nnrt sites=0 allowed=1 fast_only=0 |
+| sm_89 | nnseq sites=0 allowed=1 fast_only=0 |
+| sm_89 | nnsession sites=0 allowed=1 fast_only=0 |
+| sm_89 | prob sites=0 allowed=0 fast_only=16 |
+| sm_89 | series sites=0 allowed=0 fast_only=16 |
+| sm_89 | stats sites=0 allowed=0 fast_only=16 |
+| gfx942 | cluster sites=0 allowed=5 fast_only=16 |
+| gfx942 | decomposition sites=0 allowed=0 fast_only=4 |
+| gfx942 | kernel sites=0 allowed=0 fast_only=9 |
+| gfx942 | linalg sites=0 allowed=0 fast_only=1 |
+| gfx942 | linear sites=0 allowed=0 fast_only=5 |
+| gfx942 | lmcausal sites=0 allowed=1 fast_only=0 |
+| gfx942 | meta sites=0 allowed=1 fast_only=0 |
+| gfx942 | metricsfn sites=0 allowed=1 fast_only=0 |
+| gfx942 | nnrt sites=0 allowed=1 fast_only=0 |
+| gfx942 | nnseq sites=0 allowed=1 fast_only=0 |
+| gfx942 | nnsession sites=0 allowed=1 fast_only=0 |
+| gfx942 | prob sites=0 allowed=0 fast_only=9 |
+| gfx942 | series sites=0 allowed=0 fast_only=9 |
+| gfx942 | stats sites=0 allowed=1 fast_only=9 |
+
+## the build
+
+contraction_census: wall=3028s compiles=174 failed=0 not_run=0 -> /root/cpu-checks/census/nvc-cpuchk-20261216T030509Z-31fbbb
+
+Each SITE line of compare-<target>.txt names the unit's file and the function or kernel; fix it in the source
+(an explicit fma, or the pinned product of src/checks/numerics.mojo), or list it with its reason in
+tools/ops/contraction_census_allow.tsv. docs/CONTRACTION.md.
