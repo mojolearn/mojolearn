@@ -114,6 +114,14 @@ count, then smallest `(left_id, right_id)`), parallel results that are only
 integer sums or the maximum of that order, so no split and no order of arrival
 can reach them, and no float anywhere.
 
+**One very long word** (a genome on one line, one repeated letter) is cut into
+parts of 1024 bytes that different workers, or GPU threads, train on at once;
+the rule and its proof are in `train/bpe_rule.mojo`. Encoding does not slow down
+on such a word either: the host merges a pre-token above 64 bytes with a heap
+(`impl/bpe.mojo`), the GPU one above 512 bytes in parts (`gpu/bpe_gpu.mojo`).
+No GPU thread's work grows with the text, so no input runs into a driver's time
+limit (`checks/native_tests/bpe_long_word.mojo`, `bpe_gpu_identity.mojo`).
+
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm
 (`tools/oracle/tokenizer_bpe_trainer.py`) and requires **identical bytes** in both
