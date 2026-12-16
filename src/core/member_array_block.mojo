@@ -572,7 +572,8 @@ def member_array_block_from_base(mut block: MemberArrayBlock, method: SchemaMeth
     base `base` gave (a state made with "__index_base__" 1: R, Julia, MATLAB), taken to the core's 0 ONCE before the
     member reads them: an int32 / int64 entry is copied into the block's own buffer (`admitted`, alive past the member
     call; core/index_base.mojo `index_base_take`, one pass split over the host's cores) and the block points at the
-    copy; the caller's array is never written. A 0 / 1 mask the array also takes (U8, BOOL) passes as given; any other
+    copy; the caller's array is never written. A 0 / 1 mask the array also takes (U8, BOOL, where the schema says so:
+    SchemaArray.positions_mask) passes as given; any other
     dtype from a 1-based caller is refused in words (a float position is not taken: give integers). A 0 or negative
     position is refused in words naming the item. Only a call with base 1 to a method with a marked array pays more
     than the one scan of its few declared arrays; base 0 returns at once. A block passed through (the caller's own
@@ -599,11 +600,16 @@ def member_array_block_from_base(mut block: MemberArrayBlock, method: SchemaMeth
             continue
         var name = method.arrays[j].name.copy()
         var code = Int(block.dtypes[j]) & 0xFF
-        if code == MEMBER_U8 or code == MEMBER_BOOL or code == MEMBER_BOOL32:
-            continue  # a mask of 0 / 1 entries: no positions
+        var masked = method.arrays[j].positions_mask
+        if masked and (code == MEMBER_U8 or code == MEMBER_BOOL or code == MEMBER_BOOL32):
+            continue  # a mask of 0 / 1 entries the array also takes (SchemaArray.positions_mask): no positions
         if code != MEMBER_I32 and code != MEMBER_I64:
+            # (w408a) any other dtype from a 1-based caller, uint8 included where the array takes no mask (a graph
+            # layer's edge_index): refused, never passed on unshifted (was: every U8 passed as a mask, and int8 /
+            # uint32 were told "give them as integers")
             raise Error("TypeError: " + _what(est, method.name) + ": " + name + " holds positions counted from "
-                + String(base) + " in this language: give them as integers, or as a mask of 0 / 1 entries")
+                + String(base) + " in this language: give them as int32 or int64 integers"
+                + (String(", or as a mask of 0 / 1 entries") if masked else String("")))
         var count = 1
         var rank = Int(block.ranks[j])
         if block.shapes[j] != 0:

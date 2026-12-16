@@ -6792,22 +6792,30 @@ def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: 
     for i in range(len(named.keys)):  # small-loop(the construction's named values)
         var positions = False
         var none_kept = False
+        var text_refused = String("")
         for j in range(len(params)):  # small-loop(the params)
             if params[j].name == named.keys[i] and params[j].positions:
                 positions = True
                 none_kept = params[j].none_number == -1.0
+                text_refused = params[j].positions_text.copy()
         for j in range(len(named.shifted)):  # small-loop(the values given BASE1: none or a few)
             if named.shifted[j] == named.keys[i]:
                 positions = False  # lane core-audit3: already taken from base 1 by `_c_named_into` (no double shift)
         if not positions:
             continue
-        _position_value_from_base(named.values[i], named.keys[i], base, none_kept)
+        _position_value_from_base(named.values[i], named.keys[i], base, none_kept, text_refused)
 
 
-def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, none_kept: Bool) raises:
+def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, none_kept: Bool,
+                              text_refused: String) raises:
     """ONE given value of a param marked "positions" taken from index base `base` (`_positions_from_base_of`'s body
     per value, and the nested keys' of `_nested_positions_from_base`): a boolean mask kept, a lent view owned, each
-    element checked (`_given_position`) and less `base`, -1 kept. Once per such value of a call given a base."""
+    element checked (`_given_position`) and less `base`, -1 kept. Once per such value of a call given a base.
+    (w408a; the orchestrator's decision) A TEXT value of a param whose text form counts from 0 by its own format
+    (SchemaParam.positions_text: GBDT's interaction_constraints, XGBoost's '[[0, 1], [2, 3]]') is refused in those
+    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before."""
+    if base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0:
+        raise Error(text_refused)
     if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
             and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):
         # (2026-12-16) a BOOLEAN MASK given to a param that takes a mask or positions (TotalCountNormalizer's columns,
@@ -6866,7 +6874,8 @@ def _nested_positions_from_base(e: SchemaEstimator, keys: List[String], values: 
             continue
         ref leaf = schema_estimator_ref(found[0])[].params[found[1]]
         if leaf.positions:
-            _position_value_from_base(named.values[i], named.keys[i], base, leaf.none_number == -1.0)
+            _position_value_from_base(named.values[i], named.keys[i], base, leaf.none_number == -1.0,
+                                      leaf.positions_text)
 
 
 def _has_estimator_param(e: SchemaEstimator) -> Bool:
@@ -8507,6 +8516,12 @@ def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaVa
         ref e = schema_estimator_ref(entry[].record.index)[]
         for j in range(len(e.params)):  # small-loop(the estimator's params, once per such read)
             if e.params[j].name == wanted and e.params[j].positions:
+                if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
+                        and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):
+                    # (w408a) a BOOLEAN MASK kept for a param that takes a mask or positions (TotalCountNormalizer's
+                    # columns): never shifted, as `_position_value_from_base` takes it (was: a 1-based get_params
+                    # answered the mask [1, 0, 1] as [2, 1, 2])
+                    break
                 var base = entry[].index_base
                 # (lane capi-root2: -1, no position in every base (decided item 4), is answered as -1)
                 if value.kind == SCHEMA_VALUE_INT and value.integer != -1:
