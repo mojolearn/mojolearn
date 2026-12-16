@@ -307,6 +307,11 @@
        {"name": "passed", "dtype": "BOOL", "shape": [], "values": [0]},
        {"name": "report", "dtype": "TEXT", "shape": [], "texts": ["{\"passed\": false, \"mismatches\": [{\"input\": 0, \"difference\": 0.5, \"tolerance\": 0.01}]}"]}
      ]},
+    {"doc": "spatial_autocorr of three genes, the first (1) and the last (3) asked for: canned as the core answers a caller of index base 1 (R, Julia, MATLAB), the genes sorted by the statistic",
+     "path": "spatial_autocorr", "answer": "canned",
+     "arrays": [{"name": "X", "optional": false}, {"name": "connectivities", "optional": false}, {"name": "genes", "optional": true}],
+     "outputs": [{"name": "genes", "kind": "data", "dtype": "I32"}, {"name": "I", "kind": "data", "dtype": "F32"}],
+     "fields": [{"name": "genes", "dtype": "I32", "shape": [2], "values": [3, 1]}, {"name": "I", "dtype": "F32", "shape": [2], "values": [0.5, 0.25]}]},
     {"doc": "A SCHEMA FUNCTION THE SCHEMA ANSWER DOES NOT COVER (its arrays a list, its outputs per item): train_test_split's train and test lists, each item an array of the caller's (canned: X's and y's shapes), as the core nests them ('<output>.<i>', the output a LIST)",
      "path": "model_selection.train_test_split", "answer": "canned",
      "arrays": [{"name": "arrays", "optional": false}, {"name": "stratify", "optional": true}],
