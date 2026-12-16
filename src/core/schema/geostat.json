@@ -92,11 +92,11 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "x_any_rank": true, "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "input_names": {"X": "lags", "y": "semivariance", "sample_weight": "weights"},
+        {"name": "fit", "op": "FIT", "doc": "Fit the model's partial sill, range and nugget to an empirical variogram: `lags` (the distances, one value each), `semivariance` (one value per lag) and optional `weights` (one non-negative value per lag; not allowed together with weight=True, which uses PyKrige's logistic weights favouring the short lags). The fit minimises the chosen loss ('soft_l1' by default, 'linear' for plain least squares) and stores psill_, range_, nugget_, sill_, n_iter_ and converged_. Raises ValueError when the lengths differ, no lag is given, no lag is above 0, or a value is not finite. Returns the estimator.", "x_any_rank": true,"inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "input_names": {"X": "lags", "y": "semivariance", "sample_weight": "weights"},
          "note": "Python's fit(lags, semivariance, weights=None): X the lags (n x 1), y the semivariances, sample_weight the weights (old door geostat_door `geo_model_fit`, geostat/geostat_member.mojo `_model_fit`)."},
-        {"name": "variogram", "op": "PREDICT", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
+        {"name": "variogram", "op": "PREDICT", "doc": "The semivariance of the model at each distance in `h` (an array of any shape, non-negative and finite), returned as float32 in the shape of h. It uses the fitted parameters after fit, and before fit the constructor's psill, range and nugget, so an unfitted model can be evaluated. Raises ValueError for a negative or non-finite distance or invalid parameters (a negative psill or nugget, a range not above 0 for any model but 'nugget').", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
          "note": "variogram(h): X is h, any rows x cols; the semivariance at each distance, in h's shape (`geo_model_eval` which 0)."},
-        {"name": "covariance", "op": "TRANSFORM", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
+        {"name": "covariance", "op": "TRANSFORM", "doc": "The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance.", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
          "note": "covariance(h): sill - variogram(h), in h's shape (`geo_model_eval` which 1)."}
       ],
       "attributes": [
@@ -216,9 +216,9 @@
          "stage": "construct", "value": "str", "doc": "Accepted for PyKrige compatibility; unused."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self",
+        {"name": "fit", "op": "FIT", "doc": "Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator.", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self",
          "note": "The C form of the construction on new data (PyKrige fits in the constructor; Python has no fit): X n x 2 the coordinate columns x, y; y the values; the constructor's settings (geostat/geostat_member.mojo `_krige_fit`, the same body as the construction)."},
-        {"name": "execute", "op": "PREDICT", "inputs": [], "python_positional": ["style", "xpoints", "ypoints", "mask", "backend", "n_closest_points"],
+        {"name": "execute", "op": "PREDICT", "doc": "Krige the target points and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer of at least 1 for simple kriging and at least 2 for ordinary kriging, and at most the number of data points). Style 'masked' and its mask are not available. Raises NotFittedError on a state still being restored, ValueError for a non-finite or non-one-dimensional axis, and ValueError when a kriging system is not positive definite (coincident data points need a nugget).", "inputs": [], "python_positional": ["style", "xpoints", "ypoints", "mask", "backend", "n_closest_points"],
          "params": [
            {"name": "style", "type": "enum", "required": true, "default": null, "pack": {"option": 12},
             "spellings": {"points": 0, "grid": 1},
@@ -371,9 +371,9 @@
          "stage": "construct", "value": "str", "doc": "Accepted for PyKrige compatibility; unused."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self",
+        {"name": "fit", "op": "FIT", "doc": "Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator.", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self",
          "note": "The C form of the construction on new data (PyKrige fits in the constructor; Python has no fit): X n x 2 the coordinate columns x, y; y the values; the constructor's settings."},
-        {"name": "execute", "op": "PREDICT", "inputs": [], "python_positional": ["style", "xpoints", "ypoints", "mask", "backend", "n_closest_points"],
+        {"name": "execute", "op": "PREDICT", "doc": "Krige the target points and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer of at least 1 for simple kriging and at least 2 for ordinary kriging, and at most the number of data points). Style 'masked' and its mask are not available. Raises NotFittedError on a state still being restored, ValueError for a non-finite or non-one-dimensional axis, and ValueError when a kriging system is not positive definite (coincident data points need a nugget).", "inputs": [], "python_positional": ["style", "xpoints", "ypoints", "mask", "backend", "n_closest_points"],
          "params": [
            {"name": "style", "type": "enum", "required": true, "default": null, "pack": {"option": 12},
             "spellings": {"points": 0, "grid": 1},
@@ -546,9 +546,9 @@
          "stage": "construct", "value": "str", "doc": "Accepted for PyKrige compatibility; unused."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self",
+        {"name": "fit", "op": "FIT", "doc": "Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator.", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self",
          "note": "The C form of the construction on new data (PyKrige fits in the constructor; Python has no fit): X n x 2 the coordinate columns x, y; y the values; the constructor's settings and specified drifts."},
-        {"name": "execute", "op": "PREDICT", "inputs": [], "python_positional": ["style", "xpoints", "ypoints", "mask", "backend", "specified_drift_arrays"],
+        {"name": "execute", "op": "PREDICT", "doc": "Krige the target points with the drift terms and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. A model built with specified drifts needs specified_drift_arrays, one row of values at the targets per specified drift. Every target is kriged from all data points (there is no moving window here). Style 'masked' and its mask are not available. Raises ValueError for a non-finite or non-one-dimensional axis, a missing or wrongly sized drift array, or a kriging system that is not positive definite.", "inputs": [], "python_positional": ["style", "xpoints", "ypoints", "mask", "backend", "specified_drift_arrays"],
          "params": [
            {"name": "style", "type": "enum", "required": true, "default": null, "pack": {"option": 12},
             "spellings": {"points": 0, "grid": 1},
@@ -715,9 +715,9 @@
          "stage": "construct", "value": "str", "doc": "Accepted for PyKrige compatibility; unused."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self",
+        {"name": "fit", "op": "FIT", "doc": "Build the kriging system on new data with the constructor's settings, as constructing the object with these data does: `X` holds the data coordinates, one row per data point and one column per axis (x and y; x, y and z in three dimensions), and `y` the value at each point. The experimental variogram is binned into nlags lags and, unless variogram_parameters was given, the variogram model is fitted to it. Takes no sample weights. Raises ValueError for fewer than two data points, a wrong number of columns or values, or a non-finite value. Returns the estimator.", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self",
          "note": "The C form of the construction on new data (PyKrige fits in the constructor; Python has no fit): X n x 3 the coordinate columns x, y, z; y the values; the constructor's settings."},
-        {"name": "execute", "op": "PREDICT", "inputs": [], "python_positional": ["style", "xpoints", "ypoints", "zpoints", "mask", "backend", "n_closest_points"],
+        {"name": "execute", "op": "PREDICT", "doc": "Krige the target points in three dimensions and return (kvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y, z) triple of the three axes, in a result of shape (len(zpoints), len(ypoints), len(xpoints)); with style 'points' they are the triples (xpoints[i], ypoints[i], zpoints[i]), one result each. Every target is kriged from all data points, or with n_closest_points from that many nearest data points only (an integer from 2 to the number of data points). Style 'masked' and its mask are not available. Raises ValueError for a non-finite or non-one-dimensional axis, or a kriging system that is not positive definite (coincident data points need a nugget).", "inputs": [], "python_positional": ["style", "xpoints", "ypoints", "zpoints", "mask", "backend", "n_closest_points"],
          "params": [
            {"name": "style", "type": "enum", "required": true, "default": null, "pack": {"option": 12},
             "spellings": {"points": 0, "grid": 1},
