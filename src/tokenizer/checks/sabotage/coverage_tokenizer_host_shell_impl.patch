@@ -27,7 +27,7 @@
          lengths[id] = Int64(m)
      if nm > 0:
 @@ -487,7 +497,7 @@
-     for i in range(n):
+     for i in range(size):
          lengths.append(len(toks[i]))
          for j in range(len(toks[i])):
 -            arena.append(toks[i][j])
