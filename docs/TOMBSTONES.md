@@ -27095,3 +27095,21 @@ each marker now live. Nothing here was deleted or rewritten.
   experiments/removed patch. Bits: none.
 - Left as found: the N07 card's manifest.json and compile_matrix.json still name its deleted sources (cards.json,
   six_lane catalogs and tree inventories cross-reference N07); not a finding of the merge checks.
+
+## I10 CARD: experiments/performance_ideas/I10 deleted whole (lane w406-merge-checks, 2026-12-16)
+
+- What it was: the shared-catalog card "reduce ordered training status from per-tile contributions": `check.mojo` (a
+  fused finite-status snapshot and the byte-LM step's live-status contract), `manifest.json`, `compile_matrix.json`
+  and `native_arms.json` (arms built with `MOJOLEARN_TRAIN_LIVE_STATUS=1` over a `MOJOLEARN_STEP_GLUE_TRIAL=1` base).
+- Why deleted: both defines are gone (MOJOLEARN_STEP_GLUE_TRIAL deleted 2026-11-15; MOJOLEARN_TRAIN_LIVE_STATUS removed
+  2026-12-03 by lane/purge-neural, refused in core/experiment_guards_neural.mojo), and check.mojo no longer built: it
+  imported training/checks/step_glue_check.mojo, deleted by e1cd993f23 (tools/ops/check_imports_defined.py: module not
+  found).
+- Proof nothing builds or runs it: no build root, native check list, pixi task or workflow names the files; the only
+  runners were the generic recipe tools, which take an idea id and report a missing manifest as "missing".
+- Kept: the byte-LM step and its optimizer (src/training/) are untouched. The index rows (experiments/AB_EXPERIMENT_INDEX.md,
+  experiments/apple_fast_trees/EXPERIMENT_INDEX.md, experiments/apple_fast_neural_20261006/EXPERIMENT_INDEX.md) say
+  deleted; the experiments/neural_identical_ab inventories that name I10/native_arms.json as NN61's legacy experiment
+  are history and stay.
+- Recoverable at `fcacba8b86` (`git checkout fcacba8b86 -- experiments/performance_ideas/I10`). No patch (its defines'
+  records are already in this file and EXPERIMENTS.md), no inline marker (no code site left). Bits: none.

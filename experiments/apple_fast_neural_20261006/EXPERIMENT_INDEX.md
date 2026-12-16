@@ -1068,9 +1068,9 @@ API A/B: materialized logits + CE + backward versus chunked_lm_head_loss, preser
 
 ### Existing I10 — reduce ordered training status from per-tile contributions
 
-**Mode:** `identical`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/I10/manifest.json](../../experiments/performance_ideas/I10/manifest.json).
+**Mode:** `identical`. **Historical declared status:** `source_ready`. **Manifest:** experiments/performance_ideas/I10/manifest.json (deleted 2026-12-16, recoverable at `fcacba8b86`).
 
-**Implementation/caller files:** [experiments/performance_ideas/I10/check.mojo](../../experiments/performance_ideas/I10/check.mojo), [training/checks/optimizer.mojo](../../src/training/checks/optimizer.mojo), [training/byte_lm.mojo](../../src/training/byte_lm.mojo).
+**Implementation/caller files:** experiments/performance_ideas/I10 (deleted 2026-12-16, recoverable at `fcacba8b86`), [training/checks/optimizer.mojo](../../src/training/checks/optimizer.mojo), [training/byte_lm.mojo](../../src/training/byte_lm.mojo).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
