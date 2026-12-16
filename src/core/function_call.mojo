@@ -1888,8 +1888,8 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
             raise Error("ValueError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
                 + String(base) + " in this language; item number " + String(bad + 1) + " of " + lay.arrays[i].name
                 + " is " + String(value) + ", below " + String(base)
-                + (" (-1 is no position; 0 and other negative values name none here)" if lay.arrays[i].positions_none
-                   else " (0 and negative values name no position here)"))
+                + (String(" (-1 is no position; 0 and other negative values name none here)")
+                   if lay.arrays[i].positions_none else String(" (0 and negative values name no position here)")))
         held.address[i] = dst
         held.buffers.append(buffer^)
 

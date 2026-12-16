@@ -324,6 +324,25 @@ test_that("spatial_autocorr's genes go and come as R counts them, from 1 (first 
   expect_true(is.integer(out$genes), info = class(out$genes))
 })
 
+test_that("spatial_autocorr's genes omitted send none; 0, p + 1 and -1 go as R gave them, for the core to refuse", {
+  # (w408a: Andrew's "first, last, invalid and omitted". Omitted: no genes array at all (the core then answers every
+  # gene, from 1: tests/native/spatial_autocorr_genes_base_check.mojo case 5). Invalid: R neither checks nor shifts
+  # nor drops them (R's own negative index would DROP an item): the values reach the core as given, with
+  # "__index_base__" 1, and the core refuses them in words (the same native check, cases 2, 3 and 4))
+  X <- matrix(as.double(1:12), nrow = 4, dimnames = list(NULL, c("g1", "g2", "g3")))
+  conn <- matrix(c(0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0), nrow = 4)
+  spatial_autocorr(X, conn)
+  rec <- stub_call("stub.last")$call
+  expect_false(any(startsWith(strsplit(rec, "\n", fixed = TRUE)[[1L]], "array genes ")), info = rec)
+  expect_true(has(record_line(rec, "value __index_base__"), "integer=1"), info = rec)
+  for (g in c(0L, ncol(X) + 1L, -1L)) {
+    spatial_autocorr(X, conn, genes = g)
+    rec <- stub_call("stub.last")$call
+    expect_true(has(record_line(rec, "array genes"), "dtype=I32", "rank=1 shape=1", sprintf("sum=%d", g)), info = rec)
+    expect_true(has(record_line(rec, "value __index_base__"), "integer=1"), info = rec)
+  }
+})
+
 test_that("the SingleCellExperiment autocorr frame names its rows by the genes as answered, from 1 (no + 1)", {
   # (R/single_cell.R `.sce_pack` autocorr_frame: genes 1 and 3 are the first and the last feature; with the old + 1L
   # the last would be NA and the first the second gene)
