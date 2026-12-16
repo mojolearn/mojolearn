@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """Session.interpolate, pixel_shuffle, pixel_unshuffle and pad(mode='reflect' | 'replicate') (lane
 session-ops-resize, 2026-11-25; session codes 150..153, autograd/session_ops_resize.mojo), through the call the
 Python door makes (`OpsSession.op(code, [x], ints, floats)`).

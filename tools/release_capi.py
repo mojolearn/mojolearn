@@ -92,7 +92,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     fast libraries imported) and runs the install checks of the languages that link the core when a
                     program is built (tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO: go, rust, cpp and mojo
                     must take the GPU library with no library named; rows <language>-<vendor>; on AMD the row
-                    bound-hip, the device memory a linked program holds); submitted, then read on a rerun
+                    bound-hip, the device memory a linked program holds) and THE FAST CHECKS (tools/ops/check_tiers.py
+                    THE FAST CHECKS: the few native checks that cover the code only a `fast` build compiles, their
+                    programs compiled by build-linux, run on this GPU beside the candidate's fast library; the table
+                    verdicts-<target>_fast.tsv); submitted, then read on a rerun
   gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942 (hip)
   admit             THE RELEASE'S ONE VERIFICATION: the core verify evidence of every column (cpu from build-linux's
                     box, metal from smoke-macos, cuda and ptx from gate-nvidia, hip from gate-amd) admitted by
@@ -204,6 +207,10 @@ LINKED_DIR = "install-linked"
 LINKED_LANGUAGES = VT.LINKED_LANGUAGES
 #: a gate's vendor -> the vendor word of its linked rows (tools/ops/verdict_table.py THE LINKED ROWS)
 LINKED_WORD = {step[len("gate-"):]: word for word, step in VT.LINKED_VENDORS.items()}
+#: the directory of the fast checks' results under a gate job's (tools/ops/capi_gpu_gate_job.sh CAPI_FAST_CHECKS)
+#: and of their programs under the release build's (capi_release_build_job.sh CAPI_FAST_CHECKS), with the digests' file
+FAST_DIR = "fast-checks"
+FAST_SUMS = "FAST-SHA256SUMS"
 STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
          "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "crates", "record")
 #: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
@@ -589,6 +596,7 @@ class Release:
         if isinstance(self, Candidate):
             return line   # a measurement build dispatches no GitHub workflow (the two below are release-only)
         line += "; " + self.release_native(st["job"], dest)
+        line += "; " + self.release_fast(st["job"], dest)
         line += "; " + self.release_installs(st["job"], dest)
         return line + "; " + self.dispatch_release_workflows(st)
 
@@ -628,6 +636,40 @@ class Release:
                          "writes them after the wheels are packed (CAPI_NATIVE)" % (job, dest))
         n = self.take_native(found[0], "linux")
         return "%d Linux native archives in %s" % (n, self.native("linux"))
+
+    def release_fast(self, job, dest):
+        """THE FAST CHECKS' PROGRAMS: the release build job compiled them for each GPU gate (tools/ops/
+        capi_release_build_job.sh CAPI_FAST_CHECKS, results fast-checks/); here each archive is checked against
+        FAST-SHA256SUMS and kept in the release's directory for the candidate, which the gates fetch them from."""
+        found = sorted(Path(dest).rglob(FAST_DIR + "/" + FAST_SUMS))
+        if not found:
+            raise Failed("%s left no fast check programs (%s/%s under %s): the release's Linux build compiles them "
+                         "(CAPI_FAST_CHECKS)" % (job, FAST_DIR, FAST_SUMS, dest))
+        out = self.rel / FAST_DIR
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        shutil.copy2(found[0], out / FAST_SUMS)
+        for line in found[0].read_text().splitlines():
+            if line.strip():
+                shutil.copy2(found[0].parent / line.split(None, 1)[1].strip(), out)
+        return "%d archives of fast check programs in %s" % (len(self.fast_assets()) - 1, out)
+
+    def fast_assets(self):
+        """The candidate's archives of THE FAST CHECKS' PROGRAMS, one per target of check_tiers.FAST_TARGETS, each of the
+        bytes its FAST-SHA256SUMS line names, and that file. They ship nothing to PyPI."""
+        sums = self.rel / FAST_DIR / FAST_SUMS
+        if not sums.is_file():
+            raise Owed("the fast checks' programs are not made yet (build-linux)")
+        listed = {n.strip(): h for h, n in (ln.split(None, 1) for ln in sums.read_text().splitlines() if ln.strip())}
+        want = ["fast-checks-%s.tar.gz" % t for t in VT.CT.FAST_TARGETS]
+        if sorted(listed) != sorted(want):
+            raise Failed("%s names %s, not %s" % (sums, sorted(listed) or "nothing", want))
+        for name in want:
+            path = sums.parent / name
+            if not path.is_file() or sha256(path) != listed[name]:
+                raise Failed("%s does not match its %s" % (path, FAST_SUMS))
+        return [sums.parent / name for name in want] + [sums]
 
     def linux_artifacts(self):
         """The sha256 of the release's dist/linux/SHA256SUMS (the Linux wheels build-linux fetched and checked), "" before
@@ -898,6 +940,7 @@ class Release:
         sums = self.sums()
         keys = self.keys_bundle()
         native = self.native_assets()
+        fast = self.fast_assets()
         logs = self.rel / "logs"
         rc = run(["gh", "release", "view", self.candidate_tag, "--repo", REPO, "--json", "assets"],
                  logs / "candidate-view.log", check=False)
@@ -906,11 +949,12 @@ class Release:
                  "--title", "Release candidate %s (%s)" % (self.version, self.commit[:12]),
                  "--notes", "The exact wheels the release gates install and the publication uploads (SHA256SUMS); "
                             "the native archives of the same library files and the Homebrew formula over them "
-                            "(NATIVE-SHA256SUMS, mojolearn.rb).",
-                 *self.wheels(), sums, keys, *native], logs / "candidate-create.log")
+                            "(NATIVE-SHA256SUMS, mojolearn.rb); the programs of the checks the GPU gates run over the "
+                            "fast libraries (FAST-SHA256SUMS).",
+                 *self.wheels(), sums, keys, *native, *fast], logs / "candidate-create.log")
         else:
             have = {a["name"] for a in json.loads((logs / "candidate-view.log").read_text()).get("assets", [])}
-            missing = [p for p in [*self.wheels(), sums, keys, *native] if p.name not in have]
+            missing = [p for p in [*self.wheels(), sums, keys, *native, *fast] if p.name not in have]
             if missing:
                 run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber", *missing],
                     logs / "candidate-upload.log")
@@ -1012,13 +1056,42 @@ class Release:
         if problems:
             raise Failed("the linked rows of %s after the write: %s" % (self.commit[:12], "; ".join(problems)))
 
+    def fast_owed(self, vendor):
+        """What is missing of THE FAST CHECKS of VENDOR's GPU gate (verdict_table.release_fast_gate: the table of its
+        fast column written for the frozen commit, every check that runs there passed); [] when it is all there. The
+        selection is read from this checkout once per release run."""
+        if self._fast_checks is None:
+            self._fast_checks = VT.CT.fast_checks(ROOT)
+        return VT.release_fast_gate(ROOT, self.commit, (LINKED_WORD[vendor],), self._fast_checks)
+
+    #: check_tiers.fast_checks of the checkout, read when first asked for (fast_owed)
+    _fast_checks = None
+
+    def write_fast(self, vendor, job, dest):
+        """THE FAST COLUMN from a green gate job's fast-checks/ (verdict_table.write_latest, a device job's write):
+        docs/tests/latest/verdicts-<target>_fast.tsv at the frozen commit, then read back as the publish gate reads it."""
+        found = sorted(Path(dest).rglob(FAST_DIR + "/verdict-table/keys.tsv"))
+        if not found:
+            raise Failed("no %s/verdict-table/ in the results of %s (the box job did not run the fast checks, or could "
+                         "not key them: %s.log)" % (FAST_DIR, job, FAST_DIR))
+        run_dir = found[-1].parent.parent
+        sha = VT.read_keys(found[-1])[0].get("sha")
+        if sha != self.commit:
+            raise Failed("the fast checks of %s ran at %s, not the frozen %s" % (job, str(sha)[:12], self.commit[:12]))
+        rc, written = VT.write_latest(ROOT, run_dir, device_only=True)
+        if rc != 0:
+            raise Failed("the fast checks of %s (%s): %s" % (job, run_dir, written))
+        problems = self.fast_owed(vendor)
+        if problems:
+            raise Failed("the fast checks of %s after the write: %s" % (self.commit[:12], "; ".join(problems[:15])))
+
     def gate(self, vendor):
         step = "gate-" + vendor
         if not self.done("candidate"):
             raise Owed("the candidate is not published to its GitHub release yet")
-        # (the linked rows are of this release's packages, never carried: without them the job runs, and its columns are
-        # reused by their keys)
-        if self.taken_by_content(vendor) and not self.linked_owed(vendor):
+        # (the linked rows are of this release's packages, never carried, and the fast checks' table is of this commit:
+        # without either the job runs, and its columns are reused by their keys)
+        if self.taken_by_content(vendor) and not self.linked_owed(vendor) and not self.fast_owed(vendor):
             for c, (src, _lib) in COLUMNS.items():
                 if src == step:
                     self.keep_report(c, self.advance(c))
@@ -1038,7 +1111,10 @@ class Release:
                # native archives: go, rust, cpp and mojo must take the GPU library with no library named (rows
                # <language>-<vendor>: never the Linux build's install rows) and, on AMD, the row bound-hip measures
                # the device memory a linked program holds (the linked default's deciding measurement); read below
-               "CAPI_INSTALL_LINKED=1"]
+               "CAPI_INSTALL_LINKED=1",
+               # THE FAST CHECKS (capi_gpu_gate_job.sh CAPI_FAST_CHECKS): the native checks that reach code only a `fast`
+               # build compiles, over the candidate's fast library of this commit; their table is written below
+               "CAPI_FAST_CHECKS=" + self.commit]
         if self.record_all:
             env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
         elif self.state.get("keys_bundle_sha256"):
@@ -1068,8 +1144,8 @@ class Release:
         dest = self.rel / step
         rc = run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
                  logs / (step + "-fetch.log"), check=False)
-        # (the job's own SUMMARY.md: the linked languages' install checks keep theirs in install-linked/, read after)
-        summary = sorted(p for p in dest.rglob("SUMMARY.md") if p.parent.name != LINKED_DIR)
+        # (the job's own SUMMARY.md: the linked languages and the fast checks keep theirs in their own directories)
+        summary = sorted(p for p in dest.rglob("SUMMARY.md") if p.parent.name not in (LINKED_DIR, FAST_DIR))
         if rc != 0 or not summary:
             raise Owed("no final results of %s yet" % st["tag"])
         result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
@@ -1096,6 +1172,7 @@ class Release:
             self.keep_report(c, reports[-1])
             self.keep_record(c, reports[-1].parent / "column.record.json.gz")
         self.write_linked(vendor, st["tag"], dest)
+        self.write_fast(vendor, st["tag"], dest)
         return "green (%s)" % st["tag"]
 
     def step_gate_nvidia(self):

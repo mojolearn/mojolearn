@@ -26,24 +26,33 @@ WHAT IS REFUSED, one line each, `FASTONLY REFUSE <file>:<line> <what>`:
     after a `:` or a `;` (this reader and tools/bincache.py parse_imports read an import only as its own line);
   - an import whose condition names a word the function binds itself (a parameter or a local of the row's name);
   - a line `# fast-only:` that is not the exact marker text at the exact place (such a file is NOT marked);
+  - a marked `__init__.mojo`: every import of a module of its package compiles it, and no import names it;
+  - a marked module with an `@export`: an exported function may be emitted wherever its file is read, taken branch or
+    not;
+  - a marked module reached through its package's name (`import pkg`, `from a import pkg`, then `pkg.mod_fast.go()`) or
+    by `from pkg import *` beside a use of its name: name the module in an import of its own, in the branch;
+  - an import line this reader cannot read in a file that names a marked module;
   - a marked module and a module it imports that import each other (the module it was cut from: a cycle);
   - a row of THE CONDITIONS that an import relies on and whose proof no longer holds in this tree.
+With --staged, also a file that cannot be read: an importer nobody read proves nothing.
 An unmarked file named `*_fast.mojo` or `fast_*.mojo` is a `FASTONLY NOTE` only (many are shared by design), as is a
 row of the table that names no file of this tree.
 
 THE CONDITIONS (the one table, `CONDITIONS`). Each row is a condition text that is False in every identical build,
 with the file that proves it. A row is either
-  - a BASE row: the facts it stands on are exact source lines (`facts`); the lint refuses the row when one of them
-    is no longer in its file, so a changed definition cannot keep a stale proof; or
+  - a BASE row: the facts it stands on are exact source statements (`facts`), a function given as its whole body in
+    order; the lint refuses the row when one of them is no longer in its file, so a changed definition cannot keep a
+    stale proof (a `comptime assert`, a comment or a docstring between two of them changes no value and is passed over); or
   - a DERIVED row: a `comptime NAME = <expression>` of one of the row's files (`homes`); the lint reads that
-    definition in this tree and evaluates the expression with the same table (`and`, `or`, `not`, parentheses;
-    anything else is unknown). The row holds only when every definition of the name in those files evaluates False,
-    and the refusal or the `--conditions` listing prints the file:line it read.
-A name is taken for the row's only when the importing file gets it from one of the row's files (it is that file, or it
-imports the name from it, through at most a few modules that pass it on): another constant of the same name proves
-nothing. A branch is dead when its own condition is False or an earlier condition of the same chain is True (`==` and
-`!=` of one pair are each other's negation). An import under any other condition is refused until its condition has a
-row with its proof.
+    definition in this tree and evaluates the expression with the same table (`and`, `or`, `not`, parentheses,
+    `a if c else b`; anything else is unknown). The row holds only when every definition of the name in those files
+    evaluates False, and the refusal or the `--conditions` listing prints the file:line it read.
+A name is taken for the row's only when the importing file gets it from one of the row's files (it is that file and
+defines the name, or every import of the name in it leads to one, through at most a few modules that pass it on, under
+its own name): another constant of the same name, or another constant renamed to it with `as`, proves nothing. Both
+names of a comparison are held to this. A branch is dead when its own condition is False or an earlier condition of the
+same chain is True (`==` and `!=` of one pair are each other's negation). An import under any other condition is refused
+until its condition has a row with its proof.
 
 WHAT AN IDENTICAL KEY MAY DO WITH THIS (`key_skip`, read by tools/ops/capi_split.py `identical_key_skip`). When this
 lint passes on the STAGED tree of the shipped libraries with rule (c) off (every staged file is compiled into a
@@ -78,18 +87,25 @@ SPDX_HEAD = "# SPDX-License-Identifier"
 
 T, F, U = "T", "F", "U"
 
+#: the identical mode is the define: the whole body of the one function that says so
+_PROFILE_FACTS = (
+    ("core/package_profile.mojo", "from std.sys.compile import is_defined"),
+    ("core/package_profile.mojo", "def identical_mode_enabled() -> Bool:\n"
+                                  '    return is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()'),
+)
 _NUMERIC_FACTS = (
     ("checks/numerics.mojo", "comptime GLOBAL_NUMERIC_MODE = _checked_numeric_mode()"),
-    ("checks/numerics.mojo", "    comptime if identical_mode_enabled():"),
-    ("checks/numerics.mojo", "        return NUMERIC_IDENTICAL"),
+    ("checks/numerics.mojo", "from core.package_profile import identical_mode_enabled"),
+    ("checks/numerics.mojo", "def _checked_numeric_mode() -> Int:\n    comptime if identical_mode_enabled():\n"
+                             "        return NUMERIC_IDENTICAL\n    return NUMERIC_FAST"),
     ("checks/numerics.mojo", "comptime NUMERIC_FAST = 0"),
     ("checks/numerics.mojo", "comptime NUMERIC_IDENTICAL = 1"),
-    ("core/package_profile.mojo", '    return is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()'),
-)
+) + _PROFILE_FACTS
 _NUMERIC_WHY = ("checks/numerics.mojo:16-23 `_checked_numeric_mode` returns NUMERIC_IDENTICAL whenever "
                 "core/package_profile.mojo:41-45 `identical_mode_enabled` is true, which is -D "
                 "MOJOLEARN_NUMERIC_IDENTICAL: every identical build passes it (tools/ops/capi_build.sh)")
-_ROUTE_FACTS = (("core/member_route_rule.mojo", "comptime MEMBER_ROUTE_MODE = Int(GLOBAL_NUMERIC_MODE)"),) + _NUMERIC_FACTS
+_ROUTE_FACTS = (("core/member_route_rule.mojo", "comptime MEMBER_ROUTE_MODE = Int(GLOBAL_NUMERIC_MODE)"),
+                ("core/member_route_rule.mojo", "from checks.numerics import GLOBAL_NUMERIC_MODE")) + _NUMERIC_FACTS
 _ROUTE_WHY = "core/member_route_rule.mojo:52: the numeric mode as an Int (NUMERIC_FAST is 0, NUMERIC_IDENTICAL is 1)"
 
 
@@ -108,7 +124,11 @@ CONDITIONS = [
     _base("FAST_BUILD", ["checks/mode_policy.mojo"],
           [("checks/mode_policy.mojo", "comptime FAST_BUILD = POLICY_BUILD != POLICY_BUILD_IDENTICAL"),
            ("checks/mode_policy.mojo", "comptime POLICY_BUILD = _policy_build()"),
-           ("checks/mode_policy.mojo", "        return POLICY_BUILD_IDENTICAL")],
+           ("checks/mode_policy.mojo", "from core.package_profile import identical_mode_enabled"),
+           ("checks/mode_policy.mojo", "def _policy_build() -> Int:\n    comptime if identical_mode_enabled():\n"
+                                       '        comptime if is_defined["MOJOLEARN_MODE_FAST_ROWS"]():\n'
+                                       "            return POLICY_BUILD_FAST_ROWS\n        return POLICY_BUILD_IDENTICAL"),
+           *_PROFILE_FACTS],
           "checks/mode_policy.mojo:252, :228 and `_policy_build` :210-215: POLICY_BUILD_IDENTICAL whenever -D "
           "MOJOLEARN_NUMERIC_IDENTICAL is given without -D MOJOLEARN_MODE_FAST_ROWS (an identical build gives no "
           "other define: tools/ops/capi_split.py identical_key_skip reads the flags)"),
@@ -170,15 +190,16 @@ CONDITIONS = [
 
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
 _COMPARE = re.compile(r"^(.+?) (==|!=) (.+)$")
-_OPERATOR = re.compile(r"(and|or|not)(?!\w)")
+_OPERATOR = re.compile(r"(and|or|not|if|else)(?!\w)")
 _FROM = re.compile(r"^from\s+(\.*[A-Za-z_][\w.]*|\.+)\s+import\s+(.*)$")
 _IMPORT = re.compile(r"^import\s+(.+)$")
 _HEADER = re.compile(r"^(?:comptime (?=if |elif )|(?=elif ))(if|elif) (.+):$")
 _ONE_LINE = re.compile(r"[:;] *(?:from +[\w.]+ +import\b|import +[A-Za-z_])")
 _STRINGS = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 _PARAMETER = re.compile(r"\b(\w+) ?:")
-_LOCAL = re.compile(r"^(?:comptime|var|alias|ref) (\w+)\b")
+_LOCAL = re.compile(r"^(?:(?:comptime for|comptime|var|alias|ref|for) )?(\w+) ?(?:=(?!=)|:|,|in\b)")
 _WORD = re.compile(r"\w+")
+_NAME = re.compile(r"\b[A-Za-z_]\w*\b")
 _BIND_DEPTH = 6
 
 
@@ -232,8 +253,10 @@ def logical_lines(text: str) -> list[tuple[int, int, str]]:
             continue
         if c in "\"'":
             if text.startswith(c * 3, i):
-                end = text.find(c * 3, i + 3)
-                end = n if end < 0 else end + 3
+                end = i + 3
+                while end < n and not text.startswith(c * 3, end):
+                    end += 2 if text[end] == "\\" else 1  # a quoted `\"""` closes nothing
+                end = min(n, end + 3)
                 line += text.count("\n", i, end)
                 buf.append('""')
                 i = end
@@ -282,6 +305,15 @@ def imports_of(lines) -> list[tuple[int, int, int, str, list[str]]]:
     return out
 
 
+def import_names(code: str) -> list[tuple[str, str]]:
+    """[(the name as its module defines it, the name this file reads it by)] of one `from ... import ...` statement."""
+    m = _FROM.match(code)
+    if not m:
+        return []
+    words = [p.split() for p in m.group(2).strip("() ").split(",") if p.strip()]
+    return [(w[0], w[2] if len(w) == 3 and w[1] == "as" else w[0]) for w in words]
+
+
 # ---------------------------------------------------------------- the condition logic
 
 def _skip_group(text: str, i: int) -> int:
@@ -307,8 +339,8 @@ def _skip_group(text: str, i: int) -> int:
 
 
 def tokens(text: str) -> list[tuple[str, str]]:
-    """The condition as ("(" | ")" | "and" | "or" | "not" | "atom", text): a subscript and a call's parentheses
-    belong to their atom."""
+    """The condition as ("(" | ")" | "and" | "or" | "not" | "if" | "else" | "atom", text): a subscript and a call's
+    parentheses belong to their atom."""
     out: list[tuple[str, str]] = []
     atom: list[str] = []
 
@@ -352,7 +384,8 @@ def tokens(text: str) -> list[tuple[str, str]]:
 
 def evaluate(text: str, atom_value) -> str:
     """T, F or U for the condition `text` in every identical build; `atom_value(atom)` gives each atom's. Anything
-    this grammar does not read (a conditional expression, an operator between groups) is U."""
+    this grammar does not read (an operator between groups) is U. `a if c else b` binds looser than `or`: read as part of
+    an atom, `FAST and x if c else y` was False from its first word, whatever `y` is."""
     toks = tokens(text)
     at = 0
 
@@ -363,6 +396,20 @@ def evaluate(text: str, atom_value) -> str:
         nonlocal at
         at += 1
         return toks[at - 1]
+
+    def p_choice():
+        one = p_or()
+        if peek() != "if":
+            return one
+        take()
+        chosen = p_or()
+        if peek() != "else":
+            raise ValueError(text)
+        take()
+        other = p_choice()
+        if chosen == U:
+            return one if one == other else U
+        return one if chosen == T else other
 
     def p_or():
         vals = [p_and()]
@@ -390,7 +437,7 @@ def evaluate(text: str, atom_value) -> str:
             return {T: F, F: T}.get(v, U)
         if kind == "(":
             take()
-            v = p_or()
+            v = p_choice()
             if peek() != ")":
                 raise ValueError(text)
             take()
@@ -400,7 +447,7 @@ def evaluate(text: str, atom_value) -> str:
         raise ValueError(text)
 
     try:
-        v = p_or()
+        v = p_choice()
     except ValueError:
         return U
     return v if at == len(toks) else U
@@ -469,18 +516,20 @@ class Lint:
                 return rel[len(root):-5].replace("/", ".")
         return rel[:-5].replace("/", ".")
 
-    def resolve(self, importer: str, module: str, names=()) -> list[str]:
-        """The files of this tree the import names: the module, and each imported name that is itself a module."""
+    def dotted(self, importer: str, module: str) -> list[str]:
+        """The full dotted names `module` can have in an import of the file `importer`."""
         package = self.module_name(importer).split(".")[:-1]
         if module.startswith("."):
             dots = len(module) - len(module.lstrip("."))
             base = package[:len(package) - (dots - 1)] if dots > 1 else package
             rest = [p for p in module.lstrip(".").split(".") if p]
-            candidates = [".".join(base + rest)]
-        else:
-            candidates = [module, ".".join(package + [module])]
+            return [".".join(base + rest)]
+        return [module, ".".join(package + [module])]
+
+    def resolve(self, importer: str, module: str, names=()) -> list[str]:
+        """The files of this tree the import names: the module, and each imported name that is itself a module."""
         found = []
-        for cand in candidates:
+        for cand in self.dotted(importer, module):
             for dotted in [cand] + [(cand + "." + n).strip(".") for n in names]:
                 hit = self.module_file.get(dotted)
                 if hit and hit not in found:
@@ -501,22 +550,25 @@ class Lint:
                     return row
         return None
 
-    def binds(self, rel, name, homes, depth=0, seen=None) -> bool:
-        """`name` in file `rel` is the row's: `rel` is one of its files, or imports the name from one (through at
-        most _BIND_DEPTH modules that pass it on)."""
-        if self.home(rel) in homes:
-            return True
+    def binds(self, rel, name, homes, depth=0, seen=frozenset()) -> bool:
+        """`name` in file `rel` is the row's: `rel` is one of its files and defines it, or every import that gives `rel`
+        the name takes it, under its own name, from one (through at most _BIND_DEPTH modules that pass it on). A file
+        that defines the name itself and is none of the row's, or that renames another constant to it, has its own."""
+        if self.definitions(rel, name):
+            return self.home(rel) in homes
         if depth >= _BIND_DEPTH:
             return False
-        seen = seen if seen is not None else set()
-        seen.add(rel)
-        for _at, _line, _indent, module, names in self.imports(rel):
-            if name not in names:
-                continue
-            for target in self.resolve(rel, module):
-                if target not in seen and self.binds(target, name, homes, depth + 1, seen):
-                    return True
-        return False
+        seen = seen | {rel}
+        found = False
+        for at, _line, _indent, module, _names in self.imports(rel):
+            for original, local in import_names(self.lines(rel)[at][2]):
+                if local != name:
+                    continue
+                if original != name or not any(t not in seen and self.binds(t, name, homes, depth + 1, seen)
+                                               for t in self.resolve(rel, module)):
+                    return False
+                found = True
+        return found
 
     def definitions(self, rel, name):
         """[(line, expression)] of every module-level `comptime name = expression` of `rel`."""
@@ -548,10 +600,14 @@ class Lint:
             rel = self.src + home
             if rel not in self.files:
                 return False, "%s is not in this tree" % home
-            lines = self.files[rel].split("\n")
-            hits = [i + 1 for i, line in enumerate(lines) if line.rstrip("\r") == text]
+            # whole statements, one after the other, at their own indentation (a `comptime assert` changes no value)
+            wanted = [(len(t) - len(t.lstrip(" ")), t.strip()) for t in text.split("\n")]
+            lines = [entry for entry in self.lines(rel) if not entry[2].startswith("comptime assert ")]
+            hits = [lines[i][0] for i in range(len(lines) - len(wanted) + 1)
+                    if [entry[1:] for entry in lines[i:i + len(wanted)]] == wanted]
             if not hits:
-                return False, "%s no longer holds the line `%s`" % (home, text.strip())
+                return False, "%s no longer holds %s" % (home, "the line `%s`" % text.strip() if len(wanted) == 1 else
+                                                         "the body of `%s` the row was proven with" % wanted[0][1])
             where.append("%s:%d" % (home, hits[0]))
         return True, where[0]
 
@@ -590,9 +646,10 @@ class Lint:
             if not ok:
                 unknown.append("`%s`: the proof of its row does not hold: %s" % (form, why))
                 return U
-            bound = form if _IDENT.match(form) else form.split(" ", 1)[0]
-            if not self.binds(rel, bound, row["homes"]):
-                unknown.append("`%s` here is not taken from %s" % (bound, " or ".join(row["homes"])))
+            # every name of the form is the row's: the other side of a comparison too (a NUMERIC_FAST of another file)
+            other = [n for n in _NAME.findall(form) if not self.binds(rel, n, row["homes"])]
+            if other:
+                unknown.append("`%s` here is not taken from %s" % (other[0], " or ".join(row["homes"])))
                 return U
             self.used_rows.add(row["name"])
             return value
@@ -609,17 +666,19 @@ class Lint:
         level = indent
         j = at - 1
         inside = False
-        bound: set[str] = set()  # the names the function binds itself: one of them proves nothing about a row
-        while j >= 0:
+        # the names the function binds itself, or a function or struct around it: one of them proves nothing about a row
+        bound: set[str] = set()
+        while j >= 0 and not (inside and level == 0):
             line, ind, code = lines[j]
             if ind < level:
                 level = ind
-                if code.startswith("def ") or code.startswith("async def "):
-                    inside = True
+                if code.startswith(("def ", "async def ", "struct ")):
+                    inside = inside or not code.startswith("struct ")
                     bound.update(_PARAMETER.findall(code))
-                    break
-                levels.append(j)
-            m = _LOCAL.match(code)
+                elif not inside:
+                    levels.append(j)
+            # (past the function's own header only the lines of the scopes around it)
+            m = _LOCAL.match(code) if not inside or ind <= level else None
             if m:
                 bound.add(m.group(1))
             j -= 1
@@ -681,6 +740,44 @@ class Lint:
             k -= 1
         return None
 
+    # -- the ways to a marked module that are no import of it by name
+    def hidden_ways(self, rel, dotted_marked) -> list[tuple[int, str]]:
+        """[(line, what)] of an unmarked file `rel`: an import line this reader cannot read, and a marked module used
+        through its package's name (bound by `import pkg`, `from a import pkg` or a `from pkg import *`)."""
+        out = []
+        ways: dict[str, str] = {}  # the text a use of a marked module starts with -> the module
+        for line, _indent, code in self.lines(rel):
+            if not code.startswith(("from ", "import ")):
+                continue
+            if "`" in code or (code.startswith("from ") and not _FROM.match(code)):
+                out.append((line, "an import line this lint cannot read (`%s`) in a file that names a fast-only module"
+                            % code[:60]))
+                continue
+            bound = []  # (the name this file reads a package by, the package)
+            m = _FROM.match(code)
+            if m:
+                for base in self.dotted(rel, m.group(1)):
+                    for original, local in import_names(code):
+                        bound.append(("", base) if original == "*" else (local, (base + "." + original).strip(".")))
+            else:
+                for part in _IMPORT.match(code).group(1).split(","):
+                    words = part.split()
+                    if words:
+                        bound.append((words[2] if len(words) == 3 else words[0], words[0]))
+            for local, package in bound:
+                for module in dotted_marked:
+                    if module.startswith(package + "."):
+                        ways[(local + "." if local else "") + module[len(package) + 1:]] = module
+        if ways:
+            use = re.compile(r"(?<![\w.])(%s)\s*\." % "|".join(re.escape(w) for w in sorted(ways, key=len, reverse=True)))
+            for line, _indent, code in self.lines(rel):
+                if code.startswith(("from ", "import ")):
+                    continue
+                for m in use.finditer(_STRINGS.sub('""', code)):
+                    out.append((line, "uses the fast-only module %s through its package (`%s`): import the module by its "
+                                      "own name, in the branch" % (ways[m.group(1)], m.group(0))))
+        return out
+
     # -- the whole tree
     def run(self) -> tuple[list[tuple[str, int, str]], list[tuple[str, int, str]], int]:
         """(refusals, notes, imports of marked files read): each (file, line, text), sorted."""
@@ -689,7 +786,16 @@ class Lint:
         for rel, line in self.misplaced.items():
             refuse.append((rel, line, "a `# fast-only:` line that is not the exact marker as the first line after the "
                                       "SPDX line: this file is not marked"))
+        for rel, marker_line in self.marked.items():
+            if rel.rsplit("/", 1)[-1] == "__init__.mojo":
+                refuse.append((rel, marker_line, "a package's __init__.mojo cannot be fast-only: every import of a module "
+                                                 "of the package compiles it"))
+            if "@export" in self.files[rel]:
+                refuse += [(rel, line, "an `@export` in a fast-only file: an exported function may be emitted wherever "
+                                       "its file is read")
+                           for line, _indent, code in self.lines(rel) if code.startswith("@export")]
         stems = sorted({rel.rsplit("/", 1)[-1][:-5] for rel in self.marked} - {"__init__"})
+        dotted_marked = sorted(name for name, rel in self.module_file.items() if rel in self.marked)
         mentions = re.compile(r"\b(?:%s)\b" % "|".join(re.escape(s) for s in stems)) if stems else None
         read = 0
         for rel in sorted(self.files):
@@ -702,6 +808,7 @@ class Lint:
                     if mentions.search(code) and _ONE_LINE.search(_STRINGS.sub('""', code)):
                         refuse.append((rel, line, "an import on one line after a `:` or a `;` that may name a fast-only "
                                                   "module: give it its own line"))
+                refuse += [(rel, line, text) for line, text in self.hidden_ways(rel, dotted_marked)]
             for at, line, indent, module, names in self.imports(rel):
                 targets = [t for t in self.resolve(rel, module, names) if t in self.marked and t != rel]
                 if not targets:
@@ -751,10 +858,8 @@ def lint_files(files: dict[str, str], staged: bool = False, table=None):
 # ---------------------------------------------------------------- reading a tree from disk
 
 def _read(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
+    """The file's text. One that cannot be read raises: taken for empty, its imports would prove nothing live."""
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def read_tree(root: Path, rels) -> dict[str, str]:
@@ -788,7 +893,11 @@ def key_skip(tree: Path) -> tuple[frozenset, list[str]]:
     The files are tree-relative. One refusal and the set is empty: a reuse must never hide a real difference, so the
     key leaves a marked file out only when this tree's every import of every marked file is shown dead (rule (c)
     off: every staged file is compiled into a shipped library)."""
-    refuse, _notes, marked, _read_count = lint_files(staged_files(tree), staged=True)
+    try:
+        files = staged_files(tree)
+    except OSError as e:
+        return frozenset(), ["a staged file could not be read: %s" % e]
+    refuse, _notes, marked, _read_count = lint_files(files, staged=True)
     lines = ["%s:%d %s" % r for r in refuse]
     return (frozenset() if lines else frozenset(marked)), lines
 

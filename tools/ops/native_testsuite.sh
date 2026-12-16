@@ -75,6 +75,22 @@
 # a NOT RUN row for a runner that builds no library, existed only for .github/workflows/native-checks.yml; both were
 # deleted 2026-12-12, lane w13-ci: every runner of these checks is a box job that has or builds the library.)
 #
+# THE FAST MODE (2026-12-16; tools/ops/check_tiers.py THE FAST CHECKS says which checks): NC_MODE=fast builds and runs
+# the DEVICE column's checks as a `fast` library is built: the flags are capi_build.sh --mode fast of the column's target
+# (no numeric define), the library beside them libmojolearn_core_<target>_fast, its units keyed for that mode. Nothing
+# else differs. The CPU column has no fast form (capi_build.sh refuses --target host --mode fast), so it is refused here.
+#   NC_TS_PREPARED=1        the caller wrote the generated sources and unpacked the fixtures in this tree already (two
+#                           builds side by side in one tree must not write them at once)
+#   NC_TS_LIB_COMMIT=<sha>  the library in MOJOLEARN_LIB_DIR is the release candidate's of that commit, each file checked
+#                           against the release's SHA256SUMS by the caller (tools/ops/capi_gpu_gate_job.sh): it is this
+#                           checkout's when the tree is that commit, unchanged, and its keys record is not compared (the
+#                           record holds the build machine's C compiler, which a GPU box does not have)
+#   place <column> <bindir>  programs built on ANOTHER machine (a <bindir> holding its ts/ and tsg/ only) made runnable on
+#                           this one: each program that opens the built units gets its run directory here, its links
+#                           into this machine's library (MOJOLEARN_LIB_DIR). A program needs nothing else of the machine
+#                           that runs it: it was linked against the toolchain's own runtime, which `run` names first from
+#                           this checkout's environment, and it finds the units in its run directory
+#
 # Parallel plan (AGENTS.md hard rules): the programs are sized so there are at least as many as cores (while there are
 # that many checks) and none is estimated over TARGET_SECONDS, then compiled side by side up to the allocation's cores,
 # each admitted by its measured peak; the runner prints busy cores of total every minute (testsuite compile: BUSY).
@@ -88,10 +104,13 @@ set -u
 cmd=${1:-}
 PY=python3
 python3 -c 'import sys' 2> /dev/null || PY="pixi run python3"
+TS_MODE=${NC_MODE:-identical}
+case "$TS_MODE" in identical|fast) ;; *) echo "testsuite: NC_MODE is identical or fast, not $TS_MODE" >&2; exit 2 ;; esac
 
 # What every TestSuite file needs before it compiles: the gitignored generated modules (the archive Unicode table, the
 # tokenizer table) and the fixture directories tracked as packs. Logs to <dir>.
 prepare() {
+    [ "${NC_TS_PREPARED:-0}" != 1 ] || return 0
     $PY tools/generated_sources.py prepare --repo "$PWD" < /dev/null > "$1/generated-sources.log" 2>&1 \
         || { echo "testsuite: generated sources failed ($1/generated-sources.log)"; return 1; }
     # the AnnData / MuData tables the planner embeds (gitignored; lane extras-into-core, audit 2026-12-09)
@@ -125,8 +144,8 @@ lib_target() {
 # device hand-off's counts are kept in every build, units included, so their reader w25_pipeline runs in the front).
 column_flags() {
     local f w prev="" d="" t=""
-    f=$(bash tools/ops/capi_build.sh --target "$(lib_target "$1")" --mode identical --print-flags) \
-        || { echo "testsuite: no flags for the $1 column (tools/ops/capi_build.sh --target $(lib_target "$1") --print-flags)" >&2; return 2; }
+    f=$(bash tools/ops/capi_build.sh --target "$(lib_target "$1")" --mode "${TS_MODE:-identical}" --print-flags) \
+        || { echo "testsuite: no flags for the $1 column (tools/ops/capi_build.sh --target $(lib_target "$1") --mode ${TS_MODE:-identical} --print-flags)" >&2; return 2; }
     for w in $f; do
         if [ "$prev" = -D ]; then d="$d -D $w"; prev=""
         elif [ "$w" = -D ]; then prev=-D
@@ -150,7 +169,7 @@ is_linked() { grep -qE '^[[:space:]]*(from|import)[[:space:]]+(mojo_api|native)(
 # LNK_LIB (the library file, empty when absent).
 link_env() {
     local def=mojolearn_core
-    [ "$1" = cpu ] || def="mojolearn_core_$(lib_target "$1")_identical"
+    [ "$1" = cpu ] || def="mojolearn_core_$(lib_target "$1")_${TS_MODE:-identical}"
     LNK_DIR=${MOJOLEARN_LIB_DIR:-$PWD/build/capi}
     LNK_NAME=${MOJOLEARN_LIB_NAME:-$def}
     LNK_RT=${MOJOLEARN_RUNTIME_LIB_DIR:-$PWD/.pixi/envs/default/lib}
@@ -169,7 +188,7 @@ host_lib_file() {
 # log logs/link-library-<column>-<target>.log; tried ONCE per process and directory (link_prepare is called by the
 # build, do_link and `one`: a failed build is said once, never compiled again within the same run).
 link_build() {
-    local column=$1 target=$2 name=$3 log rc=0
+    local column=$1 target=$2 name=$3 log rc=0 mode=identical
     case " ${LNK_TRIED:-} " in *" $LNK_DIR:$target "*) return 0 ;; esac
     LNK_TRIED="${LNK_TRIED:-} $LNK_DIR:$target"
     log="$TS_OUT/logs/link-library-$column-$target.log"
@@ -185,8 +204,10 @@ link_build() {
     # only the misses are built (capi_build.sh --split, chosen units), what was built is put; with no store configured
     # (MOJOLEARN_UNIT_STORE_URLS, MOJOLEARN_UNIT_STORE) it runs exactly `capi_build.sh --target T --mode identical
     # --split --out-dir LNK_DIR`, the line it replaced. Its summary line is said here
-    python3 tools/ops/unit_store.py build --target "$target" --mode identical --out-dir "$LNK_DIR" > "$log" 2>&1 || rc=$?
-    grep -m 1 "^unit_store: $target identical: libraries" "$log" || true
+    # (the CPU column's library is identical in every mode: there is no fast host library)
+    [ "$target" = host ] || mode=${TS_MODE:-identical}
+    python3 tools/ops/unit_store.py build --target "$target" --mode "$mode" --out-dir "$LNK_DIR" > "$log" 2>&1 || rc=$?
+    grep -m 1 "^unit_store: $target $mode: libraries" "$log" || true
     [ "$rc" = 0 ] && return 0
     echo "testsuite link: the lib$name build failed (rc $rc, logs/${log##*/})"
     if [ "$target" = host ]; then
@@ -198,6 +219,14 @@ link_build() {
     fi
 }
 
+# candidate_lib: the library in LNK_DIR is the release candidate's of this very commit (NC_TS_LIB_COMMIT, header): the
+# tree holds that commit and nothing changed over it
+candidate_lib() {
+    [ -n "${NC_TS_LIB_COMMIT:-}" ] || return 1
+    . tools/ops/tree_commit.sh
+    [ "$(tree_commit .)" = "$NC_TS_LIB_COMMIT" ] && BOX_EXPECT_DIRTY_SYNC=0 sync_state_ok . > /dev/null
+}
+
 # host_beside_why <column> <cache>: '' (rc 0) when the CPU column's library beside a device column's library in LNK_DIR
 # is this checkout's or absent (a device='cpu' call then fails with the library's own words); else prints why not
 # (rc 1). The same guard as the column's own library (check_overlay.py libkeys: its <front>.unit-keys.json against this
@@ -206,6 +235,7 @@ link_build() {
 host_beside_why() {
     local host why
     [ "$1" != cpu ] && [ "$LNK_NAME" != mojolearn_core ] || return 0
+    [ -z "${NC_TS_LIB_COMMIT:-}" ] || ! candidate_lib || return 0
     host=$(host_lib_file "$LNK_DIR")
     [ -n "$host" ] || return 0
     why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${host##*/}" --target host \
@@ -680,6 +710,26 @@ build)
     uploads=$(cat "$out"/logs/build-ts-*.log 2> /dev/null | grep -c '^native_testsuite_cache: R2 uploaded')
     echo "testsuite cache: column=$column units=$(( ng + ns )) keyed=$keyed hits=$(( hl + hr )) local=$hl r2=$hr misses=$(( keyed - hl - hr )) compiles=$compiles uploads=$uploads"
     exit 0 ;;
+place)
+    # (header) the run directories of programs built elsewhere; seconds: one hard link and a few symbolic links each
+    column=${2:?place <column> <bindir>}; bindir=${3:?}
+    case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
+    front_lib "$column"
+    [ -n "$LNK_LIB" ] || { echo "testsuite place: no lib$LNK_NAME in $LNK_DIR for the programs of $bindir to run beside"; exit 2; }
+    placed=" "; bad=0
+    for w in "$bindir"/ts/*; do
+        head -c 2 "$w" 2> /dev/null | grep -q '^#!' || continue      # a program of its own opens no unit
+        prog=$(grep -oE '/tsu/[A-Za-z0-9_-]+/' "$w" | head -n 1); prog=${prog#/tsu/}; prog=${prog%/}
+        [ -n "$prog" ] || continue
+        case "$placed" in *" $prog "*) continue ;; esac
+        placed="$placed$prog "
+        $PY tools/ops/check_overlay.py rundir --program "$bindir/tsg/$prog" --dir "$bindir/tsu/$prog" \
+            --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT" > /dev/null \
+            || { echo "testsuite place: no run directory for $prog (tools/ops/check_overlay.py rundir)"; bad=1; }
+    done
+    echo "testsuite place: $(wc -w <<< "$placed" | tr -d ' ') programs beside $TS_LIB_FRONT of $TS_LIB_DIR"
+    [ "$bad" = 0 ] || exit 1
+    exit 0 ;;
 link)
     column=${2:?link <column> <bindir> <outdir>}; bindir=${3:?}; out=${4:?}
     mkdir -p "$bindir/ts" "$out/results" "$out/logs"
@@ -718,7 +768,7 @@ one)
             fi
             # the library it loads must be this checkout's (`run`: A LINKED CHECK)
             if ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${LNK_LIB##*/}" \
-                    --target "$(lib_target "$column")" --mode identical --cache "$wabs/.libkeys.json" 2>&1); then
+                    --target "$(lib_target "$column")" --mode "$TS_MODE" --cache "$wabs/.libkeys.json" 2>&1); then
                 echo "$name: NOT RUN: the library in $LNK_DIR is not this checkout's: ${why:-the key check failed}"
                 worst=2; continue
             fi
@@ -761,7 +811,7 @@ one)
                   --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT") || { echo "$name: no run directory"; worst=2; continue; }
             # the units must be this checkout's (`run`: THE LIBRARY'S KEYS)
             if ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT" \
-                    --target "$(lib_target "$column")" --mode identical --cache "$wabs/tsu/.libkeys.json" 2>&1); then
+                    --target "$(lib_target "$column")" --mode "$TS_MODE" --cache "$wabs/tsu/.libkeys.json" 2>&1); then
                 echo "$name: NOT RUN: the built units in $TS_LIB_DIR are not this checkout's: ${why:-the key check failed}"
                 worst=2; continue
             fi
@@ -838,8 +888,8 @@ run)
             # <front>.unit-keys.json against this checkout's unit keys, NC_TS_UNIT_KEYS when the job computed them;
             # once per library state for the whole bin directory). A stale directory or an experiment arm's build
             # leaves the check NOT RUN with the reason, never a verdict recorded under a key its units do not hold.
-            if ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${prog##*/}" \
-                    --target "$(lib_target "$column")" --mode identical --cache "$(dirname "$prog")/../.libkeys.json" \
+            if ! candidate_lib && ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${prog##*/}" \
+                    --target "$(lib_target "$column")" --mode "$TS_MODE" --cache "$(dirname "$prog")/../.libkeys.json" \
                     ${NC_TS_UNIT_KEYS:+--keys "$NC_TS_UNIT_KEYS"} 2>&1); then
                 echo "$name: NOT RUN: it opens the built unit libraries and those in $LNK_DIR are not this checkout's: ${why:-the key check failed}" > "$log"
                 echo "$name not run (the built units in $LNK_DIR do not match this checkout's unit keys)"
@@ -858,8 +908,8 @@ run)
             # hold. The same key check as a front program's (the build's list of linked checks names it); a library
             # with no key record or other keys leaves it NOT RUN with the reason, never a verdict.
             if [ -n "$LNK_LIB" ] && grep -q "^$name " "$out/logs/testsuite-linked-$column.txt" 2> /dev/null; then
-                if ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${LNK_LIB##*/}" \
-                        --target "$(lib_target "$column")" --mode identical --cache "$(dirname "$bin")/../.libkeys.json" \
+                if ! candidate_lib && ! why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${LNK_LIB##*/}" \
+                        --target "$(lib_target "$column")" --mode "$TS_MODE" --cache "$(dirname "$bin")/../.libkeys.json" \
                         ${NC_TS_UNIT_KEYS:+--keys "$NC_TS_UNIT_KEYS"} 2>&1); then
                     echo "$name: NOT RUN: it links lib$LNK_NAME and the library in $LNK_DIR is not this checkout's: ${why:-the key check failed}" > "$log"
                     echo "$name not run (the library in $LNK_DIR does not match this checkout's unit keys)"

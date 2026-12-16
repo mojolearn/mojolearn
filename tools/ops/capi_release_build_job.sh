@@ -20,6 +20,13 @@
 #       CAPI_INSTALL_CHECKS  1 (the default with CAPI_VERIFY=full, the release's build) runs tools/ops/install_checks.sh
 #                     once over the packed wheels and the native archives (results install-checks/); 0 (a measurement
 #                     build's default) does not
+#       CAPI_FAST_CHECKS  1 (the default with CAPI_VERIFY=full, the release's build) compiles THE FAST CHECKS' programs for
+#                     the GPU gates (tools/ops/check_tiers.py THE FAST CHECKS: the cover of the code only a `fast` build
+#                     compiles) beside the libraries, one unit per fast GPU target of this job (sm_89, gfx942), so a
+#                     rented GPU compiles nothing: results fast-checks/fast-checks-<target>.tar.gz and FAST-SHA256SUMS,
+#                     which tools/release_capi.py puts into the candidate and tools/ops/capi_gpu_gate_job.sh fetches. A
+#                     check of the cover that does not compile makes this job red (its own SUMMARY line), after the
+#                     wheels are made; 0 (a measurement build's default) compiles none
 #       CAPI_VERIFY_STRICT  1: the release's strict verify word (MOJOLEARN_VERIFY_STRICT=1: a lane that differs from its
 #                     reference fails); unset (the default) a lenient build, where such a lane is record owed
 #       CAPI_FORM     split (default) or single: the library form built and shipped. THE LINUX RELEASE SHIPS THE SPLIT
@@ -230,6 +237,20 @@ for t in "${TS[@]}"; do
         fi
     done
 done
+# THE FAST CHECKS' PROGRAMS (header, CAPI_FAST_CHECKS): one unit per fast GPU target, queued with the libraries (they
+# compile the core: `lock` units; their compiles side by side within the same ledger). They need no library to compile
+FAST_CHECKS=(); FAST_WHY=""
+if [ "${CAPI_FAST_CHECKS:-$([ "${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0)}" = 1 ]; then
+    for t in "${TS[@]}"; do
+        case "$t,$MODES" in sm_89,*fast*|gfx942,*fast*) FAST_CHECKS+=("$t") ;; esac
+    done
+    if [ ${#FAST_CHECKS[@]} -gt 0 ] \
+            && ! python3 tools/ops/check_tiers.py fast --out "$RES/fast-checks" > "$RES/logs/fast-select.log" 2>&1; then
+        FAST_WHY="the fast checks could not be selected: $(tail -n 1 "$RES/logs/fast-select.log" | cut -c1-200)"; FAST_CHECKS=()
+    fi
+    say "$(grep -m 1 '^FAST CHECKS: ' "$RES/logs/fast-select.log" 2> /dev/null || echo "${FAST_WHY:-no fast GPU target in this job: no fast check is built}")"
+    for t in ${FAST_CHECKS[@]+"${FAST_CHECKS[@]}"}; do QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock"); done
+fi
 libname() {  # <target> <mode>
     [ "$1" = host ] && echo "libmojolearn_core.so" || echo "libmojolearn_core_$1_$2.so"
 }
@@ -245,8 +266,33 @@ unit_files() {  # <target> <mode>: the family units of that column's front in it
         [[ "$b" =~ ^libmojolearn_unit_[a-z]+${suffix//./\\.}$ ]] && echo "$f"
     done
 }
+run_fast_checks() {  # <target>: the cover's programs for it (THE FAST CHECKS' PROGRAMS above), packed for the gate
+    local t=$1
+    rm -f "$RES/rc/fastchecks-$t"
+    (
+        ulimit -s unlimited 2> /dev/null
+        bin="$WT/bin-fast-$t"; list="$RES/fast-checks/fast-run.txt"
+        # the device column's build step in the fast mode (native_testsuite.sh THE FAST MODE), the unit front without its
+        # library (NC_TS_LIB_LATER=1: the gate places the programs beside the candidate's); no program goes to R2
+        build=(env NC_MODE=fast NC_LIB_TARGET="$t" NC_TS_PREPARED=1 NC_TS_FORM=front NC_TS_LIB_LATER=1 NC_LINK_BUILD_LIB=0
+               NC_LINK_IN_BUILD=0 IN_FILTER='*' IN_FILTER_FILE="$list" NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}" NC_TS_URLS=
+               MOJOLEARN_LIB_DIR="$WT/$(lib_dir "$t" fast)" bash tools/ops/native_testsuite.sh build gpu "$bin" "$RES/fast-checks/$t")
+        if [ -x /usr/bin/time ]; then /usr/bin/time -v -o "$RES/time/fastchecks-$t.txt" "${build[@]}"; else "${build[@]}"; fi
+        rc=$?
+        lost=$(while IFS= read -r c; do [ -x "$bin/ts/$c" ] || printf '%s ' "$c"; done < "$list")
+        [ -z "$lost" ] || { echo "fast checks with no program for $t: $lost"; rc=1; }
+        if [ "$rc" = 0 ]; then
+            # (not tsu/: the run directories link into this box's library; native_testsuite.sh place makes them there)
+            cp "$list" "$bin/fast-run.txt" && echo "$SHA" > "$bin/commit" \
+                && tar -C "$bin" -czf "$RES/fast-checks/fast-checks-$t.tar.gz" commit fast-run.txt ts tsg || rc=3
+        fi
+        echo $rc > "$RES/rc/fastchecks-$t"
+    ) > "$RES/logs/fastchecks-$t.log" 2>&1 < /dev/null 7>&- 8>&- 9>&- &
+    UNIT_PID=$!
+}
 run_unit() {
     local name=$1 rest t m
+    case "$name" in fastchecks-*) run_fast_checks "${name#fastchecks-}"; return ;; esac
     rest=${name#capi-}; t=${rest%-*}; m=${rest##*-}
     rm -f "$RES/rc/$name"
     (
@@ -397,6 +443,7 @@ for t in "$RES"/time/*.txt; do
     [[ "$kb" =~ ^[0-9]+$ ]] || continue
     # (a split library's peak is its largest compile's, not the build's sum: kept apart from the single library's
     # estimates under capi-split-<target>, never read back as one)
+    case "$name" in fastchecks-*) printf 'fastchecks\t%s\n' "$kb"; continue ;; esac
     rest=${name#capi-}; printf 'capi-%s%s\t%s\n' "$([ "$FORM" = split ] && echo split-)" "${rest%-*}" "$kb"
 done > "$RES/peaks.tsv"
 ( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
@@ -590,12 +637,30 @@ fi
 printf '%s\n' 'install-checks/SUMMARY.md' 'install-checks/artifacts.sha256' 'install-checks/commit' \
     'install-checks/toolchains.log' 'install-checks/busy_cores.txt' 'install-checks/logs/*' 'install-checks/rc/*' \
     'install-checks/seconds/*' 'install-checks/detail/*' >> "$RES/persist-keep.txt"
+# THE FAST CHECKS' PROGRAMS (header, CAPI_FAST_CHECKS): what the gates fetch, with their digests; red when a target's
+# programs are not all there
+FAST_RESULT="not built (a measurement build: CAPI_FAST_CHECKS=0)"
+if [ -n "$FAST_WHY" ]; then FAST_RESULT="red: $FAST_WHY"
+elif [ ${#FAST_CHECKS[@]} -gt 0 ]; then
+    bad=""
+    for t in "${FAST_CHECKS[@]}"; do
+        rc=$(cat "$RES/rc/fastchecks-$t" 2> /dev/null || echo none)
+        [ "$rc" = 0 ] || bad="$bad$t (rc $rc): $({ [ -s "$RES/notrun/fastchecks-$t" ] && head -c 300 "$RES/notrun/fastchecks-$t"; } || grep -m 1 '^fast checks with no program' "$RES/logs/fastchecks-$t.log" | cut -c1-300); "
+    done
+    if [ -n "$bad" ]; then FAST_RESULT="red: $bad"
+    elif ( cd "$RES/fast-checks" && sha256sum fast-checks-*.tar.gz > FAST-SHA256SUMS ); then
+        FAST_RESULT="green: $(grep -c . "$RES/fast-checks/fast-run.txt") checks for ${FAST_CHECKS[*]}, $(du -ch "$RES"/fast-checks/*.tar.gz | tail -n 1 | cut -f1) packed (fast-checks/FAST-SHA256SUMS)"
+    else FAST_RESULT="red: FAST-SHA256SUMS was not written"; fi
+fi
+printf '%s\n' 'fast-checks/*.tar.gz' 'fast-checks/FAST-SHA256SUMS' 'fast-checks/fast-*.t*' 'fast-checks/*/results/*' \
+    'fast-checks/*/logs/*' >> "$RES/persist-keep.txt"
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
 RESULT=green
 { [ "$FAILED" -gt 0 ] || [ "$NOTRUN" -gt 0 ]; } && RESULT="red: $FAILED failed, $NOTRUN not run"
 case "$PACK_RESULT" in red:*) RESULT="red: $PACK_RESULT" ;; esac
 case "$NATIVE_RESULT" in red:*) [ "$RESULT" = green ] && RESULT="red: native archives: ${NATIVE_RESULT#red: }" ;; esac
+case "$FAST_RESULT" in red:*) [ "$RESULT" = green ] && RESULT="red: the fast checks' programs: ${FAST_RESULT#red: }" ;; esac
 {
     # the first line in the form tools/cpu_central.sh summary reads (`# CPU box checks <sha> suite <suite>`)
     echo "# CPU box checks $SHA suite capi-release-build"
@@ -608,6 +673,7 @@ case "$NATIVE_RESULT" in red:*) [ "$RESULT" = green ] && RESULT="red: native arc
     echo "adapter tests: $ADAPTER_RESULT"
     echo "native archives: $NATIVE_RESULT"
     echo "install checks: $INSTALL_RESULT"
+    echo "fast check programs: $FAST_RESULT"
     echo
     printf '%s\n' "${LINES[@]}"
     echo

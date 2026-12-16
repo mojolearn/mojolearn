@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The optimizers, schedules and training words Sequential.compile gained in lane p090n-optim (2026-12-01;
 autograd/nn_optim.mojo, autograd/nn_optim_ops.mojo).
 

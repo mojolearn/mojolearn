@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """Classic attention in Sequential (lane nn-attention, 2026-11-23): multihead_attention (67) and
 positional_encoding (72) of autograd/nn_attention.mojo, and the Transformer encoder and decoder layers the
 Sequential door writes from them (bindings/sequential_description_pack.mojo, its nn-attention group: the same

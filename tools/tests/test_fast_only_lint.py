@@ -24,11 +24,20 @@ comptime GLOBAL_NUMERIC_MODE = _checked_numeric_mode()
 comptime NUMERIC_FAST = 0
 comptime NUMERIC_IDENTICAL = 1
 '''
-PROFILE = SPDX + '''def identical_mode_enabled() -> Bool:
+PROFILE = SPDX + '''from std.sys.compile import is_defined
+
+
+def identical_mode_enabled() -> Bool:
+    comptime assert not MODE_FAST_ROWS, "a note"
     return is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()
 '''
-POLICY = SPDX + '''def _policy_build() -> Int:
+POLICY = SPDX + '''from core.package_profile import identical_mode_enabled
+
+
+def _policy_build() -> Int:
     comptime if identical_mode_enabled():
+        comptime if is_defined["MOJOLEARN_MODE_FAST_ROWS"]():
+            return POLICY_BUILD_FAST_ROWS
         return POLICY_BUILD_IDENTICAL
     return POLICY_BUILD_LEGACY_FAST
 
@@ -121,8 +130,17 @@ def test_the_condition_logic_is_three_valued():
     assert ev("(A and X) or A") == fl.F and ev("(X or B) and not A") == fl.T
     assert ev('A and not is_defined["Q_OFF"]()') == fl.F
     assert ev("f(A or B) and B") == fl.U       # a call's parentheses belong to its atom
-    assert ev("A if X else A") == fl.U         # not read: unknown, never False
     assert ev("(A") == fl.U and ev("") == fl.U
+
+
+def test_a_conditional_expression_binds_looser_than_and_and_or():
+    value = {"A": fl.F, "B": fl.T}
+    ev = lambda text: fl.evaluate(text, lambda atom: value.get(atom, fl.U))  # noqa: E731
+    # it was read as `A and (...)`: False from its first word, whatever the other branch is
+    assert ev("A and X if X else B") == fl.U and ev("B if X else X and A") == fl.U
+    assert ev("A and X if B else B") == fl.F and ev("A if A else B") == fl.T
+    assert ev("A if X else A") == fl.F and ev("(A if X else B) and A") == fl.F
+    assert ev("A if X") == fl.U
 
 
 # ---------------------------------------------------------------- accepted imports
@@ -285,6 +303,108 @@ def test_a_marked_file_and_the_module_it_was_cut_from_importing_each_other_is_re
     files = tree(**{"src/pkg/mod.mojo": SPDX + "def helper(x: Int) -> Int:\n    return x\n", "src/pkg/mod_fast.mojo": cut,
                     "src/pkg/user.mojo": parent})
     assert refusals(files) == []
+
+
+# ---------------------------------------------------------------- ways round the lint (audit of 2026-12-16)
+
+GO = "        from pkg.mod_fast import go_fast\n        return go_fast(x)\n    return x\n"
+
+
+def test_a_renamed_or_twice_bound_constant_proves_nothing():
+    body = "def run(x: Int) -> Int:\n    comptime if PKG_FAST:\n" + GO
+    # another constant renamed to the row's name
+    files = tree(**{"src/pkg/user.mojo": user(body, "from pkg.gate import PKG_OPEN as PKG_FAST\n")})
+    assert "is not taken from pkg/gate.mojo" in _one(files)[2]
+    # the row's constant under another name, beside this file's own constant of the row's name
+    files = tree(**{"src/pkg/user.mojo": user("comptime PKG_FAST = True\n\n\n" + body, "from pkg.gate import PKG_FAST as Q\n")})
+    assert "is not taken from pkg/gate.mojo" in _one(files)[2]
+    # one function imports the row's, another file's constant is bound in this one
+    two = "def other() -> Bool:\n    from pkg.gate import PKG_FAST\n    return PKG_FAST\n\n\n" + body
+    files = tree(**{"src/pkg/other.mojo": SPDX + "comptime PKG_FAST = True\n",
+                    "src/pkg/user.mojo": user(two, "from pkg.other import PKG_FAST\n")})
+    assert "is not taken from pkg/gate.mojo" in _one(files)[2]
+
+
+def test_both_names_of_a_comparison_are_the_rows():
+    body = "def run(x: Int) -> Int:\n    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:\n" + GO
+    files = tree(**{"src/pkg/other.mojo": SPDX + "comptime NUMERIC_FAST = 1\n",
+                    "src/pkg/user.mojo": user(body, "from checks.numerics import GLOBAL_NUMERIC_MODE\nfrom pkg.other import NUMERIC_FAST\n")})
+    assert "`NUMERIC_FAST` here is not taken from" in _one(files)[2]
+
+
+def test_a_changed_body_of_a_mode_function_fails_every_row_on_it():
+    body = "def run(x: Int) -> Int:\n    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:\n" + GO
+    files = tree(**{"src/pkg/user.mojo": user(body)})
+    assert refusals(files) == []
+    # every line of the old proof is still there, and an identical build can return before them
+    files["src/checks/numerics.mojo"] = NUMERICS.replace(
+        "    comptime if identical_mode_enabled():\n", "    comptime if SOME_DEFINE:\n        return NUMERIC_FAST\n"
+        "    comptime if identical_mode_enabled():\n")
+    assert files["src/checks/numerics.mojo"] != NUMERICS
+    assert "the body of `def _checked_numeric_mode" in _one(files)[2]
+    files["src/checks/numerics.mojo"] = NUMERICS
+    files["src/core/package_profile.mojo"] = PROFILE.replace("]()\n", "]() and not OTHER\n")
+    assert "the body of `def identical_mode_enabled" in _one(files)[2]
+
+
+def test_names_bound_by_an_outer_function_or_a_plain_assignment_prove_nothing():
+    inner = ("def outer[PKG_FAST: Bool](x: Int) -> Int:\n    def inner(x: Int) -> Int:\n        comptime if PKG_FAST:\n"
+             "            from pkg.mod_fast import go_fast\n            return go_fast(x)\n        return x\n    return inner(x)\n")
+    assert "the function binds PKG_FAST itself" in _one(tree(**{"src/pkg/user.mojo": user(inner)}))[2]
+    loop = "def run(x: Int) -> Int:\n    PKG_FAST = True\n    comptime if PKG_FAST:\n" + GO
+    assert "the function binds PKG_FAST itself" in _one(tree(**{"src/pkg/user.mojo": user(loop)}))[2]
+
+
+def test_a_marked_module_used_through_its_package_is_refused():
+    for imports, use in (("import pkg\n", "pkg.mod_fast.go_fast(x)"), ("import pkg as p\n", "p.mod_fast.go_fast(x)"),
+                         ("from pkg import *\n", "mod_fast.go_fast(x)")):
+        body = "def run(x: Int) -> Int:\n    return %s\n" % use
+        rel, line, text = _one(tree(**{"src/pkg/user.mojo": user(body, imports)}))
+        assert (rel, line) == ("src/pkg/user.mojo", 4) and "through its package" in text, imports
+    # a field or a method of the module's name is no use of it
+    body = "def run(ops: Ops) -> Int:\n    ops.mod_fast = 1\n    return ops.mod_fast.value\n"
+    assert refusals(tree(**{"src/pkg/user.mojo": user(body, "import pkg\n")})) == []
+
+
+def test_an_import_line_the_lint_cannot_read_is_refused():
+    body = SPDX + "from pkg.`mod_fast` import go_fast\n"
+    assert "cannot read" in _one(tree(**{"src/pkg/user.mojo": body}))[2]
+
+
+def test_a_marked_initializer_and_an_export_in_a_marked_file_are_refused():
+    got = _one(tree(**{"src/pkg/__init__.mojo": MARK}))
+    assert got[0] == "src/pkg/__init__.mojo" and "every import of a module of the package" in got[2]
+    got = _one(tree(**{"src/pkg/out_fast.mojo": MARK + '@export("name")\ndef name() -> Int:\n    return 1\n'}))
+    assert got[:2] == ("src/pkg/out_fast.mojo", 3) and "`@export`" in got[2]
+
+
+def test_an_import_after_a_quoted_docstring_mark_is_still_read():
+    for before in ('"""A note that quotes \\""" once."""\n', "x = 1  # the mark \"\"\" in a comment\n"):
+        got = _one(tree(**{"src/pkg/user.mojo": SPDX + before + "from pkg.mod_fast import go_fast\n"}))
+        assert got[1] == 3, before
+
+
+def test_a_package_initializer_that_passes_a_marked_name_on_is_refused():
+    got = _one(tree(**{"src/pkg/__init__.mojo": SPDX + "from .mod_fast import (\n    go_fast as go,\n)\n"}))
+    assert got[:2] == ("src/pkg/__init__.mojo", 2) and "module level" in got[2]
+
+
+def test_a_staged_file_that_cannot_be_read_leaves_nothing_out(tmp_path):
+    good = "def run(x: Int) -> Int:\n    comptime if FAST_BUILD:\n" + GO
+    _write(tmp_path, _staged_real_table(good))
+    (tmp_path / "pkg/broken.mojo").symlink_to(tmp_path / "pkg/absent.mojo")
+    skip, problems = fl.key_skip(tmp_path)
+    assert skip == frozenset() and "could not be read" in problems[0]
+
+
+def test_a_file_that_loses_its_marker_is_back_in_the_key(tmp_path):
+    good = "def run(x: Int) -> Int:\n    comptime if FAST_BUILD:\n" + GO
+    _write(tmp_path, _staged_real_table(good))
+    assert fl.key_skip(tmp_path)[0] == frozenset({"pkg/mod_fast.mojo"})
+    (tmp_path / "pkg/mod_fast.mojo").write_text(FAST_BODY.replace(fl.MARKER + "\n", ""))
+    assert fl.key_skip(tmp_path) == (frozenset(), [])
+    (tmp_path / "pkg/mod_fast.mojo").write_text(FAST_BODY.replace(fl.MARKER, fl.MARKER + " "))
+    assert fl.key_skip(tmp_path)[0] == frozenset()
 
 
 # ---------------------------------------------------------------- notes, the key's question, the command

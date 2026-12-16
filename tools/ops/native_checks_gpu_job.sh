@@ -14,6 +14,17 @@
 # AMD (the steward's droplet) and Apple (the laptop, orchestrator only) run the same script:
 #   NC_TREE=<the tree> [NC_LIB_TARGET=gfx942] [NC_TABLE_HOME=<dir>] MOJOLEARN_RESULTS_DIR=<dir> bash tools/ops/native_checks_gpu_job.sh
 #
+# THE FAST COLUMN (2026-12-16; tools/ops/check_tiers.py THE FAST CHECKS, tools/ops/verdict_table.py THE FAST COLUMNS):
+# NC_MODE=fast runs this whole job for the column <target>_fast: the cover of the code only a `fast` build compiles
+# (check_tiers.py fast: tiers/fast-run.txt; NC_FAST_ALL=1: every check that reaches such code and can run), built as a
+# fast library is built, beside the target's fast library (MOJOLEARN_LIB_DIR, or built here as the identical one is).
+# The GPU gate of a release runs it over the candidate's own library with programs the CPU box compiled
+# (tools/ops/capi_gpu_gate_job.sh CAPI_FAST_CHECKS):
+#   NC_PROGRAMS=<dir>     a directory of built programs (its ts/ and tsg/): nothing is compiled here, the programs are
+#                         placed beside this machine's library (native_testsuite.sh place)
+#   NC_FAST_LIST=<file>   the cover those programs were built for, in place of one computed here
+# Each check asserts its own values; nothing is compared with another vendor. On a Mac it builds for Metal.
+#
 # THE EVIDENCE TABLE OF THE DEVICE COLUMN (lane w100-gpu-evidence, 2026-12-14; tools/ops/verdict_table.py THE DEVICE
 # COLUMNS; Andrew: a GPU run must not redo checks whose inputs did not change). The column is the library target
 # (native_testsuite.sh lib gpu: sm_89 on the L40S, gfx942 with NC_LIB_TARGET=gfx942, metal on macOS). Before any build
@@ -138,7 +149,20 @@ pixi install > "$RES/pixi-install.log" 2>&1 || { say "pixi install failed: $RES/
 pixi run mojo --version > "$RES/compiler-version.log" 2>&1
 
 FILTER=${NC_FILTER:-*}
-$PY tools/ops/native_checks_report.py list --column gpu --filter "$FILTER" > "$RES/planned.txt" \
+only=()
+if [ "${NC_MODE:-identical}" = fast ]; then   # THE FAST COLUMN (header)
+    mkdir -p "$RES/tiers"
+    if [ -n "${NC_FAST_LIST:-}" ]; then
+        cp "$NC_FAST_LIST" "$RES/tiers/fast-run.txt" || { say "no list of fast checks at $NC_FAST_LIST"; exit 2; }
+    else
+        $PY tools/ops/check_tiers.py fast --out "$RES/tiers" $([ "${NC_FAST_ALL:-0}" = 1 ] && echo --all) \
+            > "$RES/logs/fast-select.log" 2>&1 \
+            || { say "the fast checks could not be selected: $(tail -n 1 "$RES/logs/fast-select.log")"; exit 2; }
+        say "$(grep -m 1 '^FAST CHECKS: ' "$RES/logs/fast-select.log")"
+    fi
+    only=(--filter-file "$RES/tiers/fast-run.txt")
+fi
+$PY tools/ops/native_checks_report.py list --column gpu --filter "$FILTER" ${only[@]+"${only[@]}"} > "$RES/planned.txt" \
     || { say "check listing failed"; exit 2; }
 n=$(grep -c . "$RES/planned.txt")
 [ "$n" -gt 0 ] || { say "no check matches $FILTER"; exit 2; }
@@ -161,6 +185,7 @@ $PY tools/ops/embed_framework_tables.py < /dev/null >> "$RES/logs/generated-sour
 # the column (the library target), the library the front programs and linked checks open (its directory and front)
 read -r COLUMN LIBDIR LIBFRONT < <(bash tools/ops/native_testsuite.sh lib gpu)
 [ -n "${COLUMN:-}" ] || { say "no device column (tools/ops/native_testsuite.sh lib gpu)"; exit 2; }
+[ "${NC_MODE:-identical}" != fast ] || COLUMN=${COLUMN}_fast
 gpu_probe() {  # "<GPU model>|<driver>" of this machine's device: nvidia-smi, rocm-smi, or system_profiler on macOS
     local m="" d=""
     if command -v nvidia-smi > /dev/null 2>&1; then
@@ -190,6 +215,11 @@ TABLE_HOME=${NC_TABLE_HOME:-$HOME/gpu-checks/tables}
 TABLE=$TABLE_HOME/$COLUMN/table; TLOCK=$TABLE_HOME/$COLUMN/table.lock
 EV=$RES/verdict-table; RUN_LIST="$RES/planned.txt"; KEYED=0; TAG=$(basename "$RES")
 mkdir -p "$EV" "$TABLE_HOME/$COLUMN"
+if [ "${NC_MODE:-identical}" = fast ]; then
+    # (a list of its own name, so the build below filters by it also when there is no plan: the planned checks are
+    # some of the column's, and an unfiltered build makes every check of the column)
+    RUN_LIST="$RES/tiers/fast-planned.txt"; cp "$RES/planned.txt" "$RUN_LIST"
+fi
 cores=$(alloc_cores)
 # one job at a time writes the machine's table: flock on fd 9 (util-linux; macOS has none: the laptop runs one job at a
 # time, so there the lock is skipped, never a `flock: command not found` taken for the lock: audit w100a-gpu-evidence)
@@ -281,9 +311,16 @@ if [ "$nrun" -gt 0 ]; then
     say "device column: each library unit's checks in one program against the check tree (the unit front; NC_TS_FORM=core: programs sized for wall time, whole-core) on $(alloc_cores 2> /dev/null || echo '?') cores"
     # only the checks to run are planned and built (IN_FILTER_FILE: the evidence plan's run-native.txt), so the
     # libraries are built only when one of them needs them (native_testsuite.sh link_prepare)
-    IN_FILTER="$FILTER" IN_FILTER_FILE="$([ "$RUN_LIST" = "$RES/planned.txt" ] || echo "$RUN_LIST")" \
-        bash tools/ops/native_testsuite.sh build gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
-    brc=$?
+    if [ -n "${NC_PROGRAMS:-}" ]; then   # (header) compiled on the CPU box: a check with no program there reads red
+        BIN_DIR=$NC_PROGRAMS
+        bash tools/ops/native_testsuite.sh place gpu "$BIN_DIR" > "$RES/logs/build-gpu.log" 2>&1
+        brc=$?
+        say "$(tail -n 1 "$RES/logs/build-gpu.log")"
+    else
+        IN_FILTER="$FILTER" IN_FILTER_FILE="$([ "$RUN_LIST" = "$RES/planned.txt" ] || echo "$RUN_LIST")" \
+            bash tools/ops/native_testsuite.sh build gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
+        brc=$?
+    fi
     say "$(grep -m 1 '^testsuite: .* files built' "$RES/logs/build-gpu.log")"
     say "$(grep -m 1 '^testsuite link: .*linked checks built\|^testsuite link: no lib\|^testsuite link: no linked' "$RES/logs/build-gpu.log" || echo 'testsuite link: no line (see logs/build-gpu.log)')"
     say "$(grep -m 1 '^testsuite cache:' "$RES/logs/build-gpu.log" || echo 'testsuite cache: no reuse (no NC_TS_CACHE or no keys)')"

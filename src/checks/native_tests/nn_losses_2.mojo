@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The log_softmax layer and the ctc loss of lane nn-losses-2 (2026-11-23), and nll / kl_div fitted through
 Sequential (autograd/nn_log_softmax.mojo, autograd/nn_ctc.mojo, autograd/nn_ctc_ops.mojo).
 

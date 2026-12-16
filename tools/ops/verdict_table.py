@@ -183,6 +183,13 @@ checked out over it, synced dirty, submitted with NC_KEYS_ONLY=1 (which records 
 writes); `import` refuses unless that tree is the commit byte for byte but SEED_OVERLAY, the compiler line, GPU model and
 driver are the run's, and the run was a clean sync.
 
+THE FAST COLUMNS (2026-12-16). `sm_89_fast` and `gfx942_fast` are device columns like the others, of the same device job
+with NC_MODE=fast: their rows are the cover of tools/ops/check_tiers.py THE FAST CHECKS, keyed with the fast flags and
+the fast library's build keys, in docs/tests/latest/verdicts-<target>_fast.tsv. The GPU gates run them
+(tools/ops/capi_gpu_gate_job.sh CAPI_FAST_CHECKS) and the publish gate requires that the passed rows of each stand for
+every fast file a check can stand for (release_fast_gate), whichever checks those are. No row of a fast column is
+compared with another vendor's: each check asserts its own values.
+
     keys --column C --gpu MODEL --driver D [--filter F] ...   a device column's keys (native rows only)
     blobs --out FILE                                  the checkout's files as git blob ids (the seed's TREE_BLOBS)
     merge --table DIR (--from DIR | --from-repo) [--column C]   rows of the other table newer than this one's
@@ -286,8 +293,18 @@ _SECRET = re.compile(
 #: w100a-gpu-evidence): made repository-relative
 _BOX_PATH = re.compile(r"/root/cpu-checks/wt/[^/\s'\"]+/|/root/mojolearn-[^/\s'\"]+/")
 #: a DEVICE COLUMN's name (module note THE DEVICE COLUMNS): its library target (NVIDIA sm_NN, AMD gfxNNN, Apple metal).
-#: Never a word the CPU column's logs use (native, adapter, verify)
-DEVICE_COLUMN = re.compile(r"^(sm_[0-9]+[a-z]?|gfx[0-9a-z]+|metal)$")
+#: Never a word the CPU column's logs use (native, adapter, verify). `_fast` after it: THE FAST COLUMNS (module note)
+DEVICE_COLUMN = re.compile(r"^(sm_[0-9]+[a-z]?|gfx[0-9a-z]+|metal)(_fast)?$")
+
+
+def column_build(column: str) -> tuple[str, str]:
+    """(the library target, the numeric mode) of a device column's name: `sm_89_fast` is ("sm_89", "fast")."""
+    m = DEVICE_COLUMN.fullmatch(column)
+    if not m:
+        raise ValueError(f"{column} is no device column")
+    return m.group(1), "fast" if m.group(2) else "identical"
+
+
 #: the UTC time a box job's results tag carries (tools/box_persist_lib.sh: <prefix>-YYYYMMDDTHHMMSSZ-<hex>)
 _STAMP = re.compile(r"\d{8}T\d{6}Z")
 #: the device job's host line (tools/ops/native_checks_gpu_job.sh notes.txt): `host: <hostname> <GPU model>, <driver>`
@@ -1926,9 +1943,10 @@ def device_sections(dest: Path) -> str:
             continue
         shas = {r["ran_sha"] for r in rows.values()}
         native = sum(1 for r in rows.values() if r["kind"] == "native")
+        what = ("the native checks that stand for the code only the `fast` mode compiles, built for `fast`"
+                if column_build(column)[1] == "fast" else "every native check of the device column")
         out += [f"## Device column `{column}`", "",
-                f"`{column_table(column)}` shows that commit `{head.get('sha', '?')}` passes every native check of the "
-                "device column:", "",
+                f"`{column_table(column)}` shows that commit `{head.get('sha', '?')}` passes {what}:", "",
                 f"- GPU: `{head.get('gpu', 'unknown')}`, driver `{head.get('driver', 'unknown')}`",
                 f"- {native} native checks, every one passed for the exact code of that commit, proven at {len(shas)} "
                 f"commit{'s' if len(shas) != 1 else ''}; their logs are in `{column_logs(column)}`",
@@ -1986,8 +2004,15 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
                           stderr=subprocess.DEVNULL, text=True).stdout.strip()
     if here == sha:
         import native_checks_report as ncr
-        problems += [f"native {n}: a check of the device column at this commit, not planned by the job"
-                     for n in ncr.column_names(ncr.load_checks(Path(repo)), "gpu") if n not in keyed]
+        if column_build(column)[1] == "fast":   # (the cover's files, not every check: THE FAST COLUMNS)
+            try:
+                problems += [f"{f}: no check the job planned stands for it ({CT.FAST_LIST})"
+                             for f in CT.fast_gaps(CT.fast_checks(Path(repo)), keyed)]
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                problems.append(f"the fast checks could not be read at this commit: {e}")
+        else:
+            problems += [f"native {n}: a check of the device column at this commit, not planned by the job"
+                         for n in ncr.column_names(ncr.load_checks(Path(repo)), "gpu") if n not in keyed]
     if problems:
         return 1, (f"REFUSED: {len(problems)} rows of {sha[:12]} on {column} are not green (nothing written): "
                    + "; ".join(problems[:30]) + (f"; and {len(problems) - 30} more" if len(problems) > 30 else ""))
@@ -2335,6 +2360,7 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
             need("verify", c, lambda r: r["ran_sha"] == sha, "admitted at another commit")
     if devices:
         problems += release_device_gate(Path(repo), sha, columns)
+        problems += release_fast_gate(Path(repo), sha, columns)
     return not problems, problems
 
 
@@ -2360,7 +2386,8 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
     dest = Path(repo) / LATEST
     problems, tables = [], []
     for kind in kinds:
-        found = [c for c in device_columns_in(dest) if c.startswith(kind)]
+        # (never a fast column: release_fast_gate's)
+        found = [c for c in device_columns_in(dest) if c.startswith(kind) and column_build(c)[1] == "identical"]
         mine = []
         for column in found:
             head, rows = read_table(dest, column_table(column))
@@ -2386,6 +2413,40 @@ def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
                 problems.append(f"native {n}: NOT ASSERTED on every GPU column ({', '.join(c for c, _ in tables)}): "
                                 "the release runs it on one two-GPU machine (tools/ops/native_checks_gpu_job.sh on a "
                                 "pod with two GPUs: tools/nvidia_central.sh submit --gpus 2)")
+    return problems
+
+
+#: the GPU gate step that runs each fast column (THE FAST COLUMNS), by the library target's vendor prefix
+FAST_STEP = {"sm_": "gate-nvidia", "gfx": "gate-amd"}
+
+
+def release_fast_gate(repo: Path, sha: str, columns, tier=None) -> list[str]:
+    """What is missing, red or of another commit among THE FAST COLUMNS (module note) for the GPU columns named in
+    COLUMNS: for each target of check_tiers.FAST_TARGETS whose vendor is among them, the table verdicts-<target>_fast.tsv
+    written for EXACTLY SHA, every row passed, and its checks standing for every fast file a check can stand for. TIER:
+    check_tiers.fast_checks of the checkout when the caller has read it. Apple's fast library has no gate here."""
+    kinds = {_DEVICE_TABLE_OF[c] for c in columns if c in _DEVICE_TABLE_OF}
+    targets = [t for t in CT.FAST_TARGETS if any(t.startswith(k) and k in kinds for k in FAST_STEP)]
+    if not targets:
+        return []
+    try:
+        tier = CT.fast_checks(Path(repo)) if tier is None else tier
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return [f"the fast checks could not be read in the checkout: {e}"]
+    problems = []
+    for target in targets if tier.covered else ():
+        column = target + "_fast"
+        step = next(s for k, s in FAST_STEP.items() if target.startswith(k))
+        head, rows = read_table(Path(repo) / LATEST, column_table(column))
+        if head.get("format") != FORMAT or head.get("sha") != sha:
+            problems.append(f"device {column}: no table of {sha[:12]} ({head.get('sha', 'none')[:12]} in {LATEST}): "
+                            f"tools/release_capi.py {step} runs the fast checks and writes it")
+            continue
+        passed = {n for (k, n), row in rows.items() if k == "native" and row["verdict"] == "passed"}
+        problems += [f"native {n} on {column}: {row['verdict']} ({row['detail'] or row['ran_sha'][:10]})"
+                     for (_k, n), row in sorted(rows.items()) if row["verdict"] != "passed"]
+        problems += [f"fast file {f} on {column}: no passed check stands for it ({CT.FAST_LIST})"
+                     for f in CT.fast_gaps(tier, passed)]
     return problems
 
 
@@ -2429,14 +2490,15 @@ def cmd_device_keys(a, repo: Path, names: list[str]) -> int:
     import tempfile
     m = capi_split.load_map()
 
-    def build_keys(target):
+    def build_keys(target, mode="identical"):
         try:
-            return CT.library_facts(m, target, "identical")[0]
+            return CT.library_facts(m, target, mode)[0]
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            print(f"verdict_table keys: WARNING: no {target} library build keys ({exc}): every linked and unit-front "
+            print(f"verdict_table keys: WARNING: no {target} {mode} library build keys ({exc}): every linked and unit-front "
                   "check of the column has no key and runs")
             return None
-    library, units = device_library_keys(build_keys(a.column), build_keys("host"))
+    # (a fast column's own library is the target's fast one; the CPU library beside it is identical in every mode)
+    library, units = device_library_keys(build_keys(*column_build(a.column)), build_keys("host"))
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_device_keys(repo, a.column, a.gpu, names, a.flags.split(), a.timeout, library, units,
@@ -2460,7 +2522,7 @@ def cmd_keys(a) -> int:
         if a.names and Path(a.names).is_file() else []
     if a.column != "cpu":
         if not DEVICE_COLUMN.fullmatch(a.column):
-            print(f"verdict_table keys: {a.column} is no device column (sm_NN, gfxNNN, metal)")
+            print(f"verdict_table keys: {a.column} is no device column (sm_NN, gfxNNN, metal; _fast after it)")
             return 2
         return cmd_device_keys(a, repo, names)
     adapters = CT.ADAPTERS if a.adapters == "all" else tuple(x for x in a.adapters.split(",") if x)

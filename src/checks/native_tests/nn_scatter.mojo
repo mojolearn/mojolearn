@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """scatter_add and the segment reductions of lane nn-blocks-scatter (2026-11-25): autograd/nn_scatter.mojo,
 autograd/nn_scatter_ops.mojo, and their VJPs through ImportRules (the rules every session and program backward uses).
 

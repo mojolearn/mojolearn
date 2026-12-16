@@ -18,6 +18,13 @@
 #                           box's GPU library with no library named; on AMD also the row bound-hip, the device memory
 #                           a linked program holds with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE unset). Their rows
 #                           are named <language>-<vendor>; a red one makes this job red
+#       CAPI_FAST_CHECKS    the candidate's commit (tools/release_capi.py gate sets it): after the linked languages, THE
+#                           FAST CHECKS of this GPU (tools/ops/native_checks_gpu_job.sh with NC_MODE=fast: the native
+#                           checks that cover the code only a `fast` build compiles, tools/ops/check_tiers.py THE FAST
+#                           CHECKS) run beside the candidate's own fast library, unpacked from the wheels checked above.
+#                           Their programs were compiled by the release's CPU build (fast-checks-<target>.tar.gz of the
+#                           candidate, FAST-SHA256SUMS): nothing is compiled here. The tree must be that commit. Their
+#                           table (<target>_fast) is written by the gate step; a red check makes this job red
 #
 # Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 3 "result: green | red: ..."), downloads.txt, smoke/smoke.json and
 # smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver),
@@ -108,6 +115,50 @@ printf '%s\n' 'install-linked.log' 'install-linked/SUMMARY.md' 'install-linked/c
     'install-linked/artifacts.sha256' 'install-linked/native.sha256' 'install-linked/toolchains.log' \
     'install-linked/busy_cores.txt' 'install-linked/logs/*' 'install-linked/rc/*' 'install-linked/seconds/*' \
     'install-linked/detail/*' >> "$RES/persist-keep.txt"
+# THE FAST CHECKS ON THIS GPU (CAPI_FAST_CHECKS, the header). Last: they use the device, side by side over the cores (the
+# job's own PARALLEL PLAN). The library and the checks' programs are the candidate's, so this rented GPU compiles
+# nothing. Programs and library stay out of $RES
+FAST_RESULT="not run (CAPI_FAST_CHECKS names no commit)"
+FAST_RED=""
+fast_programs() {  # <target> <dir>: the candidate's programs for the target, checked and unpacked; its words on a failure
+    local name="fast-checks-$1.tar.gz" want
+    curl -fsSL -o "$RES.work/FAST-SHA256SUMS" "$URL/FAST-SHA256SUMS" && curl -fsSL -o "$RES.work/$name" "$URL/$name" \
+        || { echo "the candidate's $name or FAST-SHA256SUMS did not download"; return 1; }
+    want=$(awk -v n="$name" '$2 == n {print $1}' "$RES.work/FAST-SHA256SUMS")
+    [ -n "$want" ] && echo "$want  $RES.work/$name" | sha256sum -c --quiet > /dev/null 2>&1 \
+        || { echo "$name does not match FAST-SHA256SUMS"; return 1; }
+    mkdir -p "$2" && tar -xzf "$RES.work/$name" -C "$2" || { echo "$name did not unpack"; return 1; }
+    [ "$(cat "$2/commit" 2> /dev/null)" = "$CAPI_FAST_CHECKS" ] \
+        || { echo "$name holds programs of $(cut -c1-12 "$2/commit" 2> /dev/null), not of ${CAPI_FAST_CHECKS:0:12}"; return 1; }
+}
+if [ -n "${CAPI_FAST_CHECKS:-}" ]; then
+    ftarget=$(printf '%s\n' "${CAPI_EXPECT_AUTO:-}" | sed -n 's/^mojolearn_core_\(.*\)_identical$/\1/p')
+    mkdir -p "$RES.work"
+    if [ "$fail" != 0 ]; then
+        FAST_RESULT="not run: the downloads, the smoke or the linked languages are not green"
+    elif [ -z "$ftarget" ]; then
+        FAST_RED="CAPI_EXPECT_AUTO (${CAPI_EXPECT_AUTO:-unset}) names no GPU library of this box"
+    elif ! "$PY" "$TREE/tools/release_core_columns.py" unpack --wheels "$RES/dist" --out "$RES.work/fast-lib" \
+            > "$RES/fast-unpack.log" 2>&1 || [ ! -f "$RES.work/fast-lib/libmojolearn_core_${ftarget}_fast.so" ]; then
+        FAST_RED="the candidate's wheels hold no libmojolearn_core_${ftarget}_fast.so (fast-unpack.log)"
+    elif ! FAST_RED=$(fast_programs "$ftarget" "$RES.work/fast-bin"); then
+        :   # (its words are the reason)
+    else
+        env NC_MODE=fast NC_LIB_TARGET="$ftarget" NC_TREE="$TREE" NC_EXPECT_COMMIT="$CAPI_FAST_CHECKS" \
+            NC_TS_LIB_COMMIT="$CAPI_FAST_CHECKS" NC_LINK_BUILD_LIB=0 MOJOLEARN_LIB_DIR="$RES.work/fast-lib" \
+            NC_PROGRAMS="$RES.work/fast-bin" NC_FAST_LIST="$RES.work/fast-bin/fast-run.txt" \
+            NC_BIN_DIR="$RES.work/fast-none" MOJOLEARN_RESULTS_DIR="$RES/fast-checks" \
+            bash "$TREE/tools/ops/native_checks_gpu_job.sh" > "$RES/fast-checks.log" 2>&1
+        frc=$?
+        FAST_RESULT="$(sed -n 3p "$RES/fast-checks/SUMMARY.md" 2> /dev/null) (rc $frc; fast-checks/SUMMARY.md)"
+        [ "$frc" = 0 ] || FAST_RED="$(sed -n 3p "$RES/fast-checks/SUMMARY.md" 2> /dev/null) $(grep -m 4 '^## ' "$RES/fast-checks/REPORT.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-400) (rc $frc; fast-checks.log)"
+    fi
+    [ -z "$FAST_RED" ] || { FAST_RESULT="red: $FAST_RED"; fail=1; }
+    rm -rf "$RES.work/fast-lib" "$RES.work/fast-bin" "$RES.work/fast-none" "$RES.work/fast-checks-$ftarget.tar.gz"
+fi
+printf '%s\n' 'fast-checks.log' 'fast-unpack.log' 'fast-checks/SUMMARY.md' 'fast-checks/REPORT.txt' \
+    'fast-checks/planned.txt' 'fast-checks/source-commit.txt' 'fast-checks/tiers/*' 'fast-checks/verdict-table/*' \
+    'fast-checks/results/*' 'fast-checks/logs/*' >> "$RES/persist-keep.txt"
 # the wheels themselves stay on the box (they are the candidate's, held in its GitHub release); the reports persist
 rm -f "$RES"/dist/*.whl
 rm -rf "$RES/smoke/venv"
@@ -117,10 +168,12 @@ rm -rf "$RES/smoke/venv"
     echo "columns: $COLUMNS verify: $VERIFY"
     if [ "$fail" = 0 ]; then echo "result: green"
     elif [ -n "$LINKED_RED" ]; then echo "result: red: the linked languages on this GPU: $(printf '%s' "$LINKED_RED" | cut -c1-300)"
+    elif [ -n "$FAST_RED" ]; then echo "result: red: the fast checks on this GPU: $(printf '%s' "$FAST_RED" | cut -c1-300)"
     else echo "result: red: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | tr '\n' ' ' | cut -c1-200)"
     fi
     echo
     echo "linked languages: $LINKED_RESULT"
+    echo "fast checks: $FAST_RESULT"
     echo
     cat "$RES/box.txt"
 } > "$RES/SUMMARY.md"

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """Lane nn-3d-infer (2026-11-29): rankn_flip (autograd/rankn_layout.mojo, Sequential.flip and ops.Session.flip) and
 the sliding-window inference kernels and geometry (autograd/sliding_window_ops.mojo, autograd/sliding_window.mojo).
 

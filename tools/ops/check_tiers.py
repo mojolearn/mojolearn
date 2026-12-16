@@ -1281,6 +1281,238 @@ def _lib(a, claim) -> int:
     return 0
 
 
+# ---- THE FAST CHECKS ----------------------------------------------------------------------------------------------
+# WHY (2026-12-16): every check is built as an identical library is, so code only a `fast` build compiles was first
+# compiled by the release's fast libraries and first run at the GPU gates; an AMD break of 2026-12-07 was found on
+# 2026-12-16. A break in COMPILING is caught by the product itself: the `main` tier builds the changed units of the two
+# fast libraries (tools/ops/cpu_box_checks_job.sh THE FAST LIBRARIES). What RUNS it is a small cover of the native
+# checks, at the release's GPU gates.
+#
+# THE FAST FILES, derived and never listed by hand: the files a library compiles that are marked fast-only
+# (tools/ops/fast_only_lint.py MARKER) or have a compile-time branch on a condition of that lint's table (`comptime if
+# FAST_BUILD`, an `elif` on a named switch; the files that define the mode itself are left out).
+# THE CHECKS THAT CAN STAND FOR THEM: those of the device column whose program's import closure (in the check tree, what
+# it compiles: tools/ops/check_overlay.py) holds one, less those of identical bits only:
+#   - the check, or a check module it imports, asserts the identical mode at compile time (a fast build of it cannot
+#     compile), or
+#   - it says in one line after its marker that a fast build only compiles:  # fast-check: compile only: <reason>
+# A linked check (it imports the Mojo adapter) compiles no core and reaches none.
+# NEAR AND DISTANT: a check is near a file when it, or a check module it imports, imports the file itself or a module of
+# the file's own family (its top directory under src/; core/ and checks/ are no family). Where any check is near a file
+# only the near ones stand for it: a check that reaches a solver's file through five other families tests it by accident.
+# THE COVER (fast_cover): the fewest checks such that every fast file some check can stand for has one that does: the
+# check that adds the most files first, the cheaper by its recorded seconds on a tie, then every check whose files the
+# others hold is dropped. (Greedy: the exact minimum is not worth a solver; the list is at most a little longer.)
+# The gates ask whether the checks that PASSED cover the files (fast_gaps), never for one list, so new seconds change
+# which checks are picked and make no proof stale. `--all` picks every check that can run (a hand run).
+# Parallel: one parse of the import graph across the cores (check_sources.SourceGraph), the files read on a thread pool.
+
+FAST_TARGETS = ("sm_89", "gfx942")
+#: what a refusal says of a fast file nothing stands for
+FAST_LIST = "`tools/ops/check_tiers.py fast --out DIR` names the check that does"
+FAST_LINE_HEAD = "# fast-check:"
+_FAST_LINE = re.compile(r"^# fast-check: compile only: (\S.*)$", re.M)
+_FAST_BRANCH = re.compile(r"^[ \t]*(?:comptime (?:if|elif)|elif)\b([^:]*):", re.M)
+_IDENTICAL_ASSERT = re.compile(
+    r'^[ \t]*comptime assert \(?(?:GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL|is_defined\["MOJOLEARN_NUMERIC_IDENTICAL"\]\(\))'
+    r"(?!\s+or\b)", re.M)
+
+
+def fast_conditions() -> tuple[re.Pattern, frozenset]:
+    """(what finds a name of the lint's table in a branch's condition, the src-relative files that define the mode)."""
+    import fast_only_lint as fol
+    names = set()
+    for row in fol.CONDITIONS:
+        word = row["name"].split(" ", 1)[0]
+        names.add(re.escape(word[:-1]) + r"\w+" if word.endswith("*") else re.escape(word))
+    return (re.compile(r"(?<![\w.])(?:%s)(?!\w)" % "|".join(sorted(names))),
+            frozenset(home for row in fol.CONDITIONS for home, _text in row["facts"]))
+
+
+def fast_reason(rel: str, text: str, names: re.Pattern, mode_files) -> str:
+    """Why the file REL (src-relative) holds code only a fast build compiles, "" when it holds none."""
+    import fast_only_lint as fol
+    if fol.is_marked(text):
+        return "fast-only"
+    if rel in mode_files:
+        return ""
+    for m in _FAST_BRANCH.finditer(text):
+        hit = names.search(m.group(1))
+        if hit:
+            return f"branches on {hit.group(0)}"
+    return ""
+
+
+class FastTier:
+    """THE FAST CHECKS of one tree (block note). `files`: {fast file: why it is one}; `reach`: {check that can run:
+    {fast file it reaches: whether it is near}}; `identical`: {check of identical bits only that reaches one: why}."""
+
+    def __init__(self, files: dict, reach: dict, identical: dict):
+        self.files, self.reach, self.identical = files, reach, identical
+        near = {f for got in reach.values() for f, is_near in got.items() if is_near}
+        #: {check: the files it stands for}
+        self.holds = {n: frozenset(f for f, is_near in got.items() if is_near or f not in near)
+                      for n, got in reach.items()}
+
+    @property
+    def covered(self) -> frozenset:
+        """The fast files some check can stand for."""
+        return frozenset().union(*self.holds.values())
+
+
+def fast_checks(repo, tree=None) -> FastTier:
+    """THE FAST CHECKS of REPO (block note). TREE: the check tree, staged here when none is given (src/ itself for a
+    checkout that is not this tool's own). Empty for a tree with no mode policy. A `# fast-check:` line of another form
+    is refused: it would silently change nothing."""
+    import tempfile
+    import fast_only_lint as fol
+    import native_checks_report as ncr
+    import native_testsuite_cache as ntc
+    repo = Path(repo).resolve()
+    if not (repo / "src/checks/mode_policy.mojo").is_file():
+        return FastTier({}, {}, {})
+    import check_overlay
+    if tree is None and repo == check_overlay.REPO.resolve():
+        import core_reach
+        with tempfile.TemporaryDirectory(prefix="fast_check_tree_") as tmp:
+            # (the gate reads this in a checkout no build has written its generated sources into)
+            return fast_checks(repo, check_overlay.stage_tree(Path(tmp) / "tree", unbuilt=core_reach.unbuilt_modules()))
+    src = (repo / "src").resolve()
+    tree = Path(tree).resolve() if tree is not None else src
+    gpu = ncr.COLUMNS.index("gpu")
+    marks = ncr.testsuite_paths(repo)
+    paths = {n: repo / rel for n, (rel, cols) in sorted(marks.items()) if cols[gpu]}
+    roots = {n: check_overlay.tree_path(tree, p, src).resolve() for n, p in paths.items() if not ntc.is_linked(p)}
+    # what a library compiles: the split build's front and unit roots (a tree without the map: every file)
+    libraries = []
+    if (repo / "tools/ops/capi_units.json").is_file():
+        import capi_split
+        import native_testsuite_groups as ntg
+        libraries = [p.resolve() for p in [tree / capi_split.ROOT_MODULE, *(r for _u, r in ntg.unit_roots(repo, tree))]
+                     if p.is_file()]
+    sources = ntc.Sources(repo, list(roots.values()) + libraries, src=tree)
+    shipped = frozenset().union(*(sources.closure(p)[0] for p in libraries)) if libraries else None
+    names, mode_files = fast_conditions()
+    tests = {rel for rel, _cols in marks.values()}   # a check file is no product code, whatever its path
+    texts = fol.staged_files(tree)
+    files = {}
+    for rel, text in texts.items():
+        if (shipped is None or tree / rel in shipped) and "src/" + rel not in tests:
+            why = fast_reason(rel, text, names, mode_files)
+            if why:
+                files[rel] = why
+
+    def direct(path):
+        """(the tree files PATH imports itself, those of them that are check modules)."""
+        own = [p.relative_to(tree).as_posix() for p in sources.graph.nodes.get(path, ((), ()))[0]
+               if p.is_relative_to(tree) and p.name != "__init__.mojo"]
+        return own, sorted(rel for rel in own if fol.is_check_program("src/" + rel))
+
+    def asserts(name, text):
+        m = _IDENTICAL_ASSERT.search(text)
+        return f"{name}:{text.count(chr(10), 0, m.start()) + 1} asserts the identical mode" if m else ""
+
+    reach, identical = {}, {}
+    for n, root in roots.items():
+        own = root.read_text(errors="replace")
+        line = _FAST_LINE.search(own)
+        stray = [ln for ln in own.splitlines() if ln.startswith(FAST_LINE_HEAD) and not _FAST_LINE.match(ln)]
+        if stray:
+            raise ValueError(f"{n}: `{stray[0]}` is not `{FAST_LINE_HEAD} compile only: <reason>`")
+        got = sorted(rel for p in sources.closure(root)[0] if p.is_relative_to(tree)
+                     for rel in [p.relative_to(tree).as_posix()] if rel in files)
+        if not got:
+            continue
+        imports, helpers = direct(root)
+        why = next((a for name, text in [(root.name, own), *((rel, texts[rel]) for rel in helpers)]
+                    for a in [asserts(name, text)] if a), "") or (line.group(1) if line else "")
+        if why:
+            identical[n] = why
+            continue
+        near = set(imports).union(*(direct(tree / rel)[0] for rel in helpers))
+        families = {rel.split("/", 1)[0] for rel in near} - {"core", "checks"}
+        reach[n] = {rel: rel in near or rel.split("/", 1)[0] in families for rel in got}
+    return FastTier(files, reach, identical)
+
+
+def fast_gaps(tier: FastTier, names) -> list[str]:
+    """The fast files some check can stand for that none of the checks NAMES stands for."""
+    return sorted(tier.covered - frozenset().union(*(tier.holds.get(n, frozenset()) for n in names)))
+
+
+def recorded_seconds(repo) -> dict[str, float]:
+    """{check: the seconds of its last recorded run}: a fast column's table first, then a device column's, then the CPU
+    column's (docs/tests/latest; tools/ops/verdict_table.py). A row with no seconds ran in under one."""
+    import verdict_table as VT
+    dest = Path(repo) / VT.LATEST
+    columns = VT.device_columns_in(dest)
+    out: dict[str, float] = {}
+    for column in sorted(c for c in columns if c.endswith("_fast")) + sorted(
+            c for c in columns if not c.endswith("_fast")) + ["cpu"]:
+        for (kind, name), row in VT.read_table(dest, VT.column_table(column))[1].items():
+            if kind == "native" and row["verdict"] == "passed":
+                out.setdefault(name, float(row["seconds"]) if row["seconds"].isdigit() else 0.5)
+    return out
+
+
+def fast_cover(tier: FastTier, seconds: dict) -> dict[str, list[str]]:
+    """THE COVER (block note): {check: the fast files it stands for that no check picked before it does}, in the order
+    picked. A check with no recorded seconds counts the table's default for a check never timed."""
+    import verdict_table as VT
+
+    def cost(n):
+        return seconds.get(n, VT.DEFAULT_SECONDS["native"])
+    left, picked = set(tier.covered), []
+    while left:
+        best = min((n for n in tier.holds if tier.holds[n] & left), key=lambda n: (-len(tier.holds[n] & left), cost(n), n))
+        picked.append(best)
+        left -= tier.holds[best]
+    for n in sorted(picked, key=lambda n: (-cost(n), n)):   # the dearest first
+        rest = [p for p in picked if p != n]
+        if not fast_gaps(tier, rest):
+            picked = rest
+    out, seen = {}, set()
+    for n in picked:
+        out[n] = sorted(tier.holds[n] - seen)
+        seen |= tier.holds[n]
+    return out
+
+
+def cmd_fast(a) -> int:
+    """OUT/fast-run.txt (the cover, or with --all every check that can run, one name a line), OUT/fast-cover.tsv (`<fast
+    file>\\t<why it is one>\\t<the check that stands for it, - for none>\\t<near|distant|->`) and OUT/fast-identical.tsv
+    (`<check>\\t<why it is of identical bits only>`). Prints which check stands for which files, and the files no check
+    reaches."""
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        tier = fast_checks(a.repo)
+        seconds = recorded_seconds(a.repo)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"check_tiers fast: REFUSED: {exc}", file=sys.stderr)
+        return 2
+    import native_testsuite_groups as ntg
+    cover = fast_cover(tier, seconds)
+    run = sorted(tier.reach if a.all else cover)
+    stands = {f: n for n, files in cover.items() for f in files}
+    (out / "fast-run.txt").write_text("".join(n + "\n" for n in run))
+    (out / "fast-cover.tsv").write_text("".join(
+        "\t".join((f, why, stands.get(f, "-"), "-" if f not in stands else "near" if tier.reach[stands[f]][f] else "distant"))
+        + "\n" for f, why in sorted(tier.files.items())))
+    (out / "fast-identical.tsv").write_text("".join(f"{n}\t{why}\n" for n, why in sorted(tier.identical.items())))
+    unreached = sorted(set(tier.files) - tier.covered)
+    print(f"FAST CHECKS: {len(run)} to run ({'every check that can, --all' if a.all else 'the cover'}) of {len(tier.reach)} "
+          f"device checks that reach fast-only code and can run; {len(tier.identical)} of identical bits only; "
+          f"{len(tier.covered)} of {len(tier.files)} fast files covered; about "
+          f"{round(len(run) * ntg.DEFAULT_CHECK_SECONDS / 60)} core minutes of compiles a target at "
+          f"{ntg.DEFAULT_CHECK_SECONDS} s a check, {round(sum(seconds.get(n, 0) for n in run))} s of recorded runs")
+    for n, files in cover.items():
+        print(f"  COVER {n}: " + ", ".join(f + ("" if tier.reach[n][f] else " (distant)") for f in files))
+    for f in unreached:
+        print(f"  UNREACHED {f} ({tier.files[f]}): no check that can run reaches it")
+    return 0
+
+
 # ---- the box's last release run (the affected tier's <since>) -----------------------------------------------------
 
 def cmd_since(a) -> int:
@@ -1333,9 +1565,12 @@ def main(argv=None) -> int:
     s.add_argument("--adapters", required=True)
     s.add_argument("--units", default="none", help="the units the library rebuilt (lib's changed-units.txt)")
     s.add_argument("--out-dir", required=True)
+    s = sub.add_parser("fast")
+    s.add_argument("--out", required=True, help="the directory of fast-run.txt, fast-cover.tsv and fast-identical.tsv")
+    s.add_argument("--all", action="store_true", help="every check that can run in place of the cover (a hand run)")
     a = p.parse_args(argv)
     return {"select": cmd_select, "tools": cmd_tools, "lib": cmd_lib, "since": cmd_since,
-            "cases": cmd_cases}[a.cmd](a)
+            "cases": cmd_cases, "fast": cmd_fast}[a.cmd](a)
 
 
 if __name__ == "__main__":

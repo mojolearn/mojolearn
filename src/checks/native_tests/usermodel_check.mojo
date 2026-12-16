@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The user-model checks (lane nf-usermodels, 2026-12-01): the TestSuite entry of usermodel/checks/usermodel_suite.mojo
 (the language against closed forms), bayes/checks/usermodel_checks.mojo (a user model sampled by NUTS, HMC and
 random-walk Metropolis gives the built-in multivariate normal's draws word for word, and on a GPU build the device

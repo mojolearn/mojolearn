@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# fast-check: compile only: its device forest must be the host column's, bit for bit
 """The multi-output tree classifier on the device column equals the host column, bit for bit (lane
 trees-multioutput, 2026-12-09; the host checks are trees_multi_output.mojo).
 

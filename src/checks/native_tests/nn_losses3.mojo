@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The losses Sequential.compile gained in lane p090n-optim (2026-12-01; autograd/nn_losses2.mojo through
 autograd/loss_ops.mojo): BCELoss, PoissonNLLLoss (log_input and the rate form, each with and without full),
 SoftMarginLoss and HingeEmbeddingLoss (margin 0.5), and MultiLabelSoftMarginLoss's body (bce_with_logits with

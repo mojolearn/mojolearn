@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """Sequence lengths of the recurrent models (lane seq-blocks-2, 2026-11-22).
 
 A row of length L inside a batch padded to T steps runs as a packed sequence:

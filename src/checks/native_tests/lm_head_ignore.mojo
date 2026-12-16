@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """token_cross_entropy's ignore_index (lane p090n-bytelm2, 2026-12-01): the masked form of the fused LM head
 (autograd/lm_head_ignore.mojo), after the head's forward, on hand-written row statistics.
 

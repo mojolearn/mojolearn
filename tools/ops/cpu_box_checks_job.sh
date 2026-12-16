@@ -57,6 +57,15 @@
 # bytes`). A check that opens the built units is dealt only after this plan (lib_ready). The update stores each
 # really-run row's bytes key. Not with CPU_CHECK_ALL=1 (it carries nothing). A check program already being compiled
 # for a row this plan carries is still compiled (build-cpu runs beside lib-cpu) and not run.
+# THE FAST LIBRARIES (2026-12-16; an AMD break of 2026-12-07 in code only a `fast` build compiles was found by the
+# release's build on 2026-12-16). The `main` tier also assembles the two fast GPU libraries, sm_89 and gfx942 (units
+# fastlib-<target>: tools/ops/unit_store.py build --mode fast, what the release's build runs): a front or unit whose store
+# key some job has built is copied, only the ones whose key moved are compiled, and what was compiled is stored, so the
+# release compiles none of it again. No key moved: nothing is compiled. Nothing is run here and no row is kept: the
+# units' keys are the record. Cost when every unit moved: about 14,000 core seconds a target (release build of
+# 2026-12-16), 15 minutes of 32 cores for the two; when one fast-only file moved: the front and the units whose closure
+# holds it, about 480 core seconds each a target (14,000 over 29 libraries). What RUNS that code is a small cover of the
+# native checks at the release's GPU gates (tools/ops/check_tiers.py THE FAST CHECKS).
 # The sha and suite also come from CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh check passes them as --env);
 # NC_FILTER (comma separated globs over check names, `%` reads as `*`) and NC_TIMEOUT (seconds per check, default 900).
 #
@@ -446,6 +455,13 @@ elif [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
         [ "$LIBCORE_LINK_JOBS" -ge 1 ] || LIBCORE_LINK_JOBS=1
     fi
 fi
+# THE FAST LIBRARIES (header): lock units beside the others, their compiles counted with the CPU library's under the
+# box's cores and memory (tools/ops/capi_split.py BoxLedger). With no unit store every unit would compile in every job:
+# then none is queued, and it is said
+FAST_LIBS=()
+if [ "$TIER" = main ] && [ -n "$MOJOLEARN_UNIT_STORE" ]; then FAST_LIBS=(sm_89 gfx942)
+elif [ "$TIER" = main ]; then say "no unit store (MOJOLEARN_UNIT_STORE is empty): the fast libraries are not built in this job"; fi
+for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do QUEUE+=("fastlib-$t	fastlib	$(peak_of fastlib $(( 24 * GIB )))	lock"); done
 VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
 CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
 VERIFY_STRICT=""  # set when lib-cpu is done: 1 for a release whose VERIFY_UNITS is all (THE RELEASE'S VERIFY SCOPE)
@@ -462,6 +478,12 @@ fi
 run_unit() {
     local name=$1 cmd
     case "$name" in
+        fastlib-*)
+            # THE FAST LIBRARIES (header): the release build's own command (capi_release_build_job.sh run_unit), its
+            # directory of no use after it (the stores hold the units) and removed; the GPU compile needs the stack
+            cmd=(bash -c 'ulimit -s unlimited 2> /dev/null
+                 python3 tools/ops/unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate; rc=$?
+                 rm -rf "$1"; exit $rc' "${name#fastlib-}" "$WT/build/capi-${name#fastlib-}-fast") ;;
         build-cpu)
             # NC_TS_CACHE: a group program whose inputs did not change since an earlier job on this box is copied,
             # not compiled (tools/ops/native_testsuite_cache.py); NC_TS_CACHE= (empty) compiles everything.
@@ -757,7 +779,7 @@ for t in "$RES"/time/*.txt; do
     [ -f "$t" ] || continue
     name=$(basename "$t" .txt); kb=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$t")
     [[ "$kb" =~ ^[0-9]+$ ]] || continue
-    case "$name" in shard-*) class=check ;; tools) class=tool-test-file ;; *) class=$name ;; esac
+    case "$name" in shard-*) class=check ;; tools) class=tool-test-file ;; fastlib-*) class=fastlib ;; *) class=$name ;; esac
     printf '%s\t%s\n' "$class" "$kb"
 done > "$RES/peaks.tsv"
 ( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
@@ -874,6 +896,17 @@ if [ "$DO_NATIVE" = 1 ]; then
     fi
     while IFS= read -r g; do FIRST+=("- native $g"); done < <(grep '^## ' "$RES/native/REPORT.txt" 2> /dev/null | head -n 15 | cut -c4-240)
 fi
+# THE FAST LIBRARIES (header): one compile unit each, with how many of its libraries were copied and compiled
+for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do
+    u="fastlib-$t"; frc=$(cat "$RES/rc/$u" 2> /dev/null || echo none)
+    TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 ))
+    case "$frc" in
+        0) PASSED=$(( PASSED + 1 )) ;;
+        none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- $u: $(why_not_run "$u")") ;;
+        *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- $u (rc $frc): $(unit_error "$u" "$RES/logs/$u.log")") ;;
+    esac
+    PARTS+=("fast library $t: $(grep -a "^unit_store: $t fast: " "$RES/logs/$u.log" 2> /dev/null | tail -n 1 | cut -c1-240 || true)")
+done
 if [ "$DO_TOOLS" = 1 ]; then
     tt=$(grep -m 1 '^TOOL-TESTS ' "$RES/logs/tools.log" 2> /dev/null)
     if [ -n "$tt" ]; then

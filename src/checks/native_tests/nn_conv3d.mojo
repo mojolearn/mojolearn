@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The 3-D layers of Sequential (lane nn-conv3d, 2026-11-23).
 
 Ops on the tape (autograd/nn_conv3d.mojo rankn_conv3d, rankn_max_pool3d, rankn_avg_pool3d,

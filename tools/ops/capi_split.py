@@ -575,8 +575,9 @@ def identical_key_skip(tree, mode, flags):
     if mode != "identical":
         return frozenset()
     words = [str(w) for w in flags]
+    # (a define under another spelling is no define of IDENTICAL_DEFINES: it leaves nothing out)
     defines = [words[i + 1] if w == "-D" and i + 1 < len(words) else w[2:] for i, w in enumerate(words)
-               if w.startswith("-D")]
+               if w.startswith(("-D", "--define"))]
     if IDENTICAL_DEFINES[0] not in defines or set(defines) - set(IDENTICAL_DEFINES):
         print("capi_split: fast-only files stay in the identical keys: the build's defines are %s" % (defines or "none"),
               file=sys.stderr)

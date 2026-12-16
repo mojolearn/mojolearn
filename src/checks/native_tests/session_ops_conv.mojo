@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """Sequential's convolutions as ops.Session operations (lane session-ops-conv, 2026-11-25):
 autograd/session_ops_conv.mojo, session codes 130..134 (conv1d, conv2d with dilation or per-axis words, conv3d,
 conv_transpose1d, conv_transpose2d), dispatched by OpsSession._layer_conv.

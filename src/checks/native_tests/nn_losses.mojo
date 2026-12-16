@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit, and one fit has a pinned digest
 """The losses of lane nn-losses (2026-11-23) for `Sequential.compile(loss=...)`: l1, smooth_l1 (beta),
 nll (on log-probabilities), kl_div (log_target=False; mean, sum, batchmean) and bce_with_logits with pos_weight,
 each under reduction mean and sum (autograd/nn_losses.mojo bodies through autograd/loss_ops.mojo).

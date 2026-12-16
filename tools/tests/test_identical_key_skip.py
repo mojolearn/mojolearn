@@ -26,9 +26,14 @@ SPDX = "# SPDX-License-Identifier: Apache-2.0\n"
 FAST = SPDX + fl.MARKER + "\nfrom pkg.only_fast_reaches import k\n\n\ndef go(x: Int) -> Int:\n    return x\n"
 ROOTS = [("front", "capi/root.mojo"), ("u", "capi/unit.mojo")]
 FILES = {
+    "core/package_profile.mojo": SPDX + (
+        "from std.sys.compile import is_defined\n\n\ndef identical_mode_enabled() -> Bool:\n"
+        '    return is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()\n'),
     "checks/mode_policy.mojo": SPDX + (
-        "def _policy_build() -> Int:\n    comptime if identical_mode_enabled():\n        return POLICY_BUILD_IDENTICAL\n"
-        "    return POLICY_BUILD_LEGACY_FAST\n\n\ncomptime POLICY_BUILD = _policy_build()\n"
+        "from core.package_profile import identical_mode_enabled\n\n\n"
+        "def _policy_build() -> Int:\n    comptime if identical_mode_enabled():\n"
+        '        comptime if is_defined["MOJOLEARN_MODE_FAST_ROWS"]():\n            return POLICY_BUILD_FAST_ROWS\n'
+        "        return POLICY_BUILD_IDENTICAL\n    return POLICY_BUILD_LEGACY_FAST\n\n\ncomptime POLICY_BUILD = _policy_build()\n"
         "comptime FAST_BUILD = POLICY_BUILD != POLICY_BUILD_IDENTICAL\n"),
     "capi/root.mojo": "from pkg.mod import run\n",
     "capi/unit.mojo": "from pkg.mod import run\n",
@@ -77,6 +82,37 @@ def test_any_unmarked_file_still_moves_the_identical_keys(tmp_path, rel):
     assert now[2] != first[2]
 
 
+def test_a_condition_that_opens_in_an_identical_build_puts_the_marked_file_back(tmp_path):
+    # the define list is an identical build's, and the switch's own definition changed
+    tree = write(tmp_path)
+    assert cs.identical_key_skip(tree, "identical", IDENTICAL)
+    for rel, old, new in (("checks/mode_policy.mojo", "!= POLICY_BUILD_IDENTICAL", "!= POLICY_BUILD_LEGACY_FAST"),
+                          ("checks/mode_policy.mojo", "        return POLICY_BUILD_IDENTICAL\n", "        return POLICY_BUILD_LEGACY_FAST\n"),
+                          ("core/package_profile.mojo", "]()\n", "]() and False\n"),
+                          ("pkg/mod.mojo", "comptime if FAST_BUILD:", "comptime if not FAST_BUILD:")):
+        assert old in FILES[rel]
+        (tree / rel).write_text(FILES[rel].replace(old, new))
+        assert cs.identical_key_skip(tree, "identical", IDENTICAL) == frozenset(), rel
+        before = keys(tree)
+        (tree / "pkg/mod_fast.mojo").write_text(FAST + "# another body\n")
+        now = keys(tree)
+        assert now[0]["front"] != before[0]["front"] and now[1] != before[1] and now[2] != before[2], rel
+        write(tree)
+
+
+def test_a_marked_file_that_loses_its_marker_moves_the_identical_keys(tmp_path):
+    tree = write(tmp_path)
+    marked = keys(tree)
+    plain = FAST.replace(fl.MARKER + "\n", "")
+    (tree / "pkg/mod_fast.mojo").write_text(plain)
+    unmarked = keys(tree)
+    assert unmarked[0]["front"] != marked[0]["front"] and unmarked[1] != marked[1] and unmarked[2] != marked[2]
+    # and from there every edit of it moves them
+    (tree / "pkg/mod_fast.mojo").write_text(plain + "# moved\n")
+    now = keys(tree)
+    assert now[0]["front"] != unmarked[0]["front"] and now[1] != unmarked[1] and now[2] != unmarked[2]
+
+
 def test_nothing_is_left_out_when_the_lint_refuses_one_import(tmp_path, capsys):
     tree = write(tmp_path, {**FILES, "pkg/live.mojo": SPDX + "from pkg.mod_fast import go\n"})
     assert cs.identical_key_skip(tree, "identical", IDENTICAL) == frozenset()
@@ -88,7 +124,8 @@ def test_nothing_is_left_out_when_the_lint_refuses_one_import(tmp_path, capsys):
 
 @pytest.mark.parametrize("flags", [
     [], ["-D", "MOJOLEARN_COLUMN_CPU=1"], ["-D", "MOJOLEARN_NUMERIC_IDENTICAL=0"],
-    IDENTICAL + ["-D", "MOJOLEARN_MODE_FAST_ROWS=1"], IDENTICAL + ["-DMOJOLEARN_SOME_ARM"]])
+    IDENTICAL + ["-D", "MOJOLEARN_MODE_FAST_ROWS=1"], IDENTICAL + ["-DMOJOLEARN_SOME_ARM"],
+    IDENTICAL + ["--define", "MOJOLEARN_MODE_FAST_ROWS=1"], IDENTICAL + ["-D"]])
 def test_nothing_is_left_out_unless_the_defines_are_an_identical_builds(tmp_path, flags):
     tree = write(tmp_path)
     assert cs.identical_key_skip(tree, "identical", flags) == frozenset()
