@@ -12,7 +12,11 @@ vdf-parallel, 2026-11-24):
 * an id outside [0, n_vocab) reports the first offending position;
 * training: the GPU trainer's vocabulary (token bytes, merges, n_ties_broken, n_groups) equals the
   host `train_bpe` result on the same documents, at vocabulary sizes 256 to 70000 (above the
-  old int32 pair-key limit 46340) and min_frequency 1 to 3.
+  old int32 pair-key limit 46340) and min_frequency 1 to 3; and, on every corpus of
+  bpe_train_cases.mojo (ties, `aa` in `aaa`, empty documents, one long word, bytes that are not
+  UTF-8), the vocabulary of the plain statement of the algorithm there, with the corpus read whole
+  and in parts of a third, and of one byte where it is short;
+* counts above 2^32 order the merges (the device holds a count in two 32-bit words).
 
 The fixture covers contractions (`'s`, `'ll`, `IT'S`, `''s`, ` 's`), whitespace runs before words,
 at the end and before invalid bytes, tabs and newlines, multi-byte letters and numbers, invalid and
@@ -25,10 +29,15 @@ from checks.native_tests.kit import upload_into
 from tokenizer.encoding import BpeTokenizer, string_bytes
 from tokenizer.impl.vocab_build import table_from_tokens
 from tokenizer.impl.unicode_class import builtin_unicode_classes
-from tokenizer.gpu.bpe_gpu import (
-    BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_batch_into, bpe_gpu_decode_batch_into, bpe_gpu_train_into,
+from checks.native_tests.bpe_train_cases import (
+    BPE_TRAIN_CASES, bpe_train_case, plain_training, require_same_vocabulary,
 )
-from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe
+from tokenizer.fast.bpe_device import BpeMerges
+from tokenizer.gpu.bpe_gpu import (
+    BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_batch_into, bpe_gpu_decode_batch_into,
+)
+from tokenizer.gpu.bpe_train_gpu import PART_BYTES, BpeGpuGroups, bpe_gpu_merge, bpe_gpu_train_into
+from tokenizer.train.bpe_train import train_bpe
 
 
 def _tokenizer() raises -> BpeTokenizer:
@@ -181,19 +190,52 @@ def _check_train(docs: List[List[UInt8]], vocab_size: Int, min_frequency: Int) r
     var classes = BpeGpuClasses(bpe_gpu_ctx(), builtin_unicode_classes())
     var gpu = bpe_gpu_train_into(classes, Int(text.unsafe_ptr()), len(text), offs, vocab_size, min_frequency)
     _ = text^
-    var label = "vocab " + String(vocab_size) + " minf " + String(min_frequency)
-    assert_equal(gpu.n_tokens(), host.n_tokens(), label + ": tokens")
-    assert_equal(gpu.n_merges(), host.n_merges(), label + ": merges")
-    assert_equal(gpu.n_ties_broken, host.n_ties_broken, label + ": ties broken")
-    assert_equal(gpu.n_groups, host.n_groups, label + ": groups")
-    for k in range(host.n_merges()):
-        assert_equal(gpu.merge_left[k], host.merge_left[k], label + ": merge left " + String(k))
-        assert_equal(gpu.merge_right[k], host.merge_right[k], label + ": merge right " + String(k))
-    assert_equal(len(gpu.arena), len(host.arena), label + ": arena bytes")
-    for k in range(host.n_tokens()):
-        assert_equal(gpu.length[k], host.length[k], label + ": token length " + String(k))
-    for k in range(len(host.arena)):
-        assert_equal(Int(gpu.arena[k]), Int(host.arena[k]), label + ": arena byte " + String(k))
+    require_same_vocabulary(gpu, host, "vocab " + String(vocab_size) + " minf " + String(min_frequency))
+
+
+def test_every_training_case_whole_and_in_parts() raises:
+    var classes = BpeGpuClasses(bpe_gpu_ctx(), builtin_unicode_classes())
+    for c in range(BPE_TRAIN_CASES):  # driver-loop: over the cases (one device: they run one after another)
+        var one = bpe_train_case(c)
+        var want = plain_training(one)
+        var text = List[UInt8]()
+        var offs = List[Int64]()
+        _batch(one.documents, 0, len(one.documents), text, offs)
+        var n = len(text)
+        if n == 0:
+            text.append(UInt8(0))  # an address to pass; no document reaches it
+        var parts: List[Int] = [PART_BYTES, max(n // 3, 1)]
+        if n < 400:
+            parts.append(1)
+        for p in range(len(parts)):  # small-loop(at most three part lengths)
+            var got = bpe_gpu_train_into(classes, Int(text.unsafe_ptr()), n, offs, one.vocab_size, one.min_frequency,
+                                         parts[p])
+            require_same_vocabulary(got, want, one.name + ", parts of " + String(parts[p]))
+        _ = len(text)
+
+
+def test_counts_above_32_bits_order_the_merges() raises:
+    """Four distinct pre-tokens with counts no test corpus could hold. By their low 32 bits alone (a, b), counted
+    3e9 + 3e9, would be 1705032704 and (c, d) 1; the stated order is (a, b), (c, d), then (ab, x) at 3e9, and
+    (e, f) at 1.7e9 is below min_frequency."""
+    var ctx = bpe_gpu_ctx()
+    var groups = BpeGpuGroups(ctx, 4, 9)
+    var bytes: List[UInt8] = [97, 98, 97, 98, 120, 99, 100, 101, 102]
+    var off: List[Int64] = [0, 2, 5, 7]
+    var lens: List[Int32] = [2, 3, 2, 2]
+    var count: List[Int64] = [3000000000, 3000000000, 4294967297, 1700000000]
+    upload_into(ctx, groups.arena, bytes)
+    upload_into(ctx, groups.off, off)
+    upload_into(ctx, groups.lens, lens)
+    upload_into(ctx, groups.count, count)
+    ctx.synchronize()
+    var merges = BpeMerges(2 * 5)
+    bpe_gpu_merge(ctx, groups, 300, 2000000000, merges)
+    assert_equal(merges.n_merges, 3, "merges")
+    assert_equal(merges.n_ties, 0, "ties")
+    var want: List[Int32] = [97, 98, 99, 100, 256, 120]
+    for k in range(6):
+        assert_equal(Int(merges.pairs[k]), Int(want[k]), "merge word " + String(k))
 
 
 def test_train_matches_the_host_trainer() raises:

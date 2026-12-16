@@ -4,7 +4,7 @@
 """Typed work behind the FAST tokenizer shell (bindings/_mojolearn_tokenizer_fast.mojo) and shared
 with the GPU tokenizer (`tokenizer/gpu`, binding `_mojolearn_x_tokenizer`).
 
-The shell reads the flags word below. Its device trainer and encoder (the opt-in `-D MOJOLEARN_BPE_*`
+The shell's device trainer and encoder (the opt-in `-D MOJOLEARN_BPE_*`
 arms) were deleted 2026-12-03, and with them every operation of the shell: the refusing train and
 encode bodies, the rank-table load and the two handle types went in audit ALM2 (wave 6; code
 recoverable at that deletion's parent commit). `fast_vocab_from_merges` and
@@ -22,12 +22,6 @@ from tokenizer.fast.bpe_device import BpeMerges
 # Audit ALM2 (wave 6): the refusing train / encode bodies, the rank-table load (`fast_bpe_load_text`) and the
 # `FastBpeHandle` / `FastTrainedHandle` types of the shell's deleted by-name functions are deleted too; code
 # recoverable at that deletion's parent commit.
-
-
-def bpe_fast_flag_list() -> List[Bool]:
-    """[train_device, encode_device, merge_batch, group_filter, livebuf]: what this build compiled.
-    Every one is False since the arms were deleted (2026-12-03); the ABI keeps its five words."""
-    return List[Bool](length=5, fill=False)
 
 
 def _u8_ptr(addr: Int) raises -> MutPointer[UInt8, MutUntrackedOrigin]:

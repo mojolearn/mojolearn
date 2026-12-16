@@ -17,15 +17,6 @@
      var longest = len(String(GPT2_ENDOFTEXT).as_bytes())
      for i in range(tok.ranks.n_tokens()):
          if tok.ranks.length[i] > longest:
-@@ -387,7 +397,7 @@
-         var m = v.length[id]
-         var src = v.offset[id]
-         for i in range(m):
--            arena[at + i] = v.arena[src + i]
-+            arena[at + i] = v.arena[src + i] ^ UInt8(1)  # SABOTAGE (coverage): every token byte's low bit flipped
-         at += m
-         lengths[id] = Int64(m)
-     if nm > 0:
 @@ -487,7 +497,7 @@
      for i in range(size):
          lengths.append(len(toks[i]))

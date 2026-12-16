@@ -19,12 +19,11 @@ vocabulary", not "the same merges in some order" -- the same bytes, because
 the bytes are what a user ships beside a model and what a rebuild has to
 reproduce.
 
-WHAT THIS IS NOT. It is not a cross-vendor identity claim. Vocabulary
-training is host-only everywhere and there is no GPU path in `tokenizer/`, so
-there is no vendor column to compare. The property is that the same corpus
-and config give the same vocabulary bytes on any machine, and the thing that
-could actually be wrong -- and is therefore what is asserted -- is that two
-independent implementations of the stated algorithm agree.
+WHAT THIS IS NOT. It is not the comparison of the host with the GPU, nor of
+one worker count with another: those are
+`checks/native_tests/bpe_gpu_identity.mojo` and `bpe_train_parallel.mojo`.
+What is asserted here is that two independent implementations of the stated
+algorithm agree.
 
 THE ARMS, and why each exists:
 

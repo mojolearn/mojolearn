@@ -26,9 +26,9 @@ diff --git a/tokenizer/train/bpe_train.mojo b/tokenizer/train/bpe_train.mojo
 index a0ff2a19d5..055863caa9 100644
 --- a/tokenizer/train/bpe_train.mojo
 +++ b/tokenizer/train/bpe_train.mojo
-@@ -433,7 +433,7 @@ def train_bpe(
+@@ -802,7 +802,7 @@ def train_bpe_text(
+     # 2.  The merge loop. The counts are built ONCE and then maintained: a merge touches only the groups that hold the
      #     merged pair (see `PairTable`, and COST in the module docstring).
-     var V = vocab_size
      var reverse = break_ties_high
 -    comptime if BPE_TRAINER_SABOTAGE:
 +    comptime if BPE_TRAINER_SABOTAGE or is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the host trainer's tie-break reversed (largest pair at the top count), the host bindings only; the door's BPE_TRAINER_SABOTAGE word stays off, so device="gpu" is not refused
