@@ -14,7 +14,7 @@ is bounded by what one tree's rows sum to:
 WHEN A BOOTSTRAP FIT KEEPS `choose_scale`'s WORD. With S = sum |y|, s = choose_scale(S, n), Y = max |y| and d draws
 (d = n by default), the units are U = S s d / n + 2 and B = floor(Y s). s is kept when d B <= 2^30 - 1 (every row
 alike, or few rows drawn), or when U + 32 B + sqrt(96 U B) <= 2^30 - 1; otherwise it is halved until that holds. As
-s puts S s in (2^29 - n, 2^30 - n], a fit whose largest |y| is a small share of S (B ~ U / r with r large) keeps s
+s puts S s in (L/2, L], L = 2^30 - 1 - n, a fit whose largest |y| is a small share of S (B ~ U / r with r large) keeps s
 when S s sits low enough in that band to leave 32 B + sqrt(96 U B) below it, and loses one bit otherwise; a share
 above about 1/32 always costs bits. No bootstrap: unchanged.
 
@@ -48,7 +48,7 @@ struct TreeRows(Copyable, Movable):
 def rf_label_scale(bounds: MagnitudeBounds, rows: Int, how: TreeRows) raises -> Float64:
     """The scale from a target's magnitudes over the fit's `rows` rows: `bounds.total` the sum of |y| (of |w y| when
     the bootstrap draws by weight), `bounds.largest` the largest |y| (read with a bootstrap only). Refuses a scale
-    that is not a normal Float32 (targets all below about 1e-29 or summing above about 1e47)."""
+    that is not a normal Float32 (magnitudes summing below 2^-97, about 6e-30, or above about 2^156)."""
     var scale: Float64
     if how.weighted_objective:
         scale = choose_scale(bounds.total * max(how.weight_max, Float64(0)), rows)

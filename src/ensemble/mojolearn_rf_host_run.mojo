@@ -34,7 +34,7 @@ from xtrees.common.weight_compact_host import (
     host_gather_i32,
     host_nonzero_weight_rows,
 )
-from core.abs_sum_blocked_host import host_abs_sum_blocked
+from xtrees.common.label_bounds_host import host_label_bounds
 from ensemble.label_scale import TreeRows, rf_host_label_scale
 from checks.kernel_matrix import (
     COLUMN_CPU,
@@ -243,15 +243,19 @@ def _host_drop_zero_weight_rows_reg(
 
 
 def _host_tree_rows(p: RfHostParams, n_rows: Int, weights: List[Float32], weight_max: Float64) -> TreeRows:
-    """`rf_tree_rows` (ensemble/mojolearn_rf_run.mojo) on the host: `weights` empty when every row weighs 1, its sum
-    in the device scan's blocked order, taken only when the bootstrap draws by them."""
+    """`rf_tree_rows` (ensemble/mojolearn_rf_run.mojo) on the host: `weights` empty when every row weighs 1; when the
+    bootstrap draws by them, their sum in the device scan's blocked order and their largest word (the device scan's
+    `want_largest`) in place of the caller's `weight_max`."""
     var weighted = len(weights) > 0
     var total = Float64(0)
+    var largest = weight_max
     if weighted and p.bootstrap:
-        total = host_abs_sum_blocked(Int(weights.unsafe_ptr()), n_rows)
+        var scan = host_label_bounds(Int(weights.unsafe_ptr()), n_rows, True)
+        total = scan.total
+        largest = scan.largest
     return TreeRows(
         n_sampled_rows_host(True, p.max_samples, n_rows) if p.bootstrap else 0,
-        weighted and p.bootstrap, total, weighted and not p.bootstrap, weight_max,
+        weighted and p.bootstrap, total, weighted and not p.bootstrap, largest,
     )
 
 

@@ -320,7 +320,8 @@ def rf_tree_rows(
 ) -> TreeRows:
     """How this fit's trees take their rows (ensemble/label_scale.mojo).
     `weighted`: row weights that are not all 1 reach the fit; they steer a
-    bootstrap's draw, or enter the bins without one."""
+    bootstrap's draw, or enter the bins without one. `weight_max`: the
+    largest weight (with a bootstrap, the fit's own scan of them)."""
     var draws = 0
     if rf_params.bootstrap:
         draws = n_sampled_rows_for(True, rf_params.max_samples, n_rows)
@@ -1327,7 +1328,9 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
     if weighted:
         # the classifier's weight checks and all-unit test, on the device
         _rf_weights_into(ctx, dsw, weights_addr, params.x if ROWS else 0, n_rows)
-        var wscan = device_scan_weights(ctx, dsw, n_rows)
+        # a bootstrap draws by weight: its label scale reads the largest
+        # weight (ensemble/label_scale.mojo), in the scan's one drain
+        var wscan = device_scan_weights(ctx, dsw, n_rows, want_largest=rf_params.bootstrap)
         if wscan.bad:
             raise Error("sample weights must be finite and nonnegative")
         if wscan.total <= 0:
@@ -1342,6 +1345,8 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
                 host_x = 0
                 wscan = device_scan_weights(ctx, dsw, n_fit)
         weight_total = wscan.total
+        if rf_params.bootstrap:
+            weight_max = wscan.largest
         if wscan.all_unit:
             use_w = False
     # THE LABEL SCALE IS NOT OPTIONAL. `RegressionBin` accumulates
