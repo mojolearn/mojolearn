@@ -58,4 +58,36 @@ def test_a_canned_field_must_fill_its_shape():
 def test_the_fixture_is_data_only():
     canned = json.loads(gen_stand_in.CANNED and Path(gen_stand_in.CANNED).read_text(encoding="utf-8"))
     assert {"words", "methods", "functions", "groups"} <= set(canned)
-    assert all(f["path"].startswith("stub.") for f in canned["functions"])
+    # a canned function is the stub's own or a schema function the schema answer does not cover (ops.gradcheck,
+    # optimize.linprog), never one it does
+    expected = json.loads(Path(gen_stand_in.EXPECTED).read_text(encoding="utf-8"))
+    answered = {a["path"] for a in expected["answers"]}
+    schema = {f["path"] for f in json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text(
+        encoding="utf-8"))["functions"]}
+    for f in canned["functions"]:
+        assert f["path"].startswith("stub.") or (f["path"] in schema and f["path"] not in answered), f["path"]
+
+
+def test_a_canned_function_the_schema_answers_is_refused(tmp_path):
+    canned = json.loads(Path(gen_stand_in.CANNED).read_text(encoding="utf-8"))
+    expected = json.loads(Path(gen_stand_in.EXPECTED).read_text(encoding="utf-8"))
+    canned["functions"].append({"path": expected["answers"][0]["path"], "answer": "canned", "outputs": []})
+    twice = tmp_path / "canned.json"
+    twice.write_text(json.dumps(canned), encoding="utf-8")
+    with pytest.raises(gen_stand_in.Problem, match="schema answer covers"):
+        gen_stand_in.build(gen_stand_in.HEADER, gen_stand_in.ENGINE, str(twice), gen_stand_in.EXPECTED)
+
+
+def test_a_class_method_answer_word_is_one_the_engine_has():
+    rows = gen_stand_in.Rows(gen_stand_in.defines(gen_stand_in.HEADER))
+    base = {"words": {}, "functions": [], "groups": {}}
+    ok = dict(base, methods=[{"name": "tensor", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3002,
+                              "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "tensor"}])
+    lines = gen_stand_in.table_rows(rows, ok, {"answers": []})
+    assert any(line.startswith("    t.method(\"tensor\",") and "\"Session\", \"tensor\", 0.0)" in line for line in lines)
+    for bad in ({"answer": "compute", "class": "Session"}, {"answer": "mint"}):
+        wrong = dict(base, methods=[dict(ok["methods"][0], **bad)])
+        if "class" not in bad:
+            del wrong["methods"][0]["class"]
+        with pytest.raises(gen_stand_in.Problem):
+            gen_stand_in.table_rows(rows, wrong, {"answers": []})

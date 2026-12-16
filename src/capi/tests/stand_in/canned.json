@@ -38,7 +38,19 @@
     "refuse_with_word": "{kind}: stub refusal of kind {kind}",
     "refuse_no_word": "stub refusal with no class word",
     "refuse_field_line": "\n@stub_field: forty-two",
-    "refuse_problem_lines": "\n@problem: alpha\t>\tmust be > 0\n@problem: beta\t\tis not a number"
+    "refuse_problem_lines": "\n@problem: alpha\t>\tmust be > 0\n@problem: beta\t\tis not a number",
+    "not_a_tensor": "ValueError: ops: handle {handle} is not a live tensor of this session",
+    "gradcheck_refused": "GradcheckError: the backward rule disagrees with the finite difference for input 0\n  the stand-in checks nothing: a canned disagreement\n@report: {\"passed\": false, \"mismatches\": [{\"input\": 0, \"difference\": 0.5, \"tolerance\": 0.01}]}",
+    "dlpack_major": "BufferError: a DLPack tensor of version {major}.{minor}: the core reads DLPack version 1 (ask the producer for max_version=(1, 0))",
+    "dlpack_rank": "ValueError: a DLPack tensor of {rank} dimensions: the core takes 0 .. 8",
+    "dlpack_type": "TypeError: a DLPack tensor of type code {code}, {bits} bits, {lanes} lanes: the core reads int8 .. int64, uint8 .. uint64, float16, bfloat16, float32, float64, complex64, complex128 and bool elements, one lane each",
+    "dlpack_metal": "TypeError: a DLPack tensor on Metal (kDLMetal 8): an Apple GPU array is copied to the host by its owner (PyTorch: .cpu())",
+    "dlpack_device": "TypeError: a DLPack tensor on DLPack device type {device}: the core reads host memory (kDLCPU, kDLCUDAHost, kDLROCMHost) and CUDA / ROCm device memory",
+    "lend_flags": "ValueError: a lent array is native elements: its descriptor's flags must be 0, got {flags}",
+    "lend_type": "TypeError: an array of dtype word {dtype} has no DLPack element type (text, date-time and 4-byte logical arrays are read with mojolearn_result_get)",
+    "arrow_type": "TypeError: an array of dtype word {dtype} has no Arrow form without a copy (Arrow booleans are bits; Arrow has no complex or bfloat16 type): hand it out as DLPack",
+    "arrow_rank": "ValueError: an array of rank {rank}: Arrow carries columns and fixed-size lists (rank 0 .. 2): hand it out as DLPack",
+    "arrow_strided": "ValueError: Arrow buffers are dense C order: this array is strided (copy it with mojolearn_array_contiguous first, or hand it out as DLPack)"
   },
   "methods": [
     {"name": "fit", "op": "MOJOLEARN_OP_FIT",
@@ -57,7 +69,34 @@
      "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 1, "width": "2", "call_dtype": "F32",
      "call_form": "MOJOLEARN_CALL_FORM_RESULT", "group": "kneighbors",
      "outputs": [{"name": "distances", "dtype": "F32", "rank": 2, "absent_when_false": "return_distance"},
-                 {"name": "indices", "dtype": "I64", "rank": 2}]}
+                 {"name": "indices", "dtype": "I64", "rank": 2}]},
+    {"doc": "A CLASS'S OWN METHODS (\"class\": only that class has them; \"answer\": how a call is answered, stand_in.mojo `_method_answer`): the autograd Session's ids are minted per session and kept with the shape of the array they were made from (storage, never a computation); numpy answers float32 zeros of that shape, an id the session never minted refused in the core's words; the query words are the stand-in's own",
+     "name": "close", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3001, "output": "MOJOLEARN_OUTPUT_SELF",
+     "answer": "none"},
+    {"name": "tensor", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3002,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "tensor"},
+    {"name": "matmul", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3003,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "mint"},
+    {"name": "mse", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3004, "output": "MOJOLEARN_OUTPUT_RESULT",
+     "answer": "mint"},
+    {"name": "backward", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3005,
+     "output": "MOJOLEARN_OUTPUT_SELF", "answer": "none"},
+    {"name": "optimizer", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3006,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "mint"},
+    {"name": "step", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3007, "output": "MOJOLEARN_OUTPUT_SELF",
+     "answer": "none"},
+    {"name": "scheduler_step", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3008,
+     "output": "MOJOLEARN_OUTPUT_SELF", "answer": "none"},
+    {"name": "learning_rate", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3009,
+     "output": "MOJOLEARN_OUTPUT_SCALAR", "answer": "scalar", "scalar": 0.05},
+    {"name": "optimizer_state", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3010,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "session_optimizer_state"},
+    {"name": "numpy", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3011, "output": "MOJOLEARN_OUTPUT_RESULT",
+     "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "values",
+     "outputs": [{"name": "array", "dtype": "F32", "rank": 2}]},
+    {"name": "capture", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3012,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "state:Program"}
   ],
   "functions": [
     {"path": "stub.echo", "arrays": [{"name": "a", "optional": true}, {"name": "b", "optional": true}],
@@ -172,6 +211,46 @@
                  {"name": "gone", "kind": "scalar", "dtype": "F64", "scalar": "absent:"}],
      "fields": [
        {"name": "@present", "dtype": "U8", "shape": [2], "values": [1, 0]}
+     ]},
+    {"doc": "the exports of a caller's array (mojolearn_dlpack_lend / _arrow_lend) made, and the caller's releases of them called (once per export, when its last struct is released)",
+     "path": "stub.lends", "answer": "canned",
+     "outputs": [{"name": "lent", "kind": "scalar", "dtype": "I64", "scalar": "counter:lends"},
+                 {"name": "released", "kind": "scalar", "dtype": "I64", "scalar": "counter:lend_releases"}],
+     "fields": []},
+    {"doc": "A SCHEMA FUNCTION THE SCHEMA ANSWER DOES NOT COVER (tools/ops/gen_expected_calls.py `answer_of` makes none for it: its inputs are an array list, its outputs carry text forms), canned in its declared outputs: refused as GradcheckError with its report field unless raise_exception is given false, then passed false (a BOOL, as the core answers a text-bool output) and the report",
+     "path": "ops.gradcheck", "answer": "refuse_unless_false:raise_exception:gradcheck_refused",
+     "arrays": [{"name": "inputs", "optional": false}],
+     "outputs": [{"name": "passed", "kind": "data", "dtype": "BOOL"}, {"name": "report", "kind": "data", "dtype": "TEXT"}],
+     "fields": [
+       {"name": "passed", "dtype": "BOOL", "shape": [], "values": [0]},
+       {"name": "report", "dtype": "TEXT", "shape": [], "texts": ["{\"passed\": false, \"mismatches\": [{\"input\": 0, \"difference\": 0.5, \"tolerance\": 0.01}]}"]}
+     ]},
+    {"doc": "A SCHEMA FUNCTION THE SCHEMA ANSWER DOES NOT COVER (its output success carries the text form bool), canned in its declared outputs at the ranks the core answers them: OptimizeResult's fields, its digests 64 hex digits",
+     "path": "optimize.linprog", "answer": "canned",
+     "arrays": [{"name": "c", "optional": false}, {"name": "A_ub", "optional": true}, {"name": "b_ub", "optional": true},
+                {"name": "A_eq", "optional": true}, {"name": "b_eq", "optional": true},
+                {"name": "bounds", "optional": true}],
+     "outputs": [{"name": "x", "kind": "data", "dtype": "F64"}, {"name": "fun", "kind": "data", "dtype": "F64"},
+                 {"name": "status", "kind": "data", "dtype": "I32"}, {"name": "success", "kind": "data", "dtype": "BOOL"},
+                 {"name": "message", "kind": "data", "dtype": "TEXT"}, {"name": "nit", "kind": "data", "dtype": "I32"},
+                 {"name": "slack", "kind": "data", "dtype": "F64"}, {"name": "con", "kind": "data", "dtype": "F64"},
+                 {"name": "ineqlin_marginals", "kind": "data", "dtype": "F64"},
+                 {"name": "eqlin_marginals", "kind": "data", "dtype": "F64"},
+                 {"name": "digest_", "kind": "data", "dtype": "TEXT"},
+                 {"name": "training_digest_", "kind": "data", "dtype": "TEXT"}],
+     "fields": [
+       {"name": "x", "dtype": "F64", "shape": [2], "values": [1.0, 3.0]},
+       {"name": "fun", "dtype": "F64", "shape": [], "values": [-7.0]},
+       {"name": "status", "dtype": "I32", "shape": [], "values": [0]},
+       {"name": "success", "dtype": "BOOL", "shape": [], "values": [1]},
+       {"name": "message", "dtype": "TEXT", "shape": [], "texts": ["Optimization terminated successfully."]},
+       {"name": "nit", "dtype": "I32", "shape": [], "values": [2]},
+       {"name": "slack", "dtype": "F64", "shape": [1], "values": [0.0]},
+       {"name": "con", "dtype": "F64", "shape": [0], "values": []},
+       {"name": "ineqlin_marginals", "dtype": "F64", "shape": [1], "values": [-1.0]},
+       {"name": "eqlin_marginals", "dtype": "F64", "shape": [0], "values": []},
+       {"name": "digest_", "dtype": "TEXT", "shape": [], "texts": ["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"]},
+       {"name": "training_digest_", "dtype": "TEXT", "shape": [], "texts": ["fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"]}
      ]}
   ],
   "sized_answers": [
@@ -194,6 +273,9 @@
     ],
     "text_default": [
       {"name": "", "dtype": "TEXT", "shape": [2], "texts": ["a", "b"]}
+    ],
+    "session_optimizer_state": [
+      {"name": "state", "dtype": "TEXT", "shape": [], "texts": ["{\"step\": 1}"]}
     ],
     "attributes": [
       {"name": "cluster_centers_", "dtype": "F64", "shape": [2, 2], "values": [0.5, 1.5, 2.5, 3.5]},

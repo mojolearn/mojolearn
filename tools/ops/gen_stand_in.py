@@ -349,6 +349,13 @@ def build(header, engine, canned_path, expected_path, shells_path=None):
         canned = json.load(fh)
     with open(expected_path, encoding="utf-8") as fh:
         expected = json.load(fh)
+    # a canned function is the stub's own (stub.*) or a schema function the schema answer does not cover (its inputs or
+    # outputs outside gen_expected_calls.py's plain forms); never both, or the directory would hold one path twice
+    twice_answered = sorted({f["path"] for f in canned.get("functions") or []}
+                            & {a["path"] for a in expected.get("answers") or []})
+    if twice_answered:
+        raise Problem("canned.json cans functions the schema answer covers (expected_calls.json \"answers\"): "
+                      + ", ".join(twice_answered))
     missing = sorted({n for n in _H_USED.findall(text)} - set(words))
     if missing:
         raise Problem("the engine reads H_%s, which src/capi/mojolearn_core.h does not define" % ", H_".join(missing))
