@@ -21,6 +21,8 @@ Serial by nature: a document is a few hundred bytes read or written once per
 corpus; there is no independent unit to split.
 """
 
+from core.text_utf8 import text_utf8_first_invalid  # the text rule: a document's strings checked where they enter
+
 comptime JSON_NULL = 0
 comptime JSON_FALSE = 1
 comptime JSON_TRUE = 2
@@ -424,6 +426,7 @@ def _json_text(raw: List[UInt8], mut reader: JsonReader) raises -> String:
     """One string literal (the reader is at its opening quote) as UTF-8 text."""
     reader.at += 1
     var bytes = List[UInt8]()
+    var seen = 0  # the OR of the bytes copied as they stand: 128 or more when one of them is not ASCII
     while True:  # small-loop(bytes of one manifest string)
         var c = _json_peek(raw, reader)
         reader.at += 1
@@ -431,6 +434,7 @@ def _json_text(raw: List[UInt8], mut reader: JsonReader) raises -> String:
             break
         if c != 92:
             bytes.append(UInt8(c))
+            seen |= c
             continue
         var e = _json_peek(raw, reader)
         reader.at += 1
@@ -462,6 +466,11 @@ def _json_text(raw: List[UInt8], mut reader: JsonReader) raises -> String:
             _json_utf8(bytes, point)
         else:
             raise Error("JSON: invalid escape at " + String(reader.at))
+    # THE TEXT RULE (core/text_utf8.mojo): a string or member name read from a document is checked as UTF-8 once,
+    # here, where it enters. Only a string that copied a byte above 127 is read again (an escape's bytes are valid by
+    # construction: `_json_utf8`); refused, never repaired: two different names must not become one.
+    if seen >= 128 and text_utf8_first_invalid(Int(bytes.unsafe_ptr()), len(bytes)) >= 0:
+        raise Error("JSON: a string that is not valid UTF-8 text ends at " + String(reader.at))
     var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))
     _ = len(bytes)
     return result

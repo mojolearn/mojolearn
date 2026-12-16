@@ -27,6 +27,7 @@ from std.collections.string import chr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_schema_text import schema_float_repr
+from core.text_utf8 import text_admitted  # the text rule: a control stream file is made valid text where it enters
 from nlme.nmtran import NmModel, nmtran_parse, nmtran_dirname
 
 comptime NMTRAN_ABI = "mojolearn.pharmacometrics.nmtran.v1"
@@ -51,16 +52,22 @@ def nmtran_text(arg: String, mut base_dir: String) raises -> String:
     if is_text:
         base_dir = String("")
         return arg
-    var text = String("")
+    var bytes = List[UInt8]()
     try:
         var f = open(arg, "r")
-        text = f.read()
+        bytes = f.read_bytes()
         f.close()
     except error:
         raise Error("ValueError: cannot read the control stream file '" + arg + "' (" + String(error) + "); a control "
                     "stream's text holds its '$' records")
     base_dir = nmtran_dirname(arg)
-    return text^
+    # THE TEXT RULE (core/text_utf8.mojo), once, here: the model keeps this text and answers it (to_nmtran), and every
+    # refusal of the parse quotes its line. A control stream is never refused for the encoding of a COMMENT (a
+    # Latin-1 comment is common in old control streams, and nlme/nmtran.mojo `_split_lines` drops a comment that is
+    # not ASCII): a byte that is not UTF-8 is replaced by U+FFFD, as in a control stream given as text (capi
+    # `_c_text`), so the kept text is valid. Outside a comment every byte must be ASCII, by `_split_lines`' own
+    # refusal naming the line ("a character outside ASCII outside a comment"), which a replaced byte also meets
+    return text_admitted(bytes^)
 
 
 # ---------------------------------------------------------------- JSON as Python's json.dumps writes it

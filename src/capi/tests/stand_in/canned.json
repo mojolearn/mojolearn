@@ -97,6 +97,13 @@
      "outputs": [{"name": "array", "dtype": "F32", "rank": 2}]},
     {"name": "capture", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3012,
      "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "state:Program"},
+    {"doc": "AN ADMIT METHOD WITH A CONDITIONAL OUTPUT (the schema's \"when\": lstm's and gru's `state` exists only under return_state=True): lstm answers as the core does when the condition fails (its RESULT holds only \"@present\" with the state's byte 0; the output's id is in dst 0), gru as the core does when it holds (the state's ids in the RESULT, no \"@present\"). The stand-in decides nothing from return_state: each method has the one canned answer",
+     "name": "lstm", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3027,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "session_lstm_state_absent"},
+    {"name": "gru", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3028,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "session_gru_state"},
     {"doc": "MCMC's RESULT methods: the draws by site and the extra fields, each the canned group whole (one site, one field: the core answers only those the model and the run have, the others absent)",
      "name": "get_samples", "class": "MCMC", "op": "MOJOLEARN_OP_PREDICT", "query": 3013,
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
@@ -348,6 +355,12 @@
     ],
     "session_optimizer_state": [
       {"name": "state", "dtype": "TEXT", "shape": [], "texts": ["{\"step\": 1}"]}
+    ],
+    "session_lstm_state_absent": [
+      {"name": "@present", "dtype": "U8", "shape": [2], "values": [1, 0]}
+    ],
+    "session_gru_state": [
+      {"name": "state", "dtype": "I64", "shape": [1], "values": [7]}
     ],
     "mcmc_samples": [
       {"name": "x", "dtype": "F32", "shape": [4, 2], "values": [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, -3.5]}
