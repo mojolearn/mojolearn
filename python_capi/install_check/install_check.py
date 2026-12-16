@@ -11,9 +11,11 @@ python_capi/tests/test_boundary_threads_warnings.py, in git history, moved here:
 threads, and the forms test's thread case, test_stub_forms.py test_calls_from_threads_keep_their_own_records, shows
 only the adapter's records): searches and cross-validations repeated 12 times and run by 4 threads at once give the
 first call's scores; two threads' partial_fit on one MLPRegressor either both train or one is refused "already
-training", and the state equals that many serial calls; on a GPU column, two threads on the one GPU (old
-test_boundary_device.py) each get what its call answers alone. A failure prints `INSTALL_CHECK error: ...` (the reason
-install_checks.sh shows) and exits 1. Four threads at most, a few seconds."""
+training", and the state equals that many serial calls; four fitted KMeans each predicted by its own thread at once
+answer what each answers alone (old test_runtime.py, with the library's version being the package's, its numeric
+mode and vendor its column's, and SGD.step writing the caller's own array in place); on a GPU
+column, two threads on the one GPU (old test_boundary_device.py) each get what its call answers alone. A failure
+prints `INSTALL_CHECK error: ...` (the reason install_checks.sh shows) and exits 1. Four threads at most, a few seconds."""
 import json
 import sys
 import threading
@@ -161,6 +163,38 @@ def _overlapping_partial_fit_keeps_every_accepted_epoch():
                         % (accepted, accepted + 1))
 
 
+def _different_states_on_different_threads():
+    # (old python_capi/tests/test_runtime.py, in git history, test_different_states_on_different_threads: four fitted
+    # KMeans, each predicted 20 times by its own thread at once, answer what each predicted alone)
+    x = np.array([[0.1 * ((3 * i + j) % 5) + (4.0 if i >= 6 else 0.0) for j in range(3)] for i in range(12)])
+    models = [ml.KMeans(n_clusters=2, random_state=i).fit(x) for i in range(4)]
+    want = [np.asarray(m.predict(x)) for m in models]
+    got, errors = [None] * len(models), []
+
+    def run(i):
+        try:
+            for _ in range(20):
+                got[i] = np.asarray(models[i].predict(x))
+        except BaseException as error:  # reported below
+            errors.append(error)
+
+    workers = [threading.Thread(target=run, args=(i,)) for i in range(len(models))]
+    for t in workers:
+        t.start()
+    for t in workers:
+        t.join(timeout=300)
+        if t.is_alive():
+            failures.append("different states: a thread did not finish within 300 s")
+            return
+    if errors:
+        failures.append("different states: a thread raised %r" % (errors[0],))
+        return
+    for i, (a, b) in enumerate(zip(got, want)):
+        if not np.array_equal(a, b):
+            failures.append("different states: model %d's thread answered %r, alone %r" % (i, a, b))
+            return
+
+
 # ---- two Python threads on one GPU (old python_capi/tests/test_boundary_device.py, in git history: a GPU column only,
 # as the old test skipped on the CPU column): each thread's calls answer what the same call answers alone
 
@@ -218,15 +252,30 @@ def _two_threads_on_one_gpu_give_one_calls_answers(pair):
 # test_core_version_is_the_packages: only an installed wheel pairs the two)
 if ml.core_version() != ml.__version__:
     failures.append("version: the library says %r, the package %r" % (ml.core_version(), ml.__version__))
+# (the same file's test_a_json_output_is_the_value_it_encodes: the library's json answers read as the values they
+# encode, its numeric mode and vendor those of its column)
+if ml.numeric_mode() != ml.column()["numeric_mode"] or ml.vendor() != ml.column()["vendor"]:
+    failures.append("column: numeric_mode() %r and vendor() %r, the column %r" % (
+        ml.numeric_mode(), ml.vendor(), ml.column()))
+# (the same file's test_an_optimizer_steps_its_held_params_in_place: SGD(lr=0.5).step writes the caller's own float32
+# array in place, p - 0.5 g, with momentum 0.0; only the installed library writes the caller's NumPy memory)
+_p = np.asarray([0.5, -1.0, 0.25], np.float32)
+_opt = ml.SGD([_p], lr=0.5)
+_opt.step([np.asarray([0.25, 0.5, -0.5], np.float32)])
+if _p.tolist() != [0.375, -1.25, 0.5] or _opt.momentum != 0.0:
+    failures.append("SGD.step: the held params are %r (want [0.375, -1.25, 0.5] in place), momentum %r" % (
+        _p.tolist(), _opt.momentum))
 for _call in CALLS:
     _repeated_calls_give_the_first_calls_scores(_call)
     _concurrent_calls_give_one_calls_scores(_call)
 _overlapping_partial_fit_keeps_every_accepted_epoch()
+_different_states_on_different_threads()
 if ml.column()["device"] != "cpu":
     for _pair in [(_ridge, _kmeans), (_logistic, _ridge), (_ridge, _ridge), (_kmeans, _logistic)]:
         _two_threads_on_one_gpu_give_one_calls_answers(_pair)
 for _failure in failures:
     print("INSTALL_CHECK error: " + _failure)
 if not failures:
-    print("INSTALL_CHECK threads: 4 calls repeated 12 times and run by 4 threads at once, overlapping partial_fit")
+    print("INSTALL_CHECK threads: 4 calls repeated 12 times and run by 4 threads at once, overlapping partial_fit, "
+          "4 fitted states on 4 threads")
 sys.exit(0 if labels.shape == (6,) and not failures else 1)
