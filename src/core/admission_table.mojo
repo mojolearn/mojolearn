@@ -496,6 +496,12 @@ def _arrow_number_kind(schema: Int, mut width: Int) -> Int:
     packed), 0 for any other (text, a dictionary, a nested type). One look at the format per piece."""
     if schema == 0:
         return 0
+    if Int(_I64P(unsafe_from_address=schema)[_SCHEMA_DICTIONARY]) != 0:
+        # a DICTIONARY array (a pandas / pyarrow dictionary-encoded column): its format is the INDICES' integer type
+        # ("c" int8 ...), but its values are the dictionary's, text keys (`_arrow`); was read as a number column of
+        # its indices, so the column was never keyed (interchange_check.mojo
+        # test_a_category_is_one_key_whatever_piece_carries_it, the old test_arrow_dictionary_column). One word read
+        return 0
     var address = Int(_I64P(unsafe_from_address=schema)[_SCHEMA_FORMAT])
     if address == 0:
         return 0
