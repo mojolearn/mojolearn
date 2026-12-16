@@ -8,7 +8,9 @@ from core.hostptr import f32_ptr, read_f32
 from core.device_scan import device_first_nonfinite
 from x_cluster.device_ops import DeviceOps
 from x_cluster.bisect import IDN_BISECT_DEVICE_CENTER
-from x_cluster.bisect_fast import BISECT_FAST_ZEROCOPY, bisect_entry_ptr
+# x_cluster/bisect_fast.mojo is fast-only: only its gate is read here; `bisect_entry_ptr` is imported inside
+# `comptime if BISECT_FAST_ZEROCOPY` in cluster_device_execute
+from x_cluster.bisect_fast_gate import BISECT_FAST_ZEROCOPY
 from x_cluster.entries import (
     ENTRY_BISECT, ENTRY_MINIBATCH, ENTRY_MEANSHIFT, ENTRY_OPTICS, ENTRY_AFFINITY, bisect_entry, run_entry,
     meanshift_entry, optics_entry, affinity_entry, ENTRY_BGMM, ENTRY_BGMM_SCORE, bgmm_entry, bgmm_score_entry,
@@ -80,6 +82,7 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
             if took:
                 return res0^
     comptime if BISECT_FAST_ZEROCOPY:
+        from x_cluster.bisect_fast import bisect_entry_ptr
         if which == ENTRY_BISECT and count > 0 and source >= 0:
             var xp1 = f32_ptr(source)
             var res1 = ClusterOut()
