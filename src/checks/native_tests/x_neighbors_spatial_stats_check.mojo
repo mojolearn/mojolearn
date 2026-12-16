@@ -152,7 +152,7 @@ def test_refusals() raises:
         _ = autocorr_cols(g[0], g[1], List[Float32](), x, 4, 1, SA_MORAN, cols, False, 0, 0, SA_CORR_NONE,
                           SA_ALT_SQUIDPY)
     except e:
-        refused = "genes[1]" in String(e)
+        refused = "item number 2 of genes" in String(e)  # (named by its ordinal, the same words in every language)
     require(refused, "a column outside X is refused")
 
 
