@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 """FAST-only SMO gradient update without the kernel tile (Apple).
 
 After each block solve the reference computes the kernel rows of the

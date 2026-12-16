@@ -104,11 +104,11 @@ survival/common.mojo:sqrtd:sqrt  # SAFE-EXACT: host Float64 sqrtd (callers survi
 survival/cox.mojo:cholesky:sqrt  # SAFE-EXACT: host List[Float64] Cholesky of the p x p Newton Hessian (cox.mojo:1134); IEEE correctly rounded on every host
 survival/cox.mojo:cox_newton:sqrt  # SAFE-EXACT: host Float64 step norm sqrt(norm2) of the Newton driver (cox.mojo:1250), feeds the convergence test; IEEE correctly rounded on every host
 spectral/impl/sparse/solver/detail/lanczos.mojo:_host_sqrt:sqrt  # SAFE-NOT-SHIPPED: inside comptime if SAB_STD_SQRT (lanczos.mojo:520); SAB_STD_SQRT = is_defined[MOJOLEARN_SPECTRAL_SABOTAGE_STD_SQRT] (lanczos.mojo:218), sabotage only
-svm/impl/distance/kernel_matrices.mojo:rbf_fused_tile_kernel:exp  # SAFE-FAST: rbf_fused_tile_kernel launched via rbf_fused_tile only under comptime if NUMERIC_FAST and TARGET_HAS_APPLE_GPU (kernel_matrices.mojo:535-537); IDENTICAL uses idn_rbf_fused_tile
+svm/impl/distance/kernel_matrices_fast.mojo:rbf_fused_tile_kernel:exp  # SAFE-FAST: a fast-only file; rbf_fused_tile_kernel launched via rbf_fused_tile, imported only under comptime if (NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVM_RBF_FUSED_TILE (kernel_matrices.mojo kernel_op); IDENTICAL uses idn_rbf_fused_tile
 svm/impl/distance/kernel_matrices.mojo:rbf_kernel_expanded_2d_kernel:exp  # SAFE-NOT-SHIPPED: inside comptime if SAB_STD_EXP (kernel_matrices.mojo:138); SAB_STD_EXP = is_defined[MOJOLEARN_SVM_SABOTAGE_STD_EXP] (kernel_matrices.mojo:75)
 svm/impl/distance/kernel_matrices.mojo:rbf_kernel_expanded_kernel:exp  # SAFE-FAST: mixed SAFE-FAST/SAFE-NOT-SHIPPED at lines 169,174; inside comptime if SAB_STD_EXP (kernel_matrices.mojo:168), sabotage only (:75)
 svm/impl/fast_update_f.mojo:fused_update_f_kernel:exp  # SAFE-FAST: fast_update_f called only under comptime if SVM_FUSED_UPDATE_F (smosolver.mojo:916) = NUMERIC_FAST and Apple GPU (smosolver.mojo:145); IDENTICAL has idn_update_f.mojo
-svm/impl/svc_impl.mojo:svc_fused_decision_kernel:exp  # SAFE-FAST: svc_fused_decision called only under comptime if NUMERIC_FAST and TARGET_HAS_APPLE_GPU (svc_impl.mojo:732-737)
+svm/impl/svc_impl_fast.mojo:svc_fused_decision_kernel:exp  # SAFE-FAST: a fast-only file; svc_fused_decision imported and called only under comptime if (NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVC_FUSED_DECISION (svc_impl.mojo svc_predict_dev_into)
 x_ann/tsne_init.mojo:tsne_init_y0:sqrt  # SAFE-EXACT: host Float64 std of the PCA init column (fsum + identical_mul64); IEEE correctly rounded
 x_cluster/minibatch_ptr_fast.mojo:_kpp_indices_slot:log  # SAFE-EXACT: same host Int(log(k)) n_trials pattern as x_cluster/common.mojo:78
 x_cnn/classifier_run.mojo:cnnclf_run_kaiming_bound:sqrt  # SAFE-EXACT: host init bound 1/sqrt(Float64(fan_in)), IEEE on host

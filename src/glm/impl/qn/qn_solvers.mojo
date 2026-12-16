@@ -41,7 +41,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_DCONV
-from glm.impl.qn.qn_dconv import dconv_applies, dconv_run
+# `dconv_applies` and `dconv_run` (glm/impl/qn/qn_dconv.mojo, fast-only) are NOT imported at module scope: their
+# imports are function-local, inside `comptime if QN_FAST_DCONV` in `_dconv_applies_arm` / `_dconv_run_arm` below.
 from glm.impl.qn.qn_linesearch import (
     ls_backtrack,
     ls_backtrack_projected,
@@ -71,6 +72,51 @@ def _iter_tag(k: Int) -> String:
     while s.byte_length() < 4:
         s = "0" + s
     return "qn.iter" + s
+
+
+@always_inline
+def _dconv_applies_arm(param: LBFGSParam, mut f: GLMWithData, tracing: Bool) -> Bool:
+    """`dconv_applies` with the same arguments, named only inside the fast branch (the import is
+    function-local so that no identical build reads glm/impl/qn/qn_dconv.mojo). `min_lbfgs` calls it
+    only under QN_FAST_DCONV."""
+    comptime if QN_FAST_DCONV:
+        from glm.impl.qn.qn_dconv import dconv_applies
+        return dconv_applies(param, f, tracing)
+    else:
+        return False
+
+
+@always_inline
+def _dconv_run_arm(
+    ctx: DeviceContext,
+    param: LBFGSParam,
+    mut f: GLMWithData,
+    mut x: DeviceBuffer[DType.float32],
+    mut xp: DeviceBuffer[DType.float32],
+    mut grad: DeviceBuffer[DType.float32],
+    mut gradp: DeviceBuffer[DType.float32],
+    mut drt: DeviceBuffer[DType.float32],
+    mut s_all: DeviceBuffer[DType.float32],
+    mut y_all: DeviceBuffer[DType.float32],
+    mut hist: DeviceBuffer[DType.float32],
+    mut scalar: DeviceBuffer[DType.float32],
+    n: Int,
+    mut k: Int,
+    mut fx: Float32,
+    mut end: Int,
+    mut n_vec: Int,
+    mut fx_hist: List[Float32],
+    mut retcode: Int,
+) raises -> Int:
+    """`dconv_run` with the same arguments, named only inside the fast branch (see `_dconv_applies_arm`)."""
+    comptime if QN_FAST_DCONV:
+        from glm.impl.qn.qn_dconv import dconv_run
+        return dconv_run(
+            ctx, param, f, x, xp, grad, gradp, drt, s_all, y_all, hist,
+            scalar, n, k, fx, end, n_vec, fx_hist, retcode,
+        )
+    else:
+        raise Error("qn: dconv_run is compiled under FAST + Apple (QN_FAST_DCONV) only")
 
 
 def update_and_check(
@@ -256,8 +302,8 @@ def min_lbfgs(
         # every QN_DCONV_POLL iterations (`qn_dconv.mojo`). Stopped: x holds
         # the answer. Handed off: rerun iteration k here, then re-enter.
         comptime if QN_FAST_DCONV:
-            if k + 1 <= param.max_iterations and dconv_applies(param, f, trace.enabled):
-                var dc = dconv_run(
+            if k + 1 <= param.max_iterations and _dconv_applies_arm(param, f, trace.enabled):
+                var dc = _dconv_run_arm(
                     ctx, param, f, x, xp, grad, gradp, drt, s_all, y_all, hist,
                     scalar, n, k, fx, end, n_vec, fx_hist, retcode,
                 )

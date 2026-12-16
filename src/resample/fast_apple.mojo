@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST + Apple experiments for the resampling family, recovered from
 lane/apple-fast-resample@50b96e795 onto current main (lane
@@ -48,15 +49,9 @@ from core.resample_index_map import (
 from resample.resample_statistics import STAT_DIFF_MEANS, STAT_MEAN, _mean_of_sum
 
 
-#: FAST on Apple only. IDENTICAL (and every other vendor) compiles the old
-#: code in `resample/estimator.mojo`; nothing below is instantiated there.
-#: Each switch is a build-time define on top of this (estimator.mojo,
-#: `RESAMPLE_FAST_*`).
-# lane fast-2-classical (2026-12-02): `or CF_RESAMPLE_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
-# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime RESAMPLE_FAST_APPLE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-) or CF_RESAMPLE_FAST_APPLE
+# The switch (`RESAMPLE_FAST_APPLE`) and its text are in resample/fast_apple_switch.mojo, which every build
+# reads; this module is read only inside the branch it selects.
+from resample.fast_apple_switch import RESAMPLE_FAST_APPLE
 
 #: Threads per block of every kernel here.
 comptime FAST_TPB = 256

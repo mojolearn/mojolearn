@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`compute_quantiles_fast` (the `fast` build's fused route) against `compute_quantiles` on the same device.
 
 A suite module: `run_checks()` runs every case; its one TestSuite entry (and its `# native-check: gpu` registration) is
-checks/native_tests/quantiles_fast_check.mojo, which the device column's plan runs.
+checks/native_tests/quantiles_fast_check.mojo, which the device column's plan runs. That entry imports this suite
+inside its fast branch: a fast build runs it, an identical build reads neither this file nor quantiles_fast.mojo.
 
-Runs in either build (lane fast-4-trees, 2026-12-03); the routes differ only where the bin index or identical's subnormal
+The routes differ only where the bin index or identical's subnormal
 flush would, and these shapes and data reach neither. Shapes are chosen so the old Float64 bin index equals the
 exact integer one (`sample_count / max_n_bins` is a dyadic rational, so every product is exact in Float64 and both
 round half away from zero the same), so the two routes must agree bit for bit on `n_bins` and on every quantile:

@@ -72,7 +72,7 @@ from checks.numerics import (
 )
 from core.identity_trace import IdentityTrace
 from glm.impl.qn.qn_util import LBFGSParam, check_convergence
-from glm.impl.qn.qn_linesearch import ls_success
+from glm.impl.qn.qn_linesearch_parts import ls_success
 
 from arima.checks.fit_oracle import (
     build_ls_system_f64,
