@@ -1211,12 +1211,14 @@ static const char *mc_class(mc_case *c, int64_t state, const char *fallback) {
    dict, integers, texts) as the C API's arrays, kept by the case; *handles NULL unless an estimator list needs it.
    -1 (printed) on a kind or a ref this runner cannot pass. */
 static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *const **handles) {
+    /* ("object": MOJOLEARN_VALUE_OBJECT with its text, as mc_values_h passes a call value's) */
     static const char *const kinds[] = {"int", "float", "bool", "str", "None", "numbers", "array", "dict", "estimator",
-                                        "estimators", "integers", "texts"};
+                                        "estimators", "integers", "texts", "object"};
     static const int64_t codes[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL,
                                     MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_NUMBERS,
                                     MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_DICT, MOJOLEARN_VALUE_ESTIMATOR,
-                                    MOJOLEARN_VALUE_ESTIMATOR_LIST, MOJOLEARN_VALUE_INTEGERS, MOJOLEARN_VALUE_TEXTS};
+                                    MOJOLEARN_VALUE_ESTIMATOR_LIST, MOJOLEARN_VALUE_INTEGERS, MOJOLEARN_VALUE_TEXTS,
+                                    MOJOLEARN_VALUE_OBJECT};
     const cr_record *r = c->r;
     int64_t n = cr_len(r, list);
     cr_values_alloc(v, n);
@@ -1232,7 +1234,7 @@ static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *c
     for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e), j++) {
         const char *kind = cr_str(r, cr_get(r, e, "kind"));
         int64_t code = -1, value = cr_get(r, e, "value");
-        for (int k = 0; kind && k < 12; k++)
+        for (int k = 0; kind && k < (int)(sizeof codes / sizeof codes[0]); k++)
             if (!strcmp(kind, kinds[k])) code = codes[k];
         if (kind != NULL && !strcmp(kind, "tree")) {
             /* a nested value (`mc_value_tree`): the make goes through _new_with_handles, which takes its node words */
@@ -1252,7 +1254,7 @@ static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *c
             v->numbers[j] = (double)v->integers[j];
         } else if (code == MOJOLEARN_VALUE_FLOAT) {
             v->numbers[j] = cr_number(r, value);
-        } else if (code == MOJOLEARN_VALUE_TEXT) {
+        } else if (code == MOJOLEARN_VALUE_TEXT || code == MOJOLEARN_VALUE_OBJECT) {
             v->texts[j] = mc_text(c, cr_str(r, value));
         } else if (code == MOJOLEARN_VALUE_NUMBERS || code == MOJOLEARN_VALUE_ARRAY) {
             /* (cr_construct_values' form: an array's rows of `cols`, or a flat vector with cols 0) */

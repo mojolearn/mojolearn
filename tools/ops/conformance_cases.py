@@ -305,7 +305,10 @@ COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast"
 #: conformance_reader.h `cr_construct_values`' kinds (the E records' construct form); version 2 (lane cases2) adds the
 #: exact lists and a dict (an estimator construct value is `{param, ref}` / `{param, refs}`, normalized to the kinds
 #: "estimator" / "estimators")
-CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict", "tree")
+#: "object": MOJOLEARN_VALUE_OBJECT with its text, as a call value's (a value no parameter's kind takes: what a
+#: language hands for an object it cannot lay out, refused by the core in the parameter's words at construction)
+CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict", "tree",
+                   "object")
 #: gen_function_schema.py CASE_KINDS (a call value's kind); version 2 adds "dict" and "array" (a float64 vector or
 #: matrix value: a classes= / exog= / W= keyword); "estimator" / "estimators" are a ref's / refs' normalized kinds
 #: "tree": a nested value laid out as MOJOLEARN_VALUE_TREE from its "nodes" (V2 word "tree"); "object":
@@ -693,8 +696,8 @@ def _construct(case, items, params, lenient, call=None):
             case.fail("float value %s is a number" % c["param"], call)
         elif kind == "bool" and not isinstance(value, bool):
             case.fail("bool value %s is true or false" % c["param"], call)
-        elif kind == "str" and not isinstance(value, str):
-            case.fail("str value %s is a text" % c["param"], call)
+        elif kind in ("str", "object") and not isinstance(value, str):
+            case.fail("%s value %s is a text" % (kind, c["param"]), call)
         out.append({"param": c["param"], "kind": kind, "value": None if kind == "None" else value,
                     "cols": cols if kind == "array" else 0})
     return out
