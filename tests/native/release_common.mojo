@@ -11,9 +11,12 @@ reference file, recorded once from the CPU column and kept in the repository bes
 - A digest the file holds must be equal: a differing one fails the check, named.
 - A digest the file does not hold fails the check (red, never skipped), unless the check runs in RECORD MODE:
   MOJOLEARN_RELEASE_RECORD=1, on the CPU column only (a GPU column refuses to record), which writes the file whole in
-  place (the checkout the check runs in: it is run from the repository root) and prints every line as
-  `REFERENCE\t<case>\t<sha256>` so the lines also reach the job's log. The orchestrator commits the file; the next run
-  compares against it. Bits may change between versions: a reference is recorded again at a release whose code changed
+  place (the checkout the check runs in: it is run from the repository root), writes the same file into NC_CHECK_KEEP
+  (tools/ops/native_testsuite.sh `run`: <results>/logs/<check>.kept/<name>.tsv, so it comes home with the job's
+  results; `tools/cpu_central.sh check <sha> native --filter <check> --record-references` passes the switch) and prints
+  every line as `REFERENCE\t<case>\t<sha256>` so the lines also reach the job's log. A recording run ends RED ("RECORDED
+  ..., not compared"): it compared nothing, so it never becomes a passed row. The orchestrator commits the file; that
+  moves the check's key, and the next run compares against it. Bits may change between versions: a reference is recorded again at a release whose code changed
   the bits, on the CPU column first, never from a GPU column to make it pass.
 - WHAT IT IS (`reference_kind`, said in every recorded file and every comparison's log line): a same-bits reference,
   recorded from Mojolearn's own run on the CPU column, so it shows that every column gives the CPU column's bits; it is
@@ -22,8 +25,8 @@ reference file, recorded once from the CPU column and kept in the repository bes
   (release_byte_lm.mojo), the saved network's own replay against its sidecar (release_pretrained.mojo), the tree models
   against their libraries' own margins (release_tree_import.mojo, an outside source).
 """
-from std.os import getenv
-from std.os.path import exists
+from std.os import getenv, mkdir
+from std.os.path import exists, isdir
 from checks.native_tests.testsuite_base import require
 from native.parity_a_files import write_text, sha256_hex
 from mojo_api.capi_extern import VENDOR_CPU
@@ -110,8 +113,22 @@ def compare_with_reference(name: String, got: Digests, about: String) raises:
             text += got.names[i] + "\t" + got.values[i] + "\n"
             print("REFERENCE\t" + got.names[i] + "\t" + got.values[i])
         write_text(path, text)
-        print("release reference " + path + " written: " + String(len(got.names)) + " digests (commit it)")
-        return
+        var home = path.copy()
+        var keep = String(getenv("NC_CHECK_KEEP"))
+        if keep.byte_length() > 0:
+            # the copy that comes home: tools/ops/native_testsuite.sh `run` names this directory beside the check's
+            # log, in the job's results (the checkout the check ran in stays on the box)
+            if not isdir(keep):
+                mkdir(keep, 0o755)
+            home = keep + "/" + name + ".tsv"
+            write_text(home, text)
+        print("release reference " + path + " written: " + String(len(got.names)) + " digests; the copy to commit: "
+              + home)
+        # A RECORDING RUN IS NO PASS: nothing was compared, so the check ends red here, and the evidence table never
+        # holds a passed row of a run that compared nothing (the committed file moves the check's key: its next run
+        # compares; tools/ops/native_testsuite_cache.py DataIndex names this directory by RELEASE_REFERENCES)
+        raise Error(name + ": RECORDED " + String(len(got.names)) + " digests into " + home + ", not compared: commit "
+                    + "it as " + path + ", then run the check again without " + String(RELEASE_RECORD_ENV))
     var known_names = List[String]()
     var known_values = List[String]()
     if exists(path):
