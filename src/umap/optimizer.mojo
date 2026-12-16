@@ -8,7 +8,7 @@ from std.math import isfinite
 from std.memory import bitcast
 from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from umap.optimizer_fast import optimize_layout_fast
+# umap/optimizer_fast.mojo is fast-only: `optimize_layout` imports it inside its fast branch
 from umap.optimizer_identical_device import optimize_dense_layout_identical_device
 
 
@@ -209,16 +209,18 @@ def optimize_layout(
     b: Float32 = Float32(0.89506088),
     seed: UInt64 = UInt64(0),
 ) raises -> List[Float32]:
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        # FAST runs the device Jacobi optimizer at every size (owner rule: no
+        # serial host layout below a row threshold; lane cpu3-neighbors).
+        from umap.optimizer_fast import optimize_layout_fast
+        return optimize_layout_fast(
+            ctx, initial_embedding, weights, n_samples, n_components, n_epochs,
+            initial_learning_rate, negative_sample_rate, repulsion_strength,
+            a, b, seed,
+        )
+    else:
         return optimize_layout_identical_on_device(
             ctx, initial_embedding, weights, n_samples, n_components,
             n_epochs, initial_learning_rate, negative_sample_rate,
             repulsion_strength, a, b, seed,
         )
-    # FAST runs the device Jacobi optimizer at every size (owner rule: no
-    # serial host layout below a row threshold; lane cpu3-neighbors).
-    return optimize_layout_fast(
-        ctx, initial_embedding, weights, n_samples, n_components, n_epochs,
-        initial_learning_rate, negative_sample_rate, repulsion_strength,
-        a, b, seed,
-    )

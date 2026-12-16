@@ -39,7 +39,7 @@ from hierarchy.impl.cluster.detail.connectivities import (
     get_distance_graph,
 )
 from hierarchy.impl.cluster.detail.mst import build_sorted_mst
-from hierarchy.impl.cluster.detail.fast_boruvka import fast_euclidean_mst
+# fast_boruvka.mojo is fast-only: `fast_euclidean_mst` is imported inside `comptime if SL_FAST_BORUVKA` below
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_FAST,
@@ -107,6 +107,7 @@ def build_dist_linkage(
 ) raises -> Int:
     """`single_linkage.cuh:139-205`. Returns the Boruvka round count."""
     comptime if SL_FAST_BORUVKA:
+        from hierarchy.impl.cluster.detail.fast_boruvka import fast_euclidean_mst
         if (
             dist_type == LINKAGE_PAIRWISE
             and sabotage == LINK_SAB_NONE

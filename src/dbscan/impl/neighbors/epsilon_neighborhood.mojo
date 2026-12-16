@@ -179,11 +179,9 @@ from max.gpu.memory import AddressSpace
 from max.gpu.primitives.block import sum as block_sum
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
-from dbscan.impl.neighbors.fast_mma_eps import (
-    FAST_MMA_EPS_ENABLED,
-    fast_mma_eps_applies,
-    fast_mma_eps_neighborhood,
-)
+# fast_mma_eps.mojo is fast-only: only its gate is read here; the arm is imported inside the gate's branch in
+# `epsilon_neighborhood`
+from dbscan.impl.neighbors.fast_mma_eps_gate import FAST_MMA_EPS_ENABLED
 
 
 # `typedef typename raft::linalg::Policy4x4<DataT, VecLen>::Policy Policy;`
@@ -615,6 +613,7 @@ def eps_unexp_neighborhood[
     # FAST, Apple, L2: the matrix-unit filter with the same adjacency
     # (`fast_mma_eps.mojo`); it declines rows whose norms it cannot bound.
     comptime if metric == DBSCAN_METRIC_L2 and FAST_MMA_EPS_ENABLED:
+        from dbscan.impl.neighbors.fast_mma_eps import fast_mma_eps_applies, fast_mma_eps_neighborhood
         if fast_mma_eps_applies(k):
             if fast_mma_eps_neighborhood(
                 ctx, adj, vd, x, start_vertex_id, m, n, k, thresh

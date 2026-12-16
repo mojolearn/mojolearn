@@ -24,7 +24,7 @@ from checks.numerics import ftz, identical_div, identical_mul, identical_mul64, 
 from x_cluster.bodies import SPLITMIX_GAMMA, SplitMix64, splitmix_at
 from x_cluster.common import gather_rows, greedy_kmeans_pp, nearest_all, sum_f64, weighted_draw
 from x_cluster.post_bodies import FM_VAL, FOLD_CHUNK
-from x_cluster.minibatch_fast import MINIBATCH_FAST_DEV
+from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 from x_cluster.ops import ClusterOps
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 

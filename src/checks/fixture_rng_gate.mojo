@@ -165,7 +165,7 @@ from umap.checks.batch_determinism_check import _mix as c_umap_checks_batch_dete
 from umap.checks.batch_epoch_cost_check import _mix as c_umap_checks_batch_epoch_cost_check__mix
 from umap.host.umap_oracle import _splitmix64 as c_umap_host_umap_oracle__splitmix64
 from umap.optimizer import _splitmix64 as c_umap_optimizer__splitmix64
-from umap.optimizer_fast import _mix as c_umap_optimizer_fast__mix
+from umap.optimizer_mix import _mix as c_umap_optimizer_mix__mix
 from x_prep.mutual_info import _splitmix as c_x_prep_mutual_info__splitmix
 from x_prep.seams.prep_oracle import splitmix as c_x_prep_seams_prep_oracle__splitmix
 from extratrees.checks.split_reduce_check import mix64 as c_extratrees_checks_split_reduce_check__mix64
@@ -990,7 +990,7 @@ def _check_splitmix64(t: _Inputs, mut v: _Verdict):
             bad[37] += 1
             if first[37] < 0:
                 first[37] = r
-        if _bits(c_umap_optimizer_fast__mix(A)) != want:
+        if _bits(c_umap_optimizer_mix__mix(A)) != want:
             bad[38] += 1
             if first[38] < 0:
                 first[38] = r
@@ -1039,7 +1039,7 @@ def _check_splitmix64(t: _Inputs, mut v: _Verdict):
     v.copy("umap/checks/batch_epoch_cost_check.mojo::_mix", "splitmix64", t.rows(), bad[35], first[35], False)
     v.copy("umap/host/umap_oracle.mojo::_splitmix64", "splitmix64", t.rows(), bad[36], first[36], False)
     v.copy("umap/optimizer.mojo::_splitmix64", "splitmix64", t.rows(), bad[37], first[37], False)
-    v.copy("umap/optimizer_fast.mojo::_mix", "splitmix64", t.rows(), bad[38], first[38], False)
+    v.copy("umap/optimizer_mix.mojo::_mix", "splitmix64", t.rows(), bad[38], first[38], False)
     v.copy("x_prep/mutual_info.mojo::_splitmix", "splitmix64", t.rows(), bad[39], first[39], False)
     v.copy("x_prep/seams/prep_oracle.mojo::splitmix", "splitmix64", t.rows(), bad[40], first[40], False)
 
