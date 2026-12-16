@@ -2098,7 +2098,7 @@ def leaf_kernel[
     slot of `instance_ranges` as the range's `count`. The device copy of the ranges is this pass's scratch (the host
     keeps its own list) and every thread of the block has finished reading the range by then (both `barrier()`s are
     behind it), so the store races with nothing. One integer sum over at most `num_outputs` bins and one store a
-    leaf; no other instantiation changes (a comptime branch)."""
+    leaf; no other instantiation changes (a comptime branch).
 
     One block per node of the batch. The shared histogram is
     `num_outputs` bins wide -- `IncrementHistogram(histogram, 1, 0,
