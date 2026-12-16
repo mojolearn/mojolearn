@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 """`checks/native_tests/nn_graph_layer_check_suite.mojo` as one TestSuite test: GCNConv, SAGEConv, MoEBlock and
-Embedding constructed in core against the doors' draws and copies (lane nn-graph). Embedding's device-tensor forward is
-checked on the GPU column by checks/native_tests/nn_graph_layer_device_check.mojo (lane core-asks; the CPU library
-refuses a device forward before any gather):
+Embedding constructed in core against the doors' draws and copies (lane nn-graph), and Embedding's forward into a
+tensor of a host session against hand-derived rows (the CPU library's form of the session-tensor forward; a GPU
+column's is checked by checks/native_tests/nn_graph_layer_device_check.mojo, lane core-asks):
 
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
         checks/native_tests/nn_graph_layer_check.mojo"""
