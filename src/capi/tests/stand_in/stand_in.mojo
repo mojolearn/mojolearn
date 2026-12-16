@@ -129,9 +129,13 @@ struct _MethodOutput(Copyable, Movable):
 
 @fieldwise_init
 struct _Method(Copyable, Movable):
-    """One method every class answers: its op, input bits, output form and rank, its query word (-1 none), the width
+    """One method of the method table: its op, input bits, output form and rank, its query word (-1 none), the width
     rule of its rows ("1", "cols" or "2"), the dtype and call form of its coming call, the canned group of a RESULT
-    method and its outputs."""
+    method and its outputs; `cls` the one class that has it ("" every class), `answer` how a call of it is answered
+    when it is not by the generic rule ("" the generic rule; "mint" a new id in its dst, "tensor" a new id that keeps
+    the shape of the call's first array, "state:<class>" a new state's (family, handle) in its dst, "values" a float32
+    field of the shape kept for the id the call's first value names, "scalar" `number` in *value, "canned" the whole
+    canned group, "none" nothing) and `number` its scalar (`_method_answer`)."""
     var name: String
     var op: Int
     var inputs: Int
@@ -143,6 +147,9 @@ struct _Method(Copyable, Movable):
     var call_form: Int
     var group: String
     var outputs: List[_MethodOutput]
+    var cls: String
+    var answer: String
+    var number: Float64
 
 
 @fieldwise_init
@@ -211,9 +218,10 @@ struct _Table(Defaultable, Movable):
                                                   scalar_word^, scalar_number))
 
     def method(mut self, var name: String, op: Int, inputs: Int, output: Int, rank: Int, query: Int, var width: String,
-               call_dtype: Int, call_form: Int, var group: String):
+               call_dtype: Int, call_form: Int, var group: String, var cls: String, var answer: String,
+               number: Float64):
         self.methods.append(_Method(name^, op, inputs, output, rank, query, width^, call_dtype, call_form, group^,
-                                    List[_MethodOutput]()))
+                                    List[_MethodOutput](), cls^, answer^, number))
 
     def method_output(mut self, var name: String, dtype: Int, rank: Int, var absent_when_false: String):
         self.methods[len(self.methods) - 1].outputs.append(_MethodOutput(name^, dtype, rank, absent_when_false^))
@@ -262,6 +270,11 @@ struct _State(Copyable, Defaultable, Movable):
     var fitted: Bool
     var features: Int
     var outputs: Int
+    # the ids a class-specific method minted on this state (a Session's tensors and optimizers): the last id given,
+    # and per id kept _TENSOR_WORDS words (the id, the rank of the array it was made from, -1 none, its 8 extents).
+    # Storage of what was sent, never a computation (`_tensor_mint`, `_tensor_shape`)
+    var minted: Int
+    var tensors: List[Int]
 
     def __init__(out self):
         self.live = False
@@ -276,6 +289,8 @@ struct _State(Copyable, Defaultable, Movable):
         self.fitted = False
         self.features = 0
         self.outputs = 0
+        self.minted = 0
+        self.tensors = List[Int]()
 
     def clear_values(mut self):
         self.keys = List[String]()
@@ -284,6 +299,8 @@ struct _State(Copyable, Defaultable, Movable):
         self.integers = List[Int]()
         self.texts = List[String]()
         self.has_text = List[Bool]()
+        self.minted = 0
+        self.tensors = List[Int]()
 
     def set_value(mut self, key: String, kind: Int, number: Float64, integer: Int, text: String, has_text: Bool):
         """Keep the value `key` (replaced when held; at most _PARAMS keys, as the C form kept)."""
@@ -315,6 +332,10 @@ struct _StandIn(Defaultable, Movable):
     var records: List[String]
     var double_frees: Int
     var states: List[_State]
+    # the exports of a caller's array (mojolearn_dlpack_lend / _arrow_lend) made, and the releases of them called
+    # (the caller's release(context), once per export: stub.lends answers both)
+    var lends: Int
+    var lend_releases: Int
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
@@ -324,9 +345,11 @@ struct _StandIn(Defaultable, Movable):
         self.records = List[String](length=4, fill=String(""))
         self.double_frees = 0
         self.states = List[_State](length=_STATES, fill=_State())
+        self.lends = 0
+        self.lend_releases = 0
 
 
-comptime _SLOT = SharedSlot[_StandIn, "MojolearnStandInFormsV3", 3]
+comptime _SLOT = SharedSlot[_StandIn, "MojolearnStandInFormsV4", 4]
 comptime _SlotPtr = UnsafePointer[_StandIn, MutUntrackedOrigin]
 
 
