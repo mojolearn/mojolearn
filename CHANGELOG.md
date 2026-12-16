@@ -41,6 +41,24 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   series uncompressed or compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS, are
   read; label maps are written as NIfTI, Analyze, MGH or a derived DICOM series aligned with the scan.
 
+### Tokenizers
+
+- **More Hugging Face tokenizers load from their `tokenizer.json`.** `Tokenizer.from_pretrained` reads the BPE files of
+  GPT-2, RoBERTa, GPT-NeoX and Pythia, Mamba, OLMo, Phi-2, Falcon-RW, SmolLM and SmolLM2, StarCoder2, Qwen2.5, Qwen3 and
+  Llama 3.2, and gives the same ids as Hugging Face's library. A file it does not read (SentencePiece-style byte
+  fallback, WordPiece, Unigram) is refused by name.
+- **BPE vocabularies are trained in parallel**, across the CPU's cores or on the GPU, with the same vocabulary either way.
+
+### Fixed
+
+- **Labels per time step with `lengths`.** The recurrent classifiers take a label for every step of sequences of
+  different lengths, in `fit`, `partial_fit` and `score`, and never read a padded step's label.
+- **Forest regressors with bootstrap.** `RandomForestRegressor` and `ExtraTreesRegressor` keep their sums in range when one
+  target is far larger than the rest.
+- **Masks and factorizations go back in.** `write_mask`, `write_nifti` and `write_dicom` take the image `read_image`
+  returned, and `lu_solve` takes what `lu_factor` returned, in every language.
+- **Positions count from 1 in R, Julia and MATLAB**, gene positions of `spatial_autocorr` included.
+
 ### Devices and modes
 
 - **`fast` training on device arrays.** Device-resident optimizer parameters, training primitives on device arrays,

@@ -394,10 +394,11 @@ operation's math, on any column or in any kernel, is a defect.
   something not installed is red, never skipped. One install check per language at the release.
 - **The release checks: ordinary Mojo checks, run at the release only (Andrew, 2026-12-15: "maybe we don't need
   it? i think we can change it"; no separate end-to-end program).** What does not belong in the wheel or needs
-  special machines is four Mojo checks of `tests/native/`, through the C functions, marked `release`
+  special machines is five Mojo checks of `tests/native/`, through the C functions, marked `release`
   (`# native-check: cpu gpu release`): multi-GPU training (`release_multi_gpu_check`, on one two-GPU machine at the
   release; on fewer GPUs its row says NOT ASSERTED for the two-GPU part), import of real LightGBM, CatBoost and XGBoost
-  model files (`release_tree_import_check`), the 128-step byte language model (`release_byte_lm_check`) and the six
+  model files (`release_tree_import_check`), the 128-step byte language model (`release_byte_lm_check`), thirteen
+  public Hugging Face tokenizers against that library's own ids (`release_hf_tokenizers_check`) and the six
   pretrained networks (`release_pretrained_check`). Only the release tier runs them; their rows are in
   `docs/tests/latest/` and the release gate requires them. A required file that is absent makes the check red, never
   skipped. The separate evidence tools are removed. There is no cross-language identity test.
