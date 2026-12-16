@@ -23,7 +23,10 @@ INTERFACE"): core/dlpack_in.mojo, core/interchange_out.mojo and the zero-copy re
                     bytes, length 6), released once (the forms test's stand-in fills the same words)
   table keys        a table X column's category keys are the same through CELLS, numpy U and S FIXED_TEXT, a
                     Categorical's CODES (its categories in another order, as cells or Arrow text), Arrow string,
-                    large_string, two chunks, a slice and a dictionary; None, pandas.NA, code -1 and an Arrow null are
+                    large_string, two chunks, a slice and a dictionary of text; an Arrow dictionary of NUMBERS (int64,
+                    float64, uint8, boolean values; int8 and uint32 indices; nulls; offsets; two chunks) is the plain
+                    number column it encodes, word for word, and keyed as it; an index outside its dictionary and a
+                    temporal dictionary are refused in words; None, pandas.NA, code -1 and an Arrow null are
                     the one missing key; fixed-width text that spells numbers is those numbers and an "x" is refused
                     naming X[7][1]; an Arrow text column keeps "outside cat_features", a binary one is refused by its
                     type; an eval_set table is keyed as X and refused as "eval_set X"
@@ -1069,6 +1072,395 @@ def test_an_eval_set_table_is_keyed_as_x_and_refused_under_its_own_name() raises
     _ = len(both)
     _ = len(both_table)
     _ = len(held)
+
+
+# ---- AN ARROW DICTIONARY OF NUMBERS in a table X (core/admission_table.mojo `_arrow_numbers`): the number column it
+# encodes, row r its dictionary value [index r]. Each unit compares it with the plain (decoded) Arrow column, word for
+# word; the same fixtures through the other reader are arrow_table_array_check.mojo's.
+
+
+struct _Numbers(Movable):
+    """A one-chunk Arrow primitive array of a one-letter format, hand-built (the Arrow C data interface words; no
+    library): `length` elements from element `offset` of `values` (raw words), an optional validity bitmap."""
+    var format: List[UInt8]
+    var values: List[UInt64]
+    var validity: List[UInt8]
+    var buffers: List[Int64]
+    var schema: List[Int64]
+    var array: List[Int64]
+
+    def __init__(out self, letter: Int, length: Int, offset: Int, var values: List[UInt64], var validity: List[UInt8]):
+        var format = List[UInt8](length=2, fill=UInt8(0))
+        format[0] = UInt8(letter)
+        var buffers = List[Int64](length=2, fill=Int64(0))
+        if len(validity) > 0:
+            buffers[0] = Int64(Int(validity.unsafe_ptr()))
+        buffers[1] = Int64(Int(values.unsafe_ptr()))
+        var schema = List[Int64](length=9, fill=Int64(0))
+        schema[0] = Int64(Int(format.unsafe_ptr()))
+        schema[7] = 1  # a release word (never called here)
+        var array = List[Int64](length=10, fill=Int64(0))
+        array[0] = Int64(length)
+        array[1] = Int64(-1) if len(validity) > 0 else Int64(0)  # null_count: not computed with a bitmap
+        array[2] = Int64(offset)
+        array[3] = 2
+        array[5] = Int64(Int(buffers.unsafe_ptr()))
+        array[8] = 1
+        self.format = format^
+        self.values = values^
+        self.validity = validity^
+        self.buffers = buffers^
+        self.schema = schema^
+        self.array = array^
+
+    def array_at(self) -> Int:
+        return Int(self.array.unsafe_ptr())
+
+    def schema_at(self) -> Int:
+        return Int(self.schema.unsafe_ptr())
+
+
+def _raw(values: List[Int], width: Int) -> List[UInt64]:
+    """`values` as `width`-byte native (little-endian) integers, two's complement, in whole words."""
+    var words = List[UInt64](length=max((len(values) * width + 7) // 8, 1), fill=UInt64(0))
+    var p = _U8P(unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(len(values)):
+        for b in range(width):
+            p[i * width + b] = UInt8((values[i] >> (8 * b)) & 255)
+    return words^
+
+
+def _raw_f64(values: List[Float64]) -> List[UInt64]:
+    var words = List[UInt64](length=max(len(values), 1), fill=UInt64(0))
+    var p = _F64P(unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(len(values)):
+        p[i] = values[i]
+    return words^
+
+
+def _encode(mut index: _Numbers, schema: Int, array: Int):
+    """Makes `index` (integer indices) the DICTIONARY array of the Arrow array at (`schema`, `array`), which the
+    caller keeps alive past every read."""
+    index.schema[6] = Int64(schema)
+    index.array[7] = Int64(array)
+
+
+def _x_words(array: Int, schema: Int, rows: Int, mut keyed: Int) raises -> List[UInt32]:
+    """The float32 words `table_admit` writes for a table X that is ONE column in ONE Arrow piece, and how many of
+    its columns are keyed."""
+    var pieces = List[Int64]()
+    _add_piece(pieces, TABLE_COLUMN_ARROW, 0, rows, 0, array, schema, 0, 0, 0, 0, 0)
+    var table = List[Int64]()
+    var held = List[UInt64]()
+    var x = table_admit("X", _table_of(rows, 1, pieces, table), held)
+    keyed = x.keyed
+    var dense = _U32P(unsafe_from_address=x.dense)
+    var words = List[UInt32](length=rows, fill=UInt32(0))
+    for r in range(rows):
+        words[r] = dense[r]
+    _ = len(pieces)
+    _ = len(table)
+    _ = len(held)
+    return words^
+
+
+def _same_words(a: List[UInt32], b: List[UInt32]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for r in range(len(a)):
+        if a[r] != b[r]:
+            return False
+    return True
+
+
+def _x_refusal(array: Int, schema: Int, rows: Int) raises -> String:
+    """The words `table_admit` refuses that one-piece table X with ("" when it is admitted)."""
+    var keyed = 0
+    var words = String()
+    try:
+        _ = _x_words(array, schema, rows, keyed)
+    except e:
+        words = String(e)
+    return words^
+
+
+def test_an_arrow_dictionary_of_numbers_is_the_number_column_it_encodes() raises:
+    # int64 values under int8 indices: the plain int64 column's words (2^53 + 2^29 + 1 through float64, the signed
+    # rule of test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype: the dictionary's values take the plain
+    # column's one conversion), the column not keyed, and never its indices
+    var long_values: List[Int] = [10, -20, 9007199791611905]
+    var long_index: List[Int] = [2, 0, 1, 2, 0]
+    var long_plain: List[Int] = [9007199791611905, 10, -20, 9007199791611905, 10]
+    var longs = _Numbers(108, 3, 0, _raw(long_values, 8), List[UInt8]())  # "l": int64
+    var long_column = _Numbers(99, 5, 0, _raw(long_index, 1), List[UInt8]())  # "c": int8 indices
+    _encode(long_column, longs.schema_at(), longs.array_at())
+    var long_decoded = _Numbers(108, 5, 0, _raw(long_plain, 8), List[UInt8]())
+    var keyed = -1
+    var plain_keyed = -1
+    var got = _x_words(long_column.array_at(), long_column.schema_at(), 5, keyed)
+    var want = _x_words(long_decoded.array_at(), long_decoded.schema_at(), 5, plain_keyed)
+    require(keyed == 0 and plain_keyed == 0, "a dictionary of numbers is a number column: not keyed")
+    require(got[0] == UInt32(0x5A000000) and got[1] == UInt32(0x41200000), "its values (10.0 is row 1), not indices")
+    require(_same_words(got, want), "an int64 dictionary under int8 indices: the plain int64 column's words")
+    # float64 values under uint32 indices
+    var real_values: List[Float64] = [1.5, 2.5]
+    var real_index: List[Int] = [1, 0, 1]
+    var real_plain: List[Float64] = [2.5, 1.5, 2.5]
+    var reals = _Numbers(103, 2, 0, _raw_f64(real_values), List[UInt8]())  # "g": float64
+    var real_column = _Numbers(73, 3, 0, _raw(real_index, 4), List[UInt8]())  # "I": uint32 indices
+    _encode(real_column, reals.schema_at(), reals.array_at())
+    var real_decoded = _Numbers(103, 3, 0, _raw_f64(real_plain), List[UInt8]())
+    require(_same_words(_x_words(real_column.array_at(), real_column.schema_at(), 3, keyed),
+                        _x_words(real_decoded.array_at(), real_decoded.schema_at(), 3, plain_keyed)),
+            "a float64 dictionary under uint32 indices: the plain float64 column's words")
+    # uint8 values
+    var byte_values: List[Int] = [7, 255]
+    var byte_index: List[Int] = [1, 1, 0]
+    var byte_plain: List[Int] = [255, 255, 7]
+    var bytes = _Numbers(67, 2, 0, _raw(byte_values, 1), List[UInt8]())  # "C": uint8
+    var byte_column = _Numbers(99, 3, 0, _raw(byte_index, 1), List[UInt8]())
+    _encode(byte_column, bytes.schema_at(), bytes.array_at())
+    var byte_decoded = _Numbers(67, 3, 0, _raw(byte_plain, 1), List[UInt8]())
+    require(_same_words(_x_words(byte_column.array_at(), byte_column.schema_at(), 3, keyed),
+                        _x_words(byte_decoded.array_at(), byte_decoded.schema_at(), 3, plain_keyed)),
+            "a uint8 dictionary: the plain uint8 column's words")
+    # boolean values (bits): value 0 true, value 1 false
+    var flag_bits: List[Int] = [0b01]
+    var flag_index: List[Int] = [0, 1, 1, 0]
+    var flag_plain: List[Int] = [0b1001]
+    var flags = _Numbers(98, 2, 0, _raw(flag_bits, 1), List[UInt8]())  # "b": boolean
+    var flag_column = _Numbers(99, 4, 0, _raw(flag_index, 1), List[UInt8]())
+    _encode(flag_column, flags.schema_at(), flags.array_at())
+    var flag_decoded = _Numbers(98, 4, 0, _raw(flag_plain, 1), List[UInt8]())
+    var flag_got = _x_words(flag_column.array_at(), flag_column.schema_at(), 4, keyed)
+    require(flag_got[0] == UInt32(0x3F800000) and flag_got[1] == UInt32(0)
+            and _same_words(flag_got, _x_words(flag_decoded.array_at(), flag_decoded.schema_at(), 4, plain_keyed)),
+            "a boolean dictionary: the plain boolean column's words")
+    _ = longs.array_at()
+    _ = long_column.array_at()
+    _ = long_decoded.array_at()
+    _ = reals.array_at()
+    _ = real_column.array_at()
+    _ = real_decoded.array_at()
+    _ = bytes.array_at()
+    _ = byte_column.array_at()
+    _ = byte_decoded.array_at()
+    _ = flags.array_at()
+    _ = flag_column.array_at()
+    _ = flag_decoded.array_at()
+
+
+def test_a_null_index_and_a_null_dictionary_value_of_a_table_x_are_nan() raises:
+    # a null index (row 2) and a null dictionary value (value 1, named by row 1) are NaN, the plain column's nulls
+    var real_values: List[Float64] = [1.0, 2.0, 3.0]
+    var value_validity: List[UInt8] = [UInt8(0b101)]  # value 1 is null
+    var reals = _Numbers(103, 3, 0, _raw_f64(real_values), value_validity^)
+    var index: List[Int] = [0, 1, 2, 0]
+    var index_validity: List[UInt8] = [UInt8(0b1011)]  # row 2 is null
+    var column = _Numbers(99, 4, 0, _raw(index, 1), index_validity^)
+    _encode(column, reals.schema_at(), reals.array_at())
+    var plain: List[Float64] = [1.0, 0.0, 0.0, 1.0]
+    var plain_validity: List[UInt8] = [UInt8(0b1001)]  # rows 1 and 2 are null
+    var decoded = _Numbers(103, 4, 0, _raw_f64(plain), plain_validity^)
+    var keyed = -1
+    var plain_keyed = -1
+    var got = _x_words(column.array_at(), column.schema_at(), 4, keyed)
+    require(got[0] == UInt32(0x3F800000) and got[1] == UInt32(0x7FC00000) and got[2] == UInt32(0x7FC00000)
+            and got[3] == UInt32(0x3F800000), "a null value and a null index: NaN")
+    require(_same_words(got, _x_words(decoded.array_at(), decoded.schema_at(), 4, plain_keyed)),
+            "the plain float64 column with the same nulls")
+    # an integer dictionary's null index is NaN too, as a null of a plain integer column of a table X is
+    var long_values: List[Int] = [5, 6]
+    var longs = _Numbers(108, 2, 0, _raw(long_values, 8), List[UInt8]())
+    var long_index: List[Int] = [1, 0]
+    var long_index_validity: List[UInt8] = [UInt8(0b01)]  # row 1 is null
+    var long_column = _Numbers(99, 2, 0, _raw(long_index, 1), long_index_validity^)
+    _encode(long_column, longs.schema_at(), longs.array_at())
+    var long_plain: List[Int] = [6, 0]
+    var long_plain_validity: List[UInt8] = [UInt8(0b01)]
+    var long_decoded = _Numbers(108, 2, 0, _raw(long_plain, 8), long_plain_validity^)
+    require(_same_words(_x_words(long_column.array_at(), long_column.schema_at(), 2, keyed),
+                        _x_words(long_decoded.array_at(), long_decoded.schema_at(), 2, plain_keyed)),
+            "an int64 dictionary with a null index: the plain int64 column with that null")
+    _ = reals.array_at()
+    _ = column.array_at()
+    _ = decoded.array_at()
+    _ = longs.array_at()
+    _ = long_column.array_at()
+    _ = long_decoded.array_at()
+
+
+def test_a_sliced_dictionary_column_and_two_chunks_with_different_dictionaries() raises:
+    # the index array is a slice (offset 2: its first two indices, 7, are outside the dictionary and never read) and
+    # the dictionary array has an offset of its own (1: its values are 10, 20, 30)
+    var long_values: List[Int] = [99, 10, 20, 30]
+    var longs = _Numbers(108, 3, 1, _raw(long_values, 8), List[UInt8]())
+    var index: List[Int] = [7, 7, 2, 0, 1]
+    var column = _Numbers(99, 3, 2, _raw(index, 1), List[UInt8]())
+    _encode(column, longs.schema_at(), longs.array_at())
+    var plain: List[Int] = [30, 10, 20]
+    var decoded = _Numbers(108, 3, 0, _raw(plain, 8), List[UInt8]())
+    var keyed = -1
+    var plain_keyed = -1
+    require(_same_words(_x_words(column.array_at(), column.schema_at(), 3, keyed),
+                        _x_words(decoded.array_at(), decoded.schema_at(), 3, plain_keyed)),
+            "both offsets honoured: the plain column of the slice")
+    # two chunks of one column, each with its own dictionary (index 0 is 1 in the first and 5 in the second; the
+    # second chunk's indices are uint32), against the plain column in one chunk
+    var first_values: List[Int] = [1, 2]
+    var second_values: List[Int] = [5, 6, 7]
+    var first_dictionary = _Numbers(108, 2, 0, _raw(first_values, 8), List[UInt8]())
+    var second_dictionary = _Numbers(108, 3, 0, _raw(second_values, 8), List[UInt8]())
+    var first_index: List[Int] = [1, 0]
+    var second_index: List[Int] = [2, 2, 0]
+    var first = _Numbers(99, 2, 0, _raw(first_index, 1), List[UInt8]())
+    var second = _Numbers(73, 3, 0, _raw(second_index, 4), List[UInt8]())
+    _encode(first, first_dictionary.schema_at(), first_dictionary.array_at())
+    _encode(second, second_dictionary.schema_at(), second_dictionary.array_at())
+    var pieces = List[Int64]()
+    _add_piece(pieces, TABLE_COLUMN_ARROW, 0, 2, 0, first.array_at(), first.schema_at(), 0, 0, 0, 0, 0)
+    _add_piece(pieces, TABLE_COLUMN_ARROW, 0, 3, 0, second.array_at(), second.schema_at(), 0, 0, 0, 0, 0)
+    var table = List[Int64]()
+    var held = List[UInt64]()
+    var x = table_admit("X", _table_of(5, 1, pieces, table), held)
+    var dense = _F32P(unsafe_from_address=x.dense)
+    require(x.keyed == 0 and dense[0] == 2.0 and dense[1] == 1.0 and dense[2] == 7.0 and dense[3] == 7.0
+            and dense[4] == 5.0, "each chunk read through its own dictionary, in row order")
+    _ = longs.array_at()
+    _ = column.array_at()
+    _ = decoded.array_at()
+    _ = first_dictionary.array_at()
+    _ = second_dictionary.array_at()
+    _ = first.array_at()
+    _ = second.array_at()
+    _ = len(pieces)
+    _ = len(table)
+    _ = len(held)
+
+
+def test_a_dictionary_index_outside_its_dictionary_and_a_temporal_dictionary_are_refused_in_words() raises:
+    var long_values: List[Int] = [1, 2]
+    var longs = _Numbers(108, 2, 0, _raw(long_values, 8), List[UInt8]())
+    var beyond: List[Int] = [0, 2]
+    var above = _Numbers(99, 2, 0, _raw(beyond, 1), List[UInt8]())
+    _encode(above, longs.schema_at(), longs.array_at())
+    require(_x_refusal(above.array_at(), above.schema_at(), 2).find("an index outside its dictionary") >= 0,
+            "index 2 of 2 values is refused")
+    var negative: List[Int] = [0, -1]
+    var below = _Numbers(99, 2, 0, _raw(negative, 1), List[UInt8]())
+    _encode(below, longs.schema_at(), longs.array_at())
+    require(_x_refusal(below.array_at(), below.schema_at(), 2).find("an index outside its dictionary") >= 0,
+            "index -1 is refused")
+    # a dictionary of a temporal type ("tdD", date32) is neither text nor numbers: refused naming its values' format
+    var days: List[Int] = [0, 1]
+    var dates = _Numbers(116, 2, 0, _raw(days, 4), List[UInt8]())
+    var date_format: List[UInt8] = [116, 100, 68, 0]  # "tdD"
+    dates.format = date_format^
+    dates.schema[0] = Int64(Int(dates.format.unsafe_ptr()))
+    var date_index: List[Int] = [0, 1]
+    var date_column = _Numbers(99, 2, 0, _raw(date_index, 1), List[UInt8]())
+    _encode(date_column, dates.schema_at(), dates.array_at())
+    var words = _x_refusal(date_column.array_at(), date_column.schema_at(), 2)
+    require(words.find("an Arrow dictionary of format 'tdD' values") >= 0 and words.find("or numbers") >= 0,
+            "a dictionary of dates is refused in words that name what is admitted")
+    _ = longs.array_at()
+    _ = above.array_at()
+    _ = below.array_at()
+    _ = dates.array_at()
+    _ = date_column.array_at()
+
+
+def test_a_dictionary_of_numbers_in_a_keyed_column_is_keyed_as_the_plain_column() raises:
+    # a column whose first chunk is text cells is keyed; its second chunk, a dictionary of numbers (a null index
+    # among them), gets the keys the plain number chunk gets (each float32 value's key)
+    var texts: List[String] = ["a", "b"]
+    var tags = List[UInt8]()
+    var aux = List[Int64]()
+    var text = List[UInt8]()
+    var offsets = List[Int64]()
+    _text_cells(texts, TABLE_CELL_NONE, tags, aux, text, offsets)
+    var real_values: List[Float64] = [1.5, 2.5]
+    var reals = _Numbers(103, 2, 0, _raw_f64(real_values), List[UInt8]())
+    var index: List[Int] = [1, 0, 0]
+    var index_validity: List[UInt8] = [UInt8(0b011)]  # row 2 is null
+    var column = _Numbers(99, 3, 0, _raw(index, 1), index_validity^)
+    _encode(column, reals.schema_at(), reals.array_at())
+    var plain: List[Float64] = [2.5, 1.5, 0.0]
+    var plain_validity: List[UInt8] = [UInt8(0b011)]
+    var decoded = _Numbers(103, 3, 0, _raw_f64(plain), plain_validity^)
+    var encoded_pieces = List[Int64]()
+    _add_piece(encoded_pieces, TABLE_COLUMN_CELLS, 0, 2, 0, Int(tags.unsafe_ptr()), Int(aux.unsafe_ptr()),
+               Int(text.unsafe_ptr()), Int(offsets.unsafe_ptr()), 0, 0, 0)
+    _add_piece(encoded_pieces, TABLE_COLUMN_ARROW, 0, 3, 0, column.array_at(), column.schema_at(), 0, 0, 0, 0, 0)
+    var plain_pieces = List[Int64]()
+    _add_piece(plain_pieces, TABLE_COLUMN_CELLS, 0, 2, 0, Int(tags.unsafe_ptr()), Int(aux.unsafe_ptr()),
+               Int(text.unsafe_ptr()), Int(offsets.unsafe_ptr()), 0, 0, 0)
+    _add_piece(plain_pieces, TABLE_COLUMN_ARROW, 0, 3, 0, decoded.array_at(), decoded.schema_at(), 0, 0, 0, 0, 0)
+    var encoded_table = List[Int64]()
+    var plain_table = List[Int64]()
+    var got = _column_keys("X", _table_of(5, 1, encoded_pieces, encoded_table), 5)
+    var want = _column_keys("X", _table_of(5, 1, plain_pieces, plain_table), 5)
+    require(_same_keys(got, want) and got[2] != got[3] and got[2] != got[0], "the plain number chunk's keys")
+    _ = len(tags)
+    _ = len(aux)
+    _ = len(text)
+    _ = len(offsets)
+    _ = reals.array_at()
+    _ = column.array_at()
+    _ = decoded.array_at()
+    _ = len(encoded_pieces)
+    _ = len(plain_pieces)
+    _ = len(encoded_table)
+    _ = len(plain_table)
+
+
+def test_a_categorical_of_arrow_number_categories_is_its_numbers() raises:
+    # a Categorical whose categories are an Arrow number array (plain int64, then a dictionary of float64): every
+    # row is its category's number and nothing refuses the column as numbers
+    var codes: List[Int8] = [1, 0, 1]
+    var desc = List[Int64]()
+    var codes_at = _codes_words(codes, desc)
+    var long_values: List[Int] = [10, 20]
+    var longs = _Numbers(108, 2, 0, _raw(long_values, 8), List[UInt8]())
+    var categories = List[Int64]()
+    _add_piece(categories, TABLE_COLUMN_ARROW, 0, 2, 0, longs.array_at(), longs.schema_at(), 0, 0, 0, 0, 0)
+    var pieces = List[Int64]()
+    _add_piece(pieces, TABLE_COLUMN_CODES, 0, 3, 0, codes_at, Int(categories.unsafe_ptr()), 0, 0, 0, 0, 1)
+    var table = List[Int64]()
+    var held = List[UInt64]()
+    var x = table_admit("X", _table_of(3, 1, pieces, table), held)
+    var dense = _F32P(unsafe_from_address=x.dense)
+    require(x.keyed == 1 and Int(_I64P(unsafe_from_address=x.info)[1]) == 0, "nothing refuses it as numbers")
+    require(dense[0] == 20.0 and dense[1] == 10.0 and dense[2] == 20.0, "each row its category's number")
+    var real_values: List[Float64] = [0.5, 1.5]
+    var reals = _Numbers(103, 2, 0, _raw_f64(real_values), List[UInt8]())
+    var index: List[Int] = [1, 0]
+    var encoded = _Numbers(99, 2, 0, _raw(index, 1), List[UInt8]())  # categories 1.5, 0.5
+    _encode(encoded, reals.schema_at(), reals.array_at())
+    var encoded_categories = List[Int64]()
+    _add_piece(encoded_categories, TABLE_COLUMN_ARROW, 0, 2, 0, encoded.array_at(), encoded.schema_at(), 0, 0, 0, 0, 0)
+    var encoded_pieces = List[Int64]()
+    _add_piece(encoded_pieces, TABLE_COLUMN_CODES, 0, 3, 0, codes_at, Int(encoded_categories.unsafe_ptr()), 0, 0, 0,
+               0, 1)
+    var encoded_table = List[Int64]()
+    var encoded_held = List[UInt64]()
+    var y = table_admit("X", _table_of(3, 1, encoded_pieces, encoded_table), encoded_held)
+    var encoded_dense = _F32P(unsafe_from_address=y.dense)
+    require(encoded_dense[0] == 0.5 and encoded_dense[1] == 1.5 and encoded_dense[2] == 0.5,
+            "categories that are a dictionary of numbers: each row its category's number")
+    _ = len(codes)
+    _ = len(desc)
+    _ = longs.array_at()
+    _ = len(categories)
+    _ = len(pieces)
+    _ = len(table)
+    _ = len(held)
+    _ = reals.array_at()
+    _ = encoded.array_at()
+    _ = len(encoded_categories)
+    _ = len(encoded_pieces)
+    _ = len(encoded_table)
+    _ = len(encoded_held)
 
 
 def main() raises:
