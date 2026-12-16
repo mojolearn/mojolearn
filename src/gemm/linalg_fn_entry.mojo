@@ -107,7 +107,8 @@ from gemm.contract import (
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_F64_OPEN
-from gemm.gemm_f64_fast import gemm_f64_host
+# (`gemm_f64_host`, gemm/gemm_f64_fast.mojo, is fast-only: imported inside `_matmul_f64`'s
+# `comptime if LINALG_FN_F64_OPEN` branch, never here)
 from pkpd.pkpd_api import PkpdDriver
 from pkpd.door_run import pk_time_grid
 from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
@@ -712,7 +713,11 @@ def _matmul_f64(a: _IntP, ta: Bool, tb: Bool, op: Int) raises:
             + "transpose_b=" + _bool_text(tb) + ").")
     if not a[LINALG_FN_OUT0]:
         _layout()
-    gemm_f64_host(a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], m, n, k, op)
+    # the one caller of this function is inside `comptime if LINALG_FN_F64_OPEN` (False in every identical build:
+    # core/member_route_rule.mojo, MEMBER_ROUTE_MODE == 0); the same constant names the fast-only kernel module here
+    comptime if LINALG_FN_F64_OPEN:
+        from gemm.gemm_f64_fast import gemm_f64_host
+        gemm_f64_host(a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], m, n, k, op)
 
 
 def _matmul_bf16(a: _IntP, q: _IntP) raises:
