@@ -2,64 +2,44 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pre-tokenizer steps Split, ByteLevel, Digits, CharDelimiterSplit,
 Metaspace, UnicodeScripts and FixedLength (tokenizer/step_types.mojo, the
-pre-tokenizer form), and `split_at_matches`, the one body every step that
-cuts at matches uses, with the format's five behaviors. One linear pass each
+pre-tokenizer form), and `split_at_matches`, which every step that cuts at
+matches uses. One linear pass each
 over one piece; serial by nature."""
 from tokenizer.impl.unicode_steps import StepTables, char_at, UC_NUMBER
 from tokenizer.metaspace import metaspace_apply
 from tokenizer.normalize_steps import byte_level_text, step_matches
-from tokenizer.step_types import (
-    TextStep, Pieces, SPLIT_REMOVED, SPLIT_ISOLATED, SPLIT_MERGED_WITH_PREVIOUS, SPLIT_MERGED_WITH_NEXT,
-    SPLIT_CONTIGUOUS,
-)
+from tokenizer.split_pretokenize import split_by_behavior
+from tokenizer.step_types import TextStep, Pieces, SPLIT_REMOVED, SPLIT_ISOLATED, SPLIT_CONTIGUOUS
 
 
 def split_at_matches(
     piece: Span[UInt8, _], found: List[Int], behavior: Int, invert: Bool, at_start: Bool, mut dst: Pieces
 ):
-    """The piece cut at its matches (`found`, [start, end] pairs, ascending):
-    with `invert` the text between the matches takes the matches' part.
-
-      Removed             the matches are left out
-      Isolated            every match and every stretch between is a piece
-      MergedWithPrevious  a match joins the stretch before it, unless that is
-                          itself a match
-      MergedWithNext      the same toward the stretch after it
-      Contiguous          neighbours of one sort are one piece
-    """
-    # the stretches: their ends, and whether each is a match
-    var ends = List[Int]()
+    """The piece cut at its matches (`found`, [start, end] pairs, ascending),
+    each match and each stretch between two of them one span, under the rule
+    of tokenizer/split_pretokenize.mojo `split_by_behavior`."""
+    var begin = List[Int]()
+    var end = List[Int]()
     var is_match = List[Bool]()
     var at = 0
     for k in range(0, len(found), 2):  # small-loop(one piece's matches)
         if found[k] != at:
-            ends.append(found[k])
-            is_match.append(invert)
-        ends.append(found[k + 1])
-        is_match.append(not invert)
+            begin.append(at)
+            end.append(found[k])
+            is_match.append(False)
+        begin.append(found[k])
+        end.append(found[k + 1])
+        is_match.append(True)
         at = found[k + 1]
     if at != len(piece):
-        ends.append(len(piece))
-        is_match.append(invert)
-    var n = len(ends)
-    # the stretch k joins the one before it
-    var joins = List[Bool](length=n, fill=False)
-    if behavior == SPLIT_CONTIGUOUS:
-        for k in range(1, n):  # small-loop(one piece's stretches)
-            joins[k] = is_match[k] == is_match[k - 1]
-    elif behavior == SPLIT_MERGED_WITH_PREVIOUS:
-        for k in range(1, n):  # small-loop(one piece's stretches)
-            joins[k] = is_match[k] and not is_match[k - 1]
-    elif behavior == SPLIT_MERGED_WITH_NEXT:
-        for k in range(1, n):  # small-loop(one piece's stretches)
-            joins[k] = is_match[k - 1] and not is_match[k]
-    var start = 0
-    for k in range(n):  # small-loop(one piece's stretches)
-        if k + 1 < n and joins[k + 1]:
-            continue
-        if not (behavior == SPLIT_REMOVED and is_match[k]):
-            dst.add(piece[start : ends[k]], at_start and start == 0)
-        start = ends[k]
+        begin.append(at)
+        end.append(len(piece))
+        is_match.append(False)
+    var piece_begin = List[Int]()
+    var piece_end = List[Int]()
+    split_by_behavior(begin, end, is_match, behavior, invert, piece_begin, piece_end)
+    for k in range(len(piece_begin)):  # small-loop(one piece's pieces)
+        dst.add(piece[piece_begin[k] : piece_end[k]], at_start and piece_begin[k] == 0)
 
 
 def pre_split(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool, mut dst: Pieces) raises:

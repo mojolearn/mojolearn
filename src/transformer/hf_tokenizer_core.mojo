@@ -783,6 +783,19 @@ def _read_json(path: String, mut doc: JsonDoc) raises -> Int:
 
 def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cfg: Int, device: String) raises -> HfTokenizer:
     """The tokenizer of a parsed tokenizer.json (module note)."""
+    return _from_json(doc, root, path, cfg_doc, cfg, device, True)
+
+
+def hf_tok_pipeline_from_json(doc: JsonDoc, root: Int, path: String) raises -> HfTokenizer:
+    """The same file on the pipeline whatever its steps are: the general body the byte-level one is compared with
+    (src/checks/native_tests/tokenizer_pipeline_check.mojo)."""
+    var none = JsonDoc()
+    return _from_json(doc, root, path, none, -1, String(), False)
+
+
+def _from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cfg: Int, device: String,
+               tables_allowed: Bool) raises -> HfTokenizer:
+    """`hf_tok_from_json`; `tables_allowed` False: never the byte-level tables."""
     hf_tok_device(device)
     if root < 0 or doc.kind[root] != JSON_OBJECT:
         raise Error("tokenizer: not a JSON object")
@@ -812,7 +825,6 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
     var post = PostProcessor()
     var simple = True
     _post_settings(doc, root, cfg_doc, cfg, s, post, simple)
-    var on_tables = False
     if kind == MODEL_BPE:
         var vocab = step_member(doc, model, String("vocab"))
         if vocab < 0 or doc.kind[vocab] != JSON_OBJECT:
@@ -831,8 +843,8 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
             if doc.kind[entries.nodes[k]] == JSON_NUMBER:
                 top = max(top, json_number_int(doc, entries.nodes[k]))
         _added_ids(added, found, len(entries.names), top == len(entries.names) - 1)
-        on_tables = _byte_level_form(doc, model, merges, entries, added, normalizer, pre, decoder, tables, s)
-        if on_tables:
+        if tables_allowed and _byte_level_form(doc, model, merges, entries, added, normalizer, pre, decoder, tables,
+                                               s):
             s.added_names = added.names.copy()
             s.added_ids = added.ids.copy()
             s.added_special = added.special.copy()
