@@ -7,9 +7,11 @@ every column categorical. The fixture helpers (_gci_*) are moved here from the o
 (bindings/mojolearn/tests/test_gbdt_boundary.py), which nothing may import.
 
 The categorical-input tests this file used to re-export from that old module (object / U / S arrays, pandas 2.x /
-3.x, Arrow string / large-string / chunked / sliced / dictionary columns, refusals by name) are in
-python_capi/tests/test_gbdt_categorical_inputs.py, which imports the _gci helpers and gci_reference from here (their
-one home: keep the names). The HostGBDT category-map tests went with the host twins (old package only).
+3.x, Arrow string / large-string / chunked / sliced / dictionary columns, refusals by name) were in
+python_capi/tests/test_gbdt_categorical_inputs.py (in git history); the Python forms test's section J
+(python_capi/tests/test_stub_forms.py) holds which table piece each form becomes, and src/checks/native_tests/
+interchange_check.mojo and src/capi/tests/member_cases_old_python.json (py_gbdt_table_*) what the core keys, fits and
+refuses from them. The _gci helpers and gci_reference stay here for this file's own cases. The HostGBDT category-map tests went with the host twins (old package only).
 """
 import numpy as np
 import pytest
