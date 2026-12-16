@@ -435,6 +435,56 @@ def check_a_replacement_of_the_same_values_keeps_the_answers() raises:
     failures.raise_if_any(String("a replacement of a fitted array's own values"))
 
 
+def check_an_assigned_projection_answers_the_next_transform() raises:
+    """(test_boundary_returned_objects.py test_an_assigned_projection_answers_the_next_transform) a
+    GaussianRandomProjection(n_components=2, random_state=0) fitted on 3 x 4 rows, its components_ replaced by zeros:
+    the next transform of the rows is all zeros (each output is a dot product with a zero row)."""
+    var kw = Kw()
+    kw.put_int(String("n_components"), 2)
+    kw.put_int(String("random_state"), 0)
+    var h = pb_new(String("GaussianRandomProjection"), kw)
+    try:
+        var x = List[Float32](capacity=12)
+        for i in range(12):  # small-loop(3 x 4 values)
+            x.append(Float32(i))
+        pb_fit(h, x, 3, 4, List[Float32]())
+        _assign(h, String("components_"), List[Float64](length=8, fill=0.0), 2, 4)
+        require(same_values(_all_values(pb_call(h, String("transform"), x, 3, 4)), List[Float64](length=6, fill=0.0)),
+                "the zero projection's transform is not zero")
+    finally:
+        pb_free(h)
+
+
+def check_assigned_fitted_arrays_are_the_models() raises:
+    """(test_boundary_returned_objects.py test_assigned_fitted_arrays_are_the_models) SkewedChi2Sampler(n_components=3,
+    random_state=0) fitted on 6 x 2 positive rows: its random_weights_ assigned 0.25 everywhere read back as 0.25;
+    BatchNorm1d(2)'s running_mean_ assigned [1, 2] reads back [1, 2]."""
+    var kw = Kw()
+    kw.put_int(String("n_components"), 3)
+    kw.put_int(String("random_state"), 0)
+    var h = pb_new(String("SkewedChi2Sampler"), kw)
+    var bn = 0
+    try:
+        var x = List[Float32](capacity=12)
+        for i in range(12):  # small-loop(6 x 2 values)
+            x.append(Float32(i) + 0.5)
+        pb_fit(h, x, 6, 2, List[Float32]())
+        var count = len(pb_attr(h, String("random_weights_")))
+        _assign(h, String("random_weights_"), List[Float64](length=count, fill=0.25), 2, count // 2)
+        require(same_values(pb_attr(h, String("random_weights_")), List[Float64](length=count, fill=0.25)),
+                "random_weights_ does not read the assigned values")
+        var bkw = Kw()
+        bkw.put_int(String("num_features"), 2)
+        bn = pb_new(String("BatchNorm1d"), bkw)
+        _assign(bn, String("running_mean_"), fl(1.0, 2.0), 2, 0)
+        require(same_values(pb_attr(bn, String("running_mean_")), fl(1.0, 2.0)),
+                "running_mean_ does not read the assigned values")
+    finally:
+        pb_free(h)
+        if bn != 0:
+            pb_free(bn)
+
+
 def _answers_of_replacement(h: Int, k: Int, query: List[Float32]) raises -> List[Float64]:
     """The old test's queries: transform (and, but for the projection, inverse_transform of it) of the query rows;
     ALS's recommend(userid 1, N 5) and similar_items(itemid 2, N 5)."""
@@ -562,6 +612,14 @@ def test_a_replacement_of_the_same_values_keeps_the_answers() raises:
 
 def test_module_functions_leave_their_inputs() raises:
     check_module_functions_leave_their_inputs()
+
+
+def test_an_assigned_projection_answers_the_next_transform() raises:
+    check_an_assigned_projection_answers_the_next_transform()
+
+
+def test_assigned_fitted_arrays_are_the_models() raises:
+    check_assigned_fitted_arrays_are_the_models()
 
 
 def test_a_copy_outlives_the_original() raises:
