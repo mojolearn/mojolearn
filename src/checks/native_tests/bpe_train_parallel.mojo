@@ -21,7 +21,7 @@ from tokenizer.encoding import string_bytes
 from tokenizer.impl.pretokenize import pretokenize
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.train.bpe_rule import part_cut
-from tokenizer.train.bpe_train import SEGMENT_BYTES, train_bpe
+from tokenizer.train.bpe_train import SEGMENT_BYTES, PieceGroups, train_bpe
 
 
 def test_every_split_gives_the_stated_vocabulary() raises:
@@ -71,8 +71,17 @@ def test_a_document_may_be_cut_where_part_cut_says() raises:
         "we've a  b   c\n\n  in   they'll \n\tIT'S ''s 's  's\r\n x ", "naïve café 日本語 １２３ 12 345   é",
         "x\n\n\ny  z' s", "nospaceinhere",
     ]
+    var all = List[List[UInt8]]()
     for t in range(len(texts)):
-        var data = string_bytes(texts[t])
+        all.append(string_bytes(texts[t]))
+    var foreign = bpe_train_case(15)
+    all.append(foreign.documents[0].copy())
+    # sequences cut short by the space after them, a lone continuation byte, a lead byte alone
+    var broken: List[UInt8] = [0xE2, 0x82, 0x20, 0x80, 0x20, 0xE3, 0x80, 0x0A, 0xE3, 0x20, 0xF0, 0x9F, 0x98, 0x20, 0xFF,
+                               0x0A, 0xC2, 0x20, 0x20, 0x61]
+    all.append(broken^)
+    for t in range(len(all)):
+        var data = all[t].copy()
         var n = len(data)
         var at_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
         var whole = pretokenize(data, classes)
@@ -95,6 +104,50 @@ def test_a_document_may_be_cut_where_part_cut_says() raises:
             for k in range(len(whole)):
                 require(joined[k] == whole[k], "text " + String(t) + " cut at " + String(p) + " moves a boundary")
         _ = len(data)
+
+
+def test_no_cut_falls_after_a_whitespace_character() raises:
+    """Every White_Space character of the pinned table before a newline: cutting between them would end a run early. A
+    character of several bytes that is none must give the place, or a text in that script could not be cut."""
+    var classes = builtin_unicode_classes()
+    var seen = 0
+    for r in range(len(classes.spaces) // 2):
+        for cp in range(classes.spaces[2 * r], classes.spaces[2 * r + 1] + 1):
+            var data = string_bytes(String("a") + chr(cp))
+            var n = len(data)
+            data.append(0x0A)
+            data.append(0x62)
+            var p = part_cut(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())), n, 0, n + 2)
+            require(p == n + 2, "a cut inside a whitespace run, after character " + String(cp))
+            _ = len(data)
+            seen += 1
+    require(seen == 25, String(seen) + " White_Space characters, want 25")
+    var others: List[String] = ["é", "語", "。", "€", chr(0x200B), chr(0x2030)]
+    for t in range(len(others)):
+        var data = string_bytes(others[t])
+        var n = len(data)
+        data.append(0x0A)
+        data.append(0x62)
+        var p = part_cut(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())), n, 0, n + 2)
+        require(p == n, "no cut after " + others[t])
+        _ = len(data)
+
+
+def test_equal_hashes_do_not_join_two_pre_tokens() raises:
+    """The set of distinct pre-tokens with every hash forced to one value: the bytes alone decide, also after it grew."""
+    var text = List[UInt8]()
+    for k in range(700):
+        text.append(UInt8(k // 256))
+        text.append(UInt8(k % 256))
+    var at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(text.unsafe_ptr()))
+    var groups = PieceGroups()
+    for turn in range(2):
+        for k in range(700):
+            groups.add(at, 2 * k, 2, UInt64(5), Int64(1 + turn))
+    require(groups.n() == 700, String(groups.n()) + " distinct pre-tokens, want 700")
+    for k in range(700):
+        require(groups.count[k] == 3, "pre-token " + String(k) + " counted " + String(groups.count[k]) + ", want 3")
+    _ = len(text)
 
 
 def main() raises:

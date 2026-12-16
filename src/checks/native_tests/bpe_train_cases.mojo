@@ -14,7 +14,7 @@ from tokenizer.impl.pretokenize import pretokenize
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.train.bpe_train import TrainedVocabulary, trained_vocab_from_pairs
 
-comptime BPE_TRAIN_CASES = 16
+comptime BPE_TRAIN_CASES = 17
 
 
 struct BpeTrainCase(Copyable, Movable):
@@ -160,6 +160,14 @@ def bpe_train_case(index: Int) raises -> BpeTrainCase:
         var c = BpeTrainCase("ties that one side decides", 264, 2)
         c.add("xb xa xc xb xa xc")
         c.add("bz az cz bz az cz")
+        return c^
+    if index == 15:
+        # no ASCII letter beside a space or newline; U+3000, U+00A0, U+2003 and U+2028 before one are whitespace, and
+        # U+3002 (E3 80 82) and U+20AC (E2 82 AC) look like them but are not
+        var c = BpeTrainCase("a document with no ASCII text", 330, 1)
+        for _ in range(3):
+            c.add("日本語。\n日本語" + chr(0x3000) + "\n日本 語€\né" + chr(0xA0) + " é" + chr(0x2003) + "\n\n語" + chr(0x2028)
+                  + " 日。 。\n")
         return c^
     var c = BpeTrainCase("single characters", 300, 1)
     c.add("a")

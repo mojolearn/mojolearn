@@ -41,7 +41,12 @@ the set (2 m to 4 m slots): with PART_BYTES about 0.6 GB for text, 1.9 GB when e
 pre-tokens: their bytes + 20 each, twice while a part is added. The merge loop: 53 to 69 bytes per symbol of the distinct
 pre-tokens. Nothing grows with the corpus except through its distinct pre-tokens.
 
-One pre-token is rewritten by one thread; the groups are the parallel axis."""
+LIMIT: ONE VERY LONG PRE-TOKEN. The groups are the parallel axis: one thread hashes a pre-token and one thread rewrites
+it, so every merge waits for a walk over the longest one. Text does not reach this (digits, letters and punctuation are
+separate runs, so a base64 block is many short pre-tokens, and a FASTA file has a newline every line); letters in a row
+without a break do, such as a genome on one line. The result is the same; the time is merges times the length of that run
+on one thread. Splitting one walk needs the places of its merges first (for a pair of two equal ids, the parity inside
+each run), then a prefix sum and a copy to close the gaps: more launches in every merge and a second buffer of ids."""
 from std.atomic import Atomic, Ordering
 from std.memory import stack_allocation
 from max.gpu import block_idx, thread_idx
@@ -60,8 +65,8 @@ from tokenizer.gpu.bpe_gpu import (
 )
 from tokenizer.gpu.pretokenize_gpu import gpu_cut_gpt2_flag_kernel, gpu_cut_pack_kernel
 from tokenizer.train.bpe_rule import (
-    BYTE_TOKENS, PAIR_NONE, merges_here, most_merges, pair_before, pair_key, pair_left, pair_right, part_cut,
-    training_stops,
+    BYTE_TOKENS, PAIR_NONE, STEP_AFTER, STEP_BEFORE, STEP_MERGES, first_merge, merge_step, most_merges, pair_before,
+    pair_key, pair_left, pair_right, part_cut, training_stops,
 )
 from tokenizer.train.bpe_train import TrainedVocabulary
 
@@ -70,10 +75,14 @@ from tokenizer.train.bpe_train import TrainedVocabulary
 comptime PART_BYTES = 1 << 25
 #: Positions inside one part are int32.
 comptime MAX_PART_BYTES = 2147483646
-#: The bytes all distinct pre-tokens may hold: the pair store has two places per symbol and 65536 more, indexed by int32.
-comptime MAX_SYMBOLS = 1 << 30
 #: The pairs of two single bytes, which own the first places of the pair store.
 comptime BYTE_PAIRS = 65536
+#: The bytes all distinct pre-tokens may hold: the pair store has BYTE_PAIRS places and at most two more per symbol, and a
+#: place + 1 is an int32, so BYTE_PAIRS + 2 * MAX_SYMBOLS must stay below 2^31.
+comptime MAX_SYMBOLS = (1 << 30) - BYTE_PAIRS
+#: The most slots the set of pre-tokens gets: one thread looks at each slot, and a launch counts its threads in 32 bits on
+#: some devices. A part holds fewer than 2^31 pre-tokens, so the set always keeps a free slot.
+comptime MAX_SET_SLOTS = 1 << 31
 
 comptime TK = 2
 comptime SPIN_CAP = 1 << 22
@@ -472,57 +481,50 @@ def gpu_train_apply_kernel(
     sel: I32P, ngroups: Int64, mask: Int64, pcap: Int64,
 ):
     """One thread per group: the left-to-right non-overlapping rewrite of this pass's merge, in place, with the exact
-    change of every count (each broken old pair subtracted once, each new pair added once): the walk of
-    tokenizer/train/bpe_train.mojo `MergeChanges.rewrite`, over the device's pair table."""
+    change of every count (each broken old pair subtracted once, each new pair added once). What each step does is
+    bpe_rule.mojo `merge_step`, shared with the host's `MergeChanges.rewrite`; here the changes go to the device's pair
+    table."""
     var g = _gtid()
     if g >= Int(ngroups):
         return
     if Int(st[S_NSEL]) == 0:
         return
     var n = Int(glen[g])
-    if n < 2:
-        return
     var sa = sel[0]
     var sb = sel[1]
-    var gs = Int(goff[g])
-    var k0 = -1
-    for k in range(n - 1):
-        if merges_here(seq[gs + k], seq[gs + k + 1], sa, sb):
-            k0 = k
-            break
-    if k0 < 0:
+    var ids = seq.unsafe_offset(Int(goff[g]))
+    var r = first_merge(ids, n, sa, sb)
+    if r == n:
         return
     var c = gcnt[g]
     var nt = st[S_BASE]
     var m = Int(mask)
     var cap = Int(pcap)
     var prev_old = Int32(-1)
-    if k0 > 0:
-        prev_old = seq[gs + k0 - 1]
+    if r > 0:
+        prev_old = ids[r - 1]
     var prev_new = prev_old
-    var r = k0
-    var w = k0
+    var w = r
     while r < n:
-        var x = seq[gs + r]
-        if r + 1 < n and merges_here(x, seq[gs + r + 1], sa, sb):
-            if r > 0:
+        var step = merge_step(ids, r, n, sa, sb)
+        if step & STEP_MERGES:
+            if step & STEP_BEFORE:
                 _pair_add2(slots, pl, pr, vals, st, prev_old, sa, -c, m, cap)
                 _pair_add2(slots, pl, pr, vals, st, prev_new, nt, c, m, cap)
             _pair_add2(slots, pl, pr, vals, st, sa, sb, -c, m, cap)
-            if r + 2 < n:
-                var z = seq[gs + r + 2]
-                # When the next two ids merge as well, that merge counts the pair between.
-                if not (r + 3 < n and merges_here(z, seq[gs + r + 3], sa, sb)):
-                    _pair_add2(slots, pl, pr, vals, st, sb, z, -c, m, cap)
-                    _pair_add2(slots, pl, pr, vals, st, nt, z, c, m, cap)
+            if step & STEP_AFTER:
+                var z = ids[r + 2]
+                _pair_add2(slots, pl, pr, vals, st, sb, z, -c, m, cap)
+                _pair_add2(slots, pl, pr, vals, st, nt, z, c, m, cap)
             prev_old = sb
             prev_new = nt
-            seq.unsafe_store(gs + w, nt)
+            ids.unsafe_store(w, nt)
             r += 2
         else:
+            var x = ids[r]
             prev_old = x
             prev_new = x
-            seq.unsafe_store(gs + w, x)
+            ids.unsafe_store(w, x)
             r += 1
         w += 1
     glen.unsafe_store(g, Int32(w))
@@ -565,7 +567,7 @@ def _distinct(
     """The distinct ones of m > 0 pre-tokens (bytes at arena[off[k]], lens[k] of them, times[k] occurrences with
     `weighted`, else one each), in buffers of their own. Returns synchronized: the caller may release its inputs."""
     var ts = 1024
-    while ts < 2 * m:
+    while ts < 2 * m and ts < MAX_SET_SLOTS:
         ts *= 2
     var hkeys = ctx.enqueue_create_buffer[DType.int32](ts)
     var hcnt = ctx.enqueue_create_buffer[DType.int32](2 * ts)

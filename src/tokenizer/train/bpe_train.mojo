@@ -30,7 +30,8 @@ WHAT RUNS IN PARALLEL (the worker count is the one rule of core/host_predict_thr
            with few holders runs on the calling thread (starting workers costs more than the work).
 
   Serial by nature: the choice of the next pair (one heap read), the sum of the workers' changes (one step per distinct
-  neighbour), the vocabulary's bytes (a token is built from earlier ones). One pre-token is rewritten by one worker.
+  neighbour), the vocabulary's bytes (a token is built from earlier ones). Not split: one pre-token is cut, hashed and
+  rewritten by one worker, so a corpus that is one run of letters (a genome on one line) trains on one core.
 
 COST. The pair counts are kept ACROSS merges and only the groups that hold the merged pair are touched. A count is a sum
 of integers over groups, so taking away the pairs a merge broke and adding those it made leaves exactly the table a
@@ -54,7 +55,8 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from tokenizer.impl.pretokenize import pretokenize
 from tokenizer.impl.unicode_class import UnicodeClasses
 from tokenizer.train.bpe_rule import (
-    BYTE_TOKENS, merges_here, most_merges, pair_before, pair_key, pair_left, pair_right, part_cut, training_stops,
+    BYTE_TOKENS, STEP_AFTER, STEP_BEFORE, STEP_MERGES, first_merge, merge_step, most_merges, pair_before, pair_key,
+    pair_left, pair_right, part_cut, training_stops,
 )
 
 comptime BPE_TRAINER_SABOTAGE = is_defined["MOJOLEARN_BPE_TRAINER_SABOTAGE"]()
@@ -495,34 +497,31 @@ struct MergeChanges(Copyable, Movable):
     ) -> Int:
         """Merge (left, right) in the `n` ids at `seq`, left to right and non-overlapping, in place (the write index
         never passes the read index), and note every count that moves: each broken old pair once, each new pair once.
-        Returns the new length, `n` when the group does not hold the pair. tokenizer/gpu/bpe_train_gpu.mojo
-        `gpu_train_apply_kernel` is the same walk over the device's pair table."""
-        var r = 0
-        while r + 1 < n and not merges_here(seq[r], seq[r + 1], left, right):
-            r += 1
-        if r + 1 >= n:
+        Returns the new length, `n` when the group does not hold the pair. What each step does is bpe_rule.mojo
+        `merge_step`, shared with the GPU's `gpu_train_apply_kernel`; here the changes go to this worker's tables."""
+        var r = first_merge(seq, n, left, right)
+        if r == n:
             return n
         var w = r
         var old_before = seq[r - 1] if r > 0 else Int32(-1)
         var new_before = old_before
         while r < n:
-            var x = seq[r]
-            if r + 1 < n and merges_here(x, seq[r + 1], left, right):
+            var step = merge_step(seq, r, n, left, right)
+            if step & STEP_MERGES:
                 self.merged += times
-                if r > 0:
+                if step & STEP_BEFORE:
                     self._move(LOST_LEFT, old_before, times)
                     self._make(MADE_LEFT, new_before, times, group)
-                if r + 2 < n:
+                if step & STEP_AFTER:
                     var z = seq[r + 2]
-                    # When the next two ids merge as well, that merge notes the pair between.
-                    if not (r + 3 < n and merges_here(z, seq[r + 3], left, right)):
-                        self._move(LOST_RIGHT, z, times)
-                        self._make(MADE_RIGHT, z, times, group)
+                    self._move(LOST_RIGHT, z, times)
+                    self._make(MADE_RIGHT, z, times, group)
                 old_before = right
                 new_before = new
                 seq[w] = new
                 r += 2
             else:
+                var x = seq[r]
                 old_before = x
                 new_before = x
                 seq[w] = x
