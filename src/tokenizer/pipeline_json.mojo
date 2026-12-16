@@ -182,7 +182,7 @@ def pre_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut steps: Li
         return
     if kind == "ByteLevel":
         var step = TextStep(PRE_BYTE_LEVEL)
-        step.flag_a = step_flag(doc, node, String("add_prefix_space"), True)
+        step.flag_a = step_flag(doc, node, String("add_prefix_space"), False)
         step.flag_b = step_flag(doc, node, String("use_regex"), True)
         if step.flag_b:
             step.regex = regex_compile(String(BYTE_LEVEL_PATTERN), tables)

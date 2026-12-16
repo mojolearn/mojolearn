@@ -361,3 +361,17 @@ struct StepTables(Copyable, Movable):
             else:
                 return self.script_of[mid]
         return -1
+
+
+def is_word_char(cp: Int, tables: StepTables) -> Bool:
+    """Rust's regex class `\\w`: Alphabetic, every mark, Decimal_Number,
+    Connector_Punctuation and Join_Control (`need_characters` first).
+    Alphabetic outside the letters, letter numbers and marks is the circled
+    and squared Latin letters."""
+    if cp < 0x80:
+        return (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122) or cp == 95
+    return (
+        tables.is_in(cp, UC_LETTER | UC_MARK | (1 << UC_ND) | (1 << UC_NL) | (1 << UC_PC))
+        or cp == 0x200C or cp == 0x200D or (cp >= 0x24B6 and cp <= 0x24E9) or (cp >= 0x1F130 and cp <= 0x1F149)
+        or (cp >= 0x1F150 and cp <= 0x1F169) or (cp >= 0x1F170 and cp <= 0x1F189)
+    )

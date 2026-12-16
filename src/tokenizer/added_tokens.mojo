@@ -13,9 +13,7 @@ The contents are one trie a text, so a position costs at most the longest
 content, whatever the number of tokens, and a byte no token starts with costs
 one look. Serial by nature: where a match is looked for depends on where the
 one before it ended."""
-from tokenizer.impl.unicode_steps import (
-    StepTables, char_at, char_before, UC_LETTER, UC_MARK, UC_ND, UC_NL, UC_PC,
-)
+from tokenizer.impl.unicode_steps import StepTables, char_at, char_before, is_word_char
 from tokenizer.step_types import Pieces
 from tokenizer.vocab import added_white_space
 
@@ -191,13 +189,3 @@ struct AddedTokens(Copyable, Movable):
             dst.add(text[began:n], began == 0 and not moved)
 
 
-def is_word_char(cp: Int, tables: StepTables) -> Bool:
-    """`\\w` as single_word reads it: Alphabetic, Mark, Decimal_Number,
-    Connector_Punctuation, Join_Control (`need_characters` first)."""
-    if cp < 0:
-        return False
-    return (
-        tables.is_in(cp, UC_LETTER | UC_MARK | (1 << UC_ND) | (1 << UC_NL) | (1 << UC_PC))
-        or cp == 0x200C or cp == 0x200D or (cp >= 0x24B6 and cp <= 0x24E9) or (cp >= 0x1F130 and cp <= 0x1F149)
-        or (cp >= 0x1F150 and cp <= 0x1F169) or (cp >= 0x1F170 and cp <= 0x1F189)
-    )

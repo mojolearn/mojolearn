@@ -105,7 +105,9 @@ def bpe_merges(doc: JsonDoc, model: Int, mut m: TokenModel) raises:
     keeps its last position. What a merge makes is spelled by its left part
     and its right part without the continuing_subword_prefix."""
     var merges = json_member(doc, model, String("merges"))
-    if merges < 0 or doc.kind[merges] != JSON_ARRAY:
+    if merges < 0:
+        return  # no merge: every character stays alone
+    if doc.kind[merges] != JSON_ARRAY:
         raise Error("tokenizer: model.merges is not a list")
     var n = json_count(doc, merges)
     var size = 16

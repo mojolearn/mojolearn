@@ -1,33 +1,40 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""`models.Tokenizer` IN CORE (lane lm3b, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7): the Hugging Face
-byte-level BPE tokenizer (bindings/mojolearn/models/tokenizer.py) with its tokenizer.json reading, its template and its
-NFC normalization in Mojo, over the core BPE bodies the Python door already calls (tokenizer/vocab.mojo
-`VocabTokenizer`, tokenizer/impl/tokenizer_host_shell_impl.mojo).
+"""`models.Tokenizer` in the core: a tokenizer.json read and run, with the ids and the text Hugging Face's library
+gives (tokenizers 0.22.2).
 
-WHAT THE DOOR DOES AND WHERE IT IS HERE (bindings/tokenizer_public_native_door.mojo):
+THE FILE IS A PIPELINE (tokenizer/pipeline.mojo): normalizer steps, the added-token split, pre-tokenizer steps, a
+model, a post-processor, decoder steps. `hf_tok_from_json` reads each part with the general reader
+(tokenizer/pipeline_json.mojo, tokenizer/post_process.mojo) and the pipeline runs any composition of them. Nothing is
+recognized by a model's name, its vocabulary's size or the file's layout as a whole.
 
-  door                                         core (this file)
-  `vocab_pretrained_public_binding` :1896      `hf_tok_from_pretrained`: the directory / file rule, its refusals
-  `vocab_json_public_binding` :1777            `hf_tok_from_json`: the model / decoder / normalizer / pre_tokenizer /
-                                               added_tokens / post_processor / tokenizer_config reading, in the door's
-                                               order and words, over the core's JSON document
-  `_vocab_config_pattern` :1731                `_config_pattern` (the spellings: the core's generated pattern table,
-                                               core/import_formats_table.mojo, the rows Python's PATTERNS holds)
-  `_table_from_spelled` :1256                  `_table_from_spelled` (SpelledVocab / SpelledMerges filled from JSON)
-  `_vocab_settle` :1398, `_vocab_finish` :1463 `_settle`, `_finish`
-  `_vocab_init` :1486                          `hf_tok_from_tokens` (the constructor over token and merge bytes)
-  `_vocab_encode` :1522 (unicodedata NFC)      `hf_tok_encode` (tokenizer/impl/unicode_nfc.mojo: the core's NFC over
-                                               tables generated from the pinned unicodedata)
-  `_vocab_decode` :1632, `_vocab_pretokenize`  `hf_tok_decode`, `hf_tok_pretokenize`
-  `tokenizer_vocab_fingerprint` :1692          `hf_tok_fingerprint`
-  device='gpu' (`_vocab_gpu_load`, encode /    a GPU library's tables uploaded once (tokenizer/gpu/vocab_gpu.mojo), its
-  decode on the device)                        encode and decode on the device; the CPU library the host bodies
+THE BYTE-LEVEL BODY (`_byte_level_form`). Some compositions are, step by step, what the byte-level BPE tables compute
+(tokenizer/vocab.mojo `VocabTokenizer`, and its GPU kernels tokenizer/gpu/vocab_gpu.mojo): NFC or no normalizer,
+Digits steps, one cut whose compiled pattern equals one of the hand-written cuts' (tokenizer/impl/pretokenize.mojo),
+the byte alphabet, a BPE model without affixes or byte fallback whose spellings are all in that alphabet, a ByteLevel
+decoder, and added tokens whose order of matching cannot matter. Each of these is a property of one step; a file that
+has them all runs on the tables (on a GPU library, on the device), every other file on the pipeline (on every
+library, on the host's cores). Both give the same ids: src/checks/native_tests/tokenizer_pipeline_check.mojo compares
+them.
+
+  `hf_tok_from_pretrained`   the directory / file rule and its refusals
+  `hf_tok_from_json`         the reading above, with tokenizer_config.json's special-token settings
+  `hf_tok_from_tokens`       the constructor over token and merge bytes
+  `hf_tok_encode`, `hf_tok_decode`, `hf_tok_decode_bytes`, `hf_tok_pretokenize`, `hf_tok_fingerprint`
+
+ADDED TOKEN IDS (`_added_ids`). As the library assigns them when it loads a file: a content the vocabulary holds has
+that id, the others follow the vocabulary one by one in the file's order, whatever `id` the file writes. (The two
+agree in every file the library wrote.) A vocabulary whose ids are not dense would make that count land on a token's
+own id; there the file's `id` is taken.
+
+TRUNCATION AND PADDING. The file's own are not applied (transformers' tokenizer call switches both off unless the
+caller asks; nothing the caller gave is dropped), so encode answers every id of the text.
 
 Typed Mojo, no module state. Cost (AGENTS.md "Care"): the tokenizer.json is read and parsed once per load, the tables
-built once; per encode one copy of the text (the door's `_bytes` copies it too), NFC only when the file names it and
-the text is not ASCII, one host or device call; per decode one pass. Serial by nature: one file, one text per call.
+built once; per encode one copy of the text, NFC only when the file names it and the text is not ASCII, one host or
+device call; per decode one pass. Reading is serial by nature (one file); the pipeline splits a text's pieces over the
+host's cores.
 """
 from std.memory import alloc
 from std.os.path import isdir, isfile
@@ -36,34 +43,57 @@ from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu
 from core.device_route import DEVICE_GPU_ABSENT_TEXT
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
-    json_parse, json_member, json_count, json_item, json_number_int,
+    json_parse, json_member, json_count, json_item, json_number_int, json_truthy, json_write,
 )
-from core.import_formats_table import import_tokenizer_spelling_row, import_tokenizer_pattern
+from core.import_formats_table import (
+    IMPORT_TOKENIZER_ROWS, import_tokenizer_pattern, import_tokenizer_spelling, import_tokenizer_spellings,
+)
+from core.sha256 import sha256_hex
+from tokenizer.added_tokens import ContentTrie
 from tokenizer.encoding import string_bytes
 from tokenizer.impl.byte_unicode import codepoint_to_byte
-from tokenizer.impl.unicode_class import builtin_unicode_classes, UNICODE_VERSION_PINNED
+from tokenizer.impl.ranks import RankTable
+from tokenizer.impl.regex import Regex, regex_compile
+from tokenizer.impl.unicode_class import UnicodeClasses, builtin_unicode_classes, UNICODE_VERSION_PINNED
 from tokenizer.impl.unicode_nfc import NfcTables, nfc_tables, nfc_is_ascii, nfc_normalize
+from tokenizer.impl.unicode_steps import StepTables, char_at
 from tokenizer.impl.vocab_build import MergeCheck, check_loose, has_loose, pair_tables, table_from_tokens, unspell_error
 from tokenizer.impl.tokenizer_host_shell_impl import (
     SpelledVocab, SpelledMerges, SPELLED_OK, SPELLED_BAD_ID, SPELLED_NOT_STR, SPELLED_RAISED, SPELLED_NOT_PAIR,
     SPELLED_NOT_LEVEL, spelled_vocab_tokens, spelled_merges_list, vocab_check_pairs, vocab_encode_ids,
     vocab_decode_ids, vocab_ids_sabotage, vocab_fingerprint_hex, tokenizer_append_bytes,
 )
+from tokenizer.pipeline import (
+    Pipeline, pipeline_close_added, pipeline_decode, pipeline_encode, pipeline_fingerprint, pipeline_pretokenize,
+)
+from tokenizer.pipeline_json import (
+    decoder_from_json, model_from_json, model_kind, normalizer_from_json, pre_from_json, step_flag, step_member,
+    step_name,
+)
+from tokenizer.post_process import PostProcessor, post_encode, post_processor_from_json
+from tokenizer.step_types import (
+    TextStep, NORM_NFC, PRE_BYTE_LEVEL, PRE_DIGITS, PRE_SPLIT, DEC_BYTE_LEVEL, SPLIT_ISOLATED,
+)
+from tokenizer.token_model import MODEL_BPE
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code, UTF8_POLICY_TEXT
 from core.py_str_repr import py_str_repr
 from tokenizer.tokenizer_json_repr import _json_value_repr  # lane untangle-nn: the word only, not the member
-from tokenizer.vocab import VocabTokenizer, SP_LSTRIP, SP_RSTRIP
+from tokenizer.vocab import VocabTokenizer, SP_LSTRIP, SP_RSTRIP, added_white_space
 from tokenizer.gpu.vocab_gpu import vocab_gpu_load_tokenizer, vocab_gpu_free, vocab_gpu_encode, vocab_gpu_decode
 from tokenizer.impl.pretokenize import DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS
 
 
 struct HfTokenizer(Movable):
-    """One models.Tokenizer: the BPE tables, its settings (the door's fields), the NFC tables when the file names an NFC
-    normalizer, and a GPU library's device tables."""
+    """One models.Tokenizer: the byte-level tables with their settings, the NFC tables when the file names that
+    normalizer and a GPU library's device tables, or (`pipe`) the pipeline of a file of any other composition."""
     var tok: VocabTokenizer
+    var pipe: Optional[Pipeline]
+    var post: PostProcessor
+    var simple_post: Bool        # encode's special tokens are bos_ids + the text + eos_ids (else `post` runs)
     var pattern: String
     var pattern_code: Int
     var nfc: Bool
+    var normalizer: String       # the attribute: "" None
     var tables: NfcTables
     var source: String
     var added_names: List[String]
@@ -80,6 +110,10 @@ struct HfTokenizer(Movable):
 
     def __init__(out self, var tok: VocabTokenizer):
         self.tok = tok^
+        self.pipe = Optional[Pipeline]()
+        self.post = PostProcessor()
+        self.simple_post = True
+        self.normalizer = String()
         self.pattern = String()
         self.pattern_code = 0
         self.nfc = False
@@ -201,6 +235,7 @@ def _finish(var tok: VocabTokenizer, s: HfTokSettings) raises -> HfTokenizer:
     t.pattern = s.pattern
     t.pattern_code = _pattern_code(s.pattern)
     t.nfc = s.normalizer == "NFC"
+    t.normalizer = s.normalizer.copy()
     if t.nfc:
         t.tables = nfc_tables()
     t.source = s.source
@@ -258,154 +293,291 @@ def hf_tok_from_tokens(arena: List[UInt8], lengths: List[Int], lefts: List[List[
 # ---------------------------------------------------------------- tokenizer.json
 
 
-def _kind_text(doc: JsonDoc, node: Int) -> String:
-    """Python's `String(py_get(d, "type"))`: the text, "None" when absent or null."""
-    if node < 0 or doc.kind[node] == JSON_NULL:
-        return String("None")
-    if doc.kind[node] == JSON_STRING:
-        return doc.text[node].copy()
-    return doc.text[node].copy()
+
+struct _Entries(Movable):
+    """model.vocab's entries: each spelling once, at its first place with its last value (Python's json.loads and the
+    library keep the last value of a repeated key)."""
+    var names: List[String]
+    var nodes: List[Int]
+    var place: Dict[String, Int]
+
+    def __init__(out self):
+        self.names = List[String]()
+        self.nodes = List[Int]()
+        self.place = Dict[String, Int]()
 
 
-def _get(doc: JsonDoc, obj: Int, key: String) -> Int:
-    if obj < 0 or doc.kind[obj] != JSON_OBJECT:
-        return -1
-    return json_member(doc, obj, key)
-
-
-def _truthy(doc: JsonDoc, node: Int) -> Bool:
-    """Python truth of a json.loads value."""
-    if node < 0:
-        return False
-    var k = doc.kind[node]
-    if k == JSON_NULL or k == JSON_FALSE:
-        return False
-    if k == JSON_TRUE:
-        return True
-    if k == JSON_NUMBER:
-        var t = doc.text[node]
-        return t != "0" and t != "0.0" and t != "-0" and t != "-0.0"
-    if k == JSON_STRING:
-        return doc.text[node].byte_length() > 0
-    return json_count(doc, node) > 0
-
-
-def _byte_level_options(doc: JsonDoc, step: Int) raises:
-    """A ByteLevel pre_tokenizer step's options this reader executes: `add_prefix_space` true (a space put before
-    every piece that does not start with one) is refused naming the step, since the cut here does not add it and
-    the ids would differ from Hugging Face's."""
-    if _truthy(doc, _get(doc, step, "add_prefix_space")):
-        raise Error("tokenizer: pre_tokenizer ByteLevel with add_prefix_space true is not supported yet")
-
-
-def _digits_step(doc: JsonDoc, step: Int, mut s: HfTokSettings) raises:
-    """A `Digits` step (before the cut): `individual_digits` true isolates every number codepoint, false keeps runs
-    of them (tokenizer/impl/pretokenize.mojo, the Digits step)."""
-    var code = DIGITS_INDIVIDUAL if _truthy(doc, _get(doc, step, "individual_digits")) else DIGITS_CONTIGUOUS
-    if s.digits != DIGITS_NONE and s.digits != code:
-        raise Error("tokenizer: two Digits steps with different individual_digits")
-    s.digits = code
-
-
-def _config_pattern(doc: JsonDoc, pre: Int, mut s: HfTokSettings) raises:
-    """`_vocab_config_pattern` :1731-1774: the pre_tokenizer's cut by name (the spellings of the core's table) into
-    `s.pattern`, and a Digits step before it into `s.digits`. The steps run in the file's order in Hugging Face's
-    library: a Digits step after the cut splits the cut's pieces again (another answer), so it is refused naming
-    the step; a ByteLevel step without its regex before a Split maps the bytes before the Split's regex reads
-    them (another answer), refused the same way."""
-    if pre < 0 or doc.kind[pre] == JSON_NULL:
-        raise Error("tokenizer: pre_tokenizer is null; byte-level BPE requires a cut")
-    var kind = _kind_text(doc, _get(doc, pre, "type"))
-    if kind == "ByteLevel":
-        _byte_level_options(doc, pre)
-        var use = _get(doc, pre, "use_regex")
-        if use < 0 or _truthy(doc, use):
-            s.pattern = String("gpt2")
-            return
-        raise Error("tokenizer: pre_tokenizer ByteLevel with use_regex false alone (no cut) is not supported yet")
-    if kind != "Sequence":
-        raise Error("tokenizer: pre_tokenizer step " + kind + " is not supported yet")
-    var found = String()
-    var mapped = False  # a ByteLevel step without its regex came already
-    var steps = _get(doc, pre, "pretokenizers")
-    var n = json_count(doc, steps) if steps >= 0 else 0
-    for i in range(n):  # driver-loop: over pre_tokenizer steps: configuration structure
-        var step = json_item(doc, steps, i)
-        var t = _kind_text(doc, _get(doc, step, "type"))
-        if t == "Digits":
-            if found.byte_length() > 0 or mapped:
-                raise Error("tokenizer: pre_tokenizer step Digits after the cut is not supported yet")
-            _digits_step(doc, step, s)
-        elif t == "Split":
-            if mapped:
-                raise Error("tokenizer: pre_tokenizer Split after a ByteLevel step is not supported yet")
-            var pat = _get(doc, step, "pattern")
-            var regex = _get(doc, pat, "Regex")
-            if pat < 0 or doc.kind[pat] != JSON_OBJECT or regex < 0 or doc.kind[regex] == JSON_NULL:
-                raise Error("tokenizer: pre_tokenizer Split with a String pattern is not supported yet (a Regex of "
-                            + "the known patterns is)")
-            var behavior = _get(doc, step, "behavior")
-            if (behavior >= 0 and doc.kind[behavior] != JSON_NULL and _kind_text(doc, behavior) != "Isolated") or _truthy(doc, _get(doc, step, "invert")):
-                raise Error("tokenizer: pre_tokenizer Split with behavior " + _kind_text(doc, behavior)
-                            + " or invert true is not supported yet (Isolated is)")
-            var row = import_tokenizer_spelling_row(doc.text[regex]) if doc.kind[regex] == JSON_STRING else -1
-            if row < 0:
-                raise Error("tokenizer: pre_tokenizer Split regex " + doc.text[regex] + " is not supported yet")
-            var name = import_tokenizer_pattern(row)
-            if found.byte_length() > 0 and found != name:
-                raise Error("tokenizer: two Split steps with different patterns")
-            found = name
-        elif t == "ByteLevel":
-            _byte_level_options(doc, step)
-            var use = _get(doc, step, "use_regex")
-            if use < 0 or _truthy(doc, use):
-                if found.byte_length() > 0 and found != "gpt2":
-                    raise Error("tokenizer: Split followed by ByteLevel use_regex true cuts twice")
-                found = String("gpt2")
-            mapped = True
-        else:
-            raise Error("tokenizer: pre_tokenizer step " + t + " is not supported yet")
-    if found.byte_length() == 0:
-        raise Error("tokenizer: pre_tokenizer Sequence names no cut")
-    s.pattern = found^
-
-
-def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: Int, ignore_merges: Bool, unk_id: Int,
-                        fuse_unk: Bool) raises -> VocabTokenizer:
-    """`_table_from_spelled` :1256-1363 over the JSON: `{spelling: id}` and the merge list (`"a b"` strings or
-    `[a, b]` pairs); every check in core (impl/vocab_build.mojo, tokenizer_host_shell_impl.mojo), a refusal naming
-    the item's Python repr.
-
-    EVERY ID KEEPS ITS PLACE. A vocabulary entry whose id an added token owns (`<|endoftext|>` at 0 in GPT-NeoX's
-    file, SmolLM2's seventeen at 0 .. 16) is the added token's: it is left out of the table, and its id stays a HOLE
-    (a zero-length entry the lookup never finds; decode renders the added token's content). So is an id the file
-    names for no token. Nothing dense is assumed: the table runs to the largest id, the merges keep their ranks
-    (= the ids the file gives), and an id past twice the entry count is refused (the table would be mostly holes:
-    a guard on the memory it would take, which no public file comes near)."""
-    var names = List[String]()
-    var nodes = List[Int]()
-    # Python's json.loads keeps the LAST value of a repeated key at its FIRST place (lane lm1b, the sweep of the
-    # encoder.json fix in tokenizer/tokenizer_member.mojo `tok_tokenizer_from_files`): folded once here at load
-    var place = Dict[String, Int]()
+def _vocab_entries(doc: JsonDoc, vocab: Int) raises -> _Entries:
+    var e = _Entries()
     for k in range(json_count(doc, vocab)):  # driver-loop: over vocabulary entries (the model definition, read once)
         ref key = doc.names[vocab][k]
-        var seen = place.get(key)
+        var seen = e.place.get(key)
         if seen:
-            nodes[seen.value()] = json_item(doc, vocab, k)
+            e.nodes[seen.value()] = json_item(doc, vocab, k)
         else:
-            place[key.copy()] = len(names)
-            names.append(key.copy())
-            nodes.append(json_item(doc, vocab, k))
+            e.place[key.copy()] = len(e.names)
+            e.names.append(key.copy())
+            e.nodes.append(json_item(doc, vocab, k))
+    return e^
+
+
+struct _Added(Movable):
+    """The file's added_tokens, a content listed twice at its first place with its last settings."""
+    var names: List[String]
+    var file_ids: List[Int]
+    var ids: List[Int]
+    var special: List[Bool]
+    var normalized: List[Bool]
+    var lstrip: List[Bool]
+    var rstrip: List[Bool]
+    var single_word: List[Bool]
+
+    def __init__(out self):
+        self.names = List[String]()
+        self.file_ids = List[Int]()
+        self.ids = List[Int]()
+        self.special = List[Bool]()
+        self.normalized = List[Bool]()
+        self.lstrip = List[Bool]()
+        self.rstrip = List[Bool]()
+        self.single_word = List[Bool]()
+
+
+def _read_added(doc: JsonDoc, root: Int) raises -> _Added:
+    """A key the file leaves out: `special` true, the others false."""
+    var a = _Added()
+    var entries = step_member(doc, root, String("added_tokens"))
+    if entries < 0:
+        return a^
+    if doc.kind[entries] != JSON_ARRAY:
+        raise Error("tokenizer: added_tokens is not a list")
+    var place = Dict[String, Int]()
+    for i in range(json_count(doc, entries)):  # small-loop(added_tokens: configuration entries, not input data)
+        var e = json_item(doc, entries, i)
+        var content = step_member(doc, e, String("content"))
+        var id = step_member(doc, e, String("id"))
+        if content < 0 or doc.kind[content] != JSON_STRING or id < 0 or doc.kind[id] != JSON_NUMBER:
+            raise Error("tokenizer: added token lacks string content or int id")
+        ref name = doc.text[content]
+        if name.byte_length() == 0:
+            continue  # the library adds no empty token
+        var at = len(a.names)
+        var seen = place.get(name)
+        if seen:
+            at = seen.value()
+        else:
+            place[name.copy()] = at
+            a.names.append(name.copy())
+            a.file_ids.append(0)
+            a.special.append(False)
+            a.normalized.append(False)
+            a.lstrip.append(False)
+            a.rstrip.append(False)
+            a.single_word.append(False)
+        a.file_ids[at] = json_number_int(doc, id)
+        a.special[at] = step_flag(doc, e, String("special"), True)
+        a.normalized[at] = step_flag(doc, e, String("normalized"), False)
+        a.lstrip[at] = step_flag(doc, e, String("lstrip"), False)
+        a.rstrip[at] = step_flag(doc, e, String("rstrip"), False)
+        a.single_word[at] = step_flag(doc, e, String("single_word"), False)
+    return a^
+
+
+def _added_ids(mut a: _Added, found: List[Int], count: Int, dense: Bool):
+    """Each added token's id (module note): `found` the vocabulary's id of each content or -1, `count` the
+    vocabulary's entries, `dense` whether their ids are 0 .. count - 1."""
+    var next_id = count
+    a.ids.clear()
+    for k in range(len(a.names)):  # small-loop(the added tokens)
+        if not dense:
+            a.ids.append(a.file_ids[k])
+        elif found[k] >= 0:
+            a.ids.append(found[k])
+        else:
+            a.ids.append(next_id)
+            next_id += 1
+
+
+def _all_in(text: String, inverse: List[Int]) -> Bool:
+    """Whether every character is in the byte alphabet."""
+    var b = text.as_bytes()
+    var i = 0
+    while i < len(b):  # small-loop(one spelling's characters)
+        var s = char_at(b, i)
+        if s[0] < 0 or s[0] >= len(inverse) or inverse[s[0]] < 0:
+            return False
+        i += s[1]
+    return True
+
+
+def _can_overlap(trie: ContentTrie, content: Span[UInt8, _]) -> Bool:
+    """Whether an occurrence of `content` can share bytes with one of the trie's contents that starts inside it."""
+    for start in range(len(content)):  # small-loop(one added token's bytes)
+        var node = trie.root[Int(content[start])]
+        var i = start + 1
+        while node != 0:  # small-loop(one added token's bytes)
+            if i == len(content) or trie.token[node] >= 0:
+                return True
+            var found = trie.edges.get((node << 8) | Int(content[i]))
+            node = found.value() if found else 0
+            i += 1
+    return False
+
+
+def _added_on_tables(a: _Added, nfc: Bool, inverse: List[Int]) -> Bool:
+    """Whether the tables' added-token split and decode (tokenizer/vocab.mojo: one pass over the text for every token,
+    the contents decoded as they stand) give what the steps give (tokenizer/added_tokens.mojo: the raw text's tokens
+    first, then the normalized text's, the decoder reading every content)."""
+    var raw = ContentTrie()
+    var after = ContentTrie()
+    var rstrips = False
+    var leading_space = False
+    for k in range(len(a.names)):  # small-loop(the added tokens, at load)
+        var b = a.names[k].as_bytes()
+        var ascii = nfc_is_ascii(b)
+        if a.single_word[k]:
+            return False
+        if not ascii and (nfc or _all_in(a.names[k], inverse)):
+            return False  # NFC, or the decoder's alphabet, may make another text of it
+        rstrips = rstrips or a.rstrip[k]
+        leading_space = leading_space or added_white_space(char_at(b, 0)[0])
+        if a.normalized[k]:
+            after.add(b, k)
+        else:
+            raw.add(b, k)
+    if rstrips and leading_space:
+        return False  # a token may start in the white space another one takes
+    if len(raw.token) > 1 and len(after.token) > 1:
+        for k in range(len(a.names)):  # small-loop(the added tokens, at load)
+            var b = a.names[k].as_bytes()
+            if _can_overlap(raw, b) if a.normalized[k] else _can_overlap(after, b):
+                return False
+    return True
+
+
+def _merge_makes_added(doc: JsonDoc, merges: Int, a: _Added) -> Bool:
+    """Whether the merge list makes or names an added token's content (the tables leave such an entry out, so its merges
+    could not be read)."""
+    var wanted = Dict[String, Bool]()
+    var lengths = Dict[Int, Bool]()
+    for k in range(len(a.names)):  # small-loop(the added tokens, at load)
+        if a.names[k].byte_length() > 1:
+            wanted[a.names[k].copy()] = True
+            lengths[a.names[k].byte_length()] = True
+    for k in range(json_count(doc, merges) if merges >= 0 else 0):  # driver-loop: over merge entries, once per load
+        var item = json_item(doc, merges, k)
+        var made: String
+        if doc.kind[item] == JSON_STRING:
+            if doc.text[item].byte_length() - 1 not in lengths:
+                continue
+            made = String(doc.text[item].replace(" ", ""))
+        elif doc.kind[item] == JSON_ARRAY and json_count(doc, item) == 2:
+            ref left = doc.text[json_item(doc, item, 0)]
+            ref right = doc.text[json_item(doc, item, 1)]
+            if left.byte_length() + right.byte_length() not in lengths:
+                continue
+            made = left + right
+        else:
+            continue
+        if made in wanted:
+            return True
+    return False
+
+
+def _known_cut(regex: Regex, mut tables: StepTables) raises -> String:
+    """The name of the hand-written cut whose pattern compiles to the same program, "" for none."""
+    for row in range(IMPORT_TOKENIZER_ROWS):  # small-loop(the cuts)
+        for k in range(import_tokenizer_spellings(row)):  # small-loop(one cut's spellings)
+            if regex.same_program(regex_compile(import_tokenizer_spelling(row, k), tables)):
+                return import_tokenizer_pattern(row)
+    return String("")
+
+
+def _cut_on_tables(pre: List[TextStep], mut tables: StepTables, mut s: HfTokSettings) raises -> Bool:
+    """Whether the pre-tokenizer is Digits steps of one kind, one known cut and the byte alphabet, in that order: the
+    cut's name in `s.pattern`, the Digits step in `s.digits`."""
+    var i = 0
+    while i < len(pre) and pre[i].kind == PRE_DIGITS:  # small-loop(the file's steps)
+        var code = DIGITS_INDIVIDUAL if pre[i].flag_a else DIGITS_CONTIGUOUS
+        if s.digits != DIGITS_NONE and s.digits != code:
+            return False
+        s.digits = code
+        i += 1
+    var cut = String("")
+    if i < len(pre) and pre[i].kind == PRE_SPLIT:
+        if pre[i].behavior != SPLIT_ISOLATED or pre[i].flag_a or not pre[i].regex:
+            return False
+        cut = _known_cut(pre[i].regex.value(), tables)
+        if cut.byte_length() == 0:
+            return False
+        i += 1
+    # the last step: the byte alphabet, with its own cut when no other came
+    if i + 1 != len(pre) or pre[i].kind != PRE_BYTE_LEVEL or pre[i].flag_a:
+        return False
+    if pre[i].flag_b:
+        if cut.byte_length() > 0:
+            return False
+        cut = _known_cut(pre[i].regex.value(), tables)
+    s.pattern = cut^
+    return s.pattern.byte_length() > 0
+
+
+def _byte_level_form(doc: JsonDoc, model: Int, merges: Int, entries: _Entries, a: _Added, normalizer: List[TextStep],
+                     pre: List[TextStep], decoder: List[TextStep], mut tables: StepTables,
+                     mut s: HfTokSettings) raises -> Bool:
+    """Whether the file's steps are what the byte-level tables compute (module note); its settings in `s`."""
+    for i in range(len(normalizer)):  # small-loop(the file's steps)
+        if normalizer[i].kind != NORM_NFC:
+            return False
+    if len(decoder) != 1 or decoder[0].kind != DEC_BYTE_LEVEL:
+        return False
+    for which in range(2):  # small-loop(the two affixes)
+        var affix = step_member(doc, model, String("continuing_subword_prefix") if which == 0 else String(
+            "end_of_word_suffix"))
+        if affix >= 0 and json_truthy(doc, affix):
+            return False
+    if step_flag(doc, model, String("byte_fallback"), False):
+        return False
+    if not _cut_on_tables(pre, tables, s):
+        return False
+    var inverse = codepoint_to_byte()
+    if not _added_on_tables(a, len(normalizer) > 0, inverse):
+        return False
+    var owned = Dict[Int, Bool]()
+    for k in range(len(a.ids)):  # small-loop(the added tokens)
+        owned[a.ids[k]] = True
+    for k in range(len(entries.names)):  # driver-loop: over vocabulary entries (the model definition, read once)
+        if not _all_in(entries.names[k], inverse):
+            var node = entries.nodes[k]
+            if doc.kind[node] != JSON_NUMBER or json_number_int(doc, node) not in owned:
+                return False
+    if _merge_makes_added(doc, merges, a):
+        return False
+    s.normalizer = String("NFC") if len(normalizer) > 0 else String()
+    return True
+
+
+def _table_from_spelled(doc: JsonDoc, entries: _Entries, added_ids: List[Int], merges: Int, ignore_merges: Bool,
+                        unk_id: Int, fuse_unk: Bool) raises -> VocabTokenizer:
+    """The byte-level tables over the vocabulary's entries and the merge list (`"a b"` strings or `[a, b]` pairs);
+    every check in core (impl/vocab_build.mojo, tokenizer_host_shell_impl.mojo), a refusal naming the item's Python
+    repr.
+
+    EVERY ID KEEPS ITS PLACE. A vocabulary entry whose id an added token owns is the added token's: it is left out of
+    the table, and its id stays a HOLE (a zero-length entry the lookup never finds; decode renders the added token's
+    content). So is an id the file names for no token. Nothing dense is assumed: the table runs to the largest id, the
+    merges keep their ranks (= the ids the file gives), and an id past twice the entry count is refused (the table
+    would be mostly holes: a guard on the memory it would take, which no public file comes near)."""
     var owned = Dict[Int, Bool]()
     for k in range(len(added_ids)):  # small-loop(the added tokens)
         owned[added_ids[k]] = True
     var inv = codepoint_to_byte()
-    var sv = SpelledVocab(len(names))
-    var kept_names = List[String](capacity=len(names))
-    var kept_nodes = List[Int](capacity=len(names))
+    var sv = SpelledVocab(len(entries.names))
+    var kept_names = List[String](capacity=len(entries.names))
+    var kept_nodes = List[Int](capacity=len(entries.names))
     var top = -1
-    for k in range(len(names)):  # driver-loop: over vocabulary entries (the model definition, read once)
-        var val = nodes[k]
+    for k in range(len(entries.names)):  # driver-loop: over vocabulary entries (the model definition, read once)
+        var val = entries.nodes[k]
         var is_int = doc.kind[val] == JSON_NUMBER
         var id = -1
         if is_int:
@@ -415,7 +587,7 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
                 is_int = False
         if is_int and id in owned:
             continue  # the added token's own entry: its id is a hole of the table
-        if names[k].byte_length() == 0:
+        if entries.names[k].byte_length() == 0:
             raise Error("ValueError: the vocabulary's empty spelling (id " + _json_value_repr(doc, val)
                         + ") is not a token")
         if is_int and id > top:
@@ -423,8 +595,8 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
         sv.id_is_int.append(is_int)
         sv.ids.append(id)
         sv.key_kind.append(0)
-        sv.keys.append(string_bytes(names[k]))
-        kept_names.append(names[k].copy())
+        sv.keys.append(string_bytes(entries.names[k]))
+        kept_names.append(entries.names[k].copy())
         kept_nodes.append(val)
     var n = len(kept_names)
     var size = min(max(top + 1, n), 2 * max(n, 1))
@@ -439,7 +611,7 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
         raise Error(unspell_error("spelling " + key, vf.bad))
     var table = table_from_tokens(arena, lengths, True)
     var chk = MergeCheck(size)
-    chk.pairs_allowed = True  # Hugging Face merges by merge position: a file whose ids do not rise is read exactly
+    chk.pairs_allowed = True  # merges go by merge position: a file whose ids do not rise is read exactly
     var m = json_count(doc, merges) if merges >= 0 else 0
     var sm = SpelledMerges(m)
     for k in range(m):  # driver-loop: over merge entries (the model definition, read once)
@@ -476,17 +648,15 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
             raise Error("ValueError: " + label + " names " + _json_value_repr(doc, part) + " is not a string")
         raise Error(unspell_error(label + " names " + _json_value_repr(doc, part), mf.bad))
     if not chk.rising or has_loose(table, chk):
-        # FacebookAI/roberta-base: its ids are not in merge order, and it holds tokens no merge makes; Llama 3.2
-        # makes one token by two merges. Merging by id (with the whole pre-token looked up first) would give other
-        # ids than Hugging Face's. The pair rule (tokenizer/impl/ranks.mojo `RankTable.prio`) merges exactly as
-        # Hugging Face does: (x, y) only when the list holds it, by its own merge position; the whole pre-token is
-        # looked up first only when the file says ignore_merges. A token no merge makes is then reached only that
-        # way, as in Hugging Face's library (the former refusal "neither a single byte nor made by a merge" is not
-        # needed for this reader).
+        # ids not in merge order, a token no merge makes, or one token two merges make: merging by id (with the whole
+        # pre-token looked up first) would give other ids than the library's. The pair rule (tokenizer/impl/ranks.mojo
+        # `RankTable.prio`) merges exactly as it does: (x, y) only when the list holds it, by its own merge position;
+        # the whole pre-token is looked up first only when the file says ignore_merges. A token no merge makes is then
+        # reached only that way.
         pair_tables(chk, table, ignore_merges)
     if table.missing_bytes:
-        # a byte with no token: Hugging Face's BPE drops it, or with model.unk_token makes it the unk id (fused by
-        # fuse_unk); ranks.mojo `RankTable.missing_bytes`
+        # a byte with no token is dropped, or with model.unk_token becomes the unk id (fused by fuse_unk):
+        # ranks.mojo `RankTable.missing_bytes`
         if unk_id == -2:
             raise Error("tokenizer: model.unk_token is neither in the vocabulary nor an added token, and a single "
                         + "byte has no token (Hugging Face's encode fails on that byte)")
@@ -495,73 +665,113 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
     return VocabTokenizer(table^, builtin_unicode_classes(), 0)
 
 
-def _unk_id(doc: JsonDoc, model: Int, vocab: Int, s: HfTokSettings) raises -> Int:
-    """model.unk_token's id (-1 for none): its entry in model.vocab, else the added token of that content (Hugging
-    Face looks it up in the vocabulary, the added tokens' ids included); -2 for a name the file does not hold, which
-    `_table_from_spelled` refuses only when a byte has no token (Hugging Face's encode fails on such a byte)."""
-    var node = _get(doc, model, "unk_token")
+def _unk_id(doc: JsonDoc, model: Int, entries: _Entries, a: _Added) raises -> Int:
+    """model.unk_token's id (-1 for none): its entry in model.vocab, else the added token of that content; -2 for a
+    name the file does not hold, which `_table_from_spelled` refuses only when a byte has no token."""
+    var node = step_member(doc, model, String("unk_token"))
     if node < 0 or doc.kind[node] != JSON_STRING:
         return -1
-    var name = doc.text[node].copy()
-    var v = _get(doc, vocab, name)
-    if v >= 0 and doc.kind[v] == JSON_NUMBER:
-        return json_number_int(doc, v)
-    for k in range(len(s.added_names)):  # small-loop(the added tokens)
-        if s.added_names[k] == name:
-            return s.added_ids[k]
+    var at = entries.place.get(doc.text[node])
+    if at and doc.kind[entries.nodes[at.value()]] == JSON_NUMBER:
+        return json_number_int(doc, entries.nodes[at.value()])
+    for k in range(len(a.names)):  # small-loop(the added tokens)
+        if a.names[k] == doc.text[node]:
+            return a.ids[k]
     return -2
 
 
-def _post_step(doc: JsonDoc, step: Int, mut s: HfTokSettings, mut templated: Bool) raises:
-    """One post_processor step. The ids it puts around a text (`add_special_tokens`) go to `s.bos_ids` / `s.eos_ids`:
-    TemplateProcessing's `single` template (its SpecialToken items before the Sequence are BOS, after it EOS);
-    RobertaProcessing's `cls` before and `sep` after. ByteLevel changes only offsets (`trim_offsets`), never ids.
-    Two steps that both add ids are refused (the reader keeps one template)."""
-    var kind = _kind_text(doc, _get(doc, step, "type"))
-    if kind == "ByteLevel":
-        return
-    if kind == "TemplateProcessing":
-        if templated:
-            raise Error("tokenizer: post_processor with two templates is not supported yet")
-        templated = True
-        var single = _get(doc, step, "single")
-        var specials = _get(doc, step, "special_tokens")
-        var seen = False
-        for i in range(json_count(doc, single) if single >= 0 else 0):  # driver-loop: over post_processor template items
-            var item = json_item(doc, single, i)
-            if _get(doc, item, "Sequence") >= 0:
-                seen = True
-            elif _get(doc, item, "SpecialToken") >= 0:
-                var name = _get(doc, _get(doc, item, "SpecialToken"), "id")
-                var entry = _get(doc, specials, doc.text[name]) if name >= 0 and doc.kind[name] == JSON_STRING else -1
-                var ids = _get(doc, entry, "ids")
-                if ids < 0 or doc.kind[ids] == JSON_NULL or json_count(doc, ids) == 0:
-                    raise Error("tokenizer: post_processor special token has no ids")
-                for j in range(json_count(doc, ids)):  # driver-loop: over special token ids: configuration words
-                    var v = json_number_int(doc, json_item(doc, ids, j))
-                    if seen:
-                        s.eos_ids.append(v)
-                    else:
-                        s.bos_ids.append(v)
-            else:
-                raise Error("tokenizer: post_processor template must contain Sequence or SpecialToken")
-        return
-    if kind == "RobertaProcessing":
-        if templated:
-            raise Error("tokenizer: post_processor with two templates is not supported yet")
-        templated = True
-        # "cls": ["<s>", 0], "sep": ["</s>", 2]: the single text is cls + A + sep
-        for which in range(2):  # small-loop(cls, sep)
-            var pair = _get(doc, step, String("cls") if which == 0 else String("sep"))
-            if pair < 0 or doc.kind[pair] != JSON_ARRAY or json_count(doc, pair) != 2:
-                raise Error("tokenizer: post_processor RobertaProcessing lacks its cls / sep [token, id] pair")
-            var v = json_number_int(doc, json_item(doc, pair, 1))
-            if which == 0:
-                s.bos_ids.append(v)
-            else:
-                s.eos_ids.append(v)
-        return
-    raise Error("tokenizer: post_processor step " + kind + " is not supported yet")
+def _post_settings(doc: JsonDoc, root: Int, cfg_doc: JsonDoc, cfg: Int, mut s: HfTokSettings, mut post: PostProcessor,
+                   mut simple: Bool) raises:
+    """The post-processor, and the ids it puts around one text in `s.bos_ids` / `s.eos_ids`; tokenizer_config.json's
+    add_bos_token / add_eos_token false take the ids before / after the text out. `simple`: those two lists are all it
+    does."""
+    post = post_processor_from_json(doc, root)
+    post.truncate = False  # module note TRUNCATION AND PADDING
+    post.pad = False
+    var mark: List[Int] = [-1]
+    var around = post_encode(post, mark^, List[Int](), False, True).ids.copy()
+    var texts = 0
+    for i in range(len(around)):  # small-loop(the special tokens around one text)
+        if around[i] < 0:
+            texts += 1
+        elif texts == 0:
+            s.bos_ids.append(around[i])
+        else:
+            s.eos_ids.append(around[i])
+    var plain: List[Int] = [-1]
+    var without = post_encode(post, plain^, List[Int](), False, False).ids.copy()
+    simple = texts == 1 and len(without) == 1
+    if cfg >= 0 and cfg_doc.kind[cfg] == JSON_OBJECT:
+        var flag = json_member(cfg_doc, cfg, "add_bos_token")
+        var no_bos = flag >= 0 and cfg_doc.kind[flag] == JSON_FALSE
+        flag = json_member(cfg_doc, cfg, "add_eos_token")
+        var no_eos = flag >= 0 and cfg_doc.kind[flag] == JSON_FALSE
+        if (no_bos and len(s.bos_ids) > 0) or (no_eos and len(s.eos_ids) > 0):
+            if not simple:
+                raise Error("tokenizer: tokenizer_config.json turns off add_bos_token or add_eos_token and the "
+                            + "post_processor holds the text more than once, which is not supported")
+            if no_bos:
+                s.bos_ids.clear()
+            if no_eos:
+                s.eos_ids.clear()
+
+
+def _pipeline_of(doc: JsonDoc, root: Int, model: Int, var normalizer: List[TextStep], var pre: List[TextStep],
+                 var decoder: List[TextStep], has_decoder: Bool, var tables: StepTables, mut a: _Added) raises -> Pipeline:
+    """The file as a pipeline; the added tokens' ids in `a`."""
+    var p = Pipeline(model_from_json(doc, model))
+    p.normalizer = normalizer^
+    p.pre = pre^
+    p.decoder = decoder^
+    p.has_decoder = has_decoder
+    p.tables = tables^
+    var found = List[Int](capacity=len(a.names))
+    for k in range(len(a.names)):  # small-loop(the added tokens, at load)
+        found.append(p.model.vocab.find(a.names[k].as_bytes()))
+    var count = p.model.vocab.count()
+    var top = -1
+    for k in range(count):  # driver-loop: over vocabulary entries, once per load
+        top = max(top, p.model.vocab.ids[k])
+    _added_ids(a, found, count, top == count - 1)
+    for k in range(len(a.names)):  # small-loop(the added tokens, at load)
+        p.added.add(a.names[k].as_bytes(), a.ids[k], a.special[k], a.normalized[k], a.lstrip[k], a.rstrip[k],
+                    a.single_word[k])
+    pipeline_close_added(p)
+    # the steps and the model's options as written: what the fingerprint reads beside the vocabulary and the merges
+    var words = List[UInt8]()
+    for k in range(json_count(doc, root)):  # small-loop(the file's parts)
+        if doc.names[root][k] != "model":
+            words.extend(doc.names[root][k].as_bytes())
+            json_write(doc, json_item(doc, root, k), words)
+    for k in range(json_count(doc, model)):  # small-loop(the model's options)
+        if doc.names[model][k] != "vocab" and doc.names[model][k] != "merges":
+            words.extend(doc.names[model][k].as_bytes())
+            json_write(doc, json_item(doc, model, k), words)
+    p.settings = string_bytes(sha256_hex(words))
+    return p^
+
+
+def _pipeline_tokenizer(var p: Pipeline, a: _Added, normalizer_name: String, s: HfTokSettings) -> HfTokenizer:
+    """The tokenizer whose file runs on the pipeline: the attributes the tables would give."""
+    var t = HfTokenizer(VocabTokenizer(RankTable(), UnicodeClasses(), 0))
+    t.pattern = String("pipeline")
+    t.normalizer = normalizer_name.copy()
+    t.source = s.source.copy()
+    t.added_names = a.names.copy()
+    t.added_ids = a.ids.copy()
+    t.bos_ids = s.bos_ids.copy()
+    t.eos_ids = s.eos_ids.copy()
+    t.device = s.device.copy()
+    t.n_ranks = p.model.vocab.count()
+    var top = -1
+    for k in range(t.n_ranks):  # driver-loop: over vocabulary entries, once per load
+        top = max(top, p.model.vocab.ids[k])
+    for k in range(len(a.ids)):  # small-loop(the added tokens)
+        top = max(top, a.ids[k])
+    t.n_vocab = top + 1
+    t.max_bytes = p.model.vocab.longest
+    t.pipe = p^
+    return t^
 
 
 def _read_json(path: String, mut doc: JsonDoc) raises -> Int:
@@ -572,129 +782,92 @@ def _read_json(path: String, mut doc: JsonDoc) raises -> Int:
 
 
 def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cfg: Int, device: String) raises -> HfTokenizer:
-    """`vocab_json_public_binding` :1777-1893 (module note)."""
+    """The tokenizer of a parsed tokenizer.json (module note)."""
+    return _from_json(doc, root, path, cfg_doc, cfg, device, True)
+
+
+def hf_tok_pipeline_from_json(doc: JsonDoc, root: Int, path: String) raises -> HfTokenizer:
+    """The same file on the pipeline whatever its steps are: the general body the byte-level one is compared with
+    (src/checks/native_tests/tokenizer_pipeline_check.mojo)."""
+    var none = JsonDoc()
+    return _from_json(doc, root, path, none, -1, String(), False)
+
+
+def _from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cfg: Int, device: String,
+               tables_allowed: Bool) raises -> HfTokenizer:
+    """`hf_tok_from_json`; `tables_allowed` False: never the byte-level tables."""
     hf_tok_device(device)
     if root < 0 or doc.kind[root] != JSON_OBJECT:
         raise Error("tokenizer: not a JSON object")
-    var model = _get(doc, root, "model")
-    var mtype = _get(doc, model, "type")
-    if mtype < 0 or doc.kind[mtype] == JSON_NULL:
-        # Older files (openai-community/gpt2, FacebookAI/roberta-base) omit model.type; Hugging Face then reads the
-        # first model whose fields fit, and a vocab object with a merges list is BPE's layout
-        var v = _get(doc, model, "vocab")
-        var mg = _get(doc, model, "merges")
-        if v < 0 or doc.kind[v] != JSON_OBJECT or mg < 0 or doc.kind[mg] != JSON_ARRAY:
-            raise Error("tokenizer: model.type is absent and the model is not BPE's layout (a vocab object and a "
-                        + "merges list); WordPiece and Unigram are not supported")
-    elif _kind_text(doc, mtype) != "BPE":
-        raise Error("tokenizer: model.type " + _kind_text(doc, mtype)
-                    + " is not supported (BPE is; WordPiece and Unigram are other algorithms)")
-    if _truthy(doc, _get(doc, model, "dropout")):
-        # BPE dropout makes Hugging Face's encode random; refused rather than ignored
+    var model = step_member(doc, root, String("model"))
+    if model < 0 or doc.kind[model] != JSON_OBJECT:
+        raise Error("tokenizer: model is not an object")
+    var kind = model_kind(doc, model)
+    if step_member(doc, model, String("dropout")) >= 0 and json_truthy(doc, step_member(doc, model, String("dropout"))):
         raise Error("tokenizer: model.dropout is not supported (it makes encode random)")
-    if _truthy(doc, _get(doc, model, "byte_fallback")):
-        raise Error("tokenizer: model.byte_fallback true (SentencePiece-style BPE: Llama 2, Mistral, Gemma) is not "
-                    + "supported yet")
-    if _truthy(doc, _get(doc, model, "continuing_subword_prefix")) or _truthy(doc, _get(doc, model, "end_of_word_suffix")):
-        raise Error("tokenizer: model.continuing_subword_prefix / end_of_word_suffix is not supported yet")
-    var dec = _get(doc, root, "decoder")
-    if dec >= 0 and doc.kind[dec] != JSON_NULL and _kind_text(doc, _get(doc, dec, "type")) != "ByteLevel":
-        raise Error("tokenizer: decoder " + _kind_text(doc, _get(doc, dec, "type"))
-                    + " is not supported yet (ByteLevel is)")
+    var tables = StepTables()
+    var normalizer = List[TextStep]()
+    var pre = List[TextStep]()
+    var decoder = List[TextStep]()
+    var norm = step_member(doc, root, String("normalizer"))
+    var dec = step_member(doc, root, String("decoder"))
+    normalizer_from_json(doc, norm, tables, normalizer)
+    pre_from_json(doc, step_member(doc, root, String("pre_tokenizer")), tables, pre)
+    decoder_from_json(doc, dec, tables, decoder)
+    var added = _read_added(doc, root)
     var s = HfTokSettings()
-    var norm = _get(doc, root, "normalizer")
-    if norm >= 0 and doc.kind[norm] != JSON_NULL:
-        var kind = _kind_text(doc, _get(doc, norm, "type"))
-        if kind == "NFC":
-            s.normalizer = String("NFC")
-        elif kind == "Sequence":
-            var steps = _get(doc, norm, "normalizers")
-            var count = json_count(doc, steps) if steps >= 0 else 0
-            # an empty Sequence normalizes nothing (Hugging Face runs no step): the same as null
-            for i in range(count):  # small-loop(normalizer steps: configuration structure)
-                var step = _kind_text(doc, _get(doc, json_item(doc, steps, i), "type"))
-                if step != "NFC":
-                    raise Error("tokenizer: normalizer step " + step + " is not supported yet (NFC is)")
-            if count > 0:
-                s.normalizer = String("NFC")
-        else:
-            raise Error("tokenizer: normalizer step " + kind + " is not supported yet (NFC is)")
-    _config_pattern(doc, _get(doc, root, "pre_tokenizer"), s)
-    var entries = _get(doc, root, "added_tokens")
-    if entries >= 0 and doc.kind[entries] != JSON_NULL:
-        for i in range(json_count(doc, entries)):  # small-loop(added_tokens: configuration entries, not input data)
-            var e = json_item(doc, entries, i)
-            var content = _get(doc, e, "content")
-            var id = _get(doc, e, "id")
-            if content < 0 or doc.kind[content] != JSON_STRING or id < 0 or doc.kind[id] != JSON_NUMBER:
-                raise Error("tokenizer: added token lacks string content or int id")
-            # lstrip / rstrip take the whitespace beside the token into it (tokenizer/vocab.mojo, Hugging Face's
-            # find_matches; RoBERTa's <mask> has lstrip); single_word (word edges required) is refused naming it
-            if _truthy(doc, _get(doc, e, "single_word")):
-                raise Error("tokenizer: added token " + py_str_repr(doc.text[content])
-                            + " with single_word true is not supported yet")
-            var strip = (SP_LSTRIP if _truthy(doc, _get(doc, e, "lstrip")) else 0) | (
-                SP_RSTRIP if _truthy(doc, _get(doc, e, "rstrip")) else 0)
-            # "special": false is matched in every text (Hugging Face's added vocabulary); a file without the
-            # key keeps the former reading, a special token
-            var flag = _get(doc, e, "special")
-            var special = flag < 0 or doc.kind[flag] == JSON_NULL or _truthy(doc, flag)
-            var value = json_number_int(doc, id)
-            var at = -1
-            for k in range(len(s.added_names)):  # small-loop(the added tokens so far: a dict's overwrite keeps order)
-                if s.added_names[k] == doc.text[content]:
-                    at = k
-            if at >= 0:
-                s.added_ids[at] = value
-                s.added_special[at] = special
-                s.added_strip[at] = strip
-            else:
-                s.added_names.append(doc.text[content].copy())
-                s.added_ids.append(value)
-                s.added_special.append(special)
-                s.added_strip.append(strip)
-    var vocab = _get(doc, model, "vocab")
-    if vocab < 0 or doc.kind[vocab] != JSON_OBJECT:
-        raise Error("tokenizer: model.vocab is not an object")
-    var merges = _get(doc, model, "merges")
-    if merges >= 0 and doc.kind[merges] == JSON_NULL:
-        merges = -1
-    if merges >= 0 and doc.kind[merges] != JSON_ARRAY:
-        raise Error("tokenizer: model.merges is not a list")
-    var post = _get(doc, root, "post_processor")
-    if post >= 0 and doc.kind[post] != JSON_NULL:
-        var kind = _kind_text(doc, _get(doc, post, "type"))
-        var templated = False
-        if kind == "Sequence":
-            # Llama 3: Sequence[ByteLevel, TemplateProcessing]; each step in the file's order
-            var steps = _get(doc, post, "processors")
-            for i in range(json_count(doc, steps) if steps >= 0 else 0):  # small-loop(post_processor steps)
-                _post_step(doc, json_item(doc, steps, i), s, templated)
-        else:
-            _post_step(doc, post, s, templated)
-    if cfg >= 0 and cfg_doc.kind[cfg] == JSON_OBJECT:
-        var flag = json_member(cfg_doc, cfg, "add_bos_token")
-        if flag >= 0 and cfg_doc.kind[flag] == JSON_FALSE:
-            s.bos_ids.clear()
-        flag = json_member(cfg_doc, cfg, "add_eos_token")
-        if flag >= 0 and cfg_doc.kind[flag] == JSON_FALSE:
-            s.eos_ids.clear()
-    var ig = _get(doc, model, "ignore_merges")
-    if ig >= 0 and doc.kind[ig] != JSON_TRUE and doc.kind[ig] != JSON_FALSE:
+    var ig = json_member(doc, model, "ignore_merges")
+    if ig >= 0 and doc.kind[ig] != JSON_TRUE and doc.kind[ig] != JSON_FALSE and doc.kind[ig] != JSON_NULL:
         raise Error("TypeError: ignore_merges must be a bool")
     s.ignore_merges = ig >= 0 and doc.kind[ig] == JSON_TRUE
     s.source = path
     s.device = device
-    # `vocab_spelled_public_binding`: the settings first, then the table
-    _settle(s)
-    var tok = _table_from_spelled(doc, vocab, s.added_ids, merges, s.ignore_merges, _unk_id(doc, model, vocab, s),
-                                  _truthy(doc, _get(doc, model, "fuse_unk")))
-    tok.pattern = _pattern_code(s.pattern)
-    var t = _finish(tok^, s)
-    # truncation and padding: the file's own are not applied (transformers' tokenizer call switches both off
-    # unless the caller asks; nothing the caller gave is dropped), so encode answers every id of the text
-    t.bos_token_id = s.bos_ids[0] if len(s.bos_ids) > 0 else -1
-    t.eos_token_id = s.eos_ids[len(s.eos_ids) - 1] if len(s.eos_ids) > 0 else -1
+    var post = PostProcessor()
+    var simple = True
+    _post_settings(doc, root, cfg_doc, cfg, s, post, simple)
+    if kind == MODEL_BPE:
+        var vocab = step_member(doc, model, String("vocab"))
+        if vocab < 0 or doc.kind[vocab] != JSON_OBJECT:
+            raise Error("tokenizer: model.vocab is not an object")
+        var merges = step_member(doc, model, String("merges"))
+        if merges >= 0 and doc.kind[merges] != JSON_ARRAY:
+            raise Error("tokenizer: model.merges is not a list")
+        var entries = _vocab_entries(doc, vocab)
+        var found = List[Int](capacity=len(added.names))
+        for k in range(len(added.names)):  # small-loop(the added tokens, at load)
+            var at = entries.place.get(added.names[k])
+            var node = entries.nodes[at.value()] if at else -1
+            found.append(json_number_int(doc, node) if node >= 0 and doc.kind[node] == JSON_NUMBER else -1)
+        var top = -1
+        for k in range(len(entries.nodes)):  # driver-loop: over vocabulary entries, once per load
+            if doc.kind[entries.nodes[k]] == JSON_NUMBER:
+                top = max(top, json_number_int(doc, entries.nodes[k]))
+        _added_ids(added, found, len(entries.names), top == len(entries.names) - 1)
+        if tables_allowed and _byte_level_form(doc, model, merges, entries, added, normalizer, pre, decoder, tables,
+                                               s):
+            s.added_names = added.names.copy()
+            s.added_ids = added.ids.copy()
+            s.added_special = added.special.copy()
+            for k in range(len(added.names)):  # small-loop(the added tokens)
+                s.added_strip.append((SP_LSTRIP if added.lstrip[k] else 0) | (SP_RSTRIP if added.rstrip[k] else 0))
+            _settle(s)
+            var tok = _table_from_spelled(doc, entries, s.added_ids, merges, s.ignore_merges,
+                                          _unk_id(doc, model, entries, added), step_flag(doc, model, String("fuse_unk"), False))
+            tok.pattern = _pattern_code(s.pattern)
+            var t = _finish(tok^, s)
+            return _with_post(t^, post^, simple, cfg_doc, cfg)
+    var p = _pipeline_of(doc, root, model, normalizer^, pre^, decoder^, dec >= 0, tables^, added)
+    var t = _pipeline_tokenizer(p^, added, step_name(doc, norm) if norm >= 0 else String(), s)
+    return _with_post(t^, post^, simple, cfg_doc, cfg)
+
+
+def _with_post(var t: HfTokenizer, var post: PostProcessor, simple: Bool, cfg_doc: JsonDoc, cfg: Int) raises -> HfTokenizer:
+    """The post-processor set, and bos_token_id / eos_token_id: the first id before the text, the last after it, or
+    the added token tokenizer_config.json names."""
+    t.post = post^
+    t.simple_post = simple
+    t.bos_token_id = t.bos_ids[0] if len(t.bos_ids) > 0 else -1
+    t.eos_token_id = t.eos_ids[len(t.eos_ids) - 1] if len(t.eos_ids) > 0 else -1
     if cfg >= 0 and cfg_doc.kind[cfg] == JSON_OBJECT:
         for which in range(2):  # small-loop(the two special-token names)
             var key = String("bos_token") if which == 0 else String("eos_token")
@@ -757,22 +930,49 @@ def hf_tok_from_pretrained(path: String, device: String) raises -> HfTokenizer:
 # ---------------------------------------------------------------- the methods
 
 
+def _nfc_text(t: HfTokenizer, data: List[UInt8], allow: Bool) raises -> List[UInt8]:
+    """The NFC of a text as the pipeline takes it: the added tokens stand in the raw text, so what follows one is
+    normalized apart from it (a mark after a token does not compose with the token's last character)."""
+    var n = len(data)
+    var cut = 0
+    var made = List[UInt8]()
+    if len(t.tok.sp_id) > 0 and (allow or t.tok.n_always > 0):
+        var p = 0
+        while p < n:  # small-loop(one text's bytes, only of a text that is not ASCII)
+            var r = t.tok._match_at(data, p, n, allow)
+            if r < 0:
+                p += 1
+                continue
+            p += t.tok.sp_length[r]
+            if p < n and data[p] >= 0x80:
+                made.extend(nfc_normalize(t.tables, Span(data)[cut:p]))
+                cut = p
+    if cut == 0:
+        return nfc_normalize(t.tables, Span(data))
+    made.extend(nfc_normalize(t.tables, Span(data)[cut:n]))
+    return made^
+
+
 def hf_tok_encode(t: HfTokenizer, data: List[UInt8], is_text: Bool, add_special: Bool, allow: Bool) raises -> List[Int]:
-    """encode(text, *, add_special_tokens, allow_special) / encode_bytes(data, *, allow_special) (`_vocab_encode`
-    :1522-1578): NFC for a text when the file names it, the ids (host or device), the template's ids around them."""
+    """encode(text, *, add_special_tokens, allow_special) / encode_bytes(data, *, allow_special): the ids of the text
+    with the post-processor's ids around them. The ids of the tables come from the host or the device, those of the
+    pipeline from the host's cores."""
     var ids: List[Int]
-    if is_text and t.nfc and not nfc_is_ascii(Span(data)):
-        var normalized = nfc_normalize(t.tables, Span(data))
-        ids = _encode_bytes(t, normalized, allow)
+    if t.pipe:
+        ids = vocab_ids_sabotage(pipeline_encode(t.pipe.value(), data, is_text, allow))
+    elif is_text and t.nfc and not nfc_is_ascii(Span(data)):
+        ids = _encode_bytes(t, _nfc_text(t, data, allow), allow)
     else:
         ids = _encode_bytes(t, data, allow)
-    var out = List[Int](capacity=len(ids) + len(t.bos_ids) + len(t.eos_ids))
-    if add_special:
-        out.extend(t.bos_ids.copy())
-    out.extend(ids^)
-    if add_special:
-        out.extend(t.eos_ids.copy())
-    return out^
+    if not t.simple_post:
+        return post_encode(t.post, ids^, List[Int](), False, add_special).ids.copy()
+    if not add_special:
+        return ids^
+    var whole = List[Int](capacity=len(ids) + len(t.bos_ids) + len(t.eos_ids))
+    whole.extend(t.bos_ids.copy())
+    whole.extend(ids^)
+    whole.extend(t.eos_ids.copy())
+    return whole^
 
 
 def _encode_bytes(t: HfTokenizer, bytes: List[UInt8], allow: Bool) raises -> List[Int]:
@@ -792,8 +992,10 @@ def _encode_bytes(t: HfTokenizer, bytes: List[UInt8], allow: Bool) raises -> Lis
 
 
 def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
-    """decode_bytes(ids) (`_vocab_decode` / `_vocab_decode_gpu`): an id with no token or past the table renders
-    nothing (Hugging Face's decode skips it); a negative id refused by value and position."""
+    """decode_bytes(ids): an id with no token or past the table renders nothing (Hugging Face's decode skips it); a
+    negative id refused by value and position."""
+    if t.pipe:
+        return pipeline_decode(t.pipe.value(), ids)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return vocab_decode_ids(t.tok, ids)
     else:
@@ -827,9 +1029,14 @@ def hf_tok_decode(t: HfTokenizer, ids: List[Int], errors: String) raises -> List
     return out^
 
 
-def hf_tok_pretokenize(t: HfTokenizer, data: List[UInt8]) raises -> List[Int]:
-    """pretokenize(data): the pre-token boundaries (the door's `_vocab_pretokenize`; the C form returns the bytes and
-    their m + 1 offsets for the list of bytes Python returns)."""
+def hf_tok_pretokenize(t: HfTokenizer, mut data: List[UInt8]) raises -> List[Int]:
+    """pretokenize(data): the m + 1 offsets of the pre-tokenizer's pieces into `data`, which a pipeline replaces by
+    its pieces back to back when its steps rewrite the text (the byte alphabet's characters read back as bytes). The
+    normalizer and the added tokens take no part."""
+    if t.pipe:
+        var offsets = List[Int]()
+        data = pipeline_pretokenize(t.pipe.value(), data, offsets)
+        return offsets^
     return t.tok.pretokenize(data)
 
 
@@ -848,7 +1055,10 @@ def _ids_tuple_text(ids: List[Int]) -> String:
 def hf_tok_fingerprint(t: HfTokenizer) -> String:
     """`tokenizer_vocab_fingerprint` :1692-1728: the vocabulary's identity stream and the five settings words
     (pattern, normalizer, the Unicode version (+ the normalizer's: the pinned tables'), bos, eos), each str() and a
-    newline."""
+    newline. A file that runs on the pipeline: the pipeline's identity stream (tokenizer/pipeline.mojo)."""
+    if t.pipe:
+        var around = _ids_tuple_text(t.bos_ids) + _ids_tuple_text(t.eos_ids) + String(UNICODE_VERSION_PINNED)
+        return pipeline_fingerprint(t.pipe.value(), around.as_bytes())
     var tail = List[UInt8]()
     var version = String(UNICODE_VERSION_PINNED)
     if t.nfc:

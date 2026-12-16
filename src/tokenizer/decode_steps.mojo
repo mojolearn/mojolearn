@@ -2,49 +2,15 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The decoder steps ByteLevel, Replace, ByteFallback, Fuse, Strip,
 Metaspace, BPEDecoder and CTC (tokenizer/step_types.mojo, the decoder form),
-and `decoder_cleanup`, the English clean-up two decoders share. One pass over
-the chain's bytes each; serial by nature (one decode)."""
+over the token texts, one pass each; serial by nature (one decode).
+"""
 from tokenizer.impl.byte_unicode import codepoint_to_byte
-from tokenizer.impl.regex import text_find_all
 from tokenizer.impl.unicode_steps import char_at
 from tokenizer.metaspace import metaspace_decode
 from tokenizer.normalize_steps import replace_matches
 from tokenizer.step_types import TextStep, TokenTexts
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code
-
-
-@always_inline
-def _token(tokens: TokenTexts, k: Int) -> List[UInt8]:
-    return List[UInt8](Span(tokens.text)[tokens.bounds[k] : tokens.bounds[k + 1]])
-
-
-def replace_text(text: List[UInt8], pattern: Span[UInt8, _], content: Span[UInt8, _]) -> List[UInt8]:
-    """Every occurrence of `pattern` in `text` replaced; a copy when the
-    pattern is empty."""
-    var found = List[Int]()
-    if len(pattern) > 0:
-        text_find_all(pattern, Span(text), found)
-    var dst = List[UInt8](capacity=len(text))
-    var at = 0
-    for k in range(0, len(found), 2):  # small-loop(one token's occurrences)
-        dst.extend(Span(text)[at : found[k]])
-        dst.extend(content)
-        at = found[k + 1]
-    dst.extend(Span(text)[at : len(text)])
-    return dst^
-
-
-def decoder_cleanup(text: List[UInt8]) -> List[UInt8]:
-    """The spaces before punctuation and English contractions taken out, in
-    the library's order (its WordPiece and CTC decoders' `cleanup`)."""
-    var pairs: List[String] = [
-        " .", ".", " ?", "?", " !", "!", " ,", ",", " ' ", "'", " n't", "n't", " 'm", "'m", " do not", " don't",
-        " 's", "'s", " 've", "'ve", " 're", "'re",
-    ]
-    var cleaned = text.copy()
-    for k in range(0, len(pairs), 2):  # small-loop(the eleven rules)
-        cleaned = replace_text(cleaned, pairs[k].as_bytes(), pairs[k + 1].as_bytes())
-    return cleaned^
+from tokenizer.wordpiece_decoder import replace_all, wordpiece_cleanup
 
 
 def decode_byte_level_bytes(tokens: TokenTexts) -> List[UInt8]:
@@ -179,12 +145,21 @@ def decode_metaspace(step: TextStep, tokens: TokenTexts, mut dst: TokenTexts) ra
     metaspace_decode(step.metaspace.value(), Span(tokens.text), tokens.bounds, dst.text, dst.bounds)
 
 
+def _replaced(token: Span[UInt8, _], pattern: List[UInt8], content: Span[UInt8, _]) -> List[UInt8]:
+    """Every occurrence of `pattern` replaced; the token as it is when the
+    pattern is empty."""
+    if len(pattern) == 0:
+        return List[UInt8](token)
+    return replace_all(token, Span(pattern), content)
+
+
 def decode_bpe(step: TextStep, tokens: TokenTexts, mut dst: TokenTexts) raises:
     """The end-of-word suffix as a space, as nothing in the last token."""
     var n = tokens.count()
     var space: List[UInt8] = [32]
     for k in range(n):  # small-loop(the tokens of one decode)
-        var text = replace_text(_token(tokens, k), Span(step.text), Span(space)[0 : 0 if k + 1 == n else 1])
+        var token = Span(tokens.text)[tokens.bounds[k] : tokens.bounds[k + 1]]
+        var text = _replaced(token, step.text, Span(space)[0 : 0 if k + 1 == n else 1])
         dst.add(Span(text))
 
 
@@ -192,9 +167,8 @@ def decode_ctc(step: TextStep, tokens: TokenTexts, mut dst: TokenTexts) raises:
     """Equal neighbours once, the pad token out, the clean-up and the word
     delimiter as a space; a token left empty is dropped."""
     var space: List[UInt8] = [32]
-    var nothing = List[UInt8]()
     for k in range(tokens.count()):  # small-loop(the tokens of one decode)
-        var token = _token(tokens, k)
+        var token = Span(tokens.text)[tokens.bounds[k] : tokens.bounds[k + 1]]
         if k > 0 and tokens.bounds[k] - tokens.bounds[k - 1] == len(token):
             var same = True
             for i in range(len(token)):  # small-loop(one token's bytes)
@@ -203,8 +177,9 @@ def decode_ctc(step: TextStep, tokens: TokenTexts, mut dst: TokenTexts) raises:
                     break
             if same:
                 continue
-        token = replace_text(token, Span(step.text), Span(nothing))
+        var text = _replaced(token, step.text, Span(space)[0:0])
         if step.flag_a:
-            token = replace_text(decoder_cleanup(token), Span(step.content), Span(space))
-        if len(token) > 0:
-            dst.add(Span(token))
+            var clean = wordpiece_cleanup(Span(text))
+            text = _replaced(Span(clean), step.content, Span(space))
+        if len(text) > 0:
+            dst.add(Span(text))

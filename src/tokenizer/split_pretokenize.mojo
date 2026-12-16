@@ -13,8 +13,7 @@ THE STEPS (`class_split_from_json` fills the TextStep; the bodies have the pipel
   BertPreTokenizer   `bert_pre_tokenize`: WhitespaceSplit, then Punctuation Isolated on each piece
   Whitespace         `whitespace_pre`: the matches of the regex `\\w+|[^\\w\\s]+` (maximal runs of word characters,
                      maximal runs of characters that are neither word nor white space), the rest removed; `\\w` is
-                     Alphabetic, every mark, Nd, Pc and Join_Control (the property index of Alphabetic is kept in
-                     the step's `number`)
+                     Alphabetic, every mark, Nd, Pc and Join_Control (impl/unicode_steps.mojo `is_word_char`)
 
 THE SPLIT RULE (`split_by_behavior`), general in every behavior of the format: a piece is cut into alternating spans,
 each MATCHED character a span of its own and the characters between two matches one span; then
@@ -34,7 +33,7 @@ core (tokenizer/pipeline.mojo).
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_STRING, json_member
 from tokenizer.impl.bert_classes_table import BERT_PUNCTUATION_RANGES
-from tokenizer.impl.unicode_steps import StepTables, char_at, UC_MARK, UC_ND, UC_PC
+from tokenizer.impl.unicode_steps import StepTables, char_at, is_word_char
 from tokenizer.text_normalize import bert_class_has
 from tokenizer.step_types import (
     TextStep, Pieces, PRE_BERT, PRE_WHITESPACE, PRE_WHITESPACE_SPLIT, PRE_PUNCTUATION, SPLIT_REMOVED, SPLIT_ISOLATED,
@@ -76,14 +75,7 @@ def class_split_from_json(doc: JsonDoc, node: Int, kind: Int, mut tables: StepTa
     else:
         step.behavior = SPLIT_REMOVED
     if kind == PRE_WHITESPACE:
-        tables.need_characters()  # \w: marks, Nd, Pc
-        tables.need_properties()  # \w: Alphabetic
-        step.number = -1
-        for k in range(len(tables.property_names)):  # small-loop(the binary properties' names, once per load)
-            if tables.property_names[k] == "Alphabetic":
-                step.number = k
-        if step.number < 0:
-            raise Error("RuntimeError: tokenizer: the property table has no Alphabetic ranges")
+        tables.need_characters()  # \w
     return step^
 
 
@@ -96,34 +88,6 @@ def is_bert_punctuation(tables: StepTables, cp: Int) -> Bool:
     if cp < 0x80:
         return (cp >= 33 and cp <= 47) or (cp >= 58 and cp <= 64) or (cp >= 91 and cp <= 96) or (cp >= 123 and cp <= 126)
     return bert_class_has(BERT_PUNCTUATION_RANGES, cp)
-
-
-def _in_pairs(pairs: List[Int], cp: Int) -> Bool:
-    """Binary search over [first, last] pairs, ascending."""
-    var lo = 0
-    var hi = len(pairs) // 2 - 1
-    while lo <= hi:  # small-loop(one binary search)
-        var mid = (lo + hi) // 2
-        if cp < pairs[2 * mid]:
-            hi = mid - 1
-        elif cp > pairs[2 * mid + 1]:
-            lo = mid + 1
-        else:
-            return True
-    return False
-
-
-def is_word_char(step: TextStep, tables: StepTables, cp: Int) -> Bool:
-    """The regex class `\\w` (Unicode): Alphabetic, marks, Nd, Pc, Join_Control."""
-    if cp < 0:
-        return False
-    if cp < 0x80:
-        return (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122) or cp == 95
-    if cp == 0x200C or cp == 0x200D:
-        return True
-    if tables.is_in(cp, UC_MARK | (1 << UC_ND) | (1 << UC_PC)):
-        return True
-    return _in_pairs(tables.property_ranges[step.number], cp)
 
 
 def class_spans(tables: StepTables, cls: Int, piece: Span[UInt8, _], mut begin: List[Int], mut end: List[Int],
@@ -268,7 +232,7 @@ def whitespace_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at
     var run_start = 0
     while p < n:  # small-loop(the bytes of one piece: one pass)
         var c = char_at(piece, p)
-        var cls = 1 if is_word_char(step, tables, c[0]) else (0 if added_white_space(c[0]) else 2)
+        var cls = 1 if is_word_char(c[0], tables) else (0 if added_white_space(c[0]) else 2)
         if cls != run_class:
             if run_class != 0:
                 dst.add(piece[run_start:p], at_start and run_start == 0)
