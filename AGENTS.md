@@ -832,12 +832,16 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 - **Verification runs only on what changed, and only for `identical` (Andrew, 2026-12-03).** The cross-vendor
   verification exists for the `identical` contract; `fast` is never cross-vendor verified (it is judged on speed and
   quality). A release verifies only the `identical` lanes whose content changed, as decided by code; everything else
-  keeps its records. So `fast` and `identical` are separated everywhere: `fast` code lives in fast-only files and is
-  reached only through compile-time gates that are false in an `identical` build, `identical` bodies are never edited
-  for a `fast` change, and `fast` never borrows an `identical` route to save work (it takes its own, faster form:
-  numerics `identical` cannot use, relaxed orders, atomics, matrix units). A change confined to `fast` changes no
-  `identical` lane's key and triggers no `identical` re-record; a tool that would re-verify `identical` for a
-  fast-only change is a defect in the tool.
+  keeps its records.
+- **Separate `fast` at the first divergence (Andrew, 2026-12-16).** When optimizing `fast`, move any code that
+  diverges from `identical` into a marked fast-only module in the same change. Apply this to existing fast-only
+  branches as you touch them. Keep genuinely shared math shared. In shipped code, import the module only from
+  another marked module or inside a compile-time branch that is false in every `identical` build. Leave only the
+  necessary dispatch in shared code. Never edit an `identical` body or borrow an `identical` route to implement
+  a `fast` optimization.
+  The initial split may change shared files. After that, an edit confined to the fast-only implementation must
+  leave `identical` build keys unchanged and trigger no `identical` rebuild or re-verification. If it does, fix
+  the dependency boundary or tooling. Never bypass checks or reuse stale evidence.
 - Andrew says when it is time to release (2026-11-09). No agent starts, schedules or proposes a release
   date. 0.9.0 is not rushed: the fixes matter most. The Python-at-the-boundary rollout
   (`docs/plans/PYTHON_AT_THE_BOUNDARY.md`: Python objects only in the unpack and pack files of each
