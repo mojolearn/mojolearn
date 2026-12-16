@@ -66,21 +66,21 @@ def _kind(k: Int) -> Int:
 
 def _methods(k: Int) -> List[String]:
     """The queries the old table compared for model `k`."""
-    var out = List[String]()
+    var found =List[String]()
     if k == 1 or k == 5 or k == 8 or k == 9 or k == 11:
-        out.append(String("predict_proba"))
+        found.append(String("predict_proba"))
     elif k == 13 or k == 14:
-        out.append(String("score_samples"))
+        found.append(String("score_samples"))
     elif k == 15:
-        out.append(String("predict"))
-        out.append(String("transform"))
+        found.append(String("predict"))
+        found.append(String("transform"))
     elif k == 20:
-        out.append(String("approximate_predict"))
+        found.append(String("approximate_predict"))
     elif k >= 21 and k != 24:
-        out.append(String("transform"))
+        found.append(String("transform"))
     else:
-        out.append(String("predict"))
-    return out^
+        found.append(String("predict"))
+    return found^
 
 
 def _make(k: Int, mut held: List[Int]) raises -> Int:
@@ -202,7 +202,7 @@ def _fit(h: Int, k: Int, x: List[Float32], y: List[Float32], labels: List[Float3
 def _answers(h: Int, k: Int, x: List[Float32]) raises -> List[Float64]:
     """Every value of every query of model `k` on `x` (HDBSCAN's approximate_predict on the first four rows), in
     order."""
-    var out = List[Float64]()
+    var found =List[Float64]()
     var methods = _methods(k)
     for q in range(len(methods)):  # small-loop(one or two queries)
         var rows = 4 if methods[q] == "approximate_predict" else _ROWS
@@ -210,8 +210,8 @@ def _answers(h: Int, k: Int, x: List[Float32]) raises -> List[Float64]:
         for f in range(len(got)):  # small-loop(the answer's few fields)
             var v = f64s(got[f])
             for i in range(len(v)):  # small-loop(the answer's values)
-                out.append(v[i])
-    return out^
+                found.append(v[i])
+    return found^
 
 
 def _same_bits(a: List[Float32], b: List[Float32]) -> Bool:
@@ -335,12 +335,12 @@ def _life_data(seed: Int, rows: Int, cols: Int) -> List[Float32]:
 
 
 def _all_values(got: List[ResultArray]) -> List[Float64]:
-    var out = List[Float64]()
+    var found =List[Float64]()
     for f in range(len(got)):  # small-loop(an answer's few fields)
         var v = f64s(got[f])
         for i in range(len(v)):  # small-loop(the field's values)
-            out.append(v[i])
-    return out^
+            found.append(v[i])
+    return found^
 
 
 def check_replaced_centers_answer_the_next_query_and_are_detached() raises:
@@ -501,16 +501,16 @@ def _answers_of_replacement(h: Int, k: Int, query: List[Float32]) raises -> List
             ranked.append(more[i])
         return ranked^
     var t = pb_call(h, String("transform"), query, 40, 6)
-    var out = _all_values(t)
+    var found =_all_values(t)
     if k != 1:
-        var width = len(out) // 40
-        var z = List[Float32](capacity=len(out))
-        for i in range(len(out)):  # small-loop(the transform's values)
-            z.append(Float32(out[i]))
+        var width = len(found) // 40
+        var z = List[Float32](capacity=len(found))
+        for i in range(len(found)):  # small-loop(the transform's values)
+            z.append(Float32(found[i]))
         var back = _all_values(pb_call(h, String("inverse_transform"), z, 40, width))
         for i in range(len(back)):  # small-loop(the round trip's values)
-            out.append(back[i])
-    return out^
+            found.append(back[i])
+    return found^
 
 
 def _leaves_its_inputs(name: String, kw: Kw, keys: List[String], mut block: Block) raises:
