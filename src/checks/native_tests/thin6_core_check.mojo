@@ -246,6 +246,19 @@ def test_index_base_take_given_positions() raises:
     index_base_add(Int(r.unsafe_ptr()), 4, MEMBER_I64, 1)
     require(index_base_take(Int(r.unsafe_ptr()), Int(r.unsafe_ptr()), 4, MEMBER_I64, 1, True) == -1, "round trip refused")
     require(r[0] == 0 and r[1] == 4 and r[2] == -1 and r[3] == 2, "add then take is not the identity")
+    # (the lists are read and written through their addresses above: kept alive to here)
+    _ = len(p64)
+    _ = len(q64)
+    _ = len(p32)
+    _ = len(q32)
+    _ = len(zero)
+    _ = len(out3)
+    _ = len(unmarked)
+    _ = len(outn)
+    _ = len(neg)
+    _ = len(z)
+    _ = len(zo)
+    _ = len(r)
 
 
 def main() raises:

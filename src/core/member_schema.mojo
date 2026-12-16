@@ -1943,6 +1943,12 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
     if p.reads == SCHEMA_IGNORED or p.reads == SCHEMA_TENSOR or p.reads == SCHEMA_NAMED_ARRAYS:
         # SCHEMA_TENSOR (C52, lane wire-core): its kinds were the kind phase's; the ids stay in the finals (the admit
         # member reads them, the session checks that each is live): nothing packed
+        if p.reads == SCHEMA_IGNORED and phase != _PHASE_TRUNC:
+            # 2026-12-16: but a value lent beside the words (a function's "texts": names, keys, a dtype's name) may have
+            # a flag word that says it was GIVEN (none_flag_word). It was skipped with the rest, so the entry read every
+            # such value as None: name_positions(names=), category_codes(names=), read_h5ad(keys=) and write_mask(dtype=,
+            # series_description=) answered as if nothing had been given, without a word
+            _put_modifiers(p, sink, value)
         return False
     if phase == _PHASE_TRUNC:
         # `truncate_at`: only Python's int() of a NUMBER, nothing re-checked or re-packed

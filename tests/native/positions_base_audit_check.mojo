@@ -170,9 +170,10 @@ def _one_case(c: Int, context: Int) raises:  # (a file-scope ThreadBody: checks/
                      SchemaValue(SCHEMA_VALUE_DICT, keys_then_signs^, 0, List[String]()))
         var m = Member(String("GradientBoosting"), kw.keys.copy(), kw.values.copy())
         var v = m.get_param(String("monotone_constraints"))
-        var want: List[Float64] = [2, 3, 1, -1]
-        require(len(v.numbers) == 4, "get_params answered " + String(len(v.numbers)) + " numbers, expected 4")
-        for k in range(4):  # small-loop(two keys, two signs)
+        # (a map is read back as its tree of nodes: the map's own node, then each key followed by its value)
+        var want: List[Float64] = [0, 2, 1, 3, -1]
+        require(len(v.numbers) == 5, "get_params answered " + String(len(v.numbers)) + " numbers, expected 5")
+        for k in range(5):  # small-loop(the map's node, two keys, two signs)
             require(v.numbers[k] == want[k], "get_params number " + String(k) + " is " + String(v.numbers[k])
                     + ", expected " + String(want[k]) + " (keys from 1 both ways, signs as given)")
     else:
