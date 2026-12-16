@@ -16,7 +16,10 @@ vdf-parallel, 2026-11-24):
   bpe_train_cases.mojo (ties, `aa` in `aaa`, empty documents, one long word, bytes that are not
   UTF-8), the vocabulary of the plain statement of the algorithm there, with the corpus read whole
   and in parts of a third, and of one byte where it is short;
-* counts above 2^32 order the merges (the device holds a count in two 32-bit words).
+* counts above 2^32 order the merges (the device holds a count in two 32-bit words);
+* long words: a pre-token above 512 bytes is encoded, and one above 4096 bytes trained, by many threads, a part each:
+  every vocabulary and word of bpe_encode_cases.mojo against the host's ids, ids worked by hand, a million equal letters,
+  and pre-tokens whose hashes all meet.
 
 The fixture covers contractions (`'s`, `'ll`, `IT'S`, `''s`, ` 's`), whitespace runs before words,
 at the end and before invalid bytes, tabs and newlines, multi-byte letters and numbers, invalid and
@@ -29,14 +32,21 @@ from checks.native_tests.kit import upload_into
 from tokenizer.encoding import BpeTokenizer, string_bytes
 from tokenizer.impl.vocab_build import table_from_tokens
 from tokenizer.impl.unicode_class import builtin_unicode_classes
-from checks.native_tests.bpe_train_cases import (
-    BPE_TRAIN_CASES, bpe_train_case, plain_training, require_same_vocabulary,
+from checks.native_tests.bpe_encode_cases import (
+    BPE_ENCODE_TABLES, BPE_LONG_WORDS, bpe_encode_table, bpe_long_word, _repeat,
 )
+from checks.native_tests.bpe_train_cases import (
+    BPE_TRAIN_CASES, bpe_train_case, plain_training, require_same_vocabulary, _letters,
+)
+from tokenizer.impl.pretokenize import PATTERN_GPT2
+from tokenizer.impl.ranks import RankTable
+from tokenizer.vocab import VocabTokenizer
 from tokenizer.fast.bpe_device import BpeMerges
 from tokenizer.gpu.bpe_gpu import (
-    BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_batch_into, bpe_gpu_decode_batch_into,
+    BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_batch_into, bpe_gpu_decode_batch_into, _p8, _p32, _p64,
 )
-from tokenizer.gpu.bpe_train_gpu import PART_BYTES, BpeGpuGroups, bpe_gpu_merge, bpe_gpu_train_into
+from tokenizer.gpu.bpe_train_gpu import PART_BYTES, BpeGpuGroups, bpe_gpu_merge, bpe_gpu_train_into, _distinct
+from tokenizer.gpu.vocab_gpu import vocab_gpu_decode, vocab_gpu_encode, vocab_gpu_free, vocab_gpu_load_tokenizer
 from tokenizer.train.bpe_train import train_bpe
 
 
@@ -212,6 +222,152 @@ def test_every_training_case_whole_and_in_parts() raises:
                                          parts[p])
             require_same_vocabulary(got, want, one.name + ", parts of " + String(parts[p]))
         _ = len(text)
+
+
+def test_pre_tokens_whose_hashes_meet_stay_apart() raises:
+    """700 pre-tokens of two bytes, each twice, and five long ones (5000 letters: A, A, A with another last byte, A with
+    another first byte, A), with every hash cleared to 0: the bytes alone decide. One probe then walks past hundreds of
+    slots, over several launches, and the long ones compare their parts in turn. With the hashes as they are: the same."""
+    var ctx = bpe_gpu_ctx()
+    var arena = List[UInt8]()
+    var off = List[Int64]()
+    var lens = List[Int32]()
+    for _ in range(2):
+        for k in range(700):
+            off.append(Int64(len(arena)))
+            lens.append(Int32(2))
+            arena.append(UInt8(k // 256))
+            arena.append(UInt8(k % 256))
+    for d in range(5):
+        off.append(Int64(len(arena)))
+        lens.append(Int32(5000))
+        for i in range(5000):
+            arena.append(UInt8(97 + (i * i + i // 7) % 5))
+        if d == 2:
+            arena[len(arena) - 1] = UInt8(120)
+        elif d == 3:
+            arena[len(arena) - 5000] = UInt8(120)
+    var m = len(lens)
+    var d_arena = ctx.enqueue_create_buffer[DType.uint8](len(arena))
+    var d_off = ctx.enqueue_create_buffer[DType.int64](m)
+    var d_lens = ctx.enqueue_create_buffer[DType.int32](m)
+    upload_into(ctx, d_arena, arena)
+    upload_into(ctx, d_off, off)
+    upload_into(ctx, d_lens, lens)
+    ctx.synchronize()
+    for turn in range(2):
+        var made = _distinct(ctx, _p8(d_arena), _p64(d_off), _p32(d_lens), _p64(d_off), False, m, True,
+                             Int64(0) if turn == 0 else Int64(-1))
+        assert_equal(made.n, 703, "distinct pre-tokens, hashes " + ("cleared" if turn == 0 else "whole"))
+        assert_equal(made.symbols, 1400 + 3 * 5000, "their bytes")
+        var got_len = List[Int32](length=made.n, fill=Int32(0))
+        var got_count = List[Int64](length=made.n, fill=Int64(0))
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(got_len.unsafe_ptr())),
+                         src_buf=made.lens)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutAnyOrigin](unsafe_from_address=Int(got_count.unsafe_ptr())),
+                         src_buf=made.count)
+        ctx.synchronize()
+        var threes = 0
+        var ones = 0
+        for g in range(made.n):
+            if got_len[g] == Int32(2):
+                assert_equal(Int(got_count[g]), 2, "a short pre-token's count")
+            elif got_count[g] == Int64(3):
+                threes += 1
+            else:
+                assert_equal(Int(got_count[g]), 1, "a long pre-token's count")
+                ones += 1
+        assert_true(threes == 1 and ones == 2, "the long pre-tokens' counts are 3, 1 and 1")
+        _ = len(got_len)
+        _ = len(got_count)
+
+
+def _check_long(ranks: RankTable, words: List[List[UInt8]], label: String) raises:
+    """The words between single spaces in one text: each alone and all together, against the host column."""
+    var tok = VocabTokenizer(ranks.copy(), builtin_unicode_classes(), PATTERN_GPT2)
+    var handle = vocab_gpu_load_tokenizer(tok)
+    var all = List[UInt8]()
+    for w in range(len(words) + 1):
+        var text = List[UInt8]()
+        if w < len(words):
+            text = words[w].copy()
+            for i in range(len(text)):
+                all.append(text[i])
+            all.append(UInt8(0x20))
+            all.append(UInt8(0x0A))
+        else:
+            text = all.copy()
+        var want = tok.encode(text, False)
+        var ids = List[Int32](length=len(text), fill=Int32(-1))
+        var count = vocab_gpu_encode(handle, Int(text.unsafe_ptr()), len(text), False, Int(ids.unsafe_ptr()))
+        var what = label + ", word " + String(w)
+        assert_equal(count, len(want), "id count, " + what)
+        for k in range(count):
+            assert_equal(Int(ids[k]), want[k], "id " + String(k) + ", " + what)
+        # back to bytes: a token longer than one stretch of the decoder too
+        var spelled = List[UInt8]()
+        for k in range(count):
+            tok.append_decoded(spelled, want[k], k)
+        var cap = max(len(spelled), 1)
+        var bytes = List[UInt8](length=cap, fill=UInt8(0))
+        assert_equal(vocab_gpu_decode(handle, Int(want.unsafe_ptr()), count, Int(bytes.unsafe_ptr()), cap), len(spelled),
+                     "decoded bytes, " + what)
+        for k in range(len(spelled)):
+            assert_equal(Int(bytes[k]), Int(spelled[k]), "decoded byte " + String(k) + ", " + what)
+        _ = len(text)
+        _ = len(ids)
+        _ = len(want)
+        _ = len(bytes)
+    vocab_gpu_free(handle)
+
+
+def test_long_words_encode_as_on_the_host() raises:
+    """A pre-token above 512 bytes is merged in parts of 1024 bytes: every vocabulary of bpe_encode_cases.mojo (ranks that
+    do not rise with the merges, the pair rule, bytes with no token, tokens of up to 2048 bytes) on every long word."""
+    var words = List[List[UInt8]]()
+    for w in range(BPE_LONG_WORDS):
+        words.append(bpe_long_word(w))
+    for t in range(BPE_ENCODE_TABLES):  # driver-loop: over the vocabularies (one device: they run one after another)
+        _check_long(bpe_encode_table(t), words, "vocabulary " + String(t))
+
+
+def test_ids_of_long_words_worked_by_hand() raises:
+    """600 times "cd" in vocabulary 1: "cdc" and "d" in turn (bpe_long_word.mojo); merging every "cd" of a round, the
+    fault the round's cut is there for, would give 600 times "cd". 3141 equal letters in vocabulary 7: 2048, 1024, 64, 4
+    and 1 of them."""
+    var want = List[Int]()
+    for k in range(600):
+        want.append(256 if k % 2 == 0 else 100)
+    for turn in range(2):
+        var text = _repeat("cd", 600) if turn == 0 else _repeat("a", 3141)
+        if turn == 1:
+            want = [266, 265, 261, 257, 97]
+        var tok = VocabTokenizer(bpe_encode_table(1 if turn == 0 else 7), builtin_unicode_classes(), PATTERN_GPT2)
+        var handle = vocab_gpu_load_tokenizer(tok)
+        var ids = List[Int32](length=len(text), fill=Int32(-1))
+        var count = vocab_gpu_encode(handle, Int(text.unsafe_ptr()), len(text), False, Int(ids.unsafe_ptr()))
+        assert_equal(count, len(want), "ids")
+        for k in range(count):
+            assert_equal(Int(ids[k]), want[k], "id " + String(k))
+        _ = len(text)
+        _ = len(ids)
+        vocab_gpu_free(handle)
+
+
+def test_a_million_bytes_without_a_break() raises:
+    """One repeated byte and random letters, far past what one thread could merge before a driver stops the launch."""
+    var words = List[List[UInt8]]()
+    words.append(_repeat("a", 1 << 20))
+    words.append(_letters(300000, 4, 71))
+    _check_long(bpe_encode_table(7), words, "a million bytes")
+    var tok = BpeTokenizer(bpe_encode_table(1), builtin_unicode_classes())
+    var table = BpeGpuTable(bpe_gpu_ctx(), tok)
+    var docs = List[List[UInt8]]()
+    docs.append(_letters(20000, 4, 72))
+    docs.append(string_bytes("<|endoftext|>"))
+    docs.append(_letters(700, 3, 73))
+    _check_encode(tok, table, docs, 0, 3, False)
+    _check_encode(tok, table, docs, 0, 3, True)
 
 
 def test_counts_above_32_bits_order_the_merges() raises:

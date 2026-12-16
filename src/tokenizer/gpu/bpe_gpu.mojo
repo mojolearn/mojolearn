@@ -63,7 +63,9 @@ search finds the same set); a match never crosses a document end.
 PACKING. Per-byte id counts, an integer exclusive scan (the scan kernels of
 `tokenizer/fast/bpe_device.mojo`, shared, not copied), then one thread per pre-token copies its ids
 to its place: every document's ids back to back, each document's count, the total. The host knows
-only the byte and document counts, so nothing is read back before the result.
+only the byte and document counts, so one word is read back before the result: whether there is a
+long word (if so, the sizes and the end of its rounds too). Each part of a long word packs like a
+pre-token.
 
 DECODE is a gather: per id its byte length (the eot literal for the eot id; an id outside
 [0, n_vocab) is recorded, the FIRST such position by an atomic min, and refused after the call in

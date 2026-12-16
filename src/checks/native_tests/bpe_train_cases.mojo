@@ -14,7 +14,7 @@ from tokenizer.impl.pretokenize import pretokenize
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.train.bpe_train import TrainedVocabulary, trained_vocab_from_pairs
 
-comptime BPE_TRAIN_CASES = 17
+comptime BPE_TRAIN_CASES = 21
 
 
 struct BpeTrainCase(Copyable, Movable):
@@ -168,6 +168,44 @@ def bpe_train_case(index: Int) raises -> BpeTrainCase:
         for _ in range(3):
             c.add("日本語。\n日本語" + chr(0x3000) + "\n日本 語€\né" + chr(0xA0) + " é" + chr(0x2003) + "\n\n語" + chr(0x2028)
                   + " 日。 。\n")
+        return c^
+    if index == 16:
+        # a long word is held in parts of 1024 bytes (tokenizer/train/bpe_rule.mojo WORD_PART); the letter in front puts
+        # every "ab" at an odd place, so one lies across the edge of every two parts
+        var c = BpeTrainCase("one long word of two letters in turn", 275, 1)
+        var word: List[UInt8] = [97]
+        for _ in range(2600):
+            word.append(97)
+            word.append(98)
+        c.documents.append(word^)
+        return c^
+    if index == 17:
+        # a run of one letter across the edge of every two parts, of another length and place at each
+        var c = BpeTrainCase("runs across every edge of a long word's parts", 330, 1)
+        var word = _letters(24 * 1024 + 17, 4, 41)
+        for edge in range(1, 25):
+            for i in range(1024 * edge - edge % 9, 1024 * edge + (7 * edge) % 11):
+                word[i] = UInt8(97)
+        c.documents.append(word^)
+        return c^
+    if index == 18:
+        # two long words that are equal, two that differ from them in the first or the last byte alone, one that is
+        # longer by a letter, and ordinary words that share their pairs
+        var c = BpeTrainCase("long words that are nearly equal", 300, 1)
+        for d in range(5):
+            var word = _letters(5000, 3, 42)
+            if d == 2:
+                word[0] = UInt8(100)
+            elif d == 3:
+                word[4999] = UInt8(100)
+            elif d == 4:
+                word.append(UInt8(97))
+            c.documents.append(word^)
+        c.documents.append(_words(300, 6, 3, 43))
+        return c^
+    if index == 19:
+        var c = BpeTrainCase("a genome on one line", 290, 2)
+        c.documents.append(_letters(200000, 4, 44))
         return c^
     var c = BpeTrainCase("single characters", 300, 1)
     c.add("a")
