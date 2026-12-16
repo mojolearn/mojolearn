@@ -91,10 +91,11 @@ def mojo_files(src: Path = SRC) -> list[str]:
     return sorted(out)
 
 
-def stage_tree(dest, m=None) -> Path:
+def stage_tree(dest, m=None, unbuilt=()) -> Path:
     """THE CHECK TREE (module note) in `dest`, rebuilt from nothing: src/'s Mojo files copied across a thread pool
     sized from the cores (file copies, independent), then capi_split.stage written over them. Seconds for the
-    tree's ~6,000 files."""
+    tree's ~6,000 files. `unbuilt` (tools/ops/core_reach.py unbuilt_modules): the modules a build writes and this
+    checkout has not, for a reader of the tree's imports that compiles nothing (tools/ops/check_tiers.py fast_checks)."""
     dest = Path(dest).resolve()
     if dest.exists():
         shutil.rmtree(dest)
@@ -108,7 +109,7 @@ def stage_tree(dest, m=None) -> Path:
     workers = max(1, min(len(rels) or 1, capi_split.fanout.cores_allowed()))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(put, rels))
-    capi_split.stage(m or capi_split.load_map(), dest)
+    capi_split.stage(m or capi_split.load_map(), dest, **({"unbuilt": unbuilt} if unbuilt else {}))
     return dest
 
 

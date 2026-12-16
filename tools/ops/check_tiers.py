@@ -1349,8 +1349,10 @@ def fast_checks(repo, tree=None) -> dict[str, tuple[str, str]]:
         return {}
     import check_overlay
     if tree is None and repo == check_overlay.REPO.resolve():
+        import core_reach
         with tempfile.TemporaryDirectory(prefix="fast_check_tree_") as tmp:
-            return fast_checks(repo, check_overlay.stage_tree(Path(tmp) / "tree"))
+            # (the gate reads this in a checkout no build has written its generated sources into)
+            return fast_checks(repo, check_overlay.stage_tree(Path(tmp) / "tree", unbuilt=core_reach.unbuilt_modules()))
     src = (repo / "src").resolve()
     tree = Path(tree).resolve() if tree is not None else src
     gpu = ncr.COLUMNS.index("gpu")
