@@ -883,6 +883,118 @@ def test_a_closed_estimator_refuses_in_the_cores_words():
     assert k._handle == 0
 
 
+# ---- the autograd Session and gradcheck (old test_boundary_exceptions_sessions.py): the stand-in answers the Session's
+# own methods by storage (an id per call, minted per session, kept with the shape of the array it was made from; numpy
+# float32 zeros of that shape; the optimizer's state canned {"step": 1}; an id never minted refused in the core's
+# words). What an optimizer step and a schedule compute is the native check src/checks/native_tests/ops_optimizer.mojo
+# (`_check_state`, `_schedule`, the step count); which input gradcheck names, parity_a_gradcheck_check.mojo
+# `run_difference_unit` (the same two rules)
+
+_SESSION_OPTIMIZERS = {
+    "sgd_step_schedule": ("sgd", dict(lr=0.05, schedule="step", step_size=2, gamma=0.5)),
+    "sgd_nesterov": ("sgd", dict(lr=0.05, momentum=0.9, nesterov=True, weight_decay=0.01)),
+    "adam": ("adam", dict(lr=0.01)),
+    "adam_exponential": ("adam", dict(lr=0.02, schedule="exponential", gamma=0.9, weight_decay=0.001)),
+    "adamw": ("adamw", dict(lr=0.01, weight_decay=0.05, beta1=0.8, beta2=0.99)),
+}
+
+
+def _session_tensors(s):
+    w = s.tensor(np.array([[0.25, -0.125], [0.5, 0.25]], dtype=np.float32), requires_grad=True)
+    x = s.tensor(np.array([[1.0, 0.5], [-0.5, 1.0]], dtype=np.float32))
+    y = s.tensor(np.zeros((2, 2), dtype=np.float32))
+    return w, x, y
+
+
+def test_learning_rate_is_a_python_float_before_and_after_a_scheduler_step():
+    with ml.ops.Session(record=True) as s:
+        opt = s.optimizer("sgd", lr=0.1, schedule="step", step_size=2, gamma=0.5)
+        assert "kind=TEXT text=sgd" in last_call() and "kind=TEXT text=step" in last_call()
+        rate = s.learning_rate(opt)
+        assert type(rate) is float and rate == 0.05  # (the stand-in's canned rate)
+        s.scheduler_step(opt)
+        assert type(s.learning_rate(opt)) is float
+
+
+@pytest.mark.parametrize("case", sorted(_SESSION_OPTIMIZERS))
+def test_optimizer_ids_arrays_and_state_are_python_objects(case):
+    kind, options = _SESSION_OPTIMIZERS[case]
+    with ml.ops.Session(record=True) as s:
+        w, x, y = _session_tensors(s)
+        opt = s.optimizer(kind, **options)
+        assert type(opt) is int and type(w) is int and len({w, x, y, opt}) == 4
+        assert "kind=TEXT text=" + kind in last_call()
+        s.backward(s.mse(s.matmul(x, w), y))
+        s.step(opt, [w])
+        result = s.numpy(w)
+        assert isinstance(result, np.ndarray)
+        assert result.dtype == np.float32 and result.shape == (2, 2)  # the shape w was made from
+        assert s.numpy(s.tensor(np.zeros((2, 3, 4), np.float32))).shape == (2, 3, 4)
+        state = s.optimizer_state(opt, w)
+        assert type(state) is dict and type(state["step"]) is int
+        assert state["step"] == 1
+
+
+def test_an_exported_parameter_outlives_its_session():
+    with ml.ops.Session(record=True) as s:
+        w, x, y = _session_tensors(s)
+        opt = s.optimizer("adam", lr=0.01)
+        s.backward(s.mse(s.matmul(x, w), y))
+        s.step(opt, [w])
+        held = s.numpy(w)
+        want = held.tobytes()
+    gc.collect()
+    assert held.tobytes() == want and held.shape == (2, 2)  # (the package's own array: the RESULT it came in is freed)
+
+
+def test_a_session_refuses_an_id_it_never_made_in_the_cores_words():
+    with ml.ops.Session() as s:
+        with pytest.raises(ValueError, match="handle 99 is not a live tensor of this session"):
+            s.numpy(99)
+        assert "integer=99" in last_call()
+
+
+def test_gradcheck_error_names_the_input_and_raise_exception_false():
+    # (the stand-in's GradcheckError names input 0 with its report field; which input disagrees is the native check's)
+    bad = 0
+    inputs = [np.ones((5, 4), np.float32), np.zeros((5, 4), np.float32)]
+    with ml.ops.Session() as cap:
+        a, b = cap.tensor(np.zeros((5, 4), np.float32)), cap.tensor(np.zeros((5, 4), np.float32))
+        forward = cap.capture(inputs=[a, b], outputs=[a, b])
+        backward = cap.capture(inputs=[a, b], outputs=[a])
+        assert type(forward).__name__ == "Program" and forward._handle != backward._handle
+        with pytest.raises(ml.ops.GradcheckError, match=f"for input {bad}\\n") as caught:
+            ml.ops.gradcheck(forward, backward, inputs, saved=[1, 2, 3], outputs=1)
+        assert isinstance(caught.value, RuntimeError)
+        assert [m["input"] for m in caught.value.mismatches] == [bad]
+        m = caught.value.mismatches[0]
+        assert m["difference"] > m["tolerance"]
+        record = last_call()
+        assert record.startswith("function ops.gradcheck\n") and record.count("array inputs ") == 2
+        assert "value forward kind=ESTIMATOR" in record and "value outputs kind=INT integer=1" in record
+        assert ml.ops.gradcheck(forward, backward, inputs, saved=[1, 2, 3], outputs=1, raise_exception=False) is False
+        assert "value raise_exception kind=BOOL number=0" in last_call()
+
+
+def test_linprog_answers_an_optimize_result_dict_with_attribute_access():
+    # (old test_boundary_function_results.py test_linprog_answers_an_optimize_result_dict_with_attribute_access and
+    # test_optimize_results_carry_the_core_s_digests: the stand-in answers linprog's fields at the core's ranks; the
+    # digest's rule, 64 hex digits of the named fields, is the native check core11_check.mojo test_digest_outputs /
+    # test_digest_of_a_flag_field, the values verify's optimize.linprog lane)
+    res = ml.optimize.linprog([-1.0, -2.0], A_ub=[[1.0, 1.0]], b_ub=[4.0], bounds=[(0, 3), (0, 3)])
+    assert isinstance(res, dict) and type(res).__name__ == "OptimizeResult"
+    assert res["x"] is res.x
+    assert np.asarray(res.x).dtype == np.float64 and np.asarray(res.x).shape == (2,)
+    assert type(res.nit) is int
+    assert isinstance(res.message, str)
+    assert res.digest_ == "0123456789abcdef" * 4 and res["digest_"] is res.digest_
+    assert res.training_digest_ == "fedcba9876543210" * 4
+    record = last_call()
+    assert record.startswith("function optimize.linprog\n")
+    for name in ("c", "A_ub", "b_ub", "bounds"):
+        assert "array %s " % name in record
+
+
 # ---- C. VALUES: how each Python value is laid out, and the caller's hooks never run (old
 # test_boundary_hooks_refused.py, test_boundary_parameter_admission.py, test_boundary_value_forms.py,
 # test_boundary_function_results.py callables, test_boundary_exceptions_sessions.py TransformerState hooks,
