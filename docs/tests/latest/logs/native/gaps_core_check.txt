@@ -1,19 +1,20 @@
 check: gaps_core_check
 own_sha256: f82ce107fc6262117042a70d7cca5c5f15770813fe75db45eeb7bbc6461305fe
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 26624
 --- first error ---
+2067048 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a4900000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_gaps_core_check.mojo 
-    PASS [ 0.025 ] test_refusal_field_round_trip
-    PASS [ 0.028 ] test_import_problems_refusal_carries_its_source
-    PASS [ 0.021 ] test_shared_admission_refusals_are_value_errors
-    PASS [ 0.020 ] test_gbdt_refusal_is_a_value_error
-    PASS [ 0.021 ] test_causal_lm_load_reads_the_profile_first
+    PASS [ 0.030 ] test_refusal_field_round_trip
+    PASS [ 0.030 ] test_import_problems_refusal_carries_its_source
+    PASS [ 0.027 ] test_shared_admission_refusals_are_value_errors
+    PASS [ 0.024 ] test_gbdt_refusal_is_a_value_error
+    PASS [ 0.025 ] test_causal_lm_load_reads_the_profile_first
 --------
-Summary [ 0.117 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.138 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

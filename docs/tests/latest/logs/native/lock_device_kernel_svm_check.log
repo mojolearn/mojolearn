@@ -1,6 +1,8 @@
+2069040 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196140000000, nodemask=2)
+2069040 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70b780000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/lock_device_kernel_svm_check.mojo 
-    PASS [ 10.639 ] test_svr_threads
+    PASS [ 14.453 ] test_svr_threads
 --------
-Summary [ 10.639 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.453 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

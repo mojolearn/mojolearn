@@ -5,15 +5,16 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 20480
 --- first error ---
+2396298 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x104e40000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_process_lock_check.mojo 
-    PASS [ 0.008 ] test_scope_every_exit
-    PASS [ 1.268 ] test_threads_serialized
-    PASS [ 0.277 ] test_reentrant_levels
-    PASS [ 2.249 ] test_nothing_taken
-    PASS [ 0.480 ] test_hold_released_on_raise
+    PASS [ 0.014 ] test_scope_every_exit
+    PASS [ 7.442 ] test_threads_serialized
+    PASS [ 0.646 ] test_reentrant_levels
+    PASS [ 6.140 ] test_nothing_taken
+    PASS [ 0.713 ] test_hold_released_on_raise
 --------
-Summary [ 4.283 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 14.958 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

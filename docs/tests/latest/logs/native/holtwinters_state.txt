@@ -1,15 +1,17 @@
 check: holtwinters_state
-own_sha256: e3a9784b6bcb5322d4003541714563391accf8fd71cadada797071ba3f371e8b
+own_sha256: b7b6a5601a8ddfdd8d50387800ab0161fd89ee0a2eb55136c658fc32a5f6b3be
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32256
+maxrss_kb: 22528
 --- first error ---
+50848 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196c00000000, nodemask=2)
+50848 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5239c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_holtwinters_state.mojo 
-    PASS [ 10.555 ] test_host_queries
+    PASS [ 4.728 ] test_host_queries
 --------
-Summary [ 10.555 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.728 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

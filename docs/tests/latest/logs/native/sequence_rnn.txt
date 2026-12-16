@@ -1,15 +1,17 @@
 check: sequence_rnn
 own_sha256: 190bcf519bba1609b04bdf667170be22541a6938b3eecbc4b058e405b459cec1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 109056
+maxrss_kb: 92160
 --- first error ---
+1595764 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x596200000000, nodemask=2)
+1596151 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x731780000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_sequence_rnn.mojo 
-    PASS [ 31.114 ] test_rnn
+    PASS [ 87.397 ] test_rnn
 --------
-Summary [ 31.114 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 87.397 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

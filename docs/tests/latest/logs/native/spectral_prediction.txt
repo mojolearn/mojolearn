@@ -1,15 +1,17 @@
 check: spectral_prediction
 own_sha256: e6d4519c3bc283481eef7dff6ecde2f6e7d80b8a383576aef1c1510bffb908a2
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 26624
 --- first error ---
+1618325 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x533fc0000000, nodemask=1)
+1618538 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x184480000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_spectral_prediction.mojo 
-    PASS [ 16.680 ] test_prediction
+    PASS [ 60.881 ] test_prediction
 --------
-Summary [ 16.680 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 60.881 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

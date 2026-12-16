@@ -5,11 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 24576
 --- first error ---
+3809035 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7904c0000000, nodemask=2)
+3809145 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5037c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_trees_meta_vote_sklearn.mojo 
-    PASS [ 173.476 ] test_voting_sklearn
+    PASS [ 78.206 ] test_voting_sklearn
 --------
-Summary [ 173.476 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 78.206 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,9 @@
+2070973 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x381400000000, nodemask=2)
+2071038 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x328600000000, nodemask=1)
 
 Running 2 tests for bin/tslink-inc/native/model_sha256_check.mojo 
-    PASS [ 10.994 ] test_model_sha256_is_the_file_digest
-    PASS [ 0.041 ] test_model_sha256_refuses_an_unfitted_state
+    PASS [ 14.220 ] test_model_sha256_is_the_file_digest
+    PASS [ 0.114 ] test_model_sha256_refuses_an_unfitted_state
 --------
-Summary [ 11.036 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 14.334 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

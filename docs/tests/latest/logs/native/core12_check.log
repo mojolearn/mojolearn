@@ -1,17 +1,18 @@
+1621461 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x530480000000, nodemask=1)
 
 Running 12 tests for bin/tsgen/ts_core12_check.mojo 
-    PASS [ 0.464 ] test_none_item_in_the_lists_words
-    PASS [ 0.231 ] test_none_item_in_the_default_words
-    PASS [ 0.005 ] test_import_problems_carry_the_class_word
-    PASS [ 0.309 ] test_closed_words_default
-    PASS [ 0.013 ] test_dict_tree_read_as_a_dict
-    PASS [ 0.003 ] test_dict_tree_names_mark
-    PASS [ 0.003 ] test_dict_tree_takes_bool_values
-    PASS [ 0.005 ] test_dict_tree_tuple_values_only_for_a_dict_param
-    PASS [ 0.009 ] test_per_output_fields_are_a_list
-    PASS [ 0.225 ] test_sparse_parts_described
-    PASS [ 0.002 ] test_ids_x_admitted_exactly
-    PASS [ 0.001 ] test_bool32_y_taken_as_given
+    PASS [ 0.842 ] test_none_item_in_the_lists_words
+    PASS [ 0.443 ] test_none_item_in_the_default_words
+    PASS [ 0.012 ] test_import_problems_carry_the_class_word
+    PASS [ 0.657 ] test_closed_words_default
+    PASS [ 0.030 ] test_dict_tree_read_as_a_dict
+    PASS [ 0.006 ] test_dict_tree_names_mark
+    PASS [ 0.006 ] test_dict_tree_takes_bool_values
+    PASS [ 0.008 ] test_dict_tree_tuple_values_only_for_a_dict_param
+    PASS [ 0.027 ] test_per_output_fields_are_a_list
+    PASS [ 0.237 ] test_sparse_parts_described
+    PASS [ 0.005 ] test_ids_x_admitted_exactly
+    PASS [ 0.003 ] test_bool32_y_taken_as_given
 --------
-Summary [ 1.275 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 2.282 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

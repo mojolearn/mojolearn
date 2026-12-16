@@ -5,14 +5,15 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 22528
 --- first error ---
+2066774 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x185700000000, nodemask=2)
 
 Running 4 tests for bin/tslink-inc/native/fn_gaps_members_check.mojo 
-    PASS [ 10.258 ] test_sht_defaults_and_shapes
-    PASS [ 7.648 ] test_sht_refusals
-    PASS [ 0.418 ] test_pelt
-    PASS [ 0.260 ] test_wavelet_packet
+    PASS [ 13.983 ] test_sht_defaults_and_shapes
+    PASS [ 5.124 ] test_sht_refusals
+    PASS [ 0.442 ] test_pelt
+    PASS [ 0.450 ] test_wavelet_packet
 --------
-Summary [ 18.585 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 20.002 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

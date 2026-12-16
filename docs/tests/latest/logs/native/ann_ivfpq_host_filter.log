@@ -1,6 +1,7 @@
+1597210 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bf780000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ann_ivfpq_host_filter.mojo 
-    PASS [ 8.640 ] test_ivfpq_host_filter
+    PASS [ 2.697 ] test_ivfpq_host_filter
 --------
-Summary [ 8.640 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.697 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,22 +1,24 @@
+2080071 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13e200000000, nodemask=1)
+2080071 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59cdc0000000, nodemask=2)
 
 Running 17 tests for bin/tslink-inc/native/parity_b_prep_check.mojo 
-    PASS [ 1.863 ] test_minmax_inverse_round_trip
-    PASS [ 0.712 ] test_maxabs_values_and_nan
-    PASS [ 0.112 ] test_binarizer_threshold
-    PASS [ 0.124 ] test_normalizer_l2
-    PASS [ 0.361 ] test_polynomial_values
-    PASS [ 0.795 ] test_variance_threshold
-    PASS [ 0.948 ] test_select_k_best
-    PASS [ 0.461 ] test_spline_partition_of_unity
-    PASS [ 26.408 ] test_power_round_trip
-    PASS [ 0.999 ] test_quantile_unit_interval
-    PASS [ 0.511 ] test_kbins_uniform_ordinal
-    PASS [ 0.399 ] test_simple_imputer_mean
-    PASS [ 12.506 ] test_iterative_imputer
-    PASS [ 1.945 ] test_gaussian_nb
-    PASS [ 3.063 ] test_categorical_nb_partial
-    PASS [ 9.988 ] test_scores_are_accuracy
-    PASS [ 3.511 ] test_lda_fit_transform
+    PASS [ 3.794 ] test_minmax_inverse_round_trip
+    PASS [ 1.315 ] test_maxabs_values_and_nan
+    PASS [ 0.306 ] test_binarizer_threshold
+    PASS [ 0.739 ] test_normalizer_l2
+    PASS [ 1.817 ] test_polynomial_values
+    PASS [ 5.521 ] test_variance_threshold
+    PASS [ 2.335 ] test_select_k_best
+    PASS [ 0.855 ] test_spline_partition_of_unity
+    PASS [ 81.196 ] test_power_round_trip
+    PASS [ 0.964 ] test_quantile_unit_interval
+    PASS [ 0.721 ] test_kbins_uniform_ordinal
+    PASS [ 0.446 ] test_simple_imputer_mean
+    PASS [ 12.497 ] test_iterative_imputer
+    PASS [ 1.705 ] test_gaussian_nb
+    PASS [ 5.930 ] test_categorical_nb_partial
+    PASS [ 22.633 ] test_scores_are_accuracy
+    PASS [ 6.624 ] test_lda_fit_transform
 --------
-Summary [ 64.714 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 149.407 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
 

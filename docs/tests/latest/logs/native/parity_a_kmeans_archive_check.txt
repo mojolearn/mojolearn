@@ -1,15 +1,16 @@
 check: parity_a_kmeans_archive_check
 own_sha256: 0f881cbdac8ebd024fa6e4d55482bef7fa687930b657f0908a7771135d6a0506
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 20480
 --- first error ---
+1601554 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a5140000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_kmeans_archive_check.mojo 
-    PASS [ 3.506 ] test_kmeans_archive_refusals
+    PASS [ 3.471 ] test_kmeans_archive_refusals
 --------
-Summary [ 3.506 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.471 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,19 +1,20 @@
 check: training_small_mlp
 own_sha256: f89164db0602c6bdcbb93ee4fbe7ae19dd32f66fe711eb64a4e88f6390133c26
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 22528
 --- first error ---
+1596804 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x591780000000, nodemask=2)
 
 Running 5 tests for bin/tsstage/checks/native_tests/training_small_mlp.mojo 
-    PASS [ 0.602 ] test_adamw
-    PASS [ 0.050 ] test_loss_and_grads
-    PASS [ 0.062 ] test_sessions
-    PASS [ 0.027 ] test_parallel_gradient
-    PASS [ 0.030 ] test_parallel_apply
+    PASS [ 0.937 ] test_adamw
+    PASS [ 0.127 ] test_loss_and_grads
+    PASS [ 0.179 ] test_sessions
+    PASS [ 0.087 ] test_parallel_gradient
+    PASS [ 0.096 ] test_parallel_apply
 --------
-Summary [ 0.774 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1.427 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

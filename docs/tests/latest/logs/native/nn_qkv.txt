@@ -1,16 +1,18 @@
 check: nn_qkv
 own_sha256: ef54216d989d9d40c7b34b99b19e13f4d4a753ee28ac8e1d20113d5f20010764
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 22528
 --- first error ---
+1609433 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x736280000000, nodemask=1)
+1609433 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bdf80000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_nn_qkv.mojo 
-    PASS [ 13.456 ] test_nn_qkv_cases
-    PASS [ 0.031 ] test_nn_qkv_refusals
+    PASS [ 27.994 ] test_nn_qkv_cases
+    PASS [ 0.053 ] test_nn_qkv_refusals
 --------
-Summary [ 13.487 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 28.047 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

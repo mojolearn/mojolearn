@@ -1,15 +1,17 @@
 check: ops_session
 own_sha256: 517c8030e3879cd500845df414aa635152c970af7a3b21b0a6d9709903765d3b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 28672
 --- first error ---
+1620812 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x727a80000000, nodemask=1)
+1620812 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bb980000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ops_session.mojo 
-    PASS [ 3.039 ] test_host_fixtures
+    PASS [ 3.225 ] test_host_fixtures
 --------
-Summary [ 3.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.225 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

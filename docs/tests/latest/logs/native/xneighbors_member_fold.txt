@@ -1,15 +1,16 @@
 check: xneighbors_member_fold
 own_sha256: 5af2ddbbe21f129ec7b640e7f7582d0d7621e1cbc16f2304d1391a69eef80f55
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 20480
 --- first error ---
+1606987 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a2a80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xneighbors_member_fold.mojo 
-    PASS [ 9.408 ] test_host_fixtures
+    PASS [ 0.388 ] test_host_fixtures
 --------
-Summary [ 9.408 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.388 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,17 @@
 check: batch_source
 own_sha256: 073ea4229e500f747bd3742f3c4432aba8d307d89666e122736800f05148fc27
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 26624
 --- first error ---
+1623240 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a9f40000000, nodemask=2)
+1623248 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11e8c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_batch_source.mojo 
-    PASS [ 25.443 ] test_batch_source
+    PASS [ 68.694 ] test_batch_source
 --------
-Summary [ 25.443 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 68.694 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

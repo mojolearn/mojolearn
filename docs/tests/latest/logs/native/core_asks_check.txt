@@ -1,21 +1,23 @@
 check: core_asks_check
 own_sha256: ad8c5f16d5f74208bb7a37bd9b9dd9585295f1a3332e1a7b0fb2f355519f71a2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 20480
 --- first error ---
+1610037 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59e340000000, nodemask=2)
+1610037 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x109780000000, nodemask=1)
 
 Running 7 tests for bin/tsgen/ts_core_asks_check.mojo 
-    PASS [ 0.043 ] test_a_byte_string_by_the_type
-    PASS [ 0.009 ] test_a_name_by_the_parameter
-    PASS [ 0.018 ] test_a_listed_container_by_the_type
-    PASS [ 0.006 ] test_a_dict_by_the_type
-    PASS [ 0.008 ] test_a_tuple_holding_none_by_the_type
-    PASS [ 0.015 ] test_a_function_values_by_its_params
-    PASS [ 0.010 ] test_column_names_and_label_keys
+    PASS [ 0.078 ] test_a_byte_string_by_the_type
+    PASS [ 0.019 ] test_a_name_by_the_parameter
+    PASS [ 0.036 ] test_a_listed_container_by_the_type
+    PASS [ 0.010 ] test_a_dict_by_the_type
+    PASS [ 0.014 ] test_a_tuple_holding_none_by_the_type
+    PASS [ 0.031 ] test_a_function_values_by_its_params
+    PASS [ 0.017 ] test_column_names_and_label_keys
 --------
-Summary [ 0.112 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.207 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

@@ -1,3 +1,4 @@
+1616099 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x328980000000, nodemask=1)
    OK   supplied.row.by_hand
    OK   supplied.row.repeated_column
    OK   supplied.row.column_past_n
@@ -11,7 +12,7 @@
 supplied_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_umap_supplied_graph_host_check.mojo 
-    PASS [ 43.803 ] test_supplied_graph_host
+    PASS [ 267.034 ] test_supplied_graph_host
 --------
-Summary [ 43.803 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 267.034 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

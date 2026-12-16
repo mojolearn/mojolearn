@@ -1,15 +1,17 @@
 check: parity_a_refusals_check_suite
 own_sha256: 9ba22b35657034fff4249b5db7d20578162fa3d671f946f7acf00de408ef4d12
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 22528
 --- first error ---
+2075420 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b1940000000, nodemask=2)
+2075420 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x331ac0000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_refusals_check_suite.mojo 
-    PASS [ 53.436 ] test_single_row_refusals
+    PASS [ 78.444 ] test_single_row_refusals
 --------
-Summary [ 53.436 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 78.444 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

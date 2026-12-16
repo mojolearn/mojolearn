@@ -1,18 +1,19 @@
 check: parity_b_options_check
 own_sha256: e6f33b69c400b2a6ae2d14679722a860e9a6b969e46a7ce4c03e8e76edb305e7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 20480
 --- first error ---
+2077112 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78c580000000, nodemask=2)
 
 Running 4 tests for bin/tslink-inc/native/parity_b_options_check.mojo 
-    PASS [ 7.665 ] test_scrublet_refusals
-    PASS [ 0.737 ] test_umap_options
-    PASS [ 4.909 ] test_svc_probability
-    PASS [ 15.034 ] test_mlp_shapes
+    PASS [ 11.845 ] test_scrublet_refusals
+    PASS [ 1.734 ] test_umap_options
+    PASS [ 7.674 ] test_svc_probability
+    PASS [ 21.380 ] test_mlp_shapes
 --------
-Summary [ 28.346 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 42.634 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

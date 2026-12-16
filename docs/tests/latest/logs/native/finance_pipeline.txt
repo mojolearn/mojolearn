@@ -1,15 +1,17 @@
 check: finance_pipeline
 own_sha256: 4c6d3c40181a810d907f39f44ef8285f2debaffaeb45703c133da82f00d78f83
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 22528
 --- first error ---
+1606620 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30df00000000, nodemask=1)
+1606620 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a65c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_finance_pipeline.mojo 
-    PASS [ 29.855 ] test_returns_to_weights
+    PASS [ 39.718 ] test_returns_to_weights
 --------
-Summary [ 29.855 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 39.718 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

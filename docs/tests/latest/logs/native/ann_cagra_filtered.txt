@@ -1,15 +1,16 @@
 check: ann_cagra_filtered
 own_sha256: 4db07a7e971ee4d0e31d9bc974ad6e616af2340abe0173f6ccd68ce937db434f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 20480
 --- first error ---
+1596720 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10fa00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_ann_cagra_filtered.mojo 
-    PASS [ 6.031 ] test_cagra_filtered
+    PASS [ 7.409 ] test_cagra_filtered
 --------
-Summary [ 6.031 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.409 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

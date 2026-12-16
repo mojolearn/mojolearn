@@ -5,11 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27028
+maxrss_kb: 22528
 --- first error ---
+1600602 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x787f40000000, nodemask=2)
+1600602 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x105f00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_msel_split_stratified_res.mojo 
-    PASS [ 4.689 ] test_stratified_res
+    PASS [ 3.694 ] test_stratified_res
 --------
-Summary [ 4.689 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.694 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

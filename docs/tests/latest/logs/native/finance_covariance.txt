@@ -1,20 +1,21 @@
 check: finance_covariance
 own_sha256: aaa8436519dda536e8db0e46102f46eae25b2f7d829d4910952f06c56b72f178
 rc: 0
-seconds: 0
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 22528
 --- first error ---
+1599668 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5aaa00000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_finance_covariance.mojo 
-    PASS [ 0.023 ] test_bodies
-    PASS [ 28.723 ] test_ledoit_wolf
-    PASS [ 16.810 ] test_oas
-    PASS [ 19.623 ] test_shrunk_and_empirical
-    PASS [ 23.272 ] test_queries
-    PASS [ 2.189 ] test_functions
+    PASS [ 0.049 ] test_bodies
+    PASS [ 29.885 ] test_ledoit_wolf
+    PASS [ 11.997 ] test_oas
+    PASS [ 11.895 ] test_shrunk_and_empirical
+    PASS [ 15.992 ] test_queries
+    PASS [ 1.644 ] test_functions
 --------
-Summary [ 90.642 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 71.466 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

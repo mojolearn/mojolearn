@@ -5,12 +5,13 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 20480
 --- first error ---
+2392052 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ab000000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_parity_a_medimg_check.mojo 
-    PASS [ 8.156 ] test_confusion_rates
-    PASS [ 0.023 ] test_metric_names
+    PASS [ 10.019 ] test_confusion_rates
+    PASS [ 0.037 ] test_metric_names
 --------
-Summary [ 8.179 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 10.057 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

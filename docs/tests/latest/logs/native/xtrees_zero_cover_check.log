@@ -1,7 +1,8 @@
+3561202 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aa480000000, nodemask=2)
 PASS zero-cover TreeSHAP 0 1073741824
 
 Running 1 tests for bin/tsgen/ts_xtrees_zero_cover_check.mojo 
-    PASS [ 0.290 ] test_zero_cover_check
+    PASS [ 0.418 ] test_zero_cover_check
 --------
-Summary [ 0.290 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.418 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

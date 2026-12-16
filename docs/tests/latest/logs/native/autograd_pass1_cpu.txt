@@ -1,11 +1,11 @@
 check: autograd_pass1_cpu
 own_sha256: c21a8d52b32248e41203c0cb1a8d34486ee969ab9d800aed2740124749c67791
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 22528
 --- first error ---
 PASS pass1/core/bias elements 4 digest 6174848324179253994
 PASS pass1/core/unreached elements 4 bits equal, digest 3554543661169652019
@@ -18,7 +18,7 @@ PASS pass1/core/accumulate/reshape_operand elements 12 digest 399904006550703507
 PASS pass1_cases 5
 
 Running 1 tests for bin/tsgen/ts_autograd_pass1_cpu.mojo 
-    PASS [ 0.613 ] test_pass1_cpu
+    PASS [ 0.902 ] test_pass1_cpu
 --------
-Summary [ 0.613 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.902 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

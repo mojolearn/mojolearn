@@ -1,15 +1,17 @@
 check: kmeans_member_scope
 own_sha256: 7d4537bec01735126e712613122aab375f8f7c57ac6e8dd25d10065857e4f3c8
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 24576
 --- first error ---
+2402882 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x518040000000, nodemask=1)
+2402882 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b1740000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_kmeans_member_scope.mojo 
-    PASS [ 1.792 ] test_kmeans_member_scope
+    PASS [ 4.073 ] test_kmeans_member_scope
 --------
-Summary [ 1.792 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.073 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

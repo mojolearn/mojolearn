@@ -1,15 +1,17 @@
 check: decomp_holtwinters_inference
-own_sha256: bd1d2888f59867c12656aab725f1e45fd4733f198e50c79c6651a0a8a0212f4b
+own_sha256: a00e4118763a61167052e09ba9e75752f4af4c15ef7c0f2997d193fc1c6948d1
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 22528
 --- first error ---
+54738 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x509100000000, nodemask=1)
+55245 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59e480000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_decomp_holtwinters_inference.mojo 
-    PASS [ 9.381 ] test_fixtures
+    PASS [ 12.090 ] test_fixtures
 --------
-Summary [ 9.381 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.090 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

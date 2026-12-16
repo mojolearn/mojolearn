@@ -5,11 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 24576
 --- first error ---
+2067118 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x787e80000000, nodemask=2)
+2067281 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32a640000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_iterimp_meta_check.mojo 
-    PASS [ 19.349 ] test_iterimp_meta
+    PASS [ 15.667 ] test_iterimp_meta
 --------
-Summary [ 19.349 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.667 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

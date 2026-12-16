@@ -1,16 +1,18 @@
 check: parity_a_pca_check
 own_sha256: 6ff07b6efd148f86562f313889865bed7c35a11486e2a2e4d5e1198f2aa471f1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 22528
 --- first error ---
+1610446 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51f240000000, nodemask=1)
+1610446 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x598dc0000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_parity_a_pca_check.mojo 
-    PASS [ 3.264 ] test_pca_shape_and_solver_refusals
-    PASS [ 1.443 ] test_pca_whitening_state_refusals
+    PASS [ 2.569 ] test_pca_shape_and_solver_refusals
+    PASS [ 0.576 ] test_pca_whitening_state_refusals
 --------
-Summary [ 4.708 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.146 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

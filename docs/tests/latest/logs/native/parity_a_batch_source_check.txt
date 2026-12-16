@@ -1,15 +1,17 @@
 check: parity_a_batch_source_check
 own_sha256: f7d34d4ba03edaeff87e0aca4ad76c3fb554f67f15388f2f34ae0074df8e71bd
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 16384
 --- first error ---
+1609423 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0400000000, nodemask=2)
+1609423 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71c280000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_batch_source_check.mojo 
-    PASS [ 10.151 ] test_batch_source_refusals
+    PASS [ 22.459 ] test_batch_source_refusals
 --------
-Summary [ 10.151 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.459 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

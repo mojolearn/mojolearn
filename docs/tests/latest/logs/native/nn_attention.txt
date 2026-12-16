@@ -1,24 +1,24 @@
 check: nn_attention
 own_sha256: 5796ad2e96fbe2ffb555d877a9bde639c6cb6b9dab69ebeb9fe1f488602cb410
 rc: 0
-seconds: 8
+seconds: 9
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 24576
 --- first error ---
-NN_ATTENTION encoder_post_relu re-probe 432 grad 0.0042626304 fd h 0.010594785213470459 h/4 0.009563446044921875 right h/16 0.00426483154296875 left h/16 0.00690460205078125
 NN_ATTENTION encoder_post_relu re-probe 488 grad 0.037312906 fd h 0.032011985778808594 h/4 0.03731179237365723 right h/16 0.03732490539550781 left h/16 0.03731822967529297
 NN_ATTENTION encoder_post_relu params 722 digest 766202546896300604
 NN_ATTENTION encoder_pre_gelu params 722 digest 13957272990074172077
 NN_ATTENTION decoder_post params 1026 digest 14852277848215339205
 PASS NN_ATTENTION layers 9
+1706582 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x188680000000, nodemask=2)
 NN_ATTENTION copy host loss 1.6571403 -> 0.00040081586 held-out token accuracy 1.0
 PASS NN_ATTENTION copy
 
 Running 2 tests for bin/tsgen/ts_nn_attention.mojo 
-    PASS [ 31.617 ] test_nn_attention_layers
-    PASS [ 7154.982 ] test_nn_attention_copy
+    PASS [ 116.727 ] test_nn_attention_layers
+    PASS [ 8319.998 ] test_nn_attention_copy
 --------
-Summary [ 7186.600 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8436.725 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

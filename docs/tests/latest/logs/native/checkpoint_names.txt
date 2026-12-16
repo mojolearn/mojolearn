@@ -5,14 +5,16 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 26624
 --- first error ---
+1617305 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x505140000000, nodemask=1)
+1617305 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a2a00000000, nodemask=2)
 PASS CHECKPOINT_NAMES multihead_attention saved and loaded, 410 parameters
 PASS CHECKPOINT_NAMES 40-character name saved and loaded; version 1 refused
 
 Running 2 tests for bin/tsgen/ts_checkpoint_names.mojo 
-    PASS [ 10.330 ] test_checkpoint_saves_multihead_attention
-    PASS [ 1.180 ] test_checkpoint_forty_character_name
+    PASS [ 16.070 ] test_checkpoint_saves_multihead_attention
+    PASS [ 2.300 ] test_checkpoint_forty_character_name
 --------
-Summary [ 11.510 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 18.370 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

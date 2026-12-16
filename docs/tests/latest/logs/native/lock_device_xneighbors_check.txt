@@ -5,17 +5,19 @@ seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 20480
 --- first error ---
+2070597 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19e8c0000000, nodemask=2)
+2070830 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1361c0000000, nodemask=1)
 
 Running 7 tests for bin/tslink-inc/native/lock_device_xneighbors_check.mojo 
-    PASS [ 4.894 ] test_polynomial_count_sketch_threads
-    PASS [ 4.271 ] test_additive_chi2_threads
-    PASS [ 3.522 ] test_skewed_chi2_threads
-    PASS [ 2.232 ] test_knn_imputer_threads
-    PASS [ 2.281 ] test_nearest_centroid_threads
-    PASS [ 10.100 ] test_local_outlier_factor_threads
-    PASS [ 4.329 ] test_phenograph_threads
+    PASS [ 5.942 ] test_polynomial_count_sketch_threads
+    PASS [ 6.366 ] test_additive_chi2_threads
+    PASS [ 7.341 ] test_skewed_chi2_threads
+    PASS [ 4.713 ] test_knn_imputer_threads
+    PASS [ 5.985 ] test_nearest_centroid_threads
+    PASS [ 12.776 ] test_local_outlier_factor_threads
+    PASS [ 12.852 ] test_phenograph_threads
 --------
-Summary [ 31.632 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 55.977 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

@@ -1,19 +1,21 @@
 check: archive_parser
 own_sha256: 590102b21543e4f688f37ae22817156ab40b5cf8d101747203ca600b2fbe21e4
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 20480
 --- first error ---
+1598747 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b9ac0000000, nodemask=2)
+1598747 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50ca80000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_archive_parser.mojo 
-    PASS [ 8.009 ] test_numeric
-    PASS [ 1.682 ] test_metadata
-    PASS [ 4.362 ] test_npy_refusal
-    PASS [ 5.247 ] test_unicode
-    PASS [ 3.081 ] test_zip
+    PASS [ 3.433 ] test_numeric
+    PASS [ 0.872 ] test_metadata
+    PASS [ 0.842 ] test_npy_refusal
+    PASS [ 2.660 ] test_unicode
+    PASS [ 3.023 ] test_zip
 --------
-Summary [ 22.384 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 10.833 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

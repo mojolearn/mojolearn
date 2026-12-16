@@ -1,6 +1,8 @@
+1618785 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58ba40000000, nodemask=2)
+1618854 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x311a00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_theta_state.mojo 
-    PASS [ 4.304 ] test_theta_state
+    PASS [ 4.384 ] test_theta_state
 --------
-Summary [ 4.304 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.384 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

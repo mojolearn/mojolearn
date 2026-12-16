@@ -1,6 +1,8 @@
+1958261 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ad580000000, nodemask=2)
+1958438 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x732dc0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_neural_fit_loop.mojo 
-    PASS [ 8.622 ] test_neural_fit_loop
+    PASS [ 13.798 ] test_neural_fit_loop
 --------
-Summary [ 8.622 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.798 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,17 @@
 check: lock_device_cholesky_check
 own_sha256: d6decf3ac221453720613e2eacb01729e7a307991c10202152c1a4e846af836e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28032
+maxrss_kb: 24576
 --- first error ---
+2067210 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x530740000000, nodemask=1)
+2067210 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19c5c0000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/lock_device_cholesky_check.mojo 
-    PASS [ 6.870 ] test_cholesky_threads
+    PASS [ 13.418 ] test_cholesky_threads
 --------
-Summary [ 6.870 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.418 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

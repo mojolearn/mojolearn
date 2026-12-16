@@ -1,8 +1,9 @@
+2076334 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a01c0000000, nodemask=2)
 
 Running 3 tests for bin/tslink-inc/native/parity_c_misc_check.mojo 
-    PASS [ 24.126 ] test_tsne
-    PASS [ 0.410 ] test_bpe_refusals
-    PASS [ 3.809 ] test_layer_norm
+    PASS [ 17.755 ] test_tsne
+    PASS [ 0.557 ] test_bpe_refusals
+    PASS [ 1.686 ] test_layer_norm
 --------
-Summary [ 28.345 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 19.999 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

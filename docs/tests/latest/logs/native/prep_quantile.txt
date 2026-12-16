@@ -1,15 +1,17 @@
 check: prep_quantile
 own_sha256: 6267a9d21ec04f39b4d18ed2af52c53876e57dda8c632ace4f776f7648de62de
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 24576
 --- first error ---
+1601613 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x124880000000, nodemask=1)
+1601822 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x180500000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_prep_quantile.mojo 
-    PASS [ 23.615 ] test_quantile
+    PASS [ 19.313 ] test_quantile
 --------
-Summary [ 23.615 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.313 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

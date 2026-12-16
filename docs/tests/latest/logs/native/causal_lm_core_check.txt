@@ -1,15 +1,16 @@
 check: causal_lm_core_check
 own_sha256: 8286846a1b53067e05a17853706a9d961d2fbb37f588e3c3652a07e21fa2a78b
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 21684
 --- first error ---
+1617665 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51e6c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_causal_lm_core_check.mojo 
-    PASS [ 4.458 ] test_causal_lm_core
+    PASS [ 13.811 ] test_causal_lm_core
 --------
-Summary [ 4.458 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.811 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

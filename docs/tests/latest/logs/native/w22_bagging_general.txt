@@ -1,15 +1,17 @@
 check: w22_bagging_general
 own_sha256: 3ef8a32ea58eaa3dd81554805f3868c97f759badb6d24e18e9cccc8621e71ce7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 22528
 --- first error ---
+2079430 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x387400000000, nodemask=2)
+2079540 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x105000000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/w22_bagging_general.mojo 
-    PASS [ 8.563 ] test_general_bagging
+    PASS [ 13.423 ] test_general_bagging
 --------
-Summary [ 8.563 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.423 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

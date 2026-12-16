@@ -1,23 +1,24 @@
+3553261 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b5e00000000, nodemask=2)
 
 Running 18 tests for bin/tsgen/ts_xtrees_tree_import_check.mojo 
-    PASS [ 0.409 ] test_xgboost_regression
-    PASS [ 0.099 ] test_xgboost_logistic_softprob_dart
-    PASS [ 0.016 ] test_xgboost_categorical
-    PASS [ 0.041 ] test_lightgbm_numerical
-    PASS [ 0.009 ] test_lightgbm_categorical
-    PASS [ 0.024 ] test_lightgbm_multiclass_average
-    PASS [ 0.117 ] test_xgboost_class_order_dart_and_parallel_trees
-    PASS [ 0.149 ] test_xgboost_log_link_and_ranking_objectives
-    PASS [ 0.046 ] test_lightgbm_linear_trees
-    PASS [ 0.035 ] test_feature_names
-    PASS [ 3.021 ] test_catboost_exported_models
-    PASS [ 0.117 ] test_catboost_integer_categories_and_invalid_rows
-    PASS [ 0.515 ] test_catboost_invalid_split_and_missing_ctr_table
-    PASS [ 0.042 ] test_catboost_invalid_tree_shape_and_values
-    PASS [ 0.043 ] test_catboost_scalar_bias
-    PASS [ 0.034 ] test_catboost_numerical_tree_shap
-    PASS [ 0.033 ] test_catboost_one_hot_tree_shap
-    PASS [ 0.042 ] test_refusals
+    PASS [ 0.509 ] test_xgboost_regression
+    PASS [ 0.351 ] test_xgboost_logistic_softprob_dart
+    PASS [ 0.029 ] test_xgboost_categorical
+    PASS [ 0.081 ] test_lightgbm_numerical
+    PASS [ 0.018 ] test_lightgbm_categorical
+    PASS [ 0.047 ] test_lightgbm_multiclass_average
+    PASS [ 0.222 ] test_xgboost_class_order_dart_and_parallel_trees
+    PASS [ 0.282 ] test_xgboost_log_link_and_ranking_objectives
+    PASS [ 0.097 ] test_lightgbm_linear_trees
+    PASS [ 0.063 ] test_feature_names
+    PASS [ 5.549 ] test_catboost_exported_models
+    PASS [ 0.207 ] test_catboost_integer_categories_and_invalid_rows
+    PASS [ 0.929 ] test_catboost_invalid_split_and_missing_ctr_table
+    PASS [ 0.068 ] test_catboost_invalid_tree_shape_and_values
+    PASS [ 0.081 ] test_catboost_scalar_bias
+    PASS [ 0.075 ] test_catboost_numerical_tree_shap
+    PASS [ 0.057 ] test_catboost_one_hot_tree_shap
+    PASS [ 0.072 ] test_refusals
 --------
-Summary [ 4.801 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 8.746 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

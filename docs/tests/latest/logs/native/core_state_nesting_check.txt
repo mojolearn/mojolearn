@@ -1,15 +1,16 @@
 check: core_state_nesting_check
 own_sha256: 17bd1019a68a7d53be5db9bc19f7979358d8bbbcdebd4f402dd1c8c25e963f13
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 22528
 --- first error ---
+49540 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a63c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_state_nesting_check.mojo 
-    PASS [ 0.027 ] test_nesting_fields_list_each_path_once
+    PASS [ 0.031 ] test_nesting_fields_list_each_path_once
 --------
-Summary [ 0.027 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.031 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

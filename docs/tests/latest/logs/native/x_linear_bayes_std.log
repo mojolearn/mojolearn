@@ -1,6 +1,8 @@
+1598149 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38cf00000000, nodemask=2)
+1598316 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10f240000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_x_linear_bayes_std.mojo 
-    PASS [ 9.929 ] test_bayes_predict_std
+    PASS [ 5.895 ] test_bayes_predict_std
 --------
-Summary [ 9.929 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

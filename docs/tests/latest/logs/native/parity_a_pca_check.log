@@ -1,7 +1,9 @@
+1610446 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51f240000000, nodemask=1)
+1610446 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x598dc0000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_parity_a_pca_check.mojo 
-    PASS [ 3.264 ] test_pca_shape_and_solver_refusals
-    PASS [ 1.443 ] test_pca_whitening_state_refusals
+    PASS [ 2.569 ] test_pca_shape_and_solver_refusals
+    PASS [ 0.576 ] test_pca_whitening_state_refusals
 --------
-Summary [ 4.708 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.146 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 22528
 --- first error ---
+2391933 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x332f40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_statespace.mojo 
-    PASS [ 18.523 ] test_statespace_oracle
+    PASS [ 10.214 ] test_statespace_oracle
 --------
-Summary [ 18.523 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.214 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

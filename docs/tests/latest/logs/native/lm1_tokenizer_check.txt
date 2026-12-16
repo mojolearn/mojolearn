@@ -1,23 +1,24 @@
 check: lm1_tokenizer_check
 own_sha256: bfc312a29231653cf9deebb02837f0178f9db682ccae2003603abc1e1763422c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 22528
 --- first error ---
+2404923 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a2e00000000, nodemask=2)
 
 Running 9 tests for bin/tsgen/ts_lm1_tokenizer_check.mojo 
-    PASS [ 0.009 ] test_utf8_replace
-    PASS [ 0.002 ] test_utf8_ignore_and_backslashreplace
-    PASS [ 0.015 ] test_utf8_strict_words
-    PASS [ 0.034 ] test_repr_and_identity
+    PASS [ 0.019 ] test_utf8_replace
+    PASS [ 0.005 ] test_utf8_ignore_and_backslashreplace
+    PASS [ 0.033 ] test_utf8_strict_words
+    PASS [ 0.070 ] test_repr_and_identity
     PASS [ 0.001 ] test_step_base
-    PASS [ 0.025 ] test_expected_vocabulary
-    PASS [ 0.424 ] test_token_bytes_tokenizer
-    PASS [ 0.022 ] test_trained_by_name
-    PASS [ 0.011 ] test_vocab_merge_pairs
+    PASS [ 0.045 ] test_expected_vocabulary
+    PASS [ 1.889 ] test_token_bytes_tokenizer
+    PASS [ 0.040 ] test_trained_by_name
+    PASS [ 0.019 ] test_vocab_merge_pairs
 --------
-Summary [ 0.545 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 2.124 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

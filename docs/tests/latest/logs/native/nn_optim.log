@@ -1,25 +1,27 @@
+1958231 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x701ac0000000, nodemask=1)
+1958395 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x796280000000, nodemask=2)
 PASS NN_OPTIM steps 7
 PASS NN_OPTIM schedules 151 values
-NN_OPTIM fit rmsprop loss 1.0629113 -> 0.08613359
 NN_OPTIM fit cosine loss 1.5097411 -> 0.15150805
 NN_OPTIM fit rmsprop momentum loss 1.2067425 -> 0.085453406
+NN_OPTIM fit rmsprop loss 1.0629113 -> 0.08613359
 NN_OPTIM fit multi_step loss 1.5097411 -> 0.14534646
-NN_OPTIM fit linear_warmup loss 1.7005314 -> 0.15575752
-NN_OPTIM fit rmsprop centered loss 1.0615982 -> 0.0856485
 NN_OPTIM fit adagrad loss 1.0190599 -> 0.108518585
+NN_OPTIM fit rmsprop centered loss 1.0615982 -> 0.0856485
+NN_OPTIM fit linear_warmup loss 1.7005314 -> 0.15575752
 NN_OPTIM fit one_cycle loss 1.7789562 -> 0.15986887
-NN_OPTIM fit reduce_on_plateau loss 1.5097411 -> 0.16063349
-NN_OPTIM fit lamb loss 1.5626886 -> 0.04101443
 NN_OPTIM fit rmsprop centered momentum loss 1.2047608 -> 0.085132375
+NN_OPTIM fit lamb loss 1.5626886 -> 0.04101443
+NN_OPTIM fit reduce_on_plateau loss 1.5097411 -> 0.16063349
 NN_OPTIM fit warm_restarts loss 1.5097411 -> 0.14926349
 PASS NN_OPTIM fits 12
 PASS NN_OPTIM batch-norm state untouched by lamb, rmsprop, adagrad
 
 Running 4 tests for bin/tsgen/ts_nn_optim.mojo 
-    PASS [ 0.590 ] test_nn_optim_steps
-    PASS [ 50.903 ] test_nn_optim_schedules
-    PASS [ 11.582 ] test_nn_optim_fits
-    PASS [ 0.369 ] test_nn_optim_batch_norm_state
+    PASS [ 1.737 ] test_nn_optim_steps
+    PASS [ 135.620 ] test_nn_optim_schedules
+    PASS [ 30.007 ] test_nn_optim_fits
+    PASS [ 3.774 ] test_nn_optim_batch_norm_state
 --------
-Summary [ 63.445 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 171.140 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

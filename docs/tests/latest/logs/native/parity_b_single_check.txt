@@ -5,20 +5,20 @@ seconds: 1
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 22528
 --- first error ---
-    PASS [ 54.752 ] test_scrublet_shapes
-    PASS [ 50.720 ] test_scrublet_sim_higher
-    PASS [ 82.230 ] test_scrublet_csr_twin
-    PASS [ 132.524 ] test_scrublet_seed
-    PASS [ 80.445 ] test_scrublet_fit_predict
-    PASS [ 25.907 ] test_scrublet_gene_mask
-    PASS [ 3.715 ] test_scrublet_mask_refusals
-    PASS [ 22.561 ] test_embedding_eigen_tol
-    PASS [ 3.109 ] test_embedding_shape_repeat
-    PASS [ 0.304 ] test_embedding_refusals
-    PASS [ 16.511 ] test_predict_nearest
-    PASS [ 85.033 ] test_predict_precomputed
+    PASS [ 56.044 ] test_scrublet_shapes
+    PASS [ 35.041 ] test_scrublet_sim_higher
+    PASS [ 67.046 ] test_scrublet_csr_twin
+    PASS [ 115.278 ] test_scrublet_seed
+    PASS [ 53.641 ] test_scrublet_fit_predict
+    PASS [ 23.590 ] test_scrublet_gene_mask
+    PASS [ 3.834 ] test_scrublet_mask_refusals
+    PASS [ 34.231 ] test_embedding_eigen_tol
+    PASS [ 3.108 ] test_embedding_shape_repeat
+    PASS [ 0.389 ] test_embedding_refusals
+    PASS [ 17.542 ] test_predict_nearest
+    PASS [ 82.880 ] test_predict_precomputed
 --------
-Summary [ 557.815 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 492.630 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,16 @@
 check: member_image_limits
 own_sha256: 1142a2abe62f4fa524f9a25015c7df161fb3c2344407b47e5c38761cf805ffa3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26172
+maxrss_kb: 22528
 --- first error ---
+2071006 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79d740000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_member_image_limits.mojo 
-    PASS [ 3.516 ] test_member_image_limits
+    PASS [ 6.441 ] test_member_image_limits
 --------
-Summary [ 3.516 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.441 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,20 +1,21 @@
 check: parity_c_session_check
 own_sha256: a63e78e9279cf989a31d8197657fd5386039221c17428cd0435b4c9b2dc69021
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 24576
 --- first error ---
+2079797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x327200000000, nodemask=1)
 
 Running 6 tests for bin/tslink-inc/native/parity_c_session_check.mojo 
-    PASS [ 8.100 ] test_conv
-    PASS [ 1.761 ] test_pool
-    PASS [ 1.104 ] test_resize_pad
-    PASS [ 0.540 ] test_extra
-    PASS [ 0.879 ] test_rest
-    PASS [ 2.318 ] test_flip_scatter
+    PASS [ 9.957 ] test_conv
+    PASS [ 0.994 ] test_pool
+    PASS [ 0.857 ] test_resize_pad
+    PASS [ 0.733 ] test_extra
+    PASS [ 1.063 ] test_rest
+    PASS [ 0.941 ] test_flip_scatter
 --------
-Summary [ 14.704 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 14.548 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

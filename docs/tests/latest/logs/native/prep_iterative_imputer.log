@@ -1,17 +1,18 @@
+1611205 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x392000000000, nodemask=2)
 
 Running 12 tests for bin/tsgen/ts_prep_iterative_imputer.mojo 
-    PASS [ 36.662 ] test_iterative
-    PASS [ 16.279 ] test_iterative_single_feature
-    PASS [ 16.191 ] test_iterative_empty_kept
-    PASS [ 211.235 ] test_iterative_class_labels
-    PASS [ 8.093 ] test_iterative_classifier
-    PASS [ 413.628 ] test_iterative_logistic_classifier
-    PASS [ 894.887 ] test_iterative_indicator
-    PASS [ 71.248 ] test_iterative_random
-    PASS [ 78.081 ] test_iterative_posterior
-    PASS [ 33.357 ] test_iterative_estimator
-    PASS [ 35.023 ] test_iterative_estimator_transform
-    PASS [ 83.564 ] test_iterative_estimator_posterior
+    PASS [ 29.773 ] test_iterative
+    PASS [ 14.783 ] test_iterative_single_feature
+    PASS [ 23.437 ] test_iterative_empty_kept
+    PASS [ 229.317 ] test_iterative_class_labels
+    PASS [ 4.116 ] test_iterative_classifier
+    PASS [ 265.309 ] test_iterative_logistic_classifier
+    PASS [ 872.502 ] test_iterative_indicator
+    PASS [ 115.768 ] test_iterative_random
+    PASS [ 124.027 ] test_iterative_posterior
+    PASS [ 65.837 ] test_iterative_estimator
+    PASS [ 56.671 ] test_iterative_estimator_transform
+    PASS [ 86.724 ] test_iterative_estimator_posterior
 --------
-Summary [ 1898.254 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 1888.269 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

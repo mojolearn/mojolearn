@@ -1,6 +1,8 @@
+2077133 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31db40000000, nodemask=1)
+2077133 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x586ec0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_calibrated_fit.mojo 
-    PASS [ 21.469 ] test_trees_calibrated_fit
+    PASS [ 26.551 ] test_trees_calibrated_fit
 --------
-Summary [ 21.469 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 26.551 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

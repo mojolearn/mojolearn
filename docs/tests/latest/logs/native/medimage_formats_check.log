@@ -1,22 +1,23 @@
+2368408 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a0bc0000000, nodemask=2)
 
 Running 17 tests for bin/tsgen/ts_medimage_formats_check.mojo 
-    PASS [ 0.534 ] test_nifti_scaled_read
-    PASS [ 0.605 ] test_nifti_mask_write_gzip
-    PASS [ 0.003 ] test_axcodes
-    PASS [ 5.675 ] test_dicom_series_read_write
-    PASS [ 0.650 ] test_mgh_read_write
-    PASS [ 0.908 ] test_analyze_read_mat_write
-    PASS [ 0.551 ] test_parrec_read
-    PASS [ 0.435 ] test_write_scaling
-    PASS [ 6.915 ] test_dicom_rle_deflated
-    PASS [ 0.061 ] test_jpeg_baseline_and_extended
-    PASS [ 0.008 ] test_jpeg_lossless
-    PASS [ 0.021 ] test_jpeg_ls
-    PASS [ 0.006 ] test_encapsulated_frames
-    PASS [ 2.144 ] test_dicom_jpeg_series
+    PASS [ 0.783 ] test_nifti_scaled_read
+    PASS [ 7.071 ] test_nifti_mask_write_gzip
+    PASS [ 0.006 ] test_axcodes
+    PASS [ 4.468 ] test_dicom_series_read_write
+    PASS [ 1.023 ] test_mgh_read_write
+    PASS [ 2.205 ] test_analyze_read_mat_write
+    PASS [ 1.005 ] test_parrec_read
+    PASS [ 0.824 ] test_write_scaling
+    PASS [ 6.688 ] test_dicom_rle_deflated
+    PASS [ 0.115 ] test_jpeg_baseline_and_extended
+    PASS [ 0.455 ] test_jpeg_lossless
+    PASS [ 0.048 ] test_jpeg_ls
+    PASS [ 0.009 ] test_encapsulated_frames
+    PASS [ 4.480 ] test_dicom_jpeg_series
     PASS [ 0.002 ] test_qform_words
-    PASS [ 0.667 ] test_afni_read
-    PASS [ 0.243 ] test_cifti_gifti_refused
+    PASS [ 1.276 ] test_afni_read
+    PASS [ 0.801 ] test_cifti_gifti_refused
 --------
-Summary [ 19.433 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 31.266 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
 

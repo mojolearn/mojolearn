@@ -1,15 +1,17 @@
 check: tsa_holtwinters_initialization
-own_sha256: 9f66f46811e10c975565e9c6021b6962db6db20f3b82fabfa4e8403802c9d1e1
+own_sha256: e31660a1f6911e62e79e97fc50f26700c1a5d30237ccded826ae55a30e4ddd51
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 18432
 --- first error ---
+52196 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x108540000000, nodemask=1)
+52196 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ac500000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_tsa_holtwinters_initialization.mojo 
-    PASS [ 33.004 ] test_fits_then_records
+    PASS [ 9.758 ] test_fits_then_records
 --------
-Summary [ 33.004 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.758 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

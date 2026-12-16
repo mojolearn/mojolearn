@@ -1,15 +1,16 @@
 check: p3_e0_meta_admit
 own_sha256: 8edf78b93019a3eed4c37c2e65d9bbe0dbab3aee6afe4cd2212ee9c8097517c7
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 20480
 --- first error ---
+1596291 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53c740000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_p3_e0_meta_admit.mojo 
-    PASS [ 7.488 ] test_p3_e0_meta_admit
+    PASS [ 18.415 ] test_p3_e0_meta_admit
 --------
-Summary [ 7.488 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

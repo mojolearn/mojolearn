@@ -1,16 +1,17 @@
 check: autograd_distributed_setup_failure
 own_sha256: 11c0bd15ad3f42d3fc9811e92d009043b570e93f07c83f264a1cd3100c8151f1
 rc: 0
-seconds: 1
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 24576
 --- first error ---
+1620285 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x117840000000, nodemask=1)
 PASS distributed setup exception ownership 21 fault cases
 
 Running 1 tests for bin/tsgen/ts_autograd_distributed_setup_failure.mojo 
-    PASS [ 0.557 ] test_distributed_setup_failure
+    PASS [ 0.781 ] test_distributed_setup_failure
 --------
-Summary [ 0.557 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.781 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

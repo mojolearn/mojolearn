@@ -1,25 +1,27 @@
+2074749 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b6c00000000, nodemask=2)
+2074868 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x123980000000, nodemask=1)
 
 Running 20 tests for bin/tslink-inc/native/parity_b_devices2_check.mojo 
-    PASS [ 68.602 ] test_ensemble_default_device
-    PASS [ 37.668 ] test_ensemble_cpu_device
-    PASS [ 10.179 ] test_member_follows_ensemble
-    PASS [ 27.892 ] test_gbdt_cpu_device
-    PASS [ 24.253 ] test_later_cpu_device
-    PASS [ 0.040 ] test_two_devices_same_bits
-    PASS [ 0.012 ] test_set_params_moves_fit
-    PASS [ 3.409 ] test_explainer_cpu_model
-    PASS [ 167.711 ] test_arima_cpu
-    PASS [ 292.954 ] test_autoarima_cpu
-    PASS [ 0.043 ] test_fitted_on_other_device
-    PASS [ 0.670 ] test_hw_cpu_device
-    PASS [ 1.112 ] test_hw_default_device
-    PASS [ 0.031 ] test_hw_explicit_gpu
-    PASS [ 2.937 ] test_hw_interleave
-    PASS [ 3.832 ] test_hw_construct_again
-    PASS [ 9.874 ] test_hw_saved_model
-    PASS [ 0.024 ] test_column_cpu_words
-    PASS [ 0.012 ] test_scaler_cpu_bytes
-    PASS [ 0.010 ] test_select_cpu_device
+    PASS [ 83.239 ] test_ensemble_default_device
+    PASS [ 79.462 ] test_ensemble_cpu_device
+    PASS [ 18.837 ] test_member_follows_ensemble
+    PASS [ 43.676 ] test_gbdt_cpu_device
+    PASS [ 38.684 ] test_later_cpu_device
+    PASS [ 0.056 ] test_two_devices_same_bits
+    PASS [ 0.025 ] test_set_params_moves_fit
+    PASS [ 6.393 ] test_explainer_cpu_model
+    PASS [ 242.618 ] test_arima_cpu
+    PASS [ 529.780 ] test_autoarima_cpu
+    PASS [ 0.060 ] test_fitted_on_other_device
+    PASS [ 3.117 ] test_hw_cpu_device
+    PASS [ 3.477 ] test_hw_default_device
+    PASS [ 0.034 ] test_hw_explicit_gpu
+    PASS [ 2.377 ] test_hw_interleave
+    PASS [ 4.391 ] test_hw_construct_again
+    PASS [ 14.788 ] test_hw_saved_model
+    PASS [ 0.078 ] test_column_cpu_words
+    PASS [ 0.027 ] test_scaler_cpu_bytes
+    PASS [ 0.022 ] test_select_cpu_device
 --------
-Summary [ 651.275 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 1071.149 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

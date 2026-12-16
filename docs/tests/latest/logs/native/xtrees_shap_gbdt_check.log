@@ -1,9 +1,11 @@
+3566866 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x117980000000, nodemask=1)
+3566866 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x381d00000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_xtrees_shap_gbdt_check.mojo 
-    PASS [ 4.378 ] test_known_values
-    PASS [ 0.091 ] test_margin_is_predicts
-    PASS [ 0.223 ] test_additivity
-    PASS [ 0.125 ] test_refusals
+    PASS [ 0.631 ] test_known_values
+    PASS [ 0.185 ] test_margin_is_predicts
+    PASS [ 0.879 ] test_additivity
+    PASS [ 3.295 ] test_refusals
 --------
-Summary [ 4.818 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 4.991 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

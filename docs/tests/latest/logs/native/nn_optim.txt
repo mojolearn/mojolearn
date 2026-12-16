@@ -5,20 +5,20 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 22528
 --- first error ---
-NN_OPTIM fit reduce_on_plateau loss 1.5097411 -> 0.16063349
-NN_OPTIM fit lamb loss 1.5626886 -> 0.04101443
 NN_OPTIM fit rmsprop centered momentum loss 1.2047608 -> 0.085132375
+NN_OPTIM fit lamb loss 1.5626886 -> 0.04101443
+NN_OPTIM fit reduce_on_plateau loss 1.5097411 -> 0.16063349
 NN_OPTIM fit warm_restarts loss 1.5097411 -> 0.14926349
 PASS NN_OPTIM fits 12
 PASS NN_OPTIM batch-norm state untouched by lamb, rmsprop, adagrad
 
 Running 4 tests for bin/tsgen/ts_nn_optim.mojo 
-    PASS [ 0.590 ] test_nn_optim_steps
-    PASS [ 50.903 ] test_nn_optim_schedules
-    PASS [ 11.582 ] test_nn_optim_fits
-    PASS [ 0.369 ] test_nn_optim_batch_norm_state
+    PASS [ 1.737 ] test_nn_optim_steps
+    PASS [ 135.620 ] test_nn_optim_schedules
+    PASS [ 30.007 ] test_nn_optim_fits
+    PASS [ 3.774 ] test_nn_optim_batch_norm_state
 --------
-Summary [ 63.445 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 171.140 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

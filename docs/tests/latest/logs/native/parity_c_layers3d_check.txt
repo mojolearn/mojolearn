@@ -5,19 +5,20 @@ seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 22528
 --- first error ---
+2079403 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x194a00000000, nodemask=2)
 
 Running 9 tests for bin/tslink-inc/native/parity_c_layers3d_check.mojo 
-    PASS [ 3.444 ] test_conv3d_describe
-    PASS [ 0.850 ] test_conv3d_refusals
-    PASS [ 8.417 ] test_conv3d_fit
-    PASS [ 3.952 ] test_3d_norms_flip
-    PASS [ 1.513 ] test_layer_objects
-    PASS [ 2.673 ] test_layers3d_fit
-    PASS [ 1.925 ] test_unet3d
-    PASS [ 0.665 ] test_afno2d
-    PASS [ 0.854 ] test_sliding_window
+    PASS [ 6.316 ] test_conv3d_describe
+    PASS [ 1.689 ] test_conv3d_refusals
+    PASS [ 17.955 ] test_conv3d_fit
+    PASS [ 8.108 ] test_3d_norms_flip
+    PASS [ 2.967 ] test_layer_objects
+    PASS [ 5.183 ] test_layers3d_fit
+    PASS [ 3.362 ] test_unet3d
+    PASS [ 1.523 ] test_afno2d
+    PASS [ 1.719 ] test_sliding_window
 --------
-Summary [ 24.296 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 48.826 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

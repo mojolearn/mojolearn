@@ -1,9 +1,11 @@
+1593315 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x328b40000000, nodemask=1)
 PASS SAVE_RESUME checkpoint keeps the passed floats
+1593445 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ae640000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_training_autograd_save_resume.mojo 
-    PASS [ 2.170 ] test_checkpoint_keeps_passed_floats
-    PASS [ 7.133 ] test_sequential_save_resume
-    PASS [ 3.828 ] test_session_save_resume
+    PASS [ 29.818 ] test_checkpoint_keeps_passed_floats
+    PASS [ 17.543 ] test_sequential_save_resume
+    PASS [ 3.275 ] test_session_save_resume
 --------
-Summary [ 13.132 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 50.637 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

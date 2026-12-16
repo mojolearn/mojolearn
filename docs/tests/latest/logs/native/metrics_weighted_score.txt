@@ -1,16 +1,17 @@
 check: metrics_weighted_score
 own_sha256: dd58e89f8c66127261022ad0515c8d09ffe63307b55cdc5317ce1fd8b61af30c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 28672
 --- first error ---
+1615558 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bf200000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_metrics_weighted_score.mojo 
-    PASS [ 2.290 ] test_cases
-    PASS [ 1.353 ] test_weighted_count_and_errors
+    PASS [ 7.101 ] test_cases
+    PASS [ 4.675 ] test_weighted_count_and_errors
 --------
-Summary [ 3.644 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11.777 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

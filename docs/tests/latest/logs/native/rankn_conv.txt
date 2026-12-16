@@ -1,15 +1,16 @@
 check: rankn_conv
 own_sha256: 1998ef6ad8e14acd2da13044efd8567c55ea07d4c9b77d3889b05365e7500a60
 rc: 0
-seconds: 0
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 28672
 --- first error ---
+1621796 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32e000000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_rankn_conv.mojo 
-    PASS [ 6.177 ] test_fixture
+    PASS [ 3.595 ] test_fixture
 --------
-Summary [ 6.177 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.595 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,19 @@
 check: prep_target_encoder
 own_sha256: 7609f26738ee614a5fd06eaae495f703781b3bba6ccb70557bcb9d143da714ab
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 24576
 --- first error ---
+1599081 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x584480000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_target_encoder.mojo 
-    PASS [ 6.669 ] test_fit_transform_like_reference
-    PASS [ 3.194 ] test_cross_fit_uses_fold_encodings
-    PASS [ 5.585 ] test_stratified_folds_unshuffled_are_the_reference
-    PASS [ 2.057 ] test_target_encoder_cv_categories
+    PASS [ 12.432 ] test_fit_transform_like_reference
+    PASS [ 4.597 ] test_cross_fit_uses_fold_encodings
+    PASS [ 11.644 ] test_stratified_folds_unshuffled_are_the_reference
+    PASS [ 2.436 ] test_target_encoder_cv_categories
 --------
-Summary [ 17.506 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 31.111 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

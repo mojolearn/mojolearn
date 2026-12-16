@@ -66,11 +66,13 @@ src/capi/tests/conformance_reader.h:308:15: warning: ‘cr_num’ defined but no
 src/capi/tests/conformance_reader.h:305:16: warning: ‘cr_int’ defined but not used [-Wunused-function]
   305 | static int64_t cr_int(const cr_record *r, int64_t node) {
       |                ^~~~~~
+1624081 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x308ac0000000, nodemask=1)
 capi_smoke: refused as expected (an unrouted family): NotImplementedError: mojolearn core: the Search member family (40) has no route in this library (cpu identical); routed: Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), Parallel (76), CrossVendor (77), NnSequential (63), NnLayer (64), NnScvi (69), NnOptim (66), Conformal (55)
 capi_smoke: refused as expected (a META from raw words): ValueError: member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, worker bound, reserved)
 capi_smoke: library column device 1 vendor 0 mode 1
 capi_smoke: refused as expected (the other column): ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device
 capi_smoke: refused as expected (NEW on the other column): ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device
+1624101 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7be440000000, nodemask=2)
 capi_smoke: digest IVFPQIndex 2bdb0a43d9bf66cea7a690e5745685d889af7ee7770e197b4d4e8862f8f73dc1
 capi_smoke: digest IVFSQIndex e22ee6f099a36d28045d71099843aea4579e891f9af28c405e0bd14ee8093e6d
 capi_smoke: digest IVFRaBitQIndex f48400b999328ca40b3df3453a6d4f99616f72bfb8deceb3b17b39ede09baaec
@@ -94,16 +96,16 @@ capi_smoke: digest OAS 9dd16863b9ca42c09879dfe6d59d85242dea39995bd0e6bed3ac1da3a
 capi_smoke: digest CSP 5b4835f4755b8125e5309728d151a76292681e7f33a630ecc0db8406dbef8c3a
 capi_smoke: digest SPoC c7f1b0343e5cc4b49b4caf479a8564304407e2fe3d15b54aad19344a531c292e
 capi_smoke: digest Xdawn 3138a5cc20e597b36c40bb1d9eebd9363772202191862902931f88e9db09fdc9
-capi_smoke: digest DARTRegressor df1c8069d7df58c0bd0ae05017a2323afe163621e1a619dda06e553781cdb2d6
-capi_smoke: digest DARTClassifier cfa477ac1911c1eca86eaafe8f8fc4ccc6eb09ba65306e92f557585eaf2915b7
+capi_smoke: digest DARTRegressor cb816489793dd5c50f04d285ca5699e9c781c854aed3293ddb80ec0dec2980e6
+capi_smoke: digest DARTClassifier a385b7cd2f7a69766f1a2069ef0fe217157a71a014a8602be678e2361531a981
 capi_smoke: digest PCA d1c99255a3023cf8ba2b84a73e18f69e7e7555d39497262f496ad18b9f68cfdc
 capi_smoke: digest TruncatedSVD fabd1f2eeedc4024a61545e1ebd6f60ab5bb955e4aeed8d2ceabbd6f8a36659c
-capi_smoke: digest KernelDensity 667bcaf1fe73fddc18717e17eb5eaafdf3e9d646602a21e69c5738181ec38c7d
+capi_smoke: digest KernelDensity f4943d3276ae1a6e78c4ac6283592a3f54fdaa311649c0d7586e7cd0f75eca3c
 capi_smoke: digest DBSCAN bfef9f7fc5afbc4f7aa8ca4c64aa7981c67177995f03d37613fe767309115f8d
-capi_smoke: digest LinearDiscriminantAnalysis dceda359b441347d1e2e0cb5f087bea767bc6105b29a2105581728dba91b071f
+capi_smoke: digest LinearDiscriminantAnalysis ffa9756de5e257ba99936143bf6bb1f3904614c4c267a345cdf754efba026f0b
 capi_smoke: digest QuadraticDiscriminantAnalysis 326e3a559804a9632317eeb57f1fb0cb6bc313a5a1dce7a4eed46e199deae2cd
-capi_smoke: digest ExtraTreesClassifier 82a8532af35f4175e5c1b1310c847be45290059ea8c1a231375565d55ba51d9e
-capi_smoke: digest ExtraTreesRegressor b5e0c9b4e500273a561cc2e03335939b0e2e939d830b254d4dc93ef3fdc9d37f
+capi_smoke: digest ExtraTreesClassifier 3002de387c3b13b6490eb8aeeca0968455d090dd81e075d9dcc051dec3b21de8
+capi_smoke: digest ExtraTreesRegressor 26ff63081fa561f82a1aec5920b40eb40c2318223566d8ec1dd14c487f2ab1e1
 capi_smoke: digest ARIMA 425f61b3376a7aed18dc40553e86329edf70f627ab93a59efc0b7d4734b631ed
 capi_smoke: digest AutoTheta 299560dd4d90e1a254bbee954c637f4d777fa4b65eb4e384ab341a38026ddc65
 capi_smoke: digest Theta b0361c86b57c558e112322d17a8edc5a2ecae700064f73711594d8eeee53df9e
@@ -121,8 +123,8 @@ capi_smoke: digest STL 8dfd8a021935a5e76ebd4fa1d71fa01da2a634b3ef1628a8ba7ea59ad
 capi_smoke: digest ExponentialSmoothing ec4432829a1b2849f5e8f4813ffd1340d2a6ee850ce21508467ec7c8cc919a2c
 capi_smoke: digest AutoARIMA fe79d20d1bf922a9d466bcef2ff98b5ee3d47dae36c71fbc9dbe9f4567d6a0c3
 capi_smoke: digest ProphetForecaster 3cdfd43c9aebda26b8290268769a76e8c684320c5e3fdd506bdbe9ade60946a4
-capi_smoke: digest RandomForestClassifier 2604b7327f5873905febf03b1698e37de304d3090bae3115d5188c8f7b27848c
-capi_smoke: digest RandomForestRegressor 136a9c505dcae97ddd9676621e540654fac318f88f327a5146e894a8a6bfb5f5
+capi_smoke: digest RandomForestClassifier c7697213a3c7dd0dee1bda9143dd0e48d1d9ddf1bca7258c975982bfd8290650
+capi_smoke: digest RandomForestRegressor 4a98248b392b49c587a3b57b8c03b2309f7cdd28ca645c685df3c2e7843b06c3
 capi_smoke: digest GradientBoosting d01ec1051ec0250924fc40c2095574dd090fc2c51322d4acdb9aa3d054baf2af
 capi_smoke: digest GradientBoostingClassifier eaeebfc09b07b13f24e38a8dacfc61d2eee0016487ebaf99e0186272d40075d3
 capi_smoke: digest GradientBoostingRegressor a7808bb1b76cea57341c9fe7ff15fef584a3f6994845f45c54f1554f50db66de
@@ -184,7 +186,7 @@ capi_smoke: digest MaxAbsScaler aa946b4b788b551402e778b4fdbada3b9e442c12b62c4f13
 capi_smoke: digest Binarizer f0b05a9700df034051519723d98a3a21ece4f561e76a69380ede7c47d56e90af
 capi_smoke: digest Normalizer 16c3addcf21001da33ea7043b739eeaa2bcb09e2becbf828fa45d7911b8fb6d4
 capi_smoke: digest PolynomialFeatures e12697655ebad3f0935174342c942783df7cd7a403a2a80213003109633219d7
-capi_smoke: digest QuantileTransformer d3c0fe6fceb59fbabf50ba8713df5079a4533f385e582d92be21eff9f66b3fb0
+capi_smoke: digest QuantileTransformer e47b8fa3f55965a71e378f8c956f0cf2510bc045c0c29b93cfaed0466dbf06d9
 capi_smoke: digest PowerTransformer a8112ae497342856367aa5d2d621ceaed8cd5d6a4b373a767ee9ec309ba1ea0c
 capi_smoke: digest SimpleImputer 4847964cfbb6256911b9820620e3f66b8720d7bc12553f3581e0ec18d9924c24
 capi_smoke: digest KBinsDiscretizer 1e54ffe8c08bf03dedc1bafdb5e16c1bc9f26ea20a3f9724409d13ea43b59fde
@@ -238,9 +240,9 @@ capi_smoke: digest ExponentialAFTFitter b0480b544e2827d055c7384a279b4f44bc6da8b0
 capi_smoke: digest LogNormalAFTFitter 0aff11ad101072e52dfa1f5ea0c46925bfb25e8dc95ff2dbbbf78dbb754632fa
 capi_smoke: digest LogLogisticAFTFitter f1ad1dc74d8fb0b0857e81be6283d82cc10d7a6bbecd620b776344af7372bf86
 capi_smoke: digest RandomSurvivalForest e3ea7ffc5b2c5501f6217fdbf079313abd8a4efa6284a5d22589b8e3499d2b97
-capi_smoke: digest DecisionTreeClassifier 8de930c3320606f1118e424bea466f1f033ee6e55638602acfcdcc46dd80780f
-capi_smoke: digest DecisionTreeRegressor 001b221fd8159b06073fe64aa22599aa7c40b055440067f6d60f104463a71c6d
-capi_smoke: digest RandomTreesEmbedding 94a7d44a4cfdf3ec8761244ef8e21d26770b5c37dede7d03620e1af13742f97a
+capi_smoke: digest DecisionTreeClassifier 5e9ae1c365449f4dd2e0514053a74be2843e54c3c5afe7aa59c774b3cfc83e94
+capi_smoke: digest DecisionTreeRegressor 5ca6ea9c2ba8de41df6d2992d06391712a5b45932fae811af12fc416bc95a704
+capi_smoke: digest RandomTreesEmbedding 6650c231833d6c354cd39b642919b2fec4e274a470bffc2a0267b23b87212942
 capi_smoke: digest TSNE ff9de4745cc8821772594faf99d230fe0e9a29ddf6315289b70f65c31a1ab85c
 capi_smoke: digest MiniBatchKMeans 34586ef9ce0c9178bb61a9986d0bf4cfaa1486ede0c753a404958289fc0cf92c
 capi_smoke: digest BisectingKMeans bb00f9f48671a75bc49dfdda349e35e5372d519d849cb4c8e0faa344bc7cffbd
@@ -286,7 +288,7 @@ capi_smoke: digest ElasticNetCV 72652f05865108abe1cd8d645f56b805e46c8e67f68de2eb
 capi_smoke: digest LogisticRegressionCV 98c5efb89f3439946d09c8a4c0fdaf6607367be355d309466d505c0203197361
 capi_smoke: digest IsotonicRegression 725eb7743210098b9bd4d6aa64757776efb4bb746461bf76f10af8a63c0abdca
 capi_smoke: digest NearestCentroid e756fa3e5f254dbf9b3ae26f36b7c65766780d0dd3ff0c7818115afdb7da52b5
-capi_smoke: digest LocalOutlierFactor 714e970125902856c1f3e37e4a16c53b89e3f692b0d7e877d719c00aa29dfb4b
+capi_smoke: digest LocalOutlierFactor c87fc1be07189367e2c4f351f58e05f442014a95e53f562905d82e8d5ce0d1b2
 capi_smoke: digest OneClassSVM de84d2d45f4428df598cfaf1d427bec637f86b5cc645998a0d010b7de3df8df5
 capi_smoke: digest KernelPCA 98b27e2b5cf849afdf045c34404bd28ad71487600353b09a93c5d3d89f2b08f6
 capi_smoke: digest PolynomialCountSketch 182d10c004f665aece32bd0df8aa318ec71dc5e84e9a423cc707072f355147b6
@@ -892,8 +894,8 @@ capi_smoke: restore OAS: 7 blocks, shape (3, 0, 0)
 capi_smoke: restore CSP: 8 blocks, shape (1, 1, 2)
 capi_smoke: restore SPoC: 8 blocks, shape (3, 1, 0)
 capi_smoke: restore Xdawn: 8 blocks, shape (1, 1, 2)
-capi_smoke: restore DARTRegressor: 11 blocks, shape (3, 1, 0)
-capi_smoke: restore DARTClassifier: 11 blocks, shape (3, 1, 2)
+capi_smoke: restore DARTRegressor: 12 blocks, shape (3, 1, 0)
+capi_smoke: restore DARTClassifier: 12 blocks, shape (3, 1, 2)
 capi_smoke: restore PCA: 6 blocks, shape (3, 3, 0)
 capi_smoke: restore TruncatedSVD: 5 blocks, shape (3, 2, 0)
 capi_smoke: restore KernelDensity: 4 blocks, shape (3, 0, 0)
@@ -901,8 +903,8 @@ capi_smoke: restore DBSCAN: the fitted state refuses its answer (sizing: Attribu
 capi_smoke: restore DBSCAN: 6 blocks, shape (3, 0, 0)
 capi_smoke: restore LinearDiscriminantAnalysis: 16 blocks, shape (3, 1, 2)
 capi_smoke: restore QuadraticDiscriminantAnalysis: 16 blocks, shape (3, 1, 2)
-capi_smoke: restore ExtraTreesClassifier: 8 blocks, shape (3, 1, 2)
-capi_smoke: restore ExtraTreesRegressor: 8 blocks, shape (3, 1, 0)
+capi_smoke: restore ExtraTreesClassifier: 9 blocks, shape (3, 1, 2)
+capi_smoke: restore ExtraTreesRegressor: 9 blocks, shape (3, 1, 0)
 capi_smoke: restore ARIMA: 9 blocks, shape (0, 1, 0)
 capi_smoke: restore AutoTheta: 2 blocks, shape (0, 1, 0)
 capi_smoke: restore Theta: 2 blocks, shape (0, 1, 0)
@@ -920,8 +922,8 @@ capi_smoke: restore STL: 3 blocks, shape (0, 12, 0)
 capi_smoke: restore ExponentialSmoothing: 3 blocks, shape (0, 12, 0)
 capi_smoke: restore AutoARIMA: 8 blocks, shape (0, 16, 0)
 capi_smoke: restore ProphetForecaster: 5 blocks, shape (1, 12, 0)
-capi_smoke: restore RandomForestClassifier: 7 blocks, shape (3, 2, 2)
-capi_smoke: restore RandomForestRegressor: 7 blocks, shape (3, 1, 0)
+capi_smoke: restore RandomForestClassifier: 8 blocks, shape (3, 2, 2)
+capi_smoke: restore RandomForestRegressor: 8 blocks, shape (3, 1, 0)
 capi_smoke: restore GradientBoosting: 7 blocks, shape (3, 1, 0)
 capi_smoke: restore GradientBoostingClassifier: 7 blocks, shape (3, 1, 2)
 capi_smoke: restore GradientBoostingRegressor: 7 blocks, shape (3, 1, 0)
@@ -1028,7 +1030,7 @@ capi_smoke: restore SpectralClustering: the fitted state refuses its answer (siz
 capi_smoke: restore SpectralClustering: 10 blocks, shape (3, 0, 0)
 capi_smoke: restore SpectralEmbedding: 10 blocks, shape (3, 0, 0)
 capi_smoke: restore DiffusionMap: 3 blocks, shape (3, 0, 0)
-capi_smoke: restore UnobservedComponents: 8 blocks, shape (0, 16, 0)
+capi_smoke: restore UnobservedComponents: 9 blocks, shape (0, 16, 0)
 capi_smoke: restore KaplanMeierFitter: 12 blocks, shape (0, 1, 0)
 capi_smoke: restore CoxPHFitter: 19 blocks, shape (3, 1, 0)
 capi_smoke: restore AalenJohansenFitter: 9 blocks, shape (0, 1, 0)
@@ -1039,9 +1041,9 @@ capi_smoke: restore ExponentialAFTFitter: 12 blocks, shape (3, 1, 0)
 capi_smoke: restore LogNormalAFTFitter: 12 blocks, shape (3, 1, 0)
 capi_smoke: restore LogLogisticAFTFitter: 12 blocks, shape (3, 1, 0)
 capi_smoke: restore RandomSurvivalForest: 8 blocks, shape (3, 2, 0)
-capi_smoke: restore DecisionTreeClassifier: 8 blocks, shape (3, 1, 2)
-capi_smoke: restore DecisionTreeRegressor: 8 blocks, shape (3, 1, 0)
-capi_smoke: restore RandomTreesEmbedding: 7 blocks, shape (3, 1, 0)
+capi_smoke: restore DecisionTreeClassifier: 9 blocks, shape (3, 1, 2)
+capi_smoke: restore DecisionTreeRegressor: 9 blocks, shape (3, 1, 0)
+capi_smoke: restore RandomTreesEmbedding: 8 blocks, shape (3, 1, 0)
 capi_smoke: restore TSNE: 2 blocks, shape (3, 2, 0)
 capi_smoke: restore MiniBatchKMeans: 5 blocks, shape (3, 0, 0)
 capi_smoke: restore BisectingKMeans: 6 blocks, shape (3, 0, 0)
@@ -1146,8 +1148,7 @@ capi_smoke: digest NearestCentroid c8fe77ee5bb0e3d9d4de8abb10a77bbc6b4627d69176d
 capi_smoke: fam2d LocalOutlierFactor.predict not run: AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'
 capi_smoke: fam2d LocalOutlierFactor.decision_function not run: AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'
 capi_smoke: fam2d LocalOutlierFactor.score_samples not run: AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'
-capi_smoke: fam2d LocalOutlierFactor.n_samples_fit_ not read: AttributeError: mojolearn core C API: LocalOutlierFactor.n_samples_fit_ is not served yet (the fitted state does not say its training rows)
-capi_smoke: digest LocalOutlierFactor 6e0f36bed47401f027fbe7ffa9688ebd7095461677dbf6efbd18d7076157920e
+capi_smoke: digest LocalOutlierFactor b0062f4db902b8f5742a6c8b16d3ceed9e35ad9d4d3b090e35e146b6e187f533
 capi_smoke: digest OneClassSVM b1d1de2e25df64add99f00a5c69ca515a9a6f121a22a2ec0dc52dbc02b2b7232
 capi_smoke: digest PolynomialCountSketch 7c3dc3b797abda2e022bef86d9b8e36b0ea5d5455d6b634c1a7a9cea982bac5c
 capi_smoke: digest AdditiveChi2Sampler 1f4cf5ad7b8f1b6e83acd76864f38274a6290cd3d5e85fa4e08fcb8c5dd8c407
@@ -1169,9 +1170,8 @@ capi_smoke: fam2d GaussianMixture.log_constants_ not read: AttributeError: 'Gaus
 capi_smoke: digest GaussianMixture 6f3c437bc9d3cc43f0e07fe97d23bc194a6ad89c390042201c9ed39acacd605c
 capi_smoke: fam2d GaussianMixture.sample not run: NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with the options routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)
 capi_smoke: digest GaussianMixture 4a6b0bef15c44270ddaae4f4c19ab8f70df0d4e9386b90ec3e596c919a89f5e3
-capi_smoke: fam2d KernelDensity.sample not run: NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new points from the fitted density); score_samples() and score() are
-capi_smoke: fam2d KernelDensity.n_samples_fit_ not read: AttributeError: mojolearn core C API: KernelDensity.n_samples_fit_ is not served yet (the fitted state does not say its training rows)
-capi_smoke: digest KernelDensity 5688d945e1fb023e8c227d2851345c2fc8d18372c86074a6131ace44683c2134
+capi_smoke: fam2d KernelDensity.sample not run: ValueError: the sample buffer holds 1 x 3 float32 values
+capi_smoke: digest KernelDensity defdbb44f7eb22e3e0d437b920e4722e071ada47dd8f42bedae6160823af1b52
 capi_smoke: digest DBSCAN e5dce9040a268b1182e34ee546be4dc5c7b456977edacf429436877175f44399
 capi_smoke: digest AgglomerativeClustering 9b3e4bee962272747738cb5aa7a63132e7025824451b45528bbcf14b392c2afb
 capi_smoke: fam2d AgglomerativeClustering.predict not run: AttributeError: This 'AgglomerativeClustering' has no attribute 'predict'
@@ -1340,16 +1340,16 @@ capi_smoke: p3digest OAS 9dd16863b9ca42c09879dfe6d59d85242dea39995bd0e6bed3ac1da
 capi_smoke: p3digest CSP 5b4835f4755b8125e5309728d151a76292681e7f33a630ecc0db8406dbef8c3a 05637f4de17def1889e377acfd306da2fc69384c0b9dade718aec0f2582fe02e
 capi_smoke: p3digest SPoC c7f1b0343e5cc4b49b4caf479a8564304407e2fe3d15b54aad19344a531c292e 8a141947b0d3096f92ae4de7de2f1936a731a402b6a2ab72c5c3de74a3425d9a
 capi_smoke: p3digest Xdawn 3138a5cc20e597b36c40bb1d9eebd9363772202191862902931f88e9db09fdc9 c08b34bb0affa798c2028d071f115f9e682c84f3a42c992b277df29890a0ef4a
-capi_smoke: p3digest DARTRegressor df1c8069d7df58c0bd0ae05017a2323afe163621e1a619dda06e553781cdb2d6 9a432ddc75d1cd61db99731f544aa28221f6c935344ac082c8afbb2999a79b2d
-capi_smoke: p3digest DARTClassifier cfa477ac1911c1eca86eaafe8f8fc4ccc6eb09ba65306e92f557585eaf2915b7 625024cd390e67573b22189060f943bd57643b73ad7d45290d13be060f1c6bff
+capi_smoke: p3digest DARTRegressor cb816489793dd5c50f04d285ca5699e9c781c854aed3293ddb80ec0dec2980e6 9a432ddc75d1cd61db99731f544aa28221f6c935344ac082c8afbb2999a79b2d
+capi_smoke: p3digest DARTClassifier a385b7cd2f7a69766f1a2069ef0fe217157a71a014a8602be678e2361531a981 625024cd390e67573b22189060f943bd57643b73ad7d45290d13be060f1c6bff
 capi_smoke: p3digest PCA d1c99255a3023cf8ba2b84a73e18f69e7e7555d39497262f496ad18b9f68cfdc dfe6dc8bf1d55465336cae09e8a17a6a94a65076e4a44e526cd0d77f403fb304
 capi_smoke: p3digest TruncatedSVD fabd1f2eeedc4024a61545e1ebd6f60ab5bb955e4aeed8d2ceabbd6f8a36659c f0e7be1ecd3509df1c3b5ef90ae8aae053f01786726022f0b79bf3ef92146894
-capi_smoke: p3digest KernelDensity 667bcaf1fe73fddc18717e17eb5eaafdf3e9d646602a21e69c5738181ec38c7d 01e71050229e12caae84c241ddd764d244822afe59dde1f4b7458598b9f5cc99
+capi_smoke: p3digest KernelDensity f4943d3276ae1a6e78c4ac6283592a3f54fdaa311649c0d7586e7cd0f75eca3c 01e71050229e12caae84c241ddd764d244822afe59dde1f4b7458598b9f5cc99
 capi_smoke: p3digest DBSCAN bfef9f7fc5afbc4f7aa8ca4c64aa7981c67177995f03d37613fe767309115f8d edb31ebd5e1c93e02ed7d31cf41fa7fe73d9e94b94e4037b92d8d99099370485
-capi_smoke: p3digest LinearDiscriminantAnalysis dceda359b441347d1e2e0cb5f087bea767bc6105b29a2105581728dba91b071f 8e0ddaf69eece7edcd0d7e15558ce1005fc1ce0dbeda52168dd566201b6efae8
+capi_smoke: p3digest LinearDiscriminantAnalysis ffa9756de5e257ba99936143bf6bb1f3904614c4c267a345cdf754efba026f0b 8e0ddaf69eece7edcd0d7e15558ce1005fc1ce0dbeda52168dd566201b6efae8
 capi_smoke: p3digest QuadraticDiscriminantAnalysis 326e3a559804a9632317eeb57f1fb0cb6bc313a5a1dce7a4eed46e199deae2cd 799a03ca693caf7119d99e211340fdbf291d6e3eef051cf2fcddc7330efbc7e0
-capi_smoke: p3digest ExtraTreesClassifier 82a8532af35f4175e5c1b1310c847be45290059ea8c1a231375565d55ba51d9e 3ef03caacfd33716bfd526cbe99f0f913babfdca0d4a70afaaf9330e1e5ad889
-capi_smoke: p3digest ExtraTreesRegressor b5e0c9b4e500273a561cc2e03335939b0e2e939d830b254d4dc93ef3fdc9d37f 61e70d1f2373334b6debfcdba1c9dd23137cb60b15fe7f5d4adee1f3bcd0f679
+capi_smoke: p3digest ExtraTreesClassifier 3002de387c3b13b6490eb8aeeca0968455d090dd81e075d9dcc051dec3b21de8 3ef03caacfd33716bfd526cbe99f0f913babfdca0d4a70afaaf9330e1e5ad889
+capi_smoke: p3digest ExtraTreesRegressor 26ff63081fa561f82a1aec5920b40eb40c2318223566d8ec1dd14c487f2ab1e1 61e70d1f2373334b6debfcdba1c9dd23137cb60b15fe7f5d4adee1f3bcd0f679
 capi_smoke: p3digest ARIMA 425f61b3376a7aed18dc40553e86329edf70f627ab93a59efc0b7d4734b631ed d70a4db3bd1d775719f244af539b41f97c107f87cbdd7e3bdba25a22258514b5
 capi_smoke: p3digest AutoTheta 299560dd4d90e1a254bbee954c637f4d777fa4b65eb4e384ab341a38026ddc65 f0e777d93bcca33d3d204b48438441df933abc461ef94929752904055f8d7517
 capi_smoke: p3digest Theta b0361c86b57c558e112322d17a8edc5a2ecae700064f73711594d8eeee53df9e de934877ecc1416e5af05ab58d078499ba88854114b496a057ea1413d7fe0ec9
@@ -1367,8 +1367,8 @@ capi_smoke: p3digest STL 8dfd8a021935a5e76ebd4fa1d71fa01da2a634b3ef1628a8ba7ea59
 capi_smoke: p3digest ExponentialSmoothing ec4432829a1b2849f5e8f4813ffd1340d2a6ee850ce21508467ec7c8cc919a2c aad0a783fa6da4bc0d37c49d26f930da93222b105b058609ec191ecf2f08a499
 capi_smoke: p3digest AutoARIMA fe79d20d1bf922a9d466bcef2ff98b5ee3d47dae36c71fbc9dbe9f4567d6a0c3 e75bca831a2951f347087aaf66930dbb64f40d9fef513e3eb74e9ee4491ada2f
 capi_smoke: p3digest ProphetForecaster 3cdfd43c9aebda26b8290268769a76e8c684320c5e3fdd506bdbe9ade60946a4 29261565f02ce315558f2f263e8e6606b9dd6eed5f58e6d1278312c8bbb9f4ef
-capi_smoke: p3digest RandomForestClassifier 2604b7327f5873905febf03b1698e37de304d3090bae3115d5188c8f7b27848c 2108646ab39a8bc7ae0bf3a080e381478954fdf9a8a4d0818e62c8e1c65d23e4
-capi_smoke: p3digest RandomForestRegressor 136a9c505dcae97ddd9676621e540654fac318f88f327a5146e894a8a6bfb5f5 6c1ba4592f9d696db32969356aa15ed51d6364c670c5ebd261617cee0c88b558
+capi_smoke: p3digest RandomForestClassifier c7697213a3c7dd0dee1bda9143dd0e48d1d9ddf1bca7258c975982bfd8290650 2108646ab39a8bc7ae0bf3a080e381478954fdf9a8a4d0818e62c8e1c65d23e4
+capi_smoke: p3digest RandomForestRegressor 4a98248b392b49c587a3b57b8c03b2309f7cdd28ca645c685df3c2e7843b06c3 6c1ba4592f9d696db32969356aa15ed51d6364c670c5ebd261617cee0c88b558
 capi_smoke: p3digest GradientBoosting d01ec1051ec0250924fc40c2095574dd090fc2c51322d4acdb9aa3d054baf2af 440cad9fb179908399f12c6b226fb46cafa3d7c9857e5e7a75b2147c8f57a10a
 capi_smoke: p3digest GradientBoostingClassifier eaeebfc09b07b13f24e38a8dacfc61d2eee0016487ebaf99e0186272d40075d3 45fa812dfba2cd654ba3a3d246f8e94b8e6f02caa9c632cff292f18f94295317
 capi_smoke: p3digest GradientBoostingRegressor a7808bb1b76cea57341c9fe7ff15fef584a3f6994845f45c54f1554f50db66de f4dc6dbb1796c809a378fea1677f8a9d6abb9ee3dae99be19f3f0804cc499b47
@@ -1430,7 +1430,7 @@ capi_smoke: p3digest MaxAbsScaler aa946b4b788b551402e778b4fdbada3b9e442c12b62c4f
 capi_smoke: p3digest Binarizer f0b05a9700df034051519723d98a3a21ece4f561e76a69380ede7c47d56e90af fa3dbe00f44f2118b2563acb404d27bda9f593039e277d1893fbfbd91e928387
 capi_smoke: p3digest Normalizer 16c3addcf21001da33ea7043b739eeaa2bcb09e2becbf828fa45d7911b8fb6d4 72844acbf3187d6f80b1cd8dd6adb5a3b44706f07a8e7808f6a956c035eeacfa
 capi_smoke: p3digest PolynomialFeatures e12697655ebad3f0935174342c942783df7cd7a403a2a80213003109633219d7 bd981088be067f4a392f2ec48b74617a7bd74cbe0401fb74a4030d81b61cff4f
-capi_smoke: p3digest QuantileTransformer d3c0fe6fceb59fbabf50ba8713df5079a4533f385e582d92be21eff9f66b3fb0 b5aef05776914f10b5f56437fed887556fdc99687cde64c1c89f947b6d87b7e6
+capi_smoke: p3digest QuantileTransformer e47b8fa3f55965a71e378f8c956f0cf2510bc045c0c29b93cfaed0466dbf06d9 b5aef05776914f10b5f56437fed887556fdc99687cde64c1c89f947b6d87b7e6
 capi_smoke: p3digest PowerTransformer a8112ae497342856367aa5d2d621ceaed8cd5d6a4b373a767ee9ec309ba1ea0c f81bacab4d915b99b49b25739d4cd4551da26d6cff11f4e8f4fa8bc90a710203
 capi_smoke: p3digest SimpleImputer 4847964cfbb6256911b9820620e3f66b8720d7bc12553f3581e0ec18d9924c24 c68aa20f16661be75327631e91e6ffc060c0950f0cba6864c29c0382e77c4563
 capi_smoke: p3digest KBinsDiscretizer 1e54ffe8c08bf03dedc1bafdb5e16c1bc9f26ea20a3f9724409d13ea43b59fde 95375609499529b5942e909167dccbcb98fc1cc51df97e651bf4bd3edb5d0962
@@ -1484,9 +1484,9 @@ capi_smoke: p3digest ExponentialAFTFitter b0480b544e2827d055c7384a279b4f44bc6da8
 capi_smoke: p3digest LogNormalAFTFitter 0aff11ad101072e52dfa1f5ea0c46925bfb25e8dc95ff2dbbbf78dbb754632fa 0bb9f714df88971719345bb27b64ed8c8d6352504e0697bfa4ca3f8cea92a9c2
 capi_smoke: p3digest LogLogisticAFTFitter f1ad1dc74d8fb0b0857e81be6283d82cc10d7a6bbecd620b776344af7372bf86 dfbe4f531c2f21a7825e1d0226f2efb57632320f2ec04b442a3730993326750c
 capi_smoke: p3digest RandomSurvivalForest e3ea7ffc5b2c5501f6217fdbf079313abd8a4efa6284a5d22589b8e3499d2b97 90210a648654c47699eddb4832537b0c2e67a6180819340138aeeedf56bbd093
-capi_smoke: p3digest DecisionTreeClassifier 8de930c3320606f1118e424bea466f1f033ee6e55638602acfcdcc46dd80780f 072749b81761e7c3b13e39f651513696f6ff35373d31f6e6b56a74977dfa2ef9
-capi_smoke: p3digest DecisionTreeRegressor 001b221fd8159b06073fe64aa22599aa7c40b055440067f6d60f104463a71c6d 7e0d5b8fa027453fe6a855e64dca59214896ad314b563dd51e9049065a1e96e3
-capi_smoke: p3digest RandomTreesEmbedding 94a7d44a4cfdf3ec8761244ef8e21d26770b5c37dede7d03620e1af13742f97a 893791687b4a9f0952025fcf6778d3e79ae54f6651064ac4261c76a78c14c912
+capi_smoke: p3digest DecisionTreeClassifier 5e9ae1c365449f4dd2e0514053a74be2843e54c3c5afe7aa59c774b3cfc83e94 072749b81761e7c3b13e39f651513696f6ff35373d31f6e6b56a74977dfa2ef9
+capi_smoke: p3digest DecisionTreeRegressor 5ca6ea9c2ba8de41df6d2992d06391712a5b45932fae811af12fc416bc95a704 7e0d5b8fa027453fe6a855e64dca59214896ad314b563dd51e9049065a1e96e3
+capi_smoke: p3digest RandomTreesEmbedding 6650c231833d6c354cd39b642919b2fec4e274a470bffc2a0267b23b87212942 893791687b4a9f0952025fcf6778d3e79ae54f6651064ac4261c76a78c14c912
 capi_smoke: p3digest TSNE ff9de4745cc8821772594faf99d230fe0e9a29ddf6315289b70f65c31a1ab85c ded853fb7c938fbd6a2ad866d4c133d3efe35d947cab19d0b8fe1d4494d1a852
 capi_smoke: p3digest MiniBatchKMeans 34586ef9ce0c9178bb61a9986d0bf4cfaa1486ede0c753a404958289fc0cf92c beeea3680ccfdb13d1e04a9050895804dfc7e3e84ab405b7e00db19ab535d224
 capi_smoke: p3digest BisectingKMeans bb00f9f48671a75bc49dfdda349e35e5372d519d849cb4c8e0faa344bc7cffbd 7998977d404fdb097935b8105e0018d354b28eec8fd3619e87799d1d112b205b
@@ -1532,7 +1532,7 @@ capi_smoke: p3digest ElasticNetCV 72652f05865108abe1cd8d645f56b805e46c8e67f68de2
 capi_smoke: p3digest LogisticRegressionCV 98c5efb89f3439946d09c8a4c0fdaf6607367be355d309466d505c0203197361 d4cb528eec648d63c341df732a24ca72e9cc53c883a11a566981e7dd3173638a
 capi_smoke: p3digest IsotonicRegression 725eb7743210098b9bd4d6aa64757776efb4bb746461bf76f10af8a63c0abdca bdb7adf9bc31b75c2290ad2bb5d1cc2ec755d7e193877e12c94f1283847b2ae0
 capi_smoke: p3digest NearestCentroid e756fa3e5f254dbf9b3ae26f36b7c65766780d0dd3ff0c7818115afdb7da52b5 d56f7280ba87a5379fc4cc939e999f80920509c19f4cf28d79071cb6402fd899
-capi_smoke: p3digest LocalOutlierFactor 714e970125902856c1f3e37e4a16c53b89e3f692b0d7e877d719c00aa29dfb4b 7f03e13140103c61ddd19a6d83a7bd8708dcdab33c30cafbf7a8ac7a290eb525
+capi_smoke: p3digest LocalOutlierFactor c87fc1be07189367e2c4f351f58e05f442014a95e53f562905d82e8d5ce0d1b2 7f03e13140103c61ddd19a6d83a7bd8708dcdab33c30cafbf7a8ac7a290eb525
 capi_smoke: p3digest OneClassSVM de84d2d45f4428df598cfaf1d427bec637f86b5cc645998a0d010b7de3df8df5 68f985e174d0d132cda1bb5205e03a023fa0f9ab7195df49e9d95816537e49cf
 capi_smoke: p3digest KernelPCA 98b27e2b5cf849afdf045c34404bd28ad71487600353b09a93c5d3d89f2b08f6 7aaa52bca61b24e74361956fce75f3b8fa2b100169115975e327eed46ca52366
 capi_smoke: p3digest PolynomialCountSketch 182d10c004f665aece32bd0df8aa318ec71dc5e84e9a423cc707072f355147b6 0e907911165d2514135f6401a52513b8eff42c5c15c256484b24a5031b5f0789
@@ -1704,11 +1704,12 @@ capi_smoke: refused as expected (LinearRegression.fit with no y): TypeError: Lin
 capi_smoke: refused as expected (LinearRegression.fit with a given empty y): TypeError: a LinearRegression member reads y as a dense host float32 view
 capi_smoke: refused as expected (an unknown verify lane name): ValueError: mojolearn core verify: no lane named 'NoSuchEstimatorOrFunction' (mojolearn_verify_count and mojolearn_verify_name list the lanes)
 capi_smoke: refused as expected (a NULL verify lane name): ValueError: mojolearn core C API: mojolearn_verify_find: name and lane must not be NULL
-capi_smoke: refused as expected (a verify lane past the end): ValueError: mojolearn core verify: lane 3641 is not 0 .. 3640
-capi_smoke: refused as expected (a negative verify lane): ValueError: mojolearn core verify: lane -1 is not 0 .. 3640
-capi_smoke: refused as expected (a verify run of a lane past the end): ValueError: mojolearn core verify: lane 3641 is not 0 .. 3640
-capi_smoke: refused as expected (a verify run with an unknown flag): ValueError: mojolearn core verify: flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER (with 2 for the activity record; the known bits are 3), got 4
-capi_smoke: refused as expected (a verify run with a negative flag word): ValueError: mojolearn core verify: flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER (with 2 for the activity record; the known bits are 3), got -1
+capi_smoke: refused as expected (a verify lane past the end): ValueError: mojolearn core verify: lane 3647 is not 0 .. 3646
+capi_smoke: refused as expected (a negative verify lane): ValueError: mojolearn core verify: lane -1 is not 0 .. 3646
+capi_smoke: refused as expected (a verify run of a lane past the end): ValueError: mojolearn core verify: lane 3647 is not 0 .. 3646
+capi_smoke: refused as expected (a verify run with an unknown flag): ValueError: mojolearn core verify: flags is 0, MOJOLEARN_VERIFY_FLAG_TAMPER or MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (with 2 for the activity record; the known bits are 7), got 8
+capi_smoke: refused as expected (a verify run with both tampers): ValueError: mojolearn core verify: MOJOLEARN_VERIFY_FLAG_TAMPER and MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER are two runs (the first moves an input and judges no answer, the second moves an answer and no input), got both
+capi_smoke: refused as expected (a verify run with a negative flag word): ValueError: mojolearn core verify: flags is 0, MOJOLEARN_VERIFY_FLAG_TAMPER or MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (with 2 for the activity record; the known bits are 7), got -1
 capi_smoke: refused as expected (a verify run with a NULL result): ValueError: mojolearn core C API: mojolearn_verify_run: result must not be NULL
 capi_smoke: refused as expected (a coverage listing with a NULL result): ValueError: mojolearn core C API: mojolearn_verify_coverage: result must not be NULL
 capi_smoke: verify coverage no lane estimator UserModel: Its density is a saved mojolearn.ops program file named by path, and the core verify carries no program file to name.
@@ -1915,7 +1916,11 @@ capi_smoke: verify coverage not executed function verify_show_paths
 capi_smoke: verify coverage 936 of 1007 rows executed by a lane
 capi_smoke: verify coverage 1007 rows: 877 with a lane (395 estimators, 482 functions), 900 with a fixture, 957 with a digest, 850 with a reference
 capi_smoke: verify units nnscvi: exit 0, 5 matched, 0 differ, 0 owed, 0 refused, 0 unstable
+capi_smoke: verify units nnscvi answers: 4 correct, 0 wrong
 capi_smoke: verify tamper MinMaxScaler digest differs from this run's untampered digest; outcome differs (untampered matched)
+capi_smoke: verify tamper answer metrics.r2_score: untampered correct, expectation moved wrong, digest unchanged (ValueError: mojolearn core verify: metrics.r2_score: its answer 'score'[0] is 1.0, its case states 1.0000000000000002 (tolerance 0.0: the same float64 bits))
+capi_smoke: verify tamper answer distributed.analytic_sgd: untampered correct, expectation moved wrong, digest unchanged (ValueError: mojolearn core verify: distributed.analytic_sgd: its answer 'output'[0] is 0.5, the oracle says 0.5000000000000001 (atol 0.0))
+capi_smoke: verify tamper answer identity.metadata-set-params.unknown-refused: untampered correct, expectation moved wrong, digest unchanged (ValueError: mojolearn core verify: identity.metadata-set-params.unknown-refused was refused in other words than 'Invalid parameter': ValueError: Invalid parameter 'not_a_param' for estimator Ridge. Valid parameters are: ['alpha', 'device', 'fit_intercept', 'normalize', 'numeric_mode', 'solver'].)
 capi_smoke: refused as expected (require_vocabulary({}, tokenizer)): ValueError: mojolearn: this model carries no vocabulary identity (a byte model, or trained without lm_corpus); there is nothing to check a tokenizer against
 capi_smoke: refused as expected (from_token_bytes(['a', 'b'])): TypeError: encode_bytes takes bytes; use encode for str
 capi_smoke: refused as expected (TrainedBpeVocabulary(merges=[(116, 999, 256)])): ValueError: merge 0 names an id outside [0, 258)
@@ -1970,12 +1975,13 @@ capi_smoke: index_base OPTICS.ordering_ (as stored): 12 positions plus one at ba
 capi_smoke: index_base OPTICS.predecessor_ (as stored): 12 positions plus one at base 1 (1 none kept -1)
 capi_smoke: index_base OPTICS.ordering_ (I64): 12 positions plus one at base 1 (0 none kept -1)
 capi_smoke: index_base OPTICS.predecessor_ (I64): 12 positions plus one at base 1 (1 none kept -1)
-capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 7803955576833, 2
+capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 395136991240, 2
 capi_smoke: refused as expected (index base of state 0): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 0, 1
 capi_smoke: refused as expected (device_array cpu library): TypeError: numeric program input: a device array cannot be read by this library, the CPU library (it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())
 capi_smoke: refused as expected (a dst call of a two-output fit's predict_proba): ValueError: KNeighborsClassifier.predict_proba: this fit has 2 outputs, so the answer is one array per output: give 2 dsts (their columns: mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT
-capi_smoke: member cases: 1297 replayed, 27 of another column skipped
-CONFORMANCE replayed 1297 failed 0
+1624081 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7be480000000, nodemask=2)
+capi_smoke: member cases: 3875 replayed, 70 of another column skipped
+CONFORMANCE replayed 3875 failed 0
 capi_smoke: PASS
 In file included from src/capi/tests/function_cases_load.h:26,
                  from src/capi/tests/function_smoke.c:229:
@@ -1985,6 +1991,7 @@ src/capi/tests/conformance_reader.h:308:15: warning: ‘cr_num’ defined but no
 src/capi/tests/conformance_reader.h:305:16: warning: ‘cr_int’ defined but not used [-Wunused-function]
   305 | static int64_t cr_int(const cr_record *r, int64_t node) {
       |                ^~~~~~
+2031515 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b4800000000, nodemask=2)
 function_smoke: case 0 refine
 function_smoke: case 1 knn_graph
 function_smoke: case 2 neighbors_graph
@@ -2134,6 +2141,7 @@ function_smoke: case 145 conformal.adaptive_conformal_interval
 function_smoke: case 146 conformal.adaptive_conformal_interval
 function_smoke: case 147 conformal.adaptive_conformal_interval
 function_smoke: case 148 covariance.empirical_covariance
+2031515 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71d300000000, nodemask=1)
 function_smoke: case 149 covariance.shrunk_covariance
 function_smoke: case 150 covariance.shrunk_covariance
 function_smoke: case 151 covariance.ledoit_wolf
@@ -2258,7 +2266,7 @@ function_smoke: case 269 spatial_autocorr
 function_smoke: case 270 spatial_autocorr
 function_smoke: case 271 spatial_autocorr
 function_smoke: case 272 spatial_autocorr
-function_smoke: case 273 ripley
+function_smoke: case 273 spatial_autocorr
 function_smoke: case 274 ripley
 function_smoke: case 275 ripley
 function_smoke: case 276 ripley
@@ -2268,7 +2276,7 @@ function_smoke: case 279 ripley
 function_smoke: case 280 ripley
 function_smoke: case 281 ripley
 function_smoke: case 282 ripley
-function_smoke: case 283 nhood_enrichment
+function_smoke: case 283 ripley
 function_smoke: case 284 nhood_enrichment
 function_smoke: case 285 nhood_enrichment
 function_smoke: case 286 nhood_enrichment
@@ -2276,17 +2284,17 @@ function_smoke: case 287 nhood_enrichment
 function_smoke: case 288 nhood_enrichment
 function_smoke: case 289 nhood_enrichment
 function_smoke: case 290 nhood_enrichment
-function_smoke: case 291 co_occurrence
+function_smoke: case 291 nhood_enrichment
 function_smoke: case 292 co_occurrence
 function_smoke: case 293 co_occurrence
 function_smoke: case 294 co_occurrence
 function_smoke: case 295 co_occurrence
 function_smoke: case 296 co_occurrence
-function_smoke: case 297 adapters.h5ad.read_h5ad
-function_smoke: case 298 host_model
-function_smoke: case 299 host_predict
-function_smoke: case 300 host_predict_proba
-function_smoke: case 301 image.resize
+function_smoke: case 297 co_occurrence
+function_smoke: case 298 adapters.h5ad.read_h5ad
+function_smoke: case 299 host_model
+function_smoke: case 300 host_predict
+function_smoke: case 301 host_predict_proba
 function_smoke: case 302 image.resize
 function_smoke: case 303 image.resize
 function_smoke: case 304 image.resize
@@ -2308,176 +2316,176 @@ function_smoke: case 319 image.resize
 function_smoke: case 320 image.resize
 function_smoke: case 321 image.resize
 function_smoke: case 322 image.resize
-function_smoke: case 323 image.rescale
+function_smoke: case 323 image.resize
 function_smoke: case 324 image.rescale
 function_smoke: case 325 image.rescale
-function_smoke: case 326 image.zoom
+function_smoke: case 326 image.rescale
 function_smoke: case 327 image.zoom
 function_smoke: case 328 image.zoom
 function_smoke: case 329 image.zoom
 function_smoke: case 330 image.zoom
 function_smoke: case 331 image.zoom
-function_smoke: case 332 image.map_coordinates
+function_smoke: case 332 image.zoom
 function_smoke: case 333 image.map_coordinates
-function_smoke: case 334 image.spline_filter
+function_smoke: case 334 image.map_coordinates
 function_smoke: case 335 image.spline_filter
-function_smoke: case 336 image.spline_filter1d
+function_smoke: case 336 image.spline_filter
 function_smoke: case 337 image.spline_filter1d
 function_smoke: case 338 image.spline_filter1d
-function_smoke: case 339 image.resample_to_spacing
+function_smoke: case 339 image.spline_filter1d
 function_smoke: case 340 image.resample_to_spacing
 function_smoke: case 341 image.resample_to_spacing
 function_smoke: case 342 image.resample_to_spacing
 function_smoke: case 343 image.resample_to_spacing
 function_smoke: case 344 image.resample_to_spacing
 function_smoke: case 345 image.resample_to_spacing
-function_smoke: case 346 linalg.matmul
+function_smoke: case 346 image.resample_to_spacing
 function_smoke: case 347 linalg.matmul
 function_smoke: case 348 linalg.matmul
-function_smoke: case 350 linalg.numeric_mode
-function_smoke: case 351 linalg.profile
-function_smoke: case 352 linalg.require_identical
-function_smoke: case 353 linalg.to_bf16
-function_smoke: case 354 linalg.from_bf16
-function_smoke: case 355 linalg.quantize_int8
-function_smoke: case 356 linalg.dequantize_int8
-function_smoke: case 357 linalg.matmul_bf16
-function_smoke: case 358 linalg.matmul_int8
-function_smoke: case 359 linalg.quantize_int15
-function_smoke: case 360 linalg.dequantize_int15
-function_smoke: case 361 linalg.matmul_int15
-function_smoke: case 362 linalg.qr
+function_smoke: case 349 linalg.matmul
+function_smoke: case 351 linalg.numeric_mode
+function_smoke: case 352 linalg.profile
+function_smoke: case 353 linalg.require_identical
+function_smoke: case 354 linalg.to_bf16
+function_smoke: case 355 linalg.from_bf16
+function_smoke: case 356 linalg.quantize_int8
+function_smoke: case 357 linalg.dequantize_int8
+function_smoke: case 358 linalg.matmul_bf16
+function_smoke: case 359 linalg.matmul_int8
+function_smoke: case 360 linalg.quantize_int15
+function_smoke: case 361 linalg.dequantize_int15
+function_smoke: case 362 linalg.matmul_int15
 function_smoke: case 363 linalg.qr
-function_smoke: case 364 linalg.eigh
+function_smoke: case 364 linalg.qr
 function_smoke: case 365 linalg.eigh
-function_smoke: case 366 linalg.svdvals
-function_smoke: case 367 linalg.svd
+function_smoke: case 366 linalg.eigh
+function_smoke: case 367 linalg.svdvals
 function_smoke: case 368 linalg.svd
 function_smoke: case 369 linalg.svd
-function_smoke: case 370 linalg.expm
-function_smoke: case 371 linalg.expm_multiply
-function_smoke: case 372 linalg_fast.matmul_fused
-function_smoke: case 373 linalg_fast.has_fused
-function_smoke: case 374 linalg_fast.has_bf16
-function_smoke: case 375 linalg_fast.to_bf16
-function_smoke: case 376 linalg_fast.from_bf16
-function_smoke: case 377 linalg_fast.matmul_bf16
-function_smoke: case 378 matmul
+function_smoke: case 370 linalg.svd
+function_smoke: case 371 linalg.expm
+function_smoke: case 372 linalg.expm_multiply
+function_smoke: case 373 linalg_fast.matmul_fused
+function_smoke: case 374 linalg_fast.has_fused
+function_smoke: case 375 linalg_fast.has_bf16
+function_smoke: case 376 linalg_fast.to_bf16
+function_smoke: case 377 linalg_fast.from_bf16
+function_smoke: case 378 linalg_fast.matmul_bf16
 function_smoke: case 379 matmul
 function_smoke: case 380 matmul
 function_smoke: case 381 matmul
-function_smoke: case 382 SmallByteLanguageModelTrainer.parameter_registry
+function_smoke: case 382 matmul
 function_smoke: case 383 SmallByteLanguageModelTrainer.parameter_registry
-function_smoke: case 384 lm_corpus.prepare
+function_smoke: case 384 SmallByteLanguageModelTrainer.parameter_registry
 function_smoke: case 385 lm_corpus.prepare
 function_smoke: case 386 lm_corpus.prepare
-function_smoke: case 387 lm_corpus.require_vocabulary
-function_smoke: case 388 lm_corpus.tokenizer_for
-function_smoke: case 389 models.plan_for
+function_smoke: case 387 lm_corpus.prepare
+function_smoke: case 388 lm_corpus.require_vocabulary
+function_smoke: case 389 lm_corpus.tokenizer_for
 function_smoke: case 390 models.plan_for
 function_smoke: case 391 models.plan_for
 function_smoke: case 392 models.plan_for
-function_smoke: case 393 models.catalog
-function_smoke: case 394 models.verify_catalog_entry
-function_smoke: case 395 models.tokenizer.pattern_name
+function_smoke: case 393 models.plan_for
+function_smoke: case 394 models.catalog
+function_smoke: case 395 models.verify_catalog_entry
 function_smoke: case 396 models.tokenizer.pattern_name
 function_smoke: case 397 models.tokenizer.pattern_name
-function_smoke: case 398 models.tokenizer.pretokenize
+function_smoke: case 398 models.tokenizer.pattern_name
 function_smoke: case 399 models.tokenizer.pretokenize
-function_smoke: case 400 lowbit.pack
+function_smoke: case 400 models.tokenizer.pretokenize
 function_smoke: case 401 lowbit.pack
-function_smoke: case 402 lowbit.unpack
-function_smoke: case 403 lowbit.materialize
-function_smoke: case 404 lowbit.format_of
+function_smoke: case 402 lowbit.pack
+function_smoke: case 403 lowbit.unpack
+function_smoke: case 404 lowbit.materialize
 function_smoke: case 405 lowbit.format_of
-function_smoke: case 406 lowbit.is_packed
-function_smoke: case 407 lowbit.pack_one
+function_smoke: case 406 lowbit.format_of
+function_smoke: case 407 lowbit.is_packed
 function_smoke: case 408 lowbit.pack_one
-function_smoke: case 409 lowbit.materialize_one
-function_smoke: case 410 lowbit.widen_bf16
-function_smoke: case 411 lowbit.BF16Weight
-function_smoke: case 412 lowbit.Int8Weight
-function_smoke: case 413 manifold.spectral_embedding
-function_smoke: case 414 manifold.diffusion_pseudotime
-function_smoke: case 415 mcrisk.black_scholes
+function_smoke: case 409 lowbit.pack_one
+function_smoke: case 410 lowbit.materialize_one
+function_smoke: case 411 lowbit.widen_bf16
+function_smoke: case 412 lowbit.BF16Weight
+function_smoke: case 413 lowbit.Int8Weight
+function_smoke: case 414 manifold.spectral_embedding
+function_smoke: case 415 manifold.diffusion_pseudotime
 function_smoke: case 416 mcrisk.black_scholes
 function_smoke: case 417 mcrisk.black_scholes
 function_smoke: case 418 mcrisk.black_scholes
-function_smoke: case 419 mcrisk.black_scholes_merton
+function_smoke: case 419 mcrisk.black_scholes
 function_smoke: case 420 mcrisk.black_scholes_merton
 function_smoke: case 421 mcrisk.black_scholes_merton
-function_smoke: case 422 mcrisk.delta
+function_smoke: case 422 mcrisk.black_scholes_merton
 function_smoke: case 423 mcrisk.delta
-function_smoke: case 424 mcrisk.gamma
-function_smoke: case 425 mcrisk.vega
-function_smoke: case 426 mcrisk.theta
-function_smoke: case 427 mcrisk.rho
-function_smoke: case 428 mcrisk.implied_volatility
+function_smoke: case 424 mcrisk.delta
+function_smoke: case 425 mcrisk.gamma
+function_smoke: case 426 mcrisk.vega
+function_smoke: case 427 mcrisk.theta
+function_smoke: case 428 mcrisk.rho
 function_smoke: case 429 mcrisk.implied_volatility
-function_smoke: case 430 mcrisk.simulate_gbm
+function_smoke: case 430 mcrisk.implied_volatility
 function_smoke: case 431 mcrisk.simulate_gbm
-function_smoke: case 432 mcrisk.simulate_ou
-function_smoke: case 433 mcrisk.simulate_heston
-function_smoke: case 434 mcrisk.mc_european
-function_smoke: case 435 mcrisk.mc_asian
-function_smoke: case 436 mcrisk.mc_barrier
-function_smoke: case 437 mcrisk.mc_american
-function_smoke: case 438 mcrisk.var_es
+function_smoke: case 432 mcrisk.simulate_gbm
+function_smoke: case 433 mcrisk.simulate_ou
+function_smoke: case 434 mcrisk.simulate_heston
+function_smoke: case 435 mcrisk.mc_european
+function_smoke: case 436 mcrisk.mc_asian
+function_smoke: case 437 mcrisk.mc_barrier
+function_smoke: case 438 mcrisk.mc_american
 function_smoke: case 439 mcrisk.var_es
 function_smoke: case 440 mcrisk.var_es
-function_smoke: case 441 mcrisk.value_at_risk
-function_smoke: case 442 mcrisk.expected_shortfall
-function_smoke: case 443 mcrisk.monte_carlo_var
+function_smoke: case 441 mcrisk.var_es
+function_smoke: case 442 mcrisk.value_at_risk
+function_smoke: case 443 mcrisk.expected_shortfall
 function_smoke: case 444 mcrisk.monte_carlo_var
-function_smoke: case 445 mcrisk.stress_test
-function_smoke: case 446 adapters.medimage.read_image
+function_smoke: case 445 mcrisk.monte_carlo_var
+function_smoke: case 446 mcrisk.stress_test
 function_smoke: case 447 adapters.medimage.read_image
-function_smoke: case 448 adapters.medimage.read_mask
-function_smoke: case 449 adapters.medimage.one_hot
+function_smoke: case 448 adapters.medimage.read_image
+function_smoke: case 449 adapters.medimage.read_mask
 function_smoke: case 450 adapters.medimage.one_hot
 function_smoke: case 451 adapters.medimage.one_hot
-function_smoke: case 452 adapters.medimage.write_nifti
-function_smoke: case 453 medimg.compute_dice
+function_smoke: case 452 adapters.medimage.one_hot
+function_smoke: case 453 adapters.medimage.write_nifti
 function_smoke: case 454 medimg.compute_dice
 function_smoke: case 455 medimg.compute_dice
 function_smoke: case 456 medimg.compute_dice
 function_smoke: case 457 medimg.compute_dice
 function_smoke: case 458 medimg.compute_dice
-function_smoke: case 459 medimg.compute_iou
+function_smoke: case 459 medimg.compute_dice
 function_smoke: case 460 medimg.compute_iou
-function_smoke: case 461 medimg.get_confusion_matrix
-function_smoke: case 462 medimg.compute_confusion_matrix_metric
-function_smoke: case 463 medimg.compute_volume_similarity
-function_smoke: case 464 medimg.compute_hausdorff_distance
+function_smoke: case 461 medimg.compute_iou
+function_smoke: case 462 medimg.get_confusion_matrix
+function_smoke: case 463 medimg.compute_confusion_matrix_metric
+function_smoke: case 464 medimg.compute_volume_similarity
 function_smoke: case 465 medimg.compute_hausdorff_distance
 function_smoke: case 466 medimg.compute_hausdorff_distance
 function_smoke: case 467 medimg.compute_hausdorff_distance
 function_smoke: case 468 medimg.compute_hausdorff_distance
 function_smoke: case 469 medimg.compute_hausdorff_distance
 function_smoke: case 470 medimg.compute_hausdorff_distance
-function_smoke: case 471 medimg.compute_average_surface_distance
+function_smoke: case 471 medimg.compute_hausdorff_distance
 function_smoke: case 472 medimg.compute_average_surface_distance
 function_smoke: case 473 medimg.compute_average_surface_distance
-function_smoke: case 474 medimg.label
+function_smoke: case 474 medimg.compute_average_surface_distance
 function_smoke: case 475 medimg.label
-function_smoke: case 476 medimg.region_sizes
-function_smoke: case 477 medimg.get_largest_connected_component_mask
+function_smoke: case 476 medimg.label
+function_smoke: case 477 medimg.region_sizes
 function_smoke: case 478 medimg.get_largest_connected_component_mask
-function_smoke: case 479 medimg.binary_fill_holes
-function_smoke: case 480 medimg.binary_erosion
-function_smoke: case 481 medimg.binary_dilation
-function_smoke: case 482 medimg.binary_opening
-function_smoke: case 483 medimg.binary_closing
-function_smoke: case 484 medimg.register_rigid
+function_smoke: case 479 medimg.get_largest_connected_component_mask
+function_smoke: case 480 medimg.binary_fill_holes
+function_smoke: case 481 medimg.binary_erosion
+function_smoke: case 482 medimg.binary_dilation
+function_smoke: case 483 medimg.binary_opening
+function_smoke: case 484 medimg.binary_closing
 function_smoke: case 485 medimg.register_rigid
-function_smoke: case 486 medimg.register_affine
-function_smoke: case 487 medimg.demons_registration
-function_smoke: case 488 medimg.affine_transform
+function_smoke: case 486 medimg.register_rigid
+function_smoke: case 487 medimg.register_affine
+function_smoke: case 488 medimg.demons_registration
 function_smoke: case 489 medimg.affine_transform
 function_smoke: case 490 medimg.affine_transform
-function_smoke: case 491 medimg.warp
-function_smoke: case 492 medimg.compose_displacement_fields
-function_smoke: case 493 metrics.r2_score
+function_smoke: case 491 medimg.affine_transform
+function_smoke: case 492 medimg.warp
+function_smoke: case 493 medimg.compose_displacement_fields
 function_smoke: case 494 metrics.r2_score
 function_smoke: case 495 metrics.r2_score
 function_smoke: case 496 metrics.r2_score
@@ -2486,52 +2494,52 @@ function_smoke: case 498 metrics.r2_score
 function_smoke: case 499 metrics.r2_score
 function_smoke: case 500 metrics.r2_score
 function_smoke: case 501 metrics.r2_score
-function_smoke: case 502 metrics.mean_squared_error
+function_smoke: case 502 metrics.r2_score
 function_smoke: case 503 metrics.mean_squared_error
 function_smoke: case 504 metrics.mean_squared_error
-function_smoke: case 505 metrics.mean_absolute_error
+function_smoke: case 505 metrics.mean_squared_error
 function_smoke: case 506 metrics.mean_absolute_error
 function_smoke: case 507 metrics.mean_absolute_error
-function_smoke: case 508 metrics.root_mean_squared_error
-function_smoke: case 509 metrics.mean_squared_log_error
-function_smoke: case 510 metrics.root_mean_squared_log_error
-function_smoke: case 511 metrics.mean_absolute_percentage_error
-function_smoke: case 512 metrics.median_absolute_error
-function_smoke: case 513 metrics.explained_variance_score
-function_smoke: case 514 metrics.max_error
+function_smoke: case 508 metrics.mean_absolute_error
+function_smoke: case 509 metrics.root_mean_squared_error
+function_smoke: case 510 metrics.mean_squared_log_error
+function_smoke: case 511 metrics.root_mean_squared_log_error
+function_smoke: case 512 metrics.mean_absolute_percentage_error
+function_smoke: case 513 metrics.median_absolute_error
+function_smoke: case 514 metrics.explained_variance_score
 function_smoke: case 515 metrics.max_error
-function_smoke: case 516 metrics.mean_poisson_deviance
+function_smoke: case 516 metrics.max_error
 function_smoke: case 517 metrics.mean_poisson_deviance
-function_smoke: case 518 metrics.mean_gamma_deviance
-function_smoke: case 519 metrics.d2_absolute_error_score
-function_smoke: case 520 metrics.mean_pinball_loss
+function_smoke: case 518 metrics.mean_poisson_deviance
+function_smoke: case 519 metrics.mean_gamma_deviance
+function_smoke: case 520 metrics.d2_absolute_error_score
 function_smoke: case 521 metrics.mean_pinball_loss
-function_smoke: case 522 metrics.mean_tweedie_deviance
+function_smoke: case 522 metrics.mean_pinball_loss
 function_smoke: case 523 metrics.mean_tweedie_deviance
-function_smoke: case 524 metrics.d2_tweedie_score
-function_smoke: case 525 metrics.d2_pinball_score
+function_smoke: case 524 metrics.mean_tweedie_deviance
+function_smoke: case 525 metrics.d2_tweedie_score
 function_smoke: case 526 metrics.d2_pinball_score
-function_smoke: case 527 metrics.dcg_score
+function_smoke: case 527 metrics.d2_pinball_score
 function_smoke: case 528 metrics.dcg_score
-function_smoke: case 529 metrics.ndcg_score
+function_smoke: case 529 metrics.dcg_score
 function_smoke: case 530 metrics.ndcg_score
-function_smoke: case 531 metrics.coverage_error
-function_smoke: case 532 metrics.label_ranking_average_precision_score
-function_smoke: case 533 metrics.label_ranking_loss
+function_smoke: case 531 metrics.ndcg_score
+function_smoke: case 532 metrics.coverage_error
+function_smoke: case 533 metrics.label_ranking_average_precision_score
 function_smoke: case 534 metrics.label_ranking_loss
-function_smoke: case 535 metrics.auc
+function_smoke: case 535 metrics.label_ranking_loss
 function_smoke: case 536 metrics.auc
-function_smoke: case 537 metrics.roc_curve
+function_smoke: case 537 metrics.auc
 function_smoke: case 538 metrics.roc_curve
 function_smoke: case 539 metrics.roc_curve
 function_smoke: case 540 metrics.roc_curve
 function_smoke: case 541 metrics.roc_curve
-function_smoke: case 542 metrics.det_curve
+function_smoke: case 542 metrics.roc_curve
 function_smoke: case 543 metrics.det_curve
-function_smoke: case 544 metrics.log_loss
+function_smoke: case 544 metrics.det_curve
 function_smoke: case 545 metrics.log_loss
 function_smoke: case 546 metrics.log_loss
-function_smoke: case 547 metrics.accuracy_score
+function_smoke: case 547 metrics.log_loss
 function_smoke: case 548 metrics.accuracy_score
 function_smoke: case 549 metrics.accuracy_score
 function_smoke: case 550 metrics.accuracy_score
@@ -2541,138 +2549,138 @@ function_smoke: case 553 metrics.accuracy_score
 function_smoke: case 554 metrics.accuracy_score
 function_smoke: case 555 metrics.accuracy_score
 function_smoke: case 556 metrics.accuracy_score
-function_smoke: case 557 metrics.confusion_matrix
+function_smoke: case 557 metrics.accuracy_score
 function_smoke: case 558 metrics.confusion_matrix
-function_smoke: case 559 metrics.precision_score
+function_smoke: case 559 metrics.confusion_matrix
 function_smoke: case 560 metrics.precision_score
 function_smoke: case 561 metrics.precision_score
-function_smoke: case 562 metrics.recall_score
-function_smoke: case 563 metrics.f1_score
+function_smoke: case 562 metrics.precision_score
+function_smoke: case 563 metrics.recall_score
 function_smoke: case 564 metrics.f1_score
-function_smoke: case 565 metrics.roc_auc_score
+function_smoke: case 565 metrics.f1_score
 function_smoke: case 566 metrics.roc_auc_score
-function_smoke: case 567 metrics.precision_recall_curve
-function_smoke: case 568 metrics.adjusted_rand_score
-function_smoke: case 569 metrics.completeness_score
-function_smoke: case 570 metrics.entropy
+function_smoke: case 567 metrics.roc_auc_score
+function_smoke: case 568 metrics.precision_recall_curve
+function_smoke: case 569 metrics.adjusted_rand_score
+function_smoke: case 570 metrics.completeness_score
 function_smoke: case 571 metrics.entropy
-function_smoke: case 572 metrics.fowlkes_mallows_score
+function_smoke: case 572 metrics.entropy
 function_smoke: case 573 metrics.fowlkes_mallows_score
-function_smoke: case 574 metrics.homogeneity_completeness_v_measure
-function_smoke: case 575 metrics.homogeneity_score
-function_smoke: case 576 metrics.kl_divergence
+function_smoke: case 574 metrics.fowlkes_mallows_score
+function_smoke: case 575 metrics.homogeneity_completeness_v_measure
+function_smoke: case 576 metrics.homogeneity_score
 function_smoke: case 577 metrics.kl_divergence
-function_smoke: case 578 metrics.mutual_info_score
-function_smoke: case 579 metrics.rand_score
-function_smoke: case 580 metrics.silhouette_samples
-function_smoke: case 581 metrics.silhouette_score
-function_smoke: case 582 metrics.trustworthiness
-function_smoke: case 583 metrics.v_measure_score
-function_smoke: case 584 metrics.balanced_accuracy_score
-function_smoke: case 585 metrics.class_likelihood_ratios
-function_smoke: case 586 metrics.classification_report
+function_smoke: case 578 metrics.kl_divergence
+function_smoke: case 579 metrics.mutual_info_score
+function_smoke: case 580 metrics.rand_score
+function_smoke: case 581 metrics.silhouette_samples
+function_smoke: case 582 metrics.silhouette_score
+function_smoke: case 583 metrics.trustworthiness
+function_smoke: case 584 metrics.v_measure_score
+function_smoke: case 585 metrics.balanced_accuracy_score
+function_smoke: case 586 metrics.class_likelihood_ratios
 function_smoke: case 587 metrics.classification_report
-function_smoke: case 588 metrics.cohen_kappa_score
+function_smoke: case 588 metrics.classification_report
 function_smoke: case 589 metrics.cohen_kappa_score
-function_smoke: case 590 metrics.fbeta_score
-function_smoke: case 591 metrics.hamming_loss
-function_smoke: case 592 metrics.jaccard_score
-function_smoke: case 593 metrics.matthews_corrcoef
-function_smoke: case 594 metrics.multilabel_confusion_matrix
-function_smoke: case 595 metrics.precision_recall_fscore_support
-function_smoke: case 596 metrics.zero_one_loss
+function_smoke: case 590 metrics.cohen_kappa_score
+function_smoke: case 591 metrics.fbeta_score
+function_smoke: case 592 metrics.hamming_loss
+function_smoke: case 593 metrics.jaccard_score
+function_smoke: case 594 metrics.matthews_corrcoef
+function_smoke: case 595 metrics.multilabel_confusion_matrix
+function_smoke: case 596 metrics.precision_recall_fscore_support
 function_smoke: case 597 metrics.zero_one_loss
-function_smoke: case 598 metrics.average_precision_score
+function_smoke: case 598 metrics.zero_one_loss
 function_smoke: case 599 metrics.average_precision_score
-function_smoke: case 600 metrics.top_k_accuracy_score
-function_smoke: case 601 metrics.brier_score_loss
-function_smoke: case 602 metrics.d2_brier_score
-function_smoke: case 603 metrics.d2_log_loss_score
-function_smoke: case 604 metrics.hinge_loss
-function_smoke: case 605 metrics.adjusted_mutual_info_score
-function_smoke: case 606 metrics.calinski_harabasz_score
-function_smoke: case 607 metrics.contingency_matrix
-function_smoke: case 608 metrics.davies_bouldin_score
-function_smoke: case 609 metrics.normalized_mutual_info_score
-function_smoke: case 610 metrics.pair_confusion_matrix
-function_smoke: case 611 model_selection.split_descriptor
+function_smoke: case 600 metrics.average_precision_score
+function_smoke: case 601 metrics.top_k_accuracy_score
+function_smoke: case 602 metrics.brier_score_loss
+function_smoke: case 603 metrics.d2_brier_score
+function_smoke: case 604 metrics.d2_log_loss_score
+function_smoke: case 605 metrics.hinge_loss
+function_smoke: case 606 metrics.adjusted_mutual_info_score
+function_smoke: case 607 metrics.calinski_harabasz_score
+function_smoke: case 608 metrics.contingency_matrix
+function_smoke: case 609 metrics.davies_bouldin_score
+function_smoke: case 610 metrics.normalized_mutual_info_score
+function_smoke: case 611 metrics.pair_confusion_matrix
 function_smoke: case 612 model_selection.split_descriptor
-function_smoke: case 613 model_selection.default_folds
+function_smoke: case 613 model_selection.split_descriptor
 function_smoke: case 614 model_selection.default_folds
 function_smoke: case 615 model_selection.default_folds
-function_smoke: case 616 model_selection.check_cv
+function_smoke: case 616 model_selection.default_folds
 function_smoke: case 617 model_selection.check_cv
 function_smoke: case 618 model_selection.check_cv
 function_smoke: case 619 model_selection.check_cv
-function_smoke: case 620 model_selection.train_test_split
+function_smoke: case 620 model_selection.check_cv
 function_smoke: case 621 model_selection.train_test_split
 function_smoke: case 622 model_selection.train_test_split
 function_smoke: case 623 model_selection.train_test_split
 function_smoke: case 624 model_selection.train_test_split
 function_smoke: case 625 model_selection.train_test_split
-function_smoke: case 626 model_selection.get_scorer_names
-function_smoke: case 627 model_selection.get_scorer
-function_smoke: case 628 model_selection.cross_validate
-function_smoke: case 629 model_selection.cross_val_predict
-function_smoke: case 630 model_selection.validation_curve
-function_smoke: case 631 model_selection.learning_curve
-function_smoke: case 632 model_selection.permutation_test_score
-function_smoke: case 633 cross_val_score
-function_smoke: case 634 verify_model
+function_smoke: case 626 model_selection.train_test_split
+function_smoke: case 627 model_selection.get_scorer_names
+function_smoke: case 628 model_selection.get_scorer
+function_smoke: case 629 model_selection.cross_validate
+function_smoke: case 630 model_selection.cross_val_predict
+function_smoke: case 631 model_selection.validation_curve
+function_smoke: case 632 model_selection.learning_curve
+function_smoke: case 633 model_selection.permutation_test_score
+function_smoke: case 634 cross_val_score
 function_smoke: case 635 verify_model
-function_smoke: case 636 neuralops.gcn_conv
-function_smoke: case 637 neuralops.gcn_conv_backward
+function_smoke: case 636 verify_model
+function_smoke: case 637 neuralops.gcn_conv
 function_smoke: case 638 neuralops.gcn_conv_backward
-function_smoke: case 639 neuralops.sage_conv
-function_smoke: case 640 neuralops.sage_conv_backward
-function_smoke: case 641 neuralops.gat_conv
-function_smoke: case 642 neuralops.gat_conv_backward
-function_smoke: case 643 neuralops.gin_conv
-function_smoke: case 644 neuralops.gin_conv_backward
-function_smoke: case 645 neuralops.mpnn
+function_smoke: case 639 neuralops.gcn_conv_backward
+function_smoke: case 640 neuralops.sage_conv
+function_smoke: case 641 neuralops.sage_conv_backward
+function_smoke: case 642 neuralops.gat_conv
+function_smoke: case 643 neuralops.gat_conv_backward
+function_smoke: case 644 neuralops.gin_conv
+function_smoke: case 645 neuralops.gin_conv_backward
 function_smoke: case 646 neuralops.mpnn
 function_smoke: case 647 neuralops.mpnn
-function_smoke: case 648 neuralops.mpnn_backward
-function_smoke: case 649 neuralops.spectral_conv1d
-function_smoke: case 650 neuralops.spectral_conv1d_backward
-function_smoke: case 651 neuralops.spectral_conv2d
-function_smoke: case 652 neuralops.spectral_conv2d_backward
-function_smoke: case 653 neuralops.deeponet
+function_smoke: case 648 neuralops.mpnn
+function_smoke: case 649 neuralops.mpnn_backward
+function_smoke: case 650 neuralops.spectral_conv1d
+function_smoke: case 651 neuralops.spectral_conv1d_backward
+function_smoke: case 652 neuralops.spectral_conv2d
+function_smoke: case 653 neuralops.spectral_conv2d_backward
 function_smoke: case 654 neuralops.deeponet
 function_smoke: case 655 neuralops.deeponet
-function_smoke: case 656 neuralops.deeponet_backward
-function_smoke: case 657 import_model
-function_smoke: case 658 importers.supported_ops
-function_smoke: case 659 importers.onnx.read
-function_smoke: case 660 training.linear_forward
+function_smoke: case 656 neuralops.deeponet
+function_smoke: case 657 neuralops.deeponet_backward
+function_smoke: case 658 import_model
+function_smoke: case 659 importers.supported_ops
+function_smoke: case 660 importers.onnx.read
 function_smoke: case 661 training.linear_forward
-function_smoke: case 662 training.linear_backward
-function_smoke: case 663 training.rms_norm_forward
-function_smoke: case 664 training.rms_norm_backward
+function_smoke: case 662 training.linear_forward
+function_smoke: case 663 training.linear_backward
+function_smoke: case 664 training.rms_norm_forward
 function_smoke: case 665 training.rms_norm_backward
-function_smoke: case 666 training.embedding_forward
-function_smoke: case 667 training.embedding_backward
+function_smoke: case 666 training.rms_norm_backward
+function_smoke: case 667 training.embedding_forward
 function_smoke: case 668 training.embedding_backward
-function_smoke: case 669 training.accumulation_is_aligned
-function_smoke: case 670 training.accumulate_grads
+function_smoke: case 669 training.embedding_backward
+function_smoke: case 670 training.accumulation_is_aligned
 function_smoke: case 671 training.accumulate_grads
-function_smoke: case 672 training.chunked_lm_head_loss
+function_smoke: case 672 training.accumulate_grads
 function_smoke: case 673 training.chunked_lm_head_loss
-function_smoke: case 674 training.mlp_inference_sessions
-function_smoke: case 675 training.residual_dropout
+function_smoke: case 674 training.chunked_lm_head_loss
+function_smoke: case 675 training.mlp_inference_sessions
 function_smoke: case 676 training.residual_dropout
 function_smoke: case 677 training.residual_dropout
 function_smoke: case 678 training.residual_dropout
-function_smoke: case 679 training.residual_dropout_backward
+function_smoke: case 679 training.residual_dropout
 function_smoke: case 680 training.residual_dropout_backward
-function_smoke: case 681 clip_grad_norm_
+function_smoke: case 681 training.residual_dropout_backward
 function_smoke: case 682 clip_grad_norm_
-function_smoke: case 683 cross_entropy
+function_smoke: case 683 clip_grad_norm_
 function_smoke: case 684 cross_entropy
-function_smoke: case 686 layer_norm_forward
-function_smoke: case 687 layer_norm_backward
+function_smoke: case 685 cross_entropy
+function_smoke: case 687 layer_norm_forward
 function_smoke: case 688 layer_norm_backward
-function_smoke: case 689 optimize.solve_qp
+function_smoke: case 689 layer_norm_backward
 function_smoke: case 690 optimize.solve_qp
 function_smoke: case 691 optimize.solve_qp
 function_smoke: case 692 optimize.solve_qp
@@ -2699,7 +2707,7 @@ function_smoke: case 712 optimize.solve_qp
 function_smoke: case 713 optimize.solve_qp
 function_smoke: case 714 optimize.solve_qp
 function_smoke: case 715 optimize.solve_qp
-function_smoke: case 716 optimize.linprog
+function_smoke: case 716 optimize.solve_qp
 function_smoke: case 717 optimize.linprog
 function_smoke: case 718 optimize.linprog
 function_smoke: case 719 optimize.linprog
@@ -2717,7 +2725,7 @@ function_smoke: case 730 optimize.linprog
 function_smoke: case 731 optimize.linprog
 function_smoke: case 732 optimize.linprog
 function_smoke: case 733 optimize.linprog
-function_smoke: case 734 optimize.minimize
+function_smoke: case 734 optimize.linprog
 function_smoke: case 735 optimize.minimize
 function_smoke: case 736 optimize.minimize
 function_smoke: case 737 optimize.minimize
@@ -2734,51 +2742,51 @@ function_smoke: case 747 optimize.minimize
 function_smoke: case 748 optimize.minimize
 function_smoke: case 749 optimize.minimize
 function_smoke: case 750 optimize.minimize
-function_smoke: case 751 parallel_classical.fit_logistic
-function_smoke: case 752 parallel_classical.fit_exponential_smoothing
-function_smoke: case 753 parallel_classical.fit_gram_estimator
-function_smoke: case 754 parallel_classical.fit_arima
-function_smoke: case 755 parallel_classical.fit_kmeans
-function_smoke: case 756 parallel_classical.fit_coordinate_descent
-function_smoke: case 757 parallel_classical.fit_svm
-function_smoke: case 758 parallel_classical.predict_svm
-function_smoke: case 759 parallel_classical.fit_gaussian_process
-function_smoke: case 760 parallel_classical.predict_gaussian_process
-function_smoke: case 761 parallel_classical.fit_dbscan
-function_smoke: case 762 parallel_classical.fit_gaussian_mixture
-function_smoke: case 763 parallel_classical.predict_gaussian_mixture
-function_smoke: case 764 parallel_classical.bootstrap
-function_smoke: case 767 parallel_classical.permutation_test
-function_smoke: case 770 parallel_classical.monte_carlo_integrate
-function_smoke: case 772 parallel_classical.fit_hdbscan
-function_smoke: case 773 parallel_classical.fit_cholesky
-function_smoke: case 774 parallel_classical.solve_cholesky
-function_smoke: case 775 parallel_classical.fit_kernel_method
-function_smoke: case 776 parallel_classical.apply_kernel_method
-function_smoke: case 777 parallel_classical.transform_rbf_sampler
-function_smoke: case 778 parallel_ensemble.fit_boosting
-function_smoke: case 779 parallel_ensemble.fit_forest
-function_smoke: case 780 parallel_ensemble.fit_isolation_forest
-function_smoke: case 781 parallel_ensemble.score_isolation_forest
-function_smoke: case 782 parallel_ensemble.fit_ordered_rmse
-function_smoke: case 783 parallel_ensemble.fit_feature_freq
-function_smoke: case 784 parallel_forecasting.predict_arima
-function_smoke: case 785 parallel_forecasting.forecast_arima
-function_smoke: case 786 parallel_forecasting.predict_exponential_smoothing
-function_smoke: case 787 parallel_forecasting.forecast_exponential_smoothing
-function_smoke: case 788 parallel_gaussian_process.fit_gaussian_process_classifier
-function_smoke: case 789 parallel_gaussian_process.predict_gaussian_process_classifier
-function_smoke: case 790 parallel_graph.fit_graph
-function_smoke: case 791 parallel_graph.transform_umap
-function_smoke: case 792 parallel_model_selection.cross_val_score
-function_smoke: case 793 parallel_preprocessing.fit_scaler
-function_smoke: case 794 parallel_preprocessing.transform_scaler
-function_smoke: case 795 parallel_training.ordered_sum_gradients
+function_smoke: case 751 optimize.minimize
+function_smoke: case 752 parallel_classical.fit_logistic
+function_smoke: case 753 parallel_classical.fit_exponential_smoothing
+function_smoke: case 754 parallel_classical.fit_gram_estimator
+function_smoke: case 755 parallel_classical.fit_arima
+function_smoke: case 756 parallel_classical.fit_kmeans
+function_smoke: case 757 parallel_classical.fit_coordinate_descent
+function_smoke: case 758 parallel_classical.fit_svm
+function_smoke: case 759 parallel_classical.predict_svm
+function_smoke: case 760 parallel_classical.fit_gaussian_process
+function_smoke: case 761 parallel_classical.predict_gaussian_process
+function_smoke: case 762 parallel_classical.fit_dbscan
+function_smoke: case 763 parallel_classical.fit_gaussian_mixture
+function_smoke: case 764 parallel_classical.predict_gaussian_mixture
+function_smoke: case 765 parallel_classical.bootstrap
+function_smoke: case 768 parallel_classical.permutation_test
+function_smoke: case 771 parallel_classical.monte_carlo_integrate
+function_smoke: case 773 parallel_classical.fit_hdbscan
+function_smoke: case 774 parallel_classical.fit_cholesky
+function_smoke: case 775 parallel_classical.solve_cholesky
+function_smoke: case 776 parallel_classical.fit_kernel_method
+function_smoke: case 777 parallel_classical.apply_kernel_method
+function_smoke: case 778 parallel_classical.transform_rbf_sampler
+function_smoke: case 779 parallel_ensemble.fit_boosting
+function_smoke: case 780 parallel_ensemble.fit_forest
+function_smoke: case 781 parallel_ensemble.fit_isolation_forest
+function_smoke: case 782 parallel_ensemble.score_isolation_forest
+function_smoke: case 783 parallel_ensemble.fit_ordered_rmse
+function_smoke: case 784 parallel_ensemble.fit_feature_freq
+function_smoke: case 785 parallel_forecasting.predict_arima
+function_smoke: case 786 parallel_forecasting.forecast_arima
+function_smoke: case 787 parallel_forecasting.predict_exponential_smoothing
+function_smoke: case 788 parallel_forecasting.forecast_exponential_smoothing
+function_smoke: case 789 parallel_gaussian_process.fit_gaussian_process_classifier
+function_smoke: case 790 parallel_gaussian_process.predict_gaussian_process_classifier
+function_smoke: case 791 parallel_graph.fit_graph
+function_smoke: case 792 parallel_graph.transform_umap
+function_smoke: case 793 parallel_model_selection.cross_val_score
+function_smoke: case 794 parallel_preprocessing.fit_scaler
+function_smoke: case 795 parallel_preprocessing.transform_scaler
 function_smoke: case 796 parallel_training.ordered_sum_gradients
 function_smoke: case 797 parallel_training.ordered_sum_gradients
 function_smoke: case 798 parallel_training.ordered_sum_gradients
 function_smoke: case 799 parallel_training.ordered_sum_gradients
-function_smoke: case 800 pde.heat
+function_smoke: case 800 parallel_training.ordered_sum_gradients
 function_smoke: case 801 pde.heat
 function_smoke: case 802 pde.heat
 function_smoke: case 803 pde.heat
@@ -2794,33 +2802,33 @@ function_smoke: case 812 pde.heat
 function_smoke: case 813 pde.heat
 function_smoke: case 814 pde.heat
 function_smoke: case 815 pde.heat
-function_smoke: case 816 pde.advection
+function_smoke: case 816 pde.heat
 function_smoke: case 817 pde.advection
 function_smoke: case 818 pde.advection
 function_smoke: case 819 pde.advection
 function_smoke: case 820 pde.advection
 function_smoke: case 821 pde.advection
-function_smoke: case 822 pde.wave
+function_smoke: case 822 pde.advection
 function_smoke: case 823 pde.wave
 function_smoke: case 824 pde.wave
-function_smoke: case 825 pde.shallow_water
+function_smoke: case 825 pde.wave
 function_smoke: case 826 pde.shallow_water
 function_smoke: case 827 pde.shallow_water
 function_smoke: case 828 pde.shallow_water
 function_smoke: case 829 pde.shallow_water
 function_smoke: case 830 pde.shallow_water
 function_smoke: case 831 pde.shallow_water
-function_smoke: case 832 pde.spectral_poisson
+function_smoke: case 832 pde.shallow_water
 function_smoke: case 833 pde.spectral_poisson
 function_smoke: case 834 pde.spectral_poisson
 function_smoke: case 835 pde.spectral_poisson
 function_smoke: case 836 pde.spectral_poisson
-function_smoke: case 837 pde.spectral_heat
+function_smoke: case 837 pde.spectral_poisson
 function_smoke: case 838 pde.spectral_heat
-function_smoke: case 839 pde.spectral_burgers
+function_smoke: case 839 pde.spectral_heat
 function_smoke: case 840 pde.spectral_burgers
 function_smoke: case 841 pde.spectral_burgers
-function_smoke: case 842 pharmacometrics.simulate
+function_smoke: case 842 pde.spectral_burgers
 function_smoke: case 843 pharmacometrics.simulate
 function_smoke: case 844 pharmacometrics.simulate
 function_smoke: case 845 pharmacometrics.simulate
@@ -2834,7 +2842,7 @@ function_smoke: case 852 pharmacometrics.simulate
 function_smoke: case 853 pharmacometrics.simulate
 function_smoke: case 854 pharmacometrics.simulate
 function_smoke: case 855 pharmacometrics.simulate
-function_smoke: case 856 pharmacometrics.vpc
+function_smoke: case 856 pharmacometrics.simulate
 function_smoke: case 857 pharmacometrics.vpc
 function_smoke: case 858 pharmacometrics.vpc
 function_smoke: case 859 pharmacometrics.vpc
@@ -2848,28 +2856,28 @@ function_smoke: case 866 pharmacometrics.vpc
 function_smoke: case 867 pharmacometrics.vpc
 function_smoke: case 868 pharmacometrics.vpc
 function_smoke: case 869 pharmacometrics.vpc
-function_smoke: case 870 pharmacometrics.npde
+function_smoke: case 870 pharmacometrics.vpc
 function_smoke: case 871 pharmacometrics.npde
 function_smoke: case 872 pharmacometrics.npde
 function_smoke: case 873 pharmacometrics.npde
 function_smoke: case 874 pharmacometrics.npde
 function_smoke: case 875 pharmacometrics.npde
 function_smoke: case 876 pharmacometrics.npde
-function_smoke: case 877 pharmacometrics.expm
+function_smoke: case 877 pharmacometrics.npde
 function_smoke: case 878 pharmacometrics.expm
 function_smoke: case 879 pharmacometrics.expm
 function_smoke: case 880 pharmacometrics.expm
 function_smoke: case 881 pharmacometrics.expm
-function_smoke: case 882 pharmacometrics.expm_multiply
+function_smoke: case 882 pharmacometrics.expm
 function_smoke: case 883 pharmacometrics.expm_multiply
 function_smoke: case 884 pharmacometrics.expm_multiply
 function_smoke: case 885 pharmacometrics.expm_multiply
 function_smoke: case 886 pharmacometrics.expm_multiply
 function_smoke: case 887 pharmacometrics.expm_multiply
-function_smoke: case 888 pharmacometrics.read_nmtran
+function_smoke: case 888 pharmacometrics.expm_multiply
 function_smoke: case 889 pharmacometrics.read_nmtran
 function_smoke: case 890 pharmacometrics.read_nmtran
-function_smoke: case 891 pharmadev.nca
+function_smoke: case 891 pharmacometrics.read_nmtran
 function_smoke: case 892 pharmadev.nca
 function_smoke: case 893 pharmadev.nca
 function_smoke: case 894 pharmadev.nca
@@ -2882,7 +2890,7 @@ function_smoke: case 900 pharmadev.nca
 function_smoke: case 901 pharmadev.nca
 function_smoke: case 902 pharmadev.nca
 function_smoke: case 903 pharmadev.nca
-function_smoke: case 904 pharmadev.bioequivalence
+function_smoke: case 904 pharmadev.nca
 function_smoke: case 905 pharmadev.bioequivalence
 function_smoke: case 906 pharmadev.bioequivalence
 function_smoke: case 907 pharmadev.bioequivalence
@@ -2893,7 +2901,7 @@ function_smoke: case 911 pharmadev.bioequivalence
 function_smoke: case 912 pharmadev.bioequivalence
 function_smoke: case 913 pharmadev.bioequivalence
 function_smoke: case 914 pharmadev.bioequivalence
-function_smoke: case 915 pharmadev.drm
+function_smoke: case 915 pharmadev.bioequivalence
 function_smoke: case 916 pharmadev.drm
 function_smoke: case 917 pharmadev.drm
 function_smoke: case 918 pharmadev.drm
@@ -2901,14 +2909,14 @@ function_smoke: case 919 pharmadev.drm
 function_smoke: case 920 pharmadev.drm
 function_smoke: case 921 pharmadev.drm
 function_smoke: case 922 pharmadev.drm
-function_smoke: case 923 pharmadev.pbpk_simulate
+function_smoke: case 923 pharmadev.drm
 function_smoke: case 924 pharmadev.pbpk_simulate
 function_smoke: case 925 pharmadev.pbpk_simulate
 function_smoke: case 926 pharmadev.pbpk_simulate
 function_smoke: case 927 pharmadev.pbpk_simulate
 function_smoke: case 928 pharmadev.pbpk_simulate
 function_smoke: case 929 pharmadev.pbpk_simulate
-function_smoke: case 930 portfolio.min_variance
+function_smoke: case 930 pharmadev.pbpk_simulate
 function_smoke: case 931 portfolio.min_variance
 function_smoke: case 932 portfolio.min_variance
 function_smoke: case 933 portfolio.min_variance
@@ -2918,32 +2926,32 @@ function_smoke: case 936 portfolio.min_variance
 function_smoke: case 937 portfolio.min_variance
 function_smoke: case 938 portfolio.min_variance
 function_smoke: case 939 portfolio.min_variance
-function_smoke: case 940 portfolio.mean_variance
+function_smoke: case 940 portfolio.min_variance
 function_smoke: case 941 portfolio.mean_variance
 function_smoke: case 942 portfolio.mean_variance
 function_smoke: case 943 portfolio.mean_variance
 function_smoke: case 944 portfolio.mean_variance
-function_smoke: case 945 portfolio.max_sharpe
+function_smoke: case 945 portfolio.mean_variance
 function_smoke: case 946 portfolio.max_sharpe
 function_smoke: case 947 portfolio.max_sharpe
 function_smoke: case 948 portfolio.max_sharpe
 function_smoke: case 949 portfolio.max_sharpe
-function_smoke: case 950 portfolio.risk_parity
+function_smoke: case 950 portfolio.max_sharpe
 function_smoke: case 951 portfolio.risk_parity
 function_smoke: case 952 portfolio.risk_parity
-function_smoke: case 953 portfolio.min_cvar
+function_smoke: case 953 portfolio.risk_parity
 function_smoke: case 954 portfolio.min_cvar
-function_smoke: case 955 portfolio.cvar_efficient_return
-function_smoke: case 956 portfolio.cvar_efficient_risk
-function_smoke: case 957 portfolio.cvar_efficient_frontier
-function_smoke: case 958 f_classif
+function_smoke: case 955 portfolio.min_cvar
+function_smoke: case 956 portfolio.cvar_efficient_return
+function_smoke: case 957 portfolio.cvar_efficient_risk
+function_smoke: case 958 portfolio.cvar_efficient_frontier
 function_smoke: case 959 f_classif
-function_smoke: case 960 chi2
-function_smoke: case 961 f_regression
-function_smoke: case 962 r_regression
-function_smoke: case 963 mutual_info_classif
-function_smoke: case 964 mutual_info_regression
-function_smoke: case 965 rankdata
+function_smoke: case 960 f_classif
+function_smoke: case 961 chi2
+function_smoke: case 962 f_regression
+function_smoke: case 963 r_regression
+function_smoke: case 964 mutual_info_classif
+function_smoke: case 965 mutual_info_regression
 function_smoke: case 966 rankdata
 function_smoke: case 967 rankdata
 function_smoke: case 968 rankdata
@@ -2957,7 +2965,7 @@ function_smoke: case 975 rankdata
 function_smoke: case 976 rankdata
 function_smoke: case 977 rankdata
 function_smoke: case 978 rankdata
-function_smoke: case 979 rank_genes_groups
+function_smoke: case 979 rankdata
 function_smoke: case 980 rank_genes_groups
 function_smoke: case 981 rank_genes_groups
 function_smoke: case 982 rank_genes_groups
@@ -2972,56 +2980,56 @@ function_smoke: case 990 rank_genes_groups
 function_smoke: case 991 rank_genes_groups
 function_smoke: case 992 rank_genes_groups
 function_smoke: case 993 rank_genes_groups
-function_smoke: case 994 verify_recipe
+function_smoke: case 994 rank_genes_groups
 function_smoke: case 995 verify_recipe
 function_smoke: case 996 verify_recipe
 function_smoke: case 997 verify_recipe
-function_smoke: case 998 resample.bootstrap
+function_smoke: case 998 verify_recipe
 function_smoke: case 999 resample.bootstrap
 function_smoke: case 1000 resample.bootstrap
 function_smoke: case 1001 resample.bootstrap
-function_smoke: case 1003 resample.permutation_test
+function_smoke: case 1002 resample.bootstrap
 function_smoke: case 1004 resample.permutation_test
-function_smoke: case 1005 resample.monte_carlo_integrate
-function_smoke: case 1006 resample.resample_indices
-function_smoke: case 1007 resample.resample
+function_smoke: case 1005 resample.permutation_test
+function_smoke: case 1006 resample.monte_carlo_integrate
+function_smoke: case 1007 resample.resample_indices
 function_smoke: case 1008 resample.resample
 function_smoke: case 1009 resample.resample
 function_smoke: case 1010 resample.resample
 function_smoke: case 1011 resample.resample
 function_smoke: case 1012 resample.resample
 function_smoke: case 1013 resample.resample
-function_smoke: case 1014 numeric_mode
-function_smoke: case 1015 vendor
-function_smoke: case 1016 gpu_arch
-function_smoke: case 1017 gpu_arch_how
-function_smoke: case 1018 runtime_report
-function_smoke: case 1019 numeric_profile
+function_smoke: case 1014 resample.resample
+function_smoke: case 1015 numeric_mode
+function_smoke: case 1016 vendor
+function_smoke: case 1017 gpu_arch
+function_smoke: case 1018 gpu_arch_how
+function_smoke: case 1019 runtime_report
 function_smoke: case 1020 numeric_profile
 function_smoke: case 1021 numeric_profile
-function_smoke: case 1022 set_numeric_profile
+function_smoke: case 1022 numeric_profile
 function_smoke: case 1023 set_numeric_profile
 function_smoke: case 1024 set_numeric_profile
 function_smoke: case 1025 set_numeric_profile
 function_smoke: case 1026 set_numeric_profile
-function_smoke: case 1027 numeric_profile_measured
+function_smoke: case 1027 set_numeric_profile
 function_smoke: case 1028 numeric_profile_measured
 function_smoke: case 1029 numeric_profile_measured
 function_smoke: case 1030 numeric_profile_measured
-function_smoke: case 1031 digest
+function_smoke: case 1031 numeric_profile_measured
 function_smoke: case 1032 digest
 function_smoke: case 1033 digest
 function_smoke: case 1034 digest
 function_smoke: case 1035 digest
 function_smoke: case 1036 digest
-function_smoke: case 1038 set_numeric_mode
+function_smoke: case 1037 digest
 function_smoke: case 1039 set_numeric_mode
 function_smoke: case 1040 set_numeric_mode
 function_smoke: case 1041 set_numeric_mode
 function_smoke: case 1042 set_numeric_mode
-function_smoke: case 1043 models.safetensors.widen_f16
+function_smoke: case 1043 set_numeric_mode
 function_smoke: case 1044 models.safetensors.widen_f16
-function_smoke: case 1045 woe_binning
+function_smoke: case 1045 models.safetensors.widen_f16
 function_smoke: case 1046 woe_binning
 function_smoke: case 1047 woe_binning
 function_smoke: case 1048 woe_binning
@@ -3036,35 +3044,35 @@ function_smoke: case 1056 woe_binning
 function_smoke: case 1057 woe_binning
 function_smoke: case 1058 woe_binning
 function_smoke: case 1059 woe_binning
-function_smoke: case 1060 woe_transform
+function_smoke: case 1060 woe_binning
 function_smoke: case 1061 woe_transform
-function_smoke: case 1062 select_features_by_iv
+function_smoke: case 1062 woe_transform
 function_smoke: case 1063 select_features_by_iv
 function_smoke: case 1064 select_features_by_iv
-function_smoke: case 1065 scorecard_points
+function_smoke: case 1065 select_features_by_iv
 function_smoke: case 1066 scorecard_points
 function_smoke: case 1067 scorecard_points
 function_smoke: case 1068 scorecard_points
-function_smoke: case 1069 scorecard_score
-function_smoke: case 1070 population_stability_index
+function_smoke: case 1069 scorecard_points
+function_smoke: case 1070 scorecard_score
 function_smoke: case 1071 population_stability_index
 function_smoke: case 1072 population_stability_index
 function_smoke: case 1073 population_stability_index
 function_smoke: case 1074 population_stability_index
-function_smoke: case 1075 characteristic_stability_index
-function_smoke: case 1076 ks_2samp
+function_smoke: case 1075 population_stability_index
+function_smoke: case 1076 characteristic_stability_index
 function_smoke: case 1077 ks_2samp
 function_smoke: case 1078 ks_2samp
 function_smoke: case 1079 ks_2samp
 function_smoke: case 1080 ks_2samp
 function_smoke: case 1081 ks_2samp
 function_smoke: case 1082 ks_2samp
-function_smoke: case 1083 scorecard_ks
+function_smoke: case 1083 ks_2samp
 function_smoke: case 1084 scorecard_ks
-function_smoke: case 1085 logistic_inference
-function_smoke: case 1086 logistic_conf_int
+function_smoke: case 1085 scorecard_ks
+function_smoke: case 1086 logistic_inference
 function_smoke: case 1087 logistic_conf_int
-function_smoke: case 1088 signal.lfilter
+function_smoke: case 1088 logistic_conf_int
 function_smoke: case 1089 signal.lfilter
 function_smoke: case 1090 signal.lfilter
 function_smoke: case 1091 signal.lfilter
@@ -3073,26 +3081,26 @@ function_smoke: case 1093 signal.lfilter
 function_smoke: case 1094 signal.lfilter
 function_smoke: case 1095 signal.lfilter
 function_smoke: case 1096 signal.lfilter
-function_smoke: case 1097 signal.sosfilt
+function_smoke: case 1097 signal.lfilter
 function_smoke: case 1098 signal.sosfilt
-function_smoke: case 1099 signal.filtfilt
+function_smoke: case 1099 signal.sosfilt
 function_smoke: case 1100 signal.filtfilt
 function_smoke: case 1101 signal.filtfilt
 function_smoke: case 1102 signal.filtfilt
 function_smoke: case 1103 signal.filtfilt
 function_smoke: case 1104 signal.filtfilt
-function_smoke: case 1105 signal.sosfiltfilt
+function_smoke: case 1105 signal.filtfilt
 function_smoke: case 1106 signal.sosfiltfilt
-function_smoke: case 1107 signal.upfirdn
+function_smoke: case 1107 signal.sosfiltfilt
 function_smoke: case 1108 signal.upfirdn
 function_smoke: case 1109 signal.upfirdn
 function_smoke: case 1110 signal.upfirdn
 function_smoke: case 1111 signal.upfirdn
-function_smoke: case 1112 signal.resample_poly
+function_smoke: case 1112 signal.upfirdn
 function_smoke: case 1113 signal.resample_poly
 function_smoke: case 1114 signal.resample_poly
 function_smoke: case 1115 signal.resample_poly
-function_smoke: case 1116 signal.get_window
+function_smoke: case 1116 signal.resample_poly
 function_smoke: case 1117 signal.get_window
 function_smoke: case 1118 signal.get_window
 function_smoke: case 1119 signal.get_window
@@ -3101,23 +3109,23 @@ function_smoke: case 1121 signal.get_window
 function_smoke: case 1122 signal.get_window
 function_smoke: case 1123 signal.get_window
 function_smoke: case 1124 signal.get_window
-function_smoke: case 1125 signal.firwin
+function_smoke: case 1125 signal.get_window
 function_smoke: case 1126 signal.firwin
 function_smoke: case 1127 signal.firwin
 function_smoke: case 1128 signal.firwin
-function_smoke: case 1129 signal.butter
+function_smoke: case 1129 signal.firwin
 function_smoke: case 1130 signal.butter
 function_smoke: case 1131 signal.butter
 function_smoke: case 1132 signal.butter
 function_smoke: case 1133 signal.butter
 function_smoke: case 1134 signal.butter
 function_smoke: case 1135 signal.butter
-function_smoke: case 1136 signal.cheby1
-function_smoke: case 1137 signal.cheby2
-function_smoke: case 1138 signal.lfilter_zi
+function_smoke: case 1136 signal.butter
+function_smoke: case 1137 signal.cheby1
+function_smoke: case 1138 signal.cheby2
 function_smoke: case 1139 signal.lfilter_zi
-function_smoke: case 1140 signal.sosfilt_zi
-function_smoke: case 1141 signal.welch
+function_smoke: case 1140 signal.lfilter_zi
+function_smoke: case 1141 signal.sosfilt_zi
 function_smoke: case 1142 signal.welch
 function_smoke: case 1143 signal.welch
 function_smoke: case 1144 signal.welch
@@ -3125,116 +3133,117 @@ function_smoke: case 1145 signal.welch
 function_smoke: case 1146 signal.welch
 function_smoke: case 1147 signal.welch
 function_smoke: case 1148 signal.welch
-function_smoke: case 1149 signal.periodogram
+function_smoke: case 1149 signal.welch
 function_smoke: case 1150 signal.periodogram
-function_smoke: case 1151 signal.stft
+function_smoke: case 1151 signal.periodogram
 function_smoke: case 1152 signal.stft
 function_smoke: case 1153 signal.stft
-function_smoke: case 1154 signal.istft
+function_smoke: case 1154 signal.stft
 function_smoke: case 1155 signal.istft
-function_smoke: case 1156 signal.spectrogram
+function_smoke: case 1156 signal.istft
 function_smoke: case 1157 signal.spectrogram
-function_smoke: case 1158 signal.csd
+function_smoke: case 1158 signal.spectrogram
 function_smoke: case 1159 signal.csd
-function_smoke: case 1160 signal.dwt
+function_smoke: case 1160 signal.csd
 function_smoke: case 1161 signal.dwt
 function_smoke: case 1162 signal.dwt
 function_smoke: case 1163 signal.dwt
 function_smoke: case 1164 signal.dwt
-function_smoke: case 1165 signal.idwt
+function_smoke: case 1165 signal.dwt
 function_smoke: case 1166 signal.idwt
 function_smoke: case 1167 signal.idwt
-function_smoke: case 1168 signal.wavedec
-function_smoke: case 1169 signal.waverec
+function_smoke: case 1168 signal.idwt
+function_smoke: case 1169 signal.wavedec
 function_smoke: case 1170 signal.waverec
-function_smoke: case 1171 signal.cwt
+function_smoke: case 1171 signal.waverec
 function_smoke: case 1172 signal.cwt
 function_smoke: case 1173 signal.cwt
-function_smoke: case 1174 signal.cusum
+function_smoke: case 1174 signal.cwt
 function_smoke: case 1175 signal.cusum
-function_smoke: case 1176 signal.online_changepoint_detection
-function_smoke: case 1177 signal.csd_array_multitaper
+function_smoke: case 1176 signal.cusum
+function_smoke: case 1177 signal.online_changepoint_detection
 function_smoke: case 1178 signal.csd_array_multitaper
 function_smoke: case 1179 signal.csd_array_multitaper
-function_smoke: case 1180 signal.coherence_multitaper
+function_smoke: case 1180 signal.csd_array_multitaper
 function_smoke: case 1181 signal.coherence_multitaper
-function_smoke: case 1182 signal.tfr_array_multitaper
+function_smoke: case 1182 signal.coherence_multitaper
 function_smoke: case 1183 signal.tfr_array_multitaper
-function_smoke: case 1184 signal.multitaper_jackknife
+function_smoke: case 1184 signal.tfr_array_multitaper
 function_smoke: case 1185 signal.multitaper_jackknife
-function_smoke: case 1186 signal.covariances
+function_smoke: case 1186 signal.multitaper_jackknife
 function_smoke: case 1187 signal.covariances
 function_smoke: case 1188 signal.covariances
 function_smoke: case 1189 signal.covariances
-function_smoke: case 1190 signal.dpss
+function_smoke: case 1190 signal.covariances
 function_smoke: case 1191 signal.dpss
 function_smoke: case 1192 signal.dpss
 function_smoke: case 1193 signal.dpss
 function_smoke: case 1194 signal.dpss
-function_smoke: case 1195 signal.lombscargle
+function_smoke: case 1195 signal.dpss
 function_smoke: case 1196 signal.lombscargle
 function_smoke: case 1197 signal.lombscargle
-function_smoke: case 1198 signal.lombscargle_model
-function_smoke: case 1199 signal.lombscargle_false_alarm_probability
-function_smoke: case 1200 signal.psd_array_multitaper
-function_smoke: case 1201 signal.multitaper_ftest
-function_smoke: case 1202 adapters.single_cell.long_frame
-function_smoke: case 1203 mannwhitneyu
+function_smoke: case 1198 signal.lombscargle
+function_smoke: case 1199 signal.lombscargle_model
+function_smoke: case 1200 signal.lombscargle_false_alarm_probability
+function_smoke: case 1201 signal.psd_array_multitaper
+function_smoke: case 1202 signal.multitaper_ftest
+function_smoke: case 1203 adapters.single_cell.long_frame
 function_smoke: case 1204 mannwhitneyu
 function_smoke: case 1205 mannwhitneyu
 function_smoke: case 1206 mannwhitneyu
 function_smoke: case 1207 mannwhitneyu
-function_smoke: case 1208 ranksums
+function_smoke: case 1208 mannwhitneyu
 function_smoke: case 1209 ranksums
-function_smoke: case 1210 wilcoxon
-function_smoke: case 1211 ttest_ind
+function_smoke: case 1210 ranksums
+function_smoke: case 1211 wilcoxon
 function_smoke: case 1212 ttest_ind
 function_smoke: case 1213 ttest_ind
-function_smoke: case 1214 ttest_rel
-function_smoke: case 1215 ttest_1samp
-function_smoke: case 1216 false_discovery_control
+function_smoke: case 1214 ttest_ind
+function_smoke: case 1215 ttest_rel
+function_smoke: case 1216 ttest_1samp
 function_smoke: case 1217 false_discovery_control
-function_smoke: case 1218 multipletests
-function_smoke: case 1219 logrank_test
+function_smoke: case 1218 false_discovery_control
+function_smoke: case 1219 multipletests
 function_smoke: case 1220 logrank_test
 function_smoke: case 1221 logrank_test
 function_smoke: case 1222 logrank_test
 function_smoke: case 1223 logrank_test
 function_smoke: case 1224 logrank_test
-function_smoke: case 1225 multivariate_logrank_test
+function_smoke: case 1225 logrank_test
 function_smoke: case 1226 multivariate_logrank_test
-function_smoke: case 1227 concordance_index
+function_smoke: case 1227 multivariate_logrank_test
 function_smoke: case 1228 concordance_index
 function_smoke: case 1229 concordance_index
 function_smoke: case 1230 concordance_index
-function_smoke: case 1231 concordance_index_censored
+function_smoke: case 1231 concordance_index
 function_smoke: case 1232 concordance_index_censored
-function_smoke: case 1233 concordance_index_ipcw
-function_smoke: case 1234 cumulative_dynamic_auc
-function_smoke: case 1235 brier_score
+function_smoke: case 1233 concordance_index_censored
+function_smoke: case 1234 concordance_index_ipcw
+function_smoke: case 1235 cumulative_dynamic_auc
 function_smoke: case 1236 brier_score
-function_smoke: case 1237 integrated_brier_score
+function_smoke: case 1237 brier_score
 function_smoke: case 1238 integrated_brier_score
-function_smoke: case 1239 kpss_test
+function_smoke: case 1239 integrated_brier_score
 function_smoke: case 1240 kpss_test
-function_smoke: case 1241 select_d
+function_smoke: case 1241 kpss_test
 function_smoke: case 1242 select_d
-function_smoke: case 1243 verify_lanes
-function_smoke: case 1244 verify_cross_check
-function_smoke: case 1245 verify_report
-function_smoke: case 1246 verify_env
-function_smoke: case 1247 verify_install_reference
-function_smoke: case 1248 verify_identity
-function_smoke: case 1249 verify_generation
-function_smoke: case 1250 verify_causal_lm
-function_smoke: case 1251 verify_graph
-function_smoke: case 1252 verify_distributed_program
-function_smoke: case 1253 verify_partitioned_program
-function_smoke: case 1254 conformance_export
-function_smoke: case 1255 conformance_validate
-function_smoke: case 1256 conformance_diff
+function_smoke: case 1243 select_d
+function_smoke: case 1244 verify_lanes
+function_smoke: case 1245 verify_cross_check
+function_smoke: case 1246 verify_report
+function_smoke: case 1247 verify_env
+function_smoke: case 1248 verify_install_reference
+function_smoke: case 1249 verify_identity
+function_smoke: case 1250 verify_generation
+function_smoke: case 1251 verify_causal_lm
+function_smoke: case 1252 verify_graph
+function_smoke: case 1253 verify_distributed_program
+function_smoke: case 1254 verify_partitioned_program
+function_smoke: case 1255 conformance_export
+function_smoke: case 1256 conformance_validate
+function_smoke: case 1257 conformance_diff
 function_smoke: 9 GPU-only cases skipped on the CPU library
-function_smoke: replayed 1257 generated cases
+function_smoke: replayed 1258 generated cases
 function_smoke: estimator case 0 parallel_classical.fit_logistic
 function_smoke: estimator case 1 parallel_classical.fit_exponential_smoothing
 function_smoke: estimator case 2 parallel_classical.fit_gram_estimator
@@ -3274,5 +3283,5 @@ function_smoke: estimator case 35 parallel_preprocessing.fit_scaler
 function_smoke: estimator case 36 parallel_preprocessing.transform_scaler
 function_smoke: estimator case 37 parallel_preprocessing.transform_scaler
 function_smoke: replayed 38 estimator cases (23 of another column, mode or vendor skipped)
-CONFORMANCE replayed 1263 failed 0
+CONFORMANCE replayed 1264 failed 0
 function_smoke: PASS

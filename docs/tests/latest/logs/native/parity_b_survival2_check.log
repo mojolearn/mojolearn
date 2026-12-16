@@ -1,25 +1,27 @@
+2077391 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x724d80000000, nodemask=1)
+2077444 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3aa740000000, nodemask=2)
 
 Running 20 tests for bin/tslink-inc/native/parity_b_survival2_check.mojo 
-    PASS [ 1.884 ] test_cox_attributes
-    PASS [ 0.313 ] test_cox_predictions
-    PASS [ 0.258 ] test_cox_options
-    PASS [ 0.257 ] test_cox_refusals
-    PASS [ 0.297 ] test_cox_entry_strata
-    PASS [ 0.015 ] test_cox_devices
-    PASS [ 0.780 ] test_aj_attributes
-    PASS [ 0.055 ] test_aj_no_variance
-    PASS [ 0.131 ] test_aj_refusals
-    PASS [ 0.359 ] test_cause_specific
-    PASS [ 0.190 ] test_finegray_fit_predict
-    PASS [ 0.085 ] test_finegray_refusals
-    PASS [ 1.120 ] test_aft_attributes
-    PASS [ 0.203 ] test_aft_refusals
-    PASS [ 1.060 ] test_rsf_shapes
-    PASS [ 0.129 ] test_rsf_params
-    PASS [ 3.654 ] test_rsf_refit_device
-    PASS [ 0.821 ] test_rsf_refused_data
-    PASS [ 0.156 ] test_rsf_refused_settings
-    PASS [ 5.815 ] test_rsf_refit_and_clone
+    PASS [ 3.763 ] test_cox_attributes
+    PASS [ 0.401 ] test_cox_predictions
+    PASS [ 0.442 ] test_cox_options
+    PASS [ 0.609 ] test_cox_refusals
+    PASS [ 0.718 ] test_cox_entry_strata
+    PASS [ 0.037 ] test_cox_devices
+    PASS [ 0.874 ] test_aj_attributes
+    PASS [ 0.101 ] test_aj_no_variance
+    PASS [ 0.309 ] test_aj_refusals
+    PASS [ 0.737 ] test_cause_specific
+    PASS [ 0.444 ] test_finegray_fit_predict
+    PASS [ 0.212 ] test_finegray_refusals
+    PASS [ 1.968 ] test_aft_attributes
+    PASS [ 0.520 ] test_aft_refusals
+    PASS [ 3.947 ] test_rsf_shapes
+    PASS [ 0.189 ] test_rsf_params
+    PASS [ 7.883 ] test_rsf_refit_device
+    PASS [ 4.183 ] test_rsf_refused_data
+    PASS [ 0.459 ] test_rsf_refused_settings
+    PASS [ 16.942 ] test_rsf_refit_and_clone
 --------
-Summary [ 17.592 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 44.747 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

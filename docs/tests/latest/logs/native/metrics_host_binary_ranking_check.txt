@@ -5,12 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 22528
 --- first error ---
+1603597 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x184300000000, nodemask=2)
 PASS host binary ranking: AUC, tie groups, curve and signed zero
 
 Running 1 tests for bin/tsgen/ts_metrics_host_binary_ranking_check.mojo 
-    PASS [ 0.075 ] test_run_checks
+    PASS [ 0.074 ] test_run_checks
 --------
-Summary [ 0.075 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.074 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

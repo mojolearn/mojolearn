@@ -5,11 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 18432
 --- first error ---
+2073100 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0740000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_inputs_check_suite.mojo 
-    PASS [ 6.323 ] test_input_safety
+    PASS [ 10.792 ] test_input_safety
 --------
-Summary [ 6.323 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.792 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

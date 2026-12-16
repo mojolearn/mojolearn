@@ -1,15 +1,16 @@
 check: driver_gaps_check
 own_sha256: 98243653f071f61ff7b2b7c07f53e528e8bb5689c73126eada4fafdb4def1e45
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 24576
 --- first error ---
+1623505 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78a080000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_driver_gaps_check.mojo 
-    PASS [ 1.816 ] test_driver_gaps
+    PASS [ 2.277 ] test_driver_gaps
 --------
-Summary [ 1.816 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.277 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

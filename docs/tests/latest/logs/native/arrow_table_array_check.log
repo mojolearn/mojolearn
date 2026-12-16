@@ -1,17 +1,18 @@
+2397431 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x304b40000000, nodemask=1)
 
 Running 12 tests for bin/tsgen/ts_arrow_table_array_check.mojo 
-    PASS [ 0.236 ] test_one_int32_column_is_an_int64_vector
-    PASS [ 0.008 ] test_float32_and_int64_columns_promote_to_float64
-    PASS [ 0.001 ] test_two_chunks_fill_one_column_in_order_with_an_offset
+    PASS [ 0.282 ] test_one_int32_column_is_an_int64_vector
+    PASS [ 0.021 ] test_float32_and_int64_columns_promote_to_float64
+    PASS [ 0.005 ] test_two_chunks_fill_one_column_in_order_with_an_offset
     PASS [ 0.002 ] test_a_null_of_a_floating_column_is_nan
-    PASS [ 0.004 ] test_a_null_of_an_integer_column_is_refused
-    PASS [ 0.001 ] test_a_dictionary_column_is_refused
-    PASS [ 0.002 ] test_a_float32_only_reader_gets_float32
-    PASS [ 0.001 ] test_a_y_reader_writes_uint8_as_int64_and_keeps_its_label_dtype
+    PASS [ 0.010 ] test_a_null_of_an_integer_column_is_refused
+    PASS [ 0.003 ] test_a_dictionary_column_is_refused
+    PASS [ 0.001 ] test_a_float32_only_reader_gets_float32
+    PASS [ 0.004 ] test_a_y_reader_writes_uint8_as_int64_and_keeps_its_label_dtype
     PASS [ 0.001 ] test_a_boolean_column_is_read_from_its_bits
-    PASS [ 0.002 ] test_a_weights_reader_gets_float64_from_integers
+    PASS [ 0.001 ] test_a_weights_reader_gets_float64_from_integers
     PASS [ 0.001 ] test_an_empty_y_table_keeps_an_address
-    PASS [ 0.010 ] test_the_sizing_word_of_a_table_y
+    PASS [ 0.022 ] test_the_sizing_word_of_a_table_y
 --------
-Summary [ 0.273 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 0.359 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

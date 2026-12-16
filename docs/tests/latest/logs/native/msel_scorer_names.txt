@@ -5,11 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 22528
 --- first error ---
+1603988 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bbc40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_msel_scorer_names.mojo 
-    PASS [ 0.158 ] test_scorer_names_are_scikit_learns_without_the_samples_averages
+    PASS [ 0.199 ] test_scorer_names_are_scikit_learns_without_the_samples_averages
 --------
-Summary [ 0.158 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.199 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,16 @@
 check: sequence_var
 own_sha256: 75434e07df3ea13ea126a9a50956dbc83b56f87447ca314f56feaa9afc142b44
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 22528
 --- first error ---
+1615502 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b7ac0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequence_var.mojo 
-    PASS [ 1.217 ] test_var
+    PASS [ 4.436 ] test_var
 --------
-Summary [ 1.217 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.436 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

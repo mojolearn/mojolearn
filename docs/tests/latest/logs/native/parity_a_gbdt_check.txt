@@ -1,15 +1,15 @@
 check: parity_a_gbdt_check
 own_sha256: 1d9802d3b48bf6052c861f055bf5993f1fbc37250d1d6ef1cb3e74422a0555a3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_gbdt_check.mojo 
-    PASS [ 5.225 ] test_gbdt_store_refusals
+    PASS [ 2.775 ] test_gbdt_store_refusals
 --------
-Summary [ 5.225 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.775 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,17 @@
 check: pca_owned_ops
 own_sha256: 4fedd39b85778a70156932513276a2f5bf9c2cf962ff1a32039b8b07057f9d5d
 rc: 0
-seconds: 0
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 26624
 --- first error ---
+1619170 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ad340000000, nodemask=2)
+1619170 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x335540000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_pca_owned_ops.mojo 
-    PASS [ 0.840 ] test_pca_owned_ops
+    PASS [ 5.164 ] test_pca_owned_ops
 --------
-Summary [ 0.840 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.164 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

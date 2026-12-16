@@ -5,18 +5,18 @@ seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_parity_a_gbdt_catboost_check.mojo 
-    PASS [ 1.850 ] test_auto_rate_cpu
-    PASS [ 0.884 ] test_auto_rate_gpu
-    PASS [ 0.260 ] test_leaf_iterations
-    PASS [ 0.433 ] test_boosting_type_default
+    PASS [ 8.812 ] test_auto_rate_cpu
+    PASS [ 4.873 ] test_auto_rate_gpu
+    PASS [ 0.904 ] test_leaf_iterations
+    PASS [ 4.096 ] test_boosting_type_default
     PASS [ 0.001 ] test_default_strength
-    PASS [ 0.643 ] test_kept_strengths
-    PASS [ 0.645 ] test_refused_strengths
-    PASS [ 0.003 ] test_pointwise_needs_the_symmetric_policy
+    PASS [ 1.015 ] test_kept_strengths
+    PASS [ 0.849 ] test_refused_strengths
+    PASS [ 0.001 ] test_pointwise_needs_the_symmetric_policy
 --------
-Summary [ 4.721 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 20.555 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

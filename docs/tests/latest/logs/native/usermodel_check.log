@@ -3,9 +3,9 @@ bayes user model: all checks passed
 optimize user objective: all checks passed
 
 Running 3 tests for bin/tsgen/ts_usermodel_check.mojo 
-    PASS [ 0.866 ] test_usermodel_language
-    PASS [ 32.145 ] test_usermodel_bayes
-    PASS [ 0.089 ] test_usermodel_optimize
+    PASS [ 0.208 ] test_usermodel_language
+    PASS [ 14.362 ] test_usermodel_bayes
+    PASS [ 0.091 ] test_usermodel_optimize
 --------
-Summary [ 33.102 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 14.663 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

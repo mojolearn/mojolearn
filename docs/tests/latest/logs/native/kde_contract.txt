@@ -1,15 +1,16 @@
 check: kde_contract
-own_sha256: 9905658406336e3da6a16c26bf7bb89490d05ea59f278be5623e77f3f91f003a
+own_sha256: 11e89afe3c74c976d8356dbc397c7c18812ec1ae91bd191e9323cfe542d9abe1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32256
+maxrss_kb: 20480
 --- first error ---
+63099 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7889c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_kde_contract.mojo 
-    PASS [ 4.407 ] test_fixture
+    PASS [ 3.788 ] test_fixture
 --------
-Summary [ 4.407 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.788 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

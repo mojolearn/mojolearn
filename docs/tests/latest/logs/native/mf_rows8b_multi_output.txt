@@ -1,15 +1,17 @@
 check: mf_rows8b_multi_output
 own_sha256: d759d7e9bf58bf05874f6063b66d66c92d675217464b0f75b13bd19ce74a533b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 21828
 --- first error ---
+1621682 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30eb80000000, nodemask=1)
+1621759 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b9940000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_rows8b_multi_output.mojo 
-    PASS [ 3.226 ] test_mf_rows8b_multi_output
+    PASS [ 3.498 ] test_mf_rows8b_multi_output
 --------
-Summary [ 3.226 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.498 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

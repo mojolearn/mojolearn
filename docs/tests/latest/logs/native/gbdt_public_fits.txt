@@ -1,24 +1,24 @@
 check: gbdt_public_fits
 own_sha256: 19e2edaf9d1f36a01348b8bb177d13edfd06e170459015a1182f4e0dfaeec56f
 rc: 0
-seconds: 3
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 30336
 --- first error ---
-gbdt_public_fits host unit 52 seconds 0.048297177
-gbdt_public_fits host unit 22 seconds 0.210658332
-gbdt_public_fits host unit 50 seconds 0.073540128
-gbdt_public_fits host unit 49 seconds 0.075145866
-gbdt_public_fits host unit 54 seconds 0.059601292
-gbdt_public_fits host unit 48 seconds 0.097802076
-gbdt_public_fits host unit 29 seconds 0.220828906
-gbdt_public_fits host unit 20 seconds 0.278710709
-gbdt_public_fits host unit 23 seconds 0.630548716
+gbdt_public_fits host unit 27 seconds 0.098149078
+gbdt_public_fits host unit 52 seconds 0.031243317
+gbdt_public_fits host unit 50 seconds 0.038674609
+gbdt_public_fits host unit 48 seconds 0.051303591
+gbdt_public_fits host unit 54 seconds 0.04436523
+gbdt_public_fits host unit 44 seconds 0.087049649
+gbdt_public_fits host unit 53 seconds 0.06855964
+gbdt_public_fits host unit 20 seconds 0.197009082
+gbdt_public_fits host unit 23 seconds 0.30530346
 
 Running 1 tests for bin/tsgen/ts_gbdt_public_fits.mojo 
-    PASS [ 1028.284 ] test_cases
+    PASS [ 572.688 ] test_cases
 --------
-Summary [ 1028.284 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 572.688 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

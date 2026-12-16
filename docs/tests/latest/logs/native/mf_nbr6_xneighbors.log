@@ -1,11 +1,12 @@
+1623198 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a1f80000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_xneighbors.mojo 
-    PASS [ 0.795 ] test_ocsvm_precomputed_member_equals_run
-    PASS [ 0.006 ] test_ocsvm_precomputed_refuses_rectangle
-    PASS [ 0.017 ] test_kpca_precomputed_words
-    PASS [ 0.014 ] test_imputer_k0_fits_then_refuses
-    PASS [ 0.005 ] test_schi2_takes_five_words
-    PASS [ 0.334 ] test_svgp_given_inducing_equals_run
+    PASS [ 1.175 ] test_ocsvm_precomputed_member_equals_run
+    PASS [ 0.009 ] test_ocsvm_precomputed_refuses_rectangle
+    PASS [ 0.034 ] test_kpca_precomputed_words
+    PASS [ 0.021 ] test_imputer_k0_fits_then_refuses
+    PASS [ 0.014 ] test_schi2_takes_five_words
+    PASS [ 0.643 ] test_svgp_given_inducing_equals_run
 --------
-Summary [ 1.173 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 1.899 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

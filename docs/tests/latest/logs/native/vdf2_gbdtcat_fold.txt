@@ -1,5 +1,5 @@
 check: vdf2_gbdtcat_fold
-own_sha256: 8f2ccc0e71a0dd4e776a99efc3db93fc10d2ec81983055da2ea3ae17012d6685
+own_sha256: 837b87abaeabc41199b45b907f682e5aa1fce6594885fb666a235559777647f4
 rc: 0
 seconds: 1
 cases: 1

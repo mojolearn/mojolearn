@@ -1,6 +1,8 @@
+1612249 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72e0c0000000, nodemask=1)
+1612448 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a8d40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mamba_decode_sessions.mojo 
-    PASS [ 49.673 ] test_decode_sessions
+    PASS [ 34.373 ] test_decode_sessions
 --------
-Summary [ 49.673 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.373 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

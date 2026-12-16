@@ -1,16 +1,18 @@
 check: nn_graph_layer_check
 own_sha256: 49fca819f6719c76ad7e8fd860d7017e5ca304dc541fe781c33eb06051674a2d
 rc: 0
-seconds: 0
+seconds: 2
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 22528
 --- first error ---
+1619053 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32e840000000, nodemask=1)
+1619053 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19bb40000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_nn_graph_layer_check.mojo 
-    PASS [ 8.119 ] test_nn_graph_layers
-    PASS [ 18.238 ] test_moe_model_file_keeps_numeric_mode_none
+    PASS [ 0.119 ] test_nn_graph_layers
+    PASS [ 12.889 ] test_moe_model_file_keeps_numeric_mode_none
 --------
-Summary [ 26.357 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 13.008 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

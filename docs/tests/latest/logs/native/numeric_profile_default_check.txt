@@ -1,15 +1,16 @@
 check: numeric_profile_default_check
 own_sha256: ff7f98b770dd1958e171abb12aa6a04da4e7557efc01986765535859d232092c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 28672
 --- first error ---
+1623626 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0b00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_numeric_profile_default_check.mojo 
-    PASS [ 1.136 ] test_default_selects_the_profile
+    PASS [ 1.944 ] test_default_selects_the_profile
 --------
-Summary [ 1.136 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.944 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 check: umap_neighbors_graph_host_check
 own_sha256: dc0e6c187e92dc79c5b3a0059fb482a9e3d4bdf3c0f5ce73a955368fbc819712
 rc: 0
-seconds: 0
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 22484
 --- first error ---
    OK   neighbors_graph.line.connectivities_pattern
    OK   neighbors_graph.line.nearest_memberships_one
@@ -18,7 +18,7 @@ maxrss_kb: 28800
 neighbors_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_umap_neighbors_graph_host_check.mojo 
-    PASS [ 53.669 ] test_neighbors_graph_host
+    PASS [ 356.198 ] test_neighbors_graph_host
 --------
-Summary [ 53.669 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 356.198 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

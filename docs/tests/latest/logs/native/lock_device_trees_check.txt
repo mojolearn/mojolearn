@@ -5,12 +5,14 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 20480
 --- first error ---
+2070417 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a6dc0000000, nodemask=2)
+2070512 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31f440000000, nodemask=1)
 
 Running 2 tests for bin/tslink-inc/native/lock_device_trees_check.mojo 
-    PASS [ 362.494 ] test_isolation_forest_threads
-    PASS [ 4.050 ] test_imported_tree_model_threads
+    PASS [ 506.984 ] test_isolation_forest_threads
+    PASS [ 5.488 ] test_imported_tree_model_threads
 --------
-Summary [ 366.545 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 512.473 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,19 +5,20 @@ seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 22528
 --- first error ---
+2075047 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b2b40000000, nodemask=2)
 
 Running 9 tests for bin/tslink-inc/native/parity_b_neighbors_check.mojo 
-    PASS [ 6.953 ] test_radius_hand_votes
-    PASS [ 0.125 ] test_radius_docstring_and_outliers
-    PASS [ 0.183 ] test_radius_refusals
-    PASS [ 1.279 ] test_nearest_centroid_log_proba
-    PASS [ 0.057 ] test_nearest_centroid_variance
-    PASS [ 0.457 ] test_optics_min_samples
-    PASS [ 0.123 ] test_optics_dbscan_refit
-    PASS [ 0.531 ] test_kernel_ridge_precomputed_multioutput
-    PASS [ 1.532 ] test_kernel_features_check_ignored_y
+    PASS [ 4.881 ] test_radius_hand_votes
+    PASS [ 0.316 ] test_radius_docstring_and_outliers
+    PASS [ 0.127 ] test_radius_refusals
+    PASS [ 1.012 ] test_nearest_centroid_log_proba
+    PASS [ 0.107 ] test_nearest_centroid_variance
+    PASS [ 0.805 ] test_optics_min_samples
+    PASS [ 0.246 ] test_optics_dbscan_refit
+    PASS [ 0.528 ] test_kernel_ridge_precomputed_multioutput
+    PASS [ 1.408 ] test_kernel_features_check_ignored_y
 --------
-Summary [ 11.246 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 9.434 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

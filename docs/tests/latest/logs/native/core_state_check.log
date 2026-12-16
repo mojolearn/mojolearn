@@ -1,8 +1,9 @@
+1597678 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x593280000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_core_state_check.mojo 
-    PASS [ 1.879 ] test_fitted_blob_round_trips_bit_for_bit
-    PASS [ 0.264 ] test_settings_blob_round_trips_unfitted
-    PASS [ 1.094 ] test_meta_clone_is_made_from_settings
+    PASS [ 3.317 ] test_fitted_blob_round_trips_bit_for_bit
+    PASS [ 0.488 ] test_settings_blob_round_trips_unfitted
+    PASS [ 2.517 ] test_meta_clone_is_made_from_settings
 --------
-Summary [ 3.238 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 6.322 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

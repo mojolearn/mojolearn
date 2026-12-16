@@ -1,17 +1,18 @@
 check: nested_meta_exports
 own_sha256: a812381fc8414851931998cca0c492336e7949f62e4e92d9434b5f412475e0fd
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 20480
 --- first error ---
+2071628 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x793600000000, nodemask=2)
 
 Running 3 tests for bin/tslink-inc/native/nested_meta_exports.mojo 
-    PASS [ 47.287 ] test_exports_outlive_their_meta
-    PASS [ 21.781 ] test_fitted_copies_answer_their_shape
-    PASS [ 8.123 ] test_fingerprint_gp_copy_answers_bits
+    PASS [ 53.832 ] test_exports_outlive_their_meta
+    PASS [ 35.154 ] test_fitted_copies_answer_their_shape
+    PASS [ 9.084 ] test_fingerprint_gp_copy_answers_bits
 --------
-Summary [ 77.192 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 98.072 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

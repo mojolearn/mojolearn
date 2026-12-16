@@ -1,6 +1,7 @@
+2031241 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x395380000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequential_plan_check.mojo 
-    PASS [ 32.864 ] test_sequential_plan
+    PASS [ 7.721 ] test_sequential_plan
 --------
-Summary [ 32.864 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.721 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

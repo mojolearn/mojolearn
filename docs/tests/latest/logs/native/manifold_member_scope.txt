@@ -1,15 +1,16 @@
 check: manifold_member_scope
 own_sha256: dd6488cb3d3d0fdecde3d0d5ed631b4d82085c4a8d988349aacf3fd09e1d97f9
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 26624
 --- first error ---
+1617932 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33e400000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_manifold_member_scope.mojo 
-    PASS [ 51.981 ] test_manifold_member_scope
+    PASS [ 335.384 ] test_manifold_member_scope
 --------
-Summary [ 51.981 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 335.384 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

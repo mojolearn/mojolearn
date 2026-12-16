@@ -1,6 +1,8 @@
+1599442 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5af900000000, nodemask=2)
+1599565 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x711480000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_meta_copy_owner_check.mojo 
-    PASS [ 5.732 ] test_meta_copy_owner
+    PASS [ 13.949 ] test_meta_copy_owner
 --------
-Summary [ 5.732 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.949 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

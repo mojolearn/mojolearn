@@ -1,6 +1,8 @@
+2075551 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x582fc0000000, nodemask=2)
+2075551 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5367c0000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_rank_genes_check_suite.mojo 
-    PASS [ 559.039 ] test_rank_genes_groups
+    PASS [ 679.927 ] test_rank_genes_groups
 --------
-Summary [ 559.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 679.927 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

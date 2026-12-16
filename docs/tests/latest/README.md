@@ -1,6 +1,6 @@
 # Test evidence
 
-This directory shows that commit `59db206e1e812c772a615efc2ce19163df56315f` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `3c31f4508c44b8398d65e569564be5d4d2b995b7` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
@@ -10,9 +10,9 @@ whole (older tables are not kept here).
   (`verify-smoke cpu`): the verify lanes of one unit (`nnscvi`: the smallest unit with a recorded reference, or with a lane when none has one), the verify command's
   refusals and
   the tamper check (a lane with one input value moved must differ), so the verify command is shown to
-  work and to be able to fail (unit nnscvi: 5 lanes: 5 matched, 0 differ, 0 owed, 0 refused, 0 unstable; tamper differs (untampered matched))
-- written for: the merge to main of `59db206e1e812c772a615efc2ce19163df56315f`
-- the rows were proven at 9 commits
+  work and to be able to fail (unit nnscvi: 5 lanes: 5 matched, 0 differ, 0 owed, 0 refused, 0 unstable; tamper differs (untampered matched); answers 4 correct, 0 wrong; answer tamper caught on 3 lanes)
+- written for: the merge to main of `3c31f4508c44b8398d65e569564be5d4d2b995b7`
+- the rows were proven at 15 commits
 
 ## How to read a row
 

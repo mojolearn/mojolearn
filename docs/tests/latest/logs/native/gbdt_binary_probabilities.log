@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_gbdt_binary_probabilities.mojo 
-    PASS [ 9.348 ] test_binary_probabilities_and_classes
+    PASS [ 1.053 ] test_binary_probabilities_and_classes
 --------
-Summary [ 9.348 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.053 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

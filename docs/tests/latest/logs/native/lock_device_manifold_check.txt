@@ -5,11 +5,13 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28672
 --- first error ---
+2068797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7207c0000000, nodemask=1)
+2068797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b5a00000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/lock_device_manifold_check.mojo 
-    PASS [ 112.137 ] test_umap_threads
+    PASS [ 106.289 ] test_umap_threads
 --------
-Summary [ 112.137 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 106.289 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,14 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 22528
 --- first error ---
+1606990 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ba340000000, nodemask=2)
+1607087 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x700400000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_prep_spline.mojo 
-    PASS [ 10.828 ] test_spline
-    PASS [ 11.279 ] test_spline_options
+    PASS [ 6.629 ] test_spline
+    PASS [ 9.891 ] test_spline_options
 --------
-Summary [ 22.107 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 16.521 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

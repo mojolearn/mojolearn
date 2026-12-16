@@ -5,16 +5,18 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 22528
 --- first error ---
+2076164 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30c980000000, nodemask=1)
+2076164 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b07c0000000, nodemask=2)
 
 Running 6 tests for bin/tslink-inc/native/parity_c_nnblock_check.mojo 
-    PASS [ 3.511 ] test_transformer_options
-    PASS [ 0.066 ] test_transformer_backward
-    PASS [ 3.745 ] test_transformer_cpu
-    PASS [ 11.112 ] test_mamba1
-    PASS [ 1.043 ] test_dtypes_and_repeats
-    PASS [ 7.618 ] test_sequential_device
+    PASS [ 8.494 ] test_transformer_options
+    PASS [ 0.212 ] test_transformer_backward
+    PASS [ 6.991 ] test_transformer_cpu
+    PASS [ 23.514 ] test_mamba1
+    PASS [ 1.331 ] test_dtypes_and_repeats
+    PASS [ 12.846 ] test_sequential_device
 --------
-Summary [ 27.098 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 53.390 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

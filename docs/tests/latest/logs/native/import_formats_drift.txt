@@ -5,13 +5,15 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 22528
 --- first error ---
+1608600 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39fb40000000, nodemask=2)
+1608600 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33ed00000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_import_formats_drift.mojo 
-    PASS [ 9.064 ] test_onnx_rows_and_the_gate
-    PASS [ 1.855 ] test_tokenizer_rows_and_the_core_codes
-    PASS [ 5.180 ] test_lookups_invert_the_rows
+    PASS [ 3.133 ] test_onnx_rows_and_the_gate
+    PASS [ 4.235 ] test_tokenizer_rows_and_the_core_codes
+    PASS [ 4.159 ] test_lookups_invert_the_rows
 --------
-Summary [ 16.101 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 11.528 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

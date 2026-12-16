@@ -1,19 +1,20 @@
 check: parity_a_nn_seq_check
 own_sha256: e60cf6de081deb678691c5af0711e4eaa700ae8d8886f1dcd8ed4bd23fcd7739
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 26624
 --- first error ---
+1621646 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196800000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_parity_a_nn_seq_check.mojo 
-    PASS [ 12.751 ] test_recurrent_description
-    PASS [ 1.558 ] test_projected_lengths_refused
-    PASS [ 1.107 ] test_projected_padding
-    PASS [ 0.756 ] test_scan_final_state_words
-    PASS [ 0.019 ] test_segment_negative_id
+    PASS [ 1.775 ] test_recurrent_description
+    PASS [ 3.740 ] test_projected_lengths_refused
+    PASS [ 4.269 ] test_projected_padding
+    PASS [ 1.146 ] test_scan_final_state_words
+    PASS [ 0.059 ] test_segment_negative_id
 --------
-Summary [ 16.193 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 10.991 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

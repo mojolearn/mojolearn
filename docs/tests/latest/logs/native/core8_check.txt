@@ -1,21 +1,23 @@
 check: core8_check
 own_sha256: 6c868456c1f75ae8f1a0a3d3834b5774659340b86f207ae0ca0c79c18bde2475
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 22528
 --- first error ---
+1597525 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13d500000000, nodemask=1)
+1597525 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b3100000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_core8_check.mojo 
-    PASS [ 0.007 ] test_extras_keep_the_given_id_dtypes
-    PASS [ 0.247 ] test_extras_table_eval_x
-    PASS [ 0.014 ] test_label_sets_numbers
-    PASS [ 0.008 ] test_label_sets_texts_and_refusals
-    PASS [ 1.148 ] test_label_sets_one_set_and_empty_sets
-    PASS [ 0.712 ] test_tree_depth_one_and_the_maximum
+    PASS [ 0.011 ] test_extras_keep_the_given_id_dtypes
+    PASS [ 0.267 ] test_extras_table_eval_x
+    PASS [ 0.026 ] test_label_sets_numbers
+    PASS [ 0.024 ] test_label_sets_texts_and_refusals
+    PASS [ 0.008 ] test_label_sets_one_set_and_empty_sets
+    PASS [ 0.475 ] test_tree_depth_one_and_the_maximum
     PASS [ 0.009 ] test_untyped_tree_leaf_stays_marked
 --------
-Summary [ 2.149 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.823 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 
