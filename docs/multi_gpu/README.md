@@ -274,7 +274,7 @@ visibility or environment settings around concurrent fits.
 ## Remaining rollout
 
 Here, rollout means completing implementation and cloud qualification, not a
-backward-compatibility or staged-release process. Alpha API changes are allowed.
+backward-compatibility or staged-release process.
 The coverage inventory (`docs/multi_gpu/COVERAGE.md@d1c4050591`) distinguishes estimator support from
 memory capacity. MLP/Samba retain complete host model replicas; their GPU operations and
 several classical root paths still impose individual-device memory limits. Byte-LM layer pooling removes that model-wide
