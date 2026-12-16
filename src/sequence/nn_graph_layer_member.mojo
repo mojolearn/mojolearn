@@ -2300,29 +2300,55 @@ def _moe_routing_fetch(slot: _SlotP) raises:
     _moe_routing_drop(slot)
 
 
-def _moe_host_scratch_mark(sess: Int) -> Int:
-    """The count of buffers the CPU session's executor holds now: taken after a call's own session tensors are made,
-    just before the MoE body runs on that executor."""
-    return len(session_at[HostExec](sess)[].ex.bufs)
+def _moe_scratch_mark(sess: Int) -> Int:
+    """The count of buffers the session's executor has allocated and not freed (the host executor's `bufs`, the
+    device executor's `base`: one entry per `alloc`, appended at the end): taken after a call's own session tensors
+    are made, just before the MoE body runs on that executor."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return len(session_at[HostExec](sess)[].ex.bufs)
+    else:
+        return len(session_at[DeviceExec](sess)[].ex.base)
 
 
-def _moe_host_scratch_free(sess: Int, mark: Int):
-    """The buffers the MoE body allocated on the CPU session's executor since `mark` (its workspace and, at a
-    backward, its copies of the weights, the weight gradients and the forward's outputs: sequence/ops_impl.mojo
-    `moe_forward_core`, autograd/route_ops.mojo `moe_backward_io`) freed, newest first. The host-array methods run
-    the same bodies on an executor that ends with the call; a session's executor lives until the session closes, so
-    without this every call would keep its workspace until then. The host executor runs every launch before it
-    returns, so nothing still reads them. `mark` < 0: the body did not start, nothing to free. The MoE bodies keep
-    no buffer on the executor for a later call (no `kept` table). A GPU column never calls this."""
+def _moe_scratch_free(sess: Int, mark: Int):
+    """The buffers the MoE body allocated on the session's executor since `mark` and did not free itself, freed,
+    newest first, on every column: the workspace of sequence/ops_impl.mojo `moe_forward_core` (and, on a device, of
+    the grouped products' launches), and at a backward autograd/route_ops.mojo `moe_backward_io`'s weight
+    gradients, forward outputs and (CPU library) weight copies. Those bodies free none of them: the host-array
+    methods and the Python door run them on an executor that ends with the call, but a session's executor lives
+    until the session closes, so without this every tensor call kept its workspace until then (on a GPU column
+    eight to eleven device buffers a call).
+
+    WHY THE COUNT IS EXACT. The C library runs one call at a time (capi/mojolearn_core.h THREADS), so between the
+    mark and this free only the body touches the executor. Both lists only grow at the end (`alloc`) and `free`
+    removes one entry without moving the ones before it. The body frees only what it allocated itself (its own
+    `ex.free` calls and its local tape's `release`, which leaves caller-owned storage alone), all of it after the
+    mark, so the entries below `mark` are the ones that were there, in place: the session's tensors (this call's x,
+    dy, outputs and routing tensors among them) are never freed here. A body that raised midway leaves only its own
+    unfreed buffers above the mark. `mark` < 0: the body did not start. The MoE bodies keep no buffer on the
+    executor for a later call (no `kept` table).
+
+    NOTHING STILL READS THEM. The host executor runs every launch before it returns. The device executor's `free`
+    only retires the buffer: its storage goes back to the pool at the next sync, after every queued kernel
+    (sequence/exec_device.mojo `free`, `sync`), and the bodies' downloads have each waited already."""
     if mark < 0:
         return
-    var s = session_at[HostExec](sess)
-    while len(s[].ex.bufs) > mark:  # small-loop(the body's buffers of one call, under twenty)
-        var p = FP(unsafe_from_address=Int(s[].ex.bufs[len(s[].ex.bufs) - 1]))
-        try:
-            s[].ex.free(p)
-        except:
-            return
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var s = session_at[HostExec](sess)
+        while len(s[].ex.bufs) > mark:  # small-loop(the body's buffers of one call, under twenty)
+            var p = FP(unsafe_from_address=Int(s[].ex.bufs[len(s[].ex.bufs) - 1]))
+            try:
+                s[].ex.free(p)
+            except:
+                return
+    else:
+        var s = session_at[DeviceExec](sess)
+        while len(s[].ex.base) > mark:  # small-loop(the body's buffers of one call, under twenty)
+            var p = FP(unsafe_from_address=s[].ex.base[len(s[].ex.base) - 1])
+            try:
+                s[].ex.free(p)
+            except:
+                return
 
 
 def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, sess: Int, handle: Int,
@@ -2344,6 +2370,7 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
         wg = dev_w[0]
         gu = dev_w[1]
         dn = dev_w[2]
+    var held_tensors = slot[].routing_dev
     _moe_routing_drop(slot)
     var made = List[Int]()
     var mark = -1
@@ -2356,23 +2383,26 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
         made.append(sel[0])
         var rw = session_tensor_new[E](s, [t, k])
         made.append(rw[0])
-        comptime if not E.IS_DEVICE:
-            mark = _moe_host_scratch_mark(sess)
+        mark = _moe_scratch_mark(sess)
         # the session's own executor: one queue with the tensors it made, no drain (session_tensor_io ORDER)
         moe_forward_core(s[].ex, FP(unsafe_from_address=x), FP(unsafe_from_address=y[1]),
                          FP(unsafe_from_address=logits[1]), FP(unsafe_from_address=sel[1]),
                          FP(unsafe_from_address=rw[1]), t, slot[].m_d, slot[].m_f, e, k, slot[].m_norm, wg, gu, dn)
     except error:
-        comptime if not E.IS_DEVICE:
-            _moe_host_scratch_free(sess, mark)
+        _moe_scratch_free(sess, mark)
         for j in range(len(made)):  # small-loop(the four new tensors)
             try:
                 s[].free(made[j])
             except:
                 pass
+        if held_tensors:
+            # the previous forward's routing was three session tensors, dropped above, and this forward answered
+            # none: the state's routing lists were not sized or written for those tokens (only a routing read or a
+            # host-array call sizes them), so a routing attribute now refuses ("call forward first") and does not
+            # read `m_t` rows out of them
+            slot[].has_routing = False
         raise error^
-    comptime if not E.IS_DEVICE:
-        _moe_host_scratch_free(sess, mark)
+    _moe_scratch_free(sess, mark)
     _ = slot[].router.unsafe_ptr()
     _ = slot[].gate_up.unsafe_ptr()
     _ = slot[].down.unsafe_ptr()
@@ -2457,12 +2487,10 @@ def _moe_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: 
             Int(slot[].y_scratch.unsafe_ptr()), Int(slot[].logits.unsafe_ptr()), Int(slot[].sel.unsafe_ptr()),
             Int(slot[].routing.unsafe_ptr())]
         var io: List[Int] = [x, dy, dx[1]]
-        comptime if not E.IS_DEVICE:
-            mark = _moe_host_scratch_mark(sess)
+        mark = _moe_scratch_mark(sess)
         _ = moe_backward_io(s[].ex, addresses, ip, resident, io)
     except error:
-        comptime if not E.IS_DEVICE:
-            _moe_host_scratch_free(sess, mark)
+        _moe_scratch_free(sess, mark)
         try:
             s[].free(dx[0])
         except:
@@ -2473,8 +2501,7 @@ def _moe_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: 
             except:
                 pass
         raise error^
-    comptime if not E.IS_DEVICE:
-        _moe_host_scratch_free(sess, mark)
+    _moe_scratch_free(sess, mark)
     if temp != 0:
         s[].free(temp)
     slot[].has_routing = True

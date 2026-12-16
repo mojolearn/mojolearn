@@ -4026,9 +4026,9 @@ def _tensor_operands(world, state, m, calls, op):
         return out, {"mark": mark, "x": x, "session": holder.name, "plain": m.get("python_name"), "forward": None}
     refused = world.refused.get("%s.%s" % (state.cls, forward.get("name")))
     if refused is not None:
-        # (2026-12-15 audit: a forward listed refused (MoEBlock.forward_tensor on the CPU column: "this binding has no
-        # device forward", sequence/nn_graph_layer_member.mojo `_moe_forward_tensor`) answers no tensor there, so the
-        # backward's gradient, the forward's output, cannot be stated; the case read `from $f.y` of a refused call)
+        # (2026-12-15 audit: a forward listed refused in capi/tests/default_cases_listed.json, on one column or every
+        # one, answers no tensor there, so the backward's gradient, the forward's output, cannot be stated; the case
+        # read `from $f.y` of a refused call. MoEBlock.forward_tensor is no such forward: it runs on every column)
         column = refused.get("column") if isinstance(refused, dict) else None
         raise _NoCase("gpu" if column == "cpu" else "state",
                       "%s's gradient is the output of %s on the same session, which is refused by design%s "
@@ -5339,8 +5339,8 @@ def _method_candidates(world, e, m, found):
             if pair is not None and "%s.%s" % (e["name"], m.get("name")) not in world.refused:
                 # (2026-12-15: a tensor method's answer read back and compared with its host form's on a twin of the
                 # state, `_tensor_pair_calls`. 2026-12-15 audit: not after a call listed refused, on one column or
-                # every one: there its answer does not exist and the pair's read of it broke the case;
-                # MoEBlock.forward_tensor, refused by design on the CPU column, failed the CPU replay so)
+                # every one: there its answer does not exist and the pair's read of it broke the case, as a listed
+                # CPU refusal of a tensor forward failed the CPU replay; MoEBlock's tensor methods run on every column)
                 call["as"] = call.get("as") or world.fresh("y")
                 pair_after = _tensor_pair_calls(world, state, m, call, calls, pair, base)
             for c in calls:
