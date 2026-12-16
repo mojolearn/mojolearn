@@ -33,9 +33,8 @@ are read from their decimal text the way the library's JSON reader reads them
 power of ten), not correctly rounded: the last bit decides ties.
 
 PARALLEL. The sums of one piece are a chain, so a piece is one unit; pieces
-are independent. `unigram_encode_pieces` takes the pieces of any number of
-documents and splits them over the host's cores by bytes; the ids come back in
-the pieces' order, whatever the split.
+are independent, and tokenizer/pipeline.mojo `pipeline_ids` splits them over
+the host's cores, each worker with its own `UnigramScratch`.
 
 THE TRIE. Nodes are numbered breadth first, so a node's children are one
 range `first[k] .. first[k + 1]` sorted by their byte; the root's are a table
@@ -44,19 +43,14 @@ children. Built once per load, serially: each insertion reads the trie the
 ones before it made, and the load's JSON reading costs more.
 """
 from std.collections.string import atof
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, json_member, json_count,
     json_item, json_number_int,
 )
-from tokenizer.impl.unicode_props import utf8_char_at
+from tokenizer.impl.unicode_ranges import utf8_char_at
 
 comptime UNIGRAM_UNK_PENALTY: Float64 = 10.0
 comptime UNIGRAM_NO_UNK_TEXT = "ValueError: tokenizer: Unigram met an unknown character but unk_id is missing"
-comptime _WORK_PER_BYTE = 32
-"""Scalar operations per byte of text, for the split's grain: a few trie
-steps, each a binary search, and one or two candidate sums."""
 
 
 struct UnigramScratch(Movable):
@@ -79,12 +73,9 @@ struct UnigramScratch(Movable):
 
 
 struct Unigram(Copyable, Movable):
-    """One Unigram model: the tokens' bytes and scores by id, the options and
-    the trie (module note THE TRIE)."""
+    """One Unigram model: the scores by id, the options and the trie (module
+    note THE TRIE). The spellings by id are the pipeline's vocabulary."""
 
-    var arena: List[UInt8]
-    var offset: List[Int]
-    """Token `id` is `arena[offset[id] : offset[id + 1]]`."""
     var score: List[Float64]
     var unk_id: Int
     """-1: none."""
@@ -100,11 +91,11 @@ struct Unigram(Copyable, Movable):
     """The id of the token ending at each node, or -1."""
 
     def __init__(
-        out self, var arena: List[UInt8], var offset: List[Int], var score: List[Float64], unk_id: Int,
-        byte_fallback: Bool
+        out self, arena: List[UInt8], offset: List[Int], var score: List[Float64], unk_id: Int, byte_fallback: Bool
     ) raises:
-        """The model from its tokens (`offset` one entry longer than the
-        tokens) and options; the library's refusals for a wrong `unk_id`."""
+        """The model from its tokens (token `k` is `arena[offset[k] :
+        offset[k + 1]]`) and options; the library's refusals for a wrong
+        `unk_id`."""
         var count = len(score)
         if len(offset) != count + 1:
             raise Error("ValueError: tokenizer: Unigram tokens and scores differ in count")
@@ -117,8 +108,6 @@ struct Unigram(Copyable, Movable):
         for k in range(count):  # small-loop(the vocabulary, once per load)
             if k == 0 or score[k] < lowest:
                 lowest = score[k]
-        self.arena = arena^
-        self.offset = offset^
         self.score = score^
         self.unk_id = unk_id
         self.unk_score = lowest - UNIGRAM_UNK_PENALTY
@@ -135,8 +124,8 @@ struct Unigram(Copyable, Movable):
         var made: List[Int32] = [-1]
         for k in range(count):  # driver-loop: over the vocabulary's entries (the model definition, read once)
             var node = 0
-            for q in range(self.offset[k], self.offset[k + 1]):  # small-loop(the bytes of one token)
-                var b = self.arena[q]
+            for q in range(offset[k], offset[k + 1]):  # small-loop(the bytes of one token)
+                var b = arena[q]
                 var next = Int(child[node])
                 while next >= 0 and byte_of[next] != b:  # small-loop(the children of one node, at most 256)
                     next = Int(sibling[next])
@@ -181,9 +170,6 @@ struct Unigram(Copyable, Movable):
                 var name: List[UInt8] = [60, 48, 120, digits[b >> 4], digits[b & 15], 62]
                 self.byte_id[b] = self.id_of(Span(name))
 
-    def n_tokens(self) -> Int:
-        return len(self.score)
-
     @always_inline
     def step(self, node: Int, b: UInt8) -> Int:
         """The child of `node` by byte `b`, or -1."""
@@ -208,15 +194,6 @@ struct Unigram(Copyable, Movable):
             if node < 0:
                 return -1
         return Int(self.token[node])
-
-    def append_token(self, id: Int, mut dst: List[UInt8]) -> Bool:
-        """Token `id`'s text appended to `dst`; False (nothing appended) when
-        the vocabulary has no such id."""
-        if id < 0 or id >= len(self.score):
-            return False
-        for q in range(self.offset[id], self.offset[id + 1]):  # small-loop(the bytes of one token)
-            dst.append(self.arena[q])
-        return True
 
 
 def unigram_score(token: String) raises -> Float64:
@@ -291,15 +268,15 @@ def _power_of_ten(k: Int) raises -> Float64:
     return value
 
 
-def unigram_from_json(doc: JsonDoc, model: Int) raises -> Unigram:
-    """The model from its JSON object."""
+def unigram_from_json(doc: JsonDoc, model: Int, mut arena: List[UInt8], mut offset: List[Int]) raises -> Unigram:
+    """The model from its JSON object. The spellings go to the caller's empty
+    lists: token `id` is `arena[offset[id] : offset[id + 1]]`."""
     var vocab = json_member(doc, model, String("vocab"))
     if vocab < 0 or doc.kind[vocab] != JSON_ARRAY:
         raise Error("tokenizer: Unigram vocab is not a list of [token, score]")
     var count = json_count(doc, vocab)
-    var arena = List[UInt8]()
-    var offset = List[Int](capacity=count + 1)
     var score = List[Float64](capacity=count)
+    offset.reserve(count + 1)
     offset.append(0)
     for k in range(count):  # driver-loop: over the vocabulary's entries (the model definition, read once)
         var entry = json_item(doc, vocab, k)
@@ -325,7 +302,7 @@ def unigram_from_json(doc: JsonDoc, model: Int) raises -> Unigram:
     var b = json_member(doc, model, String("byte_fallback"))
     if b >= 0 and doc.kind[b] != JSON_TRUE and doc.kind[b] != JSON_FALSE:
         raise Error("tokenizer: Unigram byte_fallback is not a boolean")
-    return Unigram(arena^, offset^, score^, unk_id, b >= 0 and doc.kind[b] == JSON_TRUE)
+    return Unigram(arena, offset, score^, unk_id, b >= 0 and doc.kind[b] == JSON_TRUE)
 
 
 def unigram_encode_piece(
@@ -415,61 +392,3 @@ def _unknown(m: Unigram, text: Span[UInt8, _], mut ids: List[Int]):
                 ids.append(m.byte_id[Int(text[q])])
             return
     ids.append(m.unk_id)
-
-
-def unigram_encode_pieces(m: Unigram, text: List[UInt8], bounds: List[Int], mut ids: List[Int]) raises:
-    """The ids of the pieces `text[bounds[k] : bounds[k + 1]]`, in order,
-    appended to `ids`: of one document or of many at once. Split over the
-    host's cores by bytes (module note PARALLEL); a short text stays on the
-    calling thread."""
-    var pieces = len(bounds) - 1
-    if pieces <= 0:
-        return
-    var base = bounds[0]
-    var total = bounds[pieces] - base
-    var tasks = host_predict_task_count_work(pieces, max(total, 1) * _WORK_PER_BYTE)
-    if tasks <= 1:
-        var w = UnigramScratch()
-        for k in range(pieces):  # small-loop(the pieces of one short text)
-            unigram_encode_piece(m, Span(text)[bounds[k] : bounds[k + 1]], w, ids)
-        return
-    # task t owns the pieces that start in its share of the bytes
-    var first = List[Int](capacity=tasks + 1)
-    var k = 0
-    for t in range(tasks):  # small-loop(the tasks)
-        while k < pieces and bounds[k] - base < total * t // tasks:  # small-loop(one pass over the bounds in all)
-            k += 1
-        first.append(k)
-    first.append(pieces)
-    # an id stands for at least one byte, so a piece's ids fit at its own byte offset
-    var staged = List[Int32](length=max(total, 1), fill=Int32(0))
-    var counts = List[Int](length=tasks, fill=0)
-    var failed = List[Int](length=tasks, fill=0)
-    var firstp = first.unsafe_ptr()
-    var stagep = staged.unsafe_ptr()
-    var countp = counts.unsafe_ptr()
-    var failp = failed.unsafe_ptr()
-
-    def _share(t: Int) {imm m, imm text, imm bounds, imm base, imm firstp, imm stagep, imm countp, imm failp}:
-        var w = UnigramScratch()
-        var mine = List[Int]()
-        try:
-            for g in range(firstp[t], firstp[t + 1]):  # small-loop(this task's pieces)
-                unigram_encode_piece(m, Span(text)[bounds[g] : bounds[g + 1]], w, mine)
-        except:
-            failp.unsafe_store(t, 1)
-            return
-        var at = bounds[firstp[t]] - base
-        for j in range(len(mine)):  # small-loop(this task's ids)
-            stagep.unsafe_store(at + j, Int32(mine[j]))
-        countp.unsafe_store(t, len(mine))
-
-    host_parallelize(_share, tasks)
-    for t in range(tasks):  # small-loop(the tasks)
-        if failed[t] != 0:
-            raise Error(String(UNIGRAM_NO_UNK_TEXT))  # the one refusal of a search
-    for t in range(tasks):  # small-loop(the tasks' ids packed in the pieces' order)
-        var at = bounds[first[t]] - base
-        for j in range(counts[t]):
-            ids.append(Int(staged[at + j]))
-    _ = len(first)

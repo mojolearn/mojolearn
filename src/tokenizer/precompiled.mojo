@@ -17,9 +17,9 @@ replacement stands for the whole cluster, the characters after that key
 included. A longer cluster, or one no key begins, is looked up character by
 character the same way; a character with no key stays.
 
-Never reported as dropping the text's first character: the library's offsets
-keep 0 there even when the replacement is empty (tokenizer/nmt_accents.mojo
-tells why a caller asks).
+The first character always counts as kept (tokenizer/step_types.mojo, the
+normalizer form): the library's offsets stay at 0 there even when its
+replacement is empty.
 
 FAST BODY: an ASCII byte followed by another ASCII byte, or ending the text,
 is a cluster of its own unless it is CR before LF; its answer is read from a
@@ -28,7 +28,7 @@ answer. Serial by nature: one text; callers run documents on separate cores.
 """
 from core.native_json_value import JsonDoc, JSON_STRING, json_member
 from tokenizer.impl.grapheme import GraphemeTables, grapheme_end
-from tokenizer.impl.unicode_props import utf8_char_at
+from tokenizer.impl.unicode_ranges import utf8_char_at
 
 comptime _CLUSTER_BYTES = 6
 """A cluster of this many bytes or more is never looked up whole."""
@@ -147,8 +147,9 @@ def precompiled_from_json(doc: JsonDoc, node: Int) raises -> Precompiled:
     return Precompiled(_base64(doc.text[m]))
 
 
-def precompiled_apply(step: Precompiled, src: Span[UInt8, _], mut dst: List[UInt8]):
-    """The step over `src`, appended to `dst` (module note THE STEP)."""
+def precompiled_apply(step: Precompiled, src: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
+    """The step over `src`, appended to `dst` (module note THE STEP); True:
+    the first character counts as kept."""
     var n = len(src)
     var p = 0
     while p < n:  # small-loop(the clusters of one text: one pass)
@@ -177,3 +178,4 @@ def precompiled_apply(step: Precompiled, src: Span[UInt8, _], mut dst: List[UInt
                 for k in range(width):  # small-loop(the bytes of one character)
                     dst.append(src[p + k])
             p += width
+    return True

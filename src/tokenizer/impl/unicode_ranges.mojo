@@ -15,7 +15,9 @@ boundaries at or below it is odd, so membership is one binary search.
 ascending or has an odd count. tests: checks/native_tests/unigram_steps_check.mojo.
 """
 
-comptime UNICODE_PROPS_VERSION = "16.0.0"
+comptime UNICODE_RANGES_VERSION = "16.0.0"
+"""The tokenizer's pin (impl/unicode_class.mojo `UNICODE_VERSION_PINNED`):
+the native check refuses a difference."""
 
 comptime MARK_RANGES = """
 768 880 1155 1162 1425 1470 1471 1472 1473 1475 1476 1478 1479 1480 1552 1563 1611 1632 1648 1649 1750 1757 1759 1765
@@ -150,12 +152,12 @@ def unicode_ranges(table: String) raises -> List[Int]:
             continue
         if value >= 0:
             if len(bounds) > 0 and bounds[len(bounds) - 1] >= value:
-                raise Error("RuntimeError: tokenizer/impl/unicode_props.mojo: a table is not ascending at "
+                raise Error("RuntimeError: tokenizer/impl/unicode_ranges.mojo: a table is not ascending at "
                             + String(value))
             bounds.append(value)
             value = -1
     if len(bounds) == 0 or len(bounds) % 2 != 0:
-        raise Error("RuntimeError: tokenizer/impl/unicode_props.mojo: a table has an odd number of bounds")
+        raise Error("RuntimeError: tokenizer/impl/unicode_ranges.mojo: a table has an odd number of bounds")
     return bounds^
 
 

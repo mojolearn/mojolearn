@@ -15,7 +15,7 @@ A byte that starts no whole character is a cluster of its own (a Rust string
 cannot hold one). Serial by nature: where a cluster starts depends on the one
 before it. The callers run whole documents on separate cores.
 """
-from tokenizer.impl.unicode_props import (
+from tokenizer.impl.unicode_ranges import (
     GCB_EXTEND_RANGES, GCB_SPACING_MARK_RANGES, GCB_CONTROL_RANGES, GCB_PREPEND_RANGES, EXT_PICT_RANGES,
     INCB_CONSONANT_RANGES, INCB_LINKER_RANGES, unicode_ranges, in_unicode_ranges, utf8_char_at,
 )

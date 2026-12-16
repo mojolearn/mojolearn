@@ -10,15 +10,13 @@ Face tokenizers 0.22.2's rules; neither has options).
   StripAccents  drops every character of General_Category Mark (Mn, Mc, Me).
                 It decomposes nothing: an NFD or NFKD step before it does.
 
-Both append to the caller's list and answer whether the text's FIRST character
-was dropped: a Metaspace step with prepend_scheme "first" then sees a text
-that no longer starts at offset 0 of the original (tokenizer/metaspace.mojo
-`at_start`), as in Hugging Face's library, whose offsets say so.
+Both append to the caller's list and answer False when the text's FIRST
+character was dropped (tokenizer/step_types.mojo, the normalizer form).
 
-One pass each; ASCII costs one compare per byte. Serial by nature: one text
-per call; the callers run whole documents on separate cores.
+One pass each; ASCII costs a few compares per byte. Serial by nature: one
+text per call.
 """
-from tokenizer.impl.unicode_props import MARK_RANGES, unicode_ranges, in_unicode_ranges, utf8_char_at
+from tokenizer.impl.unicode_ranges import MARK_RANGES, unicode_ranges, in_unicode_ranges, utf8_char_at
 
 
 @always_inline
@@ -37,23 +35,24 @@ def _nmt_space(cp: Int) -> Bool:
     )
 
 
-def nmt_apply(src: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
-    """The Nmt step over `src`, appended to `dst`; True when the first
+def nmt_apply(text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
+    """The Nmt step over `text`, appended to `dst`; False when the first
     character was dropped."""
-    var lead = False
+    var kept_first = True
     var p = 0
-    while p < len(src):  # small-loop(the characters of one text: one pass)
+    while p < len(text):  # small-loop(the characters of one text: one pass)
         var width = 1
-        var cp = utf8_char_at(src, p, width)
+        var cp = utf8_char_at(text, p, width)
         if _nmt_dropped(cp):
-            lead = lead or p == 0
+            if p == 0:
+                kept_first = False
         elif _nmt_space(cp):
             dst.append(32)
         else:
             for k in range(width):  # small-loop(the bytes of one character)
-                dst.append(src[p + k])
+                dst.append(text[p + k])
         p += width
-    return lead
+    return kept_first
 
 
 def strip_accents_marks() raises -> List[Int]:
@@ -61,18 +60,19 @@ def strip_accents_marks() raises -> List[Int]:
     return unicode_ranges(String(MARK_RANGES))
 
 
-def strip_accents_apply(marks: List[Int], src: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
-    """The StripAccents step over `src`, appended to `dst`; True when the
+def strip_accents_apply(marks: List[Int], text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
+    """The StripAccents step over `text`, appended to `dst`; False when the
     first character was dropped."""
-    var lead = False
+    var kept_first = True
     var p = 0
-    while p < len(src):  # small-loop(the characters of one text: one pass)
+    while p < len(text):  # small-loop(the characters of one text: one pass)
         var width = 1
-        var cp = utf8_char_at(src, p, width)
+        var cp = utf8_char_at(text, p, width)
         if cp >= 0x300 and in_unicode_ranges(marks, cp):  # U+0300 is the first mark
-            lead = lead or p == 0
+            if p == 0:
+                kept_first = False
         else:
             for k in range(width):  # small-loop(the bytes of one character)
-                dst.append(src[p + k])
+                dst.append(text[p + k])
         p += width
-    return lead
+    return kept_first
