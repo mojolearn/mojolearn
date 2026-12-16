@@ -29,10 +29,12 @@
         {"name": "clip_bounds", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": [0.001, 0.999], "default_python": "(0.001, 0.999)", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y is the treatment (0 or 1), read as given (float64)."},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y is the treatment (0 or 1), read as given (float64).",
+         "doc": "Fit the logistic regression of the treatment on the covariates. X is the covariates, shape (n_samples, n_features); y is each row's treatment, 0 for control and 1 for treated, and both arms must be present. Returns the estimator. Raises ValueError for a value that is not finite, a y that is not binary or has one arm only, or a y whose length is not the row count."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
-         "outputs": [{"name": "p", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Clipped probability of treatment of each row."}]},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:F32[n]"],
+         "outputs": [{"name": "p", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Clipped probability of treatment of each row."}],
+         "doc": "The propensity score of each row of X: the fitted probability of treatment, clipped to clip_bounds. X has the fit's n_features columns. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for another feature count."},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "doc": "Fit as fit does and return the clipped propensity score of each training row (a float64 vector) from the same call.",
          "outputs": [{"name": "p", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Clipped probability of treatment of each row of X."}]}
       ],
       "attributes": [
@@ -69,6 +71,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n]?"], "output": "self", "python_positional": ["X", "treatment", "y", "p"], "python_required": ["X", "y"],
          "note": "X may be omitted when p is given; y is the outcome, read as given (float64).",
+         "doc": "Estimate the treatment effect by inverse probability weighting: fit(X, treatment, y, p=None). X is the covariates (n_samples, n_features), used to fit propensity_model unless p gives the propensity scores (then X may be None); treatment is each row's 0 or 1; y is the outcome. The scores are clipped to clip_bounds, trimmed by trim, and the weighted arm means (weighting) give effect_ for the estimand ('ate' or 'att') with its influence-function standard error, p-value and level 1 - alpha interval. Returns the estimator. Raises ValueError for a value that is not finite, a treatment that is not binary or has one arm only, lengths that differ, no X and no p, or a trimming rule that keeps no row of an arm.",
          "params": [
            {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -77,6 +80,7 @@
             "kind_texts": ["ValueError: IPWEstimator: p must be one-dimensional", "ValueError: IPWEstimator: p must be one-dimensional", "ValueError: IPWEstimator: p must be one-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "fit", "value": "array|list|None", "doc": "Propensity scores to use instead of fitting a model (clipped to clip_bounds)."}]},
         {"name": "estimate_ate", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]?", "y:F32[n]?"], "python_positional": ["X", "treatment", "y", "p"], "python_required": ["X", "y"],
+         "doc": "Fit as fit does (estimate_ate(X, treatment, y, p=None)) and return (effect, lower, upper): the estimate for the constructor's estimand (the ATT when estimand is 'att') and its normal interval at level 1 - alpha, three floats.",
          "params": [
            {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -89,6 +93,7 @@
            {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Lower end of its interval."},
            {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+34", "doc": "Upper end of its interval."}]},
         {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
+         "doc": "The normal confidence interval of the fitted effect at level 1 - alpha: effect_ -/+ the normal quantile of 1 - alpha / 2 times stderr_. Returns (lower, upper), two floats. Raises AttributeError (no effect_) before fit and ValueError when alpha is not in (0, 1).",
          "params": [
            {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -141,6 +146,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"],
          "note": "Y is read as given (float64); X or W is required.",
+         "doc": "Fit the doubly robust learner: fit(Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each; X (n_samples, n_features) holds the covariates the effect varies with and W further controls for the nuisance models only; at least one of X and W is required. The rows are split into cv folds (seeded by random_state); on each fold the propensity (clipped to [min_propensity, 1 - min_propensity]) and each arm's outcome are fitted on the other folds, the AIPW pseudo-outcome is formed, and the final model regresses it on X by least squares. ate_, att_ and their standard errors are computed from the pseudo-outcomes. Returns the estimator. sample_weight and groups must be None; inference must be None or 'auto'. Raises ValueError when an arm has fewer than two rows outside a fold, for a T that is not binary, or for a value that is not finite.",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: DRLearner: T must be one-dimensional", "ValueError: DRLearner: T must be one-dimensional", "ValueError: DRLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -151,6 +157,7 @@
            {"name": "groups", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 6}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."},
            {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 7}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."}]},
         {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"],
+         "doc": "The conditional average treatment effect of each row of X from the final model, X . coef_ + intercept_: a float64 vector of n_samples values. X has the fit's n_features columns; a learner fitted without X takes no X and returns its one effect, intercept_. T0 must be 0 and T1 must be 1. Raises AttributeError before fit, and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -160,6 +167,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (the one ATE for a learner fitted without X)."}]},
         {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],
+         "doc": "The average treatment effect: the mean of effect(X) over the rows of X, or, without X, the cross-fitted AIPW estimate ate_ (intercept_ for a learner fitted without X). Returns one float. T0 must be 0 and T1 must be 1. Raises AttributeError before fit and ValueError for an X of another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -169,6 +177,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X), or the cross-fitted AIPW estimate without X."}]},
         {"name": "ate_interval", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]?"],
+         "doc": "The normal confidence interval of the cross-fitted ATE at level 1 - alpha: ate_ -/+ the normal quantile of 1 - alpha / 2 times ate_stderr_. X, T0 and T1 are accepted for econml's signature and not read. Returns (lower, upper), two floats. Raises AttributeError before fit and ValueError when alpha is not in (0, 1).",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -183,6 +192,7 @@
            {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Lower end of the normal interval of the cross-fitted ATE."},
            {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]},
         {"name": "att_interval", "op": "PREDICT", "query": 3, "inputs": [],
+         "doc": "The normal confidence interval of the doubly robust ATT at level 1 - alpha: att_ -/+ the normal quantile of 1 - alpha / 2 times att_stderr_. Returns (lower, upper), two floats. Raises AttributeError before fit and ValueError when alpha is not in (0, 1).",
          "params": [
            {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -234,6 +244,7 @@
       ],
       "methods": [
         {"name": "match", "op": "PREDICT", "query": 1, "inputs": ["X:given[n,1]"], "input_names": {"X": "score"}, "python_positional": ["treatment"],
+         "doc": "Match each treated row to its ratio nearest control rows on the score: match(score, treatment). score is one value per row (a propensity score, say) and treatment each row's 0 or 1. A control is eligible when its score lies within caliper * std(score) of the treated row's (no caliper when caliper is None); ties go to the smaller control row. Without replace a control is used once and the treated rows are served in row order, or in a seeded random order when shuffle is True. Returns (treated_index, control_index), two int vectors of 0-based rows, one entry per matched pair, and keeps them as treated_index_ and control_index_ with n_matched_ and caliper_. Raises ValueError for a treatment that is not binary or has one arm only, lengths that differ, or a score that is not finite.",
          "params": [
            {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -242,6 +253,7 @@
            {"name": "treated_index", "kind": "data", "dtype": "I64", "block": "FAMILY+32", "positions": true, "doc": "Row of the treated row of each matched pair."},
            {"name": "control_index", "kind": "data", "dtype": "I64", "block": "FAMILY+33", "positions": true, "doc": "Row of the control row of each matched pair."}]},
         {"name": "estimate_att", "op": "PREDICT", "query": 2, "inputs": ["X:given[n,1]", "y:F32[n,1]?"], "input_names": {"X": "score"}, "python_positional": ["y", "X", "treatment"], "python_required": ["y"],
+         "doc": "Match as match does, then estimate the average effect on the treated: estimate_att(y, score, treatment). Each matched treated row's effect is its y minus the mean y of its matched controls; the ATT is the mean of those effects and its standard error their standard deviation (ddof 1) over the square root of their count. Returns (att, stderr), two floats, and keeps them as att_ and att_stderr_ with att_pvalue_. att is NaN when no treated row is matched and stderr NaN with fewer than two. Raises ValueError without y and for the inputs match refuses.",
          "params": [
            {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -250,6 +262,7 @@
            {"name": "att", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Mean over matched treated rows of y minus the mean y of its controls; NaN when no treated row is matched."},
            {"name": "stderr", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Its standard error (the effects' sd, ddof 1, over sqrt of their count); NaN with fewer than two matched treated rows."}]},
         {"name": "att_interval", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["alpha"],
+         "doc": "The normal confidence interval of the last estimate_att at level 1 - alpha: att_ -/+ the normal quantile of 1 - alpha / 2 times att_stderr_. Returns (lower, upper), two floats, NaN when the standard error is. Raises AttributeError before estimate_att and ValueError when alpha is not in (0, 1).",
          "params": [
            {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -291,12 +304,14 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
+         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: SLearner: T must be one-dimensional", "ValueError: SLearner: T must be one-dimensional", "ValueError: SLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
            {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
         {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -306,6 +321,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
         {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -315,6 +331,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
         {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
+         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
       ],
       "attributes": [
@@ -345,12 +362,14 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
+         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: TLearner: T must be one-dimensional", "ValueError: TLearner: T must be one-dimensional", "ValueError: TLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
            {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
         {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -360,6 +379,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
         {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -369,6 +389,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
         {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
+         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
       ],
       "attributes": [
@@ -401,12 +422,14 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
+         "doc": "Fit the meta-learner: fit(Y, T, *, X, inference=None). Y is the outcome and T each row's treatment (0 or 1), n_samples values each, with at least two rows in each arm; X, shape (n_samples, n_features), is required. The models (linear or ridge, as the constructor gives them) are fitted as the class describes and their coefficients kept in models_coef_. Returns the estimator. inference must be None. Raises ValueError without X, for a T that is not binary or an arm of fewer than two rows, for lengths that differ, or for a value that is not finite.",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: XLearner: T must be one-dimensional", "ValueError: XLearner: T must be one-dimensional", "ValueError: XLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
            {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
         {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "doc": "The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -416,6 +439,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
         {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "doc": "The average treatment effect over the rows of X: the mean of effect(X), one float. X is required and has the fit's n_features columns; T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError without X or for another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -425,6 +449,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
         {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
+         "doc": "The conditional average treatment effect of each row of X, as effect(X) with T0 = 0 and T1 = 1 (causalml's name). Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError for an X of another width.",
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
       ],
       "attributes": [
