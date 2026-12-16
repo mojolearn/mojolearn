@@ -32,9 +32,8 @@ that one model's, about 4 GB. Running them side by side would add their memory f
 from std.os import getenv
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, Failures
-from native.parity_b_common import texts_of
 from native.parity_c_common import Block, kw_text
-from native.parity_c_common2 import fn_state, fn_fields, prog_run, prog_out, prog_save, free_all
+from native.parity_c_common2 import fn_state, fn_fields, prog_run, prog_out, prog_save, free_all, text_of
 from native.parity_a_files import read_bytes, scratch_dir, drop_dir
 from native.release_common import read_text, require_file, digest_bytes, Digests, compare_with_reference
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_I64
@@ -63,9 +62,11 @@ def _value_after(text: String, start: Int, key: String) raises -> String:
     var at = text.find("\"" + key + "\": ", start)
     require(at >= 0, String(PRETRAINED_CASES) + ": no " + key + " after byte " + String(start))
     var v = at + key.byte_length() + 4
-    if text[byte=v:v + 4] == "null":
+    # (a slice is copied into a String before it is compared with a literal: the compiler refused `!=` on the slice at
+    # line 118, cpc1-0015; these two are the same form)
+    if String(text[byte=v:v + 4]) == "null":
         return String("")
-    if text[byte=v:v + 1] == "\"":
+    if String(text[byte=v:v + 1]) == "\"":
         var end = text.find("\"", v + 1)
         return String(text[byte=v + 1:end])
     var stop = text.find(",", v)
@@ -159,9 +160,11 @@ def _saved_and_verified(program: Int, id: String, mut got: Digests) raises:
         require_file(path + ".verify.json")  # the sidecar the save writes beside the file
         var fields = fn_fields(String("verify_model"), kw_text(String("path"), path))
         require(len(fields) > 0, id + ": verify_model answered nothing")
-        var texts = texts_of(fields[0])
-        require(len(texts) > 0, id + ": verify_model answered no text")
-        var report = texts[0].copy()
+        # its one output is U8 data holding the JSON text (src/core/schema/functions/model_verify.json "outputs": no
+        # NUL ends it), so it is read by `text_of` (TEXT or UTF-8 bytes); `texts_of` reads NUL-ended TEXT only and would
+        # have answered no text
+        var report = text_of(fields[0])
+        require(report.byte_length() > 0, id + ": verify_model answered no text")
         var at = report.find("\"comparison\":")
         require(at >= 0, id + ": verify_model compared nothing (no sidecar read beside " + path + ")")
         var v = report.find("\"verdict\":", at)
