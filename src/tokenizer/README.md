@@ -85,6 +85,29 @@ trained vocabulary (`checks/native_tests/bpe_gpu_identity.mojo`,
 
 `NOT_IMPLEMENTED.tsv` lists what is deliberately absent.
 
+## Steps of a tokenizer.json: WordPiece and the steps beside it
+
+| step | options | module |
+| --- | --- | --- |
+| model `WordPiece` | `vocab`, `unk_token` (`[UNK]`), `continuing_subword_prefix` (`##`), `max_input_chars_per_word` (100); a model without `type` whose fields are these | `wordpiece.mojo` |
+| normalizer `BertNormalizer` | `clean_text`, `handle_chinese_chars`, `strip_accents` (null follows `lowercase`), `lowercase` | `text_normalize.mojo` |
+| pre-tokenizer `BertPreTokenizer` | none | `split_pretokenize.mojo` |
+| pre-tokenizer `Whitespace` | none | `split_pretokenize.mojo` |
+| pre-tokenizer `WhitespaceSplit` | none | `split_pretokenize.mojo` |
+| pre-tokenizer `Punctuation` | `behavior` (`Removed`, `Isolated`, `MergedWithPrevious`, `MergedWithNext`, `Contiguous`) | `split_pretokenize.mojo` |
+| decoder `WordPiece` | `prefix` (`##`), `cleanup` (true) | `wordpiece_decoder.mojo` |
+| post-processor `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`, `Sequence`; `truncation`, `padding` | the templates `single` and `pair` with type ids and `special_tokens`; `cls`, `sep`; `max_length`, `strategy`, `direction`; `strategy` (`BatchLongest`, `Fixed`), `direction`, `pad_to_multiple_of`, `pad_id`, `pad_type_id` | `post_process.mojo` |
+
+Refused: a `WordPiece` piece that needs an `unk_token` the vocabulary does not hold, a template that names a special
+token `special_tokens` lacks, a `Sequence` whose second template is given more than two sequences, a truncation
+`max_length` below the ids the post-processor adds, `OnlySecond` without a second sequence, and a sequence too short
+for `OnlyFirst` / `OnlySecond` (Hugging Face refuses each of these too).
+
+The "other", nonspacing mark and punctuation classes of these steps are the lists of the Rust crate Hugging Face
+calls (`unicode_categories` 0.1.1), in `impl/bert_classes_table.mojo` (tracked; `tools/tokenizer/gen_bert_classes.py`
+writes it from the crate's source), not the pinned Unicode database. The steps run on the host's cores in every
+library; `checks/native_tests/wordpiece_check.mojo` checks them.
+
 ## Steps of a tokenizer.json: Unigram and the steps beside it
 
 | step | options | module |
