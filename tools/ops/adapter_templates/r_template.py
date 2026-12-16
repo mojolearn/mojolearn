@@ -1078,7 +1078,8 @@ def attribute_forms(e):
 
 def position_params(params):
     """The parameters whose integers are 0-based positions (the manifest's `"positions": true`: a GBDT's
-    categorical_features column indices, ...): R takes them from 1 and R/model.R `.ml_values` subtracts 1 once."""
+    categorical_features column indices, ...): R gives them from 1 and the core takes the 1 once (the construction's
+    "__index_base__", the state's base for set_params and a method's keywords); R shifts nothing."""
     return [p["name"] for p in params if p.get("positions")]
 
 

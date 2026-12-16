@@ -97,6 +97,7 @@ from core.member_abi import (
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.admitted_weights import admitted_fill  # lane doors-meta D6: a 0-d sample_weight broadcast to X's rows
 from core.index_base import index_base_add as _add_base  # the body moved unchanged (lane split-coremove, 2026-12-08)
+from core.index_base import index_base_given_ok  # (2026-12-16) the one rule of a position a 1-based caller gives
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
     member_host_outputs_sized, member_host_labels_restore,
@@ -6265,9 +6266,7 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # position param. One compare per value for a construction without it
         var base = _take_index_base(given)
         if base != 0:
-            _positions_from_base(e, given, base)
-            # lane w28-compose: ColumnTransformer's entries' column indices taken from that base too
-            meta_columns_based(e.name, given.values, given.keys.copy(), base)
+            _positions_from_base(e, given, base)  # (ColumnTransformer's entries' column indices with them)
         var handle = 0
         try:
             handle = member_state_new_named(index, given.keys, given.values)
@@ -6770,19 +6769,28 @@ def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: Me
 def _positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raises:
     """Lane capi-root2 (J3): the construction's values of the params the schema marks "positions" taken from index
     base `base` to the core's 0 (each element less `base`; -1, no position in every base, kept). Once per construction
-    given a base: a scan of the values against the estimator's params."""
+    given a base: a scan of the values against the estimator's params. (2026-12-16) With ColumnTransformer's
+    `transformers` columns (core/meta_make_names.mojo `meta_columns_based`, one compare per value for every other
+    estimator), so set_params takes them as the construction does (was: the construction only; a 1-based caller's
+    set_params(transformers = ...) read its columns one off)."""
     _positions_from_base_of(e.params, named, base)
+    meta_columns_based(e.name, named.values, named.keys.copy(), base)
 
 
 def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: Int) raises:
     """`_positions_from_base`'s body over a param list: an estimator's, a function's, or (lane core11, thin9-g2 FOR
     core11 1) a METHOD's keyword params, so a 1-based state's method positions are shifted by the core and no adapter
-    marks a value MOJOLEARN_VALUE_BASE1. Once per call given a base."""
+    marks a value MOJOLEARN_VALUE_BASE1. Once per call given a base.
+    (2026-12-16) A given element with no position in the caller's base (a 1-based caller's 0 or a negative; -1 too,
+    unless -1 is the param's None, id_col's) is refused in words naming the param, never turned into -1 ("none") or
+    Python's last row (core/index_base.mojo `index_base_given_ok`)."""
     for i in range(len(named.keys)):  # small-loop(the construction's named values)
         var positions = False
+        var none_kept = False
         for j in range(len(params)):  # small-loop(the params)
             if params[j].name == named.keys[i] and params[j].positions:
                 positions = True
+                none_kept = params[j].none_number == -1.0
         for j in range(len(named.shifted)):  # small-loop(the values given BASE1: none or a few)
             if named.shifted[j] == named.keys[i]:
                 positions = False  # lane core-audit3: already taken from base 1 by `_c_named_into` (no double shift)
@@ -6805,17 +6813,35 @@ def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: 
             owned.lent_count = 0
             owned.integer = 0
             named.values[i] = owned^
-        if named.values[i].kind == SCHEMA_VALUE_INT and named.values[i].integer != -1:
-            named.values[i].integer -= Int64(base)
-            named.values[i].number -= Float64(base)
-        elif named.values[i].kind == SCHEMA_VALUE_FLOAT and named.values[i].number != -1.0:
-            named.values[i].number -= Float64(base)
+        if named.values[i].kind == SCHEMA_VALUE_INT:
+            _given_position(named.keys[i], Float64(named.values[i].integer), base, none_kept)
+            if named.values[i].integer != -1:
+                named.values[i].integer -= Int64(base)
+                named.values[i].number -= Float64(base)
+        elif named.values[i].kind == SCHEMA_VALUE_FLOAT:
+            _given_position(named.keys[i], named.values[i].number, base, none_kept)
+            if named.values[i].number != -1.0:
+                named.values[i].number -= Float64(base)
         for k in range(len(named.values[i].numbers)):  # small-loop(the value's positions)
+            _given_position(named.keys[i], named.values[i].numbers[k], base, none_kept)
             if named.values[i].numbers[k] != -1.0:
                 named.values[i].numbers[k] -= Float64(base)
         for k in range(len(named.values[i].exact)):  # small-loop(the value's exact positions)
+            _given_position(named.keys[i], Float64(named.values[i].exact[k]), base, none_kept)
             if named.values[i].exact[k] != -1:
                 named.values[i].exact[k] -= Int64(base)
+
+
+def _given_position(name: String, v: Float64, base: Int, none_kept: Bool) raises:
+    """(2026-12-16) One element of a position param a caller of index base `base` gave: refused in words when it names
+    no position there (core/index_base.mojo `index_base_given_ok`: a 1-based caller's 0 or negative; -1 unless the
+    param's None is -1). A non-whole float is the reader's to refuse. One compare per given element."""
+    if v != v or v > 9.0e18 or v < -9.0e18 or v != Float64(Int64(v)):
+        return
+    if not index_base_given_ok(Int64(v), base, none_kept):
+        raise Error("ValueError: mojolearn: " + name + " counts from " + String(base) + " in this language (a position): "
+            + "got " + String(Int64(v)) + (", which names no position (its None is -1)" if none_kept else
+                                           ", which names no position"))
 
 
 def _take_classes(mut named: _Named) -> Int:
@@ -8004,6 +8030,16 @@ def _set_params_moved(state: Int, library: Int, n: Int, keys: Int, kinds: Int, n
         var made_family = Int(words[0])
         var made = Int(words[1])
         _ = len(words)
+        if entry[].index_base != 0:
+            # (2026-12-16) the restored state takes the caller's index base BEFORE the set_params made on it, so a
+            # 1-based caller's position params (and folds) are taken from that base there (was: the fresh state's 0,
+            # so set_params(device = 'cpu', batch_col = 2) read column 2 as the third; the handle keeps its base
+            # through the swap). One compare for a 0-based state
+            rc = column_call2(_fwd(_FW_INDEX_BASE, "mojolearn_estimator_index_base", library), made,
+                              entry[].index_base)
+            if rc != CAPI_OK:
+                _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", library), made_family, made)
+                return rc
         rc = column_call9(_fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params", library), made, n, keys, kinds,
                           numbers, integers, texts, tuples, handles)
         if rc != CAPI_OK:
@@ -8058,6 +8094,11 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
                                          CAPI_ABI_VERSION)
             made = _mint(loaded^)
         _ = len(blob)  # read by the load above
+        # (2026-12-16) the restored state takes the caller's index base first (the handle keeps it through the swap
+        # below), so its folds and position params are taken from that base, as mojolearn_estimator_set_params takes
+        # them (was: the fresh state's 0: a 1-based caller's positions read one off)
+        var base = member_state_find(state)[].index_base
+        member_state_find(made)[].index_base = base
         # set_params on the restored state: the entry's own steps, inline (never a call back into
         # mojolearn_estimator_set_params: no recursion between C entries, AGENTS.md part 6)
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
@@ -8067,6 +8108,8 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
             _free(made_entry[].family, made)
             return _named_refusal(given)
         try:
+            if base != 0 and made_entry[].record.named():
+                _positions_from_base(schema_estimator_ref(made_entry[].record.index)[], given, base)
             # (lane capi-root2, item 5: the process lock under the state's rule, and always for a META state, as
             # mojolearn_estimator_set_params takes it; this path reached the body with none held)
             with ProcessLockScope(made_entry[].process_lock,
