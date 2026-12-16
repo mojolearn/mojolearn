@@ -24,29 +24,36 @@ WHAT RUNS IN PARALLEL (the worker count is the one rule of core/host_predict_thr
            counted by ranges of pieces; every worker keeps its own set of distinct pre-tokens;
   groups   the workers' sets are merged by key: a pre-token belongs to one partition by its hash, each worker merges
            one partition, and two pre-tokens are the same only when their bytes are;
-  pairs    the first count over ranges of groups. Every symbol is a byte, so a worker's table is 65536 counters;
-  merge    the groups that hold the winning pair, by ranges: each worker rewrites its own groups and keeps the changes
-           of count in tables indexed by the neighbouring id; the changes are then summed into the pair table. A merge
+  pairs    the first count over ranges of rows (`Corpus`: a pre-token, or a part of a long one). Every symbol is a byte,
+           so a worker's table is 65536 counters, summed by ranges of pairs;
+  merge    the rows that hold the winning pair, by ranges: each worker rewrites its own rows and keeps the changes of
+           count in tables indexed by the neighbouring id; the changes are then summed into the pair table. A merge
            with few holders runs on the calling thread (starting workers costs more than the work).
 
-  Serial by nature: the choice of the next pair (one heap read), the sum of the workers' changes (one step per distinct
-  neighbour), the vocabulary's bytes (a token is built from earlier ones). Not split: one pre-token is cut, hashed and
-  rewritten by one worker, so a corpus that is one run of letters (a genome on one line) trains on one core.
+  A pre-token of more than WORD_LONG bytes (a genome on one line) is held in parts that are rows of their own, so a merge
+  reads only the parts that hold the pair, on every core (bpe_rule.mojo, ONE WORD IN MANY PARTS, with the proof).
 
-COST. The pair counts are kept ACROSS merges and only the groups that hold the merged pair are touched. A count is a sum
-of integers over groups, so taking away the pairs a merge broke and adding those it made leaves exactly the table a
-full recount would build.
+  Serial: the choice of the next pair (one heap read), the sum of the workers' changes (one step per distinct neighbour;
+  a few hundred steps a merge, less than starting workers costs), the vocabulary's bytes (a token is built from earlier
+  ones). One long pre-token is cut and hashed by one worker, once.
+
+COST. The pair counts are kept ACROSS merges and only the rows that hold the merged pair are touched. A count is a sum
+of integers over rows, so taking away the pairs a merge broke and adding those it made leaves exactly the table a
+full recount would build. A pair enters the heap once, when it is made; its count is looked at again only when it
+reaches the top.
 
 MEMORY beside the corpus, which is read in place: at most about 100 bytes per distinct pre-token per worker that saw it
-while the corpus is cut, then 24 bytes per distinct pre-token, 4 bytes per symbol in them, and per pair about 100 bytes
-plus 4 for each group that holds it; a worker of a merge holds 48 bytes per token of the vocabulary. Nothing grows with
-the corpus except through its distinct pre-tokens. Counts are 64-bit.
+while the corpus is cut, then 24 bytes per row, 4 bytes per symbol, and per pair about 80 bytes plus 4 for each row
+that holds it; a worker of a merge holds 48 bytes per token of the vocabulary. Nothing grows with the corpus except
+through its distinct pre-tokens. Counts are 64-bit.
 
 THE NEGATIVE CONTROL. `-D MOJOLEARN_BPE_TRAINER_SABOTAGE=1` reverses ONLY the tie-break, taking the largest key among
 the pairs sharing the top count. It must make the gate FAIL. On a corpus that never ties it would change nothing, which
 is why `n_ties_broken` is carried out of the trainer and the fixture carries a corpus engineered to tie.
 """
 
+from std.builtin.sort import sort
+from std.collections import Array
 from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 
@@ -55,8 +62,9 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from tokenizer.impl.pretokenize import pretokenize
 from tokenizer.impl.unicode_class import UnicodeClasses
 from tokenizer.train.bpe_rule import (
-    BYTE_TOKENS, STEP_AFTER, STEP_BEFORE, STEP_MERGES, first_merge, merge_step, most_merges, pair_before, pair_key,
-    pair_left, pair_right, part_cut, training_stops,
+    BYTE_TOKENS, LINK_DONE, LINK_NONE, ROLE_LEFT, ROLE_RIGHT, STEP_AFTER, STEP_BEFORE, STEP_MERGES, WORD_LONG, WORD_PART,
+    first_merge, link_next, link_role, links_apply, merge_step, most_merges, pair_before, pair_key, pair_left, pair_right,
+    part_cut, part_links, training_stops,
 )
 
 comptime BPE_TRAINER_SABOTAGE = is_defined["MOJOLEARN_BPE_TRAINER_SABOTAGE"]()
@@ -73,6 +81,8 @@ comptime SEGMENT_BYTES = 1 << 16
 comptime CUT_BYTE_WORK = 16
 #: Scalar operations one holder of the merged pair costs beside its symbols: two reads far apart in memory.
 comptime VISIT_WORK = 64
+#: Scalar operations of writing one noted row into a made pair's list: two reads and a write far apart in memory.
+comptime NOTE_WORK = 32
 #: The pairs of two single bytes: the table of the first count.
 comptime BYTE_PAIRS = 65536
 
@@ -191,6 +201,8 @@ struct PieceGroups(Copyable, Movable):
 
 
 comptime GroupsH = MutPointer[PieceGroups, MutUntrackedOrigin]
+comptime ListsH = MutPointer[List[Int], MutUntrackedOrigin]
+comptime SumsH = MutPointer[List[Int64], MutUntrackedOrigin]
 
 
 @always_inline
@@ -237,15 +249,27 @@ def _count_pieces(
         first.append(min(_lower_bound(edges, base + u * (total // units)), segments))
         made.append(PieceGroups())
     first.append(segments)
+    # Worker u's pre-tokens by partition: those of partition p are `order[u][place[u * (units + 1) + p] : the next place]`,
+    # so the merge of a partition reads its own and not everyone's.
+    var order = List[List[Int]](capacity=units)
+    for _ in range(units):
+        order.append(List[Int]())
+    var places = List[Int](length=units * (units + 1), fill=0)
     var failed = List[Int](length=units, fill=0)
     var classes_at = UnsafePointer(to=classes)
     var edge = _ints(edges)
     var begin = _ints(first)
     var fail = _ints(failed)
     var made_at = Int(made.unsafe_ptr())
+    var order_at = Int(order.unsafe_ptr())
+    var place = _ints(places)
 
-    def _cut(unit: Int) {imm text, imm classes_at, imm edge, imm begin, imm fail, imm made_at}:
-        var mine = GroupsH(unsafe_from_address=made_at) + unit
+    def _cut(
+        unit: Int
+    ) {imm text, imm classes_at, imm edge, imm begin, imm fail, imm made_at, imm order_at, imm place, imm units}:
+        # The table is this worker's own until it is complete: two workers' tables side by side in one list would share
+        # cache lines, and every new pre-token writes to its table's header.
+        var mine = PieceGroups()
         try:
             var piece = List[UInt8]()
             for s in range(begin[unit], begin[unit + 1]):
@@ -257,9 +281,28 @@ def _count_pieces(
                 for k in range(len(bounds) - 1):
                     var start = a + bounds[k]
                     var count = bounds[k + 1] - bounds[k]
-                    mine[].add(text, start, count, _fnv(text, start, count), Int64(1))
+                    mine.add(text, start, count, _fnv(text, start, count), Int64(1))
         except:
             fail[unit] = 1
+        if units > 1:
+            var n = mine.n()
+            var ids = List[Int](length=n, fill=0)
+            var row = place + unit * (units + 1)
+            for id in range(n):
+                row[_partition(mine.hash[id], units) + 1] += 1
+            for p in range(units):
+                row[p + 1] += row[p]
+            var next = List[Int](capacity=units)
+            for p in range(units):
+                next.append(row[p])
+            for id in range(n):
+                var p = _partition(mine.hash[id], units)
+                ids[next[p]] = id
+                next[p] += 1
+            var ids_to = ListsH(unsafe_from_address=order_at) + unit
+            ids_to[] = ids^
+        var groups_to = GroupsH(unsafe_from_address=made_at) + unit
+        groups_to[] = mine^
 
     if units == 1:
         _cut(0)
@@ -278,17 +321,23 @@ def _count_pieces(
         merged.append(PieceGroups())
     var merged_at = Int(merged.unsafe_ptr())
 
-    def _merge(part: Int) {imm text, imm made_at, imm merged_at, imm units}:
-        var mine = GroupsH(unsafe_from_address=merged_at) + part
+    def _merge(part: Int) {imm text, imm made_at, imm merged_at, imm order_at, imm place, imm units}:
+        var mine = PieceGroups()
         for u in range(units):
             var theirs = GroupsH(unsafe_from_address=made_at) + u
-            for id in range(theirs[].n()):
-                var hash = theirs[].hash[id]
-                if _partition(hash, units) == part:
-                    mine[].add(text, theirs[].offset[id], theirs[].length[id], hash, theirs[].count[id])
+            var ids = ListsH(unsafe_from_address=order_at) + u
+            for k in range(place[u * (units + 1) + part], place[u * (units + 1) + part + 1]):
+                var id = ids[][k]
+                mine.add(
+                    text, theirs[].offset[id], theirs[].length[id], theirs[].hash[id], theirs[].count[id]
+                )
+        var groups_to = GroupsH(unsafe_from_address=merged_at) + part
+        groups_to[] = mine^
 
     host_parallelize(_merge, units)
     _ = len(made)
+    _ = len(order)
+    _ = len(places)
     return merged^
 
 
@@ -296,21 +345,18 @@ struct PairTable(Movable):
     """Adjacent-pair counts kept ACROSS the merge loop. A pair gets a dense entry id the first time it is seen and
     keeps it; an open-addressing table with linear probing maps the key to the id.
 
-    `where[id]` lists the groups that were given the pair, each once: the pair of two bytes when the corpus was counted,
-    any other pair in the one merge that made the newer of its two ids (a merge only makes pairs with its own new id on
-    one side). A later merge may have taken the pair out of a group again, so the merge loop looks before it rewrites;
-    a holder is never MISSING, and the loop checks that by requiring the merged pair's count to reach exactly zero.
-    `held[id]` is the length that list has or is about to be given.
-
-    `pushed[id]` is the count last put on the heap for the pair and `stamp[id]` the last merge that changed it, so a
-    merge pushes each changed pair once, with its final count.
+    `where[id]` lists the rows (`Corpus`) that were given the pair, each once: the pair of two bytes when the corpus was
+    counted, any other pair in the one merge that made the newer of its two ids (a merge only makes pairs with its own
+    new id on one side). A pair of two rows of one word is the row's that holds its right id. A later merge may have
+    taken the pair out of a row again, so the merge loop looks before it rewrites; a holder is never MISSING, and the
+    loop checks that by requiring the merged pair's count to reach exactly zero. A pair made below `min_frequency` gets
+    no list: from then on its count only falls, so it is never merged. `held[id]` is the length that list has or is
+    about to be given.
 
     ORDER. Nothing here reaches the result: the heap orders `(count, key)` totally, and the counts are integer sums."""
 
     var keys: List[Int64]
     var vals: List[Int64]
-    var pushed: List[Int64]
-    var stamp: List[Int]
     var held: List[Int]
     var where: List[List[Int32]]
     var buckets: List[Int]
@@ -319,8 +365,6 @@ struct PairTable(Movable):
     def __init__(out self):
         self.keys = List[Int64]()
         self.vals = List[Int64]()
-        self.pushed = List[Int64]()
-        self.stamp = List[Int]()
         self.held = List[Int]()
         self.where = List[List[Int32]]()
         self.buckets = List[Int](length=1024, fill=0)
@@ -356,8 +400,6 @@ struct PairTable(Movable):
         var id = len(self.keys)
         self.keys.append(key)
         self.vals.append(Int64(0))
-        self.pushed.append(Int64(0))
-        self.stamp.append(-1)
         self.held.append(0)
         self.where.append(List[Int32]())
         self.buckets[slot] = id + 1
@@ -368,9 +410,10 @@ struct PairTable(Movable):
 
 struct PairHeap(Movable):
     """A binary heap of `(count, key, entry id)` whose top is the pair the selection rule picks (bpe_rule.mojo
-    `pair_before`; the LARGEST key among equal counts under the negative control). Entries are never updated in place. A
-    pair whose count moved gets a new entry, and an entry whose count is no longer the pair's count is dropped when it
-    reaches the top."""
+    `pair_before`; the LARGEST key among equal counts under the negative control). A pair has one entry, put in when the
+    pair is made. Its count only falls after that (a later merge makes other pairs), and the entry is not touched when
+    it does: an entry that reaches the top with an old count gets the pair's count and sinks (`settle`). Every entry
+    stands at or before its pair's place in the order, so a top whose count is the pair's is the first of all."""
 
     var count: List[Int64]
     var key: List[Int64]
@@ -418,11 +461,26 @@ struct PairHeap(Movable):
             i = parent
 
     def pop(mut self):
-        var last = len(self.count) - 1
-        self._swap(0, last)
+        self._swap(0, len(self.count) - 1)
         _ = self.count.pop()
         _ = self.key.pop()
         _ = self.id.pop()
+        self._sink()
+
+    def settle(mut self, vals: List[Int64], min_frequency: Int64):
+        """Bring the first pair to the top with its count as it is now; a pair that no merge can take any more goes."""
+        while len(self.count) > 0:
+            var now = vals[self.id[0]]
+            if self.count[0] == now:
+                return
+            if training_stops(now, min_frequency):
+                self.pop()
+            else:
+                self.count[0] = now
+                self._sink()
+
+    def _sink(mut self):
+        var last = len(self.count)
         var i = 0
         while True:
             var l = 2 * i + 1
@@ -463,8 +521,11 @@ struct MergeChanges(Copyable, Movable):
     var note_place: List[Int]
     var note_group: List[Int32]
     var merged: Int64
+    var apart: Array[Int64, 16]
+    """Never read: two cache lines between one worker's fields and the next one's in the list that holds them."""
 
     def __init__(out self, ids: Int):
+        self.apart = Array[Int64, 16](fill=Int64(0))
         self.ids = ids
         self.moved = List[Int64](length=4 * ids, fill=Int64(0))
         self.touched = List[Int]()
@@ -505,10 +566,11 @@ struct MergeChanges(Copyable, Movable):
         var w = r
         var old_before = seq[r - 1] if r > 0 else Int32(-1)
         var new_before = old_before
+        var gone = Int64(0)
         while r < n:
             var step = merge_step(seq, r, n, left, right)
             if step & STEP_MERGES:
-                self.merged += times
+                gone += times
                 if step & STEP_BEFORE:
                     self._move(LOST_LEFT, old_before, times)
                     self._make(MADE_LEFT, new_before, times, group)
@@ -527,13 +589,47 @@ struct MergeChanges(Copyable, Movable):
                 seq[w] = x
                 r += 1
             w += 1
+        self.merged += gone
+        return w
+
+    def rewrite_part(
+        mut self, seq: I32H, n: Int, row: Int32, times: Int64, left: Int32, right: Int32, new: Int32, before: Int32,
+        link: Int, after: Int32,
+    ) -> Int:
+        """`rewrite` of the `n` > 0 ids of one part of a long word, whose neighbours other workers rewrite at the same
+        time (bpe_rule.mojo, ONE WORD IN MANY PARTS): `before` the id before the part (-1: none), `link` the state
+        there, `after` the id after it (-1: none), all three as they were before this merge. Returns the new length."""
+        var state = link
+        var old = before
+        var gone = Int64(0)
+        var w = 0
+        for r in range(n):
+            var x = seq[r]
+            var role = link_role(x, seq[r + 1] if r + 1 < n else after, state, left, right)
+            if role == ROLE_RIGHT:
+                gone += times
+            else:
+                if old >= 0:
+                    if role == ROLE_LEFT:
+                        self._move(LOST_LEFT, old, times)
+                        self._make(MADE_LEFT, new if state == LINK_DONE else old, times, row)
+                    elif state == LINK_DONE:
+                        self._move(LOST_RIGHT, x, times)
+                        self._make(MADE_RIGHT, x, times, row)
+                seq[w] = new if role == ROLE_LEFT else x
+                w += 1
+            state = link_next(x, state, left, right)
+            old = x
+        self.merged += gone
         return w
 
     def scatter(mut self):
-        """Write every noted group into its pair's list, whose addresses the sum left in `moved`."""
+        """Write every noted row into its pair's list, whose addresses the sum left in `moved` (0: the pair has none)."""
         for k in range(len(self.note_place)):
             var place = self.note_place[k]
             var at = Int(self.moved[place])
+            if at == 0:
+                continue
             I32H(unsafe_from_address=at)[0] = self.note_group[k]
             self.moved[place] = Int64(at + 4)
 
@@ -555,31 +651,65 @@ comptime ChangesH = MutPointer[MergeChanges, MutUntrackedOrigin]
 
 
 struct Corpus(Movable):
-    """The distinct pre-tokens as ids, flat: group g's ids are `seq[start[g] : start[g] + length[g]]`, its occurrences
-    `count[g]`. `start` ascends and ends with the symbol total."""
+    """The distinct pre-tokens as ids, flat, in rows: row g's ids are `seq[start[g] : start[g] + length[g]]`, its
+    occurrences `count[g]`. `start` ascends and ends with the symbol total. A pre-token is one row; one of more than
+    WORD_LONG bytes is a row per WORD_PART of them (bpe_rule.mojo, ONE WORD IN MANY PARTS), behind all the others."""
 
     var start: List[Int]
     var length: List[Int]
     var count: List[Int64]
     var seq: List[Int32]
+    var whole: Int
+    """The rows below this one are whole pre-tokens, the others parts of long ones."""
+    var before: List[Int]
+    """Per part (row - `whole`): the row of the nearest part before it, in its word, that holds ids; -1 for none."""
+    var after: List[Int]
 
     def __init__(out self, text: U8H, parts: List[PieceGroups]):
-        """Every group's bytes become ids, one worker a partition."""
+        """Every pre-token's bytes become ids: one worker a partition, then the parts of the long ones shared out."""
         var n_parts = len(parts)
         var group_base = List[Int](capacity=n_parts)
         var symbol_base = List[Int](capacity=n_parts)
+        var long_part = List[Int]()
+        var long_id = List[Int]()
         var groups = 0
         var symbols = 0
         for p in range(n_parts):
             group_base.append(groups)
             symbol_base.append(symbols)
-            groups += parts[p].n()
             for id in range(parts[p].n()):
-                symbols += parts[p].length[id]
+                var n = parts[p].length[id]
+                if n > WORD_LONG:
+                    long_part.append(p)
+                    long_id.append(id)
+                else:
+                    groups += 1
+                    symbols += n
+        self.whole = groups
+        self.before = List[Int]()
+        self.after = List[Int]()
+        var part_from = List[Int]()
+        var part_start = List[Int]()
+        var part_word = List[Int]()
+        for w in range(len(long_part)):  # small-loop(a few numbers for each WORD_PART bytes of the long words)
+            var n = parts[long_part[w]].length[long_id[w]]
+            var rows = (n + WORD_PART - 1) // WORD_PART
+            for r in range(rows):
+                part_from.append(parts[long_part[w]].offset[long_id[w]] + r * WORD_PART)
+                part_start.append(symbols)
+                part_word.append(w)
+                self.before.append(groups - 1 if r > 0 else -1)
+                self.after.append(groups + 1 if r + 1 < rows else -1)
+                groups += 1
+                symbols += min(WORD_PART, n - r * WORD_PART)
         self.start = List[Int](length=groups + 1, fill=symbols)
         self.length = List[Int](length=groups, fill=0)
         self.count = List[Int64](length=groups, fill=Int64(0))
         self.seq = List[Int32](unsafe_uninit_length=symbols)
+        for k in range(len(part_start)):
+            self.start[self.whole + k] = part_start[k]
+            self.length[self.whole + k] = (part_start[k + 1] if k + 1 < len(part_start) else symbols) - part_start[k]
+            self.count[self.whole + k] = parts[long_part[part_word[k]]].count[long_id[part_word[k]]]
         var parts_at = Int(parts.unsafe_ptr())
         var gb = _ints(group_base)
         var sb = _ints(symbol_base)
@@ -594,6 +724,8 @@ struct Corpus(Movable):
             var at = sb[p]
             for id in range(part[].n()):
                 var n = part[].length[id]
+                if n > WORD_LONG:
+                    continue
                 var from_byte = part[].offset[id]
                 start[g] = at
                 length[g] = n
@@ -604,11 +736,26 @@ struct Corpus(Movable):
                 g += 1
 
         host_parallelize(_fill, n_parts)
+        var long_rows = len(part_from)
+        if long_rows > 0:
+            var units = host_predict_task_count_work(long_rows, long_rows * WORD_PART)
+            var chunk = host_predict_chunk(long_rows, units)
+            var whole = self.whole
+            var source = _ints(part_from)
+
+            def _fill_parts(unit: Int) {imm text, imm chunk, imm long_rows, imm whole, imm source, imm start, imm length, imm seq}:
+                for k in range(unit * chunk, min((unit + 1) * chunk, long_rows)):
+                    var at = start[whole + k]
+                    for i in range(length[whole + k]):
+                        seq[at + i] = Int32(text[source[k] + i])
+
+            host_parallelize(_fill_parts, units)
+        _ = len(part_from)
         _ = len(parts)
         _ = len(group_base)
         _ = len(symbol_base)
 
-    def groups(self) -> Int:
+    def rows(self) -> Int:
         return len(self.length)
 
     def symbols(self) -> Int:
@@ -616,77 +763,190 @@ struct Corpus(Movable):
 
 
 def _count_byte_pairs(corpus: Corpus, mut table: PairTable, tasks: Int):
-    """The first count: every adjacent pair of every group, times the group's count, and the groups that hold it. Every
-    id is still a byte, so each worker counts in a table of BYTE_PAIRS places and the tables are summed."""
-    var groups = corpus.groups()
+    """The first count: every adjacent pair of every row, times the row's count, and the rows that hold it (a pair of two
+    rows of one word is the second's). Every id is still a byte, so each worker counts in a table of BYTE_PAIRS places
+    of its own, and the tables are summed by ranges of pairs."""
+    var rows = corpus.rows()
     var symbols = corpus.symbols()
-    if groups == 0:
+    if rows == 0:
         return
-    var units = _units(tasks, groups, 8 * symbols)
+    var units = _units(tasks, rows, 8 * symbols)
     var first = List[Int](capacity=units + 1)
+    var sums = List[List[Int64]](capacity=units)
+    var holders = List[List[Int]](capacity=units)
     for u in range(units):
-        first.append(min(_lower_bound(corpus.start, u * (symbols // units)), groups))
-    first.append(groups)
-    var sums = List[Int64](length=units * BYTE_PAIRS, fill=Int64(0))
-    var holders = List[Int](length=units * BYTE_PAIRS, fill=0)
+        first.append(min(_lower_bound(corpus.start, u * (symbols // units)), rows))
+        sums.append(List[Int64]())
+        holders.append(List[Int]())
+    first.append(rows)
     var begin = _ints(first)
     var start = _ints(corpus.start)
     var length = _ints(corpus.length)
     var count = _i64s(corpus.count)
     var seq = _i32s(corpus.seq)
-    var sum_at = _i64s(sums)
-    var holder_at = _ints(holders)
+    var whole = corpus.whole
+    var before = _ints(corpus.before)
+    var sums_at = Int(sums.unsafe_ptr())
+    var holders_at = Int(holders.unsafe_ptr())
 
-    def _count(unit: Int) {imm begin, imm start, imm length, imm count, imm seq, imm sum_at, imm holder_at}:
-        var base = unit * BYTE_PAIRS
+    def _count(
+        unit: Int
+    ) {imm begin, imm start, imm length, imm count, imm seq, imm whole, imm before, imm sums_at, imm holders_at}:
+        var sum = List[Int64](length=BYTE_PAIRS, fill=Int64(0))
+        var held = List[Int](length=BYTE_PAIRS, fill=0)
         var last = List[Int](length=BYTE_PAIRS, fill=-1)
         for g in range(begin[unit], begin[unit + 1]):
             var at = start[g]
-            for i in range(at, at + length[g] - 1):
+            var lo = at - 1 if g >= whole and before[g - whole] >= 0 else at  # the parts of a word are back to back
+            for i in range(lo, at + length[g] - 1):
                 var pair = Int(seq[i]) * BYTE_TOKENS + Int(seq[i + 1])
-                sum_at[base + pair] += count[g]
+                sum[pair] += count[g]
                 if last[pair] != g:
                     last[pair] = g
-                    holder_at[base + pair] += 1
+                    held[pair] += 1
+        var sum_to = SumsH(unsafe_from_address=sums_at) + unit
+        sum_to[] = sum^
+        var held_to = ListsH(unsafe_from_address=holders_at) + unit
+        held_to[] = held^
 
     host_parallelize(_count, units)
 
-    # The workers' tables summed, and each worker's place in each pair's list of holders: worker order, then group order.
-    for pair in range(BYTE_PAIRS):
-        var total = Int64(0)
-        var held = 0
+    var totals = List[Int64](length=BYTE_PAIRS, fill=Int64(0))
+    var helds = List[Int](length=BYTE_PAIRS, fill=0)
+    var total_at = _i64s(totals)
+    var held_at = _ints(helds)
+    var adders = _units(tasks, BYTE_PAIRS, 2 * units * BYTE_PAIRS)
+    var chunk = host_predict_chunk(BYTE_PAIRS, adders)
+
+    def _sum(unit: Int) {imm chunk, imm units, imm total_at, imm held_at, imm sums_at, imm holders_at}:
         for u in range(units):
-            total += sums[u * BYTE_PAIRS + pair]
-            held += holders[u * BYTE_PAIRS + pair]
+            var sum = SumsH(unsafe_from_address=sums_at) + u
+            var held = ListsH(unsafe_from_address=holders_at) + u
+            for pair in range(unit * chunk, min((unit + 1) * chunk, BYTE_PAIRS)):
+                total_at[pair] += sum[][pair]
+                held_at[pair] += held[][pair]
+
+    if adders == 1:
+        _sum(0)
+    else:
+        host_parallelize(_sum, adders)
+
+    # Each worker's place in each pair's list of holders: worker order, then row order.
+    for pair in range(BYTE_PAIRS):
+        var held = helds[pair]
         if held == 0:
             continue
         var id = table.find_or_add(pair_key(Int32(pair // BYTE_TOKENS), Int32(pair % BYTE_TOKENS)))
-        table.vals[id] = total
+        table.vals[id] = totals[pair]
         table.held[id] = held
         table.where[id] = List[Int32](unsafe_uninit_length=held)
         var at = Int(table.where[id].unsafe_ptr())
         for u in range(units):
-            var mine = holders[u * BYTE_PAIRS + pair]
-            holders[u * BYTE_PAIRS + pair] = at
+            var mine = holders[u][pair]
+            holders[u][pair] = at
             at += 4 * mine
 
-    def _list(unit: Int) {imm begin, imm start, imm length, imm seq, imm holder_at}:
-        var base = unit * BYTE_PAIRS
+    def _list(unit: Int) {imm begin, imm start, imm length, imm seq, imm whole, imm before, imm holders_at}:
+        var places = ListsH(unsafe_from_address=holders_at) + unit
         var last = List[Int](length=BYTE_PAIRS, fill=-1)
         for g in range(begin[unit], begin[unit + 1]):
             var at = start[g]
-            for i in range(at, at + length[g] - 1):
+            var lo = at - 1 if g >= whole and before[g - whole] >= 0 else at
+            for i in range(lo, at + length[g] - 1):
                 var pair = Int(seq[i]) * BYTE_TOKENS + Int(seq[i + 1])
                 if last[pair] != g:
                     last[pair] = g
-                    var to = holder_at[base + pair]
+                    var to = places[][pair]
                     I32H(unsafe_from_address=to)[0] = Int32(g)
-                    holder_at[base + pair] = to + 4
+                    places[][pair] = to + 4
 
     host_parallelize(_list, units)
     _ = len(first)
     _ = len(sums)
     _ = len(holders)
+    _ = len(totals)
+    _ = len(helds)
+    _ = len(corpus.before)
+
+
+struct PartMerge(Movable):
+    """The parts of long words one merge has to look at, and what each must know of its neighbours before any of them is
+    rewritten (bpe_rule.mojo, ONE WORD IN MANY PARTS). Kept from merge to merge for its storage."""
+
+    var rows: List[Int]
+    """In the order of the words' ids."""
+    var links: List[Int]
+    var state: List[Int]
+    var before: List[Int32]
+    var after: List[Int32]
+    var seen: List[Int]
+    """Per part of the corpus, the last merge that took it into `rows`."""
+
+    def __init__(out self, parts: Int):
+        self.rows = List[Int]()
+        self.links = List[Int]()
+        self.state = List[Int]()
+        self.before = List[Int32]()
+        self.after = List[Int32]()
+        self.seen = List[Int](length=parts, fill=-1)
+
+    @always_inline
+    def _take(mut self, corpus: Corpus, row: Int, merge_no: Int):
+        if row >= 0 and self.seen[row - corpus.whole] != merge_no:
+            self.seen[row - corpus.whole] = merge_no
+            self.rows.append(row)
+
+    def gather(mut self, corpus: Corpus, holders: List[Int32], first: Int, merge_no: Int):
+        """The parts among `holders[first:]` and the nearest ones that hold ids on both sides: a merge across the edge
+        of two parts is the second one's pair and ends the first one's last id, and one that ends a part changes the
+        pair of the part after it. Any other part keeps its ids and its pairs."""
+        self.rows.clear()
+        for h in range(first, len(holders)):
+            var row = Int(holders[h])
+            if corpus.length[row] == 0:
+                continue
+            self._take(corpus, corpus.before[row - corpus.whole], merge_no)
+            self._take(corpus, row, merge_no)
+            self._take(corpus, corpus.after[row - corpus.whole], merge_no)
+        # In row order: a sort, or one pass over the marks when there are many (a sort costs about 16 steps a row).
+        if 16 * len(self.rows) < len(self.seen):
+            sort(self.rows)
+        else:
+            self.rows.clear()
+            for k in range(len(self.seen)):
+                if self.seen[k] == merge_no:
+                    self.rows.append(corpus.whole + k)
+
+    def join(mut self, corpus: Corpus):
+        """The state before each part from the parts' maps (`links`), and the ids on its two sides. A part whose
+        neighbour is not in `rows` starts from LINK_NONE: neither that neighbour nor the edge holds a merge."""
+        self.state.clear()
+        self.before.clear()
+        self.after.clear()
+        var state = LINK_NONE
+        for k in range(len(self.rows)):
+            var row = self.rows[k]
+            var b = corpus.before[row - corpus.whole]
+            var a = corpus.after[row - corpus.whole]
+            if b < 0 or k == 0 or self.rows[k - 1] != b:
+                state = LINK_NONE
+            self.state.append(state)
+            self.before.append(corpus.seq[corpus.start[b] + corpus.length[b] - 1] if b >= 0 else Int32(-1))
+            self.after.append(corpus.seq[corpus.start[a]] if a >= 0 else Int32(-1))
+            state = links_apply(self.links[k], state)
+
+    def unlink(self, mut corpus: Corpus):
+        """The parts this merge left without ids taken out of their words' chains."""
+        for k in range(len(self.rows)):
+            var row = self.rows[k]
+            if corpus.length[row] != 0:
+                continue
+            var b = corpus.before[row - corpus.whole]
+            var a = corpus.after[row - corpus.whole]
+            if b >= 0:
+                corpus.after[b - corpus.whole] = a
+            if a >= 0:
+                corpus.before[a - corpus.whole] = b
 
 
 struct TrainedVocabulary(Copyable, Movable):
@@ -811,35 +1071,33 @@ def train_bpe_text(
     var heap = PairHeap(reverse)
     if limit > 0:
         _count_byte_pairs(corpus, table, tasks)
+    # A pair's count only falls once it is made, so one that training would stop at never enters the heap, and an empty
+    # heap is where training stops.
+    var least = Int64(min_frequency)
     for id in range(table.n()):
-        table.pushed[id] = table.vals[id]
-        heap.push(table.vals[id], table.keys[id], id)
+        if not training_stops(table.vals[id], least):
+            heap.push(table.vals[id], table.keys[id], id)
 
     var start = _ints(corpus.start)
     var length = _ints(corpus.length)
     var count = _i64s(corpus.count)
     var seq = _i32s(corpus.seq)
-    var visit_work = VISIT_WORK + 4 * (corpus.symbols() // max(n_groups, 1))
+    var visit_work = VISIT_WORK + 4 * (corpus.symbols() // corpus.rows())
     var changes = List[MergeChanges]()
-    var changed = List[Int]()
+    var in_parts = corpus.whole < corpus.rows()
+    var part = PartMerge(corpus.rows() - corpus.whole)
     for merge_no in range(limit):
-        # THE SELECTION (bpe_rule.mojo). An entry whose count is no longer its pair's is stale.
-        while heap.n() > 0 and heap.count[0] != table.vals[heap.id[0]]:
-            heap.pop()
+        # THE SELECTION (bpe_rule.mojo).
+        heap.settle(table.vals, least)
         if heap.n() == 0:
             break
         var best_id = heap.id[0]
         var best_key = heap.key[0]
         var best_count = heap.count[0]
-        if training_stops(best_count, Int64(min_frequency)):
-            break
         heap.pop()
 
         # A tie is another pair holding the same count.
-        while heap.n() > 0 and (
-            heap.count[0] != table.vals[heap.id[0]] or heap.id[0] == best_id
-        ):
-            heap.pop()
+        heap.settle(table.vals, least)
         if heap.n() > 0 and heap.count[0] == best_count:
             n_ties += 1
 
@@ -849,10 +1107,18 @@ def train_bpe_text(
         merges.append(left)
         merges.append(right)
 
-        # Only the groups that hold the pair, each named once, so no two workers meet in a group.
+        # Only the rows that hold the pair, each named once, so no two workers meet in a row.
         var holders = List[Int32]()
         swap(holders, table.where[best_id])
         var n_holders = len(holders)
+        if in_parts:  # the whole pre-tokens first; the parts behind them take the second pass below
+            n_holders = 0
+            for h in range(len(holders)):
+                var row = holders[h]
+                if Int(row) < corpus.whole:
+                    holders[h] = holders[n_holders]
+                    holders[n_holders] = row
+                    n_holders += 1
         var units = _units(tasks, n_holders, n_holders * visit_work)
         while len(changes) < units:
             changes.append(MergeChanges(BYTE_TOKENS + limit))
@@ -875,10 +1141,62 @@ def train_bpe_text(
             _rewrite(0)
         else:
             host_parallelize(_rewrite, units)
+
+        if in_parts and n_holders < len(holders):
+            part.gather(corpus, holders, n_holders, merge_no)
+            var n_rows = len(part.rows)
+            var part_units = _units(tasks, n_rows, n_rows * visit_work)
+            while len(changes) < part_units:
+                changes.append(MergeChanges(BYTE_TOKENS + limit))
+            var part_changes_at = Int(changes.unsafe_ptr())
+            part.links.resize(n_rows, 0)
+            var part_chunk = host_predict_chunk(n_rows, part_units)
+            var row_at = _ints(part.rows)
+            var links = _ints(part.links)
+
+            def _links(
+                unit: Int
+            ) {imm n_rows, imm part_chunk, imm row_at, imm links, imm start, imm length, imm seq, imm left, imm right}:
+                for k in range(unit * part_chunk, min((unit + 1) * part_chunk, n_rows)):
+                    var row = row_at[k]
+                    links[k] = part_links(seq + start[row], length[row], left, right)
+
+            # With two different sides the map is read from the last two ids: no work to share out.
+            if part_units == 1 or left != right:
+                for u in range(part_units):
+                    _links(u)
+            else:
+                host_parallelize(_links, part_units)
+            part.join(corpus)
+            var state = _ints(part.state)
+            var before = _i32s(part.before)
+            var after = _i32s(part.after)
+
+            def _rewrite_parts(
+                unit: Int
+            ) {
+                imm part_changes_at, imm n_rows, imm part_chunk, imm row_at, imm start, imm length, imm count, imm seq,
+                imm left, imm right, imm new, imm state, imm before, imm after
+            }:
+                var mine = ChangesH(unsafe_from_address=part_changes_at) + unit
+                for k in range(unit * part_chunk, min((unit + 1) * part_chunk, n_rows)):
+                    var row = row_at[k]
+                    length[row] = mine[].rewrite_part(
+                        seq + start[row], length[row], Int32(row), count[row], left, right, new, before[k], state[k],
+                        after[k],
+                    )
+
+            if part_units == 1:
+                _rewrite_parts(0)
+            else:
+                host_parallelize(_rewrite_parts, part_units)
+            part.unlink(corpus)
+            units = max(units, part_units)
         _ = len(holders)
 
         # The sum of the workers' changes. A made pair belongs to this merge alone, so its list of holders is the
         # workers' notes back to back.
+        var known = table.n()
         for u in range(units):
             ref mine = changes[u]
             table.vals[best_id] -= mine.merged
@@ -897,32 +1215,44 @@ def train_bpe_text(
                     key = pair_key(new, x)
                 var id = table.find_or_add(key)
                 mine.entry.append(id)
-                if table.stamp[id] != merge_no:
-                    table.stamp[id] = merge_no
-                    changed.append(id)
                 if kind < MADE_LEFT:
                     table.vals[id] -= mine.moved[place]
+                    if table.held[id] != 0 and training_stops(table.vals[id], least):
+                        table.held[id] = 0
+                        table.where[id] = List[Int32]()  # never merged any more
                 else:
                     table.vals[id] += mine.moved[place]
                     mine.moved[place] = Int64(4 * table.held[id])
                     table.held[id] += Int(mine.noted[place - MADE_LEFT * mine.ids])
+        for id in range(known, table.n()):  # the pairs this merge made, with their final counts
+            if training_stops(table.vals[id], least):
+                table.held[id] = 0
+            else:
+                table.where[id] = List[Int32](unsafe_uninit_length=table.held[id])
+                heap.push(table.vals[id], table.keys[id], id)
+        var notes = 0
         for u in range(units):
             ref mine = changes[u]
+            notes += len(mine.note_place)
             for t in range(len(mine.touched)):
                 var place = mine.touched[t]
                 if place >= MADE_LEFT * mine.ids:
                     var id = mine.entry[t]
-                    if len(table.where[id]) != table.held[id]:
-                        table.where[id] = List[Int32](unsafe_uninit_length=table.held[id])
-                    mine.moved[place] += Int64(Int(table.where[id].unsafe_ptr()))
+                    if table.held[id] == 0:
+                        mine.moved[place] = Int64(0)
+                    else:
+                        mine.moved[place] += Int64(Int(table.where[id].unsafe_ptr()))
 
-        def _note(unit: Int) {imm changes_at}:
-            var mine = ChangesH(unsafe_from_address=changes_at) + unit
+        var noted_at = Int(changes.unsafe_ptr())  # the list may have grown since `_rewrite`
+
+        def _note(unit: Int) {imm noted_at}:
+            var mine = ChangesH(unsafe_from_address=noted_at) + unit
             mine[].scatter()
             mine[].clear()
 
-        if units == 1:
-            _note(0)
+        if _units(tasks, units, NOTE_WORK * notes) == 1:
+            for u in range(units):
+                _note(u)
         else:
             host_parallelize(_note, units)
 
@@ -933,18 +1263,9 @@ def train_bpe_text(
                 + String(table.vals[best_id])
                 + " times after its merge"
             )
-
-        for t in range(len(changed)):
-            var id = changed[t]
-            if table.vals[id] != table.pushed[id]:
-                table.pushed[id] = table.vals[id]
-                if table.vals[id] > 0:
-                    heap.push(table.vals[id], table.keys[id], id)
-                else:
-                    table.where[id] = List[Int32]()  # both ids are older than any later merge: it never comes back
-        changed.clear()
-    _ = corpus.groups()
+    _ = corpus.rows()
     _ = len(changes)
+    _ = len(part.rows)
 
     var vocab = trained_vocab_from_pairs(_i32s(merges), len(merges) // 2, n_ties, n_groups)
     _ = len(merges)
