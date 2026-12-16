@@ -645,8 +645,9 @@ PARAM_KEYS = {
     # (audit-p3-f8 R2-F8b); a FUNCTION param that is an output's dst, Python's out= (audit-p3-f3a S-DST-OF; manifest
     # only); an enum's spellings that are a function module's names (audit-p3-f8 R2-F8g)
     "also_stage", "cols_word", "datetime_word", "positions", "kwarg", "dst_of", "spellings_of",
-    # (w408a) the words refusing a 1-based caller's text form of a positions param (SchemaParam.positions_text)
-    "positions_text",
+    # (w408a) the words refusing a 1-based caller's text form of a positions param (SchemaParam.positions_text); a
+    # numeric-keyed dict whose keys alone are positions (SchemaParam.positions_keys)
+    "positions_text", "positions_keys",
     # W2-GEN (V1 validation, seqmc's 31): a text_read param whose unparsable-str text is the door's own words ("<Class>:
     # <p> must be a number"), per param (TEXT_READ_DOOR_PARAMS is the by-name list of before)
     "text_read_door",
@@ -1785,6 +1786,9 @@ def check_param(e, p, j, where, ctx):
                                   or p.get("positions") is not True):
         # (w408a) a positions param whose text form counts from 0 by its own format: a 1-based caller's text refused
         problem(where, "positions_text is the refusal's words (a text), on a positions param")
+    if "positions_keys" in p and (p["positions_keys"] is not True or p.get("positions")):
+        # (w408a) only the keys of a numeric-keyed DICT value are positions (its list form holds none): never both
+        problem(where, "positions_keys takes true, on a param not marked positions (its dict keys alone are positions)")
     if "kwarg" in p and ctx["method"]:
         problem(where, "kwarg is a constructor param's (a keyword the Python def takes through **kwargs)")
     if "dst_of" in p and (not isinstance(p["dst_of"], str) or "pack" in p):
@@ -4962,6 +4966,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     if p.get("positions_text"):
         # (w408a) the words refusing a 1-based caller's TEXT value of this positions param (SchemaParam.positions_text)
         lines.append("    %s.positions_text = String(%s)" % (v, mojo_str(p["positions_text"])))
+    if p.get("positions_keys"):
+        # (w408a) a numeric-keyed dict's keys are positions (SchemaParam.positions_keys)
+        lines.append("    %s.positions_keys = True" % v)
     if str(p.get("value", "")).split("|")[0].strip().startswith("tuple"):
         # lane thin7-core (item 1 (h)): a numbers value of this param is a tuple where a language tells the two apart
         lines.append("    %s.numbers_tuple = True" % v)

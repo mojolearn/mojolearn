@@ -6793,17 +6793,38 @@ def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: 
         var positions = False
         var none_kept = False
         var text_refused = String("")
+        var keys_only = False
         for j in range(len(params)):  # small-loop(the params)
             if params[j].name == named.keys[i] and params[j].positions:
                 positions = True
                 none_kept = params[j].none_number == -1.0
                 text_refused = params[j].positions_text.copy()
+            elif params[j].name == named.keys[i] and params[j].positions_keys:
+                keys_only = True  # (w408a) a numeric-keyed dict's keys alone (monotone_constraints {column: sign})
         for j in range(len(named.shifted)):  # small-loop(the values given BASE1: none or a few)
             if named.shifted[j] == named.keys[i]:
                 positions = False  # lane core-audit3: already taken from base 1 by `_c_named_into` (no double shift)
+                keys_only = False
+        if keys_only:
+            _position_keys_from_base(named.values[i], named.keys[i], base)
         if not positions:
             continue
         _position_value_from_base(named.values[i], named.keys[i], base, none_kept, text_refused)
+
+
+def _position_keys_from_base(mut value: SchemaValue, name: String, base: Int) raises:
+    """(2026-12-16, w408a) The KEYS of a DICT value with numeric keys (`keys` empty: `numbers` its n keys then its n
+    values) of a param whose keys alone are positions (SchemaParam.positions_keys: GBDT's monotone_constraints
+    {column: sign} from Julia's or MATLAB's numeric map), taken from index base `base` once, each checked
+    (`_given_position`); the values and every other form (a list of signs by place, text keys naming features) are
+    left as given. Was: such keys were read 0-based from a 1-based caller, constraining the next column. Once per
+    such value of a call given a base."""
+    if value.kind != SCHEMA_VALUE_DICT or len(value.keys) > 0:
+        return
+    var n = len(value.numbers) // 2
+    for k in range(n):  # small-loop(the dict's keys)
+        _given_position(name, value.numbers[k], base, False)
+        value.numbers[k] -= Float64(base)
 
 
 def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, none_kept: Bool,
@@ -6876,6 +6897,8 @@ def _nested_positions_from_base(e: SchemaEstimator, keys: List[String], values: 
         if leaf.positions:
             _position_value_from_base(named.values[i], named.keys[i], base, leaf.none_number == -1.0,
                                       leaf.positions_text)
+        elif leaf.positions_keys:
+            _position_keys_from_base(named.values[i], named.keys[i], base)  # (w408a)
 
 
 def _has_estimator_param(e: SchemaEstimator) -> Bool:
@@ -8515,6 +8538,13 @@ def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaVa
         # 1-based language's get_params); one compare for a 0-based state
         ref e = schema_estimator_ref(entry[].record.index)[]
         for j in range(len(e.params)):  # small-loop(the estimator's params, once per such read)
+            if (e.params[j].name == wanted and e.params[j].positions_keys and value.kind == SCHEMA_VALUE_DICT
+                    and len(value.keys) == 0):
+                # (w408a) a numeric-keyed dict's keys answered in the state's base, its values as given (the way
+                # back of `_position_keys_from_base`)
+                for k in range(len(value.numbers) // 2):  # small-loop(the dict's keys)
+                    value.numbers[k] += Float64(entry[].index_base)
+                break
             if e.params[j].name == wanted and e.params[j].positions:
                 if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
                         and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):

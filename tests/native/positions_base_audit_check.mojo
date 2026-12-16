@@ -25,10 +25,17 @@ the array form holds feature positions and follows the base; XGBoost's text form
           from 1 once: the state holds [0, 1, 2, 3])
   case 6  base 1, the array [[0, 1]]: refused ("counts from 1", "got 0")
 
+GBDT'S MONOTONE_CONSTRAINTS as a map with numeric keys {column: sign} (Julia's Dict, MATLAB's containers.Map;
+core/schema/gbdt.json "positions_keys"): the keys alone follow the base (capi `_position_keys_from_base`), the signs
+never; the list of signs by place holds no position.
+  case 7  base 1, {2: 1, 3: -1}: made, and get_params answers keys 2, 3 and signs 1, -1 (the state holds keys 1, 2)
+  case 8  base 1, {0: 1}: refused ("counts from 1", "got 0")
+
 Fail-proof: drop candidates' "positions" and case 0 answers [3, 4] and 81, 361; drop "positions_none" and case 0 is
 refused at the pad; drop interaction_constraints' "positions_text" and case 3 is made; drop its "positions" and case
-5's get_params answers [0, 1, 2, 3] (and the fit would constrain features 2 and 3 of four given as 1 .. 4). Light:
-four rows, one query, a construction each; the seven cases run at once, each on its own pthread.
+5's get_params answers [0, 1, 2, 3] (and the fit would constrain features 2 and 3 of four given as 1 .. 4); drop
+monotone_constraints' "positions_keys" and case 7 answers keys 1, 2 and case 8 is made. Light: four rows, one query,
+a construction each; the nine cases run at once, each on its own pthread.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require, check_cases_threads
@@ -36,8 +43,10 @@ from native.parity_b_common import Kw, ResultArray, f64s
 from native.parity_c_common import Block, field_at
 from native.parity_c_common2 import fn_call, fn_call_refusal
 from mojo_api.member import Member
+from mojo_api.values import SchemaValue
+from mojo_api.capi_extern import SCHEMA_VALUE_DICT
 
-comptime _CASES = 7
+comptime _CASES = 9
 
 
 def _refine_block(candidates: List[Int], mut keys: List[String]) -> Block:
@@ -148,12 +157,31 @@ def _one_case(c: Int, context: Int) raises:  # (a file-scope ThreadBody: checks/
         for k in range(4):  # small-loop(two groups of two)
             require(v.numbers[k] == Float64(k + 1), "get_params element " + String(k) + " is " + String(v.numbers[k])
                     + ", expected " + String(k + 1) + " (given from 1, answered from 1)")
-    else:
+    elif c == 6:
         var kw = _gbdt_kw(1)
         var groups: List[Float64] = [0, 1]
         kw.put_array(String("interaction_constraints"), groups^, 2)
         var words: List[String] = ["interaction_constraints", "counts from 1", "got 0"]
         _refused(_made_refusal(kw), words, String("GradientBoosting, base 1, feature 0"))
+    elif c == 7:
+        var kw = _gbdt_kw(1)
+        var keys_then_signs: List[Float64] = [2, 3, 1, -1]
+        kw.put_value(String("monotone_constraints"),
+                     SchemaValue(SCHEMA_VALUE_DICT, keys_then_signs^, 0, List[String]()))
+        var m = Member(String("GradientBoosting"), kw.keys.copy(), kw.values.copy())
+        var v = m.get_param(String("monotone_constraints"))
+        var want: List[Float64] = [2, 3, 1, -1]
+        require(len(v.numbers) == 4, "get_params answered " + String(len(v.numbers)) + " numbers, expected 4")
+        for k in range(4):  # small-loop(two keys, two signs)
+            require(v.numbers[k] == want[k], "get_params number " + String(k) + " is " + String(v.numbers[k])
+                    + ", expected " + String(want[k]) + " (keys from 1 both ways, signs as given)")
+    else:
+        var kw = _gbdt_kw(1)
+        var keys_then_signs: List[Float64] = [0, 1]
+        kw.put_value(String("monotone_constraints"),
+                     SchemaValue(SCHEMA_VALUE_DICT, keys_then_signs^, 0, List[String]()))
+        var words: List[String] = ["monotone_constraints", "counts from 1", "got 0"]
+        _refused(_made_refusal(kw), words, String("GradientBoosting, base 1, a map's key 0"))
 
 
 def test_positions_in_the_callers_base_audit() raises:

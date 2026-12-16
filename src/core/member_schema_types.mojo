@@ -882,6 +882,11 @@ struct SchemaParam(Copyable, Movable):
     # XGBoost's '[[0, 1], [2, 3]]'), so it is read neither way silently; a 0-based caller's text is taken as before.
     # "" when the param has no such text form. GEN writes `pJ.positions_text = String(<text>)`
     var positions_text: String
+    # (2026-12-16, w408a) "positions_keys": a DICT value with numeric keys holds feature POSITIONS as its keys and
+    # values beside them (GBDT's monotone_constraints {column: sign}); its other forms (a list of signs by place) hold no
+    # position. Only the keys follow the caller's index base: taken off a 1-based caller's keys once, given back by
+    # get_params (capi `_position_keys_from_base`). GEN writes `pJ.positions_keys = True`
+    var positions_keys: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -1056,6 +1061,7 @@ struct SchemaParam(Copyable, Movable):
         self.positions = False
         self.numbers_tuple = False
         self.positions_text = String("")
+        self.positions_keys = False
 
     def __init__(out self, var name: String, reads: Int, stage: Int, value_stage: Int):
         """A param with its stages (lane schema-compact: the generated tables write every param's stage and
