@@ -7142,9 +7142,21 @@ def _estimator_attribute_item_locked(estimator: Int, state: Int, attribute: Int,
         _put(dtype, schema_attribute_read_dtype(attr, e.attributes[which].ragged_block >= 0))  # (a flag item BOOL)
         if dst != 0:
             schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
+            _item_add_base(entry, e, which, attr, dst, dst_dtype)
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _item_add_base(entry: MemberStatePtr, e: SchemaEstimator, which: Int, attr: SchemaAttributeRead, dst: Int,
+                   dst_dtype: Int):
+    """(2026-12-16) An item of a LIST attribute the schema marks "positions" (Bagging's estimators_samples_ /
+    estimators_features_, an index's list_indices_) in the state's index base, as mojolearn_estimator_attribute
+    writes a whole attribute (was: the item read 0-based for R, which reads list items here, while the same
+    attribute through mojolearn_estimator_present came in R's base). One compare for every other read."""
+    if which >= 0 and e.attributes[which].positions and entry[].index_base != 0:
+        _add_base(dst, attr.rows * max(attr.cols, 1), dst_dtype if dst_dtype >= 0 else attr.dtype,
+                  entry[].index_base)
 
 
 # ---- ABI 10: attribute shapes, handle-valued attributes, clone (decisions (d), (e), (f))
@@ -10307,6 +10319,7 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
                 out[a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
             if dst != 0 and not attr.none:
                 schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
+                _item_add_base(entry, e, which, attr, dst, dst_dtype)
         return CAPI_OK
     except error:
         return _refused(String(error))
