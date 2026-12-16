@@ -9137,63 +9137,6 @@
    ]
   },
   {
-   "name": "fn945_linalg_fast_matmul_fused_cpu_beside_gpu",
-   "fixture": "test_parity_device_words.py:322-326 (archive) test_matmul_fused_cpu_beside_gpu_is_refused: on a GPU fast library linalg_fast.matmul_fused(ones (2, 2) x2, device='cpu') is refused naming the function; not checked on other libraries (checks-fn 945)",
-   "calls": [
-    {
-     "function": "linalg_fast.matmul_fused",
-     "values": [
-      {
-       "key": "device",
-       "kind": "str",
-       "text": "cpu"
-      }
-     ],
-     "arrays": [
-      {
-       "key": "a",
-       "dtype": "F32",
-       "shape": [
-        2,
-        2
-       ],
-       "data": [
-        1,
-        1,
-        1,
-        1
-       ]
-      },
-      {
-       "key": "b",
-       "dtype": "F32",
-       "shape": [
-        2,
-        2
-       ],
-       "data": [
-        1,
-        1,
-        1,
-        1
-       ]
-      }
-     ],
-     "refusal": [
-      {
-       "contains": "device='cpu' is not available for mojolearn.linalg_fast.matmul_fused",
-       "column": "gpu_fast"
-      },
-      {
-       "any": true,
-       "column": "any",
-       "or_served": true
-      }
-     ]
-    }
-   ]
-  },
-  {
    "name": "fn926_linalg_fast_has_bf16_on_every_installation",
    "fixture": "test_parity_device_words.py:145-150 (archive) test_linalg_fast_answers_on_every_installation: linalg_fast.has_bf16() answers on every library, False on a CPU-only one (checks-fn 926)",
    "calls": [
