@@ -2916,6 +2916,182 @@ def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     assert "dtype=TEXT" in got and "texts=TPSA" in got and "texts=T|" not in got, got
 
 
+# ---- the Python objects of the last returned-object rows (old test_boundary_returned_objects.py): the stand-in answers
+# MCMC's RESULT methods, a RESULT attribute (canned.json groups "attribute:<name>"), a manifold's fit output, Sequential's
+# layer methods and model_selection.scorer_call; what the library answers for each (shapes, dtypes, values) is the C
+# program's member cases named in each test
+
+def test_mcmc_run_is_none_and_its_samples_extra_fields_and_last_state_are_dicts_by_name():
+    # (old test_mcmc_run_returns_none_and_samples_by_site; the library half: member case
+    # py_mcmc_samples_by_site_grouped_by_chain_and_its_last_state)
+    bayes = ml.bayes
+    model = bayes.MultivariateNormalModel(np.array([1.0, -1.0], dtype=np.float32),
+                                          np.array([[1.0, 0.5], [0.5, 2.0]], dtype=np.float32))
+    m = bayes.MCMC(bayes.NUTS(model), num_warmup=50, num_samples=40, num_chains=3)
+    assert m.run(7) is None  # numpyro's MCMC.run returns None (7: a key other than the default 0, so it is sent)
+    rec = last_call()
+    assert rec.startswith("member op=%d" % rt.OP_FIT) and "integer=7" in line(rec, "value rng_key"), rec
+    s = m.get_samples()
+    assert type(s) is dict and list(s) == ["x"]  # the sites the core answers, by name; no absent site's key
+    assert type(s["x"]) is np.ndarray and s["x"].dtype == np.float32 and s["x"].shape == (4, 2)
+    grouped = m.get_samples(group_by_chain=True)
+    assert "kind=BOOL" in line(last_call(), "value group_by_chain") and list(grouped) == ["x"]
+    e = m.get_extra_fields()
+    assert type(e) is dict and list(e) == ["diverging"]
+    state = m.last_state  # the core's named container: a dict of its three arrays
+    assert type(state) is dict and list(state) == ["z", "step_size", "inverse_mass_matrix"]
+    assert all(type(v) is np.ndarray and v.dtype == np.float32 for v in state.values())
+    assert state["z"].shape == (2, 2) and state["step_size"].shape == (2,)
+
+
+_MANIFOLDS = [("ClassicalMDS", {}), ("Isomap", {"n_neighbors": 2}), ("LocallyLinearEmbedding", {"n_neighbors": 3}),
+              ("MDS", {"max_iter": 2, "n_init": 1}), ("TSNE", {"perplexity": 2, "max_iter": 2, "init": "random"})]
+
+
+@pytest.mark.parametrize("name,settings", _MANIFOLDS, ids=[m[0] for m in _MANIFOLDS])
+def test_a_manifold_returns_itself_its_fit_transform_and_a_subclass_answers_as_it(name, settings):
+    # (old test_a_manifold_returns_itself_and_float32_arrays; the library half, float32 (8, 2) rows of each: member
+    # case py_a_manifold_answers_float32_rows_of_its_components)
+    cls = getattr(ml, name)
+    x = np.array([[((5 * i + 3 * j) % 13) / 6.5 - 1.0 for j in range(4)] for i in range(8)], dtype=np.float32)
+    model = cls(**settings)
+    assert model.fit(x) is model
+    assert type(model.get_params()) is dict
+    assert model.set_params(n_components=2) is model
+    assert "integer=2" in line(last_call(), "value n_components")
+    got = model.fit_transform(x)
+    rec = last_call()
+    assert rec.startswith("member op=%d" % rt.OP_FIT) and "shape=8x4" in line(rec, "array X"), rec
+    assert type(got) is np.ndarray and got.dtype == np.float32 and got.shape == (8, 2)  # the core's form, as answered
+    assert model.embedding_.dtype == np.float32
+    if name == "Isomap":
+        error = model.reconstruction_error()
+        assert type(error) is float and error == 0.25
+
+    class Passive(cls):
+        pass
+
+    sub = Passive(**settings)
+    assert last_call().startswith("construct %s" % name)  # a user subclass is its class's state
+    out = sub.fit_transform(x)
+    assert type(out) is np.ndarray and out.dtype == np.float32 and out.shape == (8, 2)
+
+
+@pytest.mark.parametrize("make", [lambda: ml.KMeans(n_clusters=2, init="random", n_init=2, max_iter=3, tol=1e30,
+                                                    random_state=7),
+                                  lambda: ml.MiniBatchKMeans(n_clusters=2, max_iter=3, batch_size=6, tol=0.0,
+                                                             max_no_improvement=None, random_state=7)],
+                         ids=["KMeans", "MiniBatchKMeans"])
+def test_fit_loop_is_a_tuple_of_a_python_int_and_float(make):
+    # (old test of the same name: the core answers fit_loop_ as its tuple container, fields 0 and 1 under the nesting
+    # root ""; the adapter's one nested reader makes the Python tuple. The library half, an integer of at least one
+    # iteration and a float of at least 0 ms: member case py_fit_loop_is_an_int_and_a_float_kmeans_and_minibatch)
+    rows = np.array([[-1, 0], [0, 0], [1, 0], [9, 0], [10, 0], [11, 0]], dtype=np.float32)
+    loop = make().fit(rows).fit_loop_
+    assert type(loop) is tuple and len(loop) == 2
+    iterations, milliseconds = loop
+    assert type(iterations) is int and type(milliseconds) is float
+    assert (iterations, milliseconds) == (3, 1.5)  # the canned fields, read as they are
+
+
+def test_an_unfitted_causal_objects_digest_is_the_cores_answer():
+    # (old test_unfitted_causal_objects_have_no_digest: digest_ is the core's digest of the state, mojolearn_member_digest,
+    # whose NotFittedError the package raises as its class, an AttributeError (test_not_fitted_is_a_value_error_and_an_
+    # attribute_error), so hasattr is False; the library half, the refusal of each unfitted class: member case
+    # py_an_unfitted_causal_object_has_no_digest. The stand-in answers no digest: the call reaches the core by name)
+    causal = ml.causal
+    for obj in (causal.LogisticRegressionPropensityModel(), causal.IPWEstimator(), causal.DRLearner(),
+                causal.NearestNeighborMatch(), causal.SLearner(), causal.TLearner(), causal.XLearner()):
+        with pytest.raises(NotImplementedError, match="mojolearn_member_digest"):
+            obj.digest_
+
+
+def test_lowbit_weights_are_classes_made_by_one_call_whose_repr_is_the_cores():
+    # (old test_lowbit_weights_are_classes: the classes, their constant format, an instance made by ONE call of the core's
+    # lowbit.BF16Weight / Int8Weight with its arrays, its fields the RESULT's, its repr the core's one text; the core's
+    # format, shape and repr: member case py_lowbit_weight_classes_answer_their_format_shape_and_repr)
+    lowbit = ml.lowbit
+    assert isinstance(lowbit.BF16Weight, type) and isinstance(lowbit.Int8Weight, type)
+    assert lowbit.BF16Weight.format == "bfloat16" and lowbit.Int8Weight.format == "int8"
+    w = lowbit.BF16Weight(np.zeros((2, 3), dtype=np.int32))
+    rec = last_call()
+    assert isinstance(w, lowbit.BF16Weight) and rec.startswith("function lowbit.BF16Weight")
+    assert "dtype=I32" in line(rec, "array bits") and "shape=2x3" in line(rec, "array bits"), rec
+    q = lowbit.Int8Weight(np.zeros((2, 3), dtype=np.int8), np.zeros(2, dtype=np.int32))
+    assert isinstance(q, lowbit.Int8Weight) and "dtype=I8" in line(last_call(), "array codes")
+    # the repr is the core's "repr" field of ONE text, read as a list or a NumPy array of one str: that str
+    for held in (["BF16Weight(shape=(2, 3))"], np.array(["BF16Weight(shape=(2, 3))"], dtype=object)):
+        made = rt._record_type("BF16Weight", lambda bits, _held=held: {"repr": _held, "format": "bfloat16"},
+                               {"format": "bfloat16"}, "repr")
+        assert repr(made(None)) == "BF16Weight(shape=(2, 3))"
+
+
+def test_a_scorer_is_called_with_an_estimator_as_the_cores_scorer_call():
+    # (old test_a_scorer_is_called_with_an_estimator: scorer(est, X, y) is ONE call of model_selection.scorer_call with
+    # the scorer and the estimator as their handles and X, y as arrays; its score a Python float. The library half,
+    # accuracy 1.0: member case py_a_scorer_scores_a_fitted_estimator)
+    X = np.array([[0.0], [1.0], [2.0], [3.0]], dtype=np.float32)
+    y = np.array([0, 0, 1, 1])
+    est = ml.LogisticRegression().fit(X, y)
+    scorer = ml.model_selection.make_scorer(ml.metrics.accuracy_score)
+    assert "kind=CALLABLE" in line(last_call(), "value score_func") and "accuracy_score" in last_call()
+    score = scorer(est, X, y)
+    rec = last_call()
+    assert rec.startswith("function model_selection.scorer_call"), rec
+    assert "kind=ESTIMATOR" in line(rec, "value scoring") and "kind=ESTIMATOR" in line(rec, "value estimator"), rec
+    assert "shape=4x1" in line(rec, "array X") and "shape=4" in line(rec, "array y"), rec
+    assert type(score) is float and score == 1.0
+
+
+def test_multilabel_binarizer_takes_label_sets_as_one_entry_a_sample():
+    # (old test_multilabel_binarizer_takes_label_sets: each sample's labels one array-block entry keyed y, as the sample
+    # holds them (a list, a Python set or tuple listed, an empty sample, a NumPy sample in its own dtype, texts one TEXT
+    # entry), no X; fit answers the estimator. The indicators the core answers: member cases p3prep_multilabel,
+    # p3prep_multilabel_text (member_cases_csmoke_c.json) and py_multilabel_binarizer_takes_an_empty_set_and_another_
+    # integer_dtype)
+    mlb = ml.MultiLabelBinarizer()
+    assert mlb.fit([[1, 2], [3], [2, 3]]) is mlb
+    rec = last_call()
+    assert rec.startswith("member op=%d" % rt.OP_FIT) and "array X" not in rec, rec
+    samples = [text for text in rec.splitlines() if text.startswith("array y ")]
+    assert len(samples) == 3 and "shape=2" in samples[0] and "sum=3" in samples[0] and "shape=1" in samples[1], rec
+    ml.MultiLabelBinarizer().fit([{1, 2}, set(), (3,), np.asarray([2], dtype=np.int16)])
+    samples = [text for text in last_call().splitlines() if text.startswith("array y ")]
+    assert len(samples) == 4 and "shape=0" in samples[1] and "dtype=I16" in samples[3], samples
+    ml.MultiLabelBinarizer().fit([["a", "b"], ["c"], ["b", "c"]])
+    samples = [text for text in last_call().splitlines() if text.startswith("array y ")]
+    assert len(samples) == 3 and "dtype=TEXT" in samples[0] and "texts=a|b" in samples[0], samples
+
+
+def test_sequential_add_with_arguments_is_the_layer_method_and_add_of_a_name_is_the_cores_add():
+    # (old test_sequential_add_with_arguments_is_the_layer_method: add("linear", 8) is the Python method linear(8), the
+    # same call; add("relu") with no arguments is the core's add, its kind sent as given. That the two models then hold
+    # the same layers: member case py_sequential_add_of_a_layer_name_is_that_layer)
+    added = ml.Sequential()
+    assert added.add("linear", 8) is added
+    by_add = last_call()
+    plain = ml.Sequential()
+    assert plain.linear(8) is plain
+    assert last_call() == by_add and "integer=8" in line(by_add, "value units"), by_add
+    assert added.add("relu") is added
+    assert "text=relu" in line(last_call(), "value kind")
+    with pytest.raises(TypeError, match="no layer method"):
+        added.add("bogus", 8)
+
+
+def test_kernel_pca_fit_transform_sends_its_fit_params_as_one_value():
+    # (old test_kernel_pca_fit_transform_ignores_fit_params: scikit-learn's **params go as ONE value, params, beside the
+    # same X; the core ignores it: member case py_kernel_pca_fit_transform_ignores_its_fit_params)
+    X = np.array([[0.0, 1.0], [1.0, 0.0], [2.0, 2.0], [3.0, 1.0]], dtype=np.float32)
+    plain = np.asarray(ml.KernelPCA(n_components=1).fit_transform(X))
+    first = last_call()
+    with_params = np.asarray(ml.KernelPCA(n_components=1).fit_transform(X, sample_weight=None))
+    second = last_call()
+    assert "value params" not in first and "kind=TREE" in line(second, "value params"), second
+    assert line(first, "array X") == line(second, "array X")
+    assert with_params.tobytes() == plain.tobytes()
+
+
 # ---- J. THE TABLE X (old test_gbdt_categorical_inputs.py): which piece each column of a numpy, pandas, Arrow or Polars
 # X becomes (the stand-in records the table's pieces, src/capi/tests/stand_in/stand_in.mojo `_table_pieces`:
 # <KIND>@<feature>:<rows>, a CODES / FIXED_TEXT piece's flags, a CELLS piece's cell tags). What the core keys, fits and
