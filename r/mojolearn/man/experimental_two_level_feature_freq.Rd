@@ -8,7 +8,7 @@ experimental_two_level_feature_freq(sources, learning_rate = 0.03, l2_leaf_reg =
     random_state = 0, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{sources}{At least two distinct column indices holding dense category codes 0..k-1 (required).}
+\item{sources}{At least two distinct column indices holding dense category codes 0..k-1. A position, counted from 1 as R counts (0 and negative values are refused) (required).}
 \item{learning_rate}{The learning rate (default 0.03).}
 \item{l2_leaf_reg}{The L2 leaf regularization (default 3.0).}
 \item{random_state}{Random seed (default 0).}

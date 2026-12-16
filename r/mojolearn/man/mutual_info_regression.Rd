@@ -10,7 +10,7 @@ mutual_info_regression(X, y, ..., discrete_features = "auto", n_neighbors = 3,
 \arguments{
 \item{X}{an array (F32).}
 \item{y}{an array (F32).}
-\item{discrete_features}{'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries) (default "auto").}
+\item{discrete_features}{'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries) (default "auto"). A position, counted from 1 as R counts (0 and negative values are refused).}
 \item{n_neighbors}{Number of neighbors, 1 to 32 (int() of the value) (default 3).}
 \item{copy}{Accepted for scikit-learn compatibility (X is never modified) (default TRUE).}
 \item{random_state}{Seed of the tie-breaking noise; None is seed 0 (default NULL).}

@@ -7,7 +7,7 @@ classdef TotalCountNormalizer < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     target_sum: The total every row is scaled to (float|None, default null).
-%     columns: The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features`` (array|None, default null).
+%     columns: The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features`` (array|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     exclude_highly_expressed: Leave out of the totals every column that holds more than ``max_fraction`` of some row's total in the data seen in fit (Scanpy's rule; with ``columns``, the fraction is of the subset total) (bool, default false).
 %     max_fraction: The fraction used by ``exclude_highly_expressed`` (float, default 0.05).
 %     device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

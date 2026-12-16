@@ -4,7 +4,7 @@ function varargout = mutual_info_classif(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
 %     y: an array (labels/text).
-%     discrete_features: 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries) (str|bool|array|list, default "auto").
+%     discrete_features: 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries) (str|bool|array|list, default "auto"). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     n_neighbors: Number of neighbors of the continuous estimator, 1 to 32 (int() of the value) (int|float|bool, default 3).
 %     copy: Accepted for scikit-learn compatibility (X is never modified) (bool, default true).
 %     random_state: Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's (int|float|bool|None, default null).

@@ -4,7 +4,7 @@ function varargout = maxmin_pick(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     fingerprints: an array (labels/U8).
 %     pick_size: Number of fingerprints to pick, at most n_samples (int, required).
-%     first_picks: Indices picked first, in this order; each must be a whole number (list|tuple|None, default null).
+%     first_picks: Indices picked first, in this order; each must be a whole number (list|tuple|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     seed: Seed of the first random pick; None uses 0, so calls repeat (int|None, default null).
 %     metric: The similarity: 'tanimoto', 'jaccard' or 'minmax' (str, default "tanimoto").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

@@ -9,9 +9,9 @@ com_bat(batch_col, categorical_cols = NULL, continuous_cols = NULL, eb = TRUE,
     device = NULL)
 }
 \arguments{
-\item{batch_col}{Position of the column holding each subject's site (batch) label (required).}
-\item{categorical_cols}{Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order) (default NULL).}
-\item{continuous_cols}{Positions of the continuous covariates to preserve (each enters the model linearly) (default NULL).}
+\item{batch_col}{Position of the column holding each subject's site (batch) label. A position, counted from 1 as R counts (0 and negative values are refused) (required).}
+\item{categorical_cols}{Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order). A position, counted from 1 as R counts (0 and negative values are refused) (default NULL).}
+\item{continuous_cols}{Positions of the continuous covariates to preserve (each enters the model linearly). A position, counted from 1 as R counts (0 and negative values are refused) (default NULL).}
 \item{eb}{Empirical Bayes estimates of the site effects; False uses the least-squares estimates (default TRUE).}
 \item{parametric}{Parametric priors (normal and inverse-gamma); False uses the non-parametric estimate over the other features (default TRUE).}
 \item{mean_only}{Adjust the site means only, not the variances (set when a site has one subject) (default FALSE).}

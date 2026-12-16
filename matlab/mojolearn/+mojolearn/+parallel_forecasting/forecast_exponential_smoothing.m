@@ -4,7 +4,7 @@ function varargout = forecast_exponential_smoothing(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     estimator: A fitted ExponentialSmoothing (its state handle) (estimator, required).
 %     h: Forecast horizon, greater than 0 (int, default 1).
-%     index: Return only this series (an index of the fitted batch) (int|None, default null).
+%     index: Return only this series (an index of the fitted batch) (int|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     devices: Distinct device indices of this library's column (list|tuple, default [0]).
 %     series_per_shard: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices` (int, default 1).
 %   Outputs, in this order: value

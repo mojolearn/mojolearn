@@ -23,8 +23,8 @@ classdef GradientBoosting < mojolearn.Model
 %     bootstrap_type: None under SymmetricTree is 'Bayesian' (CatBoost's GPU default) (str|None, default null).
 %     bagging_temperature: Read by bootstrap_type='Bayesian' only (float, default 1.0).
 %     subsample: Read by Bernoulli and Poisson only (default 0.66) (float|None, default null).
-%     cat_features: Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table (array|tuple|None, default null).
-%     one_hot_features: Column indices to one-hot encode (array|tuple|None, default null).
+%     cat_features: Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table (array|tuple|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     one_hot_features: Column indices to one-hot encode (array|tuple|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     od_type: The overfitting detector (str|None, default null).
 %     od_pvalue: IncToDec's threshold (float|None, default null).
 %     od_wait: Iterations without a new best before stopping, default 20 (int|None, default null).

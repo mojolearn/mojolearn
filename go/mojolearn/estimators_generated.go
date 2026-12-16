@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 581606989311056256
+const schemaHash int64 = 664710362400824049
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -817,11 +817,11 @@ type CoxTimeVaryingFitterParams struct {
 	Device      Opt[string]  `ml:"device"`       // Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. One of 'gpu', 'cpu'. Default: None.
 }
 type CoxTimeVaryingFitterFitArgs struct {
-	EventCol     Opt[int]              `ml:"event_col"`     // Position of the event column (nonzero: the interval ended with the event). Required.
-	StartCol     Opt[int]              `ml:"start_col"`     // Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'. Required.
-	StopCol      Opt[int]              `ml:"stop_col"`      // Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'. Required.
-	IdCol        Opt[int]              `ml:"id_col"`        // Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)). Default: None.
-	WeightsCol   Opt[int]              `ml:"weights_col"`   // Position of the column of positive row weights. Default: None.
+	EventCol     Opt[int]              `ml:"event_col"`     // Position of the event column (nonzero: the interval ended with the event). Required. Positions are 0-based (Go's, as Python's); a negative one is none.
+	StartCol     Opt[int]              `ml:"start_col"`     // Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
+	StopCol      Opt[int]              `ml:"stop_col"`      // Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
+	IdCol        Opt[int]              `ml:"id_col"`        // Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)). Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
+	WeightsCol   Opt[int]              `ml:"weights_col"`   // Position of the column of positive row weights. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	ShowProgress Opt[bool]             `ml:"show_progress"` // Must be False; read iterations_ and converged_ after the fit. Default: False.
 	Robust       Opt[bool]             `ml:"robust"`        // Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True). Default: False.
 	Strata       Opt[int]              `ml:"strata"`        // Position of the stratum column (instead of the constructor's). Default: None.
@@ -1023,8 +1023,8 @@ type ComBat struct {
 	nIterScalar[int64]
 }
 type ComBatParams struct {
-	CategoricalCols Opt[Value]  `ml:"categorical_cols"` // Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order). Default: None.
-	ContinuousCols  Opt[Value]  `ml:"continuous_cols"`  // Positions of the continuous covariates to preserve (each enters the model linearly). Default: None.
+	CategoricalCols Opt[Value]  `ml:"categorical_cols"` // Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order). Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
+	ContinuousCols  Opt[Value]  `ml:"continuous_cols"`  // Positions of the continuous covariates to preserve (each enters the model linearly). Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	Eb              Opt[bool]   `ml:"eb"`               // Empirical Bayes estimates of the site effects; False uses the least-squares estimates. Default: True.
 	Parametric      Opt[bool]   `ml:"parametric"`       // Parametric priors (normal and inverse-gamma); False uses the non-parametric estimate over the other features. Default: True.
 	MeanOnly        Opt[bool]   `ml:"mean_only"`        // Adjust the site means only, not the variances (set when a site has one subject). Default: False.
@@ -8239,23 +8239,23 @@ type ExponentialSmoothingParams struct {
 type ExponentialSmoothingPredictArgs struct {
 	Start Opt[int] `ml:"start"` // First time index; a negative start counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError. Default: 0.
 	End   Opt[int] `ml:"end"`   // Index to stop before; None means ``n``; a negative end counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError. Must be greater than ``start``. Default: None.
-	Index Opt[int] `ml:"index"` // Return only this series. Default: None.
+	Index Opt[int] `ml:"index"` // Return only this series. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 }
 type ExponentialSmoothingForecastArgs struct {
 	H     Opt[int] `ml:"h"`     // Forecast horizon, greater than 0. Default: 1.
-	Index Opt[int] `ml:"index"` // Return only this series. Default: None.
+	Index Opt[int] `ml:"index"` // Return only this series. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 }
 type ExponentialSmoothingScoreArgs struct {
-	Index Opt[int] `ml:"index"` // None returns every series' SSE; an integer returns that series' SSE. Default: None.
+	Index Opt[int] `ml:"index"` // None returns every series' SSE; an integer returns that series' SSE. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 }
 type ExponentialSmoothingGetLevelArgs struct {
-	Index Opt[int] `ml:"index"` // Return only this series. Default: None.
+	Index Opt[int] `ml:"index"` // Return only this series. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 }
 type ExponentialSmoothingGetTrendArgs struct {
-	Index Opt[int] `ml:"index"` // Return only this series. Default: None.
+	Index Opt[int] `ml:"index"` // Return only this series. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 }
 type ExponentialSmoothingGetSeasonArgs struct {
-	Index Opt[int] `ml:"index"` // Return only this series. Default: None.
+	Index Opt[int] `ml:"index"` // Return only this series. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 }
 
 func (e *ExponentialSmoothing) bind(m *Model) {
@@ -9334,7 +9334,7 @@ type OrderedRMSEParams struct {
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 }
 type OrderedRMSEFitArgs struct {
-	Permutation Opt[Value] `ml:"permutation"` // The row order of the ordered boosting: one row id per training row, each row once. Required.
+	Permutation Opt[Value] `ml:"permutation"` // The row order of the ordered boosting: one row id per training row, each row once. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 }
 
 func (e *OrderedRMSE) bind(m *Model) {
@@ -36986,7 +36986,7 @@ type DiffusionMapParams struct {
 	RandomState Opt[int] `ml:"random_state"` // Seed of the Lanczos start vector, in [0, 2**32); None means 0. Default: 0.
 }
 type DiffusionMapPseudotimeArgs struct {
-	Root        Opt[int] `ml:"root"`         // Index of the root node. Required.
+	Root        Opt[int] `ml:"root"`         // Index of the root node. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 	NDcs        Opt[int] `ml:"n_dcs"`        // Number of diffusion components to use, from 1 to n_comps; None uses all of them. Default: None.
 	NBranchings Opt[int] `ml:"n_branchings"` // Only 0 is supported; a positive value is refused. Default: 0.
 }

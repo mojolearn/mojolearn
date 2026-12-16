@@ -1271,16 +1271,16 @@ func SurvivalAddCovariateToTimeline(longForm Array, cvId Array, cvTime Array, cv
 	return fnSurvivalAddCovariateToTimeline.call([]fnArray{{"long_form", longForm, 2}, {"cv_id", cvId, 1}, {"cv_time", cvTime, 1}, {"cv_values", cvValues, 2}}, opts)
 }
 
-// SurvivalAddCovariateToTimelineIdCol sets id_col: Position of the id column of long_form. Required.
+// SurvivalAddCovariateToTimelineIdCol sets id_col: Position of the id column of long_form. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SurvivalAddCovariateToTimelineIdCol(v int64) Option { return With("id_col", Int(v)) }
 
-// SurvivalAddCovariateToTimelineEventCol sets event_col: Position of the event column of long_form. Required.
+// SurvivalAddCovariateToTimelineEventCol sets event_col: Position of the event column of long_form. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SurvivalAddCovariateToTimelineEventCol(v int64) Option { return With("event_col", Int(v)) }
 
-// SurvivalAddCovariateToTimelineStartCol sets start_col: Position of the start column (lifelines' default name 'start'). Required.
+// SurvivalAddCovariateToTimelineStartCol sets start_col: Position of the start column (lifelines' default name 'start'). Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SurvivalAddCovariateToTimelineStartCol(v int64) Option { return With("start_col", Int(v)) }
 
-// SurvivalAddCovariateToTimelineStopCol sets stop_col: Position of the stop column (lifelines' default name 'stop'). Required.
+// SurvivalAddCovariateToTimelineStopCol sets stop_col: Position of the stop column (lifelines' default name 'stop'). Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SurvivalAddCovariateToTimelineStopCol(v int64) Option { return With("stop_col", Int(v)) }
 
 // SurvivalAddCovariateToTimelineAddEnum sets add_enum: Also return each interval's number within its subject (1, 2, ...). Default: False.
@@ -5095,7 +5095,7 @@ func ManifoldDiffusionPseudotime(opts ...Option) (Outputs, error) {
 // ManifoldDiffusionPseudotimeDiffmap sets diffmap: A fitted DiffusionMap, by its state handle (its class is checked by the entry). Required.
 func ManifoldDiffusionPseudotimeDiffmap(v Estimator) Option { return With("diffmap", Nested(v)) }
 
-// ManifoldDiffusionPseudotimeRoot sets root: Index of the root node (Scanpy's uns['iroot']). Required.
+// ManifoldDiffusionPseudotimeRoot sets root: Index of the root node (Scanpy's uns['iroot']). Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func ManifoldDiffusionPseudotimeRoot(v int64) Option { return With("root", Int(v)) }
 
 // ManifoldDiffusionPseudotimeNDcs sets n_dcs: Diffusion components used, 1 .. the map's; None: all of them. Default: None.
@@ -10961,7 +10961,7 @@ func ParallelForecastingPredictExponentialSmoothingEnd(v int64) Option {
 	return With("end", Int(v))
 }
 
-// ParallelForecastingPredictExponentialSmoothingIndex sets index: Return only this series (an index of the fitted batch). Default: None.
+// ParallelForecastingPredictExponentialSmoothingIndex sets index: Return only this series (an index of the fitted batch). Default: None. Positions are 0-based (Go's, as Python's); a negative one is none.
 func ParallelForecastingPredictExponentialSmoothingIndex(v int64) Option {
 	return With("index", Int(v))
 }
@@ -10998,7 +10998,7 @@ func ParallelForecastingForecastExponentialSmoothingEstimator(v Estimator) Optio
 // ParallelForecastingForecastExponentialSmoothingH sets h: Forecast horizon, greater than 0. Default: 1.
 func ParallelForecastingForecastExponentialSmoothingH(v int64) Option { return With("h", Int(v)) }
 
-// ParallelForecastingForecastExponentialSmoothingIndex sets index: Return only this series (an index of the fitted batch). Default: None.
+// ParallelForecastingForecastExponentialSmoothingIndex sets index: Return only this series (an index of the fitted batch). Default: None. Positions are 0-based (Go's, as Python's); a negative one is none.
 func ParallelForecastingForecastExponentialSmoothingIndex(v int64) Option {
 	return With("index", Int(v))
 }
