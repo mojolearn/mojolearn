@@ -363,7 +363,7 @@ from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matrix sample_weight (one weight a step)
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
-from core.member_array_block import member_array_device_method
+from core.member_array_block import member_array_device_method, member_array_block_from_base
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, admission_rank_text, admission_x_ranks, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN,
@@ -3192,6 +3192,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # (lane capi-root2, item 6: the block is the core's, core/member_array_block.mojo)
             block = member_array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes,
                                        array_dtypes, member_array_device_method(family, am.query))
+            # (2026-12-16) a declared array the schema marks "positions" (SCVI's gene_list) taken from a 1-based
+            # state's base once, into the block's own copy; base 0 returns at its first compare
+            member_array_block_from_base(block, am, entry[].record.name, entry[].index_base, n_arrays, arrays, ranks,
+                                         shapes, array_dtypes)
             member_array_block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
         elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
             var ragged_taken = False

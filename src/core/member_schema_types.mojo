@@ -1747,6 +1747,10 @@ struct SchemaArray(Copyable, Movable):
     # "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]"); empty: the core's generic words.
     # GEN writes `mK.arrays[j].rank_text = String(<text>)`
     var rank_text: String
+    # (2026-12-16) JSON "positions": true: the array holds positions the caller gives in the state's index base
+    # (SCVI's gene_list); a 1-based caller's integer entry is taken to the core's 0 once, before the member reads it
+    # (core/member_array_block.mojo `member_array_block_from_base`). GEN writes `mK.arrays[j].positions = True`
+    var positions: Bool
 
     def __init__(out self, var name: String, role: Int, dtypes: Int, rank_lo: Int, rank_hi: Int, optional: Bool,
                  variadic: Bool):
@@ -1762,6 +1766,7 @@ struct SchemaArray(Copyable, Movable):
         self.shape_of = -1
         self.shape = List[String]()
         self.rank_text = String("")
+        self.positions = False
 
     def f32_only(self) -> Bool:
         """The array is declared float32 only (bit 0): a model's weights or state. Another dtype is refused by the

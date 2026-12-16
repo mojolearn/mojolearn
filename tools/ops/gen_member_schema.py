@@ -3039,7 +3039,10 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # bytes through the array "data", a str through the keyword "text"; manifest_array carries it)
                      "form_of",
                      # genfix: an inout array whose non-float32 dtypes the member refuses by name (check_arrays)
-                     "member_dtype_check"}
+                     "member_dtype_check",
+                     # (2026-12-16) positions the caller gives in the state's index base (SCVI's gene_list):
+                     # SchemaArray.positions, core/member_array_block.mojo `member_array_block_from_base`
+                     "positions"}
 ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
@@ -3142,6 +3145,11 @@ def check_arrays(e, m, w):
             problem(wa, "form_of names the method keyword this array is another form of (genfix)")
         if "same_count_as" in a and a["same_count_as"] not in names:
             problem(wa, "same_count_as names another array of the method")
+        if "positions" in a and (a["positions"] is not True or a.get("role", "input") != "input" or a.get("variadic")
+                                 or m.get("named") or not set(a.get("dtypes") or []) & {"I32", "I64"}):
+            # (2026-12-16) an input array, not a list, that takes int32 / int64 positions (other dtypes it takes, a
+            # U8 mask, pass as given; a 1-based caller's float positions are refused in words by the core)
+            problem(wa, "positions takes true, on an input array (not variadic) that takes I32 or I64 positions")
         if "extents" in a and (not isinstance(a["extents"], list) or not all(
                 isinstance(x, str) and re.match(r"^[A-Za-z0-9_]+([*+][A-Za-z0-9_]+)*$", x) for x in a["extents"])):
             problem(wa, "extents lists the array's extents, each a sum of products of integers and symbols")
@@ -6146,6 +6154,9 @@ def wave1_method_lines(e, m, k, texts):
         if a.get("rank_text"):
             # lane leftovers-a (rt-classical Q): the reference's words for a wrong rank (SchemaArray.rank_text)
             out.append("    m%d.arrays[%d].rank_text = String(%s)" % (k, j, mojo_str(a["rank_text"])))
+        if a.get("positions"):
+            # (2026-12-16) positions a 1-based caller gives (SchemaArray.positions)
+            out.append("    m%d.arrays[%d].positions = True" % (k, j))
         if a.get("shape"):
             rule, other = a["shape"].split(":", 1)
             out.append("    m%d.arrays[%d].shape_rule = %d" % (k, j, {"rows_of": 1, "like": 2}[rule]))

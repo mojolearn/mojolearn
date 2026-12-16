@@ -88,7 +88,7 @@
            {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
            {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
            {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "note": "gene positions, or a U8 (bool) mask of n_genes"}
+           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "positions": true, "note": "gene positions (in the state's index base: from 1 in R, Julia and MATLAB, taken to 0 by core/member_array_block.mojo member_array_block_from_base; integers there), or a U8 (bool) mask of n_genes"}
          ],
          "params": [
            {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
@@ -110,7 +110,7 @@
            {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
            {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
            {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true}
+           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "positions": true}
          ],
          "params": [
            {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
