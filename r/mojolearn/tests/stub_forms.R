@@ -283,6 +283,21 @@ test_that("a position is an R integer that indexes R's vectors and matrices; pas
   expect_false(is.integer(kept[[1L]]), info = class(kept[[1L]]))
 })
 
+test_that("RandomStream permutation(n) is positions: an R integer, and x[permutation(n)] returns all n elements", {
+  # (core/schema/randstream.json: its output "values" is marked positions, so the core writes it in the state's index
+  # base, 1 for R, and R answers it as an integer by the method's position_outputs; the stand-in answers as the core
+  # does a 1-based state)
+  x <- c(10, 20, 30, 40, 50)
+  p <- permutation(random_stream(seed = 1), x = length(x))
+  expect_true(is.integer(p), info = class(p))
+  expect_length(p, length(x))
+  shuffled <- x[p]
+  expect_length(shuffled, length(x))
+  expect_false(anyNA(shuffled))
+  expect_equal(sort(shuffled), x)
+  expect_identical(sort(p), seq_along(x))
+})
+
 test_that("a CSR container attribute (the unnamed indptr, indices, data) becomes the square sparse matrix", {
   if (!need("Matrix")) return(invisible())
   # (R/model.R `.ml_csr`: a "csr" container attribute is the unnamed list of its three arrays, no shape; was read as

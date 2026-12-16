@@ -556,6 +556,11 @@ def method_data(m):
         # (a splitter's split: the core answers its (train, test) pairs as the fields "<j>.0" / "<j>.1", whose keys
         # name no output; both sides are positions by the schema, an R integer: R/model.R `.ml_result_read`)
         text += ", pairs = c(%s)" % ", ".join(json.dumps(p) for p in pairs)
+    pos_outputs = [n for n in r_position_outputs(m.get("outputs")) if n not in pairs]
+    if pos_outputs and not m.get("grid_candidates"):  # (a grid candidate is answered as its values, core-forms B3)
+        # (2026-12-16: an int64 output the schema marks as positions under a name that is not always one,
+        # RandomStream.permutation's "values": an R integer, R/model.R `.ml_call_named` / `.ml_result_read`)
+        text += ", position_outputs = c(%s)" % ", ".join(json.dumps(n) for n in pos_outputs)
     rich = rich_data(m)
     if rich:
         text += ", rich = %s" % rich
