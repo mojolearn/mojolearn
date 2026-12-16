@@ -42,7 +42,8 @@ Session.load_distributed	its test runs at the release's GPU check: it restores a
 Session.load_partitioned	its test runs at the release's GPU check: it restores a PartitionedProgram
 
 # Leaves when the release's GPU check runs the C program with MOJOLEARN_LIB_DIR naming the CPU column's library and its
-# log line "capi_smoke: misc_b check" shows "ran": true with "verdict": "MATCH" (src/capi/tests/smoke_misc_b.h:90).
+# log line "capi_smoke: misc_b check" shows "ran": true with "verdict": "MATCH" (src/capi/tests/smoke_misc_b.h:90; a
+# GPU library that finds the CPU library and compares nothing now fails that replay, :91-96).
 check	compares a GPU answer with the CPU answer: the CPU column compares nothing (ran false) and no GPU column is recorded (also hides the estimator method of the same name)
 
 # Leaves only after an Apple check of a fast library.
