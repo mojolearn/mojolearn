@@ -25,6 +25,10 @@ from checks.native_tests.testsuite_cases import require as _require
 # therefore be compiled from the patched tree, in this image. Loading the built library instead would run the
 # unpatched bodies (or need the whole library rebuilt per arm). The C root adds its own module to a closure that
 # already held every family through the lane run's hubs; core/verify_run.mojo itself no longer imports those hubs.
+# WHERE THIS PROGRAM LIVES (lane w406-merge-checks, 2026-12-16): it compiles the C root, so it is a program of the C
+# library tree, beside capi/tests/capi_error_check.mojo; it was checks/native_tests/verify_lane_faults.mojo, the one
+# file outside capi/ importing capi/ (tools/ops/check_python_only_in_adapter.py --adapter-imports: capi/ is imported by
+# nothing outside it). Its fault rows (tools/identity_lanes/native_faults.checks) name it here.
 from capi.mojolearn_core_capi import verify_publish_c_entries
 
 

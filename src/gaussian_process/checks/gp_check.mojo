@@ -790,16 +790,32 @@ def check_gp_refusals() raises:
         )
     n_refused += 1
 
-    # 8. sample_y.
+    # 8. sample_y: no draws asked for (n_samples = 0) is refused by name
+    # (sample_y.mojo gp_sample_y_validate); the same model, rows and seed
+    # with four draws are accepted. (sample_y is implemented, DEVIATION 2793:
+    # this arm used to expect every call refused and passed no seed.)
     var refused_sample = False
     try:
-        _ = gpr_sample_y_host(ok_model, x, n, 4)
-    except:
+        _ = gpr_sample_y_host(ok_model, x, n, 0, UInt64(0))
+    except e:
+        if "n_samples must be at least 1" not in String(e):
+            raise Error(
+                "check_gp_refusals FAILED: n_samples=0 refused for another"
+                " reason: " + String(e)
+            )
         refused_sample = True
     if not refused_sample:
         raise Error(
-            "check_gp_refusals FAILED: gpr_sample_y_host returned instead"
-            " of refusing"
+            "check_gp_refusals FAILED: gpr_sample_y_host accepted"
+            " n_samples=0"
+        )
+    var draws = gpr_sample_y_host(ok_model, x, n, 4, UInt64(0))
+    if len(draws) != n * 4:
+        raise Error(
+            "check_gp_refusals FAILED: sample_y with 4 draws returned "
+            + String(len(draws))
+            + " values, not n_star * 4 = "
+            + String(n * 4)
         )
     n_refused += 1
 

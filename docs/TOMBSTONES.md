@@ -27055,3 +27055,64 @@ each marker now live. Nothing here was deleted or rewritten.
   an ftz kernel, and `x * 1` is exact. The patch file is not changed.
 - Cost: this asm form is the arm the A/B above timed (NOISE, median 1.01 over 30 cells). Bits change on the NVIDIA
   column only, onto the host column's words. Proof owed: signal_check on the L40S, device words equal to the host's.
+
+## I22 CARD: experiments/performance_ideas/I22 deleted whole (lane w406-merge-checks, 2026-12-16)
+
+- What it was: the shared-catalog card "qualify blocked TSQR factors and retained reflector applies across tails":
+  `check.mojo` (the incumbent TSQR gate), `reuse_check.mojo` (the factor-reuse gate), `campaign.py` (its driver),
+  `manifest.json` and `compile_matrix.json` (the recipe: the candidate arm built with `MOJOLEARN_IDN_TSQR_REUSE=1` and
+  `MOJOLEARN_IDN_TSQR_STRIP_UPDATE=1`).
+- Why deleted: both candidate defines were deleted 2026-11-15 (their entries above and docs/apple-fast/EXPERIMENTS.md
+  rows MOJOLEARN_IDN_TSQR_REUSE, MOJOLEARN_IDN_TSQR_STRIP_UPDATE: unmeasured arm / loss, refused as removed), and the two
+  programs no longer built: they imported `ts_free_host` / `ts_free_device` (deleted by d35084ea7f, the TSQR factor
+  became a native owner named by a handle) and called `ts_apply_host` / `ts_apply_device` without the handle and `k`
+  (tools/ops/check_imports_defined.py and check_names_used_defined.py findings carried in their base lists).
+- Proof nothing builds or runs it: no build root, native check list, pixi task, workflow or tool names the files; the
+  only runner was its own `campaign.py` and the generic recipe tools (tools/performance_ideas.py, bench/gemm/
+  compile_matrix.py), which take an idea id on the command line and treat a missing manifest as "missing", never as an
+  error (only `check --require-all`, which tools/test_performance_ideas.py runs on a temporary root).
+- Kept: the TSQR product code (src/x_decomp/tsqr_host.mojo, tsqr_device.mojo) and its gates are untouched; the card's
+  rows in experiments/AB_EXPERIMENT_INDEX.md and experiments/apple_fast_trees/EXPERIMENT_INDEX.md now say deleted; the
+  EXPERIMENTS.md rows stay as written. References in experiments/classical_identical_ideas/linear_implementation.json
+  (`prior_experiment_refs: I22`) are history and stay.
+- Recoverable at `fcacba8b86` (`git checkout fcacba8b86 -- experiments/performance_ideas/I22`). No patch under
+  experiments/removed/ (no define of its own; its defines' patches are there already) and no inline marker (no code
+  site left). Bits: none (no product code changed).
+
+## A07 node histogram tasks: experiments/performance_ideas/A07/histogram_check.mojo and histogram_tasks.mojo deleted (lane w406-merge-checks, 2026-12-16)
+
+- What it was: A07's node histogram task qualification: `histogram_tasks.mojo` built node histograms through the N07
+  streamed histogram's tile body (`experiments.performance_ideas.N07.streamed_histogram._histogram_tile_body`) and
+  `histogram_check.mojo` gated it; A07/check.mojo called it last; the campaign and compile matrix carried two arms
+  for it (histogram_tasks256, degree_histogram_tasks256).
+- Why deleted: the N07 streamed histogram it builds on was deleted by e5ad4d891b ("delete T01/N07 streamed histogram
+  replicas (lost on NV+AMD) and its experiment code"), so histogram_tasks.mojo, histogram_check.mojo and through them
+  A07/check.mojo no longer built (tools/ops/check_imports_defined.py: module not found).
+- Proof nothing else builds or runs them: their only importers were each other and A07/check.mojo (git grep); no build
+  root, native check list, pixi task or workflow names them.
+- Kept: the rest of A07 (check.mojo's degree-bounded graph tasks and production_check.mojo's 512/256-row arms, with the
+  live opt-in defines MOJOLEARN_RBC_CANON_MERGE, MOJOLEARN_RBC_CANON_DEGREE_BUCKETS, MOJOLEARN_IDN_RF_TASK_ROWS256).
+  manifest.json, campaign.json and compile_matrix.json lose the deleted paths, the two histogram arms, the histogram
+  quality gate and the N07 dependency; the index rows lose the deleted links. Inline marker in A07/check.mojo.
+- Recoverable at `fcacba8b86` (`git checkout fcacba8b86 -- experiments/performance_ideas/A07`). No define of its own, so no
+  experiments/removed patch. Bits: none.
+- Left as found: the N07 card's manifest.json and compile_matrix.json still name its deleted sources (cards.json,
+  six_lane catalogs and tree inventories cross-reference N07); not a finding of the merge checks.
+
+## I10 CARD: experiments/performance_ideas/I10 deleted whole (lane w406-merge-checks, 2026-12-16)
+
+- What it was: the shared-catalog card "reduce ordered training status from per-tile contributions": `check.mojo` (a
+  fused finite-status snapshot and the byte-LM step's live-status contract), `manifest.json`, `compile_matrix.json`
+  and `native_arms.json` (arms built with `MOJOLEARN_TRAIN_LIVE_STATUS=1` over a `MOJOLEARN_STEP_GLUE_TRIAL=1` base).
+- Why deleted: both defines are gone (MOJOLEARN_STEP_GLUE_TRIAL deleted 2026-11-15; MOJOLEARN_TRAIN_LIVE_STATUS removed
+  2026-12-03 by lane/purge-neural, refused in core/experiment_guards_neural.mojo), and check.mojo no longer built: it
+  imported training/checks/step_glue_check.mojo, deleted by e1cd993f23 (tools/ops/check_imports_defined.py: module not
+  found).
+- Proof nothing builds or runs it: no build root, native check list, pixi task or workflow names the files; the only
+  runners were the generic recipe tools, which take an idea id and report a missing manifest as "missing".
+- Kept: the byte-LM step and its optimizer (src/training/) are untouched. The index rows (experiments/AB_EXPERIMENT_INDEX.md,
+  experiments/apple_fast_trees/EXPERIMENT_INDEX.md, experiments/apple_fast_neural_20261006/EXPERIMENT_INDEX.md) say
+  deleted; the experiments/neural_identical_ab inventories that name I10/native_arms.json as NN61's legacy experiment
+  are history and stay.
+- Recoverable at `fcacba8b86` (`git checkout fcacba8b86 -- experiments/performance_ideas/I10`). No patch (its defines'
+  records are already in this file and EXPERIMENTS.md), no inline marker (no code site left). Bits: none.
