@@ -727,7 +727,11 @@ def _plan_dictionary(mut plan: ArrowTablePlan, what: String, schema: Int, array:
     var ds = _AT_I64P(unsafe_from_address=Int(s[_AT_SCHEMA_DICTIONARY]))
     var format = arrow_format(Int(ds[_AT_SCHEMA_FORMAT]))
     var integer_index = index.valid() and (index.kind == CAST_KIND_SIGNED or index.kind == CAST_KIND_UNSIGNED)
-    if not integer_index or not format.valid() or Int(ds[_AT_SCHEMA_DICTIONARY]) != 0:
+    if Int(ds[_AT_SCHEMA_DICTIONARY]) != 0:
+        # (its values' format would be the inner dictionary's INDICES': never read as the column's numbers)
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary whose values are a dictionary again; "
+                    + "only boolean, integer and floating Arrow columns and dictionaries of those are admitted")
+    if not integer_index or not format.valid():
         raise Error("TypeError: mojolearn: " + what + " is an Arrow column of format '"
                     + arrow_text(Int(s[_AT_SCHEMA_FORMAT]), 16) + "' (a dictionary of '"
                     + arrow_text(Int(ds[_AT_SCHEMA_FORMAT]), 16) + "' values); only boolean, integer and floating "
@@ -748,6 +752,9 @@ def _plan_dictionary(mut plan: ArrowTablePlan, what: String, schema: Int, array:
     if dict_array == 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without its dictionary")
     var da = _AT_I64P(unsafe_from_address=dict_array)
+    # the dictionary's own two structs are exports too: a released one (release word 0) holds no buffers to read
+    if Int(ds[_AT_SCHEMA_RELEASE]) == 0 or Int(da[_AT_ARRAY_RELEASE]) == 0:
+        raise Error("TypeError: mojolearn: " + what + "'s Arrow dictionary is already released")
     var dict_rows = Int(da[_AT_ARRAY_LENGTH])
     var dict_offset = Int(da[_AT_ARRAY_OFFSET])
     if dict_rows < 0 or dict_offset < 0:

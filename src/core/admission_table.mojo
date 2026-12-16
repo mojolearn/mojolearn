@@ -590,6 +590,10 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
         if indices == 0 and n > 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without indices")
         var da = _I64P(unsafe_from_address=dict_array)
+        # the dictionary's own two structs are exports too: a released one (release word 0) holds no buffers to read
+        var ds = _I64P(unsafe_from_address=Int(s[_SCHEMA_DICTIONARY]))
+        if Int(ds[_SCHEMA_RELEASE]) == 0 or Int(da[_ARRAY_RELEASE]) == 0:
+            raise Error("TypeError: mojolearn: " + what + "'s Arrow dictionary is already released")
         var dict_rows = Int(da[_ARRAY_LENGTH])
         var dict_offset = Int(da[_ARRAY_OFFSET])
         if dict_rows < 0 or dict_offset < 0:
@@ -751,6 +755,10 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
     if indices == 0 and rows > 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without indices")
     var da = _I64P(unsafe_from_address=dict_array)
+    # the dictionary's own two structs are exports too: a released one (release word 0) holds no buffers to read (was
+    # not looked at: a released dictionary's buffers were read)
+    if Int(ds[_SCHEMA_RELEASE]) == 0 or Int(da[_ARRAY_RELEASE]) == 0:
+        raise Error("TypeError: mojolearn: " + what + "'s Arrow dictionary is already released")
     var dict_rows = Int(da[_ARRAY_LENGTH])
     var dict_offset = Int(da[_ARRAY_OFFSET])
     if dict_rows < 0 or dict_offset < 0:
