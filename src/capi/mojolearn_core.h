@@ -2027,7 +2027,7 @@ int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n,
 /* One operation over a fitted state with the method's KEYWORDS and SEVERAL OUTPUTS (the form of kneighbors,
  * predict(return_std=True), sample, a forecaster's predict(h)). op, x, y, weights, flags and value as
  * mojolearn_member_call (NEW, FREE, OUTPUTS, EXPORT and IMPORT are refused here; PARTIAL_FIT is one step with its
- * keywords, ESTIMATOR / TREE / BYTES values through handles, with no query, no dst and no array block). ABI 10: op
+ * keywords, ESTIMATOR / TREE / BYTES values through handles, and its declared arrays; no query, no dst). ABI 10: op
  * MOJOLEARN_OP_FIT runs a FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width is
  * known only after the fit): the flags' query field is the method's *fit_output (mojolearn_estimator_method), no dst,
  * result may NOT be NULL; a plain fit (query 0), with or without KEYWORDS (ESTIMATOR values through handles) or its

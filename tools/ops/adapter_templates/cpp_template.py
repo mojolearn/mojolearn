@@ -795,8 +795,9 @@ def positional(m):
 def slots(m):
     """THE C++ ARGUMENT SLOTS of a method in Python's order (lane left-cpp, 2026-12-10): [(kind, name)] with kind
     "input" (X, y or sample_weight, an Input), "ignored" (a name Python takes and never reads: an unnamed Input with a
-    default, never passed; plan `unused`), or "value" (a keyword Python takes by position, a keyword input or an item
-    of a tuple argument: a `const Value &` sent by its name). One slot per name: a name of the positional order that
+    default, never passed; plan `unused`), "value" (a keyword Python takes by position, a keyword input or an item
+    of a tuple argument: a `const Value &` sent by its name), or "array" (a DECLARED ARRAY Python takes by position:
+    a `const Input &` sent in the call's array block by its name, `array_prelude`). One slot per name: a name of the positional order that
     python_positional repeats is not written twice (before, ARIMA.forecast took exog twice and sent it twice, and the
     Theta family's fit took a `Value y_` beside its Input y). Python's ONE tuple argument holding several keywords
     (manifest "python_tuple_keyword": the recurrent step's state = (h_0, c_0)) is one Value per keyword, sent by its
@@ -807,6 +808,7 @@ def slots(m):
     unused = set(m.get("unused") or [])
     params = {q["name"] for q in m.get("params") or []}
     arrays = {a["name"] for a in m.get("arrays") or []}
+    variadic = {a["name"] for a in m.get("arrays") or [] if a.get("variadic")}
     by_position = list(m["python_positional"])
     aliases = m.get("python_input_alias") or {}
     order = positional(m)
@@ -830,6 +832,15 @@ def slots(m):
         elif name in unused:
             # (the forecasters' X_future: Python takes it and never reads it)
             out.append(("ignored", name))
+        elif name in arrays and name not in params:
+            # 2026-12-16: a DECLARED ARRAY Python takes by position (the recurrent fit / partial_fit's lengths, h_0, c_0;
+            # SCVI's batch, labels) is an Input sent in the call's array block under its name (`array_prelude`), the
+            # one form of every other adapter (Python's `_keyword_array_block`, Go's KeywordArrays, Rust's Options). Was a
+            # `const Value &` sent as a keyword VALUE, which the core refuses as an unexpected keyword. A VARIADIC one
+            # (validation_data's (X_val, y_val[, lengths_val])) is several entries: it travels in `keywords`
+            # (Keywords::array once per item), as a declared array Python does not take by position
+            if name not in variadic:
+                out.append(("array", name))
         elif name in by_position:
             # (a keyword or keyword array Python takes by position: in its place, sent by name)
             out.append(("value", name))
@@ -845,7 +856,9 @@ def slots(m):
         # W2-GEN T-CR: the keywords Python takes BY POSITION after the inputs (offer.positional_keywords: MCMC's run)
         if kw in written or kw in inputs or kw in INPUT_ORDER or kw in unused:
             continue
-        out += [("value", k) for k in tuple_kw[kw]] if kw in tuple_kw else [("value", kw)]
+        out += ([("value", k) for k in tuple_kw[kw]] if kw in tuple_kw
+                else ([("array", kw)] if kw not in variadic else []) if kw in arrays and kw not in params
+                else [("value", kw)])
         written.add(kw)
     return out
 
@@ -862,7 +875,8 @@ def signature(m):
     params, given, optional_seen, extra = [], {}, False, []
     # the argument rule (function_lines; lane adapter-fix): a Value argument's name escaped, never refused, past the
     # other arguments, X / y / sample_weight and the names the signature and body use (SCOPE_RESERVED)
-    taken = {"keywords", "out"} | set(INPUT_ORDER) | SCOPE_RESERVED
+    taken = {"keywords", "keywords_given", "out"} | set(INPUT_ORDER) | SCOPE_RESERVED
+    block = []
     # (lane left-cpp: one pass over `slots`, Python's order with one slot per name; a Value keeps Python's default,
     # None: not sent, the core's default applies, and a required one left unset is refused by the core in its words)
     for kind, name in slots(m):
@@ -871,6 +885,14 @@ def signature(m):
             taken.add(arg)
             params.append("const Value &%s = Value()" % arg)
             extra.append((name, arg))
+            optional_seen = True
+            continue
+        if kind == "array":
+            # 2026-12-16 (slots' "array"): an Input, absent by default, put in the call's array block by `array_prelude`
+            arg = free_argument(cpp_name(name, "argument"), taken)
+            taken.add(arg)
+            params.append("const Input &%s = Input()" % arg)
+            block.append((name, arg))
             optional_seen = True
             continue
         if kind == "ignored":
@@ -884,10 +906,37 @@ def signature(m):
         else:
             params.append("const Input &%s" % name)
         given[name] = name
-    params.append("const Keywords &keywords = Keywords()")
+    params.append("const Keywords &%s = Keywords()" % ("keywords_given" if block else "keywords"))
     args = [given.get(n, "Input()") for n in INPUT_ORDER]
     named = "{%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in extra) if extra else ""
-    return ", ".join(params), args, named
+    return ", ".join(params), args, named, block
+
+
+def array_prelude(block):
+    """2026-12-16: the first lines of a method body whose signature takes declared arrays as Inputs (slots' "array"):
+    the caller's keywords copied once into `keywords`, each present array added under its name (Keywords::array), so
+    the body's one call sends them in the call's array block. Nothing for a method without such arrays. Once per call,
+    over a few arguments."""
+    if not block:
+        return []
+    lines = ["        Keywords keywords = keywords_given;"]
+    for name, arg in block:
+        lines.append("        if (%s.present()) keywords.array(%s, %s);" % (arg, cstr(name), arg))
+    return lines
+
+
+def with_prelude(lines, opening, block):
+    """`lines` with `array_prelude(block)` after every line that ends with `opening` (a method's signature and its
+    brace)."""
+    prelude = array_prelude(block)
+    if not prelude:
+        return lines
+    out = []
+    for line in lines:
+        out.append(line)
+        if line.endswith(opening):
+            out += prelude
+    return out
 
 
 def method_name(m):
@@ -919,22 +968,28 @@ def cpp_split_offered(m):
 
 
 def value_args(m):
-    """(the `const Value &` parameters, the detail::Named list) of a rows method's keyword arguments: its keyword
-    inputs (offer.KEYWORD_INPUTS) in its order, then the keywords Python takes by position (offer.positional_keywords)."""
-    params, extra = [], []
-    taken = {"X", "y", "sample_weight", "out", "keywords"} | SCOPE_RESERVED
+    """(the `const Value &` parameters, the detail::Named list, the declared arrays [(name, argument)]) of a rows
+    method's keyword arguments: its keyword inputs (offer.KEYWORD_INPUTS) in its order, then the keywords Python takes by
+    position (offer.positional_keywords); a declared array Python takes by position is a `const Input &` (slots'
+    "array", sent by `array_prelude`)."""
+    params, extra, block = [], [], []
+    taken = {"X", "y", "sample_weight", "out", "keywords", "keywords_given"} | SCOPE_RESERVED
     # (lane left-cpp: the Value slots of `slots`, one per name, in Python's order; before, a keyword input the
     # positional order and python_positional both hold was taken twice)
     for kind, name in slots(m):
-        if kind != "value":
+        if kind not in ("value", "array"):
             continue
         # the argument rule (function_lines; lane adapter-fix): escaped, never refused
         arg = free_argument(cpp_name(name, "argument"), taken)
         taken.add(arg)
+        if kind == "array":
+            params.append("const Input &%s = Input()" % arg)
+            block.append((name, arg))
+            continue
         params.append("const Value &%s = Value()" % arg)
         extra.append((name, arg))
     named = "{%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in extra) if extra else ""
-    return params, named
+    return params, named, block
 
 
 def result_object_struct(cls, m, names):
@@ -1123,6 +1178,14 @@ def method_lines(e, cls, m, form, names):
     rule renames (cpp_name: a keyword's trailing underscore, a dotted or non-identifier name) opens with its core
     name (names.renamed_doc). A protocol method's C++ name (size, items, at) is C++'s idiom, not a rename."""
     lines = _method_lines(e, cls, m, form, names)
+    if form != "rows":
+        # 2026-12-16: a signature with declared arrays (slots' "array") opens its body with `array_prelude` (the rows
+        # form writes its own, from value_args); only a line opening with that signature gets it
+        try:
+            params, _args, _named, block = signature(m)
+        except (Refused, KeyError):
+            params, block = "", []
+        lines = with_prelude(lines, "(%s) {" % params, block)
     if m.get("protocol") is None and method_name(m) != m["public"]:
         lines = ["    /// %s" % name_rule.renamed_doc(m["public"], method_name(m))] + lines
     if m.get("public_taken"):
@@ -1205,7 +1268,7 @@ def _method_body(e, cls, m, form, names, name):
     labels_y = y is not None and y.get("class_codes")
     labels_doc = ("; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, "
                   "TextLabels), encoded by the core")
-    params, (X, yy, w), named = signature(m)
+    params, (X, yy, w), named, _block = signature(m)  # (the block's prelude: `method_lines`)
     extra = with_extra(named)
     # (lane left-cpp: the arguments as written, one per name: was the order and python_positional joined, run(rng_key,
     # rng_key))
@@ -1362,7 +1425,8 @@ def _method_body(e, cls, m, form, names, name):
         # T-CR: its keyword inputs and positional keywords as `const Value &` arguments, borrowed for the call
         has_x = input_of(m, "X") is not None
         x_param, x_arg = ("const Input &X", "X") if has_x else ("", "Input()")
-        kparams, knamed = value_args(m)
+        kparams, knamed, kblock = value_args(m)
+        kw_param = "keywords_given" if kblock else "keywords"  # (2026-12-16: `array_prelude` makes `keywords`)
         y_param = "const Input &y" if takes_y else ""
         y_arg = ", y" if takes_y else (", Input()" if knamed else "")
         kextra = with_extra(knamed)
@@ -1386,11 +1450,13 @@ def _method_body(e, cls, m, form, names, name):
             # left-cpp (2026-12-10): an output whose dtype no Matrix element holds (RealSHT's C64 coefficients,
             # std::complex<float> through AnyArray::data; with pairs=True the core answers F32) is read the same way:
             # AnyArray in the dtype the core answers for the call. Before, the method was left out
-            out.append("    AnyArray %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("    AnyArray %s(%sconst Keywords &%s = Keywords()) {" % (name, lead, kw_param))
+            out += array_prelude(kblock)
             out.append("        return call_rows_any(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
         else:
             out.append("    template <class T = %s>" % element_of(e, m))
-            out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("    Matrix<T> %s(%sconst Keywords &%s = Keywords()) {" % (name, lead, kw_param))
+            out += array_prelude(kblock)
             out.append("        return call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
         out.append("    }")
         if True:
@@ -2929,7 +2995,7 @@ def identifiers(plans):
             try:
                 # (lane left-cpp: the Value arguments as `signature` writes them, one per name: python_positional less
                 # the inputs, plus a tuple argument's keywords)
-                values = [n for kind, n in slots(m) if kind == "value"]
+                values = [n for kind, n in slots(m) if kind in ("value", "array")]
             except (Refused, KeyError):
                 values = []
             for kw in values:

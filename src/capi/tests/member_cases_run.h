@@ -1536,7 +1536,10 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
     /* (lane core-forms, B2: `named_fit` sends a plain fit through mojolearn_member_call_named with a RESULT, as every
        adapter fits now (E1): a fit's result object, STL.fit's DecomposeResult, is answered there) */
     int named_fit = cr_kind(r, cr_get(r, call, "named_fit")) == 't';
-    if (((op == MOJOLEARN_OP_FIT && fit_output == 0 && nb == 0) || op == MOJOLEARN_OP_PARTIAL_FIT) && handles == NULL &&
+    /* (2026-12-16: a PARTIAL_FIT with block arrays goes to member_call_named too, as this note above said and the code
+       did not: its arrays (the recurrent estimators' lengths, h_0, c_0) were DROPPED here, so no case could see the
+       core refuse partial_fit(X, y, lengths=)) */
+    if (((op == MOJOLEARN_OP_FIT && fit_output == 0) || op == MOJOLEARN_OP_PARTIAL_FIT) && nb == 0 && handles == NULL &&
         !named_fit)
         return mojolearn_member_fit(on->family, on->state, x, xr, xc, xt, y, yr, yc, yt, w, wl, wt, classes,
                                     (op == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT : 0) | steps, 0, NULL, 0,
