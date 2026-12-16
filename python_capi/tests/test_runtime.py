@@ -8,7 +8,6 @@ collection; the fixture is literal now. Its 28 tests whose behaviour is covered 
 test (python_capi/tests/test_stub_forms.py) and the cases; each kept test's row in
 ~/mojolearn-evidence/briefs-20261214/w260-map.tsv says what it still waits on (most: the stand-in's fitted
 attributes, w260-stand-in-needs.md, or a member case)."""
-import array
 import copy
 import pickle
 import threading
@@ -47,14 +46,9 @@ def need(name):
     return cls
 
 
-def test_an_unfitted_attribute_is_not_there():
-    m = kmeans()
-    with pytest.raises(Exception) as info:
-        m.cluster_centers_
-    assert isinstance(info.value, AttributeError)  # NotFittedError is an AttributeError: hasattr answers False
-    assert rt.core_text(info.value).startswith("NotFittedError: ")
-    assert not hasattr(m, "cluster_centers_")
-    assert hasattr(m.fit(X), "cluster_centers_")
+# (2026-12-15: test_an_unfitted_attribute_is_not_there, test_without_numpy_an_attribute_is_an_array and
+# test_attributes_by_name_and_their_cache went to the Python forms test's section H, the stand-in now answering fitted
+# attributes, and to member_cases_old_python.json py_an_unfitted_attribute_is_refused_as_not_fitted)
 
 
 def test_every_layout_predicts_as_the_array():
@@ -71,20 +65,6 @@ def test_every_layout_predicts_as_the_array():
     for form in (f, X.astype(np.float32), tall[::2], X.tolist(), X.astype(">f8"), read_only):
         assert np.array_equal(m.predict(form), p)
     assert np.array_equal(kmeans().fit_predict(X), m.labels_)
-
-
-def test_without_numpy_an_attribute_is_an_array(monkeypatch):
-    m = kmeans().fit(X)
-    want = m.predict(X)
-    centers = m.cluster_centers_
-    monkeypatch.setattr(rt, "_np", None)
-    flat = array.array("d", X.ravel().tolist())
-    view = memoryview(flat).cast("B").cast("d", X.shape)
-    got = m.predict(view)
-    assert got.typestr == "<i4" and got.tolist() == want.tolist()
-    c2 = kmeans().fit(view).cluster_centers_
-    assert isinstance(c2, ml.Array)
-    assert np.array_equal(np.asarray(c2), centers)
 
 
 def test_text_labels_and_pickling():
@@ -133,18 +113,6 @@ def test_parameters_after_a_fit():
         m.set_params(no_such_parameter=object())
     assert "no_such_parameter" in rt.core_text(info.value)
     assert gen.KMeans()._core_param("n_clusters") == gen.KMeans().get_params()["n_clusters"]  # the schema default
-
-
-def test_attributes_by_name_and_their_cache():
-    m = kmeans().fit(X)
-    centers = m.cluster_centers_
-    assert centers.shape == (2, X.shape[1])
-    assert m.cluster_centers_ is centers  # kept after the first read
-    assert isinstance(m.n_iter_, int)
-    assert isinstance(m.inertia_, float)
-    assert m.n_features_in_ == X.shape[1]
-    m.fit(X + 1.0)  # a fit clears the kept values
-    assert m.cluster_centers_ is not centers
 
 
 def test_different_states_on_different_threads():
