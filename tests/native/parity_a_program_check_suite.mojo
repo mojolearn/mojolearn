@@ -40,7 +40,13 @@ words) or equalities of two runs.
    17  oR18 a changed field mapping (steps, mask) / (lengths, steps) is refused naming "are not the fields"
    18  oR19 a second save replaces the checkpoint: a hard link to the first keeps its bytes, the directory holds no
        temporary, both load (consumed 1, then 2)
+   19  Program.run_if(condition, otherwise): sum(x) 6 runs the body x * x = [1, 4, 9], sum 0 runs otherwise x + x =
+       [2, -2, 0], the same with optimize=True; no otherwise refused (2026-12-16: no call of it succeeded before)
+   20  Session.mesh_block: weights chosen so the answer is derived by hand (the note above `_mesh_block`): the default
+       swish, activation='relu' and eps=0.5 each give their derived (3, 2) answer, which depends on the mesh-to-grid
+       edges into each grid node; gnn_msg_steps=2 for one step's weights refused (2026-12-16: no call of it succeeded)
 """
+from std.math import exp, sqrt
 from std.ffi import c_int, external_call
 from std.os import listdir, mkdir
 from std.os.path import isdir
@@ -65,7 +71,7 @@ from mojo_api.estimators_generated import Session, Program, ImportedProgram, Bat
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM
 
-comptime PARITY_PROGRAM_CASES = 19
+comptime PARITY_PROGRAM_CASES = 21
 comptime F = 2
 
 
@@ -1009,8 +1015,191 @@ def program_case(index: Int) raises:
         _sequential_checkpoints()
     elif index == 10:
         _distributed()
+    elif index == 19:
+        _run_if()
+    elif index == 20:
+        _mesh_block()
     else:
         _in_dir(index)
+
+
+# ---- 19 run_if (2026-12-16: the method had no call that succeeds)
+
+
+def _run_if() raises:
+    var s = Session()
+    var x = s_tensor(s.member, List[Float32](length=3, fill=0.0), ints2(1, 3))
+    var square = s_two(s.member, 50, x, x)
+    var twice = s_two(s.member, 48, x, x)
+    var total = s_one(s.member, 87, x)
+    var ins: List[Int] = [x]
+    var body_outs: List[Int] = [square]
+    var other_outs: List[Int] = [twice]
+    var cond_outs: List[Int] = [total]
+    var body = s_capture(s, ins, body_outs)
+    var other = s_capture(s, ins, other_outs)
+    var cond = s_capture(s, ins, cond_outs)
+    var taken: List[Float32] = [1, 2, 3]  # sum 6: the condition holds, the body x * x
+    var not_taken: List[Float32] = [1, -1, 0]  # sum 0: otherwise, x + x
+    var want_taken: List[Float32] = [1, 4, 9]
+    var want_other: List[Float32] = [2, -2, 0]
+    for optimize in range(2):  # small-loop(plain, optimize=True: the same answers)
+        for which in range(2):  # small-loop(the two inputs)
+            var keys: List[String] = ["condition", "otherwise"]
+            var values = List[SchemaValue]()
+            values.append(cond.member.estimator_value())
+            values.append(other.member.estimator_value())
+            if optimize == 1:
+                keys.append(String("optimize"))
+                values.append(named_bool(True))
+            var arrays = _one_f32(taken)
+            var want = want_taken.copy()
+            if which == 1:
+                arrays = _one_f32(not_taken)
+                want = want_other.copy()
+            var words = List[Int64]()
+            var flags: List[Bool] = [False]
+            var r = p_call(body.member, 2003, keys, values, arrays, flags, words)
+            var o = first_field(r, String("outputs"))
+            require(o >= 0 and same_f32(_f32_of(r, o), want), "run_if (optimize " + String(optimize) + ", input "
+                    + String(which) + ") did not run the branch its condition chose")
+    _refused_with(p_refusal(body.member, 2003, one_key(String("condition")), one_value(cond.member.estimator_value()),
+                            _one_f32(taken), 1), "otherwise", "run_if without otherwise")
+    # the condition and otherwise Programs live through the calls that name their handles (AGENTS.md part 6)
+    _ = cond.member.handle
+    _ = other.member.handle
+    _ = len(taken) + len(not_taken)
+
+
+def _one_f32(values: List[Float32]) -> List[NdArg]:
+    var arrays = List[NdArg]()
+    arrays.append(nd_f32(values, ints2(1, 3)))
+    return arrays^
+
+
+# ---- 20 Session.mesh_block (2026-12-16: the method had no call that succeeds)
+# GraphCast's block (autograd/gnn_edge.mojo gnn_mesh_block) with weights chosen so the answer is derived by hand: every
+# width 2; the grid embedder is identity-identity (its LayerNorm gamma 1, beta 0), so vg = LN(act(x)); every other MLP
+# but two has LayerNorm gamma 0 and beta 0 (a zero update: the residuals keep vg, and vm is 0); the mesh-to-grid edge
+# MLP answers its LayerNorm beta [1, 0] for every edge, so a grid node with k incoming edges aggregates [k, 0]; the
+# mesh-to-grid node MLP takes that aggregate (W1 picks it, W2 the identity, gamma 1, beta 0): [n, -n] with
+# n = (a / 2) / sqrt(a * a / 4 + eps), a = act(k); the output MLP is identity-identity: out = act(vg + [n, -n]).
+
+
+def _act(v: Float64, relu: Bool) -> Float64:
+    if relu:
+        return v if v > 0.0 else 0.0
+    return v / (1.0 + exp(-v))
+
+
+def _mesh_want(xg: List[Float32], k: List[Int], relu: Bool, eps: Float64) -> List[Float64]:
+    var out = List[Float64]()
+    for i in range(len(k)):  # small-loop(three grid nodes)
+        var a0 = _act(Float64(xg[2 * i]), relu)
+        var a1 = _act(Float64(xg[2 * i + 1]), relu)
+        var m = (a0 + a1) / 2.0
+        var v = ((a0 - m) * (a0 - m) + (a1 - m) * (a1 - m)) / 2.0
+        var g0 = (a0 - m) / sqrt(v + eps)
+        var g1 = (a1 - m) / sqrt(v + eps)
+        var a = _act(Float64(k[i]), relu)
+        var n = (a / 2.0) / sqrt(a * a / 4.0 + eps)
+        out.append(_act(g0 + n, relu))
+        out.append(_act(g1 - n, relu))
+    return out^
+
+
+def _mlp(mut s: Session, mut weights: List[Int64], w1: List[Float32], fan_in: Int, gamma: List[Float32],
+         beta: List[Float32], norm: Bool) raises:
+    """One MLP's weights appended: W1 (fan_in, 2), b1 0, W2 the identity, b2 0, and with `norm` LayerNorm (gamma,
+    beta)."""
+    var eye: List[Float32] = [1, 0, 0, 1]
+    var zero2 = List[Float32](length=2, fill=0.0)
+    weights.append(Int64(s_tensor(s.member, w1, ints2(fan_in, 2))))
+    weights.append(Int64(s_tensor(s.member, zero2, ints2(1, 2))))
+    weights.append(Int64(s_tensor(s.member, eye, ints2(2, 2))))
+    weights.append(Int64(s_tensor(s.member, zero2, ints2(1, 2))))
+    if norm:
+        weights.append(Int64(s_tensor(s.member, gamma, ints2(1, 2))))
+        weights.append(Int64(s_tensor(s.member, beta, ints2(1, 2))))
+
+
+def _mesh_block() raises:
+    var s = Session()
+    var xg: List[Float32] = [1.0, 3.0, -2.0, 0.5, 0.25, 2.0]
+    var k: List[Int] = [1, 2, 0]  # mesh-to-grid edges into each grid node
+    var grid = s_tensor(s.member, xg, ints2(3, 2))
+    var mesh = s_tensor(s.member, List[Float32](length=4, fill=0.5), ints2(2, 2))
+    var e1 = s_tensor(s.member, List[Float32](length=4, fill=1.0), ints2(2, 2))
+    var g2m_src = s_ids(s.member, [Int64(0), Int64(1)], List[Int](length=1, fill=2))
+    var g2m_dst = s_ids(s.member, [Int64(0), Int64(1)], List[Int](length=1, fill=2))
+    var e2 = s_tensor(s.member, List[Float32](length=2, fill=1.0), ints2(1, 2))
+    var mesh_src = s_ids(s.member, [Int64(0)], List[Int](length=1, fill=1))
+    var mesh_dst = s_ids(s.member, [Int64(1)], List[Int](length=1, fill=1))
+    var e3 = s_tensor(s.member, List[Float32](length=6, fill=1.0), ints2(3, 2))
+    var m2g_src = s_ids(s.member, [Int64(0), Int64(0), Int64(1)], List[Int](length=1, fill=3))
+    var m2g_dst = s_ids(s.member, [Int64(0), Int64(1), Int64(1)], List[Int](length=1, fill=3))
+    var eye: List[Float32] = [1, 0, 0, 1]
+    var one0: List[Float32] = [1, 0]
+    var ones = List[Float32](length=2, fill=1.0)
+    var zeros = List[Float32](length=2, fill=0.0)
+    var weights = List[Int64]()
+    _mlp(s, weights, eye, 2, ones, zeros, True)  # the grid embedder: LN(act(x))
+    for _ in range(4):  # small-loop(the mesh and three edge embedders: zero)
+        _mlp(s, weights, List[Float32](length=4, fill=0.0), 2, zeros, zeros, True)
+    _mlp(s, weights, List[Float32](length=12, fill=0.0), 6, zeros, zeros, True)  # grid-to-mesh edge
+    _mlp(s, weights, List[Float32](length=8, fill=0.0), 4, zeros, zeros, True)  # grid-to-mesh node
+    _mlp(s, weights, List[Float32](length=4, fill=0.0), 2, zeros, zeros, True)  # the grid nodes' own update
+    _mlp(s, weights, List[Float32](length=12, fill=0.0), 6, zeros, zeros, True)  # processor edge
+    _mlp(s, weights, List[Float32](length=8, fill=0.0), 4, zeros, zeros, True)  # processor node
+    _mlp(s, weights, List[Float32](length=12, fill=0.0), 6, zeros, one0, True)  # mesh-to-grid edge: [1, 0]
+    var pick: List[Float32] = [0, 0, 0, 0, 1, 0, 0, 1]  # rows of [vd, agg]: the aggregate
+    _mlp(s, weights, pick, 4, ones, zeros, True)  # mesh-to-grid node
+    _mlp(s, weights, eye, 2, ones, zeros, False)  # the output MLP (no LayerNorm)
+    require(len(weights) == 76, "mesh_block's weights are 64 + 12 for one processor step, built " + String(len(weights)))
+    var forms: List[String] = ["", "relu", "relu"]
+    var epss: List[Float64] = [1e-5, 1e-5, 0.5]
+    for f in range(3):  # small-loop(the default swish, relu, relu with eps 0.5)
+        var keys: List[String] = ["grid_nodes", "mesh_nodes", "grid2mesh", "mesh", "mesh2grid", "weights",
+                                  "gnn_msg_steps"]
+        var values = List[SchemaValue]()
+        values.append(named_int(grid))
+        values.append(named_int(mesh))
+        values.append(named_integers([Int64(e1), Int64(g2m_src), Int64(g2m_dst)], 0))
+        values.append(named_integers([Int64(e2), Int64(mesh_src), Int64(mesh_dst)], 0))
+        values.append(named_integers([Int64(e3), Int64(m2g_src), Int64(m2g_dst)], 0))
+        values.append(named_tensors(weights))
+        values.append(named_int(1))
+        if forms[f].byte_length() > 0:
+            keys.append(String("activation"))
+            values.append(named_text(forms[f]))
+        if f == 2:
+            keys.append(String("eps"))
+            values.append(named_float(epss[f]))
+        var h = s_op(s.member, 1302, keys, values)
+        var r = s_numpy(s.member, h)
+        var got = _f32_of(r, first_field(r, String("array")))
+        var want = _mesh_want(xg, k, forms[f] == "relu", epss[f])
+        require(len(got) == 6, "mesh_block's answer is not (3, 2)")
+        for i in range(6):  # small-loop(six values)
+            require(abs(Float64(got[i]) - want[i]) <= 1e-4 * (1.0 + abs(want[i])), "mesh_block (form " + String(f)
+                    + ") value " + String(i) + " is " + String(got[i]) + ", the derivation gives " + String(want[i]))
+    var bad_keys: List[String] = ["grid_nodes", "mesh_nodes", "grid2mesh", "mesh", "mesh2grid", "weights",
+                                  "gnn_msg_steps"]
+    var bad = List[SchemaValue]()
+    bad.append(named_int(grid))
+    bad.append(named_int(mesh))
+    bad.append(named_integers([Int64(e1), Int64(g2m_src), Int64(g2m_dst)], 0))
+    bad.append(named_integers([Int64(e2), Int64(mesh_src), Int64(mesh_dst)], 0))
+    bad.append(named_integers([Int64(e3), Int64(m2g_src), Int64(m2g_dst)], 0))
+    bad.append(named_tensors(weights))
+    bad.append(named_int(2))
+    var said = String("")
+    try:
+        _ = s_op(s.member, 1302, bad_keys, bad)
+    except error:
+        said = String(error)
+    _refused_with(said, "gnn_msg_steps is 2 but the weights hold 1", "gnn_msg_steps=2 for one step's weights")
+    _ = len(xg)
 
 
 def run_checks() raises:

@@ -32,7 +32,11 @@ from formats.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h
 from formats.hdf5_data import H5Data, h5_read_data, h5_numbers_into, h5_text_bytes, h5_attr_data, h5_f64_values, h5_texts
 from formats.h5ad_read import H5adRead, h5ad_element
 from formats.h5ad_entry import _keys as h5ad_entry_keys  # read_h5ad's keys reader (one str is a list of one)
-from core.result_store import ResultArray
+from core.result_store import ResultArray, result_at, result_release
+from core.function_call import FunctionView
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
+from checks.native_tests.function_plan_kit import routed_plan, function_table, plan_run
+from formats.function_rows_h5ad import fn_h5ad_route
 
 comptime _UNDEF = -1
 
@@ -1002,9 +1006,9 @@ def _array_dataset(mut w: _W, dims: List[Int], dtype: List[UInt8], data: List[UI
     return _ohdr(w, kinds, bodies)
 
 
-def test_h5ad_read() raises:
-    """An AnnData file: X a 3 x 2 CSR matrix, obs a dataframe (index c0..c2, a categorical column), var a dataframe
-    (index g0, g1; no columns), uns a dict with one numeric scalar."""
+def _anndata(path: String) raises:
+    """An AnnData file at `path`: X a 3 x 2 CSR matrix, obs a dataframe (index c0..c2, a categorical column), var a
+    dataframe (index g0, g1; no columns), uns a dict with one numeric scalar."""
     var w = _W()
     var root_word = _superblock2(w)
     # X: csr_matrix (data float32 [1, 2, 3], indices int32 [0, 1, 1], indptr int64 [0, 1, 2, 3], shape [3, 2])
@@ -1086,8 +1090,13 @@ def test_h5ad_read() raises:
     var root = _ohdr(w, rk, rb)
     w.put(root_word, root, 8)
     _seal(w, 0, 44)
-    var path = _base("adata.h5ad")
     mi_write_file(path, w.b)
+
+
+def test_h5ad_read() raises:
+    """`_anndata`'s file read through the reader's body: every element named and kinded, its values as written."""
+    var path = _base("adata.h5ad")
+    _anndata(path)
     var f = h5_open(path)
     var out = H5adRead()
     h5ad_element(f, out, String(""))
@@ -1136,6 +1145,96 @@ def test_h5ad_read() raises:
         refused = String(error).startswith("KeyError")
     _require(refused, "a missing key is h5py's KeyError")
     _drop(path)
+
+
+def _nul_texts(data: List[UInt8]) -> List[String]:
+    """A TEXT field's items (each NUL-ended)."""
+    var out = List[String]()
+    var item = List[UInt8]()
+    for k in range(len(data)):  # small-loop(the field's bytes)
+        if data[k] == 0:
+            out.append(String(StringSlice(unsafe_from_utf8=Span(item))))
+            item = List[UInt8]()
+        else:
+            item.append(data[k])
+    return out^
+
+
+def _read_by_name(path: String, keys: List[String], given: Bool) raises -> Tuple[List[String], List[String]]:
+    """adapters.h5ad.read_h5ad(path, keys=keys or None) through the function's own plan and entry (the call every
+    adapter makes): the `keys` it answers, and the names of every field of its answer. The RESULT is released."""
+    var fn_path = String("adapters.h5ad.read_h5ad")
+    var plan = routed_plan(fn_path, fn_h5ad_route(function_table(fn_path)))
+    var names: List[String] = [String("path")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
+    if given:
+        var joined = String("")
+        for k in range(len(keys)):  # small-loop(a few keys)
+            if k > 0:
+                joined += chr(31)
+            joined += keys[k]
+        var v = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+        v.texts = keys.copy()
+        names.append(String("keys"))
+        values.append(v^)
+    var handle = plan_run(plan, names, values, List[String](), List[FunctionView](), List[FunctionView]())
+    var read = List[String]()
+    var fields = List[String]()
+    try:
+        var r = result_at(handle)
+        for f in range(len(r[].arrays)):  # small-loop(the answer's fields)
+            fields.append(r[].arrays[f].name.copy())
+            if r[].arrays[f].name == "keys":
+                read = _nul_texts(r[].arrays[f].data)
+    finally:
+        result_release(handle)
+    return (read^, fields^)
+
+
+def _holds(items: List[String], word: String) -> Bool:
+    for k in range(len(items)):  # small-loop(a few names)
+        if items[k] == word:
+            return True
+    return False
+
+
+def test_read_h5ad_by_name() raises:
+    """read_h5ad called by its public name (2026-12-16; before, only the reader's body was checked here and the public
+    function had a refusal case alone), on `_anndata`'s file: keys=None reads every element in order; keys=['obs']
+    reads obs with everything under it and nothing else; keys=['uns/n'] that scalar alone; keys=[] nothing; a key the
+    file does not hold is h5py's KeyError."""
+    var path = _base("byname.h5ad")
+    _anndata(path)
+    try:
+        var all = _read_by_name(path, List[String](), False)
+        var want: List[String] = [String("X"), String("obs"), String("obs/cell_type"), String("uns"), String("uns/n"),
+                                  String("var")]
+        _require(len(all[0]) == len(want), "keys=None read " + String(len(all[0])) + " elements, not six")
+        for k in range(len(want)):  # small-loop(the elements)
+            _require(all[0][k] == want[k], "keys=None element " + String(k) + " is " + all[0][k] + ", not " + want[k])
+        _require(_holds(all[1], String("X.data")) and _holds(all[1], String("uns/n")), "keys=None answered no X.data")
+        var obs: List[String] = [String("obs")]
+        var some = _read_by_name(path, obs, True)
+        _require(len(some[0]) == 2 and some[0][0] == "obs" and some[0][1] == "obs/cell_type",
+                 "keys=['obs'] did not read obs and its column alone")
+        _require(not _holds(some[1], String("X.data")) and _holds(some[1], String("obs/cell_type.codes")),
+                 "keys=['obs'] answered another element's fields, or not its column's")
+        var n: List[String] = [String("uns/n")]
+        var one = _read_by_name(path, n, True)
+        _require(len(one[0]) == 1 and one[0][0] == "uns/n" and _holds(one[1], String("uns/n")),
+                 "keys=['uns/n'] did not read the scalar alone")
+        var none = _read_by_name(path, List[String](), True)
+        _require(len(none[0]) == 0, "keys=[] read " + String(len(none[0])) + " elements")
+        var missing: List[String] = [String("obsm/X_pca")]
+        var refused = False
+        try:
+            _ = _read_by_name(path, missing, True)
+        except error:
+            refused = String(error).find("KeyError") >= 0
+        _require(refused, "a key the file does not hold is not h5py's KeyError")
+    finally:
+        _drop(path)
 
 
 def test_refusals_by_name() raises:
