@@ -18,14 +18,11 @@ from extratrees.estimator import (
     depth_cap_bound,
     regressor_plan,
 )
-from std.memory import bitcast
 from extratrees.impl.randomforest.randomforest import bootstrap_draws, class_ids_for_host
 from extratrees.checks.fixed_point import choose_scale_drawn, quantize
-from core.abs_sum_blocked_host import host_abs_sum_blocked
-from checks.numerics import ftz
+from xtrees.common.label_bounds_host import host_label_bounds, weighted_label
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     weighted_label_scale_ratio,
-    et_weighted_label,
     ET_MULTI_MAX_ACC,
     label_scale_exponent,
     quantize_label_word,
@@ -101,33 +98,6 @@ struct HostRowWeights(Movable):
     """lane sk-final: the power of two `q` is quantized at (1.0 unweighted)."""
 
 
-def host_max_abs(addr: Int, n: Int) -> Float64:
-    """`device_max_abs` (xtrees/common/weight_scan_device.mojo) on the host: the largest |value| of the `n` Float32
-    words at `addr`, each task's own maximum over its contiguous rows, then the maximum of those (the word does not
-    depend on the split). Asked for once a plane by a fit with row weights and a bootstrap."""
-    if n <= 0:
-        return Float64(0)
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
-    var tasks = host_predict_task_count_work(n, n)
-    var chunk = host_predict_chunk(n, tasks)
-    var tops = List[UInt32](length=tasks, fill=UInt32(0))
-    var tp = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(tops.unsafe_ptr()))
-
-    def scan_task(unit: Int) {imm src, imm tp, imm chunk, imm n}:
-        var mine = UInt32(0)
-        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var word = bitcast[DType.uint32](src[i]) & UInt32(0x7FFFFFFF)
-            if word > mine:
-                mine = word
-        tp[unit] = mine
-
-    host_parallelize(scan_task, tasks)
-    var top = UInt32(0)
-    for k in range(len(tops)):  # small-loop(the host tasks)
-        top = max(top, tops[k])
-    return Float64(bitcast[DType.float32](top))
-
-
 def host_quantize_row_weights(
     weights: List[Float32], n_rows: Int, min_weight_fraction: Float64, draws: Int
 ) raises -> HostRowWeights:
@@ -146,13 +116,13 @@ def host_quantize_row_weights(
             raise Error("sample weights must be finite and nonnegative")
         if v != Float32(1):
             all_unit = False
-    var total = host_abs_sum_blocked(Int(weights.unsafe_ptr()), n_rows)
+    var bounds = host_label_bounds(Int(weights.unsafe_ptr()), n_rows, draws > 0)
+    var total = bounds.total
     if not (total > 0.0):
         raise Error("sample weights must have positive total")
     if all_unit:
         return HostRowWeights(False, List[Int32](), Int64(0), Float64(1.0))
-    var heaviest = host_max_abs(Int(weights.unsafe_ptr()), n_rows) if draws > 0 else Float64(0)
-    var scale = choose_scale_drawn(total, n_rows, draws, heaviest)
+    var scale = choose_scale_drawn(total, n_rows, draws, bounds.largest)
     if scale < Float64(1.1754943508222875e-38) or scale > Float64(1.7014118346046923e38):
         raise Error("sample weights exceed the Float32 fixed-point scale range")
     var fscale = Float32(scale)
@@ -323,16 +293,15 @@ def fit_extra_trees_regressor_host_exact(
     )
     var ql: Tuple[List[Int32], Float64]
     var leaf_scale: Float64
+    var draws = bootstrap_draws(n_rows, config.bootstrap, Int32(config.max_samples))
     if rw.weighted:
         var z = List[Float32](capacity=Int(n_rows))
         for i in range(Int(n_rows)):
-            z.append(et_weighted_label(weights[i], y[i]))  # the device kernel's body
-        ql = quantize_labels_host(
-            z, n_rows, bootstrap_draws(n_rows, config.bootstrap, Int32(config.max_samples))
-        )
+            z.append(weighted_label(weights[i], y[i]))  # the device kernel's body
+        ql = quantize_labels_host(z, n_rows, draws)
         leaf_scale = weighted_label_scale_ratio(ql[1], rw.scale)
     else:
-        ql = quantize_labels_host(y, n_rows)
+        ql = quantize_labels_host(y, n_rows, draws)
         leaf_scale = ql[1]
     var forest = fit_forest_exact(
         x_col_major,
@@ -368,7 +337,7 @@ def fit_extra_trees_regressor_host_multi(
 ) raises -> FitResult:
     """audit trees-multi2: the CPU column of a MULTI-OUTPUT ExtraTreesRegressor (`y` the `n_rows` x `n_targets`
     float32 targets, row-major), `fit_extra_trees_regressor_device_multi` restated: the weights through
-    `host_quantize_row_weights`; each target's labels (`et_weighted_label(w, y)` weighted, else y) at its own scale,
+    `host_quantize_row_weights`; each target's labels (`weighted_label(w, y)` weighted, else y) at its own scale,
     `choose_scale` over that target's blocked magnitude sum (`host_abs_sum_blocked`, the device sum's order) and
     `quantize_label_word` (the device kernel's body); the scales word for word as `upload_dataset_targets_multi`
     writes `d_tscales`; then `fit_forest_exact` with `n_out` = targets, whose host arms restate the device's MULTI
@@ -390,7 +359,7 @@ def fit_extra_trees_regressor_host_multi(
     var plan = regressor_plan(config, n_rows, n_features, fold_min_weight=not rw.weighted)
     var labels_q = List[Int32](length=max(n * t, 1), fill=Int32(0))
     var scales = List[Float32](length=2 * t, fill=Float32(0))
-    _quantize_targets_host(y, weights, rw.weighted, rw.scale, n, t, draws if rw.weighted else 0, labels_q, scales)
+    _quantize_targets_host(y, weights, rw.weighted, rw.scale, n, t, draws, labels_q, scales)
     var labels = List[Float32](length=n, fill=Float32(0.0))
     var forest = fit_forest_exact(
         x_col_major,
@@ -430,10 +399,10 @@ def _quantize_targets_host(
     mut scales: List[Float32],
 ) raises:
     """`upload_dataset_targets_multi`'s labels and scales on the host (audit trees-multi2): each target's column of
-    `z` (weighted `et_weighted_label(w, y)`, else y) split over the host workers by rows; per target (a driver loop,
+    `z` (weighted `weighted_label(w, y)`, else y) split over the host workers by rows; per target (a driver loop,
     a few per fit) its blocked magnitude sum, scale and the leaf scale; then every word quantized with
     `quantize_label_word`, split over the host workers by rows. `draws`: the rows a tree's bootstrap draws, 0 without
-    one or without row weights (`choose_scale_drawn`)."""
+    one (`choose_scale_drawn`)."""
     var z = List[Float32](length=max(n * t, 1), fill=Float32(0))
     var zp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(z.unsafe_ptr()))
     var yp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
@@ -446,15 +415,14 @@ def _quantize_targets_host(
             for o in range(t):  # native data loop (one row's targets)
                 var v = yp[i * t + o]
                 if weighted:
-                    v = et_weighted_label(wp[i], v)
+                    v = weighted_label(wp[i], v)
                 zp[o * n + i] = v
 
     host_parallelize(column_task, tasks)
     var exps = List[Int](length=t, fill=0)
     for o in range(t):  # driver-loop: over targets (each target's scale from its column's blocked sum)
-        var mag = host_abs_sum_blocked(Int(z.unsafe_ptr()) + o * n * 4, n)
-        var largest = host_max_abs(Int(z.unsafe_ptr()) + o * n * 4, n) if draws > 0 else Float64(0)
-        var s = choose_scale_drawn(mag, n, draws, largest)
+        var bounds = host_label_bounds(Int(z.unsafe_ptr()) + o * n * 4, n, draws > 0)
+        var s = choose_scale_drawn(bounds.total, n, draws, bounds.largest)
         exps[o] = label_scale_exponent(s)
         scales[o] = Float32(1.0 / s)
         var leaf_scale = s
@@ -480,22 +448,22 @@ def quantize_labels_host(
     """The label vector in deviation 135's fixed point, and its scale.
 
     `choose_scale` takes the sum of magnitudes over the WHOLE label vector,
-    because any node's rows are a subset of it -- 135's bound, which makes
-    accumulator overflow impossible rather than unlikely. The same derivation
+    because any node's rows are a subset of it (135's bound; a bootstrap
+    repeats rows, so with `draws` it is `choose_scale_drawn`'s bound on the
+    drawn total). The same derivation
     `device_regression_check` uses. cpu3-trees: this is the HOST COLUMN
     (CPU fits, checks, benches); the GPU fit quantizes on the device
     (`upload_dataset_labels_quantized`) to the same Int32s and scale.
 
-    `draws`: the rows a tree's bootstrap draws, given by a fit with row
-    weights only (its `y` is then `w * y`; `choose_scale_drawn`).
+    `draws`: the rows a tree's bootstrap draws, 0 without one. A fit with
+    row weights hands `w * y` as `y`.
     """
     # cpu3-trees: the blocked fixed-order sum (`core/abs_sum_blocked`), the
     # same word the device fit (`upload_dataset_labels_quantized`) reads back
     if len(y) < Int(n_rows):
         raise Error("quantize_labels_host: y is shorter than n_rows")
-    var mag = host_abs_sum_blocked(Int(y.unsafe_ptr()), Int(n_rows))
-    var largest = host_max_abs(Int(y.unsafe_ptr()), Int(n_rows)) if draws > 0 else Float64(0)
-    var scale = choose_scale_drawn(mag, Int(n_rows), draws, largest)
+    var bounds = host_label_bounds(Int(y.unsafe_ptr()), Int(n_rows), draws > 0)
+    var scale = choose_scale_drawn(bounds.total, Int(n_rows), draws, bounds.largest)
     var q = List[Int32]()
     for r in range(Int(n_rows)):
         q.append(Int32(quantize(Float64(y[r]), scale)))
