@@ -2643,9 +2643,14 @@ def _raising_mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int
         var key = String("dlpack_metal") if device_type == 8 else String("dlpack_device")
         return _fail(CAPI_REFUSED, _words(key).replace("{device}", String(device_type)))
     var sp = _W64(unsafe_from_address=shape)
+    var count = 1
     for a in range(rank):  # small-loop(the tensor's axes: at most 8)
         if Int(sp[a]) < 0:
             return _fail(CAPI_REFUSED, "ValueError: a DLPack tensor with the negative extent " + String(Int(sp[a])))
+        count *= Int(sp[a])
+    if data == 0 and count > 0:  # (core/dlpack_in.mojo `dlpack_describe`: the same refusal, last before any word)
+        return _fail(CAPI_REFUSED, "ValueError: a DLPack tensor of " + String(count) + " elements with a NULL data "
+            + "pointer")
     var words = _W64(unsafe_from_address=descriptor)
     for w in range(H_STRIDED_WORDS):  # small-loop(the descriptor's 22 words)
         words[w] = Int64(0)
@@ -2807,7 +2812,9 @@ def _lend_arrow_schema_release(schema: Int) abi("C") -> NoneType:
 
 def _lent_array(descriptor: Int, mut ext: List[Int], mut strides: List[Int]) raises -> Int:
     """The rank of the caller's descriptor, its extents and byte strides read into `ext` / `strides`; raised in the
-    core's words: a rank outside 0 .. 8, flags other than 0 (a lend is native elements), a dtype with no element."""
+    core's words (core/interchange_out.mojo `export_source_of_descriptor`, the same checks in the same order): a rank
+    outside 0 .. 8, flags other than 0 (a lend is native elements), a dtype with no element, a negative extent, a NULL
+    data pointer of a non-empty array."""
     var w = _W64(unsafe_from_address=descriptor)
     var rank = Int(w[2])
     if rank < 0 or rank > 8:
@@ -2816,9 +2823,16 @@ def _lent_array(descriptor: Int, mut ext: List[Int], mut strides: List[Int]) rai
         raise Error(_words("lend_flags").replace("{flags}", String(Int(w[4]))))
     if _item(Int(w[1])) == 0:
         raise Error("TypeError: a lent array of dtype word " + String(Int(w[1])) + ": not an element type")
+    var count = 1
     for a in range(rank):  # small-loop(the axes: at most 8)
-        ext[a] = Int(w[6 + a])
+        var extent = Int(w[6 + a])
+        if extent < 0:
+            raise Error("ValueError: a lent array with the negative extent " + String(extent))
+        ext[a] = extent
         strides[a] = Int(w[14 + a])
+        count *= extent
+    if Int(w[0]) == 0 and count > 0:
+        raise Error("ValueError: a lent array of " + String(count) + " elements with a NULL data pointer")
     return rank
 
 
