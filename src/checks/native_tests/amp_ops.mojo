@@ -185,7 +185,7 @@ def test_adam_prepare() raises:
 #   GradScaler   init 4, growth 2, backoff 0.5, interval 1: scale([0.5, -1]) = [2, -4]; unscale [4, 8] -> [1, 2];
 #                a second unscale_ refused in torch's words; update grows 4 -> 8; an update with no check refused;
 #                unscale [inf] -> the step is skipped, update backs off 8 -> 4.
-from autograd.amp_half import amp_half_bits, amp_half_value
+from autograd.amp_half_words import amp_half_bits, amp_half_value
 from autograd.amp_ops import AMP_CELL_MU, AMP_CELL_F7, AMP_PREP_LAMB, AMP_PREP_RADAM, AMP_PREP_ADAFACTOR, op_amp_prepare64
 from autograd.nn_optim_ops import op_amp_nno_step
 from autograd.amp_scaler import (

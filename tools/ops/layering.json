@@ -618,6 +618,8 @@
     {"module": "training/byte_checkpoint_native_run.mojo", "reason": "the checkpoint file read / write words under checkpoint.mojo; imports only the floor (untangle-series-stats)"},
     {"module": "training/checkpoint.mojo", "reason": "the checkpoint file codec (pure byte encode / decode, no state, no device); imports only byte_checkpoint_native_run.mojo and the floor (untangle-series-stats: usermodel/lower.mojo reads a program section)"},
     {"module": "autograd/amp_half.mojo", "reason": "the mixed-precision session words and half-precision step bodies a training step runs per step (sequence/model_train_session_device.mojo); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
+    {"module": "autograd/amp_half_words.mojo", "reason": "the node flags and 16-bit encodings autograd/amp_half.mojo and its fast-only kernels share; imports only autograd/amp_ops.mojo and the column constants"},
+    {"module": "autograd/amp_half_fast.mojo", "reason": "the half-precision Linear's kernels and launches, run per layer call, fast-only: autograd/amp_half.mojo imports them inside its AMP_HALF_KERNELS branches; imports only the floor and leaves"},
     {"module": "autograd/amp_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/amp_scaler.mojo", "reason": "the gradient scaler's step bodies (scale, unscale, step begin / end, update) NnOptim runs per optimizer step; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "autograd/amp_words.mojo", "reason": "words: the mixed-precision marks, part flags and the scaler's admission words; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
