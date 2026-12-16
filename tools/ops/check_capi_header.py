@@ -208,12 +208,19 @@ WAVE1_DEFINES = {"MOJOLEARN_FAMILY_COUNT": 78,  # (the version itself is MOVE_DE
 #: went unchecked and MOVE_DEFINES saw None. A numeric define this cannot read is a problem (UNREAD_RE), never skipped.
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*(?:/\*[^\n]*?\*/[ \t]*|//[^\n]*)?$", re.M)
 UNREAD_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+-?\d+\b[^\n]*$", re.M)
-COMPTIME_RE = re.compile(r"^comptime[ \t]+(\w+)[ \t]*=[ \t]*(-?\d+)\b", re.M)
+#: A Mojo constant is read only when its whole value is one decimal (then at most a `#` comment). Before 2026-12-15 the
+#: number was read up to its first non-digit, so `comptime A = 2 + B` read 2 and `= 1 << 44` read 1; since
+#: tools/ops/gen_core_header.py writes the header's values from this reader, such a misread would have been written
+#: into the header and then compared equal to itself. A constant in any other spelling (an expression, a hex word, a
+#: shift, a typed `comptime A: Int = 3`, `Int64(3)`, another constant's name) is not read: a define that mirrors it is
+#: refused by name ("... does not define"), never written as a guess.
+COMPTIME_RE = re.compile(r"^comptime[ \t]+(\w+)[ \t]*=[ \t]*(-?\d+)[ \t]*(?:#[^\n]*)?$", re.M)
 PROTO_RE = re.compile(r"^int64_t[ \t]+(mojolearn_\w+)[ \t]*\(([^;]*)\)[ \t]*;", re.M)
 EXPORT_RE = re.compile(r"^@export[ \t]*\n(?:@\w+[^\n]*\n)*def[ \t]+(mojolearn_\w+)[ \t]*\(([^)]*)\)", re.M)
 
 
 def comptimes(text):
+    """{name: value} of the module-scope `comptime <name> = <decimal>` lines of a Mojo source (COMPTIME_RE)."""
     return {m.group(1): int(m.group(2)) for m in COMPTIME_RE.finditer(text)}
 
 

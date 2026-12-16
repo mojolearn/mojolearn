@@ -263,6 +263,15 @@ def test_a_mojo_define_is_written_from_its_constant_and_a_typed_one_is_refused()
     assert any("no Mojo constants were read" in p for p in found)
 
 
+def test_a_mojo_constant_is_read_only_as_one_decimal():
+    # (the header's values are written from this reader: a constant in another spelling is not read, so a define that
+    # mirrors it is refused by name, never written from the digits before an operator)
+    text = ("comptime A = 3\ncomptime B = -1  # a comment\ncomptime C = 2 + A\ncomptime D = 1 << 44\n"
+            "comptime E = 0x10\ncomptime F: Int = 5\ncomptime G = Int64(7)\ncomptime H = A\n    comptime I = 9\n"
+            "comptime J = 1.5\n")
+    assert gch._check_module().comptimes(text) == {"A": 3, "B": -1}
+
+
 def test_the_real_mirror_resolves_a_define_by_its_mojo_constant():
     resolve = gch.mojo_constants(ROOT / "src")
     assert isinstance(resolve("MOJOLEARN_OP_FIT"), int) and isinstance(resolve("MOJOLEARN_DTYPE_BOOL"), int)
