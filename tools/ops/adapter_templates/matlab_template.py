@@ -629,9 +629,10 @@ def value_type(p):
     TotalCountNormalizer's columns) "integers" for a param that tells a mask from indices, so the gateway sends a
     logical array as INTEGERS | MOJOLEARN_VALUE_BOOLS and whole numbers as INTEGERS (mojolearn_mex.c `ml_value`).
     Lane leftovers-b (Andrew, 2026-12-08: MATLAB counts from 1 like Julia and R): "|positions" on a parameter the
-    manifest marks positions, read by the test runner (run_tests.m `mc_is_positions`: a case's 0-based record given
-    from 1); the gateway sends the value as given and the core takes it from the state's or the call's base (lane
-    last-g2: the gateway's per-value MOJOLEARN_VALUE_BASE1 mark is deleted); the adapter shifts nothing."""
+    manifest marks positions, shown in the parameter's type text (no MATLAB code reads it: the test runner that did,
+    run_tests.m, is gone); the gateway sends the value as given and the core takes it from the state's or the
+    call's base (lane last-g2: the gateway's per-value MOJOLEARN_VALUE_BASE1 mark is deleted); the adapter shifts
+    nothing."""
     return (p["value"] + ("|integers" if p.get("bools_mask") else "")
             + ("|positions" if p.get("positions") or p.get("position") else ""))
 
@@ -651,6 +652,9 @@ def param_doc(devices, modes, p):
         # lane forms-b (plan "named_value": MultiLabelBinarizer classes): the gateway sends the value as MATLAB holds
         # it, by its "array" type: a cell of texts as TEXTS, an integer-class array as INTEGERS (exact), numbers as ARRAY
         extra += " A cell of texts, an integer array (kept exact) or numbers."
+    if p.get("positions"):
+        # (2026-12-16) the core takes MATLAB's 1 from a position it is given (src/core/index_base.mojo)
+        extra += " A position, counted from 1 as MATLAB counts (0 and negative values are refused)."
     return "%s (%s, %s).%s" % (doc_line(p["doc"]).rstrip("."), p["value"], default, extra)
 
 

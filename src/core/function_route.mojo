@@ -247,13 +247,15 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
 
 def function_run(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                  arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
-                 present: Int = 0) raises -> Int:
+                 present: Int = 0, base: Int = 0) raises -> Int:
     """ONE CALL of function `id` (core/function_call.mojo `function_call_body`): the RESULT handle, 0 when the call
     keeps none. The plan is read, never copied. `present` (0: not asked): one byte per visible output written with its
     presence for these values (lane care-spine: an in-process caller's answer to `function_sizes`' dtype -1)."""
     var plan = function_plan_at(id)
     var hold = ProcessLockHold(plan[].process_lock)  # core/process_lock.mojo: one call of a function at a time
-    var handle = function_call_body(plan[], keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+    # (`base`: the caller's index base, "__index_base__" taken by capi: its row positions arrays taken to 0 once)
+    var handle = function_call_body(plan[], keys, values, array_keys, arrays, dsts, values_out, n_values, present,
+                                    base)
     hold.give()
     return handle
 

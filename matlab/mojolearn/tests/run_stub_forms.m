@@ -25,7 +25,8 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block, @t_list_root_outputs, ...
          @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles, ...
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
-         @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent};
+         @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
+         @t_given_positions_as_matlab_holds_them};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -367,6 +368,14 @@ check(isequal(double(i), [0 1; 2 3]), 'indices');
 only = m.kneighbors(ones(2, 1), 'return_distance', false);
 must(stub_call('stub.last').call, 'value return_distance');
 check(isequal(size(only), [2 2]) && isequal(double(only), [0 1; 2 3]), 'indices alone');
+end
+
+function t_given_positions_as_matlab_holds_them()
+% (2026-12-16) OrderedRMSE fit's permutation is marked "positions": the core takes the state's base 1 once
+% (src/core/index_base.mojo), so the gateway shifts nothing: the stub's record shows the 1-based values sent
+m = mojolearn.OrderedRMSE();
+m = m.fit(reshape(1:10, 5, 2), (1:5)', 'permutation', [3 1 5 2 4]);
+must(rline(stub_call('stub.last').call, 'value permutation'), 'sum=15');  % 3 + 1 + 5 + 2 + 4, not 10
 end
 
 function t_model_bytes_and_path()

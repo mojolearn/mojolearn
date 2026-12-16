@@ -89,6 +89,7 @@ from std.math import nan
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import entry_ref_call, entry_ref_op, entry_ref_vendor
+from core.index_base import index_base_take  # (2026-12-16) a 1-based caller's given positions to the core's 0
 from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a function's TEXT arrays
 # lane w55-fn-verify-tables: the route's type in its own small module (the rows files import it from there)
 from core.function_route_type import FunctionRoute
@@ -413,6 +414,12 @@ struct FunctionArraySpec(Copyable, Movable):
     # FUNCTION_RANK_MAX: a, b its first two extents and c the product of the rest (1 for rank 2); the entry reads the
     # same row-major bytes as (a, b, c)
     var fold_tail: Bool
+    # (2026-12-16) "positions": the array holds ROW POSITIONS the caller gives (fit_ordered_rmse's permutation): a call
+    # made with an index base (R, Julia, MATLAB: "__index_base__") gives them in that base, and the core takes them to
+    # its 0 once, after the contents are admitted and before the entry reads them (`_arrays_from_base`; an element
+    # below the base refused in words), as capi takes a position param's values. Last field: the packed rows number
+    # fields by their place in this struct
+    var positions: Bool
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
         self.name = name^
@@ -450,6 +457,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.min_text = String("")
         self.none_item_text = String("")
         self.fold_tail = False
+        self.positions = False
 
 
 struct FunctionOutputSpec(Copyable, Movable):
@@ -1837,6 +1845,35 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], items: List[List[Int
     return held^
 
 
+def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[FunctionView], mut held: _Held,
+                      base: Int) raises:
+    """(2026-12-16, Andrew: row positions a user GIVES follow the same index base as the ones they receive) Each
+    array the schema marks "positions" (FunctionArraySpec.positions: fit_ordered_rmse's permutation), as admitted
+    (int32 or int64, the caller's or a held cast), written ONCE into a held buffer of the same dtype with `base` taken
+    from every element (core/index_base.mojo `index_base_take`: one pass, split over the host's cores); the entry and
+    its checks (the bijection) read the 0-based copy. Never the caller's buffer. An element below the caller's base (a
+    1-based caller's 0 or a negative, -1 included: a positions array has no "none") is refused in words naming the
+    array, never turned into -1 or the last row. Only a call given a base (R, Julia, MATLAB) pays it."""
+    ref lay = plan.layout
+    for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
+        if not lay.arrays[i].positions or view_of[i] < 0 or held.address[i] == 0:
+            continue
+        var n = arrays[view_of[i]].count()
+        var code = held.dtype[i] & 255
+        if code != MEMBER_I64 and code != MEMBER_I32:
+            continue  # (the generator admits int32 / int64 positions arrays only)
+        var width = 8 if code == MEMBER_I64 else 4
+        var buffer = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
+        var dst = Int(buffer.unsafe_ptr())
+        var bad = index_base_take(held.address[i], dst, n, code, base, False)
+        if bad >= 0:
+            raise Error("ValueError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
+                + String(base) + " in this language; its element " + String(bad + base) + " is below " + String(base)
+                + " (0 and negative values name no position here)")
+        held.address[i] = dst
+        held.buffers.append(buffer^)
+
+
 def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) raises -> Tuple[Int, Int]:
     """ONE array (spec `i`) as the entry reads it: (address, dtype). Borrowed when the entry takes the caller's dtype
     and layout, else cast or copied ONCE into a buffer appended to `buffers`; the finite verdict when the schema asks.
@@ -2312,7 +2349,7 @@ def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: L
 
 def function_call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                        arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
-                       n_values: Int, present: Int = 0) raises -> Int:
+                       n_values: Int, present: Int = 0, base: Int = 0) raises -> Int:
     """ONE CALL of `plan`'s function (module note, THE CALL): `keys` / `values` its named values (the core's
     values: capi `_c_named`'s), `arrays` its arrays by `array_keys`, `dsts` one per visible output (an ARRAY
     output's, else not given), `values_out` `n_values` doubles for the visible scalars. Answers the RESULT handle
@@ -2351,8 +2388,9 @@ def _function_call_one(plan: FunctionPlan, keys: List[String], values: List[Sche
         # writer reads them); every call of such a function copied both
         var json_values = values.copy()
         member_param_json_texts(plan.params, keys, json_values)
-        return _function_call_arrays(plan, keys, json_values, array_keys, arrays, dsts, values_out, n_values, present)
-    return _function_call_arrays(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+        return _function_call_arrays(plan, keys, json_values, array_keys, arrays, dsts, values_out, n_values, present,
+                                     base)
+    return _function_call_arrays(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base)
 
 
 def function_per_key_given(plan: FunctionPlan, array_keys: List[String]) -> Bool:
@@ -2616,14 +2654,15 @@ def function_text_matrices(plan: FunctionPlan, array_keys: List[String], arrays:
 
 def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                           arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
-                          n_values: Int, present: Int) raises -> Int:
+                          n_values: Int, present: Int, base: Int) raises -> Int:
     """`function_call_body` after the JSON texts: a rank-1 TEXT array of a "[m,t]" spec given its [values, bytes] form
     (`function_text_matrices`), an array given as a table of Arrow number columns admitted once
     (lane caps-behind-c: core/arrow_table_plan.mojo `table_numeric_array`, the old door's pyarrow / Polars array read;
     was refused here), then the strided arrays, then the dense body. One bit test per array for every other call."""
     if function_text_vectors(plan, array_keys, arrays):
         var widened = function_text_matrices(plan, array_keys, arrays)
-        return _function_call_arrays(plan, keys, values, array_keys, widened, dsts, values_out, n_values, present)
+        return _function_call_arrays(plan, keys, values, array_keys, widened, dsts, values_out, n_values, present,
+                                     base)
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
         if (arrays[i].dtype & _FUNCTION_LAYOUT_DEVICE) != 0 and arrays[i].data != 0:
             # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor, capi mojolearn_dlpack_describe) is
@@ -2638,10 +2677,10 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
             var table_held = List[List[UInt64]]()
             var tabled = _table_views(array_keys, arrays, table_held)
             var handle = _function_call_described(plan, keys, values, array_keys, tabled, dsts, values_out, n_values,
-                                                  present)
+                                                  present, base)
             _ = len(table_held)  # the admitted tables are read through `tabled` up to here
             return handle
-    return _function_call_described(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+    return _function_call_described(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base)
 
 
 def _table_views(array_keys: List[String], arrays: List[FunctionView],
@@ -2666,7 +2705,7 @@ def _table_views(array_keys: List[String], arrays: List[FunctionView],
 
 def _function_call_described(plan: FunctionPlan, keys: List[String], values: List[SchemaValue],
                              array_keys: List[String], arrays: List[FunctionView], dsts: List[FunctionView],
-                             values_out: Int, n_values: Int, present: Int) raises -> Int:
+                             values_out: Int, n_values: Int, present: Int, base: Int) raises -> Int:
     """`_function_call_arrays` after the tables: the strided arrays admitted, then the dense body."""
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
         if ((arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0 and arrays[i].data != 0) or (
@@ -2676,11 +2715,11 @@ def _function_call_described(plan: FunctionPlan, keys: List[String], values: Lis
             var shapes = List[List[Int64]]()
             var resolved = _strided_views(plan, array_keys, arrays, held, shapes)
             var handle = _function_call_dense(plan, keys, values, array_keys, resolved, dsts, values_out, n_values,
-                                              present)
+                                              present, base)
             _ = len(held)  # the converted copies and the extents are read through `resolved` up to here
             _ = len(shapes)
             return handle
-    return _function_call_dense(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+    return _function_call_dense(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base)
 
 
 def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView],
@@ -2790,7 +2829,7 @@ def function_strided_shapes(arrays: List[FunctionView]) raises -> List[FunctionV
 
 def _function_call_dense(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                          arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
-                         n_values: Int, present: Int) raises -> Int:
+                         n_values: Int, present: Int, base: Int) raises -> Int:
     """`function_call_body` once every array is dense (the body before interface version 14, unchanged)."""
     if function_text_labels(plan, keys, values):
         var rest_keys = List[String]()
@@ -2802,11 +2841,11 @@ def _function_call_dense(plan: FunctionPlan, keys: List[String], values: List[Sc
         function_text_labels_split(plan, keys, values, array_keys, arrays, rest_keys, rest_values, all_keys,
                                    all_arrays, codes, texts)
         var handle = _call_body(plan, rest_keys, rest_values, all_keys, all_arrays, dsts, values_out, n_values,
-                                present)
+                                present, base)
         _ = len(codes)  # the coded labels are read through the views above: alive past the call
         _ = len(texts)  # the TEXT labels likewise
         return handle
-    return _call_body(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+    return _call_body(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base)
 
 
 def function_check_head(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], given_at: List[Int],
@@ -2865,7 +2904,7 @@ def function_check_shaped(plan: FunctionPlan, keys: List[String], values: List[S
 
 def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
-               present: Int) raises -> Int:
+               present: Int, base: Int) raises -> Int:
     """THE CALL (module note): `function_call_body`'s one body. `present` (0: not asked) the address of one byte per
     visible output, written with its presence for these values (lane care-spine)."""
     ref lay = plan.layout
@@ -2901,6 +2940,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     function_check_shaped(plan, keys, values, view_of, arrays, read, read_done, at)
     # 4. the contents
     var held = _admit_contents(plan, view_of, items, arrays)
+    if base != 0:
+        _arrays_from_base(plan, view_of, arrays, held, base)  # (the caller's row positions to the core's 0)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_DATA)) != 0:
         _read_once(read, read_done, e, keys, values)
         schema_check_given(e, read, SCHEMA_STAGE_FIT_DATA, True, at)

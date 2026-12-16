@@ -906,6 +906,9 @@ def column_doc(e, p):
     if p["name"] == "numeric_mode":
         return " Kernels exist for: %s; the loaded library runs one of them (mojolearn_column())." % (
             ", ".join(e["modes"]))
+    if p.get("positions"):
+        # (2026-12-16) the core takes Julia's 1 from a position it is given (src/core/index_base.mojo)
+        return " A position, counted from 1 as Julia counts (0 and negative values are refused)."
     return ""
 
 

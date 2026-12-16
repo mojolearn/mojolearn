@@ -25,6 +25,7 @@ from core.member_param_tree import (
     SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT, tree_kind, tree_count, tree_word, tree_end, tree_check,
     tree_nested_of,
 )
+from core.index_base import index_base_given_ok  # (2026-12-16) the one rule of a position a 1-based caller gives
 
 #: ColumnTransformer's column selections in a transformers value's runs (ensemble/meta_union_run.mojo UNION_SEL_*,
 #: restated: core imports no family module)
@@ -155,6 +156,11 @@ def meta_columns_based(name: String, mut values: List[SchemaValue], keys: List[S
                 for j in range(count):  # small-loop(one entry's indices or bounds)
                     var w = listed.numbers[at + 2 + j]
                     if w != _NONE_BOUND and not (sel == _SEL_SLICE and j == 2):  # (a slice's step is no position)
+                        if not index_base_given_ok(Int64(w), base, False):
+                            # (2026-12-16) a 1-based caller's 0 or negative column names no column (Python's
+                            # negative columns count from the end): refused, never read as the last column
+                            raise Error("ValueError: ColumnTransformer: a transformers entry's columns count from "
+                                + String(base) + " in this language: got " + String(Int64(w)))
                         listed.numbers[at + 2 + j] = w - Float64(base)
             at += 2 + count
         values[k] = listed^

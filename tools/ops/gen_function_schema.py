@@ -218,6 +218,8 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # lane thin5-core (D3; was python_capi `_chains`): a "[a,b] or [a,b,c]" array taken at ANY rank 2 .. 8,
               # its axes past the second folded into c (their product; 1 for rank 2) (FunctionArraySpec.fold_tail)
               "fold_tail",
+              # (2026-12-16) row positions the caller gives, in the call's index base (FunctionArraySpec.positions)
+              "positions",
               # lane wire-gen2 (p1b2 W-TUPLE; manifest only): this array is item `item` of the Python tuple argument
               # `param` (eval_set=(X_eval, y_eval[, group_id]))
               "python_tuple",
@@ -1339,6 +1341,14 @@ def check_array(gen, f, a, w, req):
         # schema declaring one would promise a form every call refuses)
         elif "C128" in (a.get("cast_from") or []):
             gen.problem(w, "an inplace array is never cast from C128 (no complex write-back): drop C128 from cast_from")
+    if "positions" in a:
+        # (2026-12-16) an integer array of row positions the caller gives: a 1-based caller's are taken to 0 by the core
+        # (core/function_call.mojo `_arrays_from_base`), which reads int32 / int64 elements only
+        if a["positions"] is not True:
+            gen.problem(w, "positions takes true (the caller's row positions, in its index base)")
+        elif (not set(a.get("dtypes") or []) <= {"I32", "I64"} or not set(a.get("cast_from") or []) <= {"I32", "I64"}
+              or a.get("inplace") or a.get("list")):
+            gen.problem(w, "a positions array takes and casts int32 / int64 only, and is neither inplace nor a list")
     if "unchanged_pack" in a:
         # lane w3-audit: {"int": k}, set to 1 by the entry when the call left this in-place array as it was; the core
         # then writes no cast back (core/function_call.mojo FunctionArraySpec.unchanged_slot)
@@ -2404,6 +2414,8 @@ def manifest_array(a):
         out["sparse"] = dict(a["sparse"])
     if a.get("none_positional"):
         out["none_positional"] = True
+    if a.get("positions"):
+        out["positions"] = True  # (2026-12-16) row positions the caller gives, in its index base; the core takes them
     if "adapter_filled" in a:
         out["adapter_filled"] = a["adapter_filled"]  # lane integ2 (misc-b2 W-DIGEST): filled from that argument
     if "default_python" in a:
@@ -2597,6 +2609,8 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.any_rank = True" % v)
         if a.get("fold_tail"):
             out.append("    %s.fold_tail = True" % v)  # lane thin5-core (D3; FunctionArraySpec.fold_tail)
+        if a.get("positions"):
+            out.append("    %s.positions = True" % v)  # (2026-12-16; FunctionArraySpec.positions)
         if a.get("list"):
             # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; FunctionArraySpec, W2-CORE)
             out.append("    %s.list = True" % v)
