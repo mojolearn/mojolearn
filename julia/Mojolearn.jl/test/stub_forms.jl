@@ -212,6 +212,15 @@ end
         close(m)
     end
 
+    @testset "a position Julia gives goes as Julia holds it, from 1" begin
+        # (2026-12-16) OrderedRMSE fit's permutation is marked "positions": the core takes the state's base 1 once
+        # (src/core/index_base.mojo), so Julia shifts nothing: the stub's record shows the 1-based values sent
+        m = ML.OrderedRMSE()
+        ML.fit!(m, reshape(collect(1.0:10.0), 5, 2), collect(1.0:5.0); permutation = [3, 1, 5, 2, 4])
+        @test occursin("sum=15", line(stubcall("stub.last"), "value permutation"))  # 3 + 1 + 5 + 2 + 4, not 10
+        close(m)
+    end
+
     @testset "a method output marked absent by the core is left out" begin
         # the stub's kneighbors leaves the distances out under return_distance=false and marks them 0 in "@present"
         nn = ML.NearestNeighbors(n_neighbors = 2)
