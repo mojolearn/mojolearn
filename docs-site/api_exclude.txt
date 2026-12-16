@@ -48,6 +48,11 @@ check	compares a GPU answer with the CPU answer: the CPU column compares nothing
 # Leaves only after an Apple check of a fast library.
 linalg_fast	Apple GPU kernels of the fast mode: to_bf16, from_bf16 and matmul_bf16 run only in a fast library on an Apple GPU, which no recorded column is; matmul_fused and has_fused name a fused-epilogue arm deleted on 2026-11-15, so every library refuses matmul_fused
 
+# REMOVE AFTER THE PYTHON FORMS TEST PASSES: these two leave when test_array_real_and_imag
+# (python_capi/tests/test_stub_forms.py, run by tools/ops/adapter_forms.sh) passes.
+Array.real	its forms test is written and not yet run
+Array.imag	its forms test is written and not yet run
+
 # Unfinished.
 ExperimentalTwoLevelFeatureFreq	its name says experimental: to be finished under a final name or retired
 
@@ -55,8 +60,10 @@ ExperimentalTwoLevelFeatureFreq	its name says experimental: to be finished under
 Session.profile_reset	internal: development diagnostic of kernel launches
 Session.profile_report	internal: development diagnostic of kernel launches
 
-# Parameters with no test (a record only, see the forms above): the streamed fits are verified for
-# GRURegressor.fit and GRUClassifier.fit alone.
+# REMOVE AFTER THE NATIVE CHECK PASSES: the group below leaves when parity_c_stream_check's
+# test_recurrent_source_equals_arrays (tests/native/parity_c_stream.mojo) passes on the CPU column; it compares
+# each streamed fit with the same fit given arrays. Until then these streamed fits have no run test.
+# Parameters (a record only, see the forms above).
 LSTMRegressor.fit:source	no verify test or replayed case gives it a BatchSource
 LSTMRegressor.partial_fit:source	no verify test or replayed case gives it a BatchSource
 LSTMRegressor.partial_fit:steps	no verify test or replayed case gives it a BatchSource
