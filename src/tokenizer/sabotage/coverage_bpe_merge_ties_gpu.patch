@@ -24,15 +24,15 @@ diff --git a/tokenizer/gpu/bpe_gpu.mojo b/tokenizer/gpu/bpe_gpu.mojo
 diff --git a/tokenizer/gpu/bpe_train_gpu.mojo b/tokenizer/gpu/bpe_train_gpu.mojo
 --- a/tokenizer/gpu/bpe_train_gpu.mojo
 +++ b/tokenizer/gpu/bpe_train_gpu.mojo
-@@ -45,6 +45,7 @@
- One pre-token is rewritten by one thread; the groups are the parallel axis."""
+@@ -49,6 +49,7 @@
+ each run), then a prefix sum and a copy to close the gaps: more launches in every merge and a second buffer of ids."""
  from std.atomic import Atomic, Ordering
  from std.memory import stack_allocation
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the define test below
  from max.gpu import block_idx, thread_idx
  from max.gpu.host import DeviceBuffer, DeviceContext
  from max.gpu.memory import AddressSpace
-@@ -454,6 +455,9 @@ def gpu_train_select_kernel(
+@@ -463,6 +464,9 @@ def gpu_train_select_kernel(
          st.unsafe_store(S_NSEL, Int32(0))
          return
      var best = sk[0]
