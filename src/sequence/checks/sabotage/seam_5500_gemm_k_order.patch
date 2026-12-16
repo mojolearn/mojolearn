@@ -28,8 +28,8 @@ diff --git a/sequence/ops.mojo b/sequence/ops.mojo
 index 84588c3107..e1e34be7c1 100644
 --- a/sequence/ops.mojo
 +++ b/sequence/ops.mojo
-@@ -502,7 +502,8 @@ def gemm_dot(
-     comptime if FAST_BUILD:
+@@ -505,7 +505,8 @@ def gemm_dot(
+         from sequence.ops_fast import gemm_dot_fast
          return gemm_dot_fast(pa, abase, sak, pb, bbase, sbk, K, acc0)
      var acc = acc0
 -    comptime if SEQUENCE_HOST_SABOTAGE:
