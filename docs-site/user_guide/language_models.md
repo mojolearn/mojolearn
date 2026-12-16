@@ -122,7 +122,10 @@ Batches read only the corpus's training range, so no step reads a validation or 
 
 `mojolearn.models.CausalLM.load` builds a model from a directory holding `config.json` and
 `model.safetensors` (or a sharded index). `models.Tokenizer.from_pretrained` reads `tokenizer.json` for
-byte-level BPE families.
+byte-level BPE families and gives the ids Hugging Face's `tokenizers` gives, special tokens in the text
+included (`allow_special=False` reads them as ordinary text). The files checked against Hugging Face's ids:
+GPT-2, RoBERTa, Pythia, Mamba, OLMo, Phi-2, Falcon-RW, SmolLM, SmolLM2, StarCoder2, Qwen2.5, Qwen3 and
+Llama 3.2. `encode` returns a list of ints.
 
 ```python
 from mojolearn import Array

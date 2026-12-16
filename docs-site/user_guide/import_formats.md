@@ -164,6 +164,21 @@ pattern is one of these (`mojolearn.models.tokenizer.pattern_name` names the pat
 - `llama3`: `(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+`
 - `qwen2`: `(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+`
 
+The cut is the `pre_tokenizer`'s `ByteLevel` step (the `gpt2` pattern) or a `Split` step with one of
+these patterns, in a `Sequence` that may start with a `Digits` step (each number alone, or runs of
+numbers, as SmolLM2 and StarCoder use). Added tokens are matched before the cut, leftmost and longest
+first, as Hugging Face's `encode` matches them: the special ones too, unless `allow_special=False`
+(their characters are then ordinary text, for untrusted input); `lstrip` and `rstrip` take the
+whitespace beside a token into it. Token ids are the file's own, wherever the added tokens sit in the
+vocabulary; a file whose ids do not follow its merge list (RoBERTa) is merged in the list's order, as
+Hugging Face merges it. A file without `model.type` (GPT-2, RoBERTa) is read as BPE. The normalizer
+is none or NFC.
+
+The release check compares these public files with Hugging Face's own ids: GPT-2, RoBERTa, Pythia,
+Mamba (the GPT-NeoX vocabulary), OLMo, Phi-2, Falcon-RW, SmolLM, SmolLM2, StarCoder2, Qwen2.5, Qwen3
+and Llama 3.2. Not read: SentencePiece-style BPE (`byte_fallback`: Llama 2, Mistral, TinyLlama), a
+`Split` with other regexes (DeepSeek-Coder), WordPiece and Unigram.
+
 ## Mojolearn's byte-level checkpoints
 
 A directory whose `config.json` has `"format": "mojolearn.byte-lm"` loads with `mojolearn.models.CausalLM.load` as a

@@ -67,7 +67,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.neural_context import process_ctx
 from tokenizer.encoding import BpeTokenizer
-from tokenizer.impl.ranks import RankTable
+from tokenizer.impl.ranks import RankTable, pair_priority
 from tokenizer.impl.unicode_class import UnicodeClasses
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -440,12 +440,15 @@ def gpu_start_kernel(
 def gpu_merge_kernel(
     text: U8P, offs: I64P, ndocs: Int64, n: Int64, tflag: U8P, arena: U8P, toff: I64P, tlen: I64P,
     buckets: I64P, tmask: Int64, eot_id: Int64, bnd: I32P, outi: I32P, cnt: I32P, st: I32P,
+    prio: I64P, left: I64P, pairs: Int64, whole_first: Int64,
 ):
     """One thread per byte; a thread whose byte starts a piece runs `bpe_append` over it (the
     lowest-rank adjacent pair merged until none has a rank) and writes its ids at outi[b ...] and
     their count at cnt[b]; every other byte writes count 0. An `<|endoftext|>` piece is the eot id.
     The piece's boundary list lives at bnd[2b ...] (pieces are disjoint and at least one byte
-    long, so the ranges [2b, 2b + len + 1) are disjoint)."""
+    long, so the ranges [2b, 2b + len + 1) are disjoint). With `pairs` the host's pair rule
+    (tokenizer/impl/ranks.mojo `pair_priority`, `prio` / `left` per id) ranks a pair, and the whole
+    piece is looked up first only with `whole_first`; without it `prio` / `left` are never read."""
     var b = _gtid()
     if b >= Int(n):
         return
@@ -464,11 +467,12 @@ def gpu_merge_kernel(
         e += 1
     var plen = e - b
     var tm = Int(tmask)
-    var whole = _rank(text, b, plen, arena, toff, tlen, buckets, tm)
-    if whole >= 0:
-        outi.unsafe_store(b, Int32(whole))
-        cnt.unsafe_store(b, Int32(1))
-        return
+    if whole_first != 0:
+        var whole = _rank(text, b, plen, arena, toff, tlen, buckets, tm)
+        if whole >= 0:
+            outi.unsafe_store(b, Int32(whole))
+            cnt.unsafe_store(b, Int32(1))
+            return
     var bo = 2 * b
     for i in range(plen + 1):
         bnd.unsafe_store(bo + i, Int32(b + i))
@@ -479,6 +483,8 @@ def gpu_merge_kernel(
         for k in range(nb - 2):
             var lo = Int(bnd[bo + k])
             var r = _rank(text, lo, Int(bnd[bo + k + 2]) - lo, arena, toff, tlen, buckets, tm)
+            if pairs != 0 and r >= 0:
+                r = pair_priority(r, Int(bnd[bo + k + 1]) - lo, Int(left[r]), Int(prio[r]))
             if r >= 0 and (best_at < 0 or r < best_rank):
                 best_rank = r
                 best_at = k
@@ -1114,6 +1120,7 @@ def bpe_gpu_encode_device(
     ctx.enqueue_function[gpu_merge_kernel](
         text, offs, Int64(ndocs), Int64(n), _p8(tflag), _p8(table.arena), _p64(table.toff), _p64(table.tlen),
         _p64(table.buckets), Int64(table.mask), Int64(eot_id), _p32(bnd), _p32(outi), _p32(cnt), st,
+        _p64(table.toff), _p64(table.toff), Int64(0), Int64(1),  # ranks are ids here: no pair rule, never read
         grid_dim=nblk, block_dim=BPE_TPB,
     )
     _scan(ctx, _p32(cnt), _p32(pfx), st, n)

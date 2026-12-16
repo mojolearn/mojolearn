@@ -1140,13 +1140,18 @@ def _spelling(b: Int) -> Int:
     return 256 + n
 
 
+comptime LM_BYTE_LEVEL_CUT = "{\"type\": \"ByteLevel\", \"use_regex\": true}"
+
+
 def lm_write_tokenizer_json(directory: String, merges_json: String, vocab_extra: String, added_json: String,
-                            normalizer_json: String) raises:
+                            normalizer_json: String,
+                            pre_tokenizer_json: String, post_processor_json: String) raises:
     """A byte-level BPE tokenizer.json (capi/tests/smoke_p3lm3.h `p3lm3_write_tokenizer`): the 256 single bytes
-    (id = byte) spelled as GPT-2 spells them, then `vocab_extra`, the merges JSON list, the added tokens JSON list and
-    the normalizer JSON ('null' or '{"type": "NFC"}')."""
-    var json = String("{\"normalizer\": ") + normalizer_json + ", \"pre_tokenizer\": {\"type\": \"ByteLevel\", "
-    json += "\"use_regex\": true}, \"decoder\": {\"type\": \"ByteLevel\"}, \"post_processor\": null, "
+    (id = byte) spelled as GPT-2 spells them, then `vocab_extra`, the merges JSON list, the added tokens JSON list,
+    the normalizer JSON ('null' or '{"type": "NFC"}'), the pre_tokenizer JSON (`LM_BYTE_LEVEL_CUT`, or another) and
+    the post_processor JSON ('null', or a template)."""
+    var json = String("{\"normalizer\": ") + normalizer_json + ", \"pre_tokenizer\": " + pre_tokenizer_json
+    json += ", \"decoder\": {\"type\": \"ByteLevel\"}, \"post_processor\": " + post_processor_json + ", "
     json += "\"added_tokens\": " + added_json + ", \"model\": {\"type\": \"BPE\", \"merges\": " + merges_json
     json += ", \"vocab\": {"
     for b in range(256):  # small-loop(256 byte spellings)

@@ -151,9 +151,9 @@ def test_the_release_word_marks_a_release_check_and_is_no_column(tmp_path, capsy
     assert ncr.release_only(tmp_path) == {"heavy"}
     assert ncr.main(["list", "--root", str(tmp_path), "--column", "gpu"]) == 0
     assert capsys.readouterr().out.split() == ["heavy", "plain"]
-    # the repository's four release checks carry it
+    # the repository's five release checks carry it
     assert {"release_multi_gpu_check", "release_tree_import_check", "release_byte_lm_check",
-            "release_pretrained_check"} <= ncr.release_only(ROOT)
+            "release_pretrained_check", "release_hf_tokenizers_check"} <= ncr.release_only(ROOT)
 
 
 def test_testsuite_files_at_the_top_of_checks(tmp_path, capsys):

@@ -45,15 +45,25 @@ def hex2(b: Int) -> String:
     return hex_of(one, 0, 1)
 
 
-def table_from_tokens(arena: List[UInt8], lengths: List[Int]) raises -> RankTable:
+def table_from_tokens(arena: List[UInt8], lengths: List[Int], holes: Bool = False) raises -> RankTable:
     """A rank table from token bytes back to back in rank order (rank = id).
-    Refuses an empty token, a repeated token and a missing single byte."""
+    Refuses an empty token, a repeated token and a missing single byte.
+
+    With `holes`, a zero length is an id the table holds no bytes for (a
+    tokenizer.json id owned by an added token, or one its vocabulary skips):
+    it keeps its place, so every other id and every merge rank stay what the
+    file says, and it is never inserted in the lookup, so no text reaches it
+    and the merge loop never ranks it."""
     var n = len(lengths)
     var table = RankTable()
     table._reserve(n)
     var at = 0
     for k in range(n):
         var m = lengths[k]
+        if m == 0 and holes:
+            table.offset.append(len(table.arena))
+            table.length.append(0)
+            continue
         if m <= 0:
             raise Error("ValueError: token " + String(k) + " is empty")
         if at + m > len(arena):
@@ -152,11 +162,22 @@ struct MergeCheck(Movable):
     var last: Int
     var made: List[Bool]
     var count: Int
+    var pairs_allowed: Bool
+    """A tokenizer.json (Hugging Face merges by merge position): results
+    whose ids do not rise are read under the pair rule (ranks.mojo
+    `RankTable.prio`) instead of refused."""
+    var rising: Bool
+    var prio: List[Int]
+    var left: List[Int]
 
     def __init__(out self, n_tokens: Int):
         self.last = -1
         self.made = List[Bool](length=n_tokens, fill=False)
         self.count = 0
+        self.pairs_allowed = False
+        self.rising = True
+        self.prio = List[Int](length=n_tokens, fill=-1)
+        self.left = List[Int](length=n_tokens, fill=0)
 
 
 def check_merge(
@@ -195,7 +216,18 @@ def check_merge(
             + spell_bytes(ab, 0, len(ab))
             + " is not a token"
         )
-    if m <= chk.last or m <= ia or m <= ib:
+    if chk.made[m]:
+        # one merge per result: the pair rule keeps one (left part, position) per id
+        raise Error(
+            "ValueError: " + label + ": the merge result " + spell_bytes(ab, 0, len(ab))
+            + " is made by an earlier merge too"
+        )
+    chk.prio[m] = chk.count
+    chk.left[m] = len(a)
+    if chk.rising and (m <= chk.last or m <= ia or m <= ib) and chk.pairs_allowed:
+        # merging by id would not follow this list: the pair rule reads it exactly (ranks.mojo)
+        chk.rising = False
+    if chk.rising and (m <= chk.last or m <= ia or m <= ib):
         raise Error(
             "ValueError: "
             + label
@@ -217,12 +249,25 @@ def check_loose(table: RankTable, chk: MergeCheck, ignore_merges: Bool) raises:
     if ignore_merges:
         return
     for i in range(table.n_tokens()):
-        if not chk.made[i] and table.length[i] != 1:
+        # a hole (length 0, `table_from_tokens` with holes) holds no token to make
+        if not chk.made[i] and table.length[i] > 1:
             raise Error(
                 "ValueError: id "
                 + String(i)
                 + " is neither a single byte nor made by a merge"
             )
+
+
+def has_loose(table: RankTable, chk: MergeCheck) -> Bool:
+    """A token of more than one byte that no merge makes (FacebookAI/roberta-base's
+    `<|endoftext|>` and `madeupword0000` ..): Hugging Face never reaches it by
+    merging, so a tokenizer.json holding one is read under the pair rule
+    (ranks.mojo `RankTable.prio`), where merging by concatenation cannot reach
+    it either."""
+    for i in range(table.n_tokens()):  # driver-loop: over vocabulary entries, once per load
+        if not chk.made[i] and table.length[i] > 1:
+            return True
+    return False
 
 
 def split_merge_line(line: List[UInt8], mut a: List[UInt8], mut b: List[UInt8]) -> Bool:

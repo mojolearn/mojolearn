@@ -745,6 +745,47 @@ def test_array_from_list_rounds_each_double_once():
     assert ml.Array.from_list(values, "<f4").tobytes() == pyarray("f", values).tobytes()
 
 
+def test_array_from_list_takes_an_array_or_a_buffer_as_its_row():
+    # (2026-12-16, lane w407a) `lm.generate(Array.from_list([tok.encode(text)], "<i4"), 8)` works as written whether
+    # encode answers Python's list (it does) or an Array: a nested Array, NumPy array, array.array, memoryview or
+    # bytes is its row, with the same dtype rules (a float into an integer dtype and an integer out of range refused)
+    ids = [50256, 3, 0]
+    want = ml.Array.from_list([ids], "<i4")
+    assert want.shape == (1, 3)
+    for row in (ml.Array.from_list(ids, "<i8"), np.array(ids, dtype=np.int64), pyarray("q", ids),
+                memoryview(pyarray("q", ids))):
+        got = ml.Array.from_list([row], "<i4")
+        assert got.shape == (1, 3) and got.tobytes() == want.tobytes()
+    assert ml.Array.from_list([b"\x01\x02"], "|u1").tolist() == [[1, 2]]
+    assert ml.Array.from_list([ml.Array.from_list([1, 2], "<i4"), [3, 4]], "<i8").tolist() == [[1, 2], [3, 4]]
+    with pytest.raises((TypeError, ValueError, OverflowError)):
+        ml.Array.from_list([ml.Array.from_list([1.5, 2.0], "<f8")], "<i4")
+    with pytest.raises((TypeError, ValueError, OverflowError)):
+        ml.Array.from_list([np.array([2 ** 40], dtype=np.int64)], "<i4")
+    with pytest.raises(ValueError):
+        ml.Array.from_list([ml.Array.from_list([1, 2], "<i4"), [3]], "<i4")
+
+
+def test_a_tokenizers_ids_are_answered_as_pythons_list():
+    # (2026-12-16, lane w407a) the methods the manifest marks "python_result" "list" / "lists" / "bytes_list" answer
+    # Python's list, as 0.9.0 did: `tok.encode(x) == [1, 2]` is a plain comparison
+    assert gen._M_Tokenizer_encode.python_list == "list"
+    assert gen._M_Tokenizer_encode_bytes.python_list == "list"
+    assert gen._M_Tokenizer_pretokenize.python_list == "bytes_list"
+    assert gen._M_BpeTokenizer_encode.python_list == "list"
+    assert gen._M_BpeTokenizer_encode_bytes.python_list == "list"
+    assert gen._M_BpeTokenizer_encode_batch.python_list == "lists"
+    ids = rt._python_list("list", {"ids": ml.Array.from_list([1, 2], "<i8")}, ("ids",))
+    assert ids == [1, 2] and type(ids) is list and all(type(i) is int for i in ids)
+    batch = rt._python_list("lists", {"ids": np.array([5, 6, 7], dtype=np.int32),
+                                      "counts": np.array([2, 0, 1], dtype=np.int64)}, ("ids", "counts"))
+    assert batch == [[5, 6], [], [7]]
+    pieces = rt._python_list("bytes_list", {"bytes": np.frombuffer(b"the cat", dtype=np.uint8),
+                                            "offsets": np.array([0, 3, 7], dtype=np.int64)}, ("bytes",))
+    assert pieces == [b"the", b" cat"]
+    assert rt._python_list("list", {}, ("ids",)) is None
+
+
 def test_array_is_described_in_the_dtype_it_was_made():
     # (old test_runtime.py test_an_array_is_described_in_the_dtype_it_was_made)
     u16 = rt.Array.from_buffer(pyarray("H", [1, 2, 3, 4]))

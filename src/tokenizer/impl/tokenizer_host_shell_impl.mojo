@@ -36,7 +36,7 @@ from tokenizer.impl.vocab_build import (
 )
 from tokenizer.vocab import VocabTokenizer
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
-from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_FREE, TOK_GPU_OP_BPE_FREE
+from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_BPE_FREE
 from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe
 
 comptime TOKENIZER_HOST_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_HOST_SABOTAGE"]()
@@ -56,8 +56,7 @@ struct BpeHandle(Movable, Writable):
     var gpu_only: Bool
     # device='gpu' (lane FW-LM2 wave 6): the GPU tokenizer image's handle
     # word of the same tables on the device (TOK_GPU_OP_BPE_LOAD; 0 on the
-    # host route) and that image's entry, resolved once at connection, as
-    # `VocabHandle`. The device tables are released through the entry when
+    # host route) and that image's entry, resolved once at connection. The device tables are released through the entry when
     # this handle goes (they were the Python-owned `_GpuBpeHandle` in the
     # tokenizer's `_gpu` field).
     var gpu_table: Int
@@ -106,50 +105,6 @@ struct BpeTrainedHandle(Movable, Writable):
 
     def write_repr_to(self, mut writer: Some[Writer]):
         writer.write("_BpeTrainedHandle(trained=", Bool(self.vocab), ")")
-
-
-struct VocabHandle(Movable, Writable):
-    """Python-owned `mojolearn.models.Tokenizer` lifetime: the rank table,
-    the pattern and the added tokens (`tokenizer/vocab.mojo`).
-
-    device='gpu' (lane vdf2-tokmodel): `gpu_table` is the GPU tokenizer
-    image's handle word of the same tables on the device (0 on the host
-    route), `gpu_entry` that image's entry, resolved once at connection.
-    Every operation routes on `gpu_table`, which it already holds after the
-    one downcast: no added lookup per call. The device table is released
-    through the entry when this handle goes. `max_bytes` and `n_vocab` are
-    the table's longest token and id bound, kept so a call never rescans."""
-
-    var tok: Optional[VocabTokenizer]
-    var gpu_table: Int
-    var gpu_entry: EntryRef
-    var max_bytes: Int
-    var n_vocab: Int
-
-    def __init__(out self):
-        self.tok = Optional[VocabTokenizer]()
-        self.gpu_table = 0
-        self.gpu_entry = entry_ref_unresolved()
-        self.max_bytes = 1
-        self.n_vocab = 0
-
-    def __del__(deinit self):
-        # tp_dealloc holds the GIL; the entry touches none (a GIL-free
-        # dispatch). Best effort: nothing can be reported from here.
-        if self.gpu_table != 0:
-            try:
-                var addresses: List[Int] = [self.gpu_table]
-                var ints = List[Int]()
-                var floats = List[Float64]()
-                _ = entry_ref_call(self.gpu_entry, TOK_GPU_OP_VOCAB_FREE, addresses, ints, floats)
-            except error:
-                pass
-
-    def write_to(self, mut writer: Some[Writer]):
-        writer.write("_VocabHandle(loaded=", Bool(self.tok), ")")
-
-    def write_repr_to(self, mut writer: Some[Writer]):
-        writer.write("_VocabHandle(loaded=", Bool(self.tok), ")")
 
 
 def _u8_ptr(addr: Int) raises -> MutPointer[UInt8, MutUntrackedOrigin]:
@@ -539,20 +494,23 @@ struct SpelledMerges(Movable):
 
 
 def spelled_vocab_tokens(
-    v: SpelledVocab, inv: List[Int], mut arena: List[UInt8], mut lengths: List[Int]
+    v: SpelledVocab, inv: List[Int], size: Int, mut arena: List[UInt8], mut lengths: List[Int]
 ) raises -> SpelledFailure:
-    """Place every spelling at its id and lay the tokens out in rank
-    order. Returns the first refusal (code SPELLED_OK when none)."""
+    """Place every spelling at its id in [0, size) and lay the tokens out in
+    rank order; an id no spelling names is laid out empty (a hole, which only
+    `table_from_tokens(..., holes=True)` accepts). `size` = the item count
+    keeps the dense rule (every id in [0, n) named once). Returns the first
+    refusal (code SPELLED_OK when none)."""
     var n = len(v.ids)
-    var toks = List[List[UInt8]](capacity=n)
-    var placed = List[Bool](length=n, fill=False)
-    for _ in range(n):
+    var toks = List[List[UInt8]](capacity=size)
+    var placed = List[Bool](length=size, fill=False)
+    for _ in range(size):
         toks.append(List[UInt8]())
     for k in range(n):
         var i = -1
         if v.id_is_int[k]:
             i = v.ids[k]
-        if not v.id_is_int[k] or i < 0 or i >= n or placed[i]:
+        if not v.id_is_int[k] or i < 0 or i >= size or placed[i]:
             return SpelledFailure(k, SPELLED_BAD_ID, 0, 0)
         if v.key_kind[k] == 1:
             return SpelledFailure(k, SPELLED_NOT_STR, 0, 0)
@@ -564,7 +522,7 @@ def spelled_vocab_tokens(
             return SpelledFailure(k, SPELLED_UNSPELL, 0, bad)
         toks[i] = out^
         placed[i] = True
-    for i in range(n):
+    for i in range(size):
         lengths.append(len(toks[i]))
         for j in range(len(toks[i])):
             arena.append(toks[i][j])
@@ -945,9 +903,25 @@ def vocab_fingerprint_hex(tok: VocabTokenizer, tail: List[UInt8]) -> String:
         tokenizer_append_bytes(stream, string_bytes(String(tok.ranks.length[i]) + ":"))
         for j in range(tok.ranks.length[i]):
             stream.append(tok.ranks.arena[tok.ranks.offset[i] + j])
+    if len(tok.ranks.prio) > 0:
+        # the pair rule (ranks.mojo `RankTable.prio`) gives other ids than the same tokens merged by id, so its
+        # merge positions and left parts are in the stream; a table without it streams the former words
+        tokenizer_append_bytes(stream, string_bytes(String("pairs:") + (String("whole:") if tok.ranks.whole_first else String(""))))
+        for i in range(len(tok.ranks.prio)):
+            tokenizer_append_bytes(
+                stream, string_bytes(String(tok.ranks.prio[i]) + "," + String(tok.ranks.left[i]) + ";")
+            )
     for i in range(len(tok.sp_id)):
+        # an added token matched in every text (tokenizer.json "special": false) encodes differently from a special
+        # one, so it is marked in the stream; a special token's words are the former ones
+        var always = String("n:") if (tok.sp_special[i] & 1) == 0 else String("")
+        # lstrip / rstrip (tokenizer/vocab.mojo SP_LSTRIP 2, SP_RSTRIP 4) take whitespace in: marked the same way
+        if (tok.sp_special[i] & 2) != 0:
+            always += "l:"
+        if (tok.sp_special[i] & 4) != 0:
+            always += "r:"
         tokenizer_append_bytes(
-            stream, string_bytes(String(tok.sp_id[i]) + ":" + String(tok.sp_length[i]) + ":")
+            stream, string_bytes(String(tok.sp_id[i]) + ":" + String(tok.sp_length[i]) + ":" + always)
         )
         for j in range(tok.sp_length[i]):
             stream.append(tok.sp_arena[tok.sp_offset[i] + j])

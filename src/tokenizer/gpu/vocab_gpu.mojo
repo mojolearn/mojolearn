@@ -13,19 +13,22 @@ gives the same ids. NFC normalization stays in the door's UNPACK on both sides.
 THE TABLE (`VocabGpuTable`) is uploaded ONCE, when a Tokenizer is built with device='gpu': the rank
 table (arena, offsets, lengths, hash buckets), the pinned Unicode class tables, the added tokens
 (content arena, offsets, lengths, ids, in the host's order: longest first, then by bytes) and the
-id -> added-token map. It lives in this image (`alloc`), addressed by the handle word the door
-keeps on its `VocabHandle`, and is freed through the entry when that handle goes.
+id -> added-token map. It lives in this image (`alloc`), addressed by the handle word the
+Tokenizer keeps (transformer/hf_tokenizer_core.mojo `HfTokenizer.gpu_table`), and is freed when the
+Tokenizer is released (`vocab_gpu_free`).
 
 ENCODE (`vocab_gpu_encode_device`):
 
   added tokens (allow_special and the file has some). The host splits leftmost first, the longer
      content winning a tie in position: from i it takes the first position p >= i where any added
      token matches, the first token (in its order) matching there, encodes [i, p) alone and goes
-     on at p + its length. Per byte the first matching token (`vgpu_special_match_kernel`); the
-     host's walk is then the chain 0, s(0), s(s(0)), ... with s(p) = p + length where a token
-     matches at p and p + 1 elsewhere, which `cut_chain_marks` (tokenizer/gpu/pretokenize_gpu.mojo)
-     finds by pointer jumping. A token is CHOSEN where the chain stands on a match. The chosen
-     tokens' starts and ends cut the text into segments (an integer scan packs them as segment
+     on at p + its length. Per byte the first matching token among those starting with that byte
+     (`vgpu_special_match_kernel`, the host's first-byte buckets); the host's walk is then the chain
+     0, s(0), s(s(0)), ... with s(p) = p + length (+ the whitespace after it with rstrip) where a
+     token matches at p and p + 1 elsewhere, which `cut_chain_marks` (tokenizer/gpu/pretokenize_gpu.mojo)
+     finds by pointer jumping. A token is CHOSEN where the chain stands on a match; with lstrip its
+     piece starts at the whitespace before it that the chain walked. The chosen pieces' starts and
+     ends cut the text into segments (an integer scan packs them as segment
      offsets; the tail is filled with n so the segment count stays a bound known on the host);
      a token is a segment of its own.
   pieces. The units of every segment (`gpu_unit_kernel`, bounded by its segment), then for GPT-2
@@ -46,17 +49,27 @@ from std.memory import alloc
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from tokenizer.impl.unicode_class import builtin_unicode_classes
-from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2
+from tokenizer.impl.pretokenize import (
+    PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS,
+    digits_cut_before,
+)
+from tokenizer.vocab import (
+    VocabTokenizer, SP_SPECIAL, SP_LSTRIP, SP_RSTRIP, added_white_space, first_byte_buckets,
+)
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_LEN, S_TOTAL
 from tokenizer.gpu.bpe_gpu import (
     G_BAD, G_NONE, I32P, I64P, U8P, BpeGpuClasses, bpe_gpu_ctx, gpu_unit_kernel, gpu_start_kernel,
     gpu_merge_kernel, gpu_pack_kernel, gpu_state_init_kernel, _gtid, _blocks, _up8, _up64, _p8, _p32,
-    _p64, _scan,
+    _p64, _scan, _decode_cp, _width, _in_ranges,
 )
 from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, cut_llama_marks, gpu_cut_pack_kernel
 
 
 # ------------------------------------------------------------------ the device table
+
+comptime RANK_RULE_IDS = 0          # ranks are ids, the whole pre-token looked up first (tiktoken's rule)
+comptime RANK_RULE_PAIRS = 1        # the pair rule (tokenizer/impl/ranks.mojo `RankTable.prio`), no whole lookup
+comptime RANK_RULE_PAIRS_WHOLE = 2  # the pair rule after the whole lookup (the file's ignore_merges)
 
 
 struct VocabGpuTable(Movable):
@@ -71,21 +84,35 @@ struct VocabGpuTable(Movable):
     var sp_off: DeviceBuffer[DType.int64]
     var sp_len: DeviceBuffer[DType.int64]
     var sp_id: DeviceBuffer[DType.int64]
+    var sp_special: DeviceBuffer[DType.int64]
     var added_of: DeviceBuffer[DType.int64]
+    var sp_first: DeviceBuffer[DType.int64]
+    var sp_by_first: DeviceBuffer[DType.int64]
+    var tprio: DeviceBuffer[DType.int64]
+    var tleft: DeviceBuffer[DType.int64]
+    var rank_rule: Int
+    """RANK_RULE_*: ranks are ids (whole pre-token first), or the pair rule with or without the whole lookup."""
     var mask: Int
     var ntok: Int
     var nsp: Int
+    var n_always: Int
     var nadded: Int
     var pattern: Int
+    var digits: Int
 
     def __init__(
         out self, ctx: DeviceContext, arena_addr: Int, arena_bytes: Int, off_addr: Int, len_addr: Int,
         ntok: Int, buckets_addr: Int, nbuckets: Int, mask: Int, sp_arena_addr: Int, sp_arena_bytes: Int,
-        sp_off_addr: Int, sp_len_addr: Int, sp_id_addr: Int, nsp: Int, added_of_addr: Int, nadded: Int,
-        pattern: Int,
+        sp_off_addr: Int, sp_len_addr: Int, sp_id_addr: Int, sp_special_addr: Int, nsp: Int, added_of_addr: Int,
+        nadded: Int, pattern: Int, digits: Int, prio_addr: Int, left_addr: Int, rank_rule: Int,
     ) raises:
+        if rank_rule != RANK_RULE_IDS and rank_rule != RANK_RULE_PAIRS and rank_rule != RANK_RULE_PAIRS_WHOLE:
+            raise Error("tokenizer (gpu): unknown rank rule code " + String(rank_rule))
+        self.rank_rule = rank_rule
         if pattern != PATTERN_GPT2 and pattern != PATTERN_LLAMA3 and pattern != PATTERN_QWEN2:
             raise Error("tokenizer (gpu): unknown pattern code " + String(pattern))
+        if digits != DIGITS_NONE and digits != DIGITS_INDIVIDUAL and digits != DIGITS_CONTIGUOUS:
+            raise Error("tokenizer (gpu): unknown digits code " + String(digits))
         if ntok < 1 or nsp < 0 or nadded < 0 or nbuckets < 1 or mask < 0:
             raise Error("tokenizer (gpu): invalid vocabulary table sizes")
         self.mask = mask
@@ -93,6 +120,21 @@ struct VocabGpuTable(Movable):
         self.nsp = nsp
         self.nadded = nadded
         self.pattern = pattern
+        self.digits = digits
+        # the added tokens matched in every text, counted once at load (the host's `n_always`), and their
+        # first-byte buckets (tokenizer/vocab.mojo `first_byte_buckets`, the host split's same table)
+        var flags = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sp_special_addr)
+        var h_arena = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sp_arena_addr)
+        var h_off = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sp_off_addr)
+        self.n_always = 0
+        var firsts = List[Int](capacity=nsp)
+        for r in range(nsp):  # small-loop(the added tokens, once per load)
+            if (flags[r] & SP_SPECIAL) == 0:
+                self.n_always += 1
+            firsts.append(Int(h_arena[h_off[r]]))
+        var h_first = List[Int]()
+        var h_by_first = List[Int]()
+        first_byte_buckets(firsts, h_first, h_by_first)
         self.classes = BpeGpuClasses(ctx, builtin_unicode_classes())
         self.arena = ctx.enqueue_create_buffer[DType.uint8](max(arena_bytes, 1))
         self.toff = ctx.enqueue_create_buffer[DType.int64](ntok)
@@ -102,7 +144,12 @@ struct VocabGpuTable(Movable):
         self.sp_off = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.sp_len = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.sp_id = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
+        self.sp_special = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.added_of = ctx.enqueue_create_buffer[DType.int64](max(nadded, 1))
+        # the pair rule's tables (one word per id), uploaded only when the rule is on
+        var nrule = ntok if rank_rule != RANK_RULE_IDS else 0
+        self.tprio = ctx.enqueue_create_buffer[DType.int64](max(nrule, 1))
+        self.tleft = ctx.enqueue_create_buffer[DType.int64](max(nrule, 1))
         _up8(ctx, self.arena, arena_addr, arena_bytes)
         _up64(ctx, self.toff, off_addr, ntok)
         _up64(ctx, self.tlen, len_addr, ntok)
@@ -111,31 +158,47 @@ struct VocabGpuTable(Movable):
         _up64(ctx, self.sp_off, sp_off_addr, nsp)
         _up64(ctx, self.sp_len, sp_len_addr, nsp)
         _up64(ctx, self.sp_id, sp_id_addr, nsp)
+        _up64(ctx, self.sp_special, sp_special_addr, nsp)
         _up64(ctx, self.added_of, added_of_addr, nadded)
+        if nrule > 0:
+            _up64(ctx, self.tprio, prio_addr, nrule)
+            _up64(ctx, self.tleft, left_addr, nrule)
+        self.sp_first = ctx.enqueue_create_buffer[DType.int64](257)
+        self.sp_by_first = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
+        _up64(ctx, self.sp_first, Int(h_first.unsafe_ptr()), 257)
+        _up64(ctx, self.sp_by_first, Int(h_by_first.unsafe_ptr()), nsp)
         # The caller's host spans are read by the copies above until the context runs them.
         ctx.synchronize()
+        _ = len(h_first)
+        _ = len(h_by_first)
 
 
 # ------------------------------------------------------------------ encode kernels
 
 
-def vgpu_special_match_kernel(text: U8P, n: Int64, sp_arena: U8P, sp_off: I64P, sp_len: I64P, nsp: Int64,
-                              sm: I32P):
+def vgpu_special_match_kernel(text: U8P, n: Int64, sp_arena: U8P, sp_off: I64P, sp_len: I64P,
+                              sp_first: I64P, sp_by_first: I64P, sp_special: I64P, allow: Int64, sm: I32P):
     """One thread per position p in [0, n]: the first added token (in the host's order) whose
-    content matches at p and ends inside the text, or -1 (always -1 at n)."""
+    content matches at p and ends inside the text, or -1 (always -1 at n): the tokens of the
+    bucket of p's byte only (the host's `_match_at`). Without `allow` a special token takes no
+    part (the host's `encode` skips it the same way)."""
     var b = _gtid()
     var m = Int(n)
     if b > m:
         return
     var found = -1
     if b < m:
-        for r in range(Int(nsp)):
+        var c = Int(text[b])
+        for q in range(Int(sp_first[c]), Int(sp_first[c + 1])):
+            var r = Int(sp_by_first[q])
+            if allow == 0 and (Int(sp_special[r]) & SP_SPECIAL) != 0:
+                continue
             var k = Int(sp_len[r])
             if b + k > m:
                 continue
             var o = Int(sp_off[r])
             var hit = True
-            for j in range(k):
+            for j in range(1, k):
                 if text[b + j] != sp_arena[o + j]:
                     hit = False
                     break
@@ -145,9 +208,22 @@ def vgpu_special_match_kernel(text: U8P, n: Int64, sp_arena: U8P, sp_off: I64P, 
     sm.unsafe_store(b, Int32(found))
 
 
-def vgpu_special_step_kernel(sm: I32P, sp_len: I64P, n: Int64, step: I32P):
-    """One thread per position p in [0, n]: the host split's step from p (past the matching token,
-    or one byte on); n at n."""
+@always_inline
+def _white_fwd_dev(text: U8P, e: Int, m: Int) -> Int:
+    """rstrip on the device: past the whitespace codepoints starting at `e` (the host's `_white_fwd`,
+    the class `added_white_space`)."""
+    var q = e
+    while q < m:
+        var cp = _decode_cp(text, q, m)
+        if not added_white_space(cp):
+            break
+        q += _width(cp)
+    return q
+
+
+def vgpu_special_step_kernel(text: U8P, sm: I32P, sp_len: I64P, sp_special: I64P, n: Int64, step: I32P):
+    """One thread per position p in [0, n]: the host split's step from p (past the matching token
+    and, with rstrip, the whitespace after it; or one byte on); n at n."""
     var p = _gtid()
     var m = Int(n)
     if p > m:
@@ -156,13 +232,24 @@ def vgpu_special_step_kernel(sm: I32P, sp_len: I64P, n: Int64, step: I32P):
         step.unsafe_store(p, Int32(m))
         return
     var r = Int(sm[p])
-    step.unsafe_store(p, Int32(p + Int(sp_len[r])) if r >= 0 else Int32(p + 1))
+    if r < 0:
+        step.unsafe_store(p, Int32(p + 1))
+        return
+    var e = p + Int(sp_len[r])
+    if (Int(sp_special[r]) & SP_RSTRIP) != 0:
+        e = _white_fwd_dev(text, e, m)
+    step.unsafe_store(p, Int32(e))
 
 
-def vgpu_special_chosen_kernel(sm: I32P, on: I32P, sp_len: I64P, n: Int64, spk: I32P, bflag: I32P):
-    """One thread per position p in [0, n]: spk[p] = the token chosen at p (the chain stands on a
-    match there) or -1; the segment boundaries (0, n, every chosen token's start and end) are
-    marked 1 in `bflag` (zeroed by the caller; only 1s are stored, so overlapping marks agree)."""
+def vgpu_special_chosen_kernel(text: U8P, sm: I32P, on: I32P, sp_len: I64P, sp_special: I64P, n: Int64,
+                               spk: I32P, spr: I32P, plen: I64P, bflag: I32P):
+    """One thread per position p in [0, n]: where the chain stands on a match at b, the chosen
+    token's piece [s, e): s = b, or with lstrip the start of the whitespace codepoints before b that
+    the chain walked byte by byte (never into the previous token: the host's `_white_back` bound),
+    e = b + its length, with rstrip past the whitespace after it. At s: spk[s] = s, spr[s] = the
+    token, plen[s] = e - s (spk and spr filled with -1 by the caller; only chosen pieces are
+    written, so no two threads store one word). The segment boundaries (0, n, every piece's start
+    and end) are marked 1 in `bflag` (zeroed by the caller; only 1s are stored)."""
     var b = _gtid()
     var m = Int(n)
     if b > m:
@@ -170,19 +257,41 @@ def vgpu_special_chosen_kernel(sm: I32P, on: I32P, sp_len: I64P, n: Int64, spk: 
     if b == 0 or b == m:
         bflag.unsafe_store(b, Int32(1))
     if b == m:
-        spk.unsafe_store(b, Int32(-1))
         return
     var r = Int(sm[b])
-    if on[b] != 0 and r >= 0:
-        spk.unsafe_store(b, Int32(r))
-        bflag.unsafe_store(b, Int32(1))
-        bflag.unsafe_store(b + Int(sp_len[r]), Int32(1))
-    else:
-        spk.unsafe_store(b, Int32(-1))
+    if on[b] == 0 or r < 0:
+        return
+    var flags = Int(sp_special[r])
+    var e = b + Int(sp_len[r])
+    if (flags & SP_RSTRIP) != 0:
+        e = _white_fwd_dev(text, e, m)
+    var s = b
+    if (flags & SP_LSTRIP) != 0:
+        while s > 0:
+            var found = False
+            for w in range(1, 5):
+                var q = s - w
+                if q < 0:
+                    break
+                var cq = _decode_cp(text, q, m)
+                if cq >= 0 and _width(cq) == w:
+                    # a free byte: the chain stood there and chose no token (not inside the previous one)
+                    if added_white_space(cq) and on[q] != 0 and sm[q] < 0:
+                        s = q
+                        found = True
+                    break
+            if not found:
+                break
+    spk.unsafe_store(s, Int32(s))
+    spr.unsafe_store(s, Int32(r))
+    plen.unsafe_store(s, Int64(e - s))
+    bflag.unsafe_store(s, Int32(1))
+    bflag.unsafe_store(e, Int32(1))
 
 
 def vgpu_special_tflag_kernel(spk: I32P, sp_len: I64P, n: Int64, tflag: U8P):
-    """One thread per byte (GPT-2): a chosen token's segment is one piece of flag 2."""
+    """One thread per byte (GPT-2): a chosen token's piece is one piece of flag 2 (`sp_len[spk[b]]` is
+    the piece length: the caller passes plen, indexed by the piece start)."""
     var b = _gtid()
     if b >= Int(n):
         return
@@ -206,15 +315,71 @@ def vgpu_llama_tflag_kernel(on: I32P, spk: I32P, n: Int64, tflag: U8P):
         tflag.unsafe_store(b, UInt8(1) if on[b] != 0 else UInt8(0))
 
 
-def vgpu_special_id_kernel(spk: I32P, sp_id: I64P, n: Int64, outi: I32P):
+def vgpu_special_id_kernel(spr: I32P, sp_id: I64P, n: Int64, outi: I32P):
     """One thread per byte: a chosen token's piece (one id, written by the merge kernel as a
     placeholder) becomes its id."""
     var b = _gtid()
     if b >= Int(n):
         return
-    var r = Int(spk[b])
+    var r = Int(spr[b])
     if r >= 0:
         outi.unsafe_store(b, Int32(sp_id[r]))
+
+
+def vgpu_cover_kernel(spk: I32P, sp_len: I64P, n: Int64, cover: U8P):
+    """One thread per byte: the bytes after a chosen token's first, inside it, marked 1 in
+    `cover` (zeroed by the caller): no Digits boundary falls inside an added token's piece
+    (`sp_len[spk[b]]` its length: the caller passes plen)."""
+    var b = _gtid()
+    if b >= Int(n):
+        return
+    var r = Int(spk[b])
+    if r < 0:
+        return
+    for j in range(1, Int(sp_len[r])):
+        cover.unsafe_store(b + j, UInt8(1))
+
+
+@always_inline
+def _is_number(cp: Int, numbers: I64P, nn: Int) -> Bool:
+    """The cut's `\\p{N}` (the host `_in_class(.., CLASS_NUMBER)`): ASCII digits, else the pinned table."""
+    if cp < 0:
+        return False
+    if cp < 0x80:
+        return cp >= 0x30 and cp <= 0x39
+    return _in_ranges(numbers, nn, cp)
+
+
+def vgpu_digit_cut_kernel(text: U8P, n: Int64, cover: U8P, use_cover: Int64, digits: Int64, numbers: I64P,
+                          nn: Int64, bflag: I32P):
+    """One thread per position p in [0, n]: THE DIGITS STEP (tokenizer/impl/pretokenize.mojo
+    `digits_cut_before`, the host walk's rule) marks a segment boundary 1 in `bflag` where the
+    unit starting at p and the unit ending at p are cut apart; 0 and n are boundaries. The unit
+    ending at p is the valid codepoint of width w at p - w (w = 1 .. 4; the UTF-8 grid makes it
+    unique), else an invalid byte; a position inside a valid codepoint starts no number and ends
+    none, so no rule marks it. Positions inside a chosen added token (`cover`) are skipped. Only
+    1s are stored: the boundaries of the added tokens, marked before, are kept."""
+    var p = _gtid()
+    var m = Int(n)
+    if p > m:
+        return
+    if p == 0 or p == m:
+        bflag.unsafe_store(p, Int32(1))
+        return
+    if use_cover != 0 and cover[p] != 0:
+        return
+    var cur = _is_number(_decode_cp(text, p, m), numbers, Int(nn))
+    var prev = False
+    for w in range(1, 5):
+        var q = p - w
+        if q < 0:
+            break
+        var cq = _decode_cp(text, q, m)
+        if cq >= 0 and _width(cq) == w:
+            prev = _is_number(cq, numbers, Int(nn))
+            break
+    if digits_cut_before(prev, cur, Int(digits)):
+        bflag.unsafe_store(p, Int32(1))
 
 
 # ------------------------------------------------------------------ decode kernels
@@ -241,9 +406,10 @@ def vgpu_decode_len_kernel(
     var m = 0
     if r >= 0:
         m = Int(sp_len[r])
-    elif id >= 0 and id < Int(ntok):
+    elif id >= 0 and id < Int(ntok) and Int(tlen[id]) > 0:
         m = Int(tlen[id])
     else:
+        # outside the table, or a hole of it (a tokenizer.json id with no token): refused as the host does
         _ = Atomic.min(st + G_BAD, Int32(i))
     lens.unsafe_store(i, Int32(m))
 
@@ -282,43 +448,67 @@ def vocab_gpu_encode_device(
         return
     var nblk = _blocks(n)
     var nblk1 = _blocks(n + 1)
-    var has_sp = allow and t.nsp > 0
-    # Segment offsets: [0, n] without added tokens; with them, every boundary packed in order and
-    # the tail filled with n (n + 1 segments at most, the trailing ones empty at n).
+    # the added tokens take part when the call allows the special ones or the file has tokens matched in every text
+    var has_sp = t.nsp > 0 and (allow or t.n_always > 0)
+    var has_digits = t.digits != DIGITS_NONE
+    # Segment offsets: [0, n] without added tokens or Digits; with them, every boundary packed in order
+    # and the tail filled with n (n + 1 segments at most, the trailing ones empty at n).
     var d_offs = ctx.enqueue_create_buffer[DType.int64](n + 2)
+    # A chosen added token's piece [s, e) (`vgpu_special_chosen_kernel`): spk[s] = s, spr[s] = the token,
+    # plen[s] = e - s; -1 elsewhere. The piece kernels read plen through spk as they read a length.
     var spk = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var spr = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var plen = ctx.enqueue_create_buffer[DType.int64](n + 1)
+    spk.enqueue_fill(Int32(-1))
     var ndocs = 1
     var offs_host: List[Int64] = [Int64(0), Int64(n)]
-    if has_sp:
-        var sm = ctx.enqueue_create_buffer[DType.int32](n + 1)
-        var step = ctx.enqueue_create_buffer[DType.int32](n + 1)
-        var on0 = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    if has_sp or has_digits:
         var bflag = ctx.enqueue_create_buffer[DType.int32](n + 1)
         var bpfx = ctx.enqueue_create_buffer[DType.int32](n + 2)
-        ctx.enqueue_function[vgpu_special_match_kernel](
-            text, Int64(n), _p8(t.sp_arena), _p64(t.sp_off), _p64(t.sp_len), Int64(t.nsp), _p32(sm),
-            grid_dim=nblk1, block_dim=BPE_TPB,
-        )
-        ctx.enqueue_function[vgpu_special_step_kernel](_p32(sm), _p64(t.sp_len), Int64(n), _p32(step),
-                                                       grid_dim=nblk1, block_dim=BPE_TPB)
-        cut_chain_marks(ctx, _p32(step), on0, n + 1)
         bflag.enqueue_fill(Int32(0))
-        ctx.enqueue_function[vgpu_special_chosen_kernel](
-            _p32(sm), _p32(on0), _p64(t.sp_len), Int64(n), _p32(spk), _p32(bflag), grid_dim=nblk1, block_dim=BPE_TPB,
-        )
+        if has_sp:
+            var sm = ctx.enqueue_create_buffer[DType.int32](n + 1)
+            var step = ctx.enqueue_create_buffer[DType.int32](n + 1)
+            var on0 = ctx.enqueue_create_buffer[DType.int32](n + 1)
+            spr.enqueue_fill(Int32(-1))
+            ctx.enqueue_function[vgpu_special_match_kernel](
+                text, Int64(n), _p8(t.sp_arena), _p64(t.sp_off), _p64(t.sp_len), _p64(t.sp_first),
+                _p64(t.sp_by_first), _p64(t.sp_special), Int64(1) if allow else Int64(0), _p32(sm),
+                grid_dim=nblk1, block_dim=BPE_TPB,
+            )
+            ctx.enqueue_function[vgpu_special_step_kernel](text, _p32(sm), _p64(t.sp_len), _p64(t.sp_special),
+                                                           Int64(n), _p32(step), grid_dim=nblk1, block_dim=BPE_TPB)
+            cut_chain_marks(ctx, _p32(step), on0, n + 1)
+            ctx.enqueue_function[vgpu_special_chosen_kernel](
+                text, _p32(sm), _p32(on0), _p64(t.sp_len), _p64(t.sp_special), Int64(n), _p32(spk), _p32(spr),
+                _p64(plen), _p32(bflag), grid_dim=nblk1, block_dim=BPE_TPB,
+            )
+            ctx.synchronize()
+            _ = sm^
+            _ = step^
+            _ = on0^
+        if has_digits:
+            # The Digits step inside every segment between added tokens (the host cuts each segment alone)
+            var cover = ctx.enqueue_create_buffer[DType.uint8](n + 1)
+            cover.enqueue_fill(UInt8(0))
+            if has_sp:
+                ctx.enqueue_function[vgpu_cover_kernel](_p32(spk), _p64(plen), Int64(n), _p8(cover),
+                                                        grid_dim=nblk, block_dim=BPE_TPB)
+            ctx.enqueue_function[vgpu_digit_cut_kernel](
+                text, Int64(n), _p8(cover), Int64(1) if has_sp else Int64(0), Int64(t.digits),
+                _p64(t.classes.numbers), Int64(t.classes.nn), _p32(bflag), grid_dim=nblk1, block_dim=BPE_TPB,
+            )
+            ctx.synchronize()
+            _ = cover^
         _scan(ctx, _p32(bflag), _p32(bpfx), st, n + 1)
         d_offs.enqueue_fill(Int64(n))
         ctx.enqueue_function[gpu_cut_pack_kernel](_p32(bflag), _p32(bpfx), Int64(n + 1), _p64(d_offs),
                                                   grid_dim=nblk1, block_dim=BPE_TPB)
         ndocs = n + 1
         ctx.synchronize()
-        _ = sm^
-        _ = step^
-        _ = on0^
         _ = bflag^
         _ = bpfx^
     else:
-        spk.enqueue_fill(Int32(-1))
         _up64(ctx, d_offs, Int(offs_host.unsafe_ptr()), 2)
     var mflag = ctx.enqueue_create_buffer[DType.uint8](n)
     var ustart = ctx.enqueue_create_buffer[DType.uint8](n)
@@ -344,20 +534,22 @@ def vocab_gpu_encode_device(
             _p8(tflag), grid_dim=nblk, block_dim=BPE_TPB,
         )
         if has_sp:
-            ctx.enqueue_function[vgpu_special_tflag_kernel](_p32(spk), _p64(t.sp_len), Int64(n), _p8(tflag),
+            ctx.enqueue_function[vgpu_special_tflag_kernel](_p32(spk), _p64(plen), Int64(n), _p8(tflag),
                                                             grid_dim=nblk, block_dim=BPE_TPB)
     else:
         cut_llama_marks(ctx, text, _p64(d_offs), ndocs, n, 3 if t.pattern == PATTERN_LLAMA3 else 1, _p8(ustart),
-                        _p8(ulen), _p8(ucls), _p32(spk), _p64(t.sp_len), has_sp, on, st)
+                        _p8(ulen), _p8(ucls), _p32(spk), _p64(plen), has_sp, on, st)
         ctx.enqueue_function[vgpu_llama_tflag_kernel](_p32(on), _p32(spk), Int64(n), _p8(tflag),
                                                       grid_dim=nblk, block_dim=BPE_TPB)
     ctx.enqueue_function[gpu_merge_kernel](
         text, _p64(d_offs), Int64(ndocs), Int64(n), _p8(tflag), _p8(t.arena), _p64(t.toff), _p64(t.tlen),
         _p64(t.buckets), Int64(t.mask), Int64(-1), _p32(bnd), _p32(outi), _p32(cnt), st,
+        _p64(t.tprio), _p64(t.tleft), Int64(0) if t.rank_rule == RANK_RULE_IDS else Int64(1),
+        Int64(0) if t.rank_rule == RANK_RULE_PAIRS else Int64(1),
         grid_dim=nblk, block_dim=BPE_TPB,
     )
     if has_sp:
-        ctx.enqueue_function[vgpu_special_id_kernel](_p32(spk), _p64(t.sp_id), Int64(n), _p32(outi),
+        ctx.enqueue_function[vgpu_special_id_kernel](_p32(spr), _p64(t.sp_id), Int64(n), _p32(outi),
                                                      grid_dim=nblk, block_dim=BPE_TPB)
     _scan(ctx, _p32(cnt), _p32(pfx), st, n)
     ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n),
@@ -366,6 +558,8 @@ def vocab_gpu_encode_device(
     _ = len(offs_host)
     _ = d_offs^
     _ = spk^
+    _ = spr^
+    _ = plen^
     _ = mflag^
     _ = ustart^
     _ = ulen^
@@ -388,25 +582,53 @@ def _table(handle: Int) raises -> VocabGpuPtr:
 
 
 def vocab_gpu_load(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
-    """TOK_GPU_OP_VOCAB_LOAD: the tables uploaded once; the handle word (this image's heap address
+    """The tables uploaded once; the handle word (this image's heap address
     of the `VocabGpuTable`) is the result."""
     var ctx = bpe_gpu_ctx()
     var table = VocabGpuTable(ctx, a[0], p[0], a[1], a[2], p[1], a[3], p[2], p[3], a[4], p[4], a[5], a[6],
-                              a[7], p[5], a[8], p[6], p[7])
+                              a[7], a[9], p[5], a[8], p[6], p[7], p[8], a[10], a[11], p[9])
     var slot = alloc[VocabGpuTable](1)
     slot.unsafe_write(table^)
     return Int(slot)
 
 
+def vocab_gpu_load_tokenizer(tok: VocabTokenizer) raises -> Int:
+    """A host `VocabTokenizer`'s tables uploaded once (the load words built from it): the one
+    place the words are laid out, for the Tokenizer's construction (transformer/hf_tokenizer_core.mojo) and the
+    GPU identity check."""
+    ref ranks = tok.ranks
+    var a: List[Int] = [
+        Int(ranks.arena.unsafe_ptr()), Int(ranks.offset.unsafe_ptr()), Int(ranks.length.unsafe_ptr()),
+        Int(ranks.buckets.unsafe_ptr()), Int(tok.sp_arena.unsafe_ptr()), Int(tok.sp_offset.unsafe_ptr()),
+        Int(tok.sp_length.unsafe_ptr()), Int(tok.sp_id.unsafe_ptr()), Int(tok.added_of.unsafe_ptr()),
+        Int(tok.sp_special.unsafe_ptr()), Int(ranks.prio.unsafe_ptr()), Int(ranks.left.unsafe_ptr()),
+    ]
+    # the pair rule (one word per id) only when the host table carries it; its addresses are then never read
+    var rule = RANK_RULE_IDS
+    if len(ranks.prio) > 0:
+        if len(ranks.prio) != len(ranks.offset) or len(ranks.left) != len(ranks.offset):
+            raise Error("tokenizer (gpu): the pair rule's tables do not cover every id")
+        rule = RANK_RULE_PAIRS_WHOLE if ranks.whole_first else RANK_RULE_PAIRS
+    var p: List[Int] = [
+        len(ranks.arena), len(ranks.offset), len(ranks.buckets), ranks.mask, len(tok.sp_arena), len(tok.sp_id),
+        len(tok.added_of), tok.pattern, tok.digits, rule,
+    ]
+    var handle = vocab_gpu_load(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(a.unsafe_ptr())),
+                                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr())))
+    _ = len(a)
+    _ = len(p)
+    return handle
+
+
 def vocab_gpu_free(handle: Int) raises:
-    """TOK_GPU_OP_VOCAB_FREE: the device buffers and the table released."""
+    """The device buffers and the table released."""
     var table = _table(handle)
     table.unsafe_deinit_pointee()
     table.free()
 
 
 def vocab_gpu_encode(handle: Int, text_addr: Int, n: Int, allow: Bool, ids_addr: Int) raises -> Int:
-    """TOK_GPU_OP_VOCAB_ENCODE on host text: uploaded once, `vocab_gpu_encode_device`, the ids
+    """Encode on host text: uploaded once, `vocab_gpu_encode_device`, the ids
     (int32, room for max(n, 1) at `ids_addr`) and the state words read back once. Returns the id
     count; a missing rank is refused in the host's words."""
     var table = _table(handle)
@@ -435,7 +657,7 @@ def vocab_gpu_encode(handle: Int, text_addr: Int, n: Int, allow: Bool, ids_addr:
 
 
 def vocab_gpu_decode(handle: Int, ids_addr: Int, nids: Int, out_addr: Int, cap: Int) raises -> Int:
-    """TOK_GPU_OP_VOCAB_DECODE: the ids (int64) uploaded once, the gather on the device, the bytes
+    """Decode: the ids (int64) uploaded once, the gather on the device, the bytes
     (room `cap` at `out_addr`) read back once. Returns the byte count, or -1 - p for the first id at
     position p that is neither an added token nor a rank (nothing is written then)."""
     var table = _table(handle)

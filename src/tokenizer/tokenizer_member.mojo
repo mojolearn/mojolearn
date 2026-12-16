@@ -611,7 +611,7 @@ def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises
     var inv = codepoint_to_byte()
     var arena = List[UInt8]()
     var lengths = List[Int](capacity=n)
-    var vf = spelled_vocab_tokens(sv, inv, arena, lengths)
+    var vf = spelled_vocab_tokens(sv, inv, n, arena, lengths)  # the GPT-2 files' rule: ids dense in [0, n)
     if vf.code != SPELLED_OK:
         var key = py_str_repr(shown_keys[vf.k])
         if vf.code == SPELLED_BAD_ID:

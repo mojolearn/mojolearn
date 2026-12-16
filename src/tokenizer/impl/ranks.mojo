@@ -45,6 +45,20 @@ struct RankTable(Copyable, Movable):
     var length: List[Int]
     var buckets: List[Int]
     var mask: Int
+    var prio: List[Int]
+    """THE PAIR RULE (empty: ranks are ids). A tokenizer.json whose merge
+    results do not take rising ids (FacebookAI/roberta-base renumbered its
+    vocabulary) is merged as Hugging Face merges: the adjacent pair (x, y)
+    joins only when the merge list holds exactly (x, y), the lowest merge
+    position first. `prio[id]` is the position of the merge that makes `id`
+    (-1 for none) and `left[id]` its left part's byte length; each id is made
+    by one merge at most (vocab_build `check_merge`)."""
+    var left: List[Int]
+    var whole_first: Bool
+    """Under the pair rule, look a whole pre-token up before merging only
+    when the file says `ignore_merges` (Hugging Face's rule). Without the
+    pair rule the whole lookup always comes first (tiktoken's rule, the same
+    answer when ids rise with the merges)."""
 
     def __init__(out self):
         self.arena = List[UInt8]()
@@ -52,6 +66,9 @@ struct RankTable(Copyable, Movable):
         self.length = List[Int]()
         self.buckets = List[Int]()
         self.mask = 0
+        self.prio = List[Int]()
+        self.left = List[Int]()
+        self.whole_first = True
 
     def n_tokens(self) -> Int:
         return len(self.offset)
@@ -221,3 +238,15 @@ def parse_rank_table(text: String, path: String) raises -> RankTable:
     if table.n_tokens() == 0:
         raise Error(path + ": no tokens")
     return table^
+
+
+@always_inline
+def pair_priority(r: Int, x_len: Int, made_left: Int, made_prio: Int) -> Int:
+    """THE PAIR RULE's one body (RankTable `prio`; host `bpe_append` and the
+    GPU merge kernel call it): the adjacent pieces x (of `x_len` bytes) and y
+    whose join is token `r` (made by the merge at position `made_prio`, whose
+    left part has `made_left` bytes) merge at that position when the merge
+    list holds exactly (x, y); -1 when they do not merge."""
+    if r < 0 or made_prio < 0 or made_left != x_len:
+        return -1
+    return made_prio

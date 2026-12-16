@@ -34,22 +34,9 @@ THE ABI (`TOKENIZER_GPU_ENTRY_ABI`; addresses and ints are 64-bit words):
       token offset of every split point (int64) and [n_documents, max_id,
       ids_above_255] (int64). The result is the id count.
 
-The `mojolearn.models.Tokenizer` device side (lane vdf2-tokmodel, tokenizer/gpu/vocab_gpu.mojo):
-
-  TOK_GPU_OP_VOCAB_LOAD     addresses [rank_arena, rank_offsets, rank_lengths, rank_buckets, sp_arena,
-                                       sp_offsets, sp_lengths, sp_ids, added_of]
-                            ints [arena_bytes, n_ranks, n_buckets, mask, sp_arena_bytes, n_specials,
-                                  n_added_of, pattern]
-      The host `VocabTokenizer`'s tables (int64 words; the added tokens in the host's order)
-      uploaded once. The result is the table's handle word (freed by TOK_GPU_OP_VOCAB_FREE).
-  TOK_GPU_OP_VOCAB_ENCODE   addresses [handle, text, ids_out]   ints [n, allow_special]
-      `VocabTokenizer.encode` of the n bytes at `text`: ids (int32, room max(n, 1)). The result is
-      the id count.
-  TOK_GPU_OP_VOCAB_DECODE   addresses [handle, ids, bytes_out]  ints [n_ids, cap]
-      The bytes of the n_ids int64 ids (room cap). The result is the byte count, or -1 - p for the
-      first id at position p that is neither an added token nor a rank.
-  TOK_GPU_OP_VOCAB_FREE     addresses [handle]                  ints []
-      The table released. The result is 0.
+The `mojolearn.models.Tokenizer` device side (tokenizer/gpu/vocab_gpu.mojo) is no entry operation: the GPU
+library's Tokenizer calls it directly (transformer/hf_tokenizer_core.mojo). Its four operations (2 .. 5: load,
+encode, decode, free) had no issuer left and were deleted on 2026-12-16 (lane w407a); their numbers stay unused.
 
 The `mojolearn.models.tokenizer.pretokenize(device="gpu")` side (lane vdl-pretok, 2026-11-24,
 tokenizer/gpu/pretokenize_gpu.mojo):
@@ -91,13 +78,9 @@ numerical work to split. A layout change takes a new V suffix.
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve
 from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime TOKENIZER_GPU_ENTRY_ABI = "mojolearn.tokenizer.gpu.v4"
+comptime TOKENIZER_GPU_ENTRY_ABI = "mojolearn.tokenizer.gpu.v5"
 comptime TOK_GPU_OP_CORPUS_TRAIN = 0
 comptime TOK_GPU_OP_CORPUS_ENCODE = 1
-comptime TOK_GPU_OP_VOCAB_LOAD = 2
-comptime TOK_GPU_OP_VOCAB_ENCODE = 3
-comptime TOK_GPU_OP_VOCAB_DECODE = 4
-comptime TOK_GPU_OP_VOCAB_FREE = 5
 comptime TOK_GPU_OP_VOCAB_CUT = 6
 comptime TOK_GPU_OP_BPE_LOAD = 7
 comptime TOK_GPU_OP_BPE_ENCODE = 8
