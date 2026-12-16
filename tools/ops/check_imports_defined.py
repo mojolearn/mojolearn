@@ -15,6 +15,7 @@ import of a name no generator writes passed unseen). What each generator writes 
     only their values come from data);
   * formats.framework_tables_data: tools/ops/embed_framework_tables.py `render` of the checked tree.
 A generated module whose generator is not known here, or whose generator fails, is reported (one line per import).
+Second, every LINKED check's import closure resolves in the linked checks' include root (`linked_closures`, below).
 Usage: python3 check_imports_defined.py <repo root> [only-files-changed-since <sha>]"""
 import os, re, sys, subprocess
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -156,8 +157,84 @@ def main(argv):
                 # `from pkg import mod` names a module of the package
                 if name not in d and load(f'{mod}.{name}')[0] is None:
                     print(f'{shown(f)}: {mod} has no {name}'); bad += 1
+    bad += linked_closures(root, files)
     print(f'check_imports_defined: {bad} unresolved')
     return 1 if bad else 0
+
+
+#: THE LINKED CHECKS' INCLUDE ROOT (tools/ops/native_testsuite.sh link_prepare): a check that imports mojo_api or the
+#: package `native` is compiled with only these packages on its path and links the core library. Job cpc1-0011
+#: (2026-12-16): tests/native/release_hf_tokenizers.mojo, imported by a linked check, imported core.native_json_value;
+#: the compiler said "unable to locate module 'core'" on the box, after the merge. Every module in a linked check's
+#: import closure must resolve in that root: checks -> src/checks, mojo_api -> src/mojo_api, native -> tests/native,
+#: and of core only the stateless leaves link_prepare lists (TS_LINK_CORE, read from the script: one list).
+LINKED = re.compile(r'^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)', re.M)  # native_testsuite.sh is_linked
+LINK_PACKAGES = {'checks': 'src/checks', 'mojo_api': 'src/mojo_api', 'native': 'tests/native'}
+LINK_CORE_LINE = re.compile(r'^[ \t]*TS_LINK_CORE="([^"]*)"', re.M)
+
+
+def link_core_leaves(root):
+    try:
+        m = LINK_CORE_LINE.search(open(os.path.join(root, 'tools', 'ops', 'native_testsuite.sh'), errors='replace').read())
+    except OSError:
+        return set()
+    return set(m.group(1).split()) if m else set()
+
+
+def link_path(mod, leaves):
+    """The file module `mod` is in the linked checks' include root, '' when that root has no such module, None when
+    `mod` is outside the repository's packages (std and the like: not this check's business)."""
+    parts = mod.split('.')
+    if parts[0] == 'core':
+        return 'src/core/%s.mojo' % parts[1] if len(parts) == 2 and parts[1] in leaves else ''
+    if parts[0] == 'capi':
+        return ''
+    base = LINK_PACKAGES.get(parts[0])
+    if base is None:
+        # another src package (tokenizer, training, ...) is not on a linked check's path
+        return '' if os.path.isdir(os.path.join(SRC, parts[0])) else None
+    rest = '/'.join(parts[1:])
+    for q in ((base + '/' + rest + '.mojo') if rest else None, base + ('/' + rest if rest else '') + '/__init__.mojo'):
+        if q and os.path.exists(q):
+            return q
+    return ''
+
+
+def linked_closures(root, files):
+    """The count of modules a linked check's import closure reaches that its include root does not hold (one line each,
+    with the chain that reaches it)."""
+    leaves = link_core_leaves(root)
+    seen = {}
+    bad = 0
+    for f in files:
+        try:
+            text = open(f, errors='replace').read()
+        except OSError:
+            continue
+        if not LINKED.search(text):
+            continue
+        stack = [(f, f)]
+        visited = {f}
+        while stack:
+            path, chain = stack.pop()
+            if path not in seen:
+                seen[path] = bincache.parse_imports(open(path, errors='replace').read())
+            for mod, _names in seen[path]:
+                if mod.startswith('std') or mod.startswith('.'):
+                    continue
+                q = link_path(mod, leaves)
+                if q is None:
+                    continue
+                if q == '':
+                    print(f'{shown(f)}: linked check reaches {mod} ({chain}), which its include root does not hold '
+                          f'(checks, mojo_api, native and the core leaves {" ".join(sorted(leaves)) or "none"}: '
+                          f'tools/ops/native_testsuite.sh link_prepare)')
+                    bad += 1
+                    continue
+                if q not in visited:
+                    visited.add(q)
+                    stack.append((q, chain + ' -> ' + shown(q)))
+    return bad
 
 
 if __name__ == '__main__':
