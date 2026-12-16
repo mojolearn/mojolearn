@@ -3019,12 +3019,10 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         # ranges come back in the same drain as the leaves, into the host staging they were uploaded from (the
         # upload is ahead of this copy in the queue). One more copy a tree, no launch and no pass over the rows.
         comptime if Self.O.BinT.weighted:
-            var hr = self.leaf_h_ranges.create_sub_buffer[DType.uint8](
-                0, size_of[InstanceRange]() * n_nodes
-            )
             log_launch_ctx(ctx, "xfer_leaf_units")
-            ctx.enqueue_copy(dst_buf=hr, src_buf=dr)
-            ctx.synchronize()
+            ctx.enqueue_copy(dst_ptr=self.leaf_h_ranges.unsafe_ptr(), src_buf=dr)
+        ctx.synchronize()
+        comptime if Self.O.BinT.weighted:
             tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
             var units_p = self.leaf_h_ranges.unsafe_ptr().unsafe_bitcast[
                 InstanceRange
@@ -3032,9 +3030,6 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             for i in range(n_nodes):  # driver-loop: over the tree's nodes
                 if tree.sparsetree[i].IsLeaf():
                     tree.leaf_units[i] = Int32(units_p[i].count)
-            _ = hr^
-        else:
-            ctx.synchronize()
         unsafe_memcpy(
             dest=tree.vector_leaf.unsafe_ptr(),
             src=self.leaf_h_leaves.unsafe_ptr(),
