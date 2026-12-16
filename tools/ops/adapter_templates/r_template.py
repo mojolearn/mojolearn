@@ -1346,7 +1346,7 @@ def function_pages(plans):
             "\\usage{%s}" % env,
             "\\format{An environment holding:\n\\itemize{\n%s\n}}" % "\n".join("\\item %s" % rd_text(x)
                                                                              for x in items),
-            "\\value{%s}" % rd_text("each function returns its outputs by name."),
+            "\\value{%s}" % rd_text("each function returns its outputs by name. " + INT_OUTPUT_DOC),
             rd_examples("ls(%s)" % env, needs_library=False)]) + "\n"
     for f in functions:
         if f["module"]:
@@ -1369,7 +1369,7 @@ def function_pages(plans):
         # (lane adapter-names: the page of a renamed function says its core name)
         rname = r_function_name(f["name"], f["module"])
         pages[rname] = rd_page(rname, f["doc"].rstrip("."), f["doc"] + renamed_note(f["name"], rname),
-                               [(rname, None, function_r_formals(f))], args, "its outputs, by name.")
+                               [(rname, None, function_r_formals(f))], args, "its outputs, by name. " + INT_OUTPUT_DOC)
     return pages
 
 
@@ -1595,6 +1595,12 @@ def namespace(plans):
 # [(generic, class or None, formals)], arguments [(name, text)], value)
 # (lane w80-r-adapter: every generic below that takes `...` takes `.model` first, as R/model.R does, so a method keyword
 # `mode` / `m` reaches `...` instead of the model formal by prefix; the usages follow the R formals exactly)
+#: what every page of an operation that answers integers says of their type (core/schema/int_ranges/int_ranges.json;
+#: R/model.R `.ml_int_answer`): the same rule as an integer attribute's, for a method's or a function's output
+INT_OUTPUT_DOC = ("An integer output has one type on every dataset: a count bounded by its definition (n_iter_, "
+                  "n_classes_) an R integer, any other integer (a row index, a label, a seed, a count of rows) its "
+                  "exact value, a bit64::integer64 where bit64 is installed, else its decimal text; never a double.")
+
 RUNTIME_DOCS = [
     ("fit", "Fit a model",
      "Fits an unfitted model and returns the fitted one; the model given is unchanged. A model built in place (by a "
@@ -1622,7 +1628,7 @@ RUNTIME_DOCS = [
       ("fit_predict", "mojolearn_model", ".model, X = NULL, y = NULL, sample_weight = NULL, ...")],
      [(".model", "an unfitted model."), ("X", "the training data."), ("y", "the targets, where the estimator takes them."),
       ("sample_weight", "optional weights, one per row."), ("...", "the fit method's keywords, by name.")],
-     "the training rows' output (cluster numbers from 1 for a clusterer)."),
+     "the training rows' output (cluster numbers from 1 for a clusterer). " + INT_OUTPUT_DOC),
     ("fit_transform", "Fit, then transform the training rows in the same call",
      "As fit, returning the transformed training rows.",
      [("fit_transform", None, ".model, ..."),
@@ -2014,7 +2020,7 @@ def man_pages(plans):
                                 ("y", "the targets or labels, where the fit takes them."),
                                 ("sample_weight", "optional weights, one per row."),
                                 ("...", "the method's keywords, by name.")],
-                               "the fitted model." if r_fit_returns_model(m) else "the fit's outputs.")
+                               "the fitted model." if r_fit_returns_model(m) else "the fit's outputs. " + INT_OUTPUT_DOC)
             continue
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
@@ -2025,7 +2031,7 @@ def man_pages(plans):
                                     "the data X, one row per sample, and the true targets or labels y where the method "
                                     "takes them, then its keywords by name.")],
                            "a vector, a matrix or one number, as the method's output; several outputs as a named "
-                           "list.")
+                           "list. " + INT_OUTPUT_DOC)
     protos = [(g, "mojolearn_" + snake(e["name"]), name, first) for e in estimators
               for g, name, first in protocol_methods(e)]
     if protos:
