@@ -51,7 +51,7 @@ from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.decomp_owner_dev import DevDecomp
 from x_decomp.descriptor_mani_device import xd_mani_device_op
 from x_decomp.descriptor_mani_schema import xd_is_mani_op, XD_CAP_DEV_LU, XD_CAP_DEV_EIGH, XD_CAP_LLE_ORDERED
-from gemm.afn_apple_fast import AFN_GEMM_APPLE
+from gemm.afn_apple_gate import AFN_GEMM_APPLE
 from core.shared_slot import SharedSlot
 
 

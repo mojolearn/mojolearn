@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """lane/apple-fast-neural-gemm (2026-10-03): the Apple FAST GEMM candidates.
 
@@ -67,11 +68,32 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 # The define table
 # ===========================================================================
 
-#: The tier and the vendor every candidate is behind.
-comptime AFN_GEMM_APPLE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_COLUMN_CPU"]()
-    and TARGET_COLUMN == COLUMN_APPLE
+# The constants (the tier gate AFN_GEMM_APPLE and the rows behind it, the window, the epilogue and tile codes) are
+# in the shared leaf gemm/afn_apple_gate.mojo, which every build reads; this module is fast-only. They are imported
+# here for the kernels below and so that a fast-only importer of this module still finds them under this name.
+from gemm.afn_apple_gate import (
+    AFN_GEMM_APPLE,
+    AFN_GEMM_BF16_MMA,
+    AFN_GEMM_EPILOGUE,
+    AFN_GEMM_FP32_MMA,
+    AFN_GEMM_FAST_RAGGED_K,
+    AFN_GEMM_KB,
+    AFN_GEMM_CORES,
+    AFN_GEMM_SPLIT_MAX,
+    AFN_GEMM_SPLIT_MIN_STEPS,
+    AFN_EPI_NONE,
+    AFN_EPI_BIAS,
+    AFN_EPI_BIAS_RESID,
+    AFN_EPI_BIAS_SILU,
+    AFN_EPI_BIAS_GELU,
+    AFN_EPI_RESID,
+    AFN_EPI_SWIGLU_BWD,
+    AFN_TILE_SQUARE,
+    AFN_TILE_SMALL,
+    AFN_TILE_TALL,
+    AFN_TILE_WIDE,
+    afn_gemm_fp32_into,
+    afn_gemm_fused_into,
 )
 # TOMBSTONE: MOJOLEARN_AFN_GEMM_ALL, MOJOLEARN_AFN_GEMM_SIMDGROUP, MOJOLEARN_AFN_GEMM_SPLITK, MOJOLEARN_AFN_GEMM_TILESHAPE,
 # MOJOLEARN_AFN_GEMM_INT8_MMA, MOJOLEARN_AFN_GEMM_EPILOGUE (never measured opt-in arms), MOJOLEARN_AFN_GEMM_BF16_MMA (=0
@@ -80,89 +102,6 @@ comptime AFN_GEMM_APPLE = (
 # lane/expdel2-25-neural; code recoverable at 02da0a0217.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_GEMM_ALL.patch; record in docs/TOMBSTONES.md.
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFN_GEMM_ALL, MOJOLEARN_AFN_GEMM_BF16_MMA, MOJOLEARN_AFN_GEMM_CORES, MOJOLEARN_AFN_GEMM_EPILOGUE, MOJOLEARN_AFN_GEMM_INT8_MMA, MOJOLEARN_AFN_GEMM_KB, MOJOLEARN_AFN_GEMM_SIMDGROUP, MOJOLEARN_AFN_GEMM_SPLITK, MOJOLEARN_AFN_GEMM_TILESHAPE: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
-# Owner-directed default (2026-10-15), scoped to existing explicit BF16 calls;
-# no FP32 quantization or model wiring. Caller audit and decision:
-# experiments/apple_fast_bf16_20261015/current_decision.json.
-# Apple M4, frozen 30b9c0f3d, full 4096^3 public BF16xBF16 NN operation:
-# 5 scored samples + first call + 1 excluded warmup per arm, whole BF16 host
-# -> consumed FP32 host. Medians: 133.247791 ms FAST, 158.584500 ms shipped
-# 0.8.45 IDENTICAL (16.0% less time), 356.609042 ms matched FP32-output Torch.
-# All 21 outputs passed the FP64 bound; error is larger than IDENTICAL.
-# 15,768,413/16,777,216 output elements differ bitwise from IDENTICAL in the
-# first scored case. FAST has no cross-vendor identity guarantee.
-# Retained compile06 and 23 GPU tests passed with no skips. Prior 6cec6320d
-# screen: 5 scored/case, medium/neighbor 13.9%/8.6% less time, small 7.2% MORE.
-# Float32-A/BF16-B and transposes have correctness, not performance evidence.
-# This owner choice is not a same-source promotion A/B, estimator campaign,
-# full-board result or qualification of all targets. Other builds pending.
-# No dimension-dependent selection.
-comptime AFN_GEMM_BF16_MMA = AFN_GEMM_APPLE
-#: Imported names of deleted arms, kept as their folded constants.
-comptime AFN_GEMM_EPILOGUE = False
-comptime AFN_GEMM_FP32_MMA = False
-#: lane/identical-gemm-ktail (2026-10-15), FAST default (was A/B define
-#: `-D MOJOLEARN_GEMM_FAST_RAGGED_K`). FAST Apple fp32 GEMMs whose `k` is not
-#: a whole number of this kernel's windows (`k % AFN_GEMM_KB != 0`) run on
-#: the simdgroup kernel below instead of MAX's `linalg.matmul`. Cause:
-#: public `mojolearn.linalg.matmul` fp32 FAST on an Apple M4 (one warmup,
-#: one scored call; ~/mojolearn-evidence/bf16-vs-fp32fast-20261015/run2):
-#: 3072x5120x2560 66.8 ms but 3000x5000x2500 1102.4 ms, 4096x4096x4096
-#: 119.4 ms but 4096x4096x2500 1210.1 ms, while ragged N (4096x5000x4096,
-#: 239.0 ms) is fine; the BF16 calls, already on this kernel, ran 94.8 and
-#: 112.0 ms at the two k = 2500 shapes. MAX's GPU matmul leaves its fast
-#: kernel when `k` is not a multiple of its K block. This kernel costs a
-#: ragged `k` at most one zero-padded window (`_afn_gload` reads +0.0 past
-#: `chunk`), so the rule keys on this kernel's own window, not on a board
-#: dimension: every `k` that is whole windows keeps the vendor matmul
-#: (faster there: 4096^3 MAX fp32 119.4 ms vs this kernel's BF16 152.5 ms).
-#: Full fp32 products and fp32 accumulation, so no precision cut. FAST only;
-#: IDENTICAL never compiles it. The A/B owed: arm A off, arm B on, k in
-#: {2496, 2500, 2504, 2512, 2560} at m = n = 4096 and 3000 x 5000, plus one
-#: non-board estimator fit that reaches `gemm_nt` with a ragged feature count.
-#: FAST DEFAULT since 2026-10-15 (A/B on Apple M4, one run per arm, run3; arm A MAX matmul, arm B this kernel):
-#: 4096x4096x2500 1974.6 -> 97.7 ms, 3000x5000x2500 1780.5 -> 86.1 ms; relative RMS error vs FP64 equal
-#: (9.0e-7, 8.9e-7). Aligned k keeps MAX.
-comptime AFN_GEMM_FAST_RAGGED_K = AFN_GEMM_APPLE
-
-#: The window: steps staged per barrier. 32 stages one 64x64 page of
-#: 17,920 bytes (one page on Apple's 32 KB); 16 stages two pages of 9,472.
-comptime AFN_GEMM_KB = 32
-#: GPU cores the grid should cover twice over (M3 Ultra: 80).
-comptime AFN_GEMM_CORES = 80
-#: Split-K policy bounds, for the Samba head and Mamba projection callers.
-comptime AFN_GEMM_SPLIT_MAX = 16
-comptime AFN_GEMM_SPLIT_MIN_STEPS = 256
-
-#: Epilogues (`afn_gemm_fused_into`).
-comptime AFN_EPI_NONE = 0
-comptime AFN_EPI_BIAS = 1
-comptime AFN_EPI_BIAS_RESID = 2
-comptime AFN_EPI_BIAS_SILU = 3
-comptime AFN_EPI_BIAS_GELU = 4
-#: w2-gemm2 (2026-10-03, for the w2-lmgrad lane): `C = A.B + resid[i, j]`,
-#: no bias (the residual-gradient fan-in add). `c == resid` is safe: each
-#: cell is read and written by the one thread that owns it.
-comptime AFN_EPI_RESID = 5
-#: w2-gemm2: the SwiGLU backward on the GEMM's output `a = d_gated[i, j]`
-#: (`dY . W_down^T`), with `gate = bias` and `up = resid` (both `m x n`,
-#: the forward's gate_proj and up_proj outputs) and a second output `aux`:
-#:     d   = exp(-g) + 1;  sg = 1 / d;  s = g / d        (silu = s)
-#:     aux[i, j] = d_up   = a * s
-#:     dsi                = a * u
-#:     c[i, j]   = d_gate = dsi * (sg * (1 + g * (1 - sg)))
-#: the VJP of transformer/checks/transformer_backward.mojo's
-#: bwd_mul2_silu_backward_kernel (S21 products) + bwd_silu_backward_kernel
-#: (S20: r1 = 1 - sg, r2 = g r1, r3 = 1 + r2, r4 = sg r3, dg = dsi r4, the
-#: sigmoid recomputed from `g`, never from silu), in f32, same operation
-#: order, `std.math.exp` (FAST: no ftz, contraction allowed).
-comptime AFN_EPI_SWIGLU_BWD = 6
-
-#: Tiles (`afn_gemm_tile`).
-comptime AFN_TILE_SQUARE = 0  # 64x64: 2x2 simdgroups, 4x4 fragments
-comptime AFN_TILE_SMALL = 1  # 32x32: 2x2 simdgroups, 2x2 fragments
-comptime AFN_TILE_TALL = 2  # 128x32: 4x1 simdgroups, 4x4 fragments
-comptime AFN_TILE_WIDE = 3  # 32x128: 1x4 simdgroups, 4x4 fragments
-
 comptime _M64 = SIMD[DType.float32, 64]
 comptime _V2 = SIMD[DType.int64, 2]
 comptime _SPtr = UnsafePointer[Float32, MutUntrackedOrigin, address_space = AddressSpace.SHARED]
@@ -686,103 +625,7 @@ def _afn_dispatch[
 # ===========================================================================
 
 
-def afn_gemm_fp32_into(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-) raises -> Bool:
-    """Imported name of the deleted fp32 arms: never serves (False); the
-    caller keeps its own route."""
-    return False
-
-
-def afn_gemm_fp32_ragged_k_ptr_into(
-    ctx: DeviceContext,
-    c: MutPointer[Float32, MutAnyOrigin],
-    a: MutPointer[Float32, MutAnyOrigin],
-    b: MutPointer[Float32, MutAnyOrigin],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-) raises -> Bool:
-    """`C = op(A) . op(B)`, fp32, on the simdgroup kernel when `k` is not a
-    whole number of `AFN_GEMM_KB` windows (AFN_GEMM_FAST_RAGGED_K). True when
-    served; False (nothing enqueued) otherwise, and the caller keeps its own
-    route. `a` may equal `b` (a Gram product reads it twice); `c` must not
-    alias either. Asynchronous; every buffer is the caller's."""
-    comptime if not AFN_GEMM_FAST_RAGGED_K:
-        return False
-    else:
-        if k <= 0 or k % AFN_GEMM_KB == 0:
-            return False
-        if c == a or c == b:
-            return False
-        return _afn_dispatch[DType.float32, DType.float32, AFN_EPI_NONE](
-            ctx, c, a, b, c, c, m, n, k, op
-        )
-
-
-def afn_gemm_bf16_into(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.uint16],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-) raises -> Bool:
-    """`C = op(A) . op(B)`, float32 A and bf16 bits B, from the bits.
-    True when served."""
-    comptime if not AFN_GEMM_BF16_MMA:
-        return False
-    else:
-        var cp = c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        return _afn_dispatch[DType.float32, DType.uint16, AFN_EPI_NONE](
-            ctx, cp, a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), cp, cp, m, n, k, op
-        )
-
-
-def afn_gemm_bf16_bits_into(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.uint16],
-    mut b: DeviceBuffer[DType.uint16],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-) raises -> Bool:
-    """`C = op(A) . op(B)`, both operands bf16 bits, from the bits
-    (the board's gemm-bf16 call). True when served."""
-    comptime if not AFN_GEMM_BF16_MMA:
-        return False
-    else:
-        var cp = c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        return _afn_dispatch[DType.uint16, DType.uint16, AFN_EPI_NONE](
-            ctx, cp, a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), cp, cp, m, n, k, op
-        )
-
-
-def afn_gemm_fused_into(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32],
-    mut bias: DeviceBuffer[DType.float32],
-    mut resid: DeviceBuffer[DType.float32],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-    epi: Int,
-) raises -> Bool:
-    """Imported name of the deleted epilogue arm: never serves (False); the
-    caller keeps its own route."""
-    return False
+# (`afn_gemm_fp32_into` and `afn_gemm_fused_into`, the two names of deleted arms that only return False, are in
+# gemm/afn_apple_gate.mojo: shared callers name them outside any fast branch. The three live entries
+# `afn_gemm_fp32_ragged_k_ptr_into`, `afn_gemm_bf16_into` and `afn_gemm_bf16_bits_into` are in
+# gemm/afn_apple_entries.mojo, shared: each imports `_afn_dispatch` above inside its own fast branch.)

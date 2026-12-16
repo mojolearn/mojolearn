@@ -154,7 +154,8 @@ from std.sys.compile import is_defined
 from std.sys.defines import get_defined_int
 from std.sys.info import is_amd_gpu
 from core.apple_air import simdgroup_load_legacy_air
-from gemm.afn_apple_fast import AFN_GEMM_FP32_MMA, afn_gemm_fp32_into, afn_gemm_fp32_ragged_k_ptr_into
+from gemm.afn_apple_gate import AFN_GEMM_FP32_MMA, afn_gemm_fp32_into
+from gemm.afn_apple_entries import afn_gemm_fp32_ragged_k_ptr_into
 from std.ffi import external_call
 from std.time import perf_counter_ns
 

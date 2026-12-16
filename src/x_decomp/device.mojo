@@ -16,15 +16,8 @@ from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, TARGET_COLUMN, lib_sm
 from checks.vendor import COMPILED_VENDOR
 from x_decomp.householder_qr import qr_factor, qr_slice_count
 from core.fold_x_device import fold_x_fill
-from gemm.afn_apple_fast import (
-    AFN_EPI_NONE,
-    AFN_GEMM_APPLE,
-    AFN_GEMM_KB,
-    AFN_TILE_SQUARE,
-    AFN_ZERO_TPB,
-    afn_launch_tile,
-    afn_zero_kernel,
-)
+from gemm.afn_apple_gate import AFN_GEMM_APPLE
+from x_decomp.cells import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
 # TOMBSTONE: MOJOLEARN_SCOPED_GEMM_AUDIT (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
 # f59d913b0b. Same commit: the whole scoped G1/G2 adapter family (MOJOLEARN_SCOPED_GEMM_G1_TALL, _G1_DENSE, _G1_GRAM,
 # _G2_NARROW, _SPLIT, _PCA, MOJOLEARN_LEGACY_NARROW_SCOPED_GEMM; gemm/scoped_dispatch.mojo) and the
@@ -1790,39 +1783,9 @@ def gemm_scratch(m: Int, k: Int, n: Int) -> Int:
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_GEMM_MMA_OFF (old path, EXP:435 DROPPED-slower; the FAST Apple MMA GEMM is the default) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at f899386021.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_GEMM_MMA_OFF.patch; record in docs/TOMBSTONES.md.
 comptime DECOMP_FAST_GEMM_MMA = AFN_GEMM_APPLE
-comptime DFG_BLOCK_TARGET = 640
-comptime DFG_MIN_SPLIT_STEPS = 512
-
-
-def _launch_gemm_mma(
-    ctx: DeviceContext, a: F32Ptr, b: F32Ptr, c: F32Ptr, m: Int, k: Int, n: Int, ta: Bool, tb: Bool
-) raises:
-    # A_eff[i, p] = a[i * a_si + p * a_sp], B_eff[p, j] = b[p * b_sp + j * b_sj]
-    var a_si = 1 if ta else k
-    var a_sp = m if ta else 1
-    var b_sp = 1 if tb else n
-    var b_sj = k if tb else 1
-    var st = (a_si, a_sp, b_sp, b_sj)
-    var tiles = ((m + 63) // 64) * ((n + 63) // 64)
-    var splits = 1
-    if tiles < DFG_BLOCK_TARGET and k >= 2 * DFG_MIN_SPLIT_STEPS:
-        splits = min(DFG_BLOCK_TARGET // tiles, k // DFG_MIN_SPLIT_STEPS)
-    if splits > 1:
-        var per = (k + splits - 1) // splits
-        per = ((per + AFN_GEMM_KB - 1) // AFN_GEMM_KB) * AFN_GEMM_KB
-        splits = (k + per - 1) // per
-        ctx.enqueue_function[afn_zero_kernel](
-            c, Int32(m * n),
-            grid_dim=((m * n + 4 * AFN_ZERO_TPB - 1) // (4 * AFN_ZERO_TPB), 1, 1),
-            block_dim=(AFN_ZERO_TPB, 1, 1),
-        )
-        afn_launch_tile[DType.float32, DType.float32, True, AFN_EPI_NONE](
-            ctx, AFN_TILE_SQUARE, c, a, b, c, c, m, n, k, st, splits, per
-        )
-    else:
-        afn_launch_tile[DType.float32, DType.float32, False, AFN_EPI_NONE](
-            ctx, AFN_TILE_SQUARE, c, a, b, c, c, m, n, k, st, 1, k
-        )
+# (DFG_BLOCK_TARGET and DFG_MIN_SPLIT_STEPS are in x_decomp/cells.mojo, imported above; the launcher
+# `_launch_gemm_mma` is in the fast-only x_decomp/device_fast.mojo, imported inside `launch_gemm`'s
+# `comptime if DECOMP_FAST_GEMM_MMA` branch.)
 
 
 def launch_gemm(
@@ -1834,6 +1797,7 @@ def launch_gemm(
     # Tried: the tiled kernel ahead of the MMA route in launch_gemm.
     # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_GEMM_TILED.patch; record in docs/TOMBSTONES.md.
     comptime if DECOMP_FAST_GEMM_MMA:
+        from x_decomp.device_fast import _launch_gemm_mma
         if m > 0 and n > 0 and k > 0:
             _launch_gemm_mma(ctx, a, b, c, m, k, n, ta, tb)
             return

@@ -8,7 +8,7 @@ were DevExec's host-address forms, the block home and the factor up again),
 the same launches and words; S and X come home at the iteration's one sync,
 and the subspace change is one word home. GPU binding only."""
 from std.math import inf, sqrt
-from gemm.afn_apple_fast import AFN_GEMM_APPLE
+from gemm.afn_apple_gate import AFN_GEMM_APPLE
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import DevExec
 from x_decomp.kit import Mat, OP_ABS, OP_ADDS, OP_MUL, OP_RECIP, OP_SELECT, OP_SQ, OP_SUB, mat_const, mat_from

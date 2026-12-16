@@ -42,7 +42,7 @@ from core.device_scan import (
     nonfinite_partial_kernel,
     min_partials_kernel,
 )
-from gemm.afn_apple_fast import AFN_GEMM_FP32_MMA, afn_gemm_fp32_into
+from gemm.afn_apple_gate import AFN_GEMM_FP32_MMA, afn_gemm_fp32_into
 from gemm.checks.gemm_identical import _fast_vendor_gemm, identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_NN
 from kernel_methods.checks.km_sabotage import KMSAB_NONE
