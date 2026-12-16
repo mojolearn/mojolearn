@@ -71,19 +71,14 @@ comptime AFN_GEMM_FAST_RAGGED_K = AFN_GEMM_APPLE
 #: The window: steps staged per barrier. 32 stages one 64x64 page of
 #: 17,920 bytes (one page on Apple's 32 KB); 16 stages two pages of 9,472.
 comptime AFN_GEMM_KB = 32
-#: GPU cores the grid should cover twice over (M3 Ultra: 80).
-comptime AFN_GEMM_CORES = 80
-#: Split-K policy bounds, for the Samba head and Mamba projection callers.
-comptime AFN_GEMM_SPLIT_MAX = 16
-comptime AFN_GEMM_SPLIT_MIN_STEPS = 256
+# (AFN_GEMM_CORES, AFN_GEMM_SPLIT_MAX and AFN_GEMM_SPLIT_MIN_STEPS, the grid and split-K policy of the deleted Samba
+# head and Mamba projection callers, and the tiles AFN_TILE_SMALL / TALL / WIDE with `afn_gemm_tile_count`, read by
+# nothing, deleted 2026-12-16; recoverable at 83a4028f3c.)
 
 #: The epilogue code every live launch passes (the kernels' `EPI` parameter): a plain store. The fused codes 1-6
 #: (bias, bias + residual, bias + SiLU, bias + GELU, residual, SwiGLU backward) had no live caller and were deleted
 #: 2026-12-16 (see the TOMBSTONE above).
 comptime AFN_EPI_NONE = 0
 
-#: Tiles (`afn_gemm_tile`).
-comptime AFN_TILE_SQUARE = 0  # 64x64: 2x2 simdgroups, 4x4 fragments
-comptime AFN_TILE_SMALL = 1  # 32x32: 2x2 simdgroups, 2x2 fragments
-comptime AFN_TILE_TALL = 2  # 128x32: 4x1 simdgroups, 4x4 fragments
-comptime AFN_TILE_WIDE = 3  # 32x128: 1x4 simdgroups, 4x4 fragments
+#: The tile (`afn_gemm_tile`): 64x64, 2x2 simdgroups, 4x4 fragments, the one every launch uses.
+comptime AFN_TILE_SQUARE = 0

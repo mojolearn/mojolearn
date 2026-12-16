@@ -1,7 +1,7 @@
 diff --git a/gemm/afn_apple_fast.mojo b/gemm/afn_apple_fast.mojo
 --- a/gemm/afn_apple_fast.mojo
 +++ b/gemm/afn_apple_fast.mojo
-@@ -200,7 +200,7 @@
+@@ -123,7 +123,7 @@
      """The operand word as float32: bf16 bits are the top half of a float32
      (exact, contract L-1); float32 is itself."""
      comptime if T == DType.uint16:

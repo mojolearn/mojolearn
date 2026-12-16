@@ -30,8 +30,9 @@ widen launch and no float32 image of either operand.
 THE ROUTES (FAST + Apple only): `identical_gemm_bf16w_into` (float32 A,
 bf16 B) and the binding's bf16 x bf16 call run this kernel from the bits;
 fp32 products whose `k` is not a whole number of windows run on it
-(`AFN_GEMM_FAST_RAGGED_K`); the Samba head, the transformer LM weight
-gradient, PCA and the tall Cholesky call its launcher directly.
+(`AFN_GEMM_FAST_RAGGED_K`); the decomposition Gram (x_decomp/device_fast.mojo)
+and PCA call its launcher directly; the tall Cholesky, the LU and the MCD
+batched kernels reuse its staging and matrix-unit helpers.
 
 Shared-memory pages carry a fits gate (`lib_smem_page_fits_for`); kernel
 arguments are fixed-width; pointers cross only `@always_inline` callees.
@@ -40,7 +41,6 @@ arguments are fixed-width; pointers cross only `@always_inline` callees.
 from std.atomic import Atomic
 from std.ffi import external_call
 from max.gpu import block_dim, block_idx, thread_idx
-from std.math import erf, exp
 from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceContext
 from max.gpu.memory import AddressSpace
@@ -70,27 +70,15 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.afn_apple_gate import (
     AFN_GEMM_APPLE,
     AFN_GEMM_BF16_MMA,
-    AFN_GEMM_EPILOGUE,
-    AFN_GEMM_FP32_MMA,
     AFN_GEMM_FAST_RAGGED_K,
     AFN_GEMM_KB,
-    AFN_GEMM_CORES,
-    AFN_GEMM_SPLIT_MAX,
-    AFN_GEMM_SPLIT_MIN_STEPS,
     AFN_EPI_NONE,
-    AFN_EPI_BIAS,
-    AFN_EPI_BIAS_RESID,
-    AFN_EPI_BIAS_SILU,
-    AFN_EPI_BIAS_GELU,
-    AFN_EPI_RESID,
-    AFN_EPI_SWIGLU_BWD,
     AFN_TILE_SQUARE,
-    AFN_TILE_SMALL,
-    AFN_TILE_TALL,
-    AFN_TILE_WIDE,
-    afn_gemm_fp32_into,
-    afn_gemm_fused_into,
 )
+# TOMBSTONE: MOJOLEARN_AFN_GEMM_EPILOGUE (never measured Apple fast opt-in arm) remainder: the fused stores
+# `_afn_epilogue` (bias, bias + residual, bias + SiLU, bias + GELU, residual) and `_afn_store_swiglu_bwd`, the
+# second output `aux` and `afn_launch_tile_aux` deleted 2026-12-16 (every launch passed AFN_EPI_NONE); code
+# recoverable at 83a4028f3c. Restore: git show 83a4028f3c:src/gemm/afn_apple_fast.mojo; see docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_AFN_GEMM_ALL, MOJOLEARN_AFN_GEMM_SIMDGROUP, MOJOLEARN_AFN_GEMM_SPLITK, MOJOLEARN_AFN_GEMM_TILESHAPE,
 # MOJOLEARN_AFN_GEMM_INT8_MMA, MOJOLEARN_AFN_GEMM_EPILOGUE (never measured opt-in arms), MOJOLEARN_AFN_GEMM_BF16_MMA (=0
 # off knob, never measured), MOJOLEARN_AFN_GEMM_KB and MOJOLEARN_AFN_GEMM_CORES (width knobs, never measured; 32 and 80
@@ -231,60 +219,6 @@ def _afn_stage[
                 (dst + o * ST + p4).store[alignment=16](v)
 
 
-@always_inline
-def _afn_epilogue[
-    EPI: Int
-](
-    v: Float32,
-    bias: MutPointer[Float32, MutAnyOrigin],
-    resid: MutPointer[Float32, MutAnyOrigin],
-    gi: Int,
-    gj: Int,
-    n: Int,
-) -> Float32:
-    """The fused store: `bias[j]`, then the residual or the gate. f32
-    throughout; GELU is the exact erf form, SiLU the exact logistic."""
-    comptime if EPI == AFN_EPI_NONE:
-        return v
-    elif EPI == AFN_EPI_RESID:
-        return v + resid.unsafe_load(gi * n + gj)
-    else:
-        var x = v + bias.unsafe_load(gj)
-        comptime if EPI == AFN_EPI_BIAS_RESID:
-            return x + resid.unsafe_load(gi * n + gj)
-        elif EPI == AFN_EPI_BIAS_SILU:
-            return x / (Float32(1.0) + exp(-x))
-        elif EPI == AFN_EPI_BIAS_GELU:
-            return Float32(0.5) * x * (Float32(1.0) + erf(x * Float32(0.70710678118654752)))
-        else:
-            return x
-
-
-@always_inline
-def _afn_store_swiglu_bwd(
-    v: Float32,
-    c: MutPointer[Float32, MutAnyOrigin],
-    gate: MutPointer[Float32, MutAnyOrigin],
-    up: MutPointer[Float32, MutAnyOrigin],
-    aux: MutPointer[Float32, MutAnyOrigin],
-    idx: Int,
-):
-    """AFN_EPI_SWIGLU_BWD's store (formula at the define): `c[idx] =
-    d_gate`, `aux[idx] = d_up`, from `v = d_gated`."""
-    var g = gate.unsafe_load(idx)
-    var u = up.unsafe_load(idx)
-    var d = exp(-g) + Float32(1.0)
-    var sg = Float32(1.0) / d
-    var s = g / d
-    aux.unsafe_store(idx, v * s)
-    var dsi = v * u
-    var r1 = Float32(1.0) - sg
-    var r2 = g * r1
-    var r3 = Float32(1.0) + r2
-    var r4 = sg * r3
-    c.unsafe_store(idx, dsi * r4)
-
-
 def afn_gemm_mma_kernel[
     SGM: Int, SGN: Int, FM: Int, FN: Int, KB: Int,
     AT: DType, BT: DType, SPLIT: Bool, EPI: Int,
@@ -294,7 +228,6 @@ def afn_gemm_mma_kernel[
     b: MutPointer[Scalar[BT], MutAnyOrigin],
     bias: MutPointer[Float32, MutAnyOrigin],
     resid: MutPointer[Float32, MutAnyOrigin],
-    aux: MutPointer[Float32, MutAnyOrigin],
     m_in: Int32,
     n_in: Int32,
     k_in: Int32,
@@ -309,7 +242,8 @@ def afn_gemm_mma_kernel[
     b_sj]` (`gemm_operand_strides`' table). `SPLIT`: block `(tile, y)` walks
     steps `[y * k_split, min(k, (y + 1) * k_split))` and ADDS its tile into
     `c` with global f32 atomics (`c` zeroed by the launcher); else the block
-    walks every step and stores through the `EPI` epilogue."""
+    walks every step and stores its tile. `EPI` is AFN_EPI_NONE (the one
+    epilogue left: a plain store); `bias` and `resid` are not read."""
     comptime NSG = SGM * SGN
     comptime NT = NSG * 32
     comptime BM = 8 * FM * SGM
@@ -325,8 +259,8 @@ def afn_gemm_mma_kernel[
         "afn_gemm_mma_kernel: one staged page must fit Apple's threadgroup memory"
     )
     comptime assert KB % 8 == 0, "afn_gemm_mma_kernel: whole 8-step fragments"
-    comptime assert not (SPLIT and EPI != AFN_EPI_NONE), (
-        "afn_gemm_mma_kernel: a split tile adds into C, no epilogue"
+    comptime assert EPI == AFN_EPI_NONE, (
+        "afn_gemm_mma_kernel: the fused epilogues were deleted; AFN_EPI_NONE only"
     )
     var m = Int(m_in)
     var n = Int(n_in)
@@ -412,10 +346,8 @@ def afn_gemm_mma_kernel[
                     var v = acc[fm * FN + fq][e]
                     comptime if SPLIT:
                         _ = Atomic.fetch_add(c.unsafe_offset(gi * n + gj), v)
-                    elif EPI == AFN_EPI_SWIGLU_BWD:
-                        _afn_store_swiglu_bwd(v, c, bias, resid, aux, gi * n + gj)
                     else:
-                        c.unsafe_store(gi * n + gj, _afn_epilogue[EPI](v, bias, resid, gi, gj, n))
+                        c.unsafe_store(gi * n + gj, v)
 
 
 comptime AFN_ZERO_TPB = 256
@@ -466,21 +398,6 @@ def afn_gemm_tile(m: Int, n: Int) -> Int:
     return AFN_TILE_SQUARE
 
 
-def afn_gemm_tile_count(tile: Int, m: Int, n: Int) -> Int:
-    var bm = 64
-    var bn = 64
-    if tile == AFN_TILE_SMALL:
-        bm = 32
-        bn = 32
-    elif tile == AFN_TILE_TALL:
-        bm = 128
-        bn = 32
-    elif tile == AFN_TILE_WIDE:
-        bm = 32
-        bn = 128
-    return ((m + bm - 1) // bm) * ((n + bn - 1) // bn)
-
-
 def _afn_launch[
     SGM: Int, SGN: Int, FM: Int, FN: Int, AT: DType, BT: DType, SPLIT: Bool, EPI: Int
 ](
@@ -490,7 +407,6 @@ def _afn_launch[
     b: MutPointer[Scalar[BT], MutAnyOrigin],
     bias: MutPointer[Float32, MutAnyOrigin],
     resid: MutPointer[Float32, MutAnyOrigin],
-    aux: MutPointer[Float32, MutAnyOrigin],
     m: Int,
     n: Int,
     k: Int,
@@ -503,37 +419,13 @@ def _afn_launch[
     comptime BN = 8 * FN * SGN
     var tiles = ((m + BM - 1) // BM) * ((n + BN - 1) // BN)
     ctx.enqueue_function[kern](
-        c, a, b, bias, resid, aux,
+        c, a, b, bias, resid,
         Int32(m), Int32(n), Int32(k),
         Int32(st[0]), Int32(st[1]), Int32(st[2]), Int32(st[3]),
         Int32(k_split),
         grid_dim=(tiles, splits, 1),
         block_dim=(SGM * SGN * 32, 1, 1),
     )
-
-
-def afn_launch_tile_aux[
-    AT: DType, BT: DType, SPLIT: Bool, EPI: Int
-](
-    ctx: DeviceContext,
-    tile: Int,
-    c: MutPointer[Float32, MutAnyOrigin],
-    a: MutPointer[Scalar[AT], MutAnyOrigin],
-    b: MutPointer[Scalar[BT], MutAnyOrigin],
-    bias: MutPointer[Float32, MutAnyOrigin],
-    resid: MutPointer[Float32, MutAnyOrigin],
-    aux: MutPointer[Float32, MutAnyOrigin],
-    m: Int,
-    n: Int,
-    k: Int,
-    st: Tuple[Int, Int, Int, Int],
-    splits: Int,
-    k_split: Int,
-) raises:
-    """The named tile with the second output `aux` (only
-    AFN_EPI_SWIGLU_BWD writes it; any valid pointer otherwise). Every
-    caller names AFN_TILE_SQUARE (`afn_gemm_tile`)."""
-    _afn_launch[2, 2, 4, 4, AT, BT, SPLIT, EPI](ctx, c, a, b, bias, resid, aux, m, n, k, st, splits, k_split)
 
 
 def _afn_launch_tile[
@@ -553,10 +445,8 @@ def _afn_launch_tile[
     splits: Int,
     k_split: Int,
 ) raises:
-    """The named tile, no second output (`aux` = `c`)."""
-    afn_launch_tile_aux[AT, BT, SPLIT, EPI](
-        ctx, tile, c, a, b, bias, resid, c, m, n, k, st, splits, k_split
-    )
+    """The named tile. Every caller names AFN_TILE_SQUARE (`afn_gemm_tile`)."""
+    _afn_launch[2, 2, 4, 4, AT, BT, SPLIT, EPI](ctx, c, a, b, bias, resid, m, n, k, st, splits, k_split)
 
 
 def afn_launch_tile[
@@ -621,7 +511,5 @@ def _afn_dispatch[
 # ===========================================================================
 
 
-# (`afn_gemm_fp32_into` and `afn_gemm_fused_into`, the two names of deleted arms that only return False, are in
-# gemm/afn_apple_gate.mojo: shared callers name them outside any fast branch. The three live entries
-# `afn_gemm_fp32_ragged_k_ptr_into`, `afn_gemm_bf16_into` and `afn_gemm_bf16_bits_into` are in
+# (The three live entries `afn_gemm_fp32_ragged_k_ptr_into`, `afn_gemm_bf16_into` and `afn_gemm_bf16_bits_into` are in
 # gemm/afn_apple_entries.mojo, shared: each imports `_afn_dispatch` above inside its own fast branch.)
