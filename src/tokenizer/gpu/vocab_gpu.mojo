@@ -38,8 +38,9 @@ ENCODE (`vocab_gpu_encode_device`):
      id (`vgpu_special_id_kernel`), then the ids packed by an integer scan.
 
 DECODE is a gather: per id its byte length (an added token's content wins over a rank with the
-same id; an id that is neither records its position, the first by an atomic min, refused after
-the call in the host's words), a scan, a per-id copy.
+same id; an id with no token or past the table is 0 bytes, as Hugging Face's decode skips it; a
+negative id records its position, the first by an atomic min, refused after the call in the host's
+words), a scan, a per-id copy.
 
 TRANSFERS: the text (or the ids) is uploaded once per call; the result and the state words come
 back once, after the last kernel. No host step inside the call touches the data.
@@ -415,8 +416,9 @@ def vgpu_decode_len_kernel(
     ids: I64P, nids: Int64, tlen: I64P, ntok: Int64, added_of: I64P, nadded: Int64, sp_len: I64P,
     lens: I32P, st: I32P,
 ):
-    """One thread per id: its byte length (an added token's content first, then a rank's bytes);
-    an id that is neither records its position (the first wins, an atomic min)."""
+    """One thread per id: its byte length (an added token's content first, then a rank's bytes); an id
+    with no token or past the table is 0 bytes (Hugging Face's decode skips it, the host's `append_decoded`);
+    a negative id records its position (the first wins, an atomic min)."""
     var i = _gtid()
     if i >= Int(nids):
         return
@@ -427,8 +429,8 @@ def vgpu_decode_len_kernel(
         m = Int(sp_len[r])
     elif id >= 0 and id < Int(ntok) and Int(tlen[id]) > 0:
         m = Int(tlen[id])
-    else:
-        # outside the table, or a hole of it (a tokenizer.json id with no token): refused as the host does
+    elif id < 0:
+        # a negative id: refused as the host does (a hole or an id past the table renders nothing)
         _ = Atomic.min(st + G_BAD, Int32(i))
     lens.unsafe_store(i, Int32(m))
 
@@ -686,7 +688,8 @@ def vocab_gpu_encode(handle: Int, text_addr: Int, n: Int, allow: Bool, ids_addr:
 def vocab_gpu_decode(handle: Int, ids_addr: Int, nids: Int, out_addr: Int, cap: Int) raises -> Int:
     """Decode: the ids (int64) uploaded once, the gather on the device, the bytes
     (room `cap` at `out_addr`) read back once. Returns the byte count, or -1 - p for the first id at
-    position p that is neither an added token nor a rank (nothing is written then)."""
+    position p that is negative (nothing is written then; an id with no token or past the table renders
+    nothing)."""
     var table = _table(handle)
     if nids == 0:
         return 0

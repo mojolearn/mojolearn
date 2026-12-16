@@ -12,11 +12,11 @@ tokens overlap on purpose: `<|endoftext|>` and its prefix `<|end`, `<|e`, a self
 contractions, so the Llama 3 / Qwen 2 cut must stop at each segment's end). The texts cover the
 pre-tokenizer fixture of pretokenize_gpu_identity.mojo plus tokens at the start, the end, adjacent
 to each other and inside words; one long text runs many pointer-jumping levels. Decode covers
-added ids, rank ids, and the first bad id's position.
+added ids, rank ids, ids with no token skipped, and the first negative id's position.
 
 tokenizer.json forms (2026-12-16): `aa` is an added token the file marks "special": false, so it
 is matched with allow_special False too (the host's `n_always`); the table ends with a HOLE (an
-id with no token, `table_from_tokens(..., holes=True)`), which decode refuses on both columns; and
+id with no token, `table_from_tokens(..., holes=True)`), which decode skips on both columns (a negative id refused); and
 every pattern runs with the Digits step off, isolating each number, and keeping number runs, over
 texts with ASCII, Arabic-Indic, superscript, fraction and Bengali numbers, a space before a digit
 and digits beside added tokens. Added tokens with lstrip (`<m>`), rstrip (`<r>`, not special) and
@@ -230,35 +230,36 @@ def test_a_byte_with_no_token_matches_the_host_column() raises:
             vocab_gpu_free(handle)
 
 
-def test_decode_refuses_the_first_bad_id() raises:
+def test_decode_skips_ids_with_no_token_and_refuses_a_negative_one() raises:
+    """Decode as Hugging Face's: an id with no token (the hole: the last rank id; n_ranks + 1, between the ranks and
+    the added ids) or past the table (n_vocab + 9) renders nothing on both columns, so generated ids always decode;
+    the first negative id is refused at its position on both."""
     var tok = _tokenizer(PATTERN_GPT2)
     var handle = _load(tok)
-    var bad: List[Int] = [5, tok.n_ranks() + 1, 7, -3, tok.n_vocab() + 9]
     var out = List[UInt8](length=64, fill=UInt8(0))
-    var result = vocab_gpu_decode(handle, Int(bad.unsafe_ptr()), len(bad), Int(out.unsafe_ptr()), 64)
-    # n_ranks + 1 is neither a rank nor an added id (the added ids start at n_ranks + 3)
-    assert_equal(result, -1 - 1, "first bad id position")
-    # the hole (the last rank id, no token) is refused at its position on both columns
-    var hole: List[Int] = [5, 7, tok.n_ranks() - 1]
-    assert_equal(vocab_gpu_decode(handle, Int(hole.unsafe_ptr()), len(hole), Int(out.unsafe_ptr()), 64), -1 - 2,
-                 "the hole's position")
-    var host_hole = False
-    try:
-        var host = List[UInt8]()
-        for k in range(len(hole)):
-            tok.append_decoded(host, hole[k], k)
-    except:
-        host_hole = True
-    assert_true(host_hole, "the host refuses the hole")
-    _ = len(out)
+    var gaps: List[Int] = [5, tok.n_ranks() + 1, 7, tok.n_ranks() - 1, tok.n_vocab() + 9, 8]
+    var total = vocab_gpu_decode(handle, Int(gaps.unsafe_ptr()), len(gaps), Int(out.unsafe_ptr()), 64)
+    var host = List[UInt8]()
+    for k in range(len(gaps)):
+        tok.append_decoded(host, gaps[k], k)
+    assert_equal(total, 3, "the gaps render nothing on the GPU")
+    assert_equal(len(host), 3, "the gaps render nothing on the host")
+    for i in range(3):
+        assert_equal(Int(out[i]), Int(host[i]), "decoded byte " + String(i))
+    var bad: List[Int] = [5, tok.n_vocab() + 9, 7, -3, -1]
+    assert_equal(vocab_gpu_decode(handle, Int(bad.unsafe_ptr()), len(bad), Int(out.unsafe_ptr()), 64), -1 - 3,
+                 "first negative id position")
     var expect_raises = False
     try:
-        var host = List[UInt8]()
+        var h = List[UInt8]()
         for k in range(len(bad)):
-            tok.append_decoded(host, bad[k], k)
+            tok.append_decoded(h, bad[k], k)
     except error:
-        expect_raises = String(error).startswith("ValueError: id ")
-    assert_true(expect_raises, "the host refuses the same ids")
+        expect_raises = String(error) == "ValueError: id -3 at position 3 is negative"
+    assert_true(expect_raises, "the host refuses the same id in the same words")
+    _ = len(out)
+    _ = len(gaps)
+    _ = len(bad)
     vocab_gpu_free(handle)
 
 

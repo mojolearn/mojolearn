@@ -575,8 +575,14 @@ def check_tokenizer_devices() raises:
                     require(len(cd) > 0 and len(gd) > 0 and same_bytes(cd[0].data, gd[0].data),
                             patterns[p] + ": the GPU's decode differs for text " + String(t))
             if p == 0:
-                # 939: decode_bytes([5, 299, 7]) refused in the same words on both
-                var bad = i64_bytes(_ids3(5, 299, 7))
+                # 939: decode_bytes([5, 299, 7]) gives the same bytes on both (299 has no token: skipped, as Hugging
+                # Face's decode skips it); decode_bytes([5, -1, 7]) refused in the same words on both
+                var gap = i64_bytes(_ids3(5, 299, 7))
+                var gc = _decode_fields(cpu, String("decode_bytes"), gap)
+                var gg = _decode_fields(gpu, String("decode_bytes"), gap)
+                require(len(gc) > 0 and len(gg) > 0 and same_bytes(gc[0].data, gg[0].data),
+                        "the GPU decodes an id with no token otherwise")
+                var bad = i64_bytes(_ids3(5, -1, 7))
                 var host = String("")
                 var device = String("")
                 try:
@@ -674,16 +680,23 @@ def check_tokenizer_json_forms() raises:
             # " 5": a space before a digit is a piece of its own; "x1y22" each digit alone
             var spaced: List[Int] = [32, 53, 120, 49, 121, 50, 50]
             _require_ids(_ids_of(_encode(tok, String(" 5x1y22"), False)), spaced, "a space before a digit")
-            # decode renders the added tokens' contents and refuses the hole (id 258) by position
+            # decode renders the added tokens' contents; the hole (id 258) and an id past the table (9999) render
+            # nothing, as Hugging Face's decode skips them; a negative id is refused by position
             var back = _decode_fields(tok, String("decode_bytes"), i64_bytes(_ids3(256, 261, 257)))
             require(len(back) > 0 and same_bytes(back[0].data, utf8_bytes(String("<|endoftext|>   he"))),
                     "decode_bytes of 256 261 257 is not '<|endoftext|>   he'")
+            var skipped = _decode_fields(tok, String("decode_bytes"), i64_bytes(_ids3(97, 258, 98)))
+            require(len(skipped) > 0 and same_bytes(skipped[0].data, utf8_bytes(String("ab"))),
+                    "decode_bytes of 97 258 98 is not 'ab' (the hole skipped)")
+            var past = _decode_fields(tok, String("decode_bytes"), i64_bytes(_ids3(97, 9999, 98)))
+            require(len(past) > 0 and same_bytes(past[0].data, utf8_bytes(String("ab"))),
+                    "decode_bytes of 97 9999 98 is not 'ab' (the id past the table skipped)")
             var refused = String("")
             try:
-                _ = _decode_fields(tok, String("decode_bytes"), i64_bytes(_ids3(97, 258, 98)))
+                _ = _decode_fields(tok, String("decode_bytes"), i64_bytes(_ids3(97, -1, 98)))
             except error:
                 refused = String(error)
-            require(refused.find("at position 1") >= 0, "the hole 258 is not refused at position 1: " + refused)
+            require(refused.find("at position 1") >= 0, "the negative id is not refused at position 1: " + refused)
         finally:
             pb_free(tok)
         # individual_digits false: a run of numbers is one piece ("12" stays one pre-token: no merge, two ids; the
@@ -791,22 +804,6 @@ def check_tokenizer_json_forms() raises:
                 _require_ids(_ids_of(_encode(tok6, String("axxb"), True)), u, "the unk id, fuse_unk " + String(fuse))
             finally:
                 pb_free(tok6)
-        # TRUNCATION (state-spaces/mamba-130m-hf names max_length 1024; Hugging Face's encode applies it): max_length 3
-        # on 'a b c d e' (ids 97 32 98 32 99 32 100 32 101: no merge applies): Right keeps 97 32 98, Left 100 32 101.
-        # The root key is written after the normalizer (the fixture writer puts the normalizer JSON there).
-        for left in range(2):  # small-loop(Right, Left)
-            var nj = String("null, \"truncation\": {\"direction\": \"") + (String("Left") if left == 1 else String("Right"))
-            nj += "\", \"max_length\": 3, \"strategy\": \"LongestFirst\", \"stride\": 0}"
-            lm_write_tokenizer_json(directory, String("[\"a b\"]"), String(", \"ab\": 300"), String("[]"), nj,
-                                    String(LM_BYTE_LEVEL_CUT), String("null"))
-            var tok8 = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
-            try:
-                var tw: List[Int] = [97, 32, 98]
-                if left == 1:
-                    tw = [100, 32, 101]
-                _require_ids(_ids_of(_encode(tok8, String("a b c d e"), True)), tw, "truncation " + String(left))
-            finally:
-                pb_free(tok8)
         # TWO MERGES MAKE ONE TOKEN (Llama 3.2's 'ĠĠ ĠĠ' and 'Ġ ĠĠĠ'): merges ['b c', 'a b', 'ab c', 'a bc'] make
         # bc 300, ab 301 and abc 302 twice. Each pair merges at its own place: 'abc' -> (b c) first (position 0) ->
         # [a, bc] -> (a bc) (position 3) -> 302; 'abd' -> (a b) -> 301, 100.

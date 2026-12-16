@@ -77,8 +77,6 @@ struct HfTokenizer(Movable):
     var n_ranks: Int
     var n_vocab: Int
     var max_bytes: Int
-    var trunc_max: Int           # the file's truncation max_length, -1 none
-    var trunc_left: Bool         # its direction Left (keep the tail)
 
     def __init__(out self, var tok: VocabTokenizer):
         self.tok = tok^
@@ -98,8 +96,6 @@ struct HfTokenizer(Movable):
         self.n_ranks = 0
         self.n_vocab = 0
         self.max_bytes = 0
-        self.trunc_max = -1
-        self.trunc_left = False
 
 
 def hf_tok_release(mut t: HfTokenizer):
@@ -695,20 +691,8 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
                                   _truthy(doc, _get(doc, model, "fuse_unk")))
     tok.pattern = _pattern_code(s.pattern)
     var t = _finish(tok^, s)
-    # truncation and padding: Hugging Face's encode applies the file's own. Truncation (max_length, direction) is read;
-    # padding to a fixed length is refused naming it (BatchLongest pads one text to its own length: nothing)
-    var trunc = _get(doc, root, "truncation")
-    if trunc >= 0 and doc.kind[trunc] == JSON_OBJECT:
-        var ml = _get(doc, trunc, "max_length")
-        if ml < 0 or doc.kind[ml] != JSON_NUMBER:
-            raise Error("tokenizer: truncation without an int max_length")
-        t.trunc_max = json_number_int(doc, ml)
-        t.trunc_left = _kind_text(doc, _get(doc, trunc, "direction")) == "Left"
-    var pad = _get(doc, root, "padding")
-    if pad >= 0 and doc.kind[pad] == JSON_OBJECT:
-        var strategy = _get(doc, pad, "strategy")
-        if strategy >= 0 and doc.kind[strategy] == JSON_OBJECT:
-            raise Error("tokenizer: padding with a Fixed length is not supported yet")
+    # truncation and padding: the file's own are not applied (transformers' tokenizer call switches both off
+    # unless the caller asks; nothing the caller gave is dropped), so encode answers every id of the text
     t.bos_token_id = s.bos_ids[0] if len(s.bos_ids) > 0 else -1
     t.eos_token_id = s.eos_ids[len(s.eos_ids) - 1] if len(s.eos_ids) > 0 else -1
     if cfg >= 0 and cfg_doc.kind[cfg] == JSON_OBJECT:
@@ -785,15 +769,6 @@ def hf_tok_encode(t: HfTokenizer, data: List[UInt8], is_text: Bool, add_special:
     var out = List[Int](capacity=len(ids) + len(t.bos_ids) + len(t.eos_ids))
     if add_special:
         out.extend(t.bos_ids.copy())
-    if t.trunc_max >= 0:
-        # the file's truncation (Hugging Face's encode applies it: state-spaces/mamba-130m-hf names max_length
-        # 1024): the text's ids cut to max_length less the template's ids, the head kept (Right) or the tail (Left)
-        var room = max(t.trunc_max - ((len(t.bos_ids) + len(t.eos_ids)) if add_special else 0), 0)
-        if len(ids) > room:
-            var lo = len(ids) - room if t.trunc_left else 0
-            for i in range(lo, lo + room):  # (the kept ids, once per call)
-                out.append(ids[i])
-            ids.clear()
     out.extend(ids^)
     if add_special:
         out.extend(t.eos_ids.copy())
@@ -817,8 +792,8 @@ def _encode_bytes(t: HfTokenizer, bytes: List[UInt8], allow: Bool) raises -> Lis
 
 
 def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
-    """decode_bytes(ids) (`_vocab_decode` / `_vocab_decode_gpu`): an id outside the vocabulary refused by value and
-    position."""
+    """decode_bytes(ids) (`_vocab_decode` / `_vocab_decode_gpu`): an id with no token or past the table renders
+    nothing (Hugging Face's decode skips it); a negative id refused by value and position."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return vocab_decode_ids(t.tok, ids)
     else:
@@ -830,10 +805,8 @@ def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
             var at = -1 - total
             if at >= nids:
                 raise Error("RuntimeError: tokenizer (gpu) decode reported position " + String(at))
-            raise Error("ValueError: id " + String(ids[at]) + " at position " + String(at) + " is outside [0, "
-                        + String(t.n_vocab) + ") and no added token"
-                        + (String(" (the vocabulary has no token at that id)") if ids[at] >= 0 and ids[at] < t.n_vocab
-                           else String("")))
+            # the host's words (tokenizer/vocab.mojo `append_decoded`): only a negative id is refused
+            raise Error("ValueError: id " + String(ids[at]) + " at position " + String(at) + " is negative")
         if total > cap:
             raise Error("RuntimeError: tokenizer (gpu) decoded " + String(total) + " bytes into room for " + String(cap))
         out.resize(total, UInt8(0))
@@ -887,9 +860,6 @@ def hf_tok_fingerprint(t: HfTokenizer) -> String:
         pattern_word += "/digits:individual"
     elif t.tok.digits == DIGITS_CONTIGUOUS:
         pattern_word += "/digits:contiguous"
-    if t.trunc_max >= 0:
-        # the file's truncation cuts the ids: in the word only when it is set (the word is unchanged without one)
-        pattern_word += "/truncation:" + String(t.trunc_max) + (String(":left") if t.trunc_left else String(""))
     var words: List[String] = [pattern_word^, String("NFC") if t.nfc else String("None"), version^,
                                _ids_tuple_text(t.bos_ids), _ids_tuple_text(t.eos_ids)]
     for i in range(5):  # small-loop(the five fingerprint settings)
