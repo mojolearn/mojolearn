@@ -175,6 +175,28 @@ def host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
             if not (c >= 0.0 and c <= 2147483647.0) or c != Float64(Int(c)):
                 raise Error("ValueError: n_node_samples must hold whole numbers from 0 to 2147483647 (each node's "
                     + "training sample count or summed sample weight)")
+        # A SPLIT NODE HOLDS ITS TWO CHILDREN'S SUM (the samples that reach a node go to one child or the other). The
+        # explainer reads a cover only as a child's share of its parent and a leaf's share of the root; with a parent
+        # that is not its children's sum the values would no longer add up to the prediction, without a word. Refused
+        # here in words. A node whose left child is not a node of its tree is left to the model arrays' own checks.
+        # One more pass over the nodes, once per construction with counts.
+        for t in range(trees):  # driver-loop: over the trees
+            var first_f = arrays[0][t]
+            var end_f = arrays[0][t + 1]
+            if not (first_f >= 0.0 and end_f >= first_f and end_f <= Float64(nodes)):
+                continue
+            var first = Int(first_f)
+            var span = Int(end_f) - first
+            for i in range(first, first + span):  # driver-loop: over one tree's nodes
+                var left_f = arrays[3][i]
+                if not (left_f >= 1.0 and left_f < Float64(span - 1)):
+                    continue
+                var child = first + Int(left_f)
+                if node_counts[i] != node_counts[child] + node_counts[child + 1]:
+                    raise Error("ValueError: n_node_samples: node " + String(i) + " holds " + String(Int(node_counts[i]))
+                        + " but its two children hold " + String(Int(node_counts[child])) + " and "
+                        + String(Int(node_counts[child + 1])) + "; a split node's value must be the sum of its two "
+                        + "children's")
         load.block(_block_i32(FM_BLOCK_NODE_COUNTS, node_counts, 1, nodes))
     var scalars: List[Float64] = [Float64(features), Float64(trees), Float64(nodes), Float64(outputs),
                                   Float64(outputs) if classifier else 0.0]
