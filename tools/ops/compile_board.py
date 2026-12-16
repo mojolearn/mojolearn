@@ -544,8 +544,11 @@ m = capi_split.load_map()
 tree = Path(tempfile.mkdtemp(prefix="compile_board_keys_")).resolve()
 try:
     roots = capi_split.stage(m, tree, unbuilt=core_reach.unbuilt_modules())
+    # a commit older than the fast-only rule has no identical_key_skip and takes no `skip`
+    rule = getattr(capi_split, "identical_key_skip", None)
+    left = {"skip": rule(tree, sys.argv[3], capi_split.target_flags(sys.argv[2], sys.argv[3]))} if rule else {}
     keys = core_reach.keys_from_tree(tree, roots, core_reach.build_common(sys.argv[2], sys.argv[3]),
-                                     capi_split.fanout.cores_allowed())
+                                     capi_split.fanout.cores_allowed(), **left)
 finally:
     shutil.rmtree(tree, ignore_errors=True)
 Path(sys.argv[4]).write_text(json.dumps({k: v["key"] for k, v in keys.items()}, indent=1, sort_keys=True) + "\n")

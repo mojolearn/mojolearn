@@ -32,6 +32,17 @@ tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh withou
                                              staged closure, the front's less the verify index, the unit's
                                              references, the flags, the toolchain pin): read by
                                              tools/ops/core_verify_column.sh --reuse-unchanged
+    capi_split.py audit --target T --mode M --out-dir DIR [--files a.so,b.so]
+                                             the audits `build` runs on a library after its compile, rewriting
+                                             nothing, for libraries this build did not compile (`audit_library`: a
+                                             library placed from the unit store into a directory that ships)
+
+THE BUILT BYTES (2026-12-16; tools/ops/built_bytes.py). Each library `build` records in units.json also carries
+`code_sha256` (a unit's row; the front's record beside its seams and sha256): the digest of its bytes with its build id
+and this build's own paths (the staging directory, the checkout, the toolchain's environment) read as fixed words, so
+two builds of the same code on one box have the same digest where their raw sha256 never do (each job's worktree is
+in every library's runtime search path). The evidence rows that run only the built library are carried by it
+(tools/ops/verdict_table.py CARRIED BY BUILT BYTES; tools/release_changed.py), and `keys` writes it into the keys file.
 
 STAGING. The closure of the C root and of every unit's rows is staged from the checkout exactly as capi_build.sh
 stages the single library (tools/ops/stage.py `sources`: no adapter, no Python), then the split files are
@@ -103,6 +114,7 @@ import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no appro
 import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
 import host_math  # noqa: E402  (identical host code: libm imports renamed to the owned host math, then audited)
 import compile_sched  # noqa: E402  (the compiles' start order, admission turn, timing wrapper and log lines: THE ORDER)
+import built_bytes  # noqa: E402  (each built library's digest for the evidence rows: THE BUILT BYTES)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -536,18 +548,61 @@ def lines_of(paths):
     return total
 
 
-def seam_digests(tree, roots, workers):
+#: every -D an identical build passes (capi_build.sh: each column's NUMERIC_IDENTICAL, the host column's COLUMN_CPU)
+IDENTICAL_DEFINES = ("MOJOLEARN_NUMERIC_IDENTICAL=1", "MOJOLEARN_COLUMN_CPU=1")
+
+
+def identical_key_skip(tree, mode, flags):
+    """THE FAST-ONLY FILES AN IDENTICAL KEY LEAVES OUT (2026-12-16; AGENTS.md "Verification runs only on what changed":
+    a change confined to `fast` changes no identical key): the staged files marked fast-only
+    (tools/ops/fast_only_lint.py MARKER), tree-relative; none for any other mode. Read by every key of a SHIPPED library:
+    `verify_keys`, `seam_digests` (the seam a build records and a build of chosen units compares) and the library build
+    key (tools/ops/core_reach.py tree_facts, the store key on it). A check program's key never asks: a check may import a
+    marked file at module level and run it (tools/ops/native_testsuite_cache.py keys every file it reaches).
+
+    Why it is safe. The file is still STAGED, because the compiler locates and parses it; only the KEY leaves it out.
+    An identical build takes no code from it: every import of it in this staged tree sits in a branch that is False in
+    every identical build, which the lint proves here, on these bytes, before anything is left out. The built bytes
+    are the second net: a row carried by them compares the library itself (tools/ops/built_bytes.py).
+    Nothing is left out (the empty set, the reason on stderr) when the lint refuses one thing in the tree, when the
+    flags do not say identical, or when they carry any define but IDENTICAL_DEFINES: an A/B or fast-rows define
+    (MOJOLEARN_MODE_FAST_ROWS) can open a branch the lint's table calls closed. When in doubt the key holds the file.
+
+    What still moves an identical key on a fast-only edit: the files reached only through a marked file are kept (an
+    edit of one, or a new import in a marked file, rebuilds), and so is the shared file that holds the branch. A marked
+    file that no longer parses breaks the identical compile though no key moved: the `fast` build of the same commit
+    fails on it too, and every job that ships builds both modes."""
+    if mode != "identical":
+        return frozenset()
+    words = [str(w) for w in flags]
+    defines = [words[i + 1] if w == "-D" and i + 1 < len(words) else w[2:] for i, w in enumerate(words)
+               if w.startswith("-D")]
+    if IDENTICAL_DEFINES[0] not in defines or set(defines) - set(IDENTICAL_DEFINES):
+        print("capi_split: fast-only files stay in the identical keys: the build's defines are %s" % (defines or "none"),
+              file=sys.stderr)
+        return frozenset()
+    import fast_only_lint  # tools/ops
+    skip, problems = fast_only_lint.key_skip(Path(tree))
+    if problems:
+        print("capi_split: fast-only files stay in the identical keys: tools/ops/fast_only_lint.py refuses %d (first: %s)"
+              % (len(problems), problems[0]), file=sys.stderr)
+    return skip
+
+
+def seam_digests(tree, roots, workers, skip=()):
     """THE SEAM OF EACH UNIT WITH THE FRONT (module note THE SEAMS; audit of lane fix-round2b): unit -> sha256 over the
     staged modules both the front's root and the unit's root reach (path and bytes, in path order), the code compiled
-    on both sides of their seam. {} when `roots` holds no front. One closure walk per root, the roots split across a
+    on both sides of their seam, less `skip` (`identical_key_skip`: no identical library compiles them). {} when `roots`
+    holds no front. One closure walk per root, the roots split across a
     thread pool of `workers` (file reads and hashes); the digests themselves are serial (one pass per unit)."""
     names = [n for n, _ in roots]
     if "front" not in names:
         return {}
+    skip = frozenset(skip)
 
     def walk(root):
         order, _missing = closure(tree, root)
-        return {p.relative_to(tree).as_posix() for p in order}
+        return {p.relative_to(tree).as_posix() for p in order} - skip
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(roots)))) as pool:
         rels = dict(zip(names, pool.map(walk, [r for _, r in roots])))
@@ -592,8 +647,9 @@ class MemoryGate:
         fresh = self.available()
         if self.gib + need > min(max(self.base, fresh), fresh + self.gib):
             return False
-        # beside our running units, also within the box's budget less every other job's entries (BoxLedger)
-        return self.ledger is None or self.gib + need <= self.ledger.room_gib()
+        # beside our running units, also within the box's budget less every other job's entries, and while the
+        # compiles of every library build on the box leave a core (BoxLedger)
+        return self.ledger is None or (self.gib + need <= self.ledger.room_gib() and self.ledger.core_free(self.n))
 
     def admit(self, need):
         """`fits` then `start`, as one decision under the box ledger's lock (the other jobs' schedulers decide under it)."""
@@ -607,14 +663,14 @@ class MemoryGate:
         self.n += 1
         self.gib += need
         if self.ledger is not None:
-            self.ledger.publish(self.gib)
+            self.ledger.publish(self.gib, self.n)
 
     def finish(self, need):
         self.n -= 1
         self.gib -= need
         if self.ledger is not None:
             with self.ledger.locked():
-                self.ledger.publish(self.gib)
+                self.ledger.publish(self.gib, self.n)
 
 
 class BoxLedger:
@@ -626,15 +682,23 @@ class BoxLedger:
     rewrites this build's own entry to what its compiles reserve now, never below the estimate it was admitted with, so
     the other jobs see it. Before: a split library reserved the whole budget to run alone (212.5 GB on cpc1, which
     deadlocked against another job's waiting compiles), or a smaller entry while its gate filled the free memory
-    unaccounted. Reads a few small files per admission, never per unit of work."""
+    unaccounted. Reads a few small files per admission, never per unit of work.
+    THE CORES ACROSS LIBRARY BUILDS (2026-12-16: the release build's libraries run side by side,
+    tools/ops/capi_release_build_job.sh). Each build's worker count is the box's cores, so seven builds beside each
+    other could start seven times the cores where memory allowed. `publish` also writes how many compiles this build
+    runs ($SCHED_HOME/compiles/<its entry's name>, "<unit pid> <count>", beside the ledger and under the same lock) and
+    `core_free` admits one more only while the compiles of every OTHER live build plus this build's own stay under the
+    cores (`cores`: the allocation's, fanout.cores_allowed). A build that runs nothing always starts one compile, so
+    none starves. Only library builds write and read the counts; the schedulers do not."""
 
     GIB_KB = 1048576
 
-    def __init__(self, entry, budget_kb):
+    def __init__(self, entry, budget_kb, cores=None):
         self.entry = Path(entry)
         self.home = self.entry.parent.parent
         self.budget_kb = int(budget_kb)
         self.floor_kb = None  # the scheduler's estimate, read from the entry the first time it is there
+        self.cores = cores    # None: the allocation's cores, read when first asked
 
     @classmethod
     def from_env(cls, env=None):
@@ -686,7 +750,33 @@ class BoxLedger:
     def room_gib(self):
         return (self.budget_kb - self.others_kb()) / float(self.GIB_KB)
 
-    def publish(self, gib):
+    def others_compiles(self):
+        """The compiles every OTHER live library build on the box runs now (THE CORES ACROSS LIBRARY BUILDS). A count
+        is read only while the build's LEDGER ENTRY of the same name is there for the same live process: the scheduler
+        removes that entry when the build ends (tools/ops/box_mem_sched.sh), while nothing removes a count file, so a
+        build that was killed with compiles running leaves its count behind; read by the process number alone, a
+        number the system gave to another process later would hold those cores against every later build."""
+        d = self.home / "compiles"
+        total = 0
+        for path in (d.iterdir() if d.is_dir() else ()):
+            if path.name == self.entry.name or path.name.endswith(".tmp"):
+                continue
+            got = self._live(path)
+            held = self._live(self.entry.parent / path.name) if got else None
+            if got and held and held[0] == got[0]:
+                total += got[1]
+        return total
+
+    def core_free(self, mine):
+        """Whether this build, running `mine` compiles, may start one more: always when it runs none, else while every
+        library build's compiles on the box stay under the cores."""
+        if mine <= 0:
+            return True
+        if self.cores is None:
+            self.cores = fanout.cores_allowed()
+        return mine + self.others_compiles() < max(1, int(self.cores))
+
+    def publish(self, gib, compiles=None):
         own = self._live(self.entry)
         if own is None:  # the scheduler writes the entry once the unit has started: nothing to keep up yet
             return
@@ -696,6 +786,16 @@ class BoxLedger:
         tmp = self.entry.with_name(self.entry.name + ".tmp")
         tmp.write_text("%d %d\n" % (own[0], kb))
         os.replace(tmp, self.entry)
+        if compiles is None:
+            return
+        count = self.home / "compiles" / self.entry.name
+        try:
+            count.parent.mkdir(exist_ok=True)
+            tmp = count.with_name(count.name + ".tmp")
+            tmp.write_text("%d %d\n" % (own[0], max(0, int(compiles))))
+            os.replace(tmp, count)
+        except OSError:
+            pass  # the count is the cores' gate only: without it the memory gate still holds
 
 
 def kept_peak_lines(text, rebuilt):
@@ -846,6 +946,110 @@ def library_target_problems(path, target):
     return out
 
 
+def export_problems(path, target, mode, header_text=None, symbols=None, links=None):
+    """Why a library placed from a store may not ship by its dynamic tables, or [] (`audit_library`): it links Python;
+    a unit (libmojolearn_unit_<unit><suffix>) does not export its entry mjunit_<unit>_v1 or exports a mojolearn_*
+    symbol; the front (libmojolearn_core<suffix>) lacks a function of the header. The same three checks `build` runs
+    on what it compiled. `header_text`, `symbols` and `links`: the header's text, `exported(path)` and `linked(path)`
+    when the caller has them (the tests)."""
+    path = Path(path)
+    suffix = library_suffix(target, mode)
+    out = []
+    links = linked(path) if links is None else links
+    if "python" in links.lower():
+        out.append("%s links Python" % path.name)
+    symbols = exported(path) if symbols is None else symbols
+    if path.name == "libmojolearn_core" + suffix:
+        text = (SRC / HEADER).read_text() if header_text is None else header_text
+        missing = [fn for fn in HEADER_FN.findall(text) if fn not in symbols]
+        if missing:
+            out.append("%s: %d functions of %s are not exported (%s)" % (path.name, len(missing), HEADER,
+                                                                        " ".join(missing[:6])))
+    elif path.name.startswith("libmojolearn_unit_") and path.name.endswith(suffix):
+        unit = path.name[len("libmojolearn_unit_"):len(path.name) - len(suffix)]
+        if "mjunit_%s_v1" % unit not in symbols:
+            out.append("%s does not export mjunit_%s_v1" % (path.name, unit))
+        leaked = sorted(s for s in symbols if s.startswith("mojolearn_"))
+        if leaked:
+            out.append("%s exports mojolearn_* symbols: %s" % (path.name, " ".join(leaked[:8])))
+    else:
+        out.append("%s is neither the front nor a unit of %s %s" % (path.name, target, mode))
+    return out
+
+
+def audit_library(path, target, mode, flags):
+    """THE AUDITS OF A LIBRARY THIS BUILD DID NOT COMPILE (2026-12-16: a library placed from the unit store into a
+    directory that ships, tools/ops/unit_store.py --audit-fetched; the release build job asks for it). Every gate
+    `build` runs on a library after its compile, in the form that REWRITES NOTHING: the identical NVIDIA PTX audit (no
+    contractable or approximate op left: the .rn pin was applied when the library was built), the architecture
+    read-back and the host baseline (x86-64-v3 on Linux, the M1 baseline on macOS), the native-cubin audit (nothing left
+    for the driver to compile), the Metal AIR audit, the AMD approximate-instruction audit and the OWNED HOST MATH audit
+    (no libm import left). A stored library passed them when it was built, and the store's sha256 says the stored bytes
+    are those; its runtime directory is then repointed (other bytes), so its verdict is not reused: the audits run
+    again on the bytes that ship. Returns the refusal lines ([]: it passes). A unit with no device code passes the
+    device audits, as in `build`; an audit that cannot run (no disassembler) is a refusal, never a pass.
+    AUDIT of 2026-12-16: `build` also refuses a library that links Python, a unit that does not export its entry or
+    exports a mojolearn_* symbol, and a front that lacks a function of the header; the repointing rewrites the
+    library's dynamic tables, where those are read, so they are read again here on the placed bytes
+    (`export_problems`). When a build ran beside the placed libraries it checked them too; when every library came
+    from a store, nothing else does."""
+    path, text, problems = Path(path), " ".join(flags), []
+    try:
+        problems += export_problems(path, target, mode)
+        if ptx_contract.pinned(target, mode):
+            _row, errors = ptx_contract.pin_file(path, text, require_ptx=False, rewrite=False)
+            problems += errors
+        problems += library_target_problems(path, target)
+        if cubin_contract.pinned(target, mode):
+            report = cubin_contract.audit_file(path, target, allow_empty=True)
+            problems += ["%s: %s" % (path.name, e) for e in report["errors"]]
+        if air_contract.pinned(target, mode) and air_contract.modules(path.read_bytes()):
+            dis = air_contract.find_llvm_dis()
+            if not dis:
+                problems.append("%s: no llvm-dis for the Metal identical AIR audit (set MOJOLEARN_LLVM_DIS)" % path.name)
+            else:
+                problems += air_contract.errors_of(air_contract.audit_file(path, dis, None, text))
+        if hip_contract.pinned(target, mode):
+            objdump = hip_contract.find_disassembler()
+            if not objdump:
+                problems.append("%s: no llvm-objdump with the amdgcn target for the AMD identical audit (set "
+                                "MOJOLEARN_LLVM_OBJDUMP)" % path.name)
+            else:
+                report = hip_contract.audit_file(path, objdump, target, None, text)
+                if report["code_objects"] == 0 and report["errors"] == ["no AMDGPU code object embedded"]:
+                    report["errors"] = []  # a unit with no kernel
+                problems += hip_contract.errors_of(report)
+        if host_math.staged(target, mode):
+            _row, errors = host_math.audit_file(path)
+            problems += errors
+    except (OSError, ValueError, RuntimeError, AssertionError, subprocess.SubprocessError) as exc:
+        problems.append("%s: its audits could not be read to the end: %r" % (path.name, exc))
+    return problems
+
+
+def audit_directory(out_dir, target, mode, flags, files=None, workers=None):
+    """`audit_library` over the libraries of the column in `out_dir` (`files`: these file names; None: the front and
+    every unit row of this front in units.json), side by side on a thread pool sized from the cores (each is reads and
+    a disassembler's subprocess). Returns (files audited, refusal lines); a named file that is not there is a refusal."""
+    out_dir = Path(out_dir)
+    if files is None:
+        front = "libmojolearn_core" + library_suffix(target, mode)
+        try:
+            rows = json.loads((out_dir / UNITS_MANIFEST).read_text()).get("units", [])
+        except (OSError, ValueError):
+            rows = []
+        files = [front] + sorted(r["file"] for r in rows if isinstance(r, dict) and r.get("front") == front
+                                 and r.get("file"))
+    files = list(files)
+    problems = ["%s: not in %s" % (f, out_dir) for f in files if not (out_dir / f).is_file()]
+    present = [f for f in files if (out_dir / f).is_file()]
+    workers = max(1, min(len(present) or 1, workers or fanout.cores_allowed()))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        for found in pool.map(lambda f: audit_library(out_dir / f, target, mode, flags), present):
+            problems += found
+    return len(present), problems
+
+
 def target_flags(target, mode):
     """The column's flags: capi_build.sh --print-flags, the one source of a column's flags."""
     return subprocess.run(["bash", str(REPO / "tools" / "ops" / "capi_build.sh"), "--target", target, "--mode", mode,
@@ -904,6 +1108,9 @@ def build(m, args):
     (out_dir / "logs").mkdir(parents=True, exist_ok=True)
     tree = Path(args.keep_stage).resolve() if args.keep_stage else Path(tempfile.mkdtemp(prefix="capi_split_"))
     tree.mkdir(parents=True, exist_ok=True)
+    # THE BUILT BYTES (tools/ops/built_bytes.py): the paths this build can write into its libraries (this staging
+    # directory, the checkout, the toolchain's environment), read as fixed words by each library's `code_sha256` below
+    digest_paths = built_bytes.build_paths(tree, REPO)
     try:
         roots = stage(m, tree)
         all_roots = list(roots)  # every staged root: the seams of the whole library are read from them (THE SEAMS)
@@ -1122,7 +1329,7 @@ def build(m, args):
             t.join()
         compiled = time.time()
         # THE SEAMS of every staged unit with the front, from the tree these libraries were compiled from (module note)
-        seams_now = seam_digests(tree, all_roots, workers)
+        seams_now = seam_digests(tree, all_roots, workers, identical_key_skip(tree, args.mode, flags))
         staged_units = sorted(n for n, _ in all_roots if n != "front")
     finally:
         if not args.keep_stage:
@@ -1241,6 +1448,9 @@ def build(m, args):
         built_rows.append({
             "unit": u["unit"], "file": got[0].name, "front": front_name,
             "sha256": hashlib.sha256(got[0].read_bytes()).hexdigest(),
+            # THE BUILT BYTES: the digest the evidence rows are carried by (equal for two builds of the same code on
+            # this box; tools/ops/built_bytes.py says what is read as a fixed word and why)
+            "code_sha256": built_bytes.file_code_digest(got[0], digest_paths),
             "families": u["families"], "family_names": [names.get(f, "?") for f in u["families"]],
             "tables": [t for rel in u["function_rows"] for t in rows_tables(rel)],
             "other_exports": len([s for s in syms if s != entry]),
@@ -1283,10 +1493,11 @@ def build(m, args):
         fronts[front_name] = {"seams": seams_now}
         if front_ok:
             fronts[front_name]["sha256"] = hashlib.sha256(front[0].read_bytes()).hexdigest()
+            fronts[front_name]["code_sha256"] = built_bytes.file_code_digest(front[0], digest_paths)  # THE BUILT BYTES
     elif front is not None and front_name in fronts:
         # the front was compiled here and failed: an older passing front's sha256 no longer stands (its bytes may be the
         # ones this failing build left); the seams stay, the record of what the units beside it were judged against
-        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k != "sha256"}
+        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k not in ("sha256", "code_sha256")}
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
     manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
                         % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
@@ -1606,15 +1817,22 @@ def _shell_code_bytes(data):
     return _KEY_CODE_FORM + b"shell\n" + "\n".join(kept).encode("utf-8")
 
 
-def _closure_digest(tree, rel, skip=()):
-    """sha256 over the staged modules `rel` reaches (path and raw bytes, in path order), less `skip`."""
+def _closure_rels(tree, rel):
+    """The staged modules `rel` reaches, tree-relative, in path order."""
     order, _missing = closure(tree, rel)
+    return sorted(p.relative_to(tree).as_posix() for p in order)
+
+
+def _closure_digest(tree, rel, skip=(), rels=None):
+    """sha256 over the staged modules `rel` reaches (path and raw bytes, in path order), less `skip`, and how many it
+    reaches. `rels`: `_closure_rels` of it when the caller has walked already."""
+    rels = _closure_rels(tree, rel) if rels is None else rels
     h = hashlib.sha256()
-    for path in sorted(p.relative_to(tree).as_posix() for p in order):
+    for path in rels:
         if path in skip:
             continue
         h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
-    return h.hexdigest(), len(order)
+    return h.hexdigest(), len(rels)
 
 
 def _cc_identity():
@@ -1633,16 +1851,21 @@ def verify_keys(m, target, mode, flags=None):
     front's closure less the verify index (the front runs every lane: core/verify_run.mojo), the unit's recorded
     references (core/verify_references/<unit>.json), the target and mode, the column's compile flags (`flags`, the
     flags the build actually passed, as capi_build.sh hands them; else `capi_build.sh --print-flags` here), the
+    closures less the fast-only files when the mode is identical and the lint passes (`identical_key_skip`), the
     toolchain pin (pixi.toml less its tasks, pixi.lock), the build steps after the compile (KEY_BUILD), the build
     environment (KEY_ENV) and the C compiler; modules are read as raw bytes. Two runs with
     equal keys ran the same source with the same compiler and flags against the same references: the operator may
     reuse the earlier verdict (tools/release_changed.py decides it, with the bytes under test bound to these keys).
     Staged once; the closure walks (the front's and one per unit) run side by side on a thread pool sized from the
-    cores (lane changed-only). Returns {unit: {"key", "source_key", "modules", "reaches", "front_less_version"}}
-    (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact only)."""
+    cores (lane changed-only). Returns {unit: {"key", "source_key", "modules", "reaches", "seam_reach",
+    "front_less_version"}} (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact
+    only; `seam_reach`: the units whose code its lanes can run, tools/ops/check_tiers.py THE SEAM REACH, read from this
+    staging so that the keys of a build carry the reach of THAT build's tree: tools/release_changed.py reads it)."""
+    flags = list(flags) if flags is not None else target_flags(target, mode)
     tree = Path(tempfile.mkdtemp(prefix="capi_split_keys_"))
     try:
         roots = stage(m, tree)
+        written = [n for n, _ in roots]  # a unit with no root yet is walked from its rows only: it reaches every unit
         for u in m["units"]:
             if not any(n == u["unit"] for n, _ in roots):
                 probe = "capi/split/_plan_%s.mojo" % u["unit"]
@@ -1655,9 +1878,15 @@ def verify_keys(m, target, mode, flags=None):
         workers = max(1, min(len(roots), fanout.cores_allowed()))
         # audit changed-only (D1): the front is keyed without the version's literal only when its proof holds
         front_skip = KEY_FRONT_SKIP + ((KEY_VERSION_MODULE,) if _version_skip_holds(tree) else ())
+        fast_only = identical_key_skip(tree, mode, flags)
+
+        def walk(named_root):
+            name, root = named_root
+            rels = _closure_rels(tree, root)
+            return rels, _closure_digest(tree, root, fast_only | set(front_skip if name == "front" else ()), rels)
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            walked = dict(zip([n for n, _ in roots], pool.map(
-                lambda nr: _closure_digest(tree, nr[1], front_skip if nr[0] == "front" else ()), roots)))
+            both = dict(zip([n for n, _ in roots], pool.map(walk, roots)))
+        walked = {name: digest for name, (_rels, digest) in both.items()}
         front_digest, _n = walked["front"]
         # THE SOURCE KEY's common part (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): what
         # the key holds that does not depend on the column (the front's closure less the version and the index, the
@@ -1672,7 +1901,7 @@ def verify_keys(m, target, mode, flags=None):
         common = hashlib.sha256()
         common.update(b"front\0" + front_digest.encode())
         common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
-        common.update(b"flags\0" + " ".join(flags if flags is not None else target_flags(target, mode)).encode())
+        common.update(b"flags\0" + " ".join(flags).encode())
         for env_name in KEY_ENV:
             common.update(b"env\0" + env_name.encode() + b"\0" + key_env_value(env_name).encode())
         common.update(b"cc\0" + _cc_identity().encode())
@@ -1718,6 +1947,12 @@ def verify_keys(m, target, mode, flags=None):
             # audit changed-only (D1): whether the front was keyed without the version's literal (KEY_VERSION_MODULE)
             out[name] = {"key": h.hexdigest(), "source_key": s.hexdigest(), "modules": modules,
                          "reaches": sorted(reached), "front_less_version": KEY_VERSION_MODULE in front_skip}
+        # THE SEAM REACH of this staging, recorded with the keys (docstring); `reaches` (the class reach) joins it
+        import check_tiers  # tools/ops
+        reach = check_tiers.unit_reach(m, sorted(out), {n: set(both[n][0]) for n in written},
+                                       {name: row["reaches"] for name, row in out.items()})
+        for name, row in out.items():
+            row["seam_reach"] = reach[name]
         return out
     finally:
         shutil.rmtree(tree, ignore_errors=True)
@@ -1837,20 +2072,29 @@ def keys_document(units, target, mode, library_paths):
     if manifest is None:
         return doc
     try:
-        rows = json.loads(manifest.read_text()).get("units", []) if manifest.is_file() else []
+        built = json.loads(manifest.read_text()) if manifest.is_file() else {}
     except ValueError:
-        rows = []
+        built = {}
+    built = built if isinstance(built, dict) else {}
+    rows = built.get("units", [])
     mine = [r for r in rows if isinstance(r, dict) and r.get("front") == doc["library"] and r.get("unit") in units]
+    # THE BUILT BYTES (tools/ops/built_bytes.py; tools/release_changed.py reads them): each library's `code_sha256` as
+    # its build recorded it, taken only for a file that still has the bytes of its record ("-" otherwise: never equal)
+    front_rec = (built.get("fronts") or {}).get(doc["library"]) or {}
+    front_same = bool(front_rec.get("sha256")) and front_rec.get("sha256") == doc["libraries"].get(doc["library"])
+    doc["front_code_sha256"] = (front_rec.get("code_sha256") or "-") if front_same else "-"
 
     def bound(r):
         f = manifest.parent / str(r.get("file", ""))
         sha = _file_sha(f) if f.is_file() else "-"
-        return r["unit"], str(r.get("file", "")), (sha if sha == r.get("sha256") else "-")
+        same = sha == r.get("sha256")
+        return r["unit"], str(r.get("file", "")), (sha if same else "-"), ((r.get("code_sha256") or "-") if same else "-")
     workers = max(1, min(len(mine) or 1, fanout.cores_allowed()))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        for unit, fname, sha in pool.map(bound, mine):
+        for unit, fname, sha, code in pool.map(bound, mine):
             units[unit]["file"] = fname
             units[unit]["library_sha256"] = sha
+            units[unit]["code_sha256"] = code
     return doc
 
 
@@ -1883,7 +2127,23 @@ def main(argv=None):
     # describe (a key computed from the verifier's checkout said nothing about the library in --lib-dir)
     k.add_argument("--flags", default=None, help="the compile flags the build passed (default: capi_build.sh --print-flags)")
     k.add_argument("--library", action="append", default=[], help="a built file the keys describe (its sha256 recorded)")
+    au = sub.add_parser("audit", help="the audits of libraries this build did not compile (audit_library; rewrites nothing)")
+    au.add_argument("--target", default="host")
+    au.add_argument("--mode", default="identical")
+    au.add_argument("--out-dir", required=True)
+    au.add_argument("--flags", default=None, help="the column's compile flags (default: capi_build.sh --print-flags)")
+    au.add_argument("--files", default="", help="comma list of library file names (default: the front and every unit)")
     args = ap.parse_args(argv)
+    if args.cmd == "audit":
+        flags = target_flags(args.target, args.mode) if args.flags is None else args.flags.split()
+        n, problems = audit_directory(args.out_dir, args.target, args.mode, flags,
+                                      [f for f in args.files.split(",") if f] or None)
+        for p in problems:
+            print("capi_split: REFUSING: " + p, flush=True)
+        print("capi_split: audit %s: %d libraries of %s %s in %s%s" % (
+            "FAIL" if problems else "PASS", n, args.target, args.mode, args.out_dir,
+            " (%d refusals)" % len(problems) if problems else ""))
+        return 1 if problems else 0
     m = load_map()
     if args.cmd == "keys":
         units = verify_keys(m, args.target, args.mode, None if args.flags is None else args.flags.split())

@@ -45,8 +45,12 @@ import tempfile
 import time
 from pathlib import Path
 
+_TOOLS = str(Path(__file__).resolve().parent.parent)
+if _TOOLS not in sys.path:
+    sys.path.append(_TOOLS)  # last: tools/ops names win (bincache is in tools/ only)
+import bincache  # noqa: E402  (parse_imports: the one reader of imports)
+
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
-IMPORT = re.compile(r"^(?:from\s+(\.*[\w.]*)\s+import\s+(.+)|import\s+([\w.]+))")
 ERROR = re.compile(r"^(?P<file>[^\s:][^:]*\.mojo):(?P<line>\d+):(?P<col>\d+): error: (?P<text>.*)$")
 
 
@@ -60,28 +64,13 @@ def module_file(tree, dotted):
 
 
 def imports_of(tree, path):
-    """The staged files `path` imports at module scope (continuation lines of a parenthesised import included)."""
+    """The staged files `path` imports, at any indentation (tools/bincache.py parse_imports: until 2026-12-16 this read
+    the imports at the start of a line only, so an import inside a function, where every fast-only module is imported,
+    was not an edge). A package initializer above a module is no import of it and is not listed."""
     found = []
     package = path.parent
     text = path.read_text(encoding="utf-8", errors="replace")
-    lines = text.split("\n")
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        i += 1
-        m = IMPORT.match(line)
-        if not m:
-            continue
-        if m.group(3):
-            hit = module_file(tree, m.group(3))
-            if hit:
-                found.append(hit)
-            continue
-        source, names = m.group(1), m.group(2)
-        if "(" in names and ")" not in names:
-            while i < len(lines) and ")" not in lines[i - 1]:
-                names += " " + lines[i]
-                i += 1
+    for source, names in bincache.parse_imports(text):
         dots = len(source) - len(source.lstrip("."))
         rest = source.lstrip(".")
         if dots:
@@ -94,8 +83,8 @@ def imports_of(tree, path):
         if hit:
             found.append(hit)
         # `from a.b import c` where c is itself a module
-        for name in re.split(r"[,\s()]+", names.split("#")[0]):
-            if name and name != "as" and name.isidentifier():
+        for name in names:
+            if name.isidentifier():
                 sub = module_file(tree, (source + "." + name).strip("."))
                 if sub:
                     found.append(sub)

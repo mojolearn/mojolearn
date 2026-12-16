@@ -775,11 +775,13 @@ def library_facts(m: dict, target: str, mode: str, workers: int | None = None, s
     import capi_split
     import core_reach
     workers = workers or capi_split.fanout.cores_allowed()
+    flags = capi_split.target_flags(target, mode)
     tree = Path(tempfile.mkdtemp(prefix="check_tiers_facts_")).resolve()
     try:
         roots = capi_split.stage(m, tree)
         # one walk (core_reach.tree_facts): the closures are the ones the keys were made of (was: walked a second time)
-        keys, closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode), workers)
+        keys, closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode, flags), workers,
+                                                      skip=capi_split.identical_key_skip(tree, mode, flags))
         if seams_out is not None:
             seams_out.update(seams)
         return {n: v["key"] for n, v in keys.items()}, closures
@@ -861,27 +863,6 @@ def read_lib_facts(path, target: str, mode: str, repo) -> tuple[dict, dict] | No
     if not isinstance(build, dict) or not build or not isinstance(seams, dict):
         return None
     return dict(build), dict(seams)
-
-
-def checkout_reach(class_reach: dict, m: dict | None = None, workers: int | None = None) -> dict[str, list[str]]:
-    """THE SEAM REACH of this checkout (unit_reach) for the units of CLASS_REACH ({unit: its class reach},
-    capi_split.verify_keys "reaches"), from one staging's closures read as library_facts reads them (no build keys
-    computed); a staging that fails reaches every unit. tools/release_changed.py takes it (audit w80a-tools)."""
-    import tempfile
-    import capi_split
-    import core_reach
-    m = m if m is not None else capi_split.load_map()
-    workers = workers or capi_split.fanout.cores_allowed()
-    closures = None
-    tree = Path(tempfile.mkdtemp(prefix="check_tiers_reach_")).resolve()
-    try:
-        roots = capi_split.stage(m, tree)
-        closures = core_reach.key_walk(tree, roots, workers)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        print(f"check_tiers: WARNING: no staged closures ({exc}): every unit reaches every unit", file=sys.stderr)
-    finally:
-        shutil.rmtree(tree, ignore_errors=True)
-    return unit_reach(m, sorted(class_reach), closures, {u: list(v or []) for u, v in class_reach.items()})
 
 
 def read_reach(path) -> dict | None:
@@ -1271,9 +1252,27 @@ def _lib(a, claim) -> int:
                 print(f"check_tiers lib: the store's libraries into the shared store: {unit_store.put_summary(said)}")
             except (OSError, ValueError, subprocess.SubprocessError) as exc:  # the library stands; only the put is lost
                 print(f"check_tiers lib: WARNING: nothing put into the shared store ({exc})")
-    if out.resolve() != store.resolve():
+    copied = out.resolve() != store.resolve()
+    if copied:
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(store, out, symlinks=True)
+    # THE BUILT BYTES of the library this job's checks run in (tools/ops/built_bytes.py; tools/ops/verdict_table.py
+    # CARRIED BY BUILT BYTES): each library's digest as its build recorded it, taken only for a file of this directory
+    # that still has its row's bytes, so read here, BEFORE the copy's runtime directory is repointed (other bytes).
+    # A library without a digest leaves the rows that run in it to their keys; a failure here does the same for all
+    try:
+        import built_bytes
+        record = built_bytes.directory_record(out, unit_store.library_file("front", a.target, a.mode), names,
+                                              a.target, a.mode)
+        built_bytes.write_record(out, record)
+        without = sorted(n for n, d in record["libraries"].items() if not built_bytes.usable(d))
+        print(f"check_tiers lib: built bytes of {len(record['libraries']) - len(without)} of "
+              f"{len(record['libraries'])} libraries recorded ({out / built_bytes.RECORD_NAME})"
+              + (f"; no digest: {','.join(without)}" if without else ""))
+    except (OSError, ValueError) as exc:
+        (out / "built-bytes.json").unlink(missing_ok=True)
+        print(f"check_tiers lib: WARNING: no built-bytes record ({exc}): no row is carried by built bytes")
+    if copied:
         repoint_runtime(out, repo)
     scope = changed_scope(plan, reach)
     (out / "changed-units.txt").write_text(scope + "\n")

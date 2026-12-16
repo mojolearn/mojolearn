@@ -66,6 +66,37 @@ strictly when the plan
 runs any unit (MOJOLEARN_VERIFY_UNITS=all; `update --units all` then records every unit's row at this sha), and, when
 the plan carries every unit, no lane and no strict word (`none`: nothing to record, the carried rows kept).
 
+CARRIED BY BUILT BYTES (2026-12-16; tools/ops/built_bytes.py says what a digest is and what it leaves out). The keys
+above are over SOURCES, computed before anything is built. A `fast`-only edit of two files the `identical` units also
+import made 451 of 946 rows stale and run again (job cpc1-0020) although the `identical` libraries compiled to the same
+code. A row that runs in the built library therefore has a second key, its BUILT-BYTES KEY (`bytes_keys`): the rest of
+its key (what decides its answer besides the library) and the digest of every built library it runs in, with the
+helper libraries' bytes:
+  native <check>, linked   the whole library (the front and every unit); the rest: its own verdict fields with the
+                           library's place marked (its program's sources, data, flags, compiler)
+  native <check>, unit-front  every unit (its program stands in the front's place); the rest: likewise. Its own source
+                           closure is its program's, so an edit of a file it compiles still runs it
+  adapter <name>           the whole library; the rest: the files it reads
+  verify cpu/<unit>, verify-smoke cpu   the front, the unit's own library and the library of every unit its lanes reach
+                           (check_tiers.unit_reach; the whole library when the reach is not known); the rest: the C
+                           runner's files, the unit's references and lane table, the toolchain pin (`verify_rest`)
+  every other row          none (a native check that compiles its own code and opens no built library: its key is its
+                           program's sources, which is already what runs)
+`keys` writes each such row's cell (the libraries and the rest) into the keys file. The job's library step writes the
+record of the built directory (tools/ops/check_tiers.py lib: built-bytes.json, read before the copy's runtime
+directory is repointed). `plan --built-bytes` (the job's SECOND plan, once its library is built; the first, before any
+build, is by the keys alone) also carries a PASSED row whose key moved while its stored built-bytes key equals its key
+now, and `update --built-bytes` stores each really-run row's built-bytes key (the bytes it ran against) and brings the
+key of every row kept that way to the commit's, its last real run unchanged. THE ROWS THAT STILL RUN: a row with no
+stored built-bytes key (never run under this tooling, or run when a library had no recorded digest); a row any of
+whose libraries has no digest now (its units.json row absent, its file not the row's bytes, a library built before
+digests were recorded); a row whose library bytes differ in anything but a build id and the build's own paths (two
+builds in worktrees whose paths differ in LENGTH, a compiler that is not deterministic: AMD on a cold cache, a macOS
+library, which is signed); a row whose rest moved (its own sources, the runner, a reference, the toolchain pin); a
+failed row, always; every native check with no built library in its key; the device columns' rows (their job builds
+its libraries inside its build step, after its plan: they are decided by their keys). The built-bytes key is kept in
+the table's key cell after `+` (BYTES_SEP), so the table's columns are unchanged.
+
 THE ACCUMULATION. Every run, of any tier, UPDATES ONLY THE ROWS IT REALLY RAN (`update`): a native check that ran (not
 carried), an adapter that replayed every case (a scoped replay of the affected tier is not the suite; a failure is
 recorded whatever its scope), the verify units its C runner ran. A row whose key is unchanged keeps its verdict, sha
@@ -106,9 +137,10 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
         macOS wheels MACOS_SHA256SUMS lists, the toolbox's of the archives NATIVE-SHA256SUMS lists; --devices: the
         release checks' rows of the device tables, one of them asserted: release_device_gate)
     forms [--run build/adapter_forms] [--repo R]       the laptop's forms run into verdicts-forms.tsv (THE FORMS ROWS)
-    install --run DIR [--job J] [--unit mltbx] [--repo R]   the release's install checks into verdicts-install.tsv (THE
+    install --run DIR [--job J] [--unit mltbx|cuda|hip] [--repo R]   the release's install checks into verdicts-install.tsv (THE
                                                        INSTALL ROWS); --unit mltbx: the toolbox workflow's result,
-                                                       its row only (THE MLTBX ROW)
+                                                       its row only (THE MLTBX ROW); cuda or hip: a GPU gate's
+                                                       install-linked/ (THE LINKED ROWS)
     brew --run DIR [--job J] [--repo R]                the Mac's brew install check into verdicts-install.tsv (THE
                                                        BREW ROW)
 
@@ -201,6 +233,16 @@ MAX_BYTES = 20 * 1024 * 1024
 #: a row never timed: the estimate, seconds
 DEFAULT_SECONDS = {"native": 120, "adapter": 900, "verify": 60, "verify-smoke": 60}
 NO_KEY = "-"
+#: CARRIED BY BUILT BYTES (module note): a row's built-bytes key is kept in its key cell after BYTES_SEP (the table's
+#: columns and every other reader of a row's "key" stay as they are; a tool older than this reads the whole cell as a
+#: key that equals none, so it runs the row: never a wrong carry), and in a row as row[BYTES_FIELD]
+BYTES_SEP, BYTES_FIELD = "+", "bytes"
+_BYTES_KEY = re.compile(r"[0-9a-f]{64}")
+#: the word a row's key is computed with in the library's place, to give the part of the key that is not the library
+BYTES_MARK = "@built-bytes"
+#: the cell of a keys file row that says which built libraries the row runs in and the rest of its key: `<set>|<rest>`,
+#: <set> `*` (the front and every unit), `*units` (every unit) or a comma list of library names ("front" included)
+_BYTES_SPEC = re.compile(r"^(\*|\*units|[a-z]+(?:,[a-z]+)*)\|([0-9a-f]{64})$")
 #: THE VERIFY SMOKE's row of the affected and main tiers (module note VERIFICATION IS RECORDED ONCE, AT THE RELEASE)
 SMOKE = ("verify-smoke", "cpu")
 #: a unit's lane count in its generated verify table (tools/ops/gen_verify_table.py: src/core/verify_table_<unit>.mojo)
@@ -317,8 +359,18 @@ def read_table(directory, table_name: str = TABLE) -> tuple[dict, dict]:
         cells = line.split("\t")
         if len(cells) == len(COLUMNS):
             row = dict(zip(COLUMNS, cells))
+            # the key cell also holds the row's built-bytes key, after `+` (CARRIED BY BUILT BYTES)
+            key, sep, built = row["key"].partition(BYTES_SEP)
+            if sep and _BYTES_KEY.fullmatch(built):
+                row["key"], row[BYTES_FIELD] = key, built
             rows[(row["kind"], row["name"])] = row
     return head, rows
+
+
+def _key_cell(row: dict) -> str:
+    """A row's key cell: its key and, when it has one, its built-bytes key after `+` (read_table splits them)."""
+    key, built = _cell(row.get("key")), row.get(BYTES_FIELD) or ""
+    return key + BYTES_SEP + built if _BYTES_KEY.fullmatch(built) and key and key != NO_KEY else key
 
 
 def write_table(directory, rows: dict, table_name: str = TABLE, **head) -> Path:
@@ -326,7 +378,8 @@ def write_table(directory, rows: dict, table_name: str = TABLE, **head) -> Path:
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     words = " ".join(f"{k} {v}" for k, v in head.items())
-    body = ["\t".join(_cell(row.get(c), 240 if c == "detail" else None) for c in COLUMNS)
+    body = ["\t".join(_key_cell(row) if c == "key" else _cell(row.get(c), 240 if c == "detail" else None)
+                      for c in COLUMNS)
             for _, row in sorted(rows.items())]
     tmp = directory / f".{table_name}.{os.getpid()}.part"
     tmp.write_text("\n".join([f"# {FORMAT} {words}".rstrip(), "\t".join(COLUMNS)] + body) + "\n")
@@ -536,9 +589,41 @@ INSTALL_EXTRA = {"julia": ("packaging/julia/", "tools/ops/julia_artifacts.jl", "
 # the manifest and generator every adapter reads, and the workflow itself.
 MLTBX = "mltbx"
 MLTBX_FILES = (".github/workflows/matlab-toolbox.yml",)
+# THE LINKED ROWS (2026-12-16): the install checks of the languages that link the core when a program is built, run on
+# each GPU gate (tools/release_capi.py gate-nvidia, gate-amd; tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED:
+# tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO over the candidate's Linux wheels and archives): the program
+# takes that GPU's library with no library named. Kind `install`, names `<language>-<vendor>` (go-hip, cpp-cuda: the
+# vendor word of columns.json), and on AMD `bound-hip`, the device memory a linked program holds, the measurement that
+# decides the linked default (adapters/select/mojolearn_select.c SEL_LINKED_AMD; with the switch at 0 the run has no
+# such row and none is wanted). Written by the gate step (`install --unit cuda|hip --run <the job's install-linked/>`),
+# beside the other install rows and never over them, keyed as they are: the language's files and program, the install
+# script, the artifacts (the Linux wheels' SHA256SUMS, the same lines the release's dist/linux/SHA256SUMS holds), and
+# the two files that say which library a linked program takes and how it is bounded (LINKED_FILES). The publish gate
+# wants every one executed at the release's commit.
+LINKED_LANGUAGES = ("go", "rust", "cpp", "mojo")
+#: {the vendor word of the rows: the release step that runs them}
+LINKED_VENDORS = {"cuda": "gate-nvidia", "hip": "gate-amd"}
+BOUND = "bound-hip"
+LINKED_SWITCH = "adapters/select/mojolearn_select.c"
+LINKED_FILES = (LINKED_SWITCH, "src/core/process_setup.mojo")
+#: every linked row there can be: {name: the language whose program it runs} (the bound row runs the C++ program)
+LINKED_ROWS = {**{f"{x}-{v}": x for v in LINKED_VENDORS for x in LINKED_LANGUAGES}, BOUND: "cpp"}
 #: THE ROWS THE PUBLISH GATE WANTS (install_gate), the one list: the nine languages (the Linux install checks), brew
-#: (the Mac's, kind `brew`) and the toolbox (mltbx, written from the MATLAB workflow)
-GATE_INSTALL_ROWS = tuple(CT.FORMS_ADAPTERS) + (BREW, MLTBX)
+#: (the Mac's, kind `brew`), the toolbox (mltbx, written from the MATLAB workflow) and the linked rows of the GPU gates
+GATE_INSTALL_ROWS = tuple(CT.FORMS_ADAPTERS) + (BREW, MLTBX) + tuple(LINKED_ROWS)
+
+
+def linked_names(repo: Path, vendor: str) -> tuple[str, ...]:
+    """The linked rows of VENDOR (THE LINKED ROWS) the checkout REPO's GPU gate makes: the languages', and bound-hip
+    on AMD unless the selector's switch reads 0 (a switch that cannot be read wants the row)."""
+    names = tuple(f"{x}-{vendor}" for x in LINKED_LANGUAGES)
+    if vendor != "hip":
+        return names
+    try:
+        text = (Path(repo) / LINKED_SWITCH).read_text(errors="replace")
+    except OSError:
+        text = ""
+    return names if re.search(r"^#define SEL_LINKED_AMD 0$", text, re.M) else names + (BOUND,)
 
 
 def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
@@ -553,9 +638,10 @@ def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
         return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
                        "artifacts": artifacts})
     # (its own program, INSTALL_PROGRAMS, is in this key and in no forms key)
+    language, also = LINKED_ROWS.get(adapter, adapter), LINKED_FILES if adapter in LINKED_ROWS else ()
     files = {p: b for p, b in blobs.items()
-             if (forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL
-             or CT._under(p, (INSTALL_PROGRAMS[adapter],) + INSTALL_EXTRA.get(adapter, ()))}
+             if (forms_reads(language, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL or p in also
+             or CT._under(p, (INSTALL_PROGRAMS[language],) + INSTALL_EXTRA.get(language, ()))}
     return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
                    "artifacts": artifacts})
 
@@ -575,16 +661,23 @@ def write_install(repo: Path, run: Path, job: str = "laptop", unit: str = "") ->
     checkout the box read the programs and the adapters' sources from). JOB: the box job that ran them (the release
     build's). The languages only: brew is not on that machine (THE BREW ROW, write_brew); its row is kept. UNIT `mltbx`
     (THE MLTBX ROW): RUN is the toolbox workflow's result and only its row is written, the languages' rows and logs
-    kept; the install checks' write keeps the mltbx row in turn."""
-    names, keep = (tuple(CT.FORMS_ADAPTERS), (MLTBX,)) if not unit else ((unit,), tuple(CT.FORMS_ADAPTERS))
-    if unit and unit != MLTBX:
-        return 1, f"REFUSED: --unit {unit}: only {MLTBX} is written on its own (the others come from install_checks.sh)"
+    kept; the install checks' write keeps the mltbx row in turn. UNIT `cuda` or `hip` (THE LINKED ROWS): RUN is a GPU
+    gate job's install-linked/ and only that vendor's rows are written; every write keeps the rows of the others."""
+    if unit and unit != MLTBX and unit not in LINKED_VENDORS:
+        return 1, (f"REFUSED: --unit {unit}: only {MLTBX} is written on its own, and the linked rows of "
+                   f"{' or '.join(LINKED_VENDORS)} (the others come from install_checks.sh)")
+    names = (linked_names(repo, unit) if unit in LINKED_VENDORS else (unit,) if unit else tuple(CT.FORMS_ADAPTERS))
+    # (the rows this write stands for: a bound row the switch no longer makes goes with its vendor's write)
+    mine = set(names) | {n for n in LINKED_ROWS if unit in LINKED_VENDORS and n.endswith("-" + unit)}
+    keep = tuple(n for n in tuple(CT.FORMS_ADAPTERS) + (MLTBX,) + tuple(LINKED_ROWS) if n not in mine)
     artifacts, why = _install_run(repo, run)
     if why:
         return 1, why
+    detail = ("a program linked against the release's package took this GPU's library with no library named"
+              if unit in LINKED_VENDORS else
+              "the language's release package installed and its program run over the real library")
     return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
-                               lambda blobs, a: install_key(blobs, a, artifacts),
-                               "the language's release package installed and its program run over the real library",
+                               lambda blobs, a: install_key(blobs, a, artifacts), detail,
                                job=job, names=names, keep=keep)
 
 
@@ -850,7 +943,8 @@ def smoke_key(blobs: dict, unit: str, unit_key: str, reached: dict | None = None
 def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeout: str = "900",
                  adapters=CT.ADAPTERS, units: dict | None = None, environ=None,
                  build: dict | None = None, check_tree: Path | None = None,
-                 reach: dict | None = None, tier: str = "release") -> list[tuple[str, str, str, str]]:
+                 reach: dict | None = None, tier: str = "release",
+                 specs: dict | None = None) -> list[tuple[str, str, str, str]]:
     """[(kind, name, key, note)] of every row at SHA: each named native check (NO_KEY when its key cannot be computed:
     a checkout without a compiler, or a fault named in the environment), each adapter, and for the `release` TIER each
     unit's verify, for any other tier the one `verify-smoke cpu` row (module note VERIFICATION IS RECORDED ONCE, AT THE
@@ -858,30 +952,49 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
     a tree-hash fallback (an import the walker could not resolve) or why a key is missing. BUILD: the library build
     keys (library_build_key); without them the library is keyed by the verify keys (library_key). CHECK_TREE: the check
     tree a unit-front check's source is read in (native_testsuite_cache.check_fields). REACH: {unit: the units its
-    lanes reach} (check_tiers.unit_reach), whose unit keys join that unit's verify key."""
+    lanes reach} (check_tiers.unit_reach), whose unit keys join that unit's verify key. SPECS: when a dict, filled
+    with {(kind, name): the row's built-bytes cell} (bytes_spec; CARRIED BY BUILT BYTES) for every row that runs in the
+    built library and has a key."""
     import native_testsuite_cache as ntc
     units = units if units is not None else CT.unit_keys(repo, "host", "identical")
     library = library_build_key(build) if build else library_key(units)
     front_units = units_build_key(build) if build else library
     keyed = {n: f for n, f in ntc.check_fields(repo, "cpu", names, flags, timeout, environ, library=library,
                                                units=front_units, check_tree=check_tree)}
+    specs = specs if specs is not None else {}
     out = []
     for n in names:
         if n in keyed:
             unresolved = keyed[n].get("unresolved") or []
             note = ("tree-hash fallback: " + "; ".join(unresolved[:3])) if unresolved else ""
             out.append(("native", n, ntc.key_of(keyed[n]), note))
+            # a linked check runs in the whole built library, a unit-front check beside the built units: the rest of
+            # its key is its own fields with the library's place marked (its program's sources, data, flags, compiler)
+            if keyed[n].get("kind") == "linked-check":
+                specs[("native", n)] = bytes_spec("*", ntc.key_of(dict(keyed[n], library=BYTES_MARK)))
+            elif keyed[n].get("form") == "unit-front":
+                specs[("native", n)] = bytes_spec("*units", ntc.key_of(dict(keyed[n], units=BYTES_MARK)))
         else:
             out.append(("native", n, NO_KEY, "no key: no compiler in the checkout, a fault in the environment or not "
                                              "a check"))
     blobs = tree_blobs(repo, sha)
     out += [("adapter", a, adapter_key(blobs, a, library), "") for a in adapters]
+    for a in adapters:
+        specs[("adapter", a)] = bytes_spec("*", adapter_key(blobs, a, BYTES_MARK))
+    known_reach = reach is not None
     reach = reach or {}
 
     def reached(u):
         return {v: units[v] for v in reach.get(u, ()) if v in units}
+
+    def unit_libraries(u):
+        # the libraries unit U's lanes run in: the front (it runs every lane), U's own and every unit U reaches; the
+        # whole library when the reach is not known for U (a miss would carry a stale verdict)
+        return ["front", u, *reach[u]] if known_reach and u in reach else "*"
     if tier == "release":
         out += [("verify", f"cpu/{u}", verify_key(blobs, k, reached(u)), "") for u, k in sorted(units.items())]
+        for u in units:
+            specs[("verify", f"cpu/{u}")] = bytes_spec(unit_libraries(u), verify_rest(blobs, u))
         return out
     smoke = smoke_unit(repo, units)
     if smoke is None:
@@ -889,6 +1002,49 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
     else:
         u, n = smoke
         out.append((*SMOKE, smoke_key(blobs, u, units[u], reached(u)), smoke_note(u, n)))
+        specs[SMOKE] = bytes_spec(unit_libraries(u), key_of({"schema": KEY_SCHEMA, "kind": "verify-smoke-rest",
+                                                             "unit": u, "verify": verify_rest(blobs, u)}))
+    return out
+
+
+# ---- CARRIED BY BUILT BYTES (module note) -----------------------------------------------------------------------------
+
+def bytes_spec(libraries, rest: str) -> str:
+    """The built-bytes cell of a keys file row (_BYTES_SPEC): the libraries the row runs in (`*`, `*units`, or names)
+    and REST, the key of everything else that decides its answer."""
+    names = libraries if isinstance(libraries, str) else ",".join(sorted(set(libraries)))
+    return f"{names}|{rest}"
+
+
+def verify_rest(blobs: dict, unit: str) -> str:
+    """What decides a unit's verify row besides the built libraries its lanes run in: the C runner's files, the unit's
+    recorded references and its lane table (both are also compiled into the front; named here so that an edit of either
+    runs the row whatever the bytes say), and the toolchain pin (the Mojo runtime the libraries load at run time comes
+    from that environment, not from the libraries' bytes)."""
+    runner = {p: b for p, b in blobs.items() if CT._under(p, C_RUNNER)}
+    own = {p: blobs.get(p, "-") for p in (f"src/core/verify_references/{unit}.json", f"src/core/verify_table_{unit}.mojo")}
+    pin = {p: blobs.get(p, "-") for p in TOOLCHAIN}
+    return key_of({"schema": KEY_SCHEMA, "kind": "verify-rest", "column": "cpu", "unit": unit, "runner": runner,
+                   "own": own, "toolchain": pin})
+
+
+def bytes_keys(specs: dict, record: dict | None) -> dict:
+    """{(kind, name): its built-bytes key} of the rows of SPECS (read_specs) whose every library has a usable digest in
+    RECORD (built_bytes.read_record of the library directory the job runs its checks in): sha256 over the rest of the
+    row's key, the digests of the libraries it runs in, the helpers' bytes and the column. A row without a cell, with a
+    cell that does not parse, or with any digest missing has NO key here: it is never carried by bytes."""
+    import built_bytes
+    out = {}
+    for k, cell in specs.items():
+        m = _BYTES_SPEC.match(cell or "")
+        if not m:
+            continue
+        names = m.group(1) if m.group(1).startswith("*") else m.group(1).split(",")
+        digests = built_bytes.digests_of(record, names)
+        if digests is None:
+            continue
+        out[k] = key_of({"schema": KEY_SCHEMA, "kind": "built-bytes", "set": m.group(1), "rest": m.group(2),
+                         "built": digests})
     return out
 
 
@@ -951,12 +1107,31 @@ def smoke_of(notes: dict) -> str:
     return m.group(1) if m else ""
 
 
-def write_keys(path: Path, sha: str, tier: str, rows, **extra) -> None:
+def write_keys(path: Path, sha: str, tier: str, rows, specs: dict | None = None, **extra) -> None:
     """The keys file: its header `# <format> sha S tier T` and EXTRA words (a device column's `column C gpu G filter
-    F`), then one row a line."""
+    F`), then one row a line: kind, name, key, note and, for a row of SPECS ({(kind, name): bytes_spec}), its
+    built-bytes cell (CARRIED BY BUILT BYTES; read_keys reads the first four, read_specs the fifth)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     words = "".join(f" {k} {v}" for k, v in extra.items())
-    path.write_text(f"# {KEYS_FORMAT} sha {sha} tier {tier}{words}\n" + "".join("\t".join(r) + "\n" for r in rows))
+    specs = specs or {}
+
+    def line(r):
+        cell = specs.get((r[0], r[1]))
+        return "\t".join(tuple(r[:4]) + ((cell,) if cell and r[2] != NO_KEY else ())) + "\n"
+    path.write_text(f"# {KEYS_FORMAT} sha {sha} tier {tier}{words}\n" + "".join(line(r) for r in rows))
+
+
+def read_specs(path: Path) -> dict:
+    """{(kind, name): its built-bytes cell} of a keys file's rows that carry one (write_keys); {} when absent."""
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    out = {}
+    for ln in path.read_text(errors="replace").splitlines()[1:]:
+        cells = ln.split("\t")
+        if len(cells) >= 5 and _BYTES_SPEC.match(cells[4]):
+            out[(cells[0], cells[1])] = cells[4]
+    return out
 
 
 def read_keys(path: Path) -> tuple[dict, dict, dict]:
@@ -985,7 +1160,8 @@ def fallbacks(notes: dict) -> list[str]:
 # ---- the plan: what really runs, what is carried --------------------------------------------------------------------
 
 def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units: bool = False,
-         everything: bool = False, smoke: str = "", device: bool = False) -> tuple[dict, list, dict]:
+         everything: bool = False, smoke: str = "", device: bool = False,
+         bytes_now: dict | None = None) -> tuple[dict, list, dict]:
     """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, failed, for_verify}) over
     the rows KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units
     when UNITS. A row is carried when its stored key equals its key now and it PASSED (and, for a native check, its
@@ -1002,10 +1178,15 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     DEVICE (a device column's plan): a native row that passed NOT ASSERTED (its detail holds
     native_checks_report.NOT_ASSERTED: the two-GPU part of release_multi_gpu_check on a one-GPU machine) is not carried:
     whether it can assert depends on the machine (its GPU count), which the key does not hold, so the release's two-GPU
-    machine runs it again and asserts it. The CPU column never can, so its rows are carried as any other."""
+    machine runs it again and asserts it. The CPU column never can, so its rows are carried as any other.
+    BYTES_NOW (CARRIED BY BUILT BYTES; bytes_keys of the library the job built): a PASSED row whose key moved is
+    carried all the same when its stored built-bytes key equals its built-bytes key now (the copy in the carried list
+    is marked `by: bytes`; the counts' `by_bytes`). A row with no stored bytes key, or none now, is decided by its key
+    alone."""
     import native_checks_report as ncr
     run = {"native": [], "adapter": [], "verify": []}
-    carried, stale, missing, failed, for_verify = [], 0, 0, 0, 0
+    carried, stale, missing, failed, for_verify, by_bytes = [], 0, 0, 0, 0, 0
+    bytes_now = bytes_now or {}
     for (kind, name), key in sorted(keys.items()):
         if kind == "native" and native is not None and name not in native:
             continue
@@ -1019,11 +1200,15 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         # a FAILED row always runs again (module note THE ACCUMULATION): its key holds no tooling, so a fix to the
         # machinery that made it fail (an environment, a runner, a box) must be able to turn it green
         good = row is not None and row["verdict"] == "passed"
-        usable = (good and key != NO_KEY and row["key"] == key
+        same_key = good and key != NO_KEY and row["key"] == key
+        same_bytes = (good and key != NO_KEY and not same_key and bool(row.get(BYTES_FIELD))
+                      and bytes_now.get((kind, name)) == row[BYTES_FIELD])
+        usable = ((same_key or same_bytes)
                   and (kind != "native" or (table / "logs" / "native" / f"{name}.txt").is_file())
                   and not (device and kind == "native" and ncr.NOT_ASSERTED in (row.get("detail") or "")))
         if usable and not everything:
-            carried.append(row)
+            carried.append(dict(row, by="bytes") if same_bytes else row)
+            by_bytes += 1 if same_bytes else 0
             continue
         if row is None or key == NO_KEY:
             missing += 1
@@ -1041,10 +1226,12 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         missing += 1
     if run["verify"] and "c" not in run["adapter"]:
         run["adapter"].append("c")
+        by_bytes -= sum(1 for r in carried if (r["kind"], r["name"]) == ("adapter", "c") and r.get("by") == "bytes")
         carried = [r for r in carried if (r["kind"], r["name"]) != ("adapter", "c")]
         for_verify = 1
     run["adapter"].sort(key=lambda a: CT.ADAPTERS.index(a) if a in CT.ADAPTERS else len(CT.ADAPTERS))
-    return run, carried, {"stale": stale, "missing": missing, "failed": failed, "for_verify": for_verify}
+    return run, carried, {"stale": stale, "missing": missing, "failed": failed, "for_verify": for_verify,
+                          "by_bytes": by_bytes}
 
 
 def reused_result(text: str, row: dict) -> str:
@@ -1086,8 +1273,15 @@ def cmd_plan(a) -> int:
     adapters = None if a.adapters in ("", "all") else {x for x in a.adapters.split(",") if x}
     if a.adapters == "":
         adapters = set()
+    # CARRIED BY BUILT BYTES: the second plan of a job, once its library is built (--built-bytes: the record
+    # tools/ops/check_tiers.py lib wrote beside the library the checks run in)
+    built = getattr(a, "built_bytes", "")
+    now = {}
+    if built:
+        import built_bytes
+        now = bytes_keys(read_specs(Path(a.keys)), built_bytes.read_record(built))
     run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all, smoke=smoke_of(notes),
-                                device=khead.get("column", "cpu") != "cpu")
+                                device=khead.get("column", "cpu") != "cpu", bytes_now=now)
     if a.results:
         results = Path(a.results)
         results.mkdir(parents=True, exist_ok=True)
@@ -1098,8 +1292,9 @@ def cmd_plan(a) -> int:
     (out / "run-native.txt").write_text("".join(n + "\n" for n in run["native"]))
     (out / "run-adapters.txt").write_text(",".join(run["adapter"]) + "\n")
     (out / "run-units.txt").write_text((",".join(run["verify"]) or "none") + "\n")
-    (out / "carried.txt").write_text("".join(f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}\n"
-                                             for r in carried))
+    (out / "carried.txt").write_text("".join(
+        f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}"
+        + (" by the built library's bytes (its key moved)" if r.get("by") == "bytes" else "") + "\n" for r in carried))
     n_run = sum(len(v) for v in run.values())
     cores = a.cores or os.cpu_count() or 1
     falls = fallbacks(notes)
@@ -1113,6 +1308,10 @@ def cmd_plan(a) -> int:
              + (f" (the verify smoke, unit {smoke_of(notes)}; the per-unit verify is the release's)"
                 if SMOKE in keys else ""),
              f"EVIDENCE tree-hash fallbacks: {len(falls)}" + (f" ({'; '.join(falls[:5])})" if falls else ""),
+             *([f"EVIDENCE built bytes: {counts['by_bytes']} of the carried rows are carried by the built library's "
+                f"bytes (their key moved, the bytes they last passed against did not); {len(now)} rows have a bytes "
+                f"key in this library, {sum(1 for k in read_specs(Path(a.keys)) if k not in now)} have none (a "
+                "library with no recorded digest: they are decided by their key)"] if built else []),
              # the machine-readable estimate the job sets its own wall-clock cap from (tools/ops/cpu_box_checks_job.sh
              # THE CAP FROM THE PLAN)
              f"EVIDENCE seconds {secs}"]
@@ -1306,15 +1505,35 @@ def prune_logs(table: Path, rows: dict) -> None:
 
 def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
            repo: Path | None = None, smoke: str = "", native_dir: Path | None = None, head: dict | None = None,
-           date: str | None = None, own_of=None) -> tuple[int, int]:
+           date: str | None = None, own_of=None, bytes_now: dict | None = None,
+           counts: dict | None = None) -> tuple[int, int]:
     """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
     deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS). SMOKE: the
     verify smoke's unit (smoke_of the keys file's notes; ran_rows). NATIVE_DIR, DATE, OWN_OF: ran_rows'. HEAD: more
-    header words (a device column's `column`, `gpu`, `driver`: THE DEVICE COLUMNS)."""
+    header words (a device column's `column`, `gpu`, `driver`: THE DEVICE COLUMNS).
+    BYTES_NOW (CARRIED BY BUILT BYTES; bytes_keys of the library the run's checks ran in): each row that really ran
+    takes its built-bytes key (the bytes it ran against; none: the row has none). A row that did NOT run, passed, whose
+    key moved and whose stored built-bytes key equals its key in BYTES_NOW, is KEPT: its key becomes this commit's (its
+    verdict, sha, date, job and log stay those of its last real run), so the next plan carries it by its key and the
+    writer of the repository copy finds it of the commit's key. COUNTS, when a dict, gets `kept_by_bytes`."""
     table = Path(table)
     _, rows = read_table(table)
     new = ran_rows(keys, run, table, sha, job, units, repo, smoke, native_dir, date, own_of)
+    bytes_now = bytes_now or {}
+    for k, row in new.items():
+        if bytes_now.get(k):
+            row[BYTES_FIELD] = bytes_now[k]
     rows.update(new)
+    kept = 0
+    for k, key in keys.items():
+        row = rows.get(k)
+        if (k in new or row is None or key == NO_KEY or row["verdict"] != "passed" or row["key"] == key
+                or not row.get(BYTES_FIELD) or bytes_now.get(k) != row[BYTES_FIELD]):
+            continue
+        row["key"] = key
+        kept += 1
+    if counts is not None:
+        counts["kept_by_bytes"] = kept
     write_table(table, rows, sha=sha, job=job, **(head or {}))
     prune_logs(table, rows)
     return len(new), len(rows)
@@ -1330,10 +1549,16 @@ def cmd_update(a) -> int:
     if not keys:
         print(f"verdict_table update: no keys in {a.keys}: the table is not updated")
         return 1
+    now, counts = {}, {}
+    if getattr(a, "built_bytes", ""):
+        import built_bytes
+        now = bytes_keys(read_specs(Path(a.keys)), built_bytes.read_record(a.built_bytes))
     n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve(),
                       smoke_of(notes), Path(a.native_dir) if a.native_dir else None,
-                      device_head(a.column, a.gpu, a.driver))
-    print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}")
+                      device_head(a.column, a.gpu, a.driver), bytes_now=now, counts=counts)
+    print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}"
+          + (f"; {counts.get('kept_by_bytes', 0)} rows kept by the built library's bytes (their key brought to this "
+             f"commit's, their last real run unchanged)" if now else ""))
     return 0
 
 
@@ -1962,9 +2187,11 @@ INSTALL_HOW = ("the release's Linux build runs them (tools/ops/install_checks.sh
 MLTBX_HOW = ("after the candidate: gh workflow run matlab-toolbox.yml --ref <candidate tag> -f tag=<candidate tag>, "
              "then gh run download <run id> -n mltbx-result -D <dir> and python3 tools/ops/verdict_table.py install "
              "--unit mltbx --run <dir> --job gh-<run id> (docs/release/MATLAB.md)")
+LINKED_HOW = ("tools/release_capi.py %s runs them on the GPU and writes them (python3 tools/ops/verdict_table.py install "
+              "--unit %s --run <the job's install-linked/>)")
 
 
-def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None) -> list[str]:
+def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None, linked=(), languages=True) -> list[str]:
     """What is missing, red, stale, of another commit or of other artifacts among the install rows (THE INSTALL ROWS,
     GATE_INSTALL_ROWS) for the release of SHA whose Linux wheels' SHA256SUMS has the sha256 ARTIFACTS: every language of
     check_tiers.FORMS_ADAPTERS needs its row passed, executed at SHA (never carried) and at the key its files have at
@@ -1972,7 +2199,9 @@ def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None) -
     languages' write: the Mac's row may come later); a string (the publish gate) also wants the brew row, of the macOS
     wheels whose dist/macos/SHA256SUMS has that sha256, "" refused as not named. NATIVE (THE MLTBX ROW): None leaves it
     out (build-linux: the toolbox is made later, from the candidate); a string (the publish gate) also wants the
-    toolbox's row, of the native archives whose NATIVE-SHA256SUMS has that sha256, "" refused as not named. No
+    toolbox's row, of the native archives whose NATIVE-SHA256SUMS has that sha256, "" refused as not named. LINKED (THE
+    LINKED ROWS): the vendors whose rows are wanted, of ARTIFACTS (none at build-linux; a gate step its own; the publish
+    gate LINKED_VENDORS). LANGUAGES False: the languages' own rows are not asked for (a gate step's question). No
     ARTIFACTS ("") checks nothing and says so."""
     unnamed = []
     if not re.fullmatch(r"[0-9a-f]{64}", artifacts or ""):
@@ -1992,7 +2221,10 @@ def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None) -
         return [f"install: the checkout's files could not be read ({e}): no install row can be checked for {sha[:12]}"]
     problems = []
     # (kind, name, the digest its key is made with) of every row of GATE_INSTALL_ROWS this gate wants
-    made_of = {BREW: brew, MLTBX: native}
+    made_of = {BREW: brew, MLTBX: native, **({} if languages else dict.fromkeys(CT.FORMS_ADAPTERS))}
+    vendor_of = {n: v for v in linked for n in linked_names(repo, v)}
+    made_of.update({n: artifacts if n in vendor_of else None for n in LINKED_ROWS})
+    how = {MLTBX: MLTBX_HOW, **{n: LINKED_HOW % (LINKED_VENDORS[v], v) for n, v in vendor_of.items()}}
     wanted = [(BREW_KIND if x == BREW else "install", x, made_of.get(x, artifacts)) for x in GATE_INSTALL_ROWS
               if made_of.get(x, artifacts) is not None]
     if brew is not None and not re.fullmatch(r"[0-9a-f]{64}", brew):
@@ -2002,7 +2234,7 @@ def install_gate(repo: Path, sha: str, artifacts: str, brew=None, native=None) -
     for kind, x, digest in wanted:
         row = rows.get((kind, x))
         if row is None:
-            problems.append(f"install {x}: no verdict in the install table" + (f": {MLTBX_HOW}" if x == MLTBX else ""))
+            problems.append(f"install {x}: no verdict in the install table" + (f": {how[x]}" if x in how else ""))
         elif row["verdict"] != "passed":
             problems.append(f"install {x}: {row['verdict']}")
         elif row["ran_sha"] != sha:
@@ -2051,7 +2283,8 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
     passed and admitted at SHA; INSTALL (the publish gate: the sha256 of the release's dist/linux/SHA256SUMS; True, a
     gate that names no artifacts, is refused): every language's install row too, THE BREW ROW of the macOS wheels
     whose dist/macos/SHA256SUMS has the sha256 BREW (none named: refused) and the toolbox's (THE MLTBX ROW, of the
-    native archives whose NATIVE-SHA256SUMS has the sha256 NATIVE; "" is refused) (install_gate, GATE_INSTALL_ROWS).
+    native archives whose NATIVE-SHA256SUMS has the sha256 NATIVE; "" is refused), and the linked languages' rows of the
+    GPU gates (THE LINKED ROWS) (install_gate, GATE_INSTALL_ROWS).
     There is no per-language end-to-end row. DEVICES (the publish gate): the release checks' rows of the device
     tables too (release_device_gate). The order: the CPU column's native checks, the C program's replay, the forms
     rows, the install rows, verify of each named column, the device tables. No waiver."""
@@ -2087,7 +2320,8 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=Non
     if install is not False and install is not None:
         # (an empty digest asks for the rows too, and is refused: never a gate that skips them)
         problems += install_gate(Path(repo), sha, install if isinstance(install, str) else "",
-                                 brew=brew if isinstance(brew, str) else "", native=native or "")
+                                 brew=brew if isinstance(brew, str) else "", native=native or "",
+                                 linked=tuple(LINKED_VENDORS))
     for c in columns:
         if c == "cpu":
             units = unit_names(repo)
@@ -2265,9 +2499,10 @@ def cmd_keys(a) -> int:
                 print(f"verdict_table keys: WARNING: no library facts written ({exc}): `lib` stages and walks itself")
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
+        specs: dict = {}
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
-                            check_tree=tree, reach=reach, tier=a.tier)
-    write_keys(Path(a.out), a.sha, a.tier, rows)
+                            check_tree=tree, reach=reach, tier=a.tier, specs=specs)
+    write_keys(Path(a.out), a.sha, a.tier, rows, specs=specs)
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
     smoke = next((r[3] for r in rows if (r[0], r[1]) == SMOKE), "")
     print(f"verdict_table keys at {a.sha[:10]}: {len(rows)} rows ({sum(r[0] == 'native' for r in rows)} native, "
@@ -2316,7 +2551,11 @@ def main(argv=None) -> int:
     s.add_argument("--results", default="", help="write the carried native checks' results here")
     s.add_argument("--cores", type=int, default=0)
     s.add_argument("--all", action="store_true", help="carry nothing (check <sha> release --all)")
+    s.add_argument("--built-bytes", default="",
+                   help="the built library's record (built-bytes.json or its directory): also carry by built bytes")
     s = sub.add_parser("update")
+    s.add_argument("--built-bytes", default="",
+                   help="the record of the library the checks ran in: the rows' built-bytes keys (CARRIED BY BUILT BYTES)")
     s.add_argument("--table", required=True)
     s.add_argument("--keys", required=True)
     s.add_argument("--run", required=True)
@@ -2367,8 +2606,9 @@ def main(argv=None) -> int:
     s = sub.add_parser("install")
     s.add_argument("--run", required=True, help="the release's install checks' directory (rc/, seconds/, logs/)")
     s.add_argument("--job", default="laptop", help="the box job that ran them (the rows' job field)")
-    s.add_argument("--unit", default="", choices=["", MLTBX],
-                   help="mltbx: RUN is .github/workflows/matlab-toolbox.yml's mltbx-result; only its row is written")
+    s.add_argument("--unit", default="", choices=["", MLTBX, *LINKED_VENDORS],
+                   help="mltbx: RUN is .github/workflows/matlab-toolbox.yml's mltbx-result; cuda or hip: RUN is a GPU "
+                        "gate job's install-linked/ (THE LINKED ROWS); only those rows are written")
     s = sub.add_parser("brew")
     s.add_argument("--run", required=True, help="the Mac's `install_checks.sh brew` directory (rc/, seconds/, logs/)")
     s.add_argument("--job", default="laptop", help="the machine that ran it (the row's job field)")

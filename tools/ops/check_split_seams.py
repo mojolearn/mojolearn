@@ -67,7 +67,7 @@ SEAM_ID = re.compile(r"^comptime (SEAM_\w+)\s*(?::\s*\w+\s*)?=\s*(\d+)\b", re.M)
 FAMILY_ID = re.compile(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", re.M)
 TOP_DEF = re.compile(r"^def (\w+)\s*(?:\[[^\]]*\])?\s*\(", re.M)
 TOP_END = re.compile(r"^(?:def |struct |comptime |@|#: |[A-Za-z_])", re.M)
-IMPORT = re.compile(r"^from ([\w.]+) import (\([^)]*\)|[^\n]+)", re.M)
+IMPORT = re.compile(r"^[ \t]*from ([\w.]+) import (\([^)]*\)|[^\n]+)", re.M)
 ANSWER_CALL = re.compile(r"\b(\w+_answer)\(")
 GENERATED_ANSWERS = re.compile(r"^(verify_\w+_answer|split_hooks_answer)$")
 COMPARE = re.compile(r"(==|!=|>=|<=)")
@@ -156,7 +156,7 @@ def calls(text, name):
 
 
 def imports(text):
-    """{imported name: dotted module} of a module's `from X import ...` lines."""
+    """{imported name: dotted module} of a module's `from X import ...` lines, at any indentation."""
     out = {}
     for module, names in IMPORT.findall(no_comments(text)):
         for name in names.strip("()").replace("\n", " ").split(","):

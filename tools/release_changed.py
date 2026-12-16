@@ -33,16 +33,27 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
      writes no keys: nothing in its directory is reused.
   2. RAW-BYTE KEYS. The key (capi_split.py verify_keys: the unit's source closure, the front's, its references, its
      lane table, the units its lanes reach, flags, toolchain pin, post-compile build steps and environment, C compiler)
-     must be equal; nothing here narrows it.
+     is equal, OR THE BUILT BYTES ARE (2026-12-16: a `fast`-only edit of two files the `identical` units import moved
+     every identical key and re-ran 451 of 946 evidence rows, job cpc1-0020, although the libraries compiled to the same
+     code): a unit whose key moved is still taken when the front, its own library and the library of every unit its
+     lanes reach are all the prior's bytes (invariant 3's comparison, and the front's too). The bytes are what runs:
+     the references and the lane table are compiled into the front, the flags, the build steps and environment and the
+     compiler are in the libraries' bytes, the C compiler's output is libMojolearnMath (compared), the toolchain's
+     runtime is the keys' "runtime" (compared). Nothing else narrows the key.
   3. BYTES BOUND AT VERIFY TIME. Every file the keys name (the library, libMojolearnMath, each unit library of a split
      build) must hash to the keys' sha256 in the directory under test, else no unit of it is reused. And THE SAME
      BYTES as the prior: a split unit's own library and the libraries of every unit its lanes reach (by a class its
-     table names, the keys' "reaches", and through a seam, tools/ops/check_tiers.py THE SEAM REACH), and
+     table names, the keys' "reaches", and through a seam, their "seam_reach": tools/ops/check_tiers.py), and
      libMojolearnMath, byte-equal to the prior's; a single library byte-equal as a whole (one compile holds every
      family, so a unit's machine code is not separable from the others': any byte moved re-runs every unit). The
      split FRONT (the hubs and the verify runner every lane passes through) is held by its key, which is in every
      unit's key, not by its bytes: the front also compiles the verify index with every unit's recorded references,
-     so recording one unit's references moves the front's bytes without moving any other unit's code.
+     so recording one unit's references moves the front's bytes without moving any other unit's code. (A unit whose
+     key moved is held by the front's bytes instead: invariant 2.) SAME BYTES is the raw sha256 equal, or the
+     BUILT-BYTES DIGEST equal (`_same_bytes`; tools/ops/built_bytes.py: the bytes with the linker's build id and the
+     build's own paths read as fixed words, since two builds of one code in two job worktrees never have one raw
+     sha256; the keys' `code_sha256` per unit and `front_code_sha256`, which tools/ops/capi_wheel.py pack writes again
+     from the SHIPPED bytes). A digest that is absent, "-" or of another reading equals nothing.
   4. ONLY A PASSED RECORD, WHOLE. A reused unit's record exited 0 (5, lanes OWED, only under --allow-owed), its
      document is the core's evidence format with that exit, of this version and mode, holding exactly the lanes the
      current table gives the unit; it is taken whole (every cell). The cross-vendor admission over taken and new
@@ -120,6 +131,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import built_bytes  # noqa: E402  (the digest of a built library's bytes: `same`)
 KEYS_FORMAT = "mojolearn.verify-unit-keys.v2"            # tools/ops/capi_split.py KEYS_FORMAT
 RECORD_FORMAT = "mojolearn.core-verify-column-record.v1"
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
@@ -372,6 +385,30 @@ def _version_fact(unit, nk, nu, pk, pu, prior, facts, lanes_now):
     return "; ".join(why) or "no version-probe fact of unit %s" % unit
 
 
+def _same_bytes(raw_a, raw_b, code_a, code_b):
+    """Two recorded libraries that are the same bytes: their raw sha256 equal, or their built-bytes digests equal
+    (tools/ops/built_bytes.py: the bytes with the build id and the build's own paths read as fixed words; both present
+    and of one reading). An absent or "-" record equals nothing."""
+    if raw_a and raw_a != "-" and raw_a == raw_b:
+        return True
+    return built_bytes.same(code_a, code_b)
+
+
+def same_unit_bytes(nk, pk, unit):
+    """Whether unit UNIT's own library is the same bytes in the keys NK (the bytes under test) and PK (the prior's)."""
+    a, b = (nk.get("units") or {}).get(unit) or {}, (pk.get("units") or {}).get(unit) or {}
+    return _same_bytes(a.get("library_sha256"), b.get("library_sha256"), a.get("code_sha256"), b.get("code_sha256"))
+
+
+def same_front_bytes(nk, pk):
+    """Whether the front library is the same bytes in NK and PK (the same library name on both sides)."""
+    lib = nk.get("library")
+    if not lib or lib == "-" or lib != pk.get("library"):
+        return False
+    return _same_bytes((nk.get("libraries") or {}).get(lib), (pk.get("libraries") or {}).get(lib),
+                       nk.get("front_code_sha256"), pk.get("front_code_sha256"))
+
+
 def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     """[why CHANGED] of UNIT against one PRIOR; [] when the prior's record of it may be taken."""
     nk, pk = now["keys"], prior.get("keys")
@@ -414,8 +451,10 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
         return ["the build wrote no key for unit %s" % unit]
     if not isinstance(pu, dict) or not pu.get("key"):
         return ["the prior recorded no key for unit %s" % unit]
-    if nu["key"] != pu["key"]:
-        why.append("its key moved (a byte of its sources, the front's, its table, references, reached units, flags, "
+    # THE BUILT BYTES DECIDE WHEN THE KEY MOVED (2026-12-16; module note): a moved key is a reason only when the
+    # libraries the unit's lanes run in are not all the prior's bytes (decided below, where the libraries are compared)
+    key_moved = nu["key"] != pu["key"]
+    moved_words = ("its key moved (a byte of its sources, the front's, its table, references, reached units, flags, "
                    "toolchain or build steps changed)")
     # audit changed-only: THE RUNTIME the lanes load (bound in `bind`): the prior's runtime libraries' bytes
     if (nk.get("runtime") or {}) != (pk.get("runtime") or {}):
@@ -427,19 +466,36 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
         if (nk.get("libraries") or {}).get(f) != (pk.get("libraries") or {}).get(f):
             why.append("%s is not the prior's bytes" % f)
     if nk.get("form") == "split":
-        # AUDIT w80a-tools (2026-12-14): and THE SEAM REACH (`seam_reach`): the units whose code the lanes run through a
+        # AUDIT w80a-tools (2026-12-14): and THE SEAM REACH ("seam_reach"): the units whose code the lanes run through a
         # seam (a stack unit: linalg, nnrt, nnseq, nnkern, nntrain, prep, nbr; a function-only unit the front calls).
         # The keys' "reaches" are the class reach only, and a caller's library compiles the callee's split form, never
         # its code: a stack-only edit moved neither the caller's key nor its bytes, so the caller's stale record was
-        # taken
-        seam = set((now.get("seam_reach") or {}).get(unit) or [])
-        for u in [unit] + sorted(set(nu.get("reaches") or []) | set(pu.get("reaches") or []) | seam - {unit}):
-            a = ((nk.get("units") or {}).get(u) or {}).get("library_sha256")
-            b = ((pk.get("units") or {}).get(u) or {}).get("library_sha256")
-            if not a or a == "-" or a != b:
+        # taken. THE REACH IS THE BUILD'S (2026-12-16): it is read from the keys the build wrote (tools/ops/capi_split.py
+        # verify_keys, from the tree it staged), never from the checkout this tool runs in, which need not be the built
+        # commit. Keys without it say nothing of what the lanes run, so nothing is taken on them
+        if not isinstance(nu.get("seam_reach"), list):
+            why.append("the build's keys record no seam reach for unit %s (written by a tools/ops/capi_split.py older than "
+                       "the record): build the library again" % unit)
+            return why
+        reached = set(nu["seam_reach"]) | set(nu.get("reaches") or [])
+        for row in (pu.get("seam_reach"), pu.get("reaches")):
+            reached |= set(row or [])
+        same_all = True
+        for u in [unit] + sorted(reached - {unit}):
+            if not same_unit_bytes(nk, pk, u):
+                same_all = False
                 why.append("the library of unit %s is not the prior's bytes" % u if u != unit
                            else "its library is not the prior's bytes")
+        if key_moved:
+            if not same_all:
+                why.append(moved_words)
+            elif not same_front_bytes(nk, pk):
+                # with a moved key the front is held by its bytes too (with an equal key it is held by the key:
+                # invariant 3 says why its bytes may move then)
+                why.append(moved_words + " and the front is not the prior's bytes")
     else:
+        if key_moved:
+            why.append(moved_words)
         lib = nk.get("library")
         if (nk.get("libraries") or {}).get(lib) != (pk.get("libraries") or {}).get(lib):
             why.append("the single library is not the prior's bytes (one compile holds every family)")
@@ -719,25 +775,9 @@ def store(out_dir, column, store_dir=STORE):
 
 
 # ---------------------------------------------------------------------------------------- command line
-def seam_reach(keys):
-    """{unit: the units its lanes reach through a seam} for the units of a split build's KEYS (tools/ops/check_tiers.py
-    checkout_reach over this checkout, the one function of THE SEAM REACH; the keys' class reach joins it); {} for a
-    single library (its bytes are checked whole). Read once per decision, before the units are decided."""
-    units = (keys or {}).get("units") or {}
-    if (keys or {}).get("form") != "split" or not units:
-        return {}
-    if str(ROOT / "tools" / "ops") not in sys.path:
-        sys.path.insert(0, str(ROOT / "tools" / "ops"))
-    import check_tiers
-    return check_tiers.checkout_reach({u: (row.get("reaches") or []) if isinstance(row, dict) else []
-                                       for u, row in units.items()})
-
-
 def _now(args):
     b = bind(args.lib_dir, args.name)
     b["form"] = form_line(args.lib_dir, args.name)
-    # the seam reach of the bound keys' units (`_unit_against`); unbound keys take no unit, so nothing to read
-    b["seam_reach"] = seam_reach(b["keys"]) if b["bound"] else {}
     return b
 
 

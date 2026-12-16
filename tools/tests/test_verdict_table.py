@@ -1004,7 +1004,10 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS, native=NATIVE)[1]
     assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in VT.GATE_INSTALL_ROWS)
     assert all(f"not the release's {SHA[:10]}" in p for p in problems
-               if not p.startswith(("install brew:", "install mltbx:")))
+               if p.split(":")[0] in {f"install {a}" for a in CT.FORMS_ADAPTERS})
+    # the linked languages' rows are the GPU gates' (THE LINKED ROWS, their own test): none is written here
+    assert all("no verdict in the install table: tools/release_capi.py gate-" in p for p in problems
+               if p.split(":")[0][len("install "):] in VT.LINKED_ROWS)
     assert [p for p in problems if p.startswith("install brew:")][0].startswith(
         "install brew: the macOS release's artifacts are not named")
     assert [p for p in problems if p.startswith("install mltbx:")][0].startswith(
@@ -1182,10 +1185,10 @@ def test_the_mltbx_row_is_written_from_the_toolbox_workflow_beside_the_install_c
     # the install checks written again keep the toolbox's row and its log
     assert VT.write_install(repo, _install_run(tmp_path / "i2", commit=head))[0] == 0
     assert VT.install_gate(repo, head, ARTIFACTS, native=NATIVE) == [] and (logs / "mltbx.log").is_file()
-    # the Mac's brew write keeps it too, and the publish gate's three kinds of row are all there (GATE_INSTALL_ROWS)
+    # the Mac's brew write keeps it too: every row of GATE_INSTALL_ROWS but the GPU gates' (THE LINKED ROWS)
     assert VT.write_brew(repo, _brew_run(tmp_path / "b", commit=head))[0] == 0
     rows = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
-    assert sorted(n for _, n in rows) == sorted(VT.GATE_INSTALL_ROWS)
+    assert sorted(n for _, n in rows) == sorted(set(VT.GATE_INSTALL_ROWS) - set(VT.LINKED_ROWS))
     assert VT.install_gate(repo, head, ARTIFACTS, brew=MAC_ARTIFACTS, native=NATIVE) == []
     # of other native archives than the release's
     assert VT.install_gate(repo, head, ARTIFACTS, native="e" * 64) == [
@@ -1617,3 +1620,90 @@ def test_the_framework_rows_move_with_the_wheels_the_framework_tests_and_adapter
     moved = dict(blobs, **{"python_capi/tests/framework/test_anndata_adapter.py": "0" * 40})
     assert VT.forms_key(moved, "python") == VT.forms_key(blobs, "python")
     assert VT.install_key(moved, "python", ARTIFACTS) == VT.install_key(blobs, "python", ARTIFACTS)
+
+
+def _linked_run(path: Path, vendor: str, names=None, rc=None, artifacts=ARTIFACTS, commit=None) -> Path:
+    """A GPU gate job's install-linked/ (tools/ops/install_checks.sh under INSTALL_EXPECT_AUTO): rc/, seconds/, logs/ and
+    detail/ of the VENDOR's rows (or NAMES), artifacts.sha256 and commit."""
+    names = names or [f"{x}-{vendor}" for x in VT.LINKED_LANGUAGES] + ([VT.BOUND] if vendor == "hip" else [])
+    for d in ("rc", "seconds", "logs", "detail"):
+        (path / d).mkdir(parents=True, exist_ok=True)
+    for n in names:
+        (path / "rc" / n).write_text((rc or {}).get(n, "0") + "\n")
+        (path / "seconds" / n).write_text("9\n")
+        (path / "logs" / f"{n}.log").write_text(f"INSTALL_CHECK {n}\n")
+        (path / "detail" / n).write_text(f"version 0.9.2, vendor {vendor} ({n})\n")
+    if artifacts is not None:
+        (path / "artifacts.sha256").write_text(artifacts + "\n")
+    (path / "commit").write_text((commit or "") + "\n")
+    return path
+
+
+def test_the_linked_rows_are_written_beside_the_others_and_the_publish_gate_wants_them(tmp_path):
+    """THE LINKED ROWS: a GPU gate's go-hip, rust-cuda, ..., bound-hip are written by vendor, red or unnamed refused;
+    no write touches another's rows or logs; each vendor's are asked for by its own gate step and all of them at the
+    publish gate; another commit, other wheels or a changed input is named."""
+    repo = _gate_repo(tmp_path)
+    _tree(repo, {"adapters/select/mojolearn_select.c": "#define SEL_LINKED_AMD 1\n"})
+    head = _git(repo, "rev-parse", "HEAD")
+    cuda = [f"{x}-cuda" for x in VT.LINKED_LANGUAGES]
+    hip = [f"{x}-hip" for x in VT.LINKED_LANGUAGES] + ["bound-hip"]
+    assert VT.write_install(repo, _install_run(tmp_path / "linux", commit=head))[0] == 0
+    linux = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    assert VT.install_gate(repo, head, ARTIFACTS) == []          # build-linux asks for none of them
+    problems = VT.install_gate(repo, head, ARTIFACTS, linked=("cuda", "hip"), languages=False)
+    assert [p.split(":")[0] for p in problems] == [f"install {n}" for n in cuda + hip]
+    assert "gate-amd" in problems[-1] and "--unit hip" in problems[-1] and "--unit cuda" in problems[0]
+    # nothing is written from a red row, from a missing one, or from a run that names no wheels or another commit
+    for bad in (_linked_run(tmp_path / "r1", "hip", rc={"bound-hip": "3"}, commit=head),
+                _linked_run(tmp_path / "r2", "hip", names=hip[:-1], commit=head),
+                _linked_run(tmp_path / "r3", "hip", artifacts=None, commit=head),
+                _linked_run(tmp_path / "r4", "hip", commit="e" * 40)):
+        assert VT.write_install(repo, bad, unit="hip")[0] == 1
+    assert VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1] == linux
+    assert VT.main(["--repo", str(repo), "install", "--unit", "hip", "--job", "amd-1",
+                    "--run", str(_linked_run(tmp_path / "hip", "hip", commit=head))]) == 0
+    assert VT.install_gate(repo, head, ARTIFACTS, linked=("hip",), languages=False) == []
+    assert VT.write_install(repo, _linked_run(tmp_path / "cuda", "cuda", commit=head), unit="cuda")[0] == 0
+    rows = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    assert {k: rows[k] for k in linux} == linux                   # the Linux build's rows, untouched
+    assert rows[("install", "go-hip")]["job"] == "amd-1" and "vendor hip" in rows[("install", "go-hip")]["detail"]
+    assert VT.install_gate(repo, head, ARTIFACTS, linked=("cuda", "hip")) == []
+    # the Linux build's, the toolbox's and the Mac's writes keep them, logs included
+    assert VT.write_install(repo, _install_run(tmp_path / "linux2", commit=head))[0] == 0
+    assert VT.write_install(repo, _mltbx_run(tmp_path / "m", commit=head), unit=VT.MLTBX)[0] == 0
+    assert VT.write_brew(repo, _brew_run(tmp_path / "b", commit=head))[0] == 0
+    logs = repo / VT.LATEST / "logs/install"
+    assert all((logs / f"{n}.log").is_file() for n in cuda + hip + ["go", "mltbx"])
+    assert sorted(n for _, n in VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]) == sorted(VT.GATE_INSTALL_ROWS)
+    assert VT.install_gate(repo, head, ARTIFACTS, brew=MAC_ARTIFACTS, native=NATIVE, linked=("cuda", "hip")) == []
+    # executed at another commit than the release's, and of other wheels
+    for problems in (VT.install_gate(repo, "e" * 40, ARTIFACTS, linked=("cuda", "hip"), languages=False),
+                     VT.install_gate(repo, head, "b" * 64, linked=("cuda", "hip"), languages=False)):
+        assert [p.split(":")[0] for p in problems] == [f"install {n}" for n in cuda + hip]
+
+
+def test_a_linked_rows_key_holds_its_languages_files_and_the_linked_default(tmp_path):
+    repo = _gate_repo(tmp_path)
+    switch = "adapters/select/mojolearn_select.c"
+    _tree(repo, {switch: "#define SEL_LINKED_AMD 1\n"})
+    head = _git(repo, "rev-parse", "HEAD")
+    for v in VT.LINKED_VENDORS:
+        assert VT.write_install(repo, _linked_run(tmp_path / v, v, commit=head), unit=v)[0] == 0
+
+    def stale():
+        return sorted(p.split(":")[0][len("install "):] for p in VT.install_gate(
+            repo, head, ARTIFACTS, linked=("cuda", "hip"), languages=False))
+    assert stale() == []
+    _tree(repo, {"go/mojolearn/x.go": "package mojolearn // edited\n"})
+    assert stale() == ["go-cuda", "go-hip"]
+    _tree(repo, {"cpp/include/mojolearn/x.hpp": "// edited\n"})                  # the bound row runs the C++ program
+    assert stale() == ["bound-hip", "cpp-cuda", "cpp-hip"]                       # (_tree wrote the Go file back)
+    _tree(repo, {switch: "#define SEL_LINKED_AMD 0\n"})                          # every row; and no bound row is wanted
+    assert stale() == sorted(set(VT.LINKED_ROWS) - {VT.BOUND})
+    # with the switch at 0 the AMD run makes no bound row: its write needs none and takes the old one away
+    head = _git(repo, "rev-parse", "HEAD")
+    run = _linked_run(tmp_path / "off", "hip", names=[f"{x}-hip" for x in VT.LINKED_LANGUAGES], commit=head)
+    assert VT.write_install(repo, run, unit="hip")[0] == 0
+    assert ("install", VT.BOUND) not in VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    assert VT.install_gate(repo, head, ARTIFACTS, linked=("hip",), languages=False) == []

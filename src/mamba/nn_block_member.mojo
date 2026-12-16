@@ -48,7 +48,8 @@ NEW WORDS (after word 0):
                     after the device sabotage arms); a GPU column also quantizes the projections' int15 planes once per
                     load (linalg op 6); every forward / step then takes the door's fixed15 entry (CPU: neural host op
                     34; GPU: the block session's op 35, the planes after the optional tensors), a fresh forward a zero
-                    state of (B, L) as the door's `_neural_allocate`, a GPU decode session OPEN15; backward refused
+                    state of (B, L) as the door's `_neural_allocate`, a GPU decode session OPEN15, a CPU decode session
+                    the host session below with op 34 for its step (the block's own host forward); backward refused
   <Kind>DecodeSession  [1 .. 5] the block, [6 .. 10] the state (each: given, member word split32, C handle split32)
   Mamba1State       [1] profile_id, [2] absolute_position, then matrix_words conv_window at [3], h at [6]
   Mamba2State       [1] buffered_tokens, matrix_words conv_window [2], h [5], buffer_xbc [8], buffer_dtraw [11]
@@ -99,7 +100,9 @@ without the copy (the doors' "drop").
   CPU column (the doors' host arm): the session holds its own copy of the block's configuration and weights and of
   the state's pieces; decode(x) is N steps over them, token by token (`_run_decode_steps`' form), through one address
   list built at open: per token two row copies (the token's B rows into the step input, the B output rows back) and
-  one entry call.
+  one entry call. A fixed15_v1 TransformerBlock's session is the same session: its step list carries both option
+  tails and the parts mask (`_carried_lists`) and each call is the block's own fixed15 host entry (op 34,
+  `_carried_run`), so a session step is byte for byte the block's step on the same state.
   GPU column (the doors' device arm, lane nn3b): THE SAME RESIDENT SESSION the door holds. Transformer: a registry
   decode session of the CausalLM session entry (transformer/causal_session_entry.mojo), CREATE + PIN + OPEN once, then
   ONE pinned call per step, per N-token decode and per L-token forward (no registry lookup, no lock, no List: the
@@ -1789,7 +1792,8 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
     bindings/transformer_decode_pyapi_door.mojo:774-883): the state marked held. Its member word.
     `decode_session(state)` and `<Kind>DecodeSession(block, state)`.
     CPU column: the door's host arm, the session's own copy of the block's configuration and weights and of the
-    state's pieces, the step words built once.
+    state's pieces, the step words built once (a fixed15_v1 block: its parts mask and both option tails, the step the
+    block's fixed15 host entry, op 34).
     GPU column: the door's device arm, THE SAME RESIDENT SESSION (`_resident_open`): the weights and the state uploaded
     once here, every step / decode / forward one call on it, nothing uploaded, downloaded, allocated or looked up per
     token beyond what the door's own per-token call does."""
@@ -1798,10 +1802,6 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
     if kind >= NNB_SESSION:
         raise Error("TypeError: a decode session takes a Mamba1Block, Mamba2Block, Mamba3Block or TransformerBlock")
     var what = nn_block_kind_name(NNB_SESSION + kind)
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        if kind == NNB_TRANSFORMER and blk[].parts != 0:
-            # the door's host arm has no fixed15_v1 session (bindings/transformer_decode_pyapi_door.mojo:793)
-            raise Error("NotImplementedError: TransformerDecodeSession fixed15_v1 needs its GPU resident session entry")
     if held.word == 0:
         raise Error(what + ": state is required (allocate_state)")
     var st = _at(held.word)

@@ -7853,9 +7853,14 @@ def int32_names():
     if not _INT32_NAMES:
         doc = json.loads(INT_RANGES_FILE.read_text())
         names = doc.get("int32")
-        if (set(doc) - {"about", "int32"} or not isinstance(names, list) or not names
-                or not all(isinstance(n, str) and n for n in names) or len(set(names)) != len(names)):
-            raise SystemExit("%s: {about, int32: [distinct names]}" % INT_RANGES_FILE)
+        # ("r_int32", R's positions, is read by tools/ops/adapter_templates/r_template.py alone: never the manifest's)
+        r_names = doc.get("r_int32", [])
+        if (set(doc) - {"about", "int32", "r_int32"} or not isinstance(names, list) or not names
+                or not all(isinstance(n, str) and n for n in names) or len(set(names)) != len(names)
+                or not isinstance(r_names, list) or not all(isinstance(n, str) and n for n in r_names)
+                or len(set(r_names)) != len(r_names) or set(r_names) & set(names)):
+            raise SystemExit("%s: {about, int32: [distinct names], r_int32: [distinct names not in int32]}"
+                             % INT_RANGES_FILE)
         _INT32_NAMES.extend(names)
     return set(_INT32_NAMES)
 

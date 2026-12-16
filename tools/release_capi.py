@@ -37,7 +37,11 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     machine, never on the box: a missing, red or stale forms row makes the step run
                     tools/ops/adapter_forms.sh at HEAD and write the rows (verdict_table.py forms) before the
                     release run is submitted; a red language stops it by name. The table accumulates: a row
-                    proven at an earlier sha with the same key is carried, not rerun. Without it the step submits
+                    proven at an earlier sha with the same key is carried, not rerun, and so is a row that runs in
+                    the built library whose key moved while the library compiled to the bytes it last passed
+                    against (verdict_table.py CARRIED BY BUILT BYTES: the release run's second plan, once its
+                    library is built; a re-freeze after an edit that changes no `identical` code reruns none of
+                    them). Without it the step submits
                     the release run once (MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release: only the
                     stale or missing rows really run; its plan says how many, with the estimated wall time), and a rerun
                     reads it, fetches it, writes docs/tests/latest/ (verdict_table.py write, which refuses a red,
@@ -129,11 +133,15 @@ that changed": the default; a full record is `--record-all`). Every column (cpu 
 and ptx on the NVIDIA pod, hip on the AMD droplet) is tools/ops/core_verify_column.sh with priors: the machine's own
 records of that column and the last recorded release's (bench/results/release_evidence/core-verify/<column>.record.json.gz,
 committed by the record step). tools/release_changed.py decides each verify unit: it is taken from a prior only when
-the keys the build wrote beside the library are bound to the bytes under test, its key and its library bytes are the
-prior's (a single library: the whole library's), under the same harness and form, from a passed whole record of this
-version and mode; every other unit runs. The keys travel to the gates in the candidate's keys bundle
-(release_core_columns.KEYS_BUNDLE). The admission (admit) still compares every lane of every column, taken and new
-together. Each column's record (records/<column>.record.json.gz) goes into the evidence set for the next release.
+the keys the build wrote beside the library are bound to the bytes under test, its library bytes are the prior's (a
+single library: the whole library's) and its key is the prior's or, the key moved, the front's bytes are the prior's
+too (2026-12-16: the built bytes decide; "the same bytes" is the raw sha256 or the built-bytes digest of
+tools/ops/built_bytes.py, which two builds of one code in two job worktrees share), under the same harness and form,
+from a passed whole record of this version and mode; every other unit runs. The Linux build itself copies every front
+and unit an earlier job on the box built with the same store key instead of compiling it, and audits the copies again
+(tools/ops/capi_release_build_job.sh BUILT LIBRARIES REUSED ACROSS JOBS). The keys travel to the gates in the
+candidate's keys bundle (release_core_columns.KEYS_BUNDLE). The admission (admit) still compares every lane of every
+column, taken and new together. Each column's record (records/<column>.record.json.gz) goes into the evidence set for the next release.
 ACROSS A RELEASE (lane reuse-probe, 2026-12-11): every library is the SPLIT form (Linux: tools/ops/capi_release_build_job.sh,
 CAPI_FORM=split; Apple: apple-release-build.yml), whose units do not compile the version (it is in the front only), and
 the CPU column runs THE VERSION PROBE (core_verify_column.sh --version-probe: the units again with only the version
@@ -193,7 +201,9 @@ GATE_COLUMNS = {
 #: the linked languages' install checks on a GPU gate (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): the
 #: directory of their results under the job's, and the languages whose rows (<language>-<vendor>) the gate step wants
 LINKED_DIR = "install-linked"
-LINKED_LANGUAGES = ("go", "rust", "cpp", "mojo")
+LINKED_LANGUAGES = VT.LINKED_LANGUAGES
+#: a gate's vendor -> the vendor word of its linked rows (tools/ops/verdict_table.py THE LINKED ROWS)
+LINKED_WORD = {step[len("gate-"):]: word for word, step in VT.LINKED_VENDORS.items()}
 STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
          "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "crates", "record")
 #: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
@@ -978,11 +988,37 @@ class Release:
                    if not any(name.startswith(lang + "-") and word == "0" for name, word in rows.items())]
         return ("no green row of %s (rc/: %s)" % (", ".join(missing), ", ".join(sorted(rows)) or "empty")) if missing else ""
 
+    def linked_owed(self, vendor):
+        """What is missing among this release's linked rows of VENDOR's GPU gate (verdict_table.install_gate, THE LINKED
+        ROWS: executed at the frozen commit, of the release's Linux wheels); [] when every one is there."""
+        return VT.install_gate(ROOT, self.commit, self.linux_artifacts(), linked=(LINKED_WORD[vendor],), languages=False)
+
+    def write_linked(self, vendor, job, dest):
+        """THE LINKED ROWS from a green gate job's install-linked/ (verdict_table.write_install): written at the frozen
+        commit beside the other install rows, then read back as the publish gate reads them. Checks of other wheels than
+        the release's, or of another commit, fail the step. Nothing is executed here."""
+        run_dir = sorted(Path(dest).rglob(LINKED_DIR + "/SUMMARY.md"))[-1].parent
+        want = self.linux_artifacts()
+        if VT.install_artifacts(run_dir) != want:
+            raise Failed("the linked install checks of %s installed other wheels (%s) than the release's "
+                         "dist/linux/SHA256SUMS (%s)" % (job, VT.install_artifacts(run_dir)[:12] or "none named", want[:12]))
+        if git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout is at %s, not the frozen %s: the linked rows are written at the frozen commit" % (
+                git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        rc, written = VT.write_install(ROOT, run_dir, job=job, unit=LINKED_WORD[vendor])
+        if rc != 0:
+            raise Failed("the linked install checks of %s (%s): %s" % (job, run_dir, written))
+        problems = self.linked_owed(vendor)
+        if problems:
+            raise Failed("the linked rows of %s after the write: %s" % (self.commit[:12], "; ".join(problems)))
+
     def gate(self, vendor):
         step = "gate-" + vendor
         if not self.done("candidate"):
             raise Owed("the candidate is not published to its GitHub release yet")
-        if self.taken_by_content(vendor):
+        # (the linked rows are of this release's packages, never carried: without them the job runs, and its columns are
+        # reused by their keys)
+        if self.taken_by_content(vendor) and not self.linked_owed(vendor):
             for c, (src, _lib) in COLUMNS.items():
                 if src == step:
                     self.keep_report(c, self.advance(c))
@@ -1059,6 +1095,7 @@ class Release:
                     step, COLUMNS[c][1], str(lib_sha)[:12], str(self.library_sha(COLUMNS[c][1]))[:12]))
             self.keep_report(c, reports[-1])
             self.keep_record(c, reports[-1].parent / "column.record.json.gz")
+        self.write_linked(vendor, st["tag"], dest)
         return "green (%s)" % st["tag"]
 
     def step_gate_nvidia(self):

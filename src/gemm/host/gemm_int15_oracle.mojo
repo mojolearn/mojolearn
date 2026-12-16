@@ -51,6 +51,8 @@ from checks.numerics_int15 import (
     int15_row_exponent,
     quantize_int15_value,
 )
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work
 from gemm.host.gemm_lowbit_oracle import row_absmax
 from gemm.host.gemm_oracle import (
     GEMM_ORACLE_HOST_SABOTAGE,
@@ -117,17 +119,28 @@ def quantize_rows_int15(x: List[Float32], rows: Int, cols: Int) -> Int15Rows:
     """Clauses W-1 and W-2: per row, the power-of-two exponent from the
     row's absmax, then every value scaled, rounded to nearest even and
     clamped. The absmax is `int8i32.v1`'s (`row_absmax`): a maximum after
-    the flush, exact and order-free, which a NaN never wins."""
-    var q = List[Int16]()
-    var e = List[Int32]()
-    for r in range(rows):
-        var ex = int15_row_exponent(row_absmax(x, r, cols))
-        e.append(Int32(ex))
-        for c in range(cols):
-            var code = quantize_int15_value(x[r * cols + c], ex)
-            comptime if INT15_CONVERT_SABOTAGE:
-                code = code ^ Int16(1)
-            q.append(code)
+    the flush, exact and order-free, which a NaN never wins. A row depends
+    on no other row: the rows run across the host's cores."""
+    var q = List[Int16](unsafe_uninit_length=max(rows * cols, 0))
+    var e = List[Int32](unsafe_uninit_length=max(rows, 0))
+    var qp = q.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var ep = e.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var tasks = host_predict_task_count_work(rows, rows * cols)
+
+    def _rows(t: Int) {imm x, imm qp, imm ep, imm rows, imm cols, imm tasks}:
+        for r in range(t * rows // tasks, (t + 1) * rows // tasks):
+            var ex = int15_row_exponent(row_absmax(x, r, cols))
+            ep.unsafe_store(r, Int32(ex))
+            for c in range(cols):
+                var code = quantize_int15_value(x[r * cols + c], ex)
+                comptime if INT15_CONVERT_SABOTAGE:
+                    code = code ^ Int16(1)
+                qp.unsafe_store(r * cols + c, code)
+
+    if tasks == 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
     return Int15Rows(q^, e^, rows, cols)
 
 
@@ -259,14 +272,25 @@ def gemm_int15_oracle(
     """**THE NORMATIVE ANSWER of `mojolearn.identical.gemm.int15i64.v1`**
     at OP_NT: `C[i, j] = ftz( f32(q_a[i] . q_b[j]) * 2^(ea[i] + eb[j]) )`.
     Row-major `m x n`. `ea` has `m` entries and `eb` has `n`. A `k` above
-    `INT15_MAX_K` is refused by name."""
+    `INT15_MAX_K` is refused by name. A cell depends on no other cell: the
+    cells, taken in row-major order, run across the host's cores (one wide
+    row splits as well as many rows do)."""
     _refuse_k(k, String("gemm_int15_oracle"))
-    var c = List[Float32]()
-    for i in range(m):
-        for j in range(n):
+    var cells = m * n
+    var c = List[Float32](unsafe_uninit_length=max(cells, 0))
+    var cp = c.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var tasks = host_predict_task_count_work(cells, cells * max(k, 1))
+
+    def _cells(t: Int) {imm qa, imm ea, imm qb, imm eb, imm cp, imm n, imm k, imm cells, imm tasks}:
+        for cell in range(t * cells // tasks, (t + 1) * cells // tasks):
             # THE SABOTAGE ARM lives in the cell: a value whose bits differ
             # from the dequantized cell on every fixture, exact ones included.
-            c.append(gemm_int15_oracle_cell(qa, ea, qb, eb, i, j, k))
+            cp.unsafe_store(cell, gemm_int15_oracle_cell(qa, ea, qb, eb, cell // n, cell % n, k))
+
+    if tasks == 1:
+        _cells(0)
+    else:
+        host_parallelize(_cells, tasks)
     return c^
 
 
