@@ -1133,7 +1133,7 @@ def _leaf_section() raises -> Int:
     )
     var tree = TreeMetaDataNode[DType.float32](
         Int32(0), Int32(3), Int32(n_leaves), Int32(LEAF_CLASSES),
-        List[Float32](), nodes.copy(),
+        List[Float32](), nodes.copy(), List[Int32](),
     )
     set_leaf_predictions_classification(dataset, tree, ranges.copy())
 
@@ -1352,7 +1352,7 @@ def _leaf_section() raises -> Int:
     )
     var reg_tree = TreeMetaDataNode[DType.float32](
         Int32(0), Int32(3), Int32(n_leaves), Int32(1),
-        List[Float32](), nodes.copy(),
+        List[Float32](), nodes.copy(), List[Int32](),
     )
     set_leaf_predictions_regression(reg_dataset, reg_tree, ranges.copy())
     var worst = Float64(0.0)

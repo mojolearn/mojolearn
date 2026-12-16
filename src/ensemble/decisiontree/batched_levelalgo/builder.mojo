@@ -324,6 +324,7 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
             vector_leaf=List[Scalar[Self.dtype]](),
             sparsetree=List[SparseTreeNode[Self.dtype]](),
             num_outputs=num_outputs,
+            leaf_units=List[Int32](),
         )
         self.tree.sparsetree.reserve(max_nodes_hint)
         self.tree.sparsetree.append(
@@ -2935,8 +2936,10 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         var begin = 0
         while begin < n_nodes:
             var end = min(begin + batch, n_nodes)
+            # `cover`: a weighted objective's leaves leave their weight units in the device ranges
+            # (`set_leaf_predictions` reads them back); a comptime fact of the bin, off for every count objective
             launch_leaf_kernel[
-                Self.O, zero_fill=True, sampled_labels = Self.sampled_labels
+                Self.O, zero_fill=True, sampled_labels = Self.sampled_labels, cover = Self.O.BinT.weighted
             ](
                 ctx,
                 tp.unsafe_offset(begin),
@@ -3011,7 +3014,22 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         )
         log_launch_ctx(ctx, "xfer_leaf_download")
         ctx.enqueue_copy(dst_buf=hl, src_buf=dl)
+        # THE LEAVES' WEIGHT UNITS (a weighted objective only; a comptime branch, nothing for a count objective):
+        # the leaf kernel's `cover` form left each leaf's integer weight total in its device range's `count`; the
+        # ranges come back in the same drain as the leaves, into the host staging they were uploaded from (the
+        # upload is ahead of this copy in the queue). One more copy a tree, no launch and no pass over the rows.
+        comptime if Self.O.BinT.weighted:
+            log_launch_ctx(ctx, "xfer_leaf_units")
+            ctx.enqueue_copy(dst_ptr=self.leaf_h_ranges.unsafe_ptr(), src_buf=dr)
         ctx.synchronize()
+        comptime if Self.O.BinT.weighted:
+            tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
+            var units_p = self.leaf_h_ranges.unsafe_ptr().unsafe_bitcast[
+                InstanceRange
+            ]()
+            for i in range(n_nodes):  # driver-loop: over the tree's nodes
+                if tree.sparsetree[i].IsLeaf():
+                    tree.leaf_units[i] = Int32(units_p[i].count)
         unsafe_memcpy(
             dest=tree.vector_leaf.unsafe_ptr(),
             src=self.leaf_h_leaves.unsafe_ptr(),
@@ -3123,6 +3141,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
                 List[Scalar[Self.O.DataT]](),
                 List[SparseTreeNode[Self.O.DataT]](),
                 Int32(0),
+                List[Int32](),
             ),
             False,
         )

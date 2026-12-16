@@ -631,9 +631,10 @@ def _join_node_counts(entry: MemberStatePtr, parts: List[_Blocks], nodes: Int) r
     """THE NODE COUNTS (2026-12-15): each node's training row count, joined in range order like colid (a tree is a pure
     function of its global ID, so each range's counts are the plain fit's counts of the same trees) and imported before
     the completing scalars, so the joined state holds exactly what `RandomForest*.fit` / `ExtraTrees*.fit` keeps. The
-    ranges fit with the caller's parameters and weights, so they hold counts all together (an unweighted fit) or none
-    (a fit with sample_weight or class_weight: the forest member keeps none, and neither does the joined state). Once
-    per call: one copy of n_nodes int32 words, after the ranges' fits."""
+    ranges fit with the caller's parameters and weights, so they hold counts all together: every fit keeps them (a
+    fit over a weighted objective keeps weight units, and every range's fit takes the one weight scale of the
+    caller's weights, so the joined units are the plain fit's); the all-or-none test below stays for a state that
+    holds none. Once per call: one copy of n_nodes int32 words, after the ranges' fits."""
     var first = _counts_index(parts[0])
     for p in range(1, len(parts)):  # driver-loop: over the tree ranges
         if (_counts_index(parts[p]) < 0) != (first < 0):

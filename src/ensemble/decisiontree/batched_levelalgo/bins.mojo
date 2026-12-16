@@ -233,6 +233,12 @@ trait Bin(TrivialRegisterPassable):
         """`bins.cuh:34, 77, 119, 166`, plus DEVIATION 101b's `scales`."""
         ...
 
+    def WeightUnits(self) -> Int32:
+        """NOT theirs. The bin's weight as the integer it is accumulated in: the fixed-point weight of a weighted
+        bin (what `Weight` dequantizes), the count of a count bin. Read once per leaf by the leaf kernel's `cover`
+        form (kernels/builder_kernels_impl.mojo), which keeps a weighted fit's leaf totals as its node covers."""
+        ...
+
     def __iadd__(mut self, b: Self):
         """`bins.cuh:43-47, 87-92, 128-133, 175-181` -- `operator+=`."""
         ...
@@ -391,6 +397,11 @@ struct ClassificationBin(Bin):
         return Int64(Int(self.count))
 
     @always_inline
+    def WeightUnits(self) -> Int32:
+        """`Bin.WeightUnits`: the count."""
+        return Int32(Int(self.count))
+
+    @always_inline
     def __iadd__(mut self, b: Self):
         """`bins.cuh:43-47`."""
         self.count += b.count
@@ -480,6 +491,11 @@ struct WeightedClassificationBin(Bin):
     def Weight(self, scales: BinScales) -> Float32:
         """`bins.cuh:77` -- `return weight`, dequantized."""
         return _dequantize(self.weight, scales.weight_scale)
+
+    @always_inline
+    def WeightUnits(self) -> Int32:
+        """`Bin.WeightUnits`: the fixed-point weight, as accumulated."""
+        return self.weight
 
     @always_inline
     def __iadd__(mut self, b: Self):
@@ -585,6 +601,11 @@ struct RegressionBin(RegressionBinLike):
     def Weight(self, scales: BinScales) -> Int64:
         """`bins.cuh:119` -- `static_cast<double>(count)`, held exactly."""
         return Int64(Int(self.count))
+
+    @always_inline
+    def WeightUnits(self) -> Int32:
+        """`Bin.WeightUnits`: the count."""
+        return Int32(Int(self.count))
 
     @always_inline
     def __iadd__(mut self, b: Self):
@@ -712,6 +733,11 @@ struct WeightedRegressionBin(RegressionBinLike):
     def Weight(self, scales: BinScales) -> Float32:
         """`bins.cuh:166` -- `return weight`, dequantized."""
         return _dequantize(self.weight, scales.weight_scale)
+
+    @always_inline
+    def WeightUnits(self) -> Int32:
+        """`Bin.WeightUnits`: the fixed-point weight, as accumulated."""
+        return self.weight
 
     @always_inline
     def __iadd__(mut self, b: Self):

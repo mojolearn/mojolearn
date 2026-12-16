@@ -31,6 +31,42 @@ def forest_export_counts_address(dst: List[Int]) raises -> Int:
     return dst[5]
 
 
+def forest_export_tree_covers(units_addr: Int, nodes: Int, left: MutPointer[Int32, MutUntrackedOrigin],
+                              counts_addr: Int, base: Int) raises:
+    """One tree's node covers of a fit with row weights into the export's sixth array (`counts_addr`, nonzero), in
+    place of its row counts: `units_addr` (nonzero) holds the tree's `nodes` int32 words in node order, each LEAF's
+    summed row weights in the fit's fixed-point weight units (the integer total its leaf value was divided by; an
+    internal node's word is not read); `left` the export's left-child array, already written for this tree at `base`
+    (tree-local ids, -1 a leaf, the right child at left + 1). A node's cover is its two children's sum, folded from
+    the last node to the first (a child's id is above its parent's: the builders append both children when a node
+    splits). Integer sums of the leaves' integer totals: every column gives the same words. One copy and one pass
+    over the tree's nodes, once per export of a weighted fit; a fit without row weights never calls it.
+
+    THE WIDTH. The covers are int32 words (the block, the model file's member, the explainer's reads), as the fit's
+    own sums are. Every fit that comes here chose its weight scale so that a whole tree's units stay below 2^30: a fit
+    that holds each row once by `choose_scale`, an ExtraTrees bootstrap, which sums a row as often as it drew it, by
+    `choose_scale_drawn` (extratrees/checks/fixed_point.mojo). A root therefore fits. The sum is taken in 64 bits and
+    a word outside int32's nonnegative range is refused, so a fit that broke that bound is never answered from."""
+    if nodes <= 0:
+        return
+    if units_addr <= 0 or units_addr % 4 != 0 or counts_addr <= 0 or base < 0:
+        raise Error("invalid fitted forest export destination pointer")
+    var covers = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr) + base
+    unsafe_memcpy(dest=covers, src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=units_addr), count=nodes)
+    var i = nodes - 1
+    while i >= 0:  # driver-loop: over one tree's nodes, last to first
+        var child = Int(left[base + i])
+        var total = Int(covers[i])
+        if child >= 0:
+            if child <= i or child + 1 >= nodes:
+                raise Error("fitted forest export: a node's children do not follow it")
+            total = Int(covers[child]) + Int(covers[child + 1])
+        if total < 0 or total > 2147483647:
+            raise Error("fitted forest export: a node's summed sample weights passed the int32 range")
+        covers[i] = Int32(total)
+        i -= 1
+
+
 def copy_forest_export_leaves(values: List[Float32], address: Int,
                               offset: Int) raises:
     """One contiguous tree leaf-vector copy; no Float64/Python scalar detour."""

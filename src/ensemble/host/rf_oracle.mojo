@@ -1220,6 +1220,11 @@ struct RfHostForest(Movable):
     var leaves: List[Float32]
     var metrics: List[Float32]
     var counts: List[Int32]
+    # A fit over the weighted objective only (row weights without bootstrap), else empty: one word a node, aligned
+    # with `counts`; a LEAF's word is its summed row weights in the fit's fixed-point weight units (the integer total
+    # its leaf value was divided by, `_rf_host_tree`), an internal node's word 0. The export folds them into each
+    # node's cover (ensemble/forest_export_binding_impl.mojo `forest_export_tree_covers`).
+    var leaf_units: List[Int32]
     var n_trees: Int
     var num_outputs: Int
     # The fit's user notices, an `ensemble/rf_notices.mojo` bit mask (the
@@ -1237,6 +1242,7 @@ struct RfHostForest(Movable):
         self.leaves = List[Float32]()
         self.metrics = List[Float32]()
         self.counts = List[Int32]()
+        self.leaf_units = List[Int32]()
         self.n_trees = 0
         self.num_outputs = 1
         self.notices = 0
@@ -2106,7 +2112,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
     # of the serial walk at every MOJOLEARN_CPU_THREADS.
     var trees = List[_RfHostTree](capacity=p.n_trees)
     for _ in range(p.n_trees):
-        trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32]()))
+        trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32](), List[Int32]()))
     var tree_tasks = host_predict_task_count(p.n_trees)
     # The fit loop clock (lane alm-forest, 2026-11-24): read once after the
     # tree slots are allocated, immediately before the first tree, and once
@@ -2164,6 +2170,12 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
         for v in range(len(tr.leaves)):
             forest.leaves.append(tr.leaves[v])
         forest.offsets.append(Int32(len(forest.colid)))
+    if weighted_obj:
+        # the leaves' weight units, tree after tree (aligned with `counts`); one test a fit for every other fit
+        for t in range(p.n_trees):  # driver-loop: over the fitted trees
+            ref tr = trees[t]
+            for node in range(len(tr.leaf_units)):  # driver-loop: over one tree's nodes
+                forest.leaf_units.append(tr.leaf_units[node])
     return forest^
 
 
@@ -2180,12 +2192,16 @@ def _host_multi_leaf(
     mo_outputs: Int,
     mo_stride: Int,
     mo_codes: Int,
+    mut units: List[Int32],
+    node: Int,
 ):
     """One leaf of a multi-output tree at `vleaf[at ..]` (lane trees-multioutput): the device's `leaf_kernel` over
     `MultiOutputClassificationObjective` (its `IncrementHistogram` and `SetLeafVector`): counts (or fixed-point
     weights) per output plane, then per output the single-output leaf rule of this file's `_rf_host_tree` over that
     output's planes (the total in class order, Int64 counts or Float32 weights through `ftz`; a zero total leaves the
-    output's values 0)."""
+    output's values 0). `units[node]` (the weighted objective only; `_rf_host_tree` THE LEAVES' WEIGHT UNITS) takes
+    the leaf's weight units: the integer total of the FIRST output's planes (every output's total is the same sum of
+    the leaf's row weights)."""
     var planes = mo_outputs * mo_stride
     var hist = List[UInt32](length=planes, fill=UInt32(0))
     var whist = List[Int32](length=planes if weighted_obj else 0, fill=Int32(0))
@@ -2200,6 +2216,11 @@ def _host_multi_leaf(
                 whist[plane] = whist[plane] + Int32(weights[row] * wscale)
             else:
                 hist[plane] = hist[plane] + UInt32(1)
+    if weighted_obj:
+        var wunits = Int32(0)
+        for c in range(mo_stride):  # small-loop(the first output's classes)
+            wunits = wunits + whist[c]
+        units[node] = wunits
     for o in range(mo_outputs):  # small-loop(the outputs of one leaf)
         var first = o * mo_stride
         if weighted_obj:
@@ -2235,11 +2256,14 @@ def _host_multi_reg_leaf(
     mo_outputs: Int,
     mo_codes: Int,
     mo_scales: List[Float32],
+    mut units: List[Int32],
+    node: Int,
 ):
     """One leaf of a multi-output regression tree at `vleaf[at ..]` (lane trees-multi2): the device's `leaf_kernel`
     over `MultiOutputRegressionObjective` (`IncrementHistogram`, `SetLeafVectorOwn`): per output the fixed-point label
     sum with that output's scale and the count (or the fixed-point weights), then the single-output regression leaf
-    rule of `_rf_host_tree` (the dequantized sum over the count, or over the dequantized weight; a zero total leaves
+    rule of `_rf_host_tree` (the dequantized sum over the count, or over the dequantized weight; `units[node]`, the
+    weighted objective only, takes the leaf's weight units, the first output's integer weight sum; a zero total leaves
     0)."""
     var targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
     for o in range(mo_outputs):  # small-loop(the outputs of one leaf)
@@ -2257,6 +2281,8 @@ def _host_multi_reg_leaf(
                 label_sum = label_sum + Int32(y * scale)
                 cnt = cnt + UInt32(1)
         if weighted_obj:
+            if o == 0:
+                units[node] = wsum
             var wleaf = _dequantize(wsum, wscale)
             if wleaf > 0:
                 vleaf[at + o] = ftz(_dequantize(label_sum, scale) / wleaf)
@@ -2276,6 +2302,7 @@ struct _RfHostTree(Movable):
     var leaves: List[Float32]
     var metrics: List[Float32]
     var counts: List[Int32]
+    var leaf_units: List[Int32]
 
 
 def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
@@ -2469,6 +2496,11 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     var n_nodes = len(t_colid)
     var n_out = n_unique_labels
     var vleaf = List[Float32](length=n_nodes * n_out, fill=Float32(0.0))
+    # THE LEAVES' WEIGHT UNITS (the weighted objective only; `RfHostForest.leaf_units`): each leaf's integer total of
+    # its rows' fixed-point weights, the sum its leaf value is divided by below (the device's leaf kernel keeps the
+    # same integer: kernels/builder_kernels_impl.mojo `leaf_kernel`, `cover`). One Int32 store a leaf, no pass over
+    # the rows beyond the leaf's own; empty for every other fit.
+    var t_units = List[Int32](length=n_nodes if weighted_obj else 0, fill=Int32(0))
     for node in range(n_nodes):
         if t_left[node] != Int32(-1):
             continue
@@ -2479,13 +2511,13 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
             # output's code), then each output's single-output `SetLeafVector` over its `mo_stride`
             # planes, output after output
             _host_multi_leaf(vleaf, node * n_out, row_ids, begin, count, labels_i, weights, weighted_obj, wscale,
-                             mo_outputs, mo_stride, mo_codes)
+                             mo_outputs, mo_stride, mo_codes, t_units, node)
             continue
         comptime if MREG:
             # the multi-output regression objective's leaf (lane trees-multi2): each output's mean with its own
             # scale, the single-output regression leaf rule per output
             _host_multi_reg_leaf(vleaf, node * n_out, row_ids, begin, count, labels_i, weights, weighted_obj, wscale,
-                                 mo_outputs, mo_codes, mo_scales)
+                                 mo_outputs, mo_codes, mo_scales, t_units, node)
             continue
         if classification and weighted_obj:
             # `leaf_kernel` over `WeightedClassificationBin`, then
@@ -2496,6 +2528,11 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
                 var row = Int(row_ids[j])
                 var lab = Int(labels_i[row])
                 whist[lab] = whist[lab] + Int32(weights[row] * wscale)
+            # the leaf's weight units: the class planes' integer total (THE LEAVES' WEIGHT UNITS above)
+            var wunits = Int32(0)
+            for c in range(n_out):
+                wunits = wunits + whist[c]
+            t_units[node] = wunits
             var wtotal = Float32(0)
             for c in range(n_out):
                 wtotal = ftz(wtotal + _wcls_weight(whist, c, wscale))
@@ -2527,6 +2564,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
                 var row = Int(row_ids[j])
                 wlabel_sum = wlabel_sum + Int32((labels_f[row] * weights[row]) * label_scale)
                 wsum = wsum + Int32(weights[row] * wscale)
+            t_units[node] = wsum  # the leaf's weight units (THE LEAVES' WEIGHT UNITS above)
             var wleaf = _dequantize(wsum, wscale)
             if wleaf > 0:
                 vleaf[node * n_out] = ftz(_dequantize(wlabel_sum, label_scale) / wleaf)
@@ -2546,4 +2584,4 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     # THE NODE COUNTS (2026-12-15): every fit keeps them (the export's optional sixth array, the forest member's
     # FM_BLOCK_NODE_COUNTS, TreeExplainer's path-dependent covers); was cleared here unless the importances asked
     # for them. They are the split search's own counts (one Int32 a node, already written above): no extra pass.
-    return _RfHostTree(t_colid^, t_quesval^, t_left^, vleaf^, t_metric^, t_count^)
+    return _RfHostTree(t_colid^, t_quesval^, t_left^, vleaf^, t_metric^, t_count^, t_units^)

@@ -48,8 +48,14 @@ xtrees_shap_interactions_check.mojo. X = [[.25, -1], [.75, 1], [NaN, 0], [.5, Na
   check_forest_classifier_axis [875] RandomForestClassifier on 3 classes: interactions 5 x 3 x 3 x 3 summing to shap
   check_forest_refusals_close  [879] a 3-column query refused; after close refused; without data (the path-dependent
                                form): an unweighted forest and its saved and loaded model additive to predict;
-                               a forest fitted with sample_weight and a HostForest made from arrays (no node
-                               counts) refused in the explainer's words
+                               fits with sample_weight additive too (a bootstrap forest: the draws' counts; a
+                               decision tree, an ExtraTrees forest and a weighted classifier: each node's summed
+                               weights, also from the saved file); all weights equal give the unweighted fit's
+                               values; a HostForest made from arrays is refused in the explainer's words
+                               without n_node_samples and answers the hand values with them; counts that do not sum,
+                               are no whole numbers or are too few refused; a weighted ExtraTrees bootstrap that draws
+                               one heavy row several times: every root cover the hand value of its draws, additive;
+                               an AdaBoostClassifier's second tree additive
   check_imported_background    [877] no covers and no data refused; with four background rows the hand matrix
                                [[-1.25, -.125], [-.125, -.25]]; 3-column background and query refused; the caller's model
                                freed: the explainer answers the same bytes from its own copy, a new explainer refuses
@@ -65,13 +71,14 @@ from mojo_api.capi_extern import SCHEMA_VALUE_NONE
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_new_refusal, pb_free, pb_fit, pb_fit_labels, pb_call, pb_call_kw,
     pb_call_refusal, pb_attr, pb_attr_texts, pb_attr_refusal, pb_param, f64s, det, fl, same_values, all_close,
-    same_texts, shown_texts, has_words, shown, count_of, pb_fit_weighted, pb_save, pb_load,
+    same_texts, shown_texts, has_words, shown, count_of, pb_fit_weighted, pb_fit_codes_weighted, pb_save, pb_load,
+    pb_fit_codes, pb_attr_state,
 )
 
 # TreeExplainer's refusal of a model without node counts (xtrees/explain_member.mojo `_NO_COUNTS`), the words the
 # forest refusals check asserts
 comptime _NO_COUNTS = "holds no training node counts"
-comptime _NO_COUNTS_WEIGHTED = "holds no training node counts (it was fitted with sample_weight or class_weight"
+comptime _NO_COUNTS_ARGUMENT = "a HostForest made from arrays without the n_node_samples argument"
 
 
 def _xgb() -> String:
@@ -786,6 +793,158 @@ def check_forest_classifier_axis() raises:
         pb_free(model)
 
 
+def _weighted_objective_additive(name: String, x: List[Float32], w: List[Float32], q: List[Float32]) raises:
+    """A regressor `name` (no bootstrap: a fit over the weighted objective) fitted on the 400 x 4 fixture with the
+    row weights `w`: TreeExplainer made over it without data is additive to its predict on the six rows `q`, and so
+    is the explainer of its saved and loaded model (the file's n_node_samples member carries the covers)."""
+    var kw = Kw()
+    kw.put_int(String("max_depth"), 4)
+    if name != "DecisionTreeRegressor":
+        kw.put_int(String("n_estimators"), 3)
+        kw.put_int(String("random_state"), 0)
+    var model = pb_new(name, kw)
+    try:
+        pb_fit_weighted(model, x, 400, 4, _gy(x, 400, 4), w)
+        var e = _explainer(model, List[Float32](), 4)
+        try:
+            _ = _additive(e, q, 6, 4, f64s(pb_call(model, String("predict"), q, 6, 4)[0]), 1)
+        finally:
+            pb_free(e)
+        var loaded = pb_load(pb_save(model))
+        try:
+            var e_loaded = _explainer(loaded, List[Float32](), 4)
+            try:
+                _ = _additive(e_loaded, q, 6, 4, f64s(pb_call(loaded, String("predict"), q, 6, 4)[0]), 1)
+            finally:
+                pb_free(e_loaded)
+        finally:
+            pb_free(loaded)
+    finally:
+        pb_free(model)
+
+
+def _heavy_row_bootstrap(classifier: Bool) raises:
+    """A BOOTSTRAP THAT DRAWS ONE HEAVY ROW SEVERAL TIMES: an ExtraTrees forest of 64 stumps, each on 60 draws of 60
+    rows, row 0 weighing 1,000,000 and every other row 1. The fit sums a row's fixed-point weight as often as the tree
+    drew it, so the weight scale must leave room for the repeats (extratrees/checks/fixed_point.mojo
+    `choose_scale_drawn`): at the scale of the distinct rows' total, 1024 a unit weight, three draws of row 0 pass
+    int32 and five wrap to a positive word.
+
+    THE ROOTS BY HAND. The scale is the largest power of two at which 60 draws of row 0 stay below 2^30: 60,000,000 s
+    <= 1,073,741,823 gives s = 16 (32 fails that and the probability bound both). A tree that drew row 0 k times and
+    59 others 60 - k times has the root cover 16 (1,000,000 k + 60 - k) = 960 + 15,999,984 k, exactly, and its two
+    children sum to it. The check asks that some tree drew row 0 at least three times (one tree does with probability
+    .08). The targets are in [0, 2] and the codes' shares in [0, 1], so the weighted means are too; and the explainer
+    without data is additive to the prediction."""
+    var x = _gx(60, 3, 2)
+    var w = List[Float32](length=60, fill=Float32(1.0))
+    w[0] = Float32(1000000.0)
+    var q = _head(x, 6, 3)
+    var kw = Kw()
+    kw.put_int(String("n_estimators"), 64)
+    kw.put_int(String("max_depth"), 1)
+    kw.put_int(String("random_state"), 0)
+    kw.put_bool(String("bootstrap"), True)
+    var outputs = 3 if classifier else 1
+    var model = pb_new(String("ExtraTreesClassifier") if classifier else String("ExtraTreesRegressor"), kw)
+    try:
+        if classifier:
+            var codes = List[Int32](capacity=60)
+            for i in range(60):  # small-loop(60 rows)
+                codes.append(Int32(i % 3))
+            pb_fit_codes_weighted(model, x, 60, 3, codes, 3, w)
+        else:
+            pb_fit_weighted(model, x, 60, 3, _gy(x, 60, 3), w)
+        var offsets = pb_attr(model, String("_offsets"))
+        var left = pb_attr(model, String("_left_child"))
+        var covers = pb_attr(model, String("_n_node_samples"))
+        require(len(offsets) == 65 and len(covers) == len(left), "the heavy forest's arrays")
+        var most = 0
+        for t in range(64):  # small-loop(the trees)
+            var root = Int(offsets[t])
+            var draws = (Int(covers[root]) - 960) // 15999984
+            require(draws >= 0 and draws <= 60 and Int(covers[root]) == 960 + 15999984 * draws,
+                    "tree " + String(t) + ": the root cover " + String(Int(covers[root])) + " is no whole number of draws")
+            most = max(most, draws)
+            var child = Int(left[root])
+            if child >= 0:
+                require(covers[root + child] >= 0.0 and covers[root + child + 1] >= 0.0
+                        and covers[root] == covers[root + child] + covers[root + child + 1],
+                        "tree " + String(t) + ": the root cover is not its children's sum")
+        require(most >= 3, "no tree drew the heavy row three times: the most is " + String(most))
+        var raw = f64s(pb_call(model, String("predict_proba") if classifier else String("predict"), q, 6, 3)[0])
+        for i in range(len(raw)):  # small-loop(the answers)
+            require(raw[i] >= 0.0 and raw[i] <= (1.0 if classifier else 2.0) + 1e-6,
+                    "the heavy forest answers " + String(raw[i]))
+        var e = _explainer(model, List[Float32](), 3)
+        try:
+            _ = _additive(e, q, 6, 3, raw, outputs)
+        finally:
+            pb_free(e)
+    finally:
+        pb_free(model)
+
+
+def _adaboost_round_additive() raises:
+    """The SECOND tree of an AdaBoostClassifier (a stump fitted on the first round's reweighted rows, estimators_[1])
+    holds the summed round weights as its covers: TreeExplainer made over it without data is additive to its
+    predict_proba."""
+    var x = _gx(300, 3, 1)
+    var codes = List[Int32](capacity=300)
+    for i in range(300):  # small-loop(300 rows)
+        codes.append(Int32(min(Int(x[i * 3] * 3.0), 2)))
+    var kw = Kw()
+    kw.put_int(String("n_estimators"), 3)
+    kw.put_int(String("random_state"), 0)
+    var ada = pb_new(String("AdaBoostClassifier"), kw)
+    try:
+        pb_fit_codes(ada, x, 300, 3, codes, 3)
+        var tree = pb_attr_state(ada, String("estimators_"), 1)
+        try:
+            var q = _head(x, 5, 3)
+            var e = _explainer(tree, List[Float32](), 3)
+            try:
+                _ = _additive(e, q, 5, 3, f64s(pb_call(tree, String("predict_proba"), q, 5, 3)[0]), 3)
+            finally:
+                pb_free(e)
+        finally:
+            pb_free(tree)
+    finally:
+        pb_free(ada)
+
+
+def _stump_refusal(counts: List[Float64]) -> String:
+    """The refusal words of the stump HostForest made with `counts`, "" when it was made."""
+    try:
+        pb_free(_stump_forest(counts))
+    except error:
+        return String(error)
+    return String("")
+
+
+def _stump_forest(counts: List[Float64]) raises -> Int:
+    """HostForest made from the arrays of one stump (x0 <= 0.5 predicts 1.0, else 2.0; three features); `counts` the
+    optional n_node_samples, empty: not given."""
+    var offsets: List[Float64] = [0.0, 3.0]
+    var colid: List[Float64] = [0.0, 0.0, 0.0]
+    var quesval: List[Float64] = [0.5, 0.0, 0.0]
+    var left_child: List[Float64] = [1.0, -1.0, -1.0]
+    var leaves: List[Float64] = [1.5, 1.0, 2.0]
+    var hkw = Kw()
+    hkw.put_text(String("estimator"), String("RandomForestRegressor"))
+    hkw.put_array(String("offsets"), offsets^, 0)
+    hkw.put_array(String("colid"), colid^, 0)
+    hkw.put_array(String("quesval"), quesval^, 0)
+    hkw.put_array(String("left_child"), left_child^, 0)
+    hkw.put_array(String("leaves"), leaves^, 0)
+    hkw.put_int(String("n_features"), 3)
+    hkw.put_int(String("n_trees"), 1)
+    hkw.put_int(String("num_outputs"), 1)
+    if len(counts) > 0:
+        hkw.put_array(String("n_node_samples"), counts.copy(), 0)
+    return pb_new(String("HostForest"), hkw)
+
+
 def check_forest_refusals_close() raises:
     var model = _forest(False)
     var x = _gx(400, 4, 0)
@@ -821,62 +980,134 @@ def check_forest_refusals_close() raises:
             pb_free(loaded)
     finally:
         pb_free(model)
-    # A fit with sample_weight keeps no counts (shap's covers would be the weighted counts): refused in words
+    # A fit with sample_weight keeps its covers (2026-12-16; such a fit kept no counts and the explainer without data
+    # was refused in words). A BOOTSTRAP forest draws its rows by weight and fits the drawn rows by count: its covers
+    # are the draws' row counts, and the explainer is additive
+    var w = List[Float32](capacity=400)
+    for i in range(400):  # small-loop(400 rows)
+        w.append(Float32(1 + i % 3))
+    var q_w = _head(x, 6, 4)
     var kw = Kw()
     kw.put_int(String("n_estimators"), 4)
     kw.put_int(String("max_depth"), 4)
     kw.put_int(String("random_state"), 0)
     var weighted = pb_new(String("RandomForestRegressor"), kw)
     try:
-        var w = List[Float32](capacity=400)
-        for i in range(400):  # small-loop(400 rows)
-            w.append(Float32(1 + i % 3))
         pb_fit_weighted(weighted, x, 400, 4, _gy(x, 400, 4), w)
-        var said = String("")
+        var e_w = _explainer(weighted, List[Float32](), 4)
         try:
-            var e_w = _explainer(weighted, List[Float32](), 4)
+            _ = _additive(e_w, q_w, 6, 4, f64s(pb_call(weighted, String("predict"), q_w, 6, 4)[0]), 1)
+        finally:
             pb_free(e_w)
-        except error:
-            said = String(error)
-        var what = String("made")
-        if said.byte_length() > 0:
-            what = said
-        require(has_words(said, String(_NO_COUNTS_WEIGHTED)), "a weighted forest's explainer without data: " + what)
     finally:
         pb_free(weighted)
-    # A forest that holds no counts through the model-file load tail: HostForest made from its arrays is loaded by
-    # core/archive_member_common.mojo `archive_load_state`, the tail a model file saved before the counts were kept
-    # (no n_node_samples member) goes through; the stump of capi/tests/member_cases_csmoke_c.json
-    # host_forest_attributes_random_forest. Refused in the same words
-    var offsets: List[Float64] = [0.0, 3.0]
-    var colid: List[Float64] = [0.0, 0.0, 0.0]
-    var quesval: List[Float64] = [0.5, 0.0, 0.0]
-    var left_child: List[Float64] = [1.0, -1.0, -1.0]
-    var leaves: List[Float64] = [1.5, 1.0, 2.0]
-    var hkw = Kw()
-    hkw.put_text(String("estimator"), String("RandomForestRegressor"))
-    hkw.put_array(String("offsets"), offsets^, 0)
-    hkw.put_array(String("colid"), colid^, 0)
-    hkw.put_array(String("quesval"), quesval^, 0)
-    hkw.put_array(String("left_child"), left_child^, 0)
-    hkw.put_array(String("leaves"), leaves^, 0)
-    hkw.put_int(String("n_features"), 3)
-    hkw.put_int(String("n_trees"), 1)
-    hkw.put_int(String("num_outputs"), 1)
-    var arrays_forest = pb_new(String("HostForest"), hkw)
+    # THE WEIGHTED OBJECTIVE (no bootstrap: a decision tree, an ExtraTrees forest): the covers are each node's summed
+    # row weights in the fit's weight units (the leaf pass's integer totals folded up the tree), a split's children
+    # summing to it, so the explainer without data is additive; the model file carries them (n_node_samples)
+    _weighted_objective_additive(String("DecisionTreeRegressor"), x, w, q_w)
+    _weighted_objective_additive(String("ExtraTreesRegressor"), x, w, q_w)
+    _heavy_row_bootstrap(False)
+    _heavy_row_bootstrap(True)
+    _adaboost_round_additive()
+    # a weighted CLASSIFIER (the weighted class tallies' total a leaf): additive per class against predict_proba
+    var xc = _gx(300, 3, 1)
+    var codes = List[Int32](capacity=300)
+    var wc = List[Float32](capacity=300)
+    for i in range(300):  # small-loop(300 rows)
+        codes.append(Int32(min(Int(xc[i * 3] * 3.0), 2)))
+        wc.append(Float32(1 + i % 2))
+    var ckw = Kw()
+    ckw.put_int(String("max_depth"), 3)
+    var weighted_clf = pb_new(String("DecisionTreeClassifier"), ckw)
+    try:
+        pb_fit_codes_weighted(weighted_clf, xc, 300, 3, codes, 3, wc)
+        var qc = _head(xc, 5, 3)
+        var e_c = _explainer(weighted_clf, List[Float32](), 3)
+        try:
+            _ = _additive(e_c, qc, 5, 3, f64s(pb_call(weighted_clf, String("predict_proba"), qc, 5, 3)[0]), 3)
+        finally:
+            pb_free(e_c)
+    finally:
+        pb_free(weighted_clf)
+    # ALL WEIGHTS EQUAL give the unweighted answer: every cover is its row count times one constant (the weight in
+    # the fit's fixed-point units, a power of two for the weight 2) and the values read covers only as ratios; the
+    # weighted fit's split gains are the unweighted ones scaled by powers of two, so it grows the same tree
+    var tkw = Kw()
+    tkw.put_int(String("max_depth"), 4)
+    var plain = pb_new(String("DecisionTreeRegressor"), tkw)
+    var even = pb_new(String("DecisionTreeRegressor"), tkw)
+    try:
+        var twos = List[Float32](length=400, fill=Float32(2.0))
+        pb_fit(plain, x, 400, 4, _gy(x, 400, 4))
+        pb_fit_weighted(even, x, 400, 4, _gy(x, 400, 4), twos)
+        var e_plain = _explainer(plain, List[Float32](), 4)
+        var e_even = 0
+        try:
+            e_even = _explainer(even, List[Float32](), 4)
+            var phi_plain = f64s(pb_call(e_plain, String("shap_values"), q_w, 6, 4)[0])
+            var phi_even = f64s(pb_call(e_even, String("shap_values"), q_w, 6, 4)[0])
+            require(all_close(phi_even, phi_plain, 1e-5), "equal weights: shap_values " + shown(phi_even)
+                    + " differ from the unweighted fit's " + shown(phi_plain))
+            var ev_plain = pb_attr(e_plain, String("expected_value"))
+            var ev_even = pb_attr(e_even, String("expected_value"))
+            require(all_close(ev_even, ev_plain, 1e-5), "equal weights: expected_value " + shown(ev_even)
+                    + " differs from the unweighted fit's " + shown(ev_plain))
+        finally:
+            pb_free(e_plain)
+            if e_even != 0:
+                pb_free(e_even)
+    finally:
+        pb_free(plain)
+        pb_free(even)
+    # HostForest made from its arrays (loaded by core/archive_member_common.mojo `archive_load_state`, the tail a model
+    # file goes through; the stump of capi/tests/member_cases_csmoke_c.json host_forest_attributes_random_forest):
+    # without the optional n_node_samples it holds no counts and the explainer without data is refused in words that
+    # name the argument; with them (4, 1, 3) the explainer reads them as its covers: expected_value
+    # (1 x 1.0 + 3 x 2.0) / 4 = 1.75, and a row's value for x0 (the one split) is its prediction minus that
+    var bare_forest = _stump_forest(List[Float64]())
     try:
         var said = String("")
         try:
-            var e_a = _explainer(arrays_forest, List[Float32](), 3)
+            var e_a = _explainer(bare_forest, List[Float32](), 3)
             pb_free(e_a)
         except error:
             said = String(error)
         var what = String("made")
         if said.byte_length() > 0:
             what = said
-        require(has_words(said, String(_NO_COUNTS)), "an explainer without data of a forest with no counts: " + what)
+        require(has_words(said, String(_NO_COUNTS)) and has_words(said, String(_NO_COUNTS_ARGUMENT)),
+                "an explainer without data of a forest with no counts: " + what)
     finally:
-        pb_free(arrays_forest)
+        pb_free(bare_forest)
+    var stump_counts: List[Float64] = [4.0, 1.0, 3.0]
+    var counted_forest = _stump_forest(stump_counts)
+    try:
+        var e_n = _explainer(counted_forest, List[Float32](), 3)
+        try:
+            var two_rows: List[Float32] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+            var phi_n = f64s(pb_call(e_n, String("shap_values"), two_rows, 2, 3)[0])
+            require(all_close(phi_n, fl(-0.75, 0.0, 0.0, 0.25, 0.0, 0.0), 1e-6), "the stump's values " + shown(phi_n))
+            var ev_n = pb_attr(e_n, String("expected_value"))
+            require(len(ev_n) == 1 and abs(ev_n[0] - 1.75) <= 1e-6, "the stump's expected value " + shown(ev_n))
+        finally:
+            pb_free(e_n)
+    finally:
+        pb_free(counted_forest)
+    # counts the explainer could not answer rightly from are refused at the construction: a split node that is not its
+    # children's sum, a value that is no whole number, a negative one, one value too few
+    var unsummed: List[Float64] = [5.0, 1.0, 3.0]
+    var fractional: List[Float64] = [4.0, 1.5, 2.5]
+    var negative: List[Float64] = [4.0, -1.0, 5.0]
+    var short: List[Float64] = [4.0, 1.0]
+    var said_unsummed = _stump_refusal(unsummed)
+    require(has_words(said_unsummed, "node 0 holds 5 but its two children hold 1 and 3"),
+            "a node that is not its children's sum: " + said_unsummed)
+    var said_fractional = _stump_refusal(fractional)
+    require(has_words(said_fractional, "must hold whole numbers from 0"), "a fractional count: " + said_fractional)
+    var said_negative = _stump_refusal(negative)
+    require(has_words(said_negative, "must hold whole numbers from 0"), "a negative count: " + said_negative)
+    var said_short = _stump_refusal(short)
+    require(has_words(said_short, "must hold one value per node (3), got 2"), "two counts for three nodes: " + said_short)
 
 
 def check_imported_background() raises:

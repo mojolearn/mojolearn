@@ -90,11 +90,13 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     node_feature_score_multi_kernel,
     node_feature_score_finalize_multi_kernel,
     leaf_multi_kernel,
+    leaf_multi_weighted_kernel,
     classification_key_shift_multi,
     # audit trees-multi2: the multi-output regressor's passes
     node_feature_score_multi_reg_kernel,
     node_feature_score_finalize_multi_reg_kernel,
     leaf_multi_reg_kernel,
+    leaf_multi_reg_weighted_kernel,
 )
 from std.time import perf_counter_ns
 from ensemble.forest_multi_output import MULTI_OUTPUT_PLANES_MAX
@@ -175,13 +177,13 @@ from checks.numerics import (
 )
 from core.philox import launch_uniform_int
 from core.abs_sum_blocked import device_abs_sum_blocked
-from xtrees.common.weight_scan_device import device_scan_weights
+from xtrees.common.weight_scan_device import device_max_abs, device_scan_weights
 from xtrees.common.weight_compact_device import (
     device_gather_rows,
     device_gather_rows_colmajor,
     device_nonzero_weight_rows,
 )
-from extratrees.checks.fixed_point import choose_scale
+from extratrees.checks.fixed_point import choose_scale, choose_scale_drawn
 from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles, QuantileResult
 # lane fast-4-trees (2026-12-03): `fast` builds take their own fused quantile route (fast-only file). It is NOT
 # imported at module scope: the import is function-local, inside the fast branch where it is called.
@@ -593,6 +595,7 @@ struct NodeQueue[dtype: DType](Movable):
             num_outputs=num_outputs,
             vector_leaf=List[Scalar[Self.dtype]](),
             sparsetree=List[SparseTreeNode[Self.dtype]](),
+            leaf_units=List[Int32](),
         )
         self.tree.sparsetree.append(
             SparseTreeNode[Self.dtype].CreateLeafNode(sampled_rows)
@@ -1479,7 +1482,13 @@ def set_leaf_predictions_exact_host(
     for a regressor (lane sk-final: with `row_w_addr`, the weight units'
     sum in `seen`'s place, 0 for a leaf holding no weight, as
     `leaf_weighted_reg_kernel`). An internal node's slot keeps the zeros
-    (`builder.cuh:582`'s memset, DEVIATION 471's zero_fill)."""
+    (`builder.cuh:582`'s memset, DEVIATION 471's zero_fill).
+
+    THE LEAVES' WEIGHT UNITS (with `row_w_addr` only; `tree.leaf_units`):
+    each leaf's integer total of its rows' fixed-point weights, the sum its
+    value is divided by here (a classifier's class tallies summed, of the
+    first output for several; a regressor's weight sum), as the device's
+    weighted leaf kernels store it (`out_units`). One Int32 store a leaf."""
     var n_nodes = tree.num_nodes()
     if len(node_instances) != n_nodes:
         raise Error(
@@ -1491,6 +1500,9 @@ def set_leaf_predictions_exact_host(
         )
     var k = Int(tree.num_outputs)
     tree.vector_leaf = List[Float32](length=n_nodes * k, fill=Float32(0.0))
+    var weighted = row_w_addr != 0
+    if weighted:
+        tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
     for node_id in range(n_nodes):
         if not tree.sparsetree[node_id].IsLeaf():
             continue
@@ -1511,6 +1523,8 @@ def set_leaf_predictions_exact_host(
                 var mtotal = Int32(0)
                 for c in range(stride):  # small-loop(one output's classes)
                     mtotal += macc[o * stride + c]
+                if weighted and o == 0:
+                    tree.leaf_units[node_id] = mtotal
                 for c in range(stride):  # small-loop(one output's classes)
                     tree.vector_leaf[node_id * k + o * stride + c] = Float32(Int(macc[o * stride + c])) / Float32(
                         Int(mtotal)
@@ -1530,6 +1544,8 @@ def set_leaf_predictions_exact_host(
                     rden += Int32(1)
                 for o in range(n_out):  # small-loop(the targets of one row)
                     rsum[o] += labels_q[unsafe_offset=rrow * n_out + o]
+            if weighted:
+                tree.leaf_units[node_id] = rden
             for o in range(n_out):  # small-loop(the targets of one leaf)
                 if row_w_addr != 0 and rden == Int32(0):
                     tree.vector_leaf[node_id * k + o] = Float32(0.0)
@@ -1566,6 +1582,8 @@ def set_leaf_predictions_exact_host(
             var total = Int32(0)
             for c in range(k):
                 total += acc[c]
+            if weighted:
+                tree.leaf_units[node_id] = total
             for c in range(k):
                 tree.vector_leaf[base + c] = Float32(Int(acc[c])) / Float32(
                     Int(total)
@@ -1574,6 +1592,7 @@ def set_leaf_predictions_exact_host(
             var den = seen
             if row_w_addr != 0:
                 den = w_seen
+                tree.leaf_units[node_id] = w_seen
             for c in range(k):
                 if row_w_addr != 0 and den == Int32(0):
                     tree.vector_leaf[base + c] = Float32(0.0)
@@ -3014,11 +3033,13 @@ struct DeviceDataset(Movable):
         weights_addr: Int,
         min_weight_fraction: Float64,
         drop_zero_rows: Bool = False,
+        draws: Int = 0,
     ) raises -> Bool:
         """`set_row_weights_device` on the caller's `n_rows` Float32 words
         (borrowed through this call), uploaded here. `drop_zero_rows`
         (lane sk-weq-trees; the classifier passes `not bootstrap`) first
-        drops the zero-weight rows (`drop_zero_weight_rows`)."""
+        drops the zero-weight rows (`drop_zero_weight_rows`). `draws`: the
+        rows a tree's bootstrap draws, 0 without one."""
         var n = Int(self.n_rows)
         if weights_addr == 0 or n <= 0:
             return False
@@ -3029,7 +3050,7 @@ struct DeviceDataset(Movable):
         ctx.enqueue_copy(dst_buf=dw, src_ptr=src)
         if drop_zero_rows:
             _ = self.drop_zero_weight_rows(ctx, dw)
-        var weighted = self.set_row_weights_device(ctx, dw, min_weight_fraction)
+        var weighted = self.set_row_weights_device(ctx, dw, min_weight_fraction, draws)
         _ = dw^
         return weighted
 
@@ -3038,6 +3059,7 @@ struct DeviceDataset(Movable):
         ctx: DeviceContext,
         mut dw: DeviceBuffer[DType.float32],
         min_weight_fraction: Float64,
+        draws: Int = 0,
     ) raises -> Bool:
         """lane sk-kernels: the Float32 row weights `dw` (`n_rows` of them,
         already on the device; lane sk-weq-trees split the upload off into
@@ -3050,7 +3072,12 @@ struct DeviceDataset(Movable):
         row. `min_weight_fraction` becomes `min_weight_units`, scikit-learn's
         `min_weight_fraction_leaf * total weight` in units, rounded up (a
         side's integer units reach the bound exactly when they reach its
-        ceiling). Returns True when the fit is weighted."""
+        ceiling). Returns True when the fit is weighted.
+
+        `draws` (0 without a bootstrap): the rows a tree draws. A bootstrap
+        sums a row's units as often as it drew it, so the scale is then
+        `choose_scale_drawn`'s, from the largest weight as well (one more
+        launch and one word read back, once per such fit)."""
         var n = Int(self.n_rows)
         if n <= 0:
             return False
@@ -3061,7 +3088,8 @@ struct DeviceDataset(Movable):
             raise Error("sample weights must have positive total")
         if scan.all_unit:
             return False
-        var scale = choose_scale(scan.total, n)
+        var heaviest = device_max_abs(ctx, dw, n) if draws > 0 else Float64(0)
+        var scale = choose_scale_drawn(scan.total, n, draws, heaviest)
         if scale < Float64(1.1754943508222875e-38) or scale > Float64(1.7014118346046923e38):
             raise Error("sample weights exceed the Float32 fixed-point scale range")
         self.d_weights = ctx.enqueue_create_buffer[DType.int32](n)
@@ -3764,6 +3792,7 @@ def upload_dataset_targets_multi(
     drop_zero_rows: Bool,
     x_addr: Int = 0,
     x_row_major: Bool = False,
+    draws: Int = 0,
 ) raises -> DeviceDataset:
     """audit trees-multi2: a MULTI-OUTPUT regressor's dataset (`upload_dataset_labels_quantized_weighted` target by
     target). X as `upload_dataset` puts it; `y_addr` the caller's host float32 targets, `n_rows` x `n_targets`
@@ -3774,7 +3803,9 @@ def upload_dataset_targets_multi(
     the targets are a driver loop, a few per fit) and its labels quantized into the row-major rows x t plane. Every
     target keeps its own scale (a common one would truncate a small-valued target next to a large one). The scales go
     to `d_tscales`: `1 / s_o` for the candidate pass, then the leaf scale (`1 / s_o`, or weighted
-    `1 / weighted_label_scale_ratio(s_o, weight scale)`), the single-output fit's `inv_scale` per target."""
+    `1 / weighted_label_scale_ratio(s_o, weight scale)`), the single-output fit's `inv_scale` per target. `draws` (0
+    without a bootstrap): the rows a tree draws; a WEIGHTED bootstrap's weight and label scales are
+    `choose_scale_drawn`'s (a row's units enter a sum as often as it was drawn)."""
     var t = Int(n_targets)
     if y_addr == 0:
         raise Error("multi-output targets: null float32 buffer address")
@@ -3817,7 +3848,7 @@ def upload_dataset_targets_multi(
         _ = rows^
     var weighted = False
     if has_w:
-        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction)
+        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction, draws)
     var d_z = ctx.enqueue_create_buffer[DType.float32](max(n * t, 1))
     dataset.d_labels = ctx.enqueue_create_buffer[DType.int32](max(n * t, 1))
     if n > 0:
@@ -3837,7 +3868,9 @@ def upload_dataset_targets_multi(
         if n > 0:
             var column = d_z.create_sub_buffer[DType.float32](o * n, n)
             mag = device_abs_sum_blocked(ctx, column, n)
-            var s = choose_scale(mag, n)
+            var label_draws = draws if weighted else 0
+            var largest = device_max_abs(ctx, column, n) if label_draws > 0 else Float64(0)
+            var s = choose_scale_drawn(mag, n, label_draws, largest)
             var e = label_scale_exponent(s)
             ctx.enqueue_function[quantize_target_column_kernel](
                 dataset.d_labels.unsafe_ptr(), column.unsafe_ptr(), Int32(n), Int32(t), Int32(o), Int32(e),
@@ -3976,6 +4009,7 @@ def upload_dataset_labels_quantized_weighted(
     drop_zero_rows: Bool = False,
     x_dev_rows: Int = 0,
     y_dev: Int = 0,
+    draws: Int = 0,
 ) raises -> DeviceDataset:
     """lane sk-final: `upload_dataset_labels_quantized` for a regressor with
     per-row weights (`weights_addr`: `n_rows` float32 words, borrowed
@@ -3994,7 +4028,11 @@ def upload_dataset_labels_quantized_weighted(
     keeps only positively weighted rows); the dataset's `n_rows` is then the
     kept count. Without a zero weight nothing moves.
 
-    `y_dev` as `upload_dataset_labels_quantized`'s (lane vdf2-tail2)."""
+    `y_dev` as `upload_dataset_labels_quantized`'s (lane vdf2-tail2).
+
+    `draws` (0 without a bootstrap): the rows a tree draws; the weight and
+    the label scale are then `choose_scale_drawn`'s, so a node's W and Z stay
+    inside their slots however often the bootstrap draws a heavy row."""
     if y_dev == 0 and len(y) != Int(n_rows):
         raise Error(
             "labels must be n_rows long; got "
@@ -4035,7 +4073,7 @@ def upload_dataset_labels_quantized_weighted(
         _ = rows^
     var weighted = False
     if has_w:
-        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction)
+        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction, draws)
     var d_z = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     if weighted and n > 0:
         ctx.enqueue_function[et_weighted_labels_kernel](
@@ -4050,7 +4088,9 @@ def upload_dataset_labels_quantized_weighted(
         ctx.enqueue_copy(dst_buf=d_z, src_buf=d_y)
     # reads back one word, so the copies and the product have landed
     var mag = device_abs_sum_blocked(ctx, d_z, n)
-    var scale = choose_scale(mag, n)
+    var label_draws = draws if weighted else 0
+    var largest = device_max_abs(ctx, d_z, n) if label_draws > 0 else Float64(0)
+    var scale = choose_scale_drawn(mag, n, label_draws, largest)
     var e = label_scale_exponent(scale)
     if n > 0:
         ctx.enqueue_function[quantize_labels_device_kernel](
@@ -5254,20 +5294,11 @@ def _enqueue_multi_leaves[MAX_OUT: Int, WIDE: Bool](
     k_out: Int,
     total_nodes: Int,
 ) raises:
-    """lane trees-multi2: a multi-output classifier's leaf pass (`leaf_multi_kernel`: each output normalized by its
-    own total; WIDE, audit trees-multi2 B, a leaf of more than MAX_OUT values). Unweighted, the weight pointer is
-    the dataset's (empty) weight plane, unread."""
-    if dataset.weighted:
-        ctx.enqueue_function[leaf_multi_kernel[DEVICE_TPB, MAX_OUT, True, zero_fill=True, WIDE=WIDE]](
-            d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
-            d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
-            d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
-            dataset.d_labels.unsafe_ptr(), Int32(k_out), LEAF_SAB_NONE, dataset.weights_ptr(),
-            dataset.n_outputs, dataset.stride,
-            grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
-        )
-        return
-    ctx.enqueue_function[leaf_multi_kernel[DEVICE_TPB, MAX_OUT, False, zero_fill=True, WIDE=WIDE]](
+    """lane trees-multi2: a multi-output classifier's leaf pass WITHOUT row weights (`leaf_multi_kernel`: each output
+    normalized by its own total; WIDE, audit trees-multi2 B, a leaf of more than MAX_OUT values). The weight pointer
+    is the dataset's (empty) weight plane, unread. A fit with row weights: `_enqueue_weighted_classification_leaves`
+    (this function's weighted launch moved there)."""
+    ctx.enqueue_function[leaf_multi_kernel[DEVICE_TPB, MAX_OUT, zero_fill=True, WIDE=WIDE]](
         d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
         d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
         d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
@@ -5275,6 +5306,98 @@ def _enqueue_multi_leaves[MAX_OUT: Int, WIDE: Bool](
         dataset.n_outputs, dataset.stride,
         grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
     )
+
+
+def _enqueue_weighted_multi_leaves[MAX_OUT: Int, WIDE: Bool](
+    ctx: DeviceContext,
+    mut d_leaves: DeviceBuffer[DType.float32],
+    mut d_visit: DeviceBuffer[DType.int32],
+    mut d_nodes: DeviceBuffer[DType.uint8],
+    mut d_ranges: DeviceBuffer[DType.uint8],
+    mut d_row_ids: DeviceBuffer[DType.int32],
+    mut dataset: DeviceDataset,
+    k_out: Int,
+    total_nodes: Int,
+    mut d_units: DeviceBuffer[DType.int32],
+) raises:
+    """A multi-output classifier's leaf pass with row weights (`leaf_multi_weighted_kernel`; `_enqueue_multi_leaves`
+    with the fixed-point weight plane read and each leaf's weight units stored into `d_units`)."""
+    ctx.enqueue_function[leaf_multi_weighted_kernel[DEVICE_TPB, MAX_OUT, zero_fill=True, WIDE=WIDE]](
+        d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
+        d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
+        d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
+        dataset.d_labels.unsafe_ptr(), Int32(k_out), LEAF_SAB_NONE, dataset.weights_ptr(),
+        dataset.n_outputs, dataset.stride, d_units.unsafe_ptr(),
+        grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
+    )
+
+
+def _enqueue_weighted_classification_leaves[MAX_OUT: Int](
+    ctx: DeviceContext,
+    mut d_leaves: DeviceBuffer[DType.float32],
+    mut d_visit: DeviceBuffer[DType.int32],
+    mut d_nodes: DeviceBuffer[DType.uint8],
+    mut d_ranges: DeviceBuffer[DType.uint8],
+    mut d_row_ids: DeviceBuffer[DType.int32],
+    mut dataset: DeviceDataset,
+    k_out: Int,
+    total_nodes: Int,
+    mut d_units: DeviceBuffer[DType.int32],
+) raises:
+    """The classification leaf pass of a fit WITH row weights (`dataset.weighted`; the weighted launches
+    `_enqueue_classification_leaves` made, moved here unchanged but for one argument): the same kernels, each leaf's
+    weight units (the integer total its values are divided by) stored into `d_units`, one int32 a node (THE LEAVES'
+    WEIGHT UNITS, kernels/builder_kernels_impl.mojo `_leaf_body`). One launch for the group, as before."""
+    if dataset.n_outputs > Int32(1):
+        if k_out > MAX_OUT:
+            _enqueue_weighted_multi_leaves[MAX_OUT, True](ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids,
+                                                          dataset, k_out, total_nodes, d_units)
+            return
+        _enqueue_weighted_multi_leaves[MAX_OUT, False](ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids, dataset,
+                                                       k_out, total_nodes, d_units)
+        return
+    ctx.enqueue_function[
+        leaf_weighted_kernel[DEVICE_TPB, MAX_OUT, zero_fill=True]
+    ](
+        d_leaves.unsafe_ptr(),
+        d_visit.unsafe_ptr(),
+        d_nodes.unsafe_ptr().unsafe_bitcast[
+            SparseTreeNode[DType.float32]
+        ](),
+        d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](),
+        d_row_ids.unsafe_ptr(),
+        dataset.d_labels.unsafe_ptr(),
+        Int32(k_out),
+        Float32(1.0),  # classification: no fixed-point rescale
+        LEAF_SAB_NONE,
+        dataset.weights_ptr(),
+        d_units.unsafe_ptr(),
+        grid_dim=(total_nodes, 1, 1),
+        block_dim=(DEVICE_TPB, 1, 1),
+    )
+
+
+def _et_take_leaf_units(
+    mut h_units: HostBuffer[DType.int32],
+    mut trees_out: List[TreeMetaDataNode[DType.float32]],
+    g: Int,
+) raises:
+    """THE LEAVES' WEIGHT UNITS of a group fitted with row weights, into its trees (`TreeMetaDataNode.leaf_units`):
+    `h_units` holds the group's concatenated nodes' words (the weighted leaf kernels' `out_units`, copied back in
+    the drain the group's download synchronized), the group's `g` trees are the last `g` of `trees_out`, concatenated
+    in that order (`etl_tree_base_kernel`'s exclusive prefix over the slots, `_et_host_upload_nodes`). One block copy
+    a tree; nothing for a fit without row weights (never called)."""
+    var first_out = len(trees_out) - g
+    if first_out < 0:
+        raise Error("ET leaf weight units: the group's trees are not in the output")
+    var up = h_units.unsafe_ptr()
+    var base = 0
+    for s in range(g):  # driver-loop: over the group's tree slots, one block copy each
+        var n_s = len(trees_out[first_out + s].sparsetree)
+        var units = List[Int32](length=n_s, fill=Int32(0))
+        unsafe_memcpy(dest=units.unsafe_ptr(), src=up + base, count=n_s)
+        trees_out[first_out + s].leaf_units = units^
+        base += n_s
 
 
 def _enqueue_classification_leaves[MAX_OUT: Int](
@@ -5293,6 +5416,11 @@ def _enqueue_classification_leaves[MAX_OUT: Int](
     The old fixed width silently zeroed probabilities above 16 classes,
     even though split search admitted 32. The wider leaf kernel performs
     the same per-class integer counts and probability normalization.
+
+    A fit WITHOUT row weights only: the caller sends a fit with row weights
+    to `_enqueue_weighted_classification_leaves` (the weighted launch this
+    function made moved there; one test of `dataset.weighted` per group
+    either way).
     """
     if dataset.n_outputs > Int32(1):
         # lane trees-multi2: a multi-output classifier's leaf (each output normalized by its own total); one
@@ -5304,26 +5432,6 @@ def _enqueue_classification_leaves[MAX_OUT: Int](
             return
         _enqueue_multi_leaves[MAX_OUT, False](ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids, dataset, k_out,
                                               total_nodes)
-        return
-    if dataset.weighted:
-        ctx.enqueue_function[
-            leaf_weighted_kernel[DEVICE_TPB, MAX_OUT, zero_fill=True]
-        ](
-            d_leaves.unsafe_ptr(),
-            d_visit.unsafe_ptr(),
-            d_nodes.unsafe_ptr().unsafe_bitcast[
-                SparseTreeNode[DType.float32]
-            ](),
-            d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](),
-            d_row_ids.unsafe_ptr(),
-            dataset.d_labels.unsafe_ptr(),
-            Int32(k_out),
-            Float32(1.0),  # classification: no fixed-point rescale
-            LEAF_SAB_NONE,
-            dataset.weights_ptr(),
-            grid_dim=(total_nodes, 1, 1),
-            block_dim=(DEVICE_TPB, 1, 1),
-        )
         return
     ctx.enqueue_function[
         leaf_kernel[DEVICE_TPB, MAX_OUT, True, zero_fill=True]
@@ -7069,6 +7177,7 @@ struct EtDeviceLoop(Movable):
                     num_outputs=Int32(k_out),
                     vector_leaf=leaves^,
                     sparsetree=nodes^,
+                    leaf_units=List[Int32](),
                 )
             )
         _ = h_stat^
@@ -8094,25 +8203,58 @@ def train_forest_classification_device_timed(
         # before the IsLeaf early return, and the grid is one block per
         # node over the whole concatenated buffer, so block-exclusive slot
         # ownership covers exactly what the two memsets covered.
-        if k_out <= LEAF_MAX_OUT_DEFAULT:
-            _enqueue_classification_leaves[LEAF_MAX_OUT_DEFAULT](
-                ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids,
-                dataset, k_out, total_nodes,
-            )
+        if dataset.weighted:
+            # A fit with row weights: the same launch through the weighted
+            # kernels, which also store THE LEAVES' WEIGHT UNITS (one int32 a
+            # node, `d_units`); they come back in the drain the download
+            # below synchronizes, and each tree takes its span. One test per
+            # group for every other fit, whose statements are the `else`.
+            var d_units = ctx.enqueue_create_buffer[DType.int32](n_alloc)
+            var h_units = ctx.enqueue_create_host_buffer[DType.int32](n_alloc)
+            if k_out <= LEAF_MAX_OUT_DEFAULT:
+                _enqueue_weighted_classification_leaves[LEAF_MAX_OUT_DEFAULT](
+                    ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids,
+                    dataset, k_out, total_nodes, d_units,
+                )
+            else:
+                _enqueue_weighted_classification_leaves[32](
+                    ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids,
+                    dataset, k_out, total_nodes, d_units,
+                )
+            if total_nodes > 0:
+                ctx.enqueue_copy(dst_buf=h_units, src_buf=d_units)
+            if use_lp:
+                lp.download_trees(
+                    ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
+                    first, out,
+                )
+            else:
+                _et_host_download_trees(
+                    ctx, queues, d_leaves, total_nodes, k_out, out
+                )
+            _et_take_leaf_units(h_units, out, g)
+            _ = d_units^
+            _ = h_units^
         else:
-            _enqueue_classification_leaves[32](
-                ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids,
-                dataset, k_out, total_nodes,
-            )
-        if use_lp:
-            lp.download_trees(
-                ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids, first,
-                out,
-            )
-        else:
-            _et_host_download_trees(
-                ctx, queues, d_leaves, total_nodes, k_out, out
-            )
+            if k_out <= LEAF_MAX_OUT_DEFAULT:
+                _enqueue_classification_leaves[LEAF_MAX_OUT_DEFAULT](
+                    ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids,
+                    dataset, k_out, total_nodes,
+                )
+            else:
+                _enqueue_classification_leaves[32](
+                    ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids,
+                    dataset, k_out, total_nodes,
+                )
+            if use_lp:
+                lp.download_trees(
+                    ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
+                    first, out,
+                )
+            else:
+                _et_host_download_trees(
+                    ctx, queues, d_leaves, total_nodes, k_out, out
+                )
         if trace.enabled:
             # The leaf pass's output for the whole group: the values the
             # model returns, still concatenated across the group's trees.
@@ -9204,11 +9346,66 @@ def train_forest_regression_device_timed(
         # internal node's ZERO IS ITS VALUE. DEVIATION 471: `zero_fill=True`
         # folds that memset and `d_visit`'s into the launch itself -- the
         # block-exclusive-ownership argument is at the classification twin.
-        if dataset.n_outputs > Int32(1):
-            # audit trees-multi2: a multi-output regressor's leaf, one mean per target, each at its own leaf scale
-            # (`dataset.d_tscales`); one compare per group for every other fit
-            if dataset.weighted:
-                ctx.enqueue_function[leaf_multi_reg_kernel[TPB, True, zero_fill=True]](
+        if dataset.weighted:
+            # A fit with row weights: the weighted kernels also store THE
+            # LEAVES' WEIGHT UNITS (one int32 a node, `d_units`; the
+            # classification twin has the note); they come back in the drain
+            # the download synchronizes and each tree takes its span. One test
+            # per group for every other fit, whose statements are the `else`.
+            var d_units = ctx.enqueue_create_buffer[DType.int32](n_alloc)
+            var h_units = ctx.enqueue_create_host_buffer[DType.int32](n_alloc)
+            if dataset.n_outputs > Int32(1):
+                # audit trees-multi2: a multi-output regressor's leaf, one mean per target, each at its own leaf
+                # scale (`dataset.d_tscales`)
+                ctx.enqueue_function[leaf_multi_reg_weighted_kernel[TPB, zero_fill=True]](
+                    d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
+                    d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
+                    d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
+                    dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
+                    dataset.d_tscales.unsafe_ptr(), d_units.unsafe_ptr(),
+                    grid_dim=(total_nodes, 1, 1), block_dim=(TPB, 1, 1),
+                )
+            else:
+                # lane sk-final: the weighted mean Z / W; `scale` is the
+                # label-to-weight scale ratio (`weighted_label_scale_ratio`)
+                ctx.enqueue_function[
+                    leaf_weighted_reg_kernel[TPB, LEAF_MAX_OUT_DEFAULT, zero_fill=True]
+                ](
+                    d_leaves.unsafe_ptr(),
+                    d_visit.unsafe_ptr(),
+                    d_nodes.unsafe_ptr().unsafe_bitcast[
+                        SparseTreeNode[DType.float32]
+                    ](),
+                    d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](),
+                    d_row_ids.unsafe_ptr(),
+                    dataset.d_labels.unsafe_ptr(),
+                    Int32(k_out),
+                    Float32(1.0 / scale),
+                    LEAF_SAB_NONE,
+                    dataset.weights_ptr(),
+                    d_units.unsafe_ptr(),
+                    grid_dim=(total_nodes, 1, 1),
+                    block_dim=(TPB, 1, 1),
+                )
+            if total_nodes > 0:
+                ctx.enqueue_copy(dst_buf=h_units, src_buf=d_units)
+            if use_lp:
+                lp.download_trees(
+                    ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
+                    first, out,
+                )
+            else:
+                _et_host_download_trees(
+                    ctx, queues, d_leaves, total_nodes, k_out, out
+                )
+            _et_take_leaf_units(h_units, out, g)
+            _ = d_units^
+            _ = h_units^
+        else:
+            if dataset.n_outputs > Int32(1):
+                # audit trees-multi2: a multi-output regressor's leaf, one mean per target, each at its own leaf
+                # scale (`dataset.d_tscales`); one compare per group for every other fit
+                ctx.enqueue_function[leaf_multi_reg_kernel[TPB, zero_fill=True]](
                     d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
                     d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
                     d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
@@ -9217,64 +9414,34 @@ def train_forest_regression_device_timed(
                     grid_dim=(total_nodes, 1, 1), block_dim=(TPB, 1, 1),
                 )
             else:
-                ctx.enqueue_function[leaf_multi_reg_kernel[TPB, False, zero_fill=True]](
-                    d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
-                    d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
-                    d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
-                    dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
-                    dataset.d_tscales.unsafe_ptr(),
-                    grid_dim=(total_nodes, 1, 1), block_dim=(TPB, 1, 1),
+                ctx.enqueue_function[
+                    leaf_kernel[TPB, LEAF_MAX_OUT_DEFAULT, False, zero_fill=True]
+                ](
+                    d_leaves.unsafe_ptr(),
+                    d_visit.unsafe_ptr(),
+                    d_nodes.unsafe_ptr().unsafe_bitcast[
+                        SparseTreeNode[DType.float32]
+                    ](),
+                    d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](),
+                    d_row_ids.unsafe_ptr(),
+                    dataset.d_labels.unsafe_ptr(),
+                    Int32(k_out),
+                    # `inv_scale` puts the fixed-point mean back into the
+                    # label's own units -- DEVIATION 179.
+                    Float32(1.0 / scale),
+                    LEAF_SAB_NONE,
+                    grid_dim=(total_nodes, 1, 1),
+                    block_dim=(TPB, 1, 1),
                 )
-        elif dataset.weighted:
-            # lane sk-final: the weighted mean Z / W; `scale` is the
-            # label-to-weight scale ratio (`weighted_label_scale_ratio`)
-            ctx.enqueue_function[
-                leaf_weighted_reg_kernel[TPB, LEAF_MAX_OUT_DEFAULT, zero_fill=True]
-            ](
-                d_leaves.unsafe_ptr(),
-                d_visit.unsafe_ptr(),
-                d_nodes.unsafe_ptr().unsafe_bitcast[
-                    SparseTreeNode[DType.float32]
-                ](),
-                d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](),
-                d_row_ids.unsafe_ptr(),
-                dataset.d_labels.unsafe_ptr(),
-                Int32(k_out),
-                Float32(1.0 / scale),
-                LEAF_SAB_NONE,
-                dataset.weights_ptr(),
-                grid_dim=(total_nodes, 1, 1),
-                block_dim=(TPB, 1, 1),
-            )
-        else:
-            ctx.enqueue_function[
-                leaf_kernel[TPB, LEAF_MAX_OUT_DEFAULT, False, zero_fill=True]
-            ](
-                d_leaves.unsafe_ptr(),
-                d_visit.unsafe_ptr(),
-                d_nodes.unsafe_ptr().unsafe_bitcast[
-                    SparseTreeNode[DType.float32]
-                ](),
-                d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](),
-                d_row_ids.unsafe_ptr(),
-                dataset.d_labels.unsafe_ptr(),
-                Int32(k_out),
-                # `inv_scale` puts the fixed-point mean back into the
-                # label's own units -- DEVIATION 179.
-                Float32(1.0 / scale),
-                LEAF_SAB_NONE,
-                grid_dim=(total_nodes, 1, 1),
-                block_dim=(TPB, 1, 1),
-            )
-        if use_lp:
-            lp.download_trees(
-                ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids, first,
-                out,
-            )
-        else:
-            _et_host_download_trees(
-                ctx, queues, d_leaves, total_nodes, k_out, out
-            )
+            if use_lp:
+                lp.download_trees(
+                    ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
+                    first, out,
+                )
+            else:
+                _et_host_download_trees(
+                    ctx, queues, d_leaves, total_nodes, k_out, out
+                )
         if trace.enabled:
             # The leaf pass's output for the whole group: the values the
             # model returns, still concatenated across the group's trees.

@@ -3593,6 +3593,7 @@ def _leaf_body[
     inv_scale: Float32,
     sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
+    out_units: MutPointer[Int32, MutAnyOrigin],
     n_out_in: Int32 = 1,
     stride_in: Int32 = 0,
 ):
@@ -3600,16 +3601,22 @@ def _leaf_body[
     `num_outputs_in` = `n_out_in * stride_in` values: each row tallied once per output (its code in that output's
     classes, 1 or its weight), and each output's block divided by THAT output's total (every output's total is the
     leaf's rows or weight units: the same words as dividing by the leaf's own total), output after output. MULTI
-    False: the statements below are those every kernel ran."""
+    False: the statements below are those every kernel ran.
+
+    `out_units` (WEIGHTED only, one int32 a node; unread and unwritten otherwise: the unweighted kernels hand their
+    visit pointer): THE LEAVES' WEIGHT UNITS, each leaf's integer total of its rows' fixed-point weights, the sum
+    its values are divided by, stored by tid 0 where the leaf is published (an internal node's word 0 under
+    `zero_fill`). The host reads them back with the group's model (`builder.mojo` `_et_take_leaf_units`); the
+    export folds them into each node's cover."""
     comptime if MULTI and CLASSIFICATION:
         _leaf_multi_body[TPB, MAX_OUT, zero_fill, WEIGHTED](
             out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, sabotage_in, row_w,
-            n_out_in, stride_in,
+            n_out_in, stride_in, out_units,
         )
         return
     _leaf_single_body[TPB, MAX_OUT, CLASSIFICATION, zero_fill, WEIGHTED](
         out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, inv_scale, sabotage_in,
-        row_w,
+        row_w, out_units,
     )
 
 
@@ -3626,9 +3633,12 @@ def _leaf_multi_body[TPB: Int, MAX_OUT: Int, zero_fill: Bool, WEIGHTED: Bool](
     row_w: MutPointer[Int32, MutAnyOrigin],
     n_out_in: Int32,
     stride_in: Int32,
+    out_units: MutPointer[Int32, MutAnyOrigin],
 ):
     """The multi-output classification leaf (lane trees-multi2; `_leaf_body`'s MULTI arm): the single-output leaf's
-    block-per-node pass, integer tallies per output, then per output `Float32(count) / Float32(output total)`."""
+    block-per-node pass, integer tallies per output, then per output `Float32(count) / Float32(output total)`.
+    WEIGHTED: the FIRST output's total (every output's is the same sum of the leaf's row weights) into `out_units`
+    (`_leaf_body`)."""
     var node_id = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var k = Int(num_outputs_in)
@@ -3637,6 +3647,8 @@ def _leaf_multi_body[TPB: Int, MAX_OUT: Int, zero_fill: Bool, WEIGHTED: Bool](
     comptime if zero_fill:
         if tid == 0:
             out_visit[unsafe_offset=node_id] = LEAF_VISIT_NONE
+            comptime if WEIGHTED:
+                out_units[unsafe_offset=node_id] = Int32(0)
             for z in range(k):  # small-loop(the leaf's values)
                 out_leaves[unsafe_offset = node_id * k + z] = Float32(0.0)
     if k > MAX_OUT or k < 1 or no * st != k:
@@ -3679,6 +3691,11 @@ def _leaf_multi_body[TPB: Int, MAX_OUT: Int, zero_fill: Bool, WEIGHTED: Bool](
             out_leaves[unsafe_offset = base + o * st + c] = Float32(Int(tot[unsafe_offset=o * st + c])) / Float32(
                 Int(total)
             )
+    comptime if WEIGHTED:
+        var units = Int32(0)
+        for c in range(st):  # small-loop(the first output's classes)
+            units += tot[unsafe_offset=c]
+        out_units[unsafe_offset=node_id] = units
     out_visit[unsafe_offset=node_id] = LEAF_VISIT_PUBLISHED
 
 
@@ -3694,8 +3711,11 @@ def _leaf_multi_wide_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
     row_w: MutPointer[Int32, MutAnyOrigin],
     n_out_in: Int32,
     stride_in: Int32,
+    out_units: MutPointer[Int32, MutAnyOrigin],
 ):
-    """The multi-output classification leaf of more values than a per-thread array holds (audit trees-multi2 B; the
+    """WEIGHTED: the leaf's total into `out_units` (`_leaf_body`).
+
+    The multi-output classification leaf of more values than a per-thread array holds (audit trees-multi2 B; the
     leaf of `_leaf_multi_body`, the same words): one block a node; the leaf's total (its rows, or WEIGHTED their
     fixed-point weight units) by one block sum; then each thread owns values `c = tid, tid + TPB, ...` (output
     `c // stride`, class `c % stride`) and tallies the leaf's rows whose code for that output is that class, so the
@@ -3710,6 +3730,8 @@ def _leaf_multi_wide_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
     comptime if zero_fill:
         if tid == 0:
             out_visit[unsafe_offset=node_id] = LEAF_VISIT_NONE
+            comptime if WEIGHTED:
+                out_units[unsafe_offset=node_id] = Int32(0)
         var z = tid
         while z < k:  # the node's values, one thread each
             out_leaves[unsafe_offset = node_id * k + z] = Float32(0.0)
@@ -3748,6 +3770,8 @@ def _leaf_multi_wide_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
         out_leaves[unsafe_offset = base + c] = Float32(Int(tally)) / Float32(Int(total))
         c += TPB
     if tid == 0:
+        comptime if WEIGHTED:
+            out_units[unsafe_offset=node_id] = total
         out_visit[unsafe_offset=node_id] = LEAF_VISIT_PUBLISHED
 
 
@@ -3762,8 +3786,11 @@ def _leaf_multi_reg_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
     num_outputs_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     tscales: MutPointer[Float32, MutAnyOrigin],
+    out_units: MutPointer[Int32, MutAnyOrigin],
 ):
-    """The multi-output REGRESSION leaf (audit trees-multi2, the multi-output ExtraTreesRegressor; the single-output
+    """WEIGHTED: the leaf's divisor W into `out_units` (`_leaf_body`; unread and unwritten otherwise).
+
+    The multi-output REGRESSION leaf (audit trees-multi2, the multi-output ExtraTreesRegressor; the single-output
     regression leaf of `_leaf_single_body`, target by target): one block a node; the leaf's divisor (its rows, or
     WEIGHTED its weight units W) by one block sum; then each thread owns targets `o = tid, tid + TPB, ...` and sums
     the leaf's fixed-point labels of target o (`labels_q[row * t + o]`, Int32, the single-output tally's integer),
@@ -3776,6 +3803,8 @@ def _leaf_multi_reg_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
     comptime if zero_fill:
         if tid == 0:
             out_visit[unsafe_offset=node_id] = LEAF_VISIT_NONE
+            comptime if WEIGHTED:
+                out_units[unsafe_offset=node_id] = Int32(0)
         var z = tid
         while z < t:  # the node's values, one thread each
             out_leaves[unsafe_offset = node_id * t + z] = Float32(0.0)
@@ -3813,10 +3842,12 @@ def _leaf_multi_reg_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
         out_leaves[unsafe_offset = base + o] = value
         o += TPB
     if tid == 0:
+        comptime if WEIGHTED:
+            out_units[unsafe_offset=node_id] = den
         out_visit[unsafe_offset=node_id] = LEAF_VISIT_PUBLISHED
 
 
-def leaf_multi_reg_kernel[TPB: Int, WEIGHTED: Bool, zero_fill: Bool = False](
+def leaf_multi_reg_kernel[TPB: Int, zero_fill: Bool = False](
     out_leaves: MutPointer[Float32, MutAnyOrigin],
     out_visit: MutPointer[Int32, MutAnyOrigin],
     nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
@@ -3827,10 +3858,31 @@ def leaf_multi_reg_kernel[TPB: Int, WEIGHTED: Bool, zero_fill: Bool = False](
     row_w: MutPointer[Int32, MutAnyOrigin],
     tscales: MutPointer[Float32, MutAnyOrigin],
 ):
-    """The MULTI-OUTPUT regression leaf pass (audit trees-multi2; `_leaf_multi_reg_body`). Launched only for a
-    multi-output regressor fit."""
-    _leaf_multi_reg_body[TPB, zero_fill, WEIGHTED](
-        out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, tscales,
+    """The MULTI-OUTPUT regression leaf pass without row weights (audit trees-multi2; `_leaf_multi_reg_body`;
+    `row_w` unread). Launched only for a multi-output regressor fit; a fit with row weights launches
+    `leaf_multi_reg_weighted_kernel` (was this kernel's WEIGHTED instantiation, before the weighted pass gained its
+    `out_units` argument)."""
+    _leaf_multi_reg_body[TPB, zero_fill, False](
+        out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, tscales, out_visit,
+    )
+
+
+def leaf_multi_reg_weighted_kernel[TPB: Int, zero_fill: Bool = False](
+    out_leaves: MutPointer[Float32, MutAnyOrigin],
+    out_visit: MutPointer[Int32, MutAnyOrigin],
+    nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    num_outputs_in: Int32,
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    tscales: MutPointer[Float32, MutAnyOrigin],
+    out_units: MutPointer[Int32, MutAnyOrigin],
+):
+    """The MULTI-OUTPUT regression leaf pass with row weights (`_leaf_multi_reg_body` WEIGHTED): each leaf's weight
+    units also into `out_units` (`_leaf_body`)."""
+    _leaf_multi_reg_body[TPB, zero_fill, True](
+        out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, tscales, out_units,
     )
 
 
@@ -3848,6 +3900,7 @@ def _leaf_single_body[
     inv_scale: Float32,
     sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
+    out_units: MutPointer[Int32, MutAnyOrigin],
 ):
     """`leafKernel`, `builder_kernels_impl.cuh:391-417`. WEIGHTED
     (classification, lane sk-kernels): each row adds its fixed-point weight
@@ -3855,7 +3908,9 @@ def _leaf_single_body[
     WEIGHTED regression (lane sk-final): `labels_q` holds the quantized
     `w * y`; the leaf is `Float32(Z) / Float32(W) * inv_scale`, Z the sum of
     those units, W the sum of `row_w` units and `inv_scale` the power of two
-    `weight scale / label scale` (0 when the leaf holds no weight)."""
+    `weight scale / label scale` (0 when the leaf holds no weight).
+    WEIGHTED: the leaf's weight units (the class tallies' total; W) also
+    into `out_units` (`_leaf_body`)."""
     var node_id = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var k = Int(num_outputs_in)
@@ -3867,6 +3922,8 @@ def _leaf_single_body[
             comptime if is_defined["MOJOLEARN_ET_SAB_LEAF_ZERO_FILL"]():
                 zfill = Float32(node_id & 1)
             out_visit[unsafe_offset=node_id] = LEAF_VISIT_NONE
+            comptime if WEIGHTED:
+                out_units[unsafe_offset=node_id] = Int32(0)
             for z in range(k):
                 out_leaves[unsafe_offset = node_id * k + z] = zfill
 
@@ -3938,6 +3995,8 @@ def _leaf_single_body[
         var total = Int32(0)
         for c in range(k):
             total += tot[unsafe_offset=c]
+        comptime if WEIGHTED:
+            out_units[unsafe_offset=node_id] = total
         for c in range(k):
             var num = Float32(Int(tot[unsafe_offset=c]))
             if sabotage == LEAF_SAB_NO_NORMALIZE:
@@ -3950,6 +4009,7 @@ def _leaf_single_body[
         var den = blk_seen
         comptime if WEIGHTED:
             den = blk_w
+            out_units[unsafe_offset=node_id] = blk_w
         for c in range(k):
             var num = Float32(Int(tot[unsafe_offset=c]))
             if sabotage == LEAF_SAB_NO_NORMALIZE:
@@ -3979,7 +4039,8 @@ def leaf_kernel[
     sabotage_in: Int32,
 ):
     """`leafKernel`, `builder_kernels_impl.cuh:391-417` (`_leaf_body`,
-    unweighted)."""
+    unweighted: `row_w` and `out_units` are unread and unwritten, handed the
+    labels' and the visit pointer)."""
     _leaf_body[TPB, MAX_OUT, CLASSIFICATION, zero_fill, False](
         out_leaves,
         out_visit,
@@ -3991,6 +4052,7 @@ def leaf_kernel[
         inv_scale,
         sabotage_in,
         labels_q,
+        out_visit,
     )
 
 
@@ -4005,8 +4067,10 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
     inv_scale: Float32,
     sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
+    out_units: MutPointer[Int32, MutAnyOrigin],
 ):
-    """The classification leaf pass with row weights (lane sk-kernels)."""
+    """The classification leaf pass with row weights (lane sk-kernels); each
+    leaf's weight units also into `out_units` (`_leaf_body`)."""
     _leaf_body[TPB, MAX_OUT, True, zero_fill, True](
         out_leaves,
         out_visit,
@@ -4018,10 +4082,11 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
         inv_scale,
         sabotage_in,
         row_w,
+        out_units,
     )
 
 
-def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, WEIGHTED: Bool, zero_fill: Bool = False, WIDE: Bool = False](
+def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, WIDE: Bool = False](
     out_leaves: MutPointer[Float32, MutAnyOrigin],
     out_visit: MutPointer[Int32, MutAnyOrigin],
     nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
@@ -4034,16 +4099,18 @@ def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, WEIGHTED: Bool, zero_fill: Bool = 
     n_out_in: Int32,
     stride_in: Int32,
 ):
-    """The MULTI-OUTPUT classification leaf pass (lane trees-multi2; `_leaf_body`'s MULTI arm; WEIGHTED with the
-    fixed-point row weights, else `row_w` unread). Launched only for a multi-output fit. WIDE (audit trees-multi2 B):
-    a leaf of more than `MAX_OUT` values, `_leaf_multi_wide_body` (no per-thread array)."""
+    """The MULTI-OUTPUT classification leaf pass without row weights (lane trees-multi2; `_leaf_body`'s MULTI arm;
+    `row_w` unread). Launched only for a multi-output fit; a fit with row weights launches
+    `leaf_multi_weighted_kernel` (was this kernel's WEIGHTED instantiation, before the weighted pass gained its
+    `out_units` argument). WIDE (audit trees-multi2 B): a leaf of more than `MAX_OUT` values,
+    `_leaf_multi_wide_body` (no per-thread array)."""
     comptime if WIDE:
-        _leaf_multi_wide_body[TPB, zero_fill, WEIGHTED](
+        _leaf_multi_wide_body[TPB, zero_fill, False](
             out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, n_out_in,
-            stride_in,
+            stride_in, out_visit,
         )
         return
-    _leaf_body[TPB, MAX_OUT, True, zero_fill, WEIGHTED, True](
+    _leaf_body[TPB, MAX_OUT, True, zero_fill, False, True](
         out_leaves,
         out_visit,
         nodes,
@@ -4054,6 +4121,46 @@ def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, WEIGHTED: Bool, zero_fill: Bool = 
         Float32(1.0),
         sabotage_in,
         row_w,
+        out_visit,
+        n_out_in,
+        stride_in,
+    )
+
+
+def leaf_multi_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, WIDE: Bool = False](
+    out_leaves: MutPointer[Float32, MutAnyOrigin],
+    out_visit: MutPointer[Int32, MutAnyOrigin],
+    nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    num_outputs_in: Int32,
+    sabotage_in: Int32,
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    n_out_in: Int32,
+    stride_in: Int32,
+    out_units: MutPointer[Int32, MutAnyOrigin],
+):
+    """The MULTI-OUTPUT classification leaf pass with the fixed-point row weights (`leaf_multi_kernel`'s bodies,
+    WEIGHTED); each leaf's weight units also into `out_units` (`_leaf_body`)."""
+    comptime if WIDE:
+        _leaf_multi_wide_body[TPB, zero_fill, True](
+            out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, n_out_in,
+            stride_in, out_units,
+        )
+        return
+    _leaf_body[TPB, MAX_OUT, True, zero_fill, True, True](
+        out_leaves,
+        out_visit,
+        nodes,
+        instance_ranges,
+        row_ids,
+        labels_q,
+        num_outputs_in,
+        Float32(1.0),
+        sabotage_in,
+        row_w,
+        out_units,
         n_out_in,
         stride_in,
     )
@@ -4070,9 +4177,11 @@ def leaf_weighted_reg_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
     inv_scale: Float32,
     sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
+    out_units: MutPointer[Int32, MutAnyOrigin],
 ):
     """The regression leaf pass with row weights (lane sk-final): the
-    weighted mean `Z / W` of each leaf, rescaled by `inv_scale`."""
+    weighted mean `Z / W` of each leaf, rescaled by `inv_scale`; each leaf's
+    weight units W also into `out_units` (`_leaf_body`)."""
     _leaf_body[TPB, MAX_OUT, False, zero_fill, True](
         out_leaves,
         out_visit,
@@ -4084,4 +4193,5 @@ def leaf_weighted_reg_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
         inv_scale,
         sabotage_in,
         row_w,
+        out_units,
     )

@@ -21,9 +21,13 @@ comptime FM_FLAG_TREE_IMPORTANCE = 4503599627370496   # 2^52
 comptime FM_BLOCK_TREE_IMPORTANCES = 89
 #: THE NODE COUNTS (2026-12-15): each node's training row count (the split search's `InstanceCount`, bootstrap
 #: draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample
-#: weights), int32 1 x nodes, kept by every fit WITHOUT row weights from the image's export (XF_EXPORT_INTO's optional
-#: sixth array; a fit with sample_weight or class_weight keeps none: ensemble/forest_member_run.mojo `_store_export`)
-#: and saved in the model file (`n_node_samples`).
+#: weights), int32 1 x nodes, kept by every fit from the image's export (XF_EXPORT_INTO's optional sixth array) and
+#: saved in the model file (`n_node_samples`). A fit over a weighted objective (sample_weight or class_weight reaching
+#: the split and leaf sums: every such fit but a forest's weight-drawn bootstrap, which fits its drawn rows by count)
+#: keeps each node's summed row weights in the fit's fixed-point weight units instead (`weighted_n_node_samples`
+#: times the fit's weight scale, a power of two; the leaf pass's own integer totals, folded up each tree at the
+#: export: ensemble/forest_export_binding_impl.mojo `forest_export_tree_covers`). Either way the array is the cover
+#: each node saw, and only ratios within a tree are meaningful across fits.
 #: MEMBER_BLOCK_FAMILY 64 + 28: above RandomTreesEmbedding's forest_ blocks (FM_BLOCK_RTE_FOREST + 0 .. 6 = 85 .. 91,
 #: which its export tests first), so an embedding's walk exports its counts under their own number. In the index walk
 #: when held; a state imported from a file written before they were kept holds none (AttributeError). Read by

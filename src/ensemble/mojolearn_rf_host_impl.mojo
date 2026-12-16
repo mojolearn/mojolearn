@@ -214,7 +214,10 @@ def rf_host_export_into(
     counts_addr: Int = 0,
 ) raises:
     """The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
-    node's training row count, the fit's kept `counts` copied once (no pass over the data)."""
+    node's training row count, the fit's kept `counts` copied once (no pass over the data). A fit over the weighted
+    objective (`model.leaf_units` held): each node's cover in the fit's fixed-point weight units in their place, the
+    leaves' kept totals folded up each tree (`forest_export_tree_covers`); one length test for every other fit."""
+    from ensemble.forest_export_binding_impl import forest_export_tree_covers
     for t in range(len(model.offsets)):
         op[t] = model.offsets[t]
     for i in range(model.n_nodes()):
@@ -227,3 +230,11 @@ def rf_host_export_into(
             raise Error("fitted RF node counts differ from export dimensions")
         unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr),
                       src=model.counts.unsafe_ptr(), count=model.n_nodes())
+        if len(model.leaf_units) > 0:
+            if len(model.leaf_units) != model.n_nodes():
+                raise Error("fitted RF leaf weight units differ from export dimensions")
+            var units_addr = Int(model.leaf_units.unsafe_ptr())
+            for t in range(len(model.offsets) - 1):  # driver-loop: over the fitted trees
+                var base = Int(model.offsets[t])
+                forest_export_tree_covers(units_addr + 4 * base, Int(model.offsets[t + 1]) - base, lp, counts_addr,
+                                          base)
