@@ -3368,8 +3368,9 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
             record += _describe_value(i, keys, kinds, numbers, integers, texts, tuples, handles)
         if f.keep_record:
             _keep(_LAST, record)
-        if f.schema:
-            _keep(_MEMBER, record)  # (a typed entry's call is kept for stub.last too, as an estimator call is)
+        if f.schema or not f.path.startswith("stub."):
+            # (a schema function's call is kept for stub.last too, as an estimator call is; the stub's own are not)
+            _keep(_MEMBER, record)
         var made = 0
         var at = 0
         for k in range(len(f.outputs)):  # small-loop(the outputs of one function)
