@@ -259,9 +259,8 @@ def xg_fit(entry: EntryRef, row_major: Bool, args: GbdtFitArgs) raises -> GbdtFi
 def xg_fit_words(entry: EntryRef, row_major: Bool, addrs: List[Int], ints: List[Int],
     floats: List[Float64]) raises -> GbdtFitOutcome:
     """`xg_fit` over the request's plain words (`xg_fit_addresses`, the int
-    and float parameter words): the Gbdt member's fit of a caller's request
-    (gbdt/gbdt_member.mojo GB_FLAG_FIT_REQUEST) calls it with the words the
-    caller built. The caller keeps every addressed span alive."""
+    and float parameter words), the body of `xg_fit`. The caller keeps every
+    addressed span alive."""
     var handle = entry_ref_call(entry, entry_ref_op(entry, XG_FIT_ROWMAJOR if row_major else XG_FIT), addrs, ints,
                                         floats)
     var sizes = List[Int](length=XG_OUTCOME_WORDS, fill=0)
