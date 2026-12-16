@@ -1,0 +1,1462 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""Regular expressions as a tokenizer.json writes them: the syntax and the
+meaning of Oniguruma's default syntax over UTF-8 (what Hugging Face's library
+runs), compiled once per load and matched without exponential time.
+
+SERVED. Literals and escapes (`\\t \\n \\r \\f \\v \\a \\e \\xHH \\x{H..} \\uHHHH`,
+octal, `\\cX`); `.`; `\\d \\D \\w \\W \\s \\S \\h \\H \\R \\N \\O`; `\\p{..}`, `\\P{..}`,
+`\\p{^..}` with every general category (short and long names), every script and
+its short name, Alphabetic, Lowercase, Uppercase, the Emoji properties, the
+POSIX names, Any, Assigned, ASCII; classes with ranges, negation, nesting,
+`&&` and `[:name:]`; groups `(..) (?:..) (?<name>..) (?>..)`, options
+`(?imx-imx)` and `(?imx-imx:..)`, comments; alternation, leftmost-first;
+quantifiers `? * + {n} {n,} {,m} {n,m}`, lazy (`?` after) and possessive (`+`
+after `? * +`; after an interval `+` repeats the group, as Oniguruma reads
+it); `^ $` (line edges), `\\A \\z \\Z \\b \\B`; lookahead, negative lookahead,
+lookbehind whose alternatives each have a fixed length. `(?i)` folds case by
+Unicode's case folding, foldings to several characters included.
+
+REFUSED BY ITS NAME: back references and subexpression calls (`\\1`, `\\k`,
+`\\g`), conditionals, the absent operator, `\\K`, `\\G`, `\\X`, `\\y`, `\\Y`, raw
+bytes above `\\x7F`, lookbehind of no fixed length, options other than i, m
+and x, a property name that is none of the above (blocks, ages), and a
+pattern whose counted repeats expand past MAX_PROGRAM instructions.
+
+THE BOUND. The compiled program is matched by backtracking that records every
+(branch, position) it has taken. Whether a branch succeeds from a position
+does not depend on how it was reached (there are no back references), so each
+pair is explored once for the whole text, over all starting points: the time
+is at most proportional to (program length) x (text length), for any pattern
+and any text. The record is one bit a branch and position, and for branches
+inside a lookaround or an atomic group one Int32, which keeps where they
+ended.
+
+A byte that starts no well-formed UTF-8 sequence is a character that no class
+and no literal matches, a negated class included.
+"""
+from std.builtin.sort import sort
+from tokenizer.impl.unicode_steps import (
+    StepTables, char_at, char_before, space_ranges, UC_LETTER, UC_MARK, UC_NUMBER, UC_PUNCTUATION, UC_SYMBOL,
+    UC_SEPARATOR, UC_OTHER, UC_NAMES, UC_LU, UC_LL, UC_LT, UC_ND, UC_NL, UC_PC, UC_CN, UC_CC, UC_CS, UC_ZS,
+)
+
+comptime MAX_PROGRAM = 400000
+comptime MAX_NESTING = 250
+comptime _TOP = 0x10FFFF
+
+# the program's instructions (op, x, y, z)
+comptime OP_CHAR = 0      # x: the code point
+comptime OP_SET = 1       # x: the set
+comptime OP_SPLIT = 2     # x: tried first, y: tried next, z: the branch's record
+comptime OP_JUMP = 3      # x
+comptime OP_ACCEPT = 4
+comptime OP_LINE_START = 5
+comptime OP_LINE_END = 6
+comptime OP_TEXT_START = 7
+comptime OP_TEXT_END = 8
+comptime OP_TEXT_END_LINE = 9
+comptime OP_WORD_EDGE = 10
+comptime OP_NOT_WORD_EDGE = 11
+comptime OP_LOOK = 12     # x: where to go on, y: 1 negative; the body follows, to its ACCEPT
+comptime OP_BEHIND = 13   # x, y as LOOK, z: how many characters back the body starts
+comptime OP_ATOMIC = 14   # x: where to go on; the body follows
+
+# syntax tree nodes
+comptime _N_EMPTY = 0
+comptime _N_CHAR = 1      # a
+comptime _N_SET = 2       # a
+comptime _N_RUN = 3       # kids: case-folded code points, matched case-insensitively
+comptime _N_CAT = 4
+comptime _N_ALT = 5
+comptime _N_REPEAT = 6    # a: child, b: _GREEDY / _LAZY / _POSSESSIVE, lo, hi (-1: no bound)
+comptime _N_LOOK = 7      # a: child, b: 1 negative
+comptime _N_BEHIND = 8    # a: child, b: 1 negative
+comptime _N_ATOMIC = 9    # a: child
+comptime _N_ASSERT = 10   # a: the OP_*
+comptime _GREEDY = 0
+comptime _LAZY = 1
+comptime _POSSESSIVE = 2
+
+
+# ---------------------------------------------------------------- sets: ascending disjoint [first, last] pairs
+
+
+def set_union(a: List[Int], b: List[Int]) raises -> List[Int]:
+    """The pairs of both, sorted and joined."""
+    var keys = List[Int](capacity=(len(a) + len(b)) // 2)
+    for k in range(0, len(a), 2):  # small-loop(one class's ranges)
+        keys.append((a[k] << 24) | a[k + 1])
+    for k in range(0, len(b), 2):  # small-loop(one class's ranges)
+        keys.append((b[k] << 24) | b[k + 1])
+    sort(keys)
+    var pairs = List[Int](capacity=2 * len(keys))
+    for k in range(len(keys)):  # small-loop(one class's ranges)
+        var first = keys[k] >> 24
+        var last = keys[k] & 0xFFFFFF
+        var n = len(pairs)
+        if n > 0 and first <= pairs[n - 1] + 1:
+            pairs[n - 1] = max(pairs[n - 1], last)
+        else:
+            pairs.append(first)
+            pairs.append(last)
+    return pairs^
+
+
+def set_not(a: List[Int]) -> List[Int]:
+    var pairs = List[Int](capacity=len(a) + 2)
+    var at = 0
+    for k in range(0, len(a), 2):  # small-loop(one class's ranges)
+        if a[k] > at:
+            pairs.append(at)
+            pairs.append(a[k] - 1)
+        at = a[k + 1] + 1
+    if at <= _TOP:
+        pairs.append(at)
+        pairs.append(_TOP)
+    return pairs^
+
+
+def set_and(a: List[Int], b: List[Int]) -> List[Int]:
+    var pairs = List[Int]()
+    var i = 0
+    var j = 0
+    while i < len(a) and j < len(b):  # small-loop(two classes' ranges)
+        var first = max(a[i], b[j])
+        var last = min(a[i + 1], b[j + 1])
+        if first <= last:
+            pairs.append(first)
+            pairs.append(last)
+        if a[i + 1] < b[j + 1]:
+            i += 2
+        else:
+            j += 2
+    return pairs^
+
+
+def set_has(a: List[Int], cp: Int) -> Bool:
+    var lo = 0
+    var hi = len(a) // 2 - 1
+    while lo <= hi:  # small-loop(one binary search)
+        var mid = (lo + hi) // 2
+        if cp < a[2 * mid]:
+            hi = mid - 1
+        elif cp > a[2 * mid + 1]:
+            lo = mid + 1
+        else:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------- the compiled form
+
+
+struct Regex(Copyable, Movable):
+    """A compiled pattern (module note). Set `s` is the pairs
+    `ranges[set_start[s] : set_start[s + 1]]`, its ASCII members also as 128
+    bits."""
+
+    var op: List[Int]
+    var x: List[Int]
+    var y: List[Int]
+    var z: List[Int]
+    var set_start: List[Int]
+    var ranges: List[Int]
+    var ascii: List[UInt64]
+    var word_set: Int
+    var n_branches: Int
+    var n_inner: Int
+    """The branches inside a lookaround or atomic group are the records
+    0 .. n_inner - 1."""
+
+    def __init__(out self):
+        self.op = List[Int]()
+        self.x = List[Int]()
+        self.y = List[Int]()
+        self.z = List[Int]()
+        self.set_start = [0]
+        self.ranges = List[Int]()
+        self.ascii = List[UInt64]()
+        self.word_set = -1
+        self.n_branches = 0
+        self.n_inner = 0
+
+    def add_set(mut self, pairs: List[Int]) -> Int:
+        """The index of the set (an equal one is kept once)."""
+        var n = len(self.set_start) - 1
+        for s in range(n):  # small-loop(the pattern's classes, at load)
+            var at = self.set_start[s]
+            if self.set_start[s + 1] - at != len(pairs):
+                continue
+            var same = True
+            for k in range(len(pairs)):  # small-loop(one class's ranges)
+                if self.ranges[at + k] != pairs[k]:
+                    same = False
+                    break
+            if same:
+                return s
+        self.ranges.extend(pairs.copy())
+        self.set_start.append(len(self.ranges))
+        var low = UInt64(0)
+        var high = UInt64(0)
+        for c in range(128):  # small-loop(the ASCII characters)
+            if set_has(pairs, c):
+                if c < 64:
+                    low |= UInt64(1) << UInt64(c)
+                else:
+                    high |= UInt64(1) << UInt64(c - 64)
+        self.ascii.append(low)
+        self.ascii.append(high)
+        return n
+
+    @always_inline
+    def in_set(self, s: Int, cp: Int) -> Bool:
+        if cp < 0:
+            return False
+        if cp < 128:
+            return (self.ascii[2 * s + (cp >> 6)] >> UInt64(cp & 63)) & 1 == 1
+        var lo = self.set_start[s] // 2
+        var hi = self.set_start[s + 1] // 2 - 1
+        while lo <= hi:  # small-loop(one binary search)
+            var mid = (lo + hi) // 2
+            if cp < self.ranges[2 * mid]:
+                hi = mid - 1
+            elif cp > self.ranges[2 * mid + 1]:
+                lo = mid + 1
+            else:
+                return True
+        return False
+
+    def same_program(self, other: Regex) -> Bool:
+        """The two patterns compile to the same program: they match the same,
+        however they are spelled. (Two programs that differ may still match
+        the same; this answers only what it can see.)"""
+        if (
+            len(self.op) != len(other.op) or len(self.ranges) != len(other.ranges)
+            or len(self.set_start) != len(other.set_start)
+        ):
+            return False
+        for i in range(len(self.op)):  # small-loop(the program, at load)
+            if (
+                self.op[i] != other.op[i] or self.x[i] != other.x[i] or self.y[i] != other.y[i]
+                or self.z[i] != other.z[i]
+            ):
+                return False
+        for i in range(len(self.ranges)):  # small-loop(the classes' ranges, at load)
+            if self.ranges[i] != other.ranges[i]:
+                return False
+        for i in range(len(self.set_start)):  # small-loop(the classes, at load)
+            if self.set_start[i] != other.set_start[i]:
+                return False
+        return True
+
+
+# ---------------------------------------------------------------- the parser and the compiler
+
+
+struct _Node(Copyable, Movable):
+    var kind: Int
+    var a: Int
+    var b: Int
+    var lo: Int
+    var hi: Int
+    var kids: List[Int]
+
+    def __init__(out self, kind: Int, a: Int = 0, b: Int = 0):
+        self.kind = kind
+        self.a = a
+        self.b = b
+        self.lo = 0
+        self.hi = 0
+        self.kids = List[Int]()
+
+
+struct _Compiler(Movable):
+    """One pattern being read (its code points, the place, the options in
+    force) and the program being written."""
+
+    var cps: List[Int]
+    var at: Int
+    var ignore: Bool
+    var dotall: Bool
+    var extended: Bool
+    var depth: Int
+    var nodes: List[_Node]
+    var r: Regex
+    var inner: Int
+    """Above 0 while the body of a lookaround or atomic group is written."""
+    var pending: List[Int]
+    """Branches outside every such body: their records follow the inner ones."""
+
+    def __init__(out self, pattern: String):
+        self.cps = List[Int]()
+        for c in pattern.codepoints():  # small-loop(one pattern's characters)
+            self.cps.append(Int(c))
+        self.at = 0
+        self.ignore = False
+        self.dotall = False
+        self.extended = False
+        self.depth = 0
+        self.nodes = List[_Node]()
+        self.r = Regex()
+        self.inner = 0
+        self.pending = List[Int]()
+
+    # ------------------------------------------------ reading
+
+    def _refuse(self, what: String) raises:
+        raise Error("tokenizer: the pattern's " + what + " is not supported (at character " + String(self.at) + ")")
+
+    def _wrong(self, what: String) raises:
+        raise Error("tokenizer: the pattern is not a regular expression: " + what + " (at character "
+                    + String(self.at) + ")")
+
+    @always_inline
+    def _more(self) -> Bool:
+        return self.at < len(self.cps)
+
+    @always_inline
+    def _peek(self, ahead: Int = 0) -> Int:
+        var i = self.at + ahead
+        return self.cps[i] if i < len(self.cps) else -1
+
+    def _looking(self, text: String) -> Bool:
+        """Whether the ASCII `text` stands here."""
+        var b = text.as_bytes()
+        for k in range(len(b)):  # small-loop(a few characters)
+            if self._peek(k) != Int(b[k]):
+                return False
+        return True
+
+    def _node(mut self, var node: _Node) -> Int:
+        self.nodes.append(node^)
+        return len(self.nodes) - 1
+
+    def _set_node(mut self, pairs: List[Int]) -> Int:
+        var s = self.r.add_set(pairs)
+        return self._node(_Node(_N_SET, s))
+
+    def _alternatives(mut self, mut tables: StepTables) raises -> Int:
+        """`a|b|..` up to `)` or the end (not consumed)."""
+        self.depth += 1
+        if self.depth > MAX_NESTING:
+            self._refuse(String("nesting deeper than ") + String(MAX_NESTING))
+        var alt = _Node(_N_ALT)
+        alt.kids.append(self._sequence(tables))
+        while self._peek() == ord("|"):  # small-loop(one group's alternatives)
+            self.at += 1
+            alt.kids.append(self._sequence(tables))
+        self.depth -= 1
+        if len(alt.kids) == 1:
+            return alt.kids[0]
+        return self._node(alt^)
+
+    def _sequence(mut self, mut tables: StepTables) raises -> Int:
+        """One alternative."""
+        var cat = _Node(_N_CAT)
+        var run = List[Int]()  # case-insensitive literals not yet closed into a node
+        while self._more():  # small-loop(one alternative's items)
+            var c = self._peek()
+            if c == ord("|") or c == ord(")"):
+                break
+            if self.extended and (set_has(space_ranges(), c) or c == ord("#")):
+                if c == ord("#"):
+                    while self._more() and self._peek() != 10:  # small-loop(one comment)
+                        self.at += 1
+                else:
+                    self.at += 1
+                continue
+            if self._looking("(?#"):
+                while self._more() and self._peek() != ord(")"):  # small-loop(one comment)
+                    self.at += 1
+                if not self._more():
+                    self._wrong("a comment without its end")
+                self.at += 1
+                continue
+            if c == ord("(") and self._peek(1) == ord("?") and self._options_ahead():
+                var saved_i = self.ignore
+                var saved_m = self.dotall
+                var saved_x = self.extended
+                var scoped = self._options()
+                if scoped:
+                    var body = self._alternatives(tables)
+                    self._close()
+                    self.ignore = saved_i
+                    self.dotall = saved_m
+                    self.extended = saved_x
+                    self._close_run(run, cat)
+                    cat.kids.append(self._quantified(body))
+                else:
+                    # the options hold to the end of the group, its later alternatives included
+                    var rest = self._alternatives(tables)
+                    self.ignore = saved_i
+                    self.dotall = saved_m
+                    self.extended = saved_x
+                    self._close_run(run, cat)
+                    cat.kids.append(rest)
+                continue
+            var literal = -1
+            var node = -1
+            self._atom(tables, literal, node)
+            if literal >= 0:
+                var counted = self._quantifier_ahead()
+                if not self.ignore:
+                    node = self._node(_Node(_N_CHAR, literal))
+                else:
+                    tables.need_characters()
+                    if counted:
+                        self._close_run(run, cat)
+                    self._folded(literal, tables, run)
+                    if not counted:
+                        continue
+                    var alone = _Node(_N_RUN)
+                    alone.kids = run.copy()
+                    run.clear()
+                    node = self._node(alone^)
+            self._close_run(run, cat)
+            cat.kids.append(self._quantified(node))
+        self._close_run(run, cat)
+        if len(cat.kids) == 1:
+            return cat.kids[0]
+        return self._node(cat^)
+
+    def _close_run(mut self, mut run: List[Int], mut cat: _Node):
+        if len(run) == 0:
+            return
+        var node = _Node(_N_RUN)
+        node.kids = run.copy()
+        run.clear()
+        cat.kids.append(self._node(node^))
+
+    def _folded(self, cp: Int, tables: StepTables, mut run: List[Int]):
+        """The character's full case folding appended to `run`."""
+        for k in range(len(tables.fold_long)):  # small-loop(the hundred long foldings, per literal of a pattern)
+            ref row = tables.fold_long[k]
+            if row[0] == cp:
+                for i in range(1, len(row)):  # small-loop(two or three characters)
+                    run.append(row[i])
+                return
+        run.append(tables.simple_fold(cp))
+
+    def _options_ahead(self) -> Bool:
+        """`(?` followed by option letters, then `)` or `:`."""
+        var k = 2
+        while True:  # small-loop(a few option letters)
+            var c = self._peek(k)
+            if c == ord(")") or c == ord(":"):
+                return k > 2
+            if not ((c >= ord("a") and c <= ord("z")) or (c >= ord("A") and c <= ord("Z")) or c == ord("-")):
+                return False
+            k += 1
+
+    def _options(mut self) raises -> Bool:
+        """`(?imx-imx:` or `(?imx-imx)`: the options set; True for the first."""
+        self.at += 2
+        var on = True
+        while True:  # small-loop(a few option letters)
+            var c = self._peek()
+            self.at += 1
+            if c == ord(":"):
+                return True
+            if c == ord(")"):
+                return False
+            if c == ord("-"):
+                on = False
+            elif c == ord("i"):
+                self.ignore = on
+            elif c == ord("m"):
+                self.dotall = on
+            elif c == ord("x"):
+                self.extended = on
+            else:
+                self.at -= 1
+                self._refuse("option (?" + String(chr(c)) + ")")
+
+    def _close(mut self) raises:
+        if self._peek() != ord(")"):
+            self._wrong("a group without its )")
+        self.at += 1
+
+    def _group(mut self, mut tables: StepTables) raises -> Int:
+        """`(..)` in every form but the options; a capture is only a group,
+        since nothing reads it."""
+        self.at += 1
+        var kind = _N_EMPTY
+        var negative = 0
+        if self._peek() == ord("?"):
+            var c = self._peek(1)
+            if c == ord(":"):
+                self.at += 2
+            elif c == ord("="):
+                self.at += 2
+                kind = _N_LOOK
+            elif c == ord("!"):
+                self.at += 2
+                kind = _N_LOOK
+                negative = 1
+            elif c == ord(">"):
+                self.at += 2
+                kind = _N_ATOMIC
+            elif c == ord("<") and (self._peek(2) == ord("=") or self._peek(2) == ord("!")):
+                negative = 1 if self._peek(2) == ord("!") else 0
+                self.at += 3
+                kind = _N_BEHIND
+            elif c == ord("<") or c == ord("'"):
+                var stop = ord(">") if c == ord("<") else ord("'")
+                self.at += 2
+                while self._more() and self._peek() != stop:  # small-loop(one group's name)
+                    self.at += 1
+                if not self._more():
+                    self._wrong("a group name without its end")
+                self.at += 1
+            elif c == ord("~"):
+                self._refuse("absent operator (?~")
+            elif c == ord("("):
+                self._refuse("conditional (?(")
+            else:
+                self._refuse("group (?" + (String(chr(c)) if c >= 0 else String("")))
+        elif self._peek() == ord("*"):
+            self._refuse("callout (*")
+        var saved_i = self.ignore
+        var saved_m = self.dotall
+        var saved_x = self.extended
+        var body = self._alternatives(tables)
+        self._close()
+        self.ignore = saved_i
+        self.dotall = saved_m
+        self.extended = saved_x
+        if kind == _N_EMPTY:
+            return body
+        return self._node(_Node(kind, body, negative))
+
+    def _interval(self, mut lo: Int, mut hi: Int) -> Int:
+        """`{n}`, `{n,}`, `{,m}` or `{n,m}` here: its length in characters, 0
+        when the brace is a literal."""
+        if self._peek() != ord("{"):
+            return 0
+        var k = 1
+        var first = -1
+        var second = -1
+        while self._peek(k) >= 48 and self._peek(k) <= 57:  # small-loop(a few digits)
+            first = max(first, 0) * 10 + self._peek(k) - 48
+            first = min(first, MAX_PROGRAM + 1)
+            k += 1
+        if self._peek(k) == ord("}") and first >= 0:
+            lo = first
+            hi = first
+            return k + 1
+        if self._peek(k) != ord(","):
+            return 0
+        k += 1
+        while self._peek(k) >= 48 and self._peek(k) <= 57:  # small-loop(a few digits)
+            second = max(second, 0) * 10 + self._peek(k) - 48
+            second = min(second, MAX_PROGRAM + 1)
+            k += 1
+        if self._peek(k) != ord("}") or (first < 0 and second < 0):
+            return 0
+        lo = max(first, 0)
+        hi = second
+        return k + 1
+
+    def _quantifier_ahead(self) -> Bool:
+        var c = self._peek()
+        if c == ord("?") or c == ord("*") or c == ord("+"):
+            return True
+        var lo = 0
+        var hi = 0
+        return self._interval(lo, hi) > 0
+
+    def _quantified(mut self, var node: Int) raises -> Int:
+        """The quantifiers after an item, each around what is before it."""
+        while self._more():  # small-loop(one item's quantifiers)
+            var c = self._peek()
+            var lo = 0
+            var hi = -1
+            var mode = _GREEDY
+            if c == ord("?") or c == ord("*") or c == ord("+"):
+                self.at += 1
+                lo = 1 if c == ord("+") else 0
+                hi = 1 if c == ord("?") else -1
+                if self._peek() == ord("?"):
+                    self.at += 1
+                    mode = _LAZY
+                elif self._peek() == ord("+"):
+                    self.at += 1
+                    mode = _POSSESSIVE
+            else:
+                var width = self._interval(lo, hi)
+                if width == 0:
+                    break
+                if hi >= 0 and lo > hi:
+                    self._refuse("interval {n,m} with n above m")
+                self.at += width
+                # {n}? is (..{n})?, as Oniguruma reads it; the loop then takes the ? as the next quantifier
+                if self._peek() == ord("?") and lo != hi:
+                    self.at += 1
+                    mode = _LAZY
+            var repeat = _Node(_N_REPEAT, node, mode)
+            repeat.lo = lo
+            repeat.hi = hi
+            node = self._node(repeat^)
+        return node
+
+    def _hex_digits(mut self, most: Int) -> Int:
+        """Up to `most` hex digits' value, -1 for none."""
+        var v = -1
+        for _ in range(most):  # small-loop(a few digits)
+            var c = self._peek()
+            var d: Int
+            if c >= 48 and c <= 57:
+                d = c - 48
+            elif c >= 65 and c <= 70:
+                d = c - 55
+            elif c >= 97 and c <= 102:
+                d = c - 87
+            else:
+                break
+            v = max(v, 0) * 16 + d
+            self.at += 1
+        return v
+
+    def _escape(mut self, mut tables: StepTables, mut literal: Int, mut pairs: List[Int]) raises -> Bool:
+        """An escape that is the same in and out of a class, `\\` just read: a
+        character (`literal`) or a class (`pairs`); False when it is neither
+        (the place is then at the letter)."""
+        var c = self._peek()
+        if c < 0:
+            self._wrong("a \\ at the end")
+        self.at += 1
+        if c == ord("t"):
+            literal = 9
+        elif c == ord("n"):
+            literal = 10
+        elif c == ord("r"):
+            literal = 13
+        elif c == ord("f"):
+            literal = 12
+        elif c == ord("v"):
+            literal = 11
+        elif c == ord("a"):
+            literal = 7
+        elif c == ord("e"):
+            literal = 27
+        elif c == ord("c"):
+            literal = self._peek() & 0x1F
+            self.at += 1
+        elif c == ord("x"):
+            if self._peek() == ord("{"):
+                self.at += 1
+                literal = self._hex_digits(8)
+                if literal < 0 or literal > _TOP or self._peek() != ord("}"):
+                    self._wrong("\\x{ without a code point and }")
+                self.at += 1
+            else:
+                literal = self._hex_digits(2)
+                if literal < 0:
+                    literal = 0
+                if literal > 0x7F:
+                    self._refuse("raw byte \\xHH above 7F (write the character or \\x{..})")
+        elif c == ord("u"):
+            var began = self.at
+            literal = self._hex_digits(4)
+            if self.at - began != 4:
+                self._wrong("\\u without four hex digits")
+        elif c == ord("0"):
+            literal = 0
+            for _ in range(2):  # small-loop(two octal digits)
+                if self._peek() >= 48 and self._peek() <= 55:
+                    literal = literal * 8 + self._peek() - 48
+                    self.at += 1
+        elif c == ord("d") or c == ord("D"):
+            tables.need_characters()
+            pairs = tables.category_ranges(1 << UC_ND)
+            if c == ord("D"):
+                pairs = set_not(pairs)
+        elif c == ord("s") or c == ord("S"):
+            pairs = space_ranges()
+            if c == ord("S"):
+                pairs = set_not(pairs)
+        elif c == ord("w") or c == ord("W"):
+            pairs = word_ranges(tables)
+            if c == ord("W"):
+                pairs = set_not(pairs)
+        elif c == ord("h") or c == ord("H"):
+            pairs = [48, 57, 65, 70, 97, 102]
+            if c == ord("H"):
+                pairs = set_not(pairs)
+        elif c == ord("p") or c == ord("P"):
+            if self._peek() != ord("{"):
+                self._refuse("\\p without {")
+            self.at += 1
+            var negative = c == ord("P")
+            if self._peek() == ord("^"):
+                negative = not negative
+                self.at += 1
+            var name = String("")
+            while self._more() and self._peek() != ord("}"):  # small-loop(one property's name)
+                name += String(chr(self._peek()))
+                self.at += 1
+            if not self._more():
+                self._wrong("\\p{ without }")
+            self.at += 1
+            pairs = property_set(name, tables)
+            if negative:
+                pairs = set_not(pairs)
+        else:
+            self.at -= 1
+            return False
+        return True
+
+    def _atom(mut self, mut tables: StepTables, mut literal: Int, mut node: Int) raises:
+        """One item: a plain character in `literal`, anything else in `node`."""
+        var c = self._peek()
+        if c == ord("("):
+            node = self._group(tables)
+            return
+        if c == ord("["):
+            self.at += 1
+            node = self._set_node(self._class(tables))
+            return
+        if c == ord("?") or c == ord("*") or c == ord("+"):
+            self._wrong("a quantifier with nothing before it")
+        self.at += 1
+        if c == ord("."):
+            if self.dotall:
+                node = self._set_node([0, _TOP])
+            else:
+                node = self._set_node(set_not([10, 10]))
+        elif c == ord("^"):
+            node = self._node(_Node(_N_ASSERT, OP_LINE_START))
+        elif c == ord("$"):
+            node = self._node(_Node(_N_ASSERT, OP_LINE_END))
+        elif c != ord("\\"):
+            literal = c
+        else:
+            var pairs = List[Int]()
+            if self._escape(tables, literal, pairs):
+                if literal < 0:
+                    node = self._set_node(pairs)
+                return
+            c = self._peek()
+            self.at += 1
+            if c == ord("A"):
+                node = self._node(_Node(_N_ASSERT, OP_TEXT_START))
+            elif c == ord("z"):
+                node = self._node(_Node(_N_ASSERT, OP_TEXT_END))
+            elif c == ord("Z"):
+                node = self._node(_Node(_N_ASSERT, OP_TEXT_END_LINE))
+            elif c == ord("b") or c == ord("B"):
+                self.r.word_set = self.r.add_set(word_ranges(tables))
+                node = self._node(_Node(_N_ASSERT, OP_WORD_EDGE if c == ord("b") else OP_NOT_WORD_EDGE))
+            elif c == ord("N"):
+                node = self._set_node(set_not([10, 10]))
+            elif c == ord("O"):
+                node = self._set_node([0, _TOP])
+            elif c == ord("R"):
+                # (?>\r\n|[\n-\r\x85  ])
+                var pair = _Node(_N_CAT)
+                pair.kids.append(self._node(_Node(_N_CHAR, 13)))
+                pair.kids.append(self._node(_Node(_N_CHAR, 10)))
+                var either = _Node(_N_ALT)
+                either.kids.append(self._node(pair^))
+                either.kids.append(self._set_node([10, 13, 0x85, 0x85, 0x2028, 0x2029]))
+                var body = self._node(either^)
+                node = self._node(_Node(_N_ATOMIC, body))
+            elif (
+                (c >= ord("1") and c <= ord("9")) or c == ord("k") or c == ord("g") or c == ord("K") or c == ord("G")
+                or c == ord("X") or c == ord("y") or c == ord("Y") or c == ord("C") or c == ord("M")
+            ):
+                self._refuse("\\" + String(chr(c)))
+            else:
+                literal = c
+
+    def _class(mut self, mut tables: StepTables) raises -> List[Int]:
+        """`[..]`, the `[` just read: its characters as pairs."""
+        self.depth += 1
+        if self.depth > MAX_NESTING:
+            self._refuse(String("nesting deeper than ") + String(MAX_NESTING))
+        var negative = False
+        if self._peek() == ord("^"):
+            negative = True
+            self.at += 1
+        var have = List[Int]()      # the operand being read
+        var left = List[Int]()      # what stands left of the last &&
+        var joined = False
+        var first = True
+        while True:  # small-loop(one class's items)
+            if not self._more():
+                self._wrong("a class without its ]")
+            var c = self._peek()
+            if c == ord("]") and not (first and self._closes_later()):
+                self.at += 1
+                break
+            first = False
+            if c == ord("&") and self._peek(1) == ord("&"):
+                self.at += 2
+                left = set_and(left, have) if joined else have.copy()
+                have = List[Int]()
+                joined = True
+                continue
+            if c == ord("["):
+                var name = self._posix()
+                if name.byte_length() > 0:
+                    var inverted = name.startswith("^")
+                    var pairs = property_set(String(name[byte=1:]) if inverted else name, tables)
+                    have = set_union(have, set_not(pairs) if inverted else pairs)
+                    continue
+                self.at += 1
+                var nested = self._class(tables)
+                have = set_union(have, nested)
+                continue
+            var cp = -1
+            var pairs = List[Int]()
+            self._class_char(tables, cp, pairs)
+            if cp < 0:
+                have = set_union(have, pairs)
+                continue
+            var last = cp
+            if self._peek() == ord("-") and self._peek(1) != ord("]") and self._peek(1) != ord("[") and not (
+                self._peek(1) == ord("&") and self._peek(2) == ord("&")
+            ):
+                var mark = self.at
+                self.at += 1
+                var other = List[Int]()
+                var stop = -1
+                self._class_char(tables, stop, other)
+                if stop < 0:
+                    self.at = mark  # a class after the -: the - is a character
+                else:
+                    last = stop
+                    if last < cp:
+                        self._wrong("a class range that goes down")
+            have = set_union(have, [cp, last])
+        self.depth -= 1
+        if joined:
+            have = set_and(left, have)
+        if self.ignore:
+            tables.need_characters()
+            have = _case_closed(have, tables)
+        return set_not(have) if negative else have^
+
+    def _closes_later(self) -> Bool:
+        """A `]` first in a class is a character when another one follows."""
+        for k in range(self.at + 1, len(self.cps)):  # small-loop(the rest of one pattern)
+            if self.cps[k] == ord("]"):
+                return True
+        return False
+
+    def _class_char(mut self, mut tables: StepTables, mut cp: Int, mut pairs: List[Int]) raises:
+        """One character of a class in `cp`, or a class escape in `pairs`."""
+        var c = self._peek()
+        self.at += 1
+        if c != ord("\\"):
+            cp = c
+            return
+        if self._escape(tables, cp, pairs):
+            return
+        c = self._peek()
+        self.at += 1
+        if c >= ord("1") and c <= ord("7"):
+            cp = c - 48
+            for _ in range(2):  # small-loop(two octal digits)
+                if self._peek() >= 48 and self._peek() <= 55:
+                    cp = cp * 8 + self._peek() - 48
+                    self.at += 1
+            if cp > 0x7F:
+                self._refuse("raw byte above 7F in octal")
+        elif c == ord("b"):
+            cp = 8
+        elif c == ord("R") or c == ord("X") or c == ord("N") or c == ord("O"):
+            self._refuse("\\" + String(chr(c)) + " in a class")
+        else:
+            cp = c
+
+    def _posix(mut self) raises -> String:
+        """`[:name:]` or `[:^name:]` here: its name, consumed; "" for none."""
+        if self._peek(1) != ord(":"):
+            return String("")
+        var name = String("")
+        var k = 2
+        if self._peek(k) == ord("^"):
+            name = String("^")
+            k += 1
+        while self._peek(k) >= ord("a") and self._peek(k) <= ord("z"):  # small-loop(one name)
+            name += String(chr(self._peek(k)))
+            k += 1
+        if self._peek(k) != ord(":") or self._peek(k + 1) != ord("]"):
+            return String("")
+        self.at += k + 2
+        return name^
+
+    # ------------------------------------------------ writing the program
+
+    def _emit(mut self, op: Int, x: Int = 0, y: Int = 0, z: Int = 0) raises -> Int:
+        if len(self.r.op) >= MAX_PROGRAM:
+            raise Error("tokenizer: the pattern's counted repeats expand past " + String(MAX_PROGRAM)
+                        + " instructions, which is not supported")
+        self.r.op.append(op)
+        self.r.x.append(x)
+        self.r.y.append(y)
+        self.r.z.append(z)
+        return len(self.r.op) - 1
+
+    def _branch(mut self) raises -> Int:
+        """A SPLIT whose targets are filled in later."""
+        var at = self._emit(OP_SPLIT)
+        if self.inner > 0:
+            self.r.z[at] = self.r.n_inner
+            self.r.n_inner += 1
+        else:
+            self.pending.append(at)
+        return at
+
+    def _nullable(self, n: Int) -> Bool:
+        """Whether the node can match nothing."""
+        ref node = self.nodes[n]
+        var k = node.kind
+        if k == _N_CHAR or k == _N_SET or k == _N_RUN:
+            return False
+        if k == _N_CAT:
+            for i in range(len(node.kids)):  # small-loop(a node's children)
+                if not self._nullable(node.kids[i]):
+                    return False
+            return True
+        if k == _N_ALT:
+            for i in range(len(node.kids)):  # small-loop(a node's children)
+                if self._nullable(node.kids[i]):
+                    return True
+            return False
+        if k == _N_REPEAT:
+            return node.lo == 0 or self._nullable(node.a)
+        if k == _N_ATOMIC:
+            return self._nullable(node.a)
+        return True
+
+    def _length(self, n: Int, tables: StepTables) raises -> Int:
+        """How many characters the node matches, -1 when that varies."""
+        ref node = self.nodes[n]
+        var k = node.kind
+        if k == _N_CHAR or k == _N_SET:
+            return 1
+        if k == _N_RUN:
+            for i in range(len(node.kids)):  # small-loop(a run's characters)
+                if len(_long_folds_at(node.kids, i, 2, tables)) + len(_long_folds_at(node.kids, i, 3, tables)) > 0:
+                    return -1
+            return len(node.kids)
+        if k == _N_CAT or k == _N_ALT:
+            var total = 0
+            for i in range(len(node.kids)):  # small-loop(a node's children)
+                var one = self._length(node.kids[i], tables)
+                if one < 0 or (k == _N_ALT and i > 0 and one != total):
+                    return -1
+                total = one if k == _N_ALT else total + one
+            return total
+        if k == _N_REPEAT:
+            var one = self._length(node.a, tables)
+            return one * node.lo if one >= 0 and node.lo == node.hi else -1
+        if k == _N_ATOMIC:
+            return self._length(node.a, tables)
+        return 0
+
+    def _write(mut self, n: Int, tables: StepTables) raises:
+        """The node's instructions appended to the program."""
+        var node = self.nodes[n].copy()
+        var k = node.kind
+        if k == _N_EMPTY:
+            return
+        if k == _N_CHAR:
+            _ = self._emit(OP_CHAR, node.a)
+        elif k == _N_SET:
+            _ = self._emit(OP_SET, node.a)
+        elif k == _N_ASSERT:
+            _ = self._emit(node.a)
+        elif k == _N_RUN:
+            self._write_run(node.kids, tables)
+        elif k == _N_CAT:
+            for i in range(len(node.kids)):  # small-loop(a node's children)
+                self._write(node.kids[i], tables)
+        elif k == _N_ALT:
+            var ends = List[Int]()
+            for i in range(len(node.kids)):  # small-loop(a node's children)
+                if i + 1 == len(node.kids):
+                    self._write(node.kids[i], tables)
+                    break
+                var split = self._branch()
+                self.r.x[split] = len(self.r.op)
+                self._write(node.kids[i], tables)
+                ends.append(self._emit(OP_JUMP))
+                self.r.y[split] = len(self.r.op)
+            for i in range(len(ends)):  # small-loop(a node's children)
+                self.r.x[ends[i]] = len(self.r.op)
+        elif k == _N_REPEAT:
+            if node.b == _POSSESSIVE:
+                var head = self._open(OP_ATOMIC, 0, 0)
+                self._write_repeat(node, False, tables)
+                self._shut(head)
+            else:
+                self._write_repeat(node, node.b == _LAZY, tables)
+        elif k == _N_ATOMIC:
+            var head = self._open(OP_ATOMIC, 0, 0)
+            self._write(node.a, tables)
+            self._shut(head)
+        elif k == _N_LOOK:
+            var head = self._open(OP_LOOK, node.b, 0)
+            self._write(node.a, tables)
+            self._shut(head)
+        else:
+            self._write_behind(node.a, node.b, tables)
+
+    def _open(mut self, op: Int, y: Int, z: Int) raises -> Int:
+        self.inner += 1
+        return self._emit(op, 0, y, z)
+
+    def _shut(mut self, head: Int) raises:
+        _ = self._emit(OP_ACCEPT)
+        self.r.x[head] = len(self.r.op)
+        self.inner -= 1
+
+    def _write_behind(mut self, body: Int, negative: Int, tables: StepTables) raises:
+        """A lookbehind: each alternative starts its own length back. Negative:
+        none may match, one after another; else the first that matches."""
+        var kids = List[Int]()
+        if self.nodes[body].kind == _N_ALT:
+            kids = self.nodes[body].kids.copy()
+        else:
+            kids.append(body)
+        var ends = List[Int]()
+        for i in range(len(kids)):  # small-loop(a lookbehind's alternatives)
+            var width = self._length(kids[i], tables)
+            if width < 0:
+                raise Error("tokenizer: the pattern's lookbehind of no fixed length is not supported")
+            var split = -1
+            if negative == 0 and i + 1 < len(kids):
+                split = self._branch()
+                self.r.x[split] = len(self.r.op)
+            var head = self._open(OP_BEHIND, negative, width)
+            self._write(kids[i], tables)
+            self._shut(head)
+            if split >= 0:
+                ends.append(self._emit(OP_JUMP))
+                self.r.y[split] = len(self.r.op)
+        for i in range(len(ends)):  # small-loop(a lookbehind's alternatives)
+            self.r.x[ends[i]] = len(self.r.op)
+
+    def _aim(mut self, split: Int, lazy: Bool, body: Int, after: Int):
+        """The SPLIT of a repeat: the body first, or what follows when lazy."""
+        self.r.x[split] = after if lazy else body
+        self.r.y[split] = body if lazy else after
+
+    def _write_repeat(mut self, node: _Node, lazy: Bool, tables: StepTables) raises:
+        """`lo` copies, then a loop or `hi - lo` optional copies. A body that
+        can match nothing is entered only through its loop's SPLIT, so a pass
+        that matched nothing comes back to a recorded branch and ends there."""
+        var loops = node.hi < 0
+        var plus = loops and node.lo > 0 and not self._nullable(node.a)
+        for _ in range(node.lo - 1 if plus else node.lo):  # small-loop(one repeat's copies)
+            self._write(node.a, tables)
+        if plus:
+            var body = len(self.r.op)
+            self._write(node.a, tables)
+            var split = self._branch()
+            self._aim(split, lazy, body, split + 1)
+        elif loops:
+            var split = self._branch()
+            self._write(node.a, tables)
+            _ = self._emit(OP_JUMP, split)
+            self._aim(split, lazy, split + 1, len(self.r.op))
+        else:
+            var splits = List[Int]()
+            for _ in range(node.hi - node.lo):  # small-loop(one repeat's copies)
+                splits.append(self._branch())
+                self._write(node.a, tables)
+            for i in range(len(splits)):  # small-loop(one repeat's copies)
+                self._aim(splits[i], lazy, splits[i] + 1, len(self.r.op))
+
+    def _write_run(mut self, run: List[Int], tables: StepTables) raises:
+        """Case-insensitive literals: at each folded character, the characters
+        that fold to it, or one character whose folding is it and the next
+        one or two (the program is linear in the run)."""
+        var label = List[Int](length=len(run) + 1, fill=0)
+        var jump_at = List[Int]()
+        var jump_to = List[Int]()
+        for i in range(len(run)):  # small-loop(one run's characters)
+            label[i] = len(self.r.op)
+            for width in range(3, 1, -1):  # small-loop(the long foldings' lengths)
+                var whole = _long_folds_at(run, i, width, tables)
+                if len(whole) == 0:
+                    continue
+                var split = self._branch()
+                self.r.x[split] = len(self.r.op)
+                var s = self.r.add_set(whole)
+                _ = self._emit(OP_SET, s)
+                jump_at.append(self._emit(OP_JUMP))
+                jump_to.append(i + width)
+                self.r.y[split] = len(self.r.op)
+            var same = _case_closed([run[i], run[i]], tables)
+            if len(same) == 2 and same[0] == same[1]:
+                _ = self._emit(OP_CHAR, same[0])
+            else:
+                var s = self.r.add_set(same)
+                _ = self._emit(OP_SET, s)
+        label[len(run)] = len(self.r.op)
+        for i in range(len(jump_at)):  # small-loop(one run's long foldings)
+            self.r.x[jump_at[i]] = label[jump_to[i]]
+
+
+def _long_folds_at(run: List[Int], i: Int, width: Int, tables: StepTables) raises -> List[Int]:
+    """The characters whose full folding is `run[i : i + width]`, as pairs."""
+    var found = List[Int]()
+    if i + width > len(run):
+        return found^
+    for k in range(len(tables.fold_long)):  # small-loop(the hundred long foldings, at load)
+        ref row = tables.fold_long[k]
+        if len(row) != width + 1:
+            continue
+        var same = True
+        for j in range(width):  # small-loop(two or three characters)
+            if row[j + 1] != run[i + j]:
+                same = False
+        if same:
+            found = set_union(found, [row[0], row[0]])
+    return found^
+
+
+def _case_closed(pairs: List[Int], tables: StepTables) raises -> List[Int]:
+    """The pairs with every character that has the same simple case folding as
+    one of them."""
+    # the foldings that a member of the set has
+    var folds = Dict[Int, Bool]()
+    var keys = List[Int]()
+    for item in tables.fold.items():  # small-loop(the 1,500 case foldings, per class at load)
+        if set_has(pairs, item.key) or set_has(pairs, item.value):
+            folds[item.value] = True
+    for item in tables.fold.items():  # small-loop(the 1,500 case foldings, per class at load)
+        if item.value in folds:
+            keys.append(item.key)
+            keys.append(item.value)
+    if len(keys) == 0:
+        return pairs.copy()
+    sort(keys)
+    var more = List[Int](capacity=2 * len(keys))
+    for k in range(len(keys)):  # small-loop(the characters added)
+        more.append(keys[k])
+        more.append(keys[k])
+    return set_union(pairs, more)
+
+
+def word_ranges(mut tables: StepTables) raises -> List[Int]:
+    """`\\w`: Alphabetic, Mark, Decimal_Number and Connector_Punctuation
+    (Unicode's regex annex). Alphabetic outside the letters, letter numbers
+    and marks is the circled and squared Latin letters."""
+    tables.need_characters()
+    var pairs = tables.category_ranges(UC_LETTER | UC_MARK | (1 << UC_ND) | (1 << UC_NL) | (1 << UC_PC))
+    return set_union(pairs, [0x24B6, 0x24E9, 0x1F130, 0x1F149, 0x1F150, 0x1F169, 0x1F170, 0x1F189])
+
+
+def _plain_name(name: String) -> String:
+    """A property name as it is compared: lower case, without space, - and _."""
+    var kept = String("")
+    var lowered = name.lower()
+    for c in lowered.codepoint_slices():  # small-loop(one name)
+        if c != " " and c != "-" and c != "_":
+            kept += String(c)
+    return kept^
+
+
+def _category_bits(name: String) -> Int:
+    """The general categories a plain name means, 0 for none."""
+    var names = String(UC_NAMES).lower()
+    if name.byte_length() == 2:
+        for k in range(30):  # small-loop(the thirty categories)
+            if String(names[byte = 2 * k : 2 * k + 2]) == name:
+                return 1 << k
+    var long_names: List[String] = [
+        "uppercaseletter", "lowercaseletter", "titlecaseletter", "modifierletter", "otherletter", "nonspacingmark",
+        "spacingmark", "enclosingmark", "decimalnumber", "letternumber", "othernumber", "connectorpunctuation",
+        "dashpunctuation", "openpunctuation", "closepunctuation", "initialpunctuation", "finalpunctuation",
+        "otherpunctuation", "mathsymbol", "currencysymbol", "modifiersymbol", "othersymbol", "spaceseparator",
+        "lineseparator", "paragraphseparator", "control", "format", "surrogate", "privateuse", "unassigned",
+    ]
+    for k in range(30):  # small-loop(the thirty categories)
+        if long_names[k] == name:
+            return 1 << k
+    if name == "l" or name == "letter":
+        return UC_LETTER
+    if name == "lc" or name == "casedletter":
+        return (1 << UC_LU) | (1 << UC_LL) | (1 << UC_LT)
+    if name == "m" or name == "mark" or name == "combiningmark":
+        return UC_MARK
+    if name == "n" or name == "number":
+        return UC_NUMBER
+    if name == "p" or name == "punctuation":
+        return UC_PUNCTUATION
+    if name == "s" or name == "symbol":
+        return UC_SYMBOL
+    if name == "z" or name == "separator":
+        return UC_SEPARATOR
+    if name == "c" or name == "other":
+        return UC_OTHER
+    return 0
+
+
+def property_set(name: String, mut tables: StepTables) raises -> List[Int]:
+    """The characters of `\\p{name}` or `[:name:]`."""
+    tables.need_characters()
+    var plain = _plain_name(name)
+    if plain == "any":
+        return [0, _TOP]
+    if plain == "ascii":
+        return [0, 127]
+    if plain == "assigned":
+        return set_not(tables.category_ranges(1 << UC_CN))
+    if plain == "space" or plain == "whitespace":
+        return space_ranges()
+    if plain == "digit":
+        return tables.category_ranges(1 << UC_ND)
+    if plain == "cntrl":
+        return tables.category_ranges(1 << UC_CC)
+    if plain == "xdigit":
+        return [48, 57, 65, 70, 97, 102]
+    if plain == "word":
+        return word_ranges(tables)
+    if plain == "blank":
+        return set_union(tables.category_ranges(1 << UC_ZS), [9, 9])
+    if plain == "punct":
+        # P and the nine ASCII symbols $ + < = > ^ ` | ~
+        return set_union(
+            tables.category_ranges(UC_PUNCTUATION), [36, 36, 43, 43, 60, 62, 94, 94, 96, 96, 124, 124, 126, 126]
+        )
+    if plain == "graph" or plain == "print":
+        var none = set_union(space_ranges(), tables.category_ranges((1 << UC_CC) | (1 << UC_CS) | (1 << UC_CN)))
+        var graph = set_not(none)
+        if plain == "graph":
+            return graph^
+        return set_union(graph, tables.category_ranges(1 << UC_ZS))
+    var bits = _category_bits(plain)
+    if bits != 0:
+        return tables.category_ranges(bits)
+    tables.need_properties()
+    var wanted = plain.copy()
+    if plain == "alpha" or plain == "alnum":
+        wanted = String("alphabetic")
+    elif plain == "lower":
+        wanted = String("lowercase")
+    elif plain == "upper":
+        wanted = String("uppercase")
+    for k in range(len(tables.property_names)):  # small-loop(a few properties)
+        if _plain_name(tables.property_names[k]) == wanted:
+            if plain == "alnum":
+                return set_union(tables.property_ranges[k], tables.category_ranges(1 << UC_ND))
+            return tables.property_ranges[k].copy()
+    for k in range(len(tables.alias_names)):  # small-loop(the scripts' short names)
+        if _plain_name(tables.alias_names[k]) == plain:
+            wanted = _plain_name(tables.alias_of[k])
+    for k in range(len(tables.script_names)):  # small-loop(the scripts)
+        if _plain_name(tables.script_names[k]) == wanted:
+            var pairs = List[Int]()
+            for i in range(len(tables.script_of)):  # small-loop(the script runs)
+                if tables.script_of[i] == k:
+                    pairs.append(tables.script_first[i])
+                    pairs.append(tables.script_last[i])
+            return pairs^
+    raise Error("tokenizer: the pattern's property \\p{" + name + "} is not supported")
+
+
+def regex_compile(pattern: String, mut tables: StepTables) raises -> Regex:
+    """The pattern's program (module note); once per load."""
+    var c = _Compiler(pattern)
+    var root = c._alternatives(tables)
+    if c._more():
+        c._wrong("a ) without its (")
+    c._write(root, tables)
+    _ = c._emit(OP_ACCEPT)
+    for i in range(len(c.pending)):  # small-loop(the program's branches)
+        c.r.z[c.pending[i]] = c.r.n_inner + i
+    c.r.n_branches = c.r.n_inner + len(c.pending)
+    return c.r.copy()
+
+
+# ---------------------------------------------------------------- matching
+
+
+struct RegexScratch(Movable):
+    """One text's record of the branches taken (module note, THE BOUND)."""
+
+    var taken: List[UInt64]
+    """A bit per (branch, position)."""
+    var ended: List[Int32]
+    """Per (inner branch, position) that succeeded: where it ended + 1."""
+    var trail: List[Int]
+    """The (branch, position) records whose outcome is still open, oldest
+    first."""
+    var next_pc: List[Int]
+    """The alternatives not yet tried: where, and the trail's length then."""
+    var next_pos: List[Int]
+    var next_trail: List[Int]
+
+    def __init__(out self):
+        self.taken = List[UInt64]()
+        self.ended = List[Int32]()
+        self.trail = List[Int]()
+        self.next_pc = List[Int]()
+        self.next_pos = List[Int]()
+        self.next_trail = List[Int]()
+
+    def start(mut self, r: Regex, n: Int):
+        """A new text of `n` bytes."""
+        self.taken.clear()
+        self.taken.resize((r.n_branches * (n + 1) + 63) // 64, UInt64(0))
+        self.ended.clear()
+        self.ended.resize(r.n_inner * (n + 1), Int32(0))
+
+
+def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, start: Int, inner: Bool) -> Int:
+    """The end of the match of the program at `start_pc` (to its ACCEPT) from
+    `start`, or -1."""
+    var n = len(text)
+    var floor = len(w.next_pc)
+    var trail_floor = len(w.trail)
+    var pc = start_pc
+    var pos = start
+    while True:  # small-loop(one match: bounded by the record)
+        var op = r.op[pc]
+        var on = False
+        if op == OP_CHAR or op == OP_SET:
+            if pos < n:
+                var s = char_at(text, pos)
+                if (s[0] == r.x[pc]) if op == OP_CHAR else r.in_set(r.x[pc], s[0]):
+                    pos += s[1]
+                    pc += 1
+                    on = True
+        elif op == OP_SPLIT:
+            var at = r.z[pc] * (n + 1) + pos
+            var bit = UInt64(1) << UInt64(at & 63)
+            if w.taken[at >> 6] & bit == 0:
+                w.taken[at >> 6] |= bit
+                w.trail.append(at)
+                w.next_pc.append(r.y[pc])
+                w.next_pos.append(pos)
+                w.next_trail.append(len(w.trail))
+                pc = r.x[pc]
+                on = True
+            elif inner and w.ended[at] > 0:
+                return _succeed(w, Int(w.ended[at]) - 1, floor, trail_floor, inner)
+        elif op == OP_JUMP:
+            pc = r.x[pc]
+            on = True
+        elif op == OP_ACCEPT:
+            return _succeed(w, pos, floor, trail_floor, inner)
+        elif op == OP_ATOMIC:
+            var end = _run(r, text, w, pc + 1, pos, True)
+            if end >= 0:
+                pos = end
+                pc = r.x[pc]
+                on = True
+        elif op == OP_LOOK:
+            if (_run(r, text, w, pc + 1, pos, True) >= 0) == (r.y[pc] == 0):
+                pc = r.x[pc]
+                on = True
+        elif op == OP_BEHIND:
+            var back = pos
+            var left = r.z[pc]
+            while left > 0 and back > 0:  # small-loop(a lookbehind's fixed length)
+                back -= char_before(text, back)[1]
+                left -= 1
+            var found = left == 0 and _run(r, text, w, pc + 1, back, True) == pos
+            if found == (r.y[pc] == 0):
+                pc = r.x[pc]
+                on = True
+        elif _holds(r, text, op, pos):
+            pc += 1
+            on = True
+        if on:
+            continue
+        # this path failed: every record made since the alternative was set aside has failed for good
+        var last = len(w.next_pc) - 1
+        if last < floor:
+            w.trail.resize(trail_floor, 0)
+            return -1
+        pc = w.next_pc.pop()
+        pos = w.next_pos.pop()
+        w.trail.resize(w.next_trail.pop(), 0)
+
+
+def _succeed(mut w: RegexScratch, end: Int, floor: Int, trail_floor: Int, inner: Bool) -> Int:
+    """The records still open are the path that matched. Inside a group they
+    keep where it ended; in the whole pattern they are taken back, because the
+    next search may start on one of them."""
+    for k in range(trail_floor, len(w.trail)):  # small-loop(one match's path)
+        var at = w.trail[k]
+        if inner:
+            w.ended[at] = Int32(end + 1)
+        else:
+            w.taken[at >> 6] &= ~(UInt64(1) << UInt64(at & 63))
+    w.trail.resize(trail_floor, 0)
+    w.next_pc.resize(floor, 0)
+    w.next_pos.resize(floor, 0)
+    w.next_trail.resize(floor, 0)
+    return end
+
+
+def _holds(r: Regex, text: Span[UInt8, _], op: Int, pos: Int) -> Bool:
+    """A zero-width test."""
+    var n = len(text)
+    if op == OP_LINE_START:
+        return pos == 0 or (text[pos - 1] == 10 and pos < n)
+    if op == OP_LINE_END:
+        return pos == n or text[pos] == 10
+    if op == OP_TEXT_START:
+        return pos == 0
+    if op == OP_TEXT_END:
+        return pos == n
+    if op == OP_TEXT_END_LINE:
+        return pos == n or (pos == n - 1 and text[pos] == 10)
+    var before = pos > 0 and r.in_set(r.word_set, char_before(text, pos)[0])
+    var after = pos < n and r.in_set(r.word_set, char_at(text, pos)[0])
+    return (before != after) == (op == OP_WORD_EDGE)
+
+
+def regex_find_all(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, mut found: List[Int]):
+    """Every match, left to right, as [start, end] pairs appended to `found`.
+    An empty match right after the previous match is passed over, as the
+    library's iterator does."""
+    var n = len(text)
+    w.start(r, n)
+    var at = 0
+    var last_end = -1
+    while at <= n:  # small-loop(the matches of one text)
+        var start = at
+        var end = -1
+        while start <= n:  # small-loop(the starting points: each branch of each is explored once)
+            end = _run(r, text, w, 0, start, False)
+            if end >= 0 or start == n:
+                break
+            start += char_at(text, start)[1]
+        if end < 0:
+            return
+        if end == start and last_end == end:
+            at += char_at(text, at)[1] if at < n else 1
+            continue
+        found.append(start)
+        found.append(end)
+        at = end
+        last_end = end
+
+
+def text_find_all(pattern: Span[UInt8, _], text: Span[UInt8, _], mut found: List[Int]):
+    """Every occurrence of the non-empty `pattern`, left to right, none
+    overlapping, as [start, end] pairs appended to `found`."""
+    var m = len(pattern)
+    var p = 0
+    while p + m <= len(text):  # small-loop(the bytes of one text: one pass)
+        var same = True
+        for k in range(m):  # small-loop(the bytes of one pattern)
+            if text[p + k] != pattern[k]:
+                same = False
+                break
+        if same:
+            found.append(p)
+            found.append(p + m)
+            p += m
+        else:
+            p += 1
