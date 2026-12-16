@@ -448,6 +448,7 @@
               "type": "number",
               "default": null,
               "required": true,
+              "positions": true,
               "pack": {"option": 0},
               "kind_texts": [
                 "",

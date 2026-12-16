@@ -6788,6 +6788,12 @@ def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: 
                 positions = False  # lane core-audit3: already taken from base 1 by `_c_named_into` (no double shift)
         if not positions:
             continue
+        if ((named.values[i].kind == SCHEMA_VALUE_NUMBERS or named.values[i].kind == SCHEMA_VALUE_ARRAY)
+                and named.values[i].integer == Int64(SCHEMA_INTEGERS_BOOLS)):
+            # (2026-12-16) a BOOLEAN MASK given to a param that takes a mask or positions (TotalCountNormalizer's columns,
+            # mutual_info's discrete_features): its 0 / 1 elements are no positions, never shifted (was: a 1-based
+            # caller's mask [1, 0, 1] became [0, -1, 0]). One compare for a position value
+            continue
         if named.values[i].lent_data != 0 or named.values[i].lent_dtype == MEMBER_F32:
             # lane core9 (thin8-g2 FOR core9 3): a 1-based language lends every construction ARRAY; positions are
             # shifted, so the elements are copied once into the value's own words (as `_c_named_into` ignores LENT for a
@@ -9605,8 +9611,10 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
             var present = List[UInt8]()
             if result != 0:
                 present = List[UInt8](length=max(len(function_plan_at(function)[].visible), 1), fill=UInt8(1))
+            # (2026-12-16: the base reaches the call too: an array the schema marks "positions", fit_ordered_rmse's
+            # permutation, is taken from it once, core/function_call.mojo `_arrays_from_base`)
             handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
-                                  n_values, Int(present.unsafe_ptr()) if result != 0 else 0)
+                                  n_values, Int(present.unsafe_ptr()) if result != 0 else 0, base)
             if base != 0:
                 _function_add_base(function, outs.views, handle, base)
             if result != 0:
