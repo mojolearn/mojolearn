@@ -15,5 +15,5 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 # path of every other build.
 # lane fast-classical (2026-12-02): `or CF_RBF_RESIDENT` opens it (and STAGED / PIPE, which follow it) on the
 # NVIDIA and AMD fast set by default (fast default by
-# reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). The GEMM there is `_fast_vendor_gemm` (AFN_GEMM_FP32_MMA is Apple only).
+# reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). The GEMM there is `_fast_vendor_gemm`, as on every column.
 comptime KM_FAST_RBF_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RBF_RESIDENT
