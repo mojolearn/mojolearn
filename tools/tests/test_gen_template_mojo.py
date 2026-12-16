@@ -306,11 +306,12 @@ def test_partial_fit_takes_its_classes_keyword():
     assert "self.member.partial_fit(" in text
 
 
-def test_kwargs_version_and_beta():
+def test_kwargs_version_and_no_stage_word():
     text = render(manifest([estimator(kwargs=True)], package_version="1.2.3"))[OUT]
     assert "the aliases its Python **kwargs take" in text
     assert 'comptime MOJO_API_PACKAGE_VERSION = "1.2.3"' in text
-    assert "Mojolearn is beta" in text and "alpha" not in text
+    # no maturity stage in the generated text (AGENTS.md part 7); the toy manifest has no parameter of either name
+    assert "beta" not in text and "alpha" not in text
 
 
 def test_container_forms_and_rank4_shape():
