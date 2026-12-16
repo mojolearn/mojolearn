@@ -2,16 +2,16 @@
   "unit": "prob",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT prob (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "reports": [
       "run.log"
     ],
-    "commit": "6714915945",
+    "commit": "08d67f04b7",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 306342125170394278,
+    "schema_hash": 222608987830716404,
     "new_version": true,
-    "explained": "explained.txt",
+    "explained": "w387-digests-moving.txt",
     "unit": "prob",
     "lanes": 71
   },
@@ -34,7 +34,7 @@
     "estimator:TanimotoKernel": "f886847200e179b4edad237e0e55fc7aa1d343ffcade3624b031b6c94bd4407f",
     "estimator:WhiteKernel": "4903d5f73eefc10ccd4a39b334a1c1c432b1e8bb0c0e203fd796b0056be19f6c",
     "estimator:doors.gp-tanimoto-uint8-words": "c5dea1276e22224f62e6325581c7904a0bb48cbb970b629c4fb48bd5e98cbce5",
-    "estimator:doors.labels-uint8": "2ea48f0f0365ab5492e41a4a03b1dbd426b397588dc1b8fc0795380c25bdc0b4",
+    "estimator:doors.labels-uint8": "3f31d0491c409cdc53999821f6d478f47c346874bce891c32017c8089501b2f0",
     "estimator:identity.api.BernoulliNB.predict_joint_log_proba": "fe5d52048f54b7564a66b1fb2e2c1ad27b8b1df42138816051aeb362d24fa3a0",
     "estimator:identity.api.CategoricalNB.predict_joint_log_proba": "4cc2cfa9a7805f01600788ffb948f447fdaa1468a0753c540bd5ba90bcd3e882",
     "estimator:identity.api.ComplementNB.predict_joint_log_proba": "7b53f4770fd5cb279437d9c8f8be76505a2babc521d3b5aef9e70a2d94113873",

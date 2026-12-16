@@ -2,16 +2,16 @@
   "unit": "meta",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT meta (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "reports": [
       "run.log"
     ],
-    "commit": "6714915945",
+    "commit": "08d67f04b7",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 306342125170394278,
+    "schema_hash": 222608987830716404,
     "new_version": true,
-    "explained": "explained.txt",
+    "explained": "w387-digests-moving.txt",
     "unit": "meta",
     "lanes": 216
   },
@@ -38,7 +38,7 @@
     "estimator:LeaveOneOut": "b2ec78e62030b21c84d27fe48d702b3eb5bf21cb2037f187659379ee7af457d7",
     "estimator:LeavePGroupsOut": "b0f3026625d44c3fdc978bb9210d2c9700105b94e7114dbb776b25e2e598f6ea",
     "estimator:LeavePOut": "823a1f8a25f5548ddda50b64f484c403f816b50d50adb34bc8453f881cb5601f",
-    "estimator:MultiOutputClassifier": "3be4f18d5b7e6ae24649fae43249451b6e7d71c8c62f6e385ac0d8c8c517566b",
+    "estimator:MultiOutputClassifier": "9a6db812351ae3761796c8e627f031fcc9a1a8e168bad7825d4d5f56e1c2c29f",
     "estimator:MultiOutputRegressor": "8d5bb54683ea011ac596737d0ab4213a20727e6f5ff1620f49de834dc48be26c",
     "estimator:OneVsRestClassifier": "a9457aaa06f95a399a229484ca1433412ef340761bfca488ca312cf8d1d11ac4",
     "estimator:ParallelQueries": "79f7b3b20b54320d7f51a99a6f8cad8490704751e017345c70c11a419aac11cb",

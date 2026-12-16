@@ -1,16 +1,16 @@
 {
   "note": "THE CORE VERIFY'S REFERENCES, MERGED VIEW: derived by tools/ops/gen_verify_table.py from core/verify_references/<unit>.json (one file per unit, lane verify-parts); never edited by hand, never a source. `recorded`: the last record run's stamp",
   "recorded": {
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "reports": [
       "run.log"
     ],
-    "commit": "6714915945",
+    "commit": "08d67f04b7",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 306342125170394278,
+    "schema_hash": 222608987830716404,
     "new_version": true,
-    "explained": "explained.txt",
+    "explained": "w387-digests-moving.txt",
     "units": [
       "cluster",
       "decomposition",
@@ -36,270 +36,270 @@
   },
   "units": {
     "linear": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "linear",
       "lanes": 191
     },
     "prepsel": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "prepsel",
       "lanes": 89
     },
     "metricsfn": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "metricsfn",
       "lanes": 200
     },
     "kernel": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "kernel",
       "lanes": 48
     },
     "prob": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "prob",
       "lanes": 71
     },
     "trees": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "trees",
       "lanes": 455
     },
     "cluster": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "cluster",
       "lanes": 250
     },
     "decomposition": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "decomposition",
       "lanes": 266
     },
     "nnmodels": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "nnmodels",
       "lanes": 89
     },
     "nnsession": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "nnsession",
       "lanes": 479
     },
     "nnlayer": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "nnlayer",
       "lanes": 325
     },
     "nnscvi": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "nnscvi",
       "lanes": 5
     },
     "lmtok": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "lmtok",
       "lanes": 12
     },
     "lmbyte": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "lmbyte",
       "lanes": 24
     },
     "lmcausal": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "lmcausal",
       "lanes": 25
     },
     "series": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "series",
       "lanes": 374
     },
     "stats": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "stats",
       "lanes": 472
     },
     "meta": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "meta",
       "lanes": 216
     },
     "recipe": {},
     "evidence": {},
     "formats": {
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "reports": [
         "run.log"
       ],
-      "commit": "6714915945",
+      "commit": "08d67f04b7",
       "library_version": "0.9.1",
       "column": "cpu identical",
-      "schema_hash": 306342125170394278,
+      "schema_hash": 222608987830716404,
       "new_version": true,
-      "explained": "explained.txt",
+      "explained": "w387-digests-moving.txt",
       "unit": "formats",
       "lanes": 11
     }
@@ -542,7 +542,7 @@
     "estimator:ModelPlan": "53cc69f66cf866dbb70fdd951259e1bcf436f726cb1ff97b6da823f41f54b670",
     "estimator:MultiLabelBinarizer": "0a25393d0bd0ea712e712d78f141af095b789dc4fd422fef21516ad99ef810ba",
     "estimator:MultiLabelBinarizer.classes_fit_transform": "78dfe73fb1a14422f95ad2f8e4edb956fef954b43bf6bcb5f4bcc6dc56e84e1e",
-    "estimator:MultiOutputClassifier": "3be4f18d5b7e6ae24649fae43249451b6e7d71c8c62f6e385ac0d8c8c517566b",
+    "estimator:MultiOutputClassifier": "9a6db812351ae3761796c8e627f031fcc9a1a8e168bad7825d4d5f56e1c2c29f",
     "estimator:MultiOutputRegressor": "8d5bb54683ea011ac596737d0ab4213a20727e6f5ff1620f49de834dc48be26c",
     "estimator:MultinomialNB": "c447a53505d9dd869c0905f38d1b176b6f7bcf73af8ec6c9af5f930f2dcf4f3e",
     "estimator:MultivariateNormalModel": "17358517bf322a2ba466e00ea1870a17f2b85cb1c9046a419f51a0d1115e5260",
@@ -732,7 +732,7 @@
     "estimator:distributed.uninterrupted_replay": "90de1a789823badb8347e4859a290cc837892dfd221896f6558f55d6f129caa8",
     "estimator:doors.gp-tanimoto-uint8-words": "c5dea1276e22224f62e6325581c7904a0bb48cbb970b629c4fb48bd5e98cbce5",
     "estimator:doors.knn-tanimoto-uint32": "1dd684bcac37ca611fc52a56202c2072eb577077adad68eb36447a4e3a1e1a7d",
-    "estimator:doors.labels-uint8": "2ea48f0f0365ab5492e41a4a03b1dbd426b397588dc1b8fc0795380c25bdc0b4",
+    "estimator:doors.labels-uint8": "3f31d0491c409cdc53999821f6d478f47c346874bce891c32017c8089501b2f0",
     "estimator:doors.scaler-partial-fit-flags": "04615ae16efc54c44cacfce86b46f2255abb40a49493deb07598f2abade7a466",
     "estimator:doors.wavelet-packet-set-node": "1aa9e456e4288f289deb99425ae26ac4b88d09dde5c60d732e9a91f11ad132db",
     "estimator:graph.attention_shared_projection": "9ae0cfe049d38257960181ceb7d57f5a3145e99906f54e49b94ac7e46ddffc42",

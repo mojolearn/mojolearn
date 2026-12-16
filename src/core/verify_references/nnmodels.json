@@ -2,16 +2,16 @@
   "unit": "nnmodels",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT nnmodels (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "reports": [
       "run.log"
     ],
-    "commit": "6714915945",
+    "commit": "08d67f04b7",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 306342125170394278,
+    "schema_hash": 222608987830716404,
     "new_version": true,
-    "explained": "explained.txt",
+    "explained": "w387-digests-moving.txt",
     "unit": "nnmodels",
     "lanes": 89
   },
