@@ -270,13 +270,10 @@ def line_counts(tree: Path, files, workers: int) -> dict[str, int]:
 
 
 def key_walk(tree: Path, roots: list[tuple[str, str]], workers: int) -> dict[str, set[str]]:
-    """{library: the files capi_split.closure (the verify key's and the seams' walk) reads}, the roots across threads."""
-    def walk(item):
-        name, root = item
-        order, _missing = capi_split.closure(tree, root)
-        return name, {p.relative_to(tree).as_posix() for p in order}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(workers, len(roots)))) as pool:
-        return dict(pool.map(walk, roots))
+    """{library: the files capi_split.closure (the verify key's and the seams' walk) reads}: the roots walked together
+    (capi_split.closures: each file parsed once, the frontier across `workers` processes)."""
+    return {name: {p.relative_to(tree).as_posix() for p in order}
+            for name, (order, _missing) in capi_split.closures(tree, roots, workers).items()}
 
 
 # ---------------------------------------------------------------- THE LIBRARY BUILD KEY
@@ -323,7 +320,8 @@ def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers:
     adj = adj if adj is not None else import_graph(tree, [r for _, r in roots], workers)
     ours = dict(pool_map(_closure_only, roots, adj, {}, workers))
     theirs = key_walk(tree, roots, workers)
-    seams = capi_split.seam_digests(tree, roots, workers, skip)
+    # the seams read the closures of this one walk (was: a second walk of every root, every file parsed again)
+    seams = capi_split.seam_digests(tree, roots, workers, skip, walked=theirs)
     files = {name: (set(ours[name]) | theirs[name]) - set(skip) for name, _ in roots}
     every = sorted(set().union(*files.values())) if files else []
 

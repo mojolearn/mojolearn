@@ -502,7 +502,27 @@ def stage(m, dest, unbuilt=()):
     return roots
 
 
-def closure(tree, rel):
+def _file_step(tree, here, listings):
+    """One file's step of `closure`: (the staged files HERE makes the compiler read, in the walk's order: each import's
+    files sorted, then every package initializer above HERE; the imports it could not find as `(file, module)`)."""
+    import bincache  # tools/ (on the path through tools/ops/stage.py's own insert, and below)
+    found, missing = [], []
+    for module, names in bincache.parse_imports(here.read_text(encoding="utf-8", errors="replace")):
+        got = bincache.resolve(module, names, here, [tree], listings)
+        if got is None:
+            missing.append((here.relative_to(tree).as_posix(), module))
+            continue
+        found += sorted(got)
+    parent = here.parent
+    while parent != tree and parent.is_relative_to(tree):
+        init = parent / "__init__.mojo"
+        if init.is_file():
+            found.append(init)
+        parent = parent.parent
+    return found, missing
+
+
+def closure(tree, rel, parsed=None):
     """The staged modules `rel` reaches, read as `stage` stages them (tools/ops/stage.py `sources`: tools/bincache.py
     parse_imports and resolve, and every package initializer above each file), and every import it could not find
     (`(file, module)`).
@@ -511,8 +531,9 @@ def closure(tree, rel):
     src/mixture/estimator.mojo:1701 `from checks.numerics import ...`, 35 product files) and no package initializer
     (`from a.b import c` compiles a/__init__.mojo and a/b/__init__.mojo). The compiler reads both, so the verify key and
     THE SEAMS digested less than a library compiles: an edit of such a file moved no key, the one defect a reuse key must
-    not have. One directory listing per directory per walk (`listings`)."""
-    import bincache  # tools/ (on the path through tools/ops/stage.py's own insert, and below)
+    not have. One directory listing per directory per walk (`listings`).
+    PARSED: {staged path: its `_file_step`} shared by the walks of one tree that does not change under them (`closures`):
+    a file in it is not read again, a file not in it is read and added. The walk's order and answer are the same."""
     tree = Path(tree)
     listings = {}
     seen, order, missing = {tree / rel}, [tree / rel], []
@@ -520,24 +541,77 @@ def closure(tree, rel):
     while at < len(order):
         here = order[at]
         at += 1
-        found = []
-        for module, names in bincache.parse_imports(here.read_text(encoding="utf-8", errors="replace")):
-            got = bincache.resolve(module, names, here, [tree], listings)
-            if got is None:
-                missing.append((here.relative_to(tree).as_posix(), module))
-                continue
-            found += sorted(got)
-        parent = here.parent
-        while parent != tree and parent.is_relative_to(tree):
-            init = parent / "__init__.mojo"
-            if init.is_file():
-                found.append(init)
-            parent = parent.parent
+        step = parsed.get(here) if parsed is not None else None
+        if step is None:
+            step = _file_step(tree, here, listings)
+            if parsed is not None:
+                parsed[here] = step
+        found, lost = step
+        missing += lost
         for nxt in found:
             if nxt not in seen and nxt.is_relative_to(tree):
                 seen.add(nxt)
                 order.append(nxt)
     return order, missing
+
+
+#: files per parse task of `closures` (check_sources.PARSE_CHUNK's size); a smaller frontier is parsed here
+CLOSURE_CHUNK = 32
+
+
+def _file_steps(tree, paths):
+    """`_file_step` over one chunk of files, in a worker process (its own listing cache)."""
+    listings = {}
+    return [(p, _file_step(tree, p, listings)) for p in paths]
+
+
+def closures(tree, roots, workers):
+    """{name: closure(tree, rel)} of every (name, rel) of ROOTS, each staged file read and parsed ONCE for all of them.
+    WHERE THE KEYS' TIME WENT (2026-12-16, box job of 32 cores: `verdict_table.py keys` 260 s at one core): every root's
+    `closure` read and parsed every file it reaches again, and one job asked for the front and 29 units three times over
+    one staging each (verify_keys; core_reach.key_walk and seam_digests in tree_facts): the core's files, which every
+    root reaches, were parsed some ninety times, on a thread pool the parse (pure Python) holds to one core. Now the
+    import frontier of all roots is parsed once, in chunks across WORKERS processes, and each root's walk reads those
+    steps: the same files in the same order, the same missing imports (`closure` with PARSED). A file that cannot be
+    read raises its error from the worker, as the walk raised it."""
+    tree = Path(tree)
+    parsed = {}
+    frontier = sorted({tree / rel for _name, rel in roots})
+    pool = None
+    try:
+        while frontier:
+            if workers > 1 and len(frontier) >= 2 * CLOSURE_CHUNK:
+                if pool is None:
+                    pool = concurrent.futures.ProcessPoolExecutor(max_workers=int(workers))
+                size = max(CLOSURE_CHUNK, -(-len(frontier) // (4 * int(workers))))
+                chunks = [frontier[i:i + size] for i in range(0, len(frontier), size)]
+                rows = [row for part in pool.map(_file_steps, [tree] * len(chunks), chunks) for row in part]
+            else:
+                rows = _file_steps(tree, frontier)
+            following = set()
+            for path, step in rows:
+                parsed[path] = step
+                following.update(f for f in step[0] if f.is_relative_to(tree))
+            frontier = sorted(following - parsed.keys())
+    finally:
+        if pool is not None:
+            pool.shutdown()
+    return {name: closure(tree, rel, parsed) for name, rel in roots}
+
+
+def file_digests(tree, rels, workers):
+    """{tree-relative path: sha256 of its bytes (raw digest)} of every one of RELS, each file read once, across WORKERS
+    threads (hashlib releases the lock on large reads): the digests a key folds in path order, made once per staging
+    instead of once per unit that reaches the file."""
+    tree = Path(tree)
+    rels = sorted(set(rels))
+
+    def one(rel):
+        return rel, hashlib.sha256((tree / rel).read_bytes()).digest()
+    if int(workers) <= 1 or len(rels) <= 1:
+        return dict(one(r) for r in rels)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(rels)))) as pool:
+        return dict(pool.map(one, rels))
 
 
 def lines_of(paths):
@@ -590,30 +664,30 @@ def identical_key_skip(tree, mode, flags):
     return skip
 
 
-def seam_digests(tree, roots, workers, skip=()):
+def seam_digests(tree, roots, workers, skip=(), walked=None):
     """THE SEAM OF EACH UNIT WITH THE FRONT (module note THE SEAMS; audit of lane fix-round2b): unit -> sha256 over the
     staged modules both the front's root and the unit's root reach (path and bytes, in path order), the code compiled
     on both sides of their seam, less `skip` (`identical_key_skip`: no identical library compiles them). {} when `roots`
-    holds no front. One closure walk per root, the roots split across a
-    thread pool of `workers` (file reads and hashes); the digests themselves are serial (one pass per unit)."""
+    holds no front. The roots are walked together (`closures`: each file parsed once, across `workers` processes)
+    unless WALKED gives {name: the tree-relative files its closure reads} from a walk of this tree already made
+    (core_reach.tree_facts); each file of a seam is hashed once (`file_digests`), not once per unit that shares it."""
     names = [n for n, _ in roots]
     if "front" not in names:
         return {}
     skip = frozenset(skip)
-
-    def walk(root):
-        order, _missing = closure(tree, root)
-        return {p.relative_to(tree).as_posix() for p in order} - skip
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(roots)))) as pool:
-        rels = dict(zip(names, pool.map(walk, [r for _, r in roots])))
+    if walked is None:
+        walked = {name: {p.relative_to(tree).as_posix() for p in order}
+                  for name, (order, _missing) in closures(tree, roots, workers).items()}
+    rels = {name: set(walked[name]) - skip for name in names}
+    shared = {name: sorted(rels[name] & rels["front"]) for name in names if name != "front"}
+    digest = file_digests(tree, [p for paths in shared.values() for p in paths], workers)
     out = {}
     for name in names:
         if name == "front":
             continue
         h = hashlib.sha256()
-        for path in sorted(rels[name] & rels["front"]):
-            h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
+        for path in shared[name]:
+            h.update(path.encode() + b"\0" + digest[path])
         out[name] = h.hexdigest()
     return out
 
@@ -1824,15 +1898,20 @@ def _closure_rels(tree, rel):
     return sorted(p.relative_to(tree).as_posix() for p in order)
 
 
-def _closure_digest(tree, rel, skip=(), rels=None):
+def _closure_digest(tree, rel, skip=(), rels=None, digests=None):
     """sha256 over the staged modules `rel` reaches (path and raw bytes, in path order), less `skip`, and how many it
-    reaches. `rels`: `_closure_rels` of it when the caller has walked already."""
+    reaches. `rels`: `_closure_rels` of it when the caller has walked already. `digests`: {path: sha256 of its bytes}
+    (`file_digests`) when the caller hashed the staging's files once; a path not in it is read here."""
     rels = _closure_rels(tree, rel) if rels is None else rels
+    digests = {} if digests is None else digests
     h = hashlib.sha256()
     for path in rels:
         if path in skip:
             continue
-        h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
+        raw = digests.get(path)
+        if raw is None:
+            raw = hashlib.sha256((tree / path).read_bytes()).digest()
+        h.update(path.encode() + b"\0" + raw)
     return h.hexdigest(), len(rels)
 
 
@@ -1874,19 +1953,19 @@ def verify_keys(m, target, mode, flags=None):
                 (tree / probe).write_text("".join("import %s\n" % r[:-5].replace("/", ".")
                                                   for r in u["member_rows"] + u["function_rows"]))
                 roots.append((u["unit"], probe))
-        # lane changed-only (2026-12-10): the closure walks are independent units (the front and one per unit): run
-        # across a thread pool as seam_digests does (file reads and hashes), workers from the host's cores
-        workers = max(1, min(len(roots), fanout.cores_allowed()))
+        # the closure walks of the front and every unit together (`closures`: each staged file parsed once, the import
+        # frontier across the allocation's cores in processes; was one walk per root on a thread pool, every root
+        # parsing the core again at one busy core), then every file of any closure hashed once (`file_digests`)
+        workers = max(1, fanout.cores_allowed())
         # audit changed-only (D1): the front is keyed without the version's literal only when its proof holds
         front_skip = KEY_FRONT_SKIP + ((KEY_VERSION_MODULE,) if _version_skip_holds(tree) else ())
         fast_only = identical_key_skip(tree, mode, flags)
-
-        def walk(named_root):
-            name, root = named_root
-            rels = _closure_rels(tree, root)
-            return rels, _closure_digest(tree, root, fast_only | set(front_skip if name == "front" else ()), rels)
-        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            both = dict(zip([n for n, _ in roots], pool.map(walk, roots)))
+        rels_of = {name: sorted(p.relative_to(tree).as_posix() for p in order)
+                   for name, (order, _missing) in closures(tree, roots, workers).items()}
+        digests = file_digests(tree, [p for rels in rels_of.values() for p in rels], workers)
+        both = {name: (rels_of[name], _closure_digest(tree, root, fast_only | set(front_skip if name == "front" else ()),
+                                                      rels_of[name], digests))
+                for name, root in roots}
         walked = {name: digest for name, (_rels, digest) in both.items()}
         front_digest, _n = walked["front"]
         # THE SOURCE KEY's common part (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): what

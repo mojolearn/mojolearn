@@ -145,7 +145,9 @@ def test_seam_digests_hash_only_the_code_both_sides_reach(tmp_path, monkeypatch)
         (tmp_path / name).write_text(text)
     reach = {"front.mojo": ["core/a.mojo", "core/b.mojo", "capi/front_only.mojo"],
              "unit.mojo": ["core/a.mojo", "x/unit_only.mojo"]}
-    monkeypatch.setattr(cs, "closure", lambda tree, root: ([tree / p for p in reach[root]], []))
+    # (the roots are walked together, capi_split.closures: the stand-in answers that walk)
+    monkeypatch.setattr(cs, "closures", lambda tree, roots, workers: {n: ([tree / p for p in reach[r]], [])
+                                                                       for n, r in roots})
     roots = [("front", "front.mojo"), ("trees", "unit.mojo")]
     first = cs.seam_digests(tmp_path, roots, 4)
     assert set(first) == {"trees"}
