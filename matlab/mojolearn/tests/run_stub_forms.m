@@ -26,7 +26,7 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles, ...
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
-         @t_given_positions_as_matlab_holds_them};
+         @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -376,6 +376,18 @@ function t_given_positions_as_matlab_holds_them()
 m = mojolearn.OrderedRMSE();
 m = m.fit(reshape(1:10, 5, 2), (1:5)', 'permutation', [3 1 5 2 4]);
 must(rline(stub_call('stub.last').call, 'value permutation'), 'sum=15');  % 3 + 1 + 5 + 2 + 4, not 10
+end
+
+function t_genes_as_matlab_counts_them()
+% (2026-12-16) spatial_autocorr's genes are marked "positions" in and out: MATLAB sends them as it holds them with
+% "__index_base__" 1 and the core takes the 1 once (the refusals of 0, p + 1 and a negative are the core's:
+% tests/native/spatial_autocorr_genes_base_check.mojo); first and last column of a 4 x 3 X
+X = single(reshape(1:12, 4, 3));
+conn = single([0 1 0 0; 1 0 1 0; 0 1 0 1; 0 0 1 0]);
+mojolearn.spatial_autocorr(X, conn, 'genes', int32([1 3]));
+rec = stub_call('stub.last').call;
+must(rline(rec, 'array genes'), 'rank=1 shape=2', 'sum=4');  % 1 + 3, not 0 + 2
+must(rline(rec, 'value __index_base__'), 'integer=1');
 end
 
 function t_model_bytes_and_path()

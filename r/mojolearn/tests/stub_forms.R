@@ -310,6 +310,30 @@ test_that("row positions R gives go as R holds them, from 1: OrderedRMSE fit(per
   expect_false(is.null(m$state))
 })
 
+test_that("spatial_autocorr's genes go and come as R counts them, from 1 (first and last column of X)", {
+  # (2026-12-16: core/schema/functions/graph.json marks spatial_autocorr's genes "positions" in and out; R sends them as
+  # it holds them with "__index_base__" 1, and the core takes the 1 off once and adds it to the answer, so R neither
+  # shifts nor checks: the stand-in's record shows the 1-based values R sent. The refusals of 0, p + 1 and a negative,
+  # and the omitted genes, are the core's: tests/native/spatial_autocorr_genes_base_check.mojo)
+  X <- matrix(as.double(1:12), nrow = 4, dimnames = list(NULL, c("g1", "g2", "g3")))
+  conn <- matrix(c(0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0), nrow = 4)
+  out <- spatial_autocorr(X, conn, genes = c(1L, ncol(X)))
+  rec <- stub_call("stub.last")$call
+  expect_true(has(record_line(rec, "array genes"), "dtype=I32", "rank=1 shape=2", "sum=4"), info = rec)  # 1 + 3
+  expect_true(has(record_line(rec, "value __index_base__"), "integer=1"), info = rec)
+  expect_true(is.integer(out$genes), info = class(out$genes))
+})
+
+test_that("the SingleCellExperiment autocorr frame names its rows by the genes as answered, from 1 (no + 1)", {
+  # (R/single_cell.R `.sce_pack` autocorr_frame: genes 1 and 3 are the first and the last feature; with the old + 1L
+  # the last would be NA and the first the second gene)
+  x <- matrix(0, nrow = 3, ncol = 2, dimnames = list(c("g1", "g2", "g3"), NULL))
+  result <- list(genes = c(3L, 1L), I = c(0.5, 0.25))
+  out <- mojolearn:::.sce_pack(x, list(kind = "autocorr_frame", drop = list()), NULL, result, list())
+  expect_identical(rownames(out), c("g3", "g1"))
+  expect_equal(out$I, c(0.5, 0.25))
+})
+
 test_that("a CSR container attribute (the unnamed indptr, indices, data) becomes the square sparse matrix", {
   if (!need("Matrix")) return(invisible())
   # (R/model.R `.ml_csr`: a "csr" container attribute is the unnamed list of its three arrays, no shape; was read as
