@@ -64,19 +64,9 @@ def test_linprog_answers_an_optimize_result_dict_with_attribute_access():
     assert isinstance(res.message, str)
 
 
-def test_solve_qp_answers_its_result_objects_and_leaves_the_inputs():
-    P = np.array([[4.0, 1.0], [1.0, 2.0]], dtype=np.float32)
-    q = np.array([1.0, 1.0], dtype=np.float32)
-    A = np.array([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]], dtype=np.float32)
-    l = np.array([1.0, 0.0, 0.0], dtype=np.float32)
-    u = np.array([1.0, 0.7, 0.7], dtype=np.float32)
-    keep = [a.tobytes() for a in (P, q, A, l, u)]
-    res = ml.optimize.solve_qp(P, q, A, l, u)
-    assert type(res).__name__ == "QPResult" and type(res.info).__name__ == "QPInfo"
-    assert np.asarray(res.x).dtype == np.float32 and np.asarray(res.x).shape == (2,)
-    assert np.asarray(res.y).shape == (3,)
-    assert isinstance(res.info.status, str)
-    assert [a.tobytes() for a in (P, q, A, l, u)] == keep
+# (Moved, 2026-12-16: test_solve_qp_answers_its_result_objects_and_leaves_the_inputs is test_stub_forms.py
+# test_a_result_class_answer_is_its_object_of_the_answered_fields; the values, extents and status text are verify's
+# optimize.solve_qp lane.)
 
 
 def _is_digest(text):

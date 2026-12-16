@@ -2467,6 +2467,16 @@ def test_a_result_class_answer_is_its_object_of_the_answered_fields():
     assert type(res).__name__ == "PortfolioResult"
     weights = np.asarray(res.weights)
     assert weights.dtype == np.float32 and weights.ndim == 1
+    # (old test_boundary_function_results.py test_solve_qp_answers_its_result_objects_and_leaves_the_inputs: the result
+    # class with a part, QPResult.info a QPInfo, and the caller's arrays left as they were)
+    arrays = [np.array([[4.0, 1.0], [1.0, 2.0]], np.float32), np.ones(2, np.float32),
+              np.array([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]], np.float32), np.array([1.0, 0.0, 0.0], np.float32),
+              np.array([1.0, 0.7, 0.7], np.float32)]
+    keep = [a.tobytes() for a in arrays]
+    qp = ml.optimize.solve_qp(*arrays)
+    assert type(qp).__name__ == "QPResult" and type(qp.info).__name__ == "QPInfo"
+    assert np.asarray(qp.x).dtype == np.float32 and np.asarray(qp.y).dtype == np.float32
+    assert [a.tobytes() for a in arrays] == keep
 
 
 def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
