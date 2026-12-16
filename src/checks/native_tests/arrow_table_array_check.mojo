@@ -12,7 +12,10 @@ a y, a function's array or a method's declared array given as a `mojolearn_table
                  column it encodes: the same array, written dtype and label dtype; a null index and a null dictionary
                  value are the column's nulls (NaN in a floating one, refused in an integer one); a sliced index array
                  and a dictionary with an offset; two chunks with different dictionaries; an index outside its
-                 dictionary is refused; a dictionary of text or of a temporal type is refused by its values' format
+                 dictionary is refused; a dictionary of text or of a temporal type is refused by its values' format;
+                 every index width and sign (int8 .. uint64; uint8 128 is value 128, a uint64 of 2^63 is outside); an
+                 empty dictionary under null indices; the dictionary's offset in its validity bitmap and in a boolean
+                 dictionary's bits; a dictionary of a dictionary and a released dictionary are refused in words
   accept         a reader that takes float32 only gets float32 (no second cast)
   y / weights    (lane caps2-core) the C boundary's y and sample_weight readers: uint8 and boolean labels written
                  int64 with their own label dtype kept, int32 weights written float64, an empty table keeps an address
@@ -494,6 +497,182 @@ def test_a_dictionary_of_text_or_of_a_temporal_type_is_refused_in_words() raises
     _ = text_column.array_at()
     _ = date_values.array_at()
     _ = date_column.array_at()
+
+
+def _raw_index(values: List[Int], width: Int) -> List[UInt64]:
+    """`values` as `width`-byte native (little-endian) integers, two's complement: an index buffer of any width."""
+    var words = _words(len(values), width)
+    var p = _U8P(unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(a fixture's values)
+        for b in range(width):  # small-loop(the bytes of one index)
+            p[i * width + b] = UInt8((values[i] >> (8 * b)) & 255)
+    return words^
+
+
+def test_every_index_width_and_sign_reads_the_plain_column() raises:
+    # the eight index types ("c" "C" "s" "S" "i" "I" "l" "L": int8 .. uint64) name the same values
+    var letters: List[Int] = [99, 67, 115, 83, 105, 73, 108, 76]
+    var sizes: List[Int] = [1, 1, 2, 2, 4, 4, 8, 8]
+    var long_values: List[Int] = [10, 20, 30]
+    var index: List[Int] = [2, 0, 1]
+    var plain: List[Int] = [30, 10, 20]
+    var decoded = _Column(108, 3, 0, _i64(plain), List[UInt8]())
+    var held_want = List[UInt64]()
+    var want = _one(decoded, 3, 0, held_want)
+    for which in range(len(letters)):  # small-loop(the eight index types)
+        var longs = _Column(108, 3, 0, _i64(long_values), List[UInt8]())
+        var column = _Column(letters[which], 3, 0, _raw_index(index, sizes[which]), List[UInt8]())
+        _encode(column, longs)
+        var held = List[UInt64]()
+        var got = _one(column, 3, 0, held)
+        require(_same_array(got, want), "indices of format " + String(letters[which]) + ": the plain int64 column")
+        _ = len(held)
+        _ = longs.array_at()
+        _ = column.array_at()
+    # an unsigned index is read unsigned: the byte 128 under uint8 names value 128 of 129; under int8 it is -128,
+    # outside every dictionary
+    var many = List[Int](length=129, fill=7)
+    many[128] = 42
+    var wide_dictionary = _Column(108, 129, 0, _i64(many), List[UInt8]())
+    var high: List[Int] = [128, 0]
+    var high_column = _Column(67, 2, 0, _raw_index(high, 1), List[UInt8]())
+    _encode(high_column, wide_dictionary)
+    var held_high = List[UInt64]()
+    var high_got = _one(high_column, 2, 0, held_high)
+    var hp = _I64P(unsafe_from_address=high_got.address)
+    require(hp[0] == 42 and hp[1] == 7, "a uint8 index of 128 is value 128")
+    var signed_column = _Column(99, 2, 0, _raw_index(high, 1), List[UInt8]())
+    _encode(signed_column, wide_dictionary)
+    require(_refusal_of(signed_column, 2).find("an index outside its dictionary") >= 0,
+            "the same byte under int8 indices is -128: refused")
+    # a uint64 index of 2^63 is outside every dictionary (never a negative number that wraps into it)
+    var huge: List[Int] = [0, -9223372036854775807 - 1]
+    var huge_column = _Column(76, 2, 0, _raw_index(huge, 8), List[UInt8]())
+    _encode(huge_column, wide_dictionary)
+    require(_refusal_of(huge_column, 2).find("an index outside its dictionary") >= 0, "a uint64 index of 2^63 is refused")
+    _ = len(held_want)
+    _ = decoded.array_at()
+    _ = len(held_high)
+    _ = wide_dictionary.array_at()
+    _ = high_column.array_at()
+    _ = signed_column.array_at()
+    _ = huge_column.array_at()
+
+
+def test_an_empty_dictionary_under_null_indices() raises:
+    # a dictionary of no values (no values buffer either) whose indices are all null: a floating one is the plain
+    # column of nulls (NaN), an integer one is refused as the plain integer column of nulls is; an index that is not
+    # null names a value the dictionary does not hold
+    var index: List[Int] = [0, 0]
+    var real_nulls: List[UInt8] = [UInt8(0)]  # both rows null
+    var no_reals = _Column(103, 0, 0, _words(0, 8), List[UInt8]())  # 'g': float64, 0 values
+    no_reals.buffers[1] = Int64(0)
+    var real_column = _Column(99, 2, 0, _i8(index), real_nulls^)
+    _encode(real_column, no_reals)
+    var plain: List[Float64] = [0.0, 0.0]
+    var plain_nulls: List[UInt8] = [UInt8(0)]
+    var decoded = _Column(103, 2, 0, _f64(plain), plain_nulls^)
+    var held_a = List[UInt64]()
+    var held_b = List[UInt64]()
+    var got = _one(real_column, 2, 0, held_a)
+    var p = _F64P(unsafe_from_address=got.address)
+    require(isnan(p[0]) and isnan(p[1]) and _same_array(got, _one(decoded, 2, 0, held_b)),
+            "an empty floating dictionary under null indices: the plain column of nulls")
+    var long_nulls: List[UInt8] = [UInt8(0)]
+    var no_longs = _Column(108, 0, 0, _words(0, 8), List[UInt8]())
+    no_longs.buffers[1] = Int64(0)
+    var long_column = _Column(99, 2, 0, _i8(index), long_nulls^)
+    _encode(long_column, no_longs)
+    require(_refusal_of(long_column, 2).find("missing value in Arrow integer or boolean storage") >= 0,
+            "an empty integer dictionary under null indices: refused as nulls of an integer column")
+    var named = _Column(99, 2, 0, _i8(index), List[UInt8]())
+    _encode(named, no_reals)
+    require(_refusal_of(named, 2).find("an index outside its dictionary") >= 0,
+            "index 0 of an empty dictionary is refused")
+    _ = len(held_a)
+    _ = len(held_b)
+    _ = no_reals.array_at()
+    _ = real_column.array_at()
+    _ = decoded.array_at()
+    _ = no_longs.array_at()
+    _ = long_column.array_at()
+    _ = named.array_at()
+
+
+def test_a_dictionary_offset_moves_its_validity_and_its_bits() raises:
+    # the dictionary array's offset counts in its validity bitmap too: values 9, 1, 2 from element 1 (1, 2), the
+    # bitmap 0b011 says element 2 (value 1 of the slice) is null. Read without the offset, value 1 would be 2.0
+    var real_values: List[Float64] = [9.0, 1.0, 2.0]
+    var value_validity: List[UInt8] = [UInt8(0b011)]
+    var reals = _Column(103, 2, 1, _f64(real_values), value_validity^)
+    var index: List[Int] = [0, 1, 0]
+    var column = _Column(99, 3, 0, _i8(index), List[UInt8]())
+    _encode(column, reals)
+    var plain: List[Float64] = [1.0, 0.0, 1.0]
+    var plain_validity: List[UInt8] = [UInt8(0b101)]  # row 1 is null
+    var decoded = _Column(103, 3, 0, _f64(plain), plain_validity^)
+    var held_a = List[UInt64]()
+    var held_b = List[UInt64]()
+    var got = _one(column, 3, 0, held_a)
+    var p = _F64P(unsafe_from_address=got.address)
+    require(p[0] == 1.0 and isnan(p[1]) and p[2] == 1.0 and _same_array(got, _one(decoded, 3, 0, held_b)),
+            "a dictionary's offset is added in its validity bitmap")
+    # a boolean dictionary's values are bits from its offset: bits 0b010 from bit 1 are true, false
+    var flag_words = _words(1, 1)
+    flag_words[0] = UInt64(0b010)
+    var flags = _Column(98, 2, 1, flag_words^, List[UInt8]())  # 'b': boolean
+    var flag_index: List[Int] = [0, 1, 1, 0]
+    var flag_column = _Column(99, 4, 0, _i8(flag_index), List[UInt8]())
+    _encode(flag_column, flags)
+    var plain_words = _words(1, 1)
+    plain_words[0] = UInt64(0b1001)
+    var flag_decoded = _Column(98, 4, 0, plain_words^, List[UInt8]())
+    var held_c = List[UInt64]()
+    var held_d = List[UInt64]()
+    var flag_got = _one(flag_column, 4, ADMIT_ACCEPT_CORE_REALS, held_c)
+    var fp = _I64P(unsafe_from_address=flag_got.address)
+    require(fp[0] == 1 and fp[1] == 0 and fp[2] == 0 and fp[3] == 1
+            and _same_array(flag_got, _one(flag_decoded, 4, ADMIT_ACCEPT_CORE_REALS, held_d)),
+            "a boolean dictionary with an offset: the plain boolean column")
+    _ = len(held_a)
+    _ = len(held_b)
+    _ = len(held_c)
+    _ = len(held_d)
+    _ = reals.array_at()
+    _ = column.array_at()
+    _ = decoded.array_at()
+    _ = flags.array_at()
+    _ = flag_column.array_at()
+    _ = flag_decoded.array_at()
+
+
+def test_a_dictionary_of_a_dictionary_and_a_released_dictionary_are_refused_in_words() raises:
+    var long_values: List[Int] = [1, 2]
+    var longs = _Column(108, 2, 0, _i64(long_values), List[UInt8]())
+    var index: List[Int] = [0, 1]
+    # a dictionary whose values are a dictionary again: its values' format is the inner dictionary's INDICES', never
+    # the column's numbers
+    var middle = _Column(99, 2, 0, _i8(index), List[UInt8]())
+    _encode(middle, longs)
+    var outer = _Column(99, 2, 0, _i8(index), List[UInt8]())
+    _encode(outer, middle)
+    require(_refusal_of(outer, 2).find("whose values are a dictionary again") >= 0,
+            "a dictionary of a dictionary is refused in words")
+    # the dictionary's own ArrowArray and ArrowSchema are exports: released (release word 0), nothing of them is read
+    var column = _Column(99, 2, 0, _i8(index), List[UInt8]())
+    _encode(column, longs)
+    require(_refusal_of(column, 2).byte_length() == 0, "admitted while its dictionary is not released")
+    longs.array[8] = Int64(0)
+    require(_refusal_of(column, 2).find("Arrow dictionary is already released") >= 0,
+            "a released dictionary array is refused")
+    longs.array[8] = Int64(1)
+    longs.schema[7] = Int64(0)
+    require(_refusal_of(column, 2).find("Arrow dictionary is already released") >= 0,
+            "a released dictionary schema is refused")
+    _ = longs.array_at()
+    _ = middle.array_at()
+    _ = outer.array_at()
+    _ = column.array_at()
 
 
 def test_a_float32_only_reader_gets_float32() raises:
