@@ -2,14 +2,15 @@ diff --git a/autograd/layers.mojo b/autograd/layers.mojo
 index d0f9e8b009..8e47291574 100644
 --- a/autograd/layers.mojo
 +++ b/autograd/layers.mojo
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  from autograd.tape import Tape, Tensor, BackwardRules
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
  from sequence.exec_trait import Exec
  from sequence.ops import FP, Args
  from sequence.layernorm import LN_FOLD_BLOCK, ln_fold_rows
-@@ -34,6 +35,12 @@ struct NeuralRules(BackwardRules):
+@@ -35,6 +36,12 @@
                  GnnRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
                  return
              raise Error("unknown neural backward rule")

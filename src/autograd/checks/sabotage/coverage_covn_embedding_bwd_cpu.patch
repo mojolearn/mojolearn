@@ -2,14 +2,15 @@ diff --git a/autograd/tape.mojo b/autograd/tape.mojo
 index 0f7aef7766..fce41d8780 100644
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  from sequence.exec_trait import Exec
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
  from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
  from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
  from sequence.mlp import (
-@@ -2899,6 +2900,8 @@ struct Tape(Movable):
+@@ -2907,6 +2908,8 @@
                          var e_keys = dummy_ptr()
                          if e_plan == AG_EMB_PLAN_SORT:
                              e_keys = self._alloc(ex, embedding_perm_words(e_plan, e_n))

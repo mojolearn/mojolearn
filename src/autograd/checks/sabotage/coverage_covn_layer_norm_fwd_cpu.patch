@@ -2,14 +2,15 @@ diff --git a/autograd/layers.mojo b/autograd/layers.mojo
 index d0f9e8b009..815ad6e383 100644
 --- a/autograd/layers.mojo
 +++ b/autograd/layers.mojo
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  from autograd.tape import Tape, Tensor, BackwardRules
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
  from sequence.exec_trait import Exec
  from sequence.ops import FP, Args
  from sequence.layernorm import LN_FOLD_BLOCK, ln_fold_rows
-@@ -58,7 +59,10 @@ def layer_norm[E: Exec](
+@@ -59,7 +60,10 @@
      var output = tape.reserve(ex, m * d)
      var mean = tape.reserve(ex, m)
      var rstd = tape.reserve(ex, m)

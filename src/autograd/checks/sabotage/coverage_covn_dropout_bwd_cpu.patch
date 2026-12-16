@@ -2,14 +2,15 @@ diff --git a/autograd/tape.mojo b/autograd/tape.mojo
 index 0f7aef7766..5b8ab38168 100644
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  from sequence.exec_trait import Exec
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
  from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
  from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
  from sequence.mlp import (
-@@ -2844,6 +2845,8 @@ struct Tape(Movable):
+@@ -2852,6 +2853,8 @@
                          var a = n.saved
                          a.p0 = n.grad
                          a.p1 = contribution

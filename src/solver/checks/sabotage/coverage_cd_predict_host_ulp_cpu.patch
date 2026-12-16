@@ -2,8 +2,8 @@ diff --git a/solver/mojolearn_solver_host_impl.mojo b/solver/mojolearn_solver_ho
 index ae98094dbc..21d90ba97a 100644
 --- a/solver/mojolearn_solver_host_impl.mojo
 +++ b/solver/mojolearn_solver_host_impl.mojo
-@@ -1,6 +1,8 @@
- # SPDX-License-Identifier: Apache-2.0
+@@ -2,6 +2,8 @@
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  """Typed host solver bodies moved word for word from bindings/_mojolearn_solver_host.mojo."""
  from core.hostptr import f32_ptr, i32_ptr, read_f32
 +from std.memory import bitcast  # SABOTAGE coverage (sab-arms-67)
@@ -11,7 +11,7 @@ index ae98094dbc..21d90ba97a 100644
  from checks.kernel_matrix import (
      COLUMN_CPU,
      TARGET_COLUMN,
-@@ -128,6 +130,8 @@ def cd_predict_host_into(
+@@ -49,6 +51,8 @@
          if intercept != Float32(0.0):
              v = ftz(v + intercept)
          op[i] = v

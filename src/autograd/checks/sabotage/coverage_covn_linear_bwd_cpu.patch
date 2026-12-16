@@ -2,13 +2,14 @@ diff --git a/autograd/tape.mojo b/autograd/tape.mojo
 index 0f7aef7766..82a9f43c82 100644
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
  # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 +from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
  from sequence.exec_trait import Exec
  from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
  from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
-@@ -2422,6 +2423,8 @@ struct Tape(Movable):
+@@ -2430,6 +2431,8 @@
          elif edge == 2:
              if fuse_db:
                  return  # written by edge 1's launch
