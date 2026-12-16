@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Named block operations on the common native descriptor transport. All math,
 # transfer, reports and retained stages remain in the existing Mamba owners.
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from std.sys.compile import is_defined
 from mamba.native_decode_dispatch import mamba_decode_operation
 from mamba.native_tape_dispatch import mamba_tape_operation
@@ -95,8 +95,6 @@ def mamba3_prefill_image_caps() -> Int:
     Python entries (`mamba3_prefill_session_*`)."""
     # TOMBSTONE: MOJOLEARN_MAMBA3_LEGACY_FRESH_PREFILL (unmeasured old path: no fresh-prefill session) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at d28d0a8014.
     # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_LEGACY_FRESH_PREFILL.expdel2-08-base.patch; record in docs/TOMBSTONES.md.
-    comptime if not (GLOBAL_NUMERIC_MODE <= NUMERIC_IDENTICAL):
-        return 0
     var caps = MAMBA3_CAP_SESSION_PREFILL
     comptime if IDN_MAMBA3_REPORTS_ON_REQUEST:
         caps |= MAMBA3_CAP_REPORTS_OPTIONAL
