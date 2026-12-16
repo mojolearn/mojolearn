@@ -118,6 +118,15 @@ def test_positions_params_and_keyword_inputs():
     assert "counted from 1 as R counts" in r_template.param_doc(e, root)
     assert "counted from 1" not in r_template.param_doc(e, {"name": "alpha", "doc": "The penalty."})
     assert r_template.position_doc({"name": "permutation", "positions": True}) == r_template.POSITION_DOC
+    # (2026-12-16) a function's doc line names what it takes and answers from 1 (spatial_autocorr's genes, in and
+    # out); a hidden output and an unmarked one are not named; a function with none says nothing
+    f = {"arrays": [{"name": "X"}, {"name": "genes", "positions": True}], "params": [{"name": "mode"}],
+         "outputs": [{"name": "genes", "positions": True}, {"name": "I"}, {"name": "_at", "positions": True,
+                                                                          "hidden": True}]}
+    said = r_template.function_positions_doc(f)
+    assert said == (" Positions count from 1 as R counts (given: genes; answered: genes); 0 and negative positions"
+                    " are refused."), said
+    assert r_template.function_positions_doc({"arrays": [], "params": [], "outputs": [{"name": "I"}]}) == ""
 
 
 def test_none_compose_model_file_and_public_names():

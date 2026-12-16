@@ -398,6 +398,23 @@ def position_doc(p):
     return POSITION_DOC if p.get("positions") else ""
 
 
+def function_positions_doc(f):
+    """(2026-12-16) One sentence on a function's doc line and man page naming what it takes and answers as positions
+    counted from 1 (the manifest's "positions" arrays, parameters and visible outputs: spatial_autocorr's genes, in
+    and out), so a module environment's page, which lists no arguments, says it too. Nothing for a function with none."""
+    given = ([a["name"] for a in f.get("arrays") or [] if a.get("positions")]
+             + [p["name"] for p in f.get("params") or [] if p.get("positions")])
+    answered = [o["name"] for o in f.get("outputs") or [] if o.get("positions") and not o.get("hidden")]
+    parts = []
+    if given:
+        parts.append("given: " + ", ".join(given))
+    if answered:
+        parts.append("answered: " + ", ".join(answered))
+    if not parts:
+        return ""
+    return " Positions count from 1 as R counts (%s); 0 and negative positions are refused." % "; ".join(parts)
+
+
 def param_doc(e, p):
     return "%s%s%s" % (doc_line(p["doc"]), position_doc(p), column_doc(e, p))
 
@@ -1195,8 +1212,9 @@ def function_target(f):
 
 
 def function_doc(f):
-    """A function's doc line, with its core name where the name rule renamed it."""
-    return doc_line(f["doc"]) + renamed_note(f["name"], r_function_name(f["name"], f["module"]))
+    """A function's doc line, with its core name where the name rule renamed it, and what it counts from 1."""
+    return (doc_line(f["doc"]) + renamed_note(f["name"], r_function_name(f["name"], f["module"]))
+            + function_positions_doc(f))
 
 
 def constant_doc(c):
@@ -1423,7 +1441,8 @@ def function_pages(plans):
             args.append(("...", "nothing positional: the parameters after it are given by name."))
         # (lane adapter-names: the page of a renamed function says its core name)
         rname = r_function_name(f["name"], f["module"])
-        pages[rname] = rd_page(rname, f["doc"].rstrip("."), f["doc"] + renamed_note(f["name"], rname),
+        pages[rname] = rd_page(rname, f["doc"].rstrip("."),
+                               f["doc"] + renamed_note(f["name"], rname) + function_positions_doc(f),
                                [(rname, None, function_r_formals(f))], args, "its outputs, by name. " + INT_OUTPUT_DOC)
     return pages
 
