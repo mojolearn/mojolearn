@@ -757,11 +757,17 @@ def test_array_is_described_in_the_dtype_it_was_made():
     assert rt._descriptor(rt._strided_in(labels, "a")).dtype == rt._W["DTYPE_U16"]
 
 
+def lends():
+    r = call("stub.lends", result_object=True)
+    return int(r.lent), int(r.released)
+
+
 def test_array_dlpack_export_is_the_cores_and_refuses_what_it_cannot_lend():
-    # (old test_device_arrays.py test_an_array_exports_dlpack_without_a_copy / ..._arrow_pycapsule_interface: the
-    # capsule is the core's mojolearn_dlpack_lend / mojolearn_arrow_lend, the native check
-    # src/checks/native_tests/interchange_check.mojo; here what the Array refuses in Python and that the export
-    # reaches the core)
+    # (old test_device_arrays.py test_an_array_exports_dlpack_without_a_copy: the capsule is made by the library,
+    # mojolearn_dlpack_lend, over the Array's own bytes, and released once when its consumer lets it go; what the core
+    # writes into it is the native check src/checks/native_tests/interchange_check.mojo; here what the Array refuses in
+    # Python, that numpy reads the capsule as a view of the Array's memory, and that the lend is released exactly once)
+    import gc
     a = rt.Array(bytearray(np.arange(6, dtype=np.float32).tobytes()), "<f4", (2, 3))
     assert a.__dlpack_device__() == (1, 0)
     with pytest.raises(BufferError):
@@ -770,10 +776,41 @@ def test_array_dlpack_export_is_the_cores_and_refuses_what_it_cannot_lend():
         a.__dlpack__(stream=1)
     with pytest.raises(BufferError):
         a.__dlpack__(dl_device=(2, 0))
-    with pytest.raises(NotImplementedError, match="mojolearn_dlpack_lend"):
-        a.__dlpack__()
-    with pytest.raises(NotImplementedError, match="mojolearn_arrow_lend"):
-        a.__arrow_c_array__()
+    gc.collect()
+    lent, released = lends()
+    view = np.from_dlpack(a)
+    assert view.shape == (2, 3) and view.dtype == np.float32
+    assert view.__array_interface__["data"][0] == a.address  # the Array's own memory
+    assert view.tolist() == [[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]]
+    assert lends() == (lent + 1, released)  # (held while numpy's array lives)
+    del view
+    gc.collect()
+    assert lends() == (lent + 1, released + 1)  # released once, by numpy's deleter
+    capsule = a.__dlpack__()  # never consumed: its destructor calls the deleter, once
+    del capsule
+    gc.collect()
+    assert lends() == (lent + 2, released + 2)
+
+
+def test_an_array_exports_the_arrow_pycapsule_interface():
+    # (old test_device_arrays.py test_an_array_exports_the_arrow_pycapsule_interface: mojolearn_arrow_lend fills the
+    # Arrow structs over the Array's own bytes; pyarrow is in the test environment, a missing one fails here)
+    import gc
+    import pyarrow as pa
+    gc.collect()
+    lent, released = lends()
+    a = rt.Array(bytearray(np.arange(4, dtype=np.float64).tobytes()), "<f8", (4,))
+    got = pa.array(a)
+    assert got.type == pa.float64() and got.to_pylist() == [0.0, 1.0, 2.0, 3.0]
+    m = rt.Array(bytearray(np.arange(6, dtype=np.int32).tobytes()), "<i4", (3, 2))
+    rows = pa.array(m)
+    assert rows.type == pa.list_(pa.int32(), 2) and rows.to_pylist() == [[0, 1], [2, 3], [4, 5]]
+    assert lends()[0] == lent + 2
+    del got, rows
+    gc.collect()
+    assert lends() == (lent + 2, released + 2)  # each lend released once, when pyarrow let its structs go
+    with pytest.raises(ValueError, match="rank 3"):
+        rt.Array(bytearray(32), "<f4", (2, 2, 2)).__arrow_c_array__()
 
 
 # ---- B. exceptions (old test_boundary_exceptions_sessions.py, test_runtime.py test_error_kinds_keep_the_core_text,
