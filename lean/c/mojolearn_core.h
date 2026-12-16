@@ -2689,7 +2689,8 @@ int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int6
  * dtype (a one-column X of float32, int32 or int64: by the strided X rule); a FIXED-SIZE LIST "+w:N" of integers or floats (a matrix in one
  * buffer, one chunk, no null) is the rows x N strided matrix it is, by pointer where its dtype is taken. Any other
  * Arrow input is written ONCE as before (several chunks, a null: NaN in a floating column, refused in an integer or
- * boolean one; booleans, which are bits; several columns, whose buffers are apart). Strings and dictionaries: X of
+ * boolean one; booleans, which are bits; several columns, whose buffers are apart). A DICTIONARY of numbers is the
+ * number column it encodes (value[index]; a null index or a null value is a null). Strings and dictionaries of strings: X of
  * GradientBoosting's cat_features (keys), refused in words elsewhere. Release: the core never calls `release` of a
  * table piece (borrowed for the call, as every descriptor); the caller releases each struct once after the call,
  * itself or through mojolearn_arrow_release.

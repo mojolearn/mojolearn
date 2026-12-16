@@ -28,8 +28,9 @@ model.predict(X)
 - A table is read in its column order. Its columns are copied once into one matrix of the common type of
   its columns, the same type an array of those columns would have: integer and floating columns together
   give floating point, boolean columns count as integers. The table itself is never changed.
-- Boolean, integer and floating columns are read. A categorical (dictionary) column, a text column or a
-  date column is refused with the column's name; encode it as numbers first.
+- Boolean, integer and floating columns are read. A categorical (dictionary-encoded) column whose
+  categories are numbers is read as the numbers it encodes. A categorical column of text, a text column or
+  a date column is refused with the column's name; encode it as numbers first.
 - A missing value in a floating column is read as NaN, as pandas reads it: an estimator that refuses NaN
   refuses it with the same message, and one that accepts NaN (such as the imputers) treats it as missing.
   A missing value in an integer or boolean column is refused.
