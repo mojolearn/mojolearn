@@ -6695,6 +6695,8 @@ class _Estimator:
                     declared = {s[0] for s in specs}
                     tree = None
                     for k, s in enumerate(specs):
+                        if k in gone:
+                            continue  # absent for this call: nothing of it is read (it is left out of the answer below)
                         name, kind, per = s[0], s[1], s[4]
                         if not per and ((len(s) > 5 and s[5]) or (len(s) > 6 and s[6] in _NAMES_FORMS)):
                             # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
