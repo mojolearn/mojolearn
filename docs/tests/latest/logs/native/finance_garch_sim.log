@@ -1,10 +1,9 @@
-1910967 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x523f80000000, nodemask=1)
 
 Running 4 tests for bin/tsgen/ts_finance_garch_sim.mojo 
-    PASS [ 145.618 ] test_normal_moments
-    PASS [ 185.289 ] test_student_t_moments
-    PASS [ 26.720 ] test_forecast_mode
-    PASS [ 0.109 ] test_seed
+    PASS [ 37.109 ] test_normal_moments
+    PASS [ 54.946 ] test_student_t_moments
+    PASS [ 8.786 ] test_forecast_mode
+    PASS [ 0.059 ] test_seed
 --------
-Summary [ 357.737 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 100.900 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

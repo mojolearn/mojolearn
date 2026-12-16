@@ -1,5 +1,5 @@
 check: parallel_archive_entry
-own_sha256: 41229f52b2ec825043be0494771dea38e9a88401a1a4fb7a1fa0c2a4144282ea
+own_sha256: 624580e7b0f3bccc1174c4acdb9a395e206d650c23aacab28297dcc38c1fe6f0
 rc: 0
 seconds: 0
 cases: 1
@@ -7,11 +7,9 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
-3217475 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1afe00000000, nodemask=2)
-3217487 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x126700000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parallel_archive_entry.mojo 
-    PASS [ 3.233 ] test_unpublished_then_published_cases
+    PASS [ 8.241 ] test_unpublished_then_published_cases
 --------
-Summary [ 3.233 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.241 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,6 @@
-1909947 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x100c40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_gp_fold.mojo 
-    PASS [ 0.125 ] test_host_fixtures
+    PASS [ 0.059 ] test_host_fixtures
 --------
-Summary [ 0.125 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.059 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

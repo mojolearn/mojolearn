@@ -1,22 +1,21 @@
-2520680 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50b700000000, nodemask=1)
 
 Running 16 tests for bin/tslink-inc/native/parity_b_models2_check.mojo 
-    PASS [ 2.738 ] test_nmf_refused_fit_publishes_nothing
-    PASS [ 2.323 ] test_nmf_transform_keeps_fit
-    PASS [ 29.721 ] test_nmf_method_shapes
-    PASS [ 0.522 ] test_nmf_ignored_w_h
-    PASS [ 0.398 ] test_pca_full_wide_fast
-    PASS [ 1.910 ] test_ann_search_stable
-    PASS [ 0.228 ] test_ivf_extend_appends
-    PASS [ 0.114 ] test_ivf_extend_refused_unchanged
-    PASS [ 0.464 ] test_kernel_ridge_column_target
-    PASS [ 5.544 ] test_phenograph_graph
-    PASS [ 1.353 ] test_phenograph_labels_and_cut
-    PASS [ 3.462 ] test_phenograph_leiden_forms
-    PASS [ 0.311 ] test_phenograph_refusals
-    PASS [ 0.033 ] test_phenograph_non_finite
-    PASS [ 0.542 ] test_rp_inverse_gaussian
-    PASS [ 0.257 ] test_rp_inverse_sparse
+    PASS [ 1.064 ] test_nmf_refused_fit_publishes_nothing
+    PASS [ 0.443 ] test_nmf_transform_keeps_fit
+    PASS [ 3.540 ] test_nmf_method_shapes
+    PASS [ 0.178 ] test_nmf_ignored_w_h
+    PASS [ 0.180 ] test_pca_full_wide_fast
+    PASS [ 0.757 ] test_ann_search_stable
+    PASS [ 0.111 ] test_ivf_extend_appends
+    PASS [ 0.049 ] test_ivf_extend_refused_unchanged
+    PASS [ 0.355 ] test_kernel_ridge_column_target
+    PASS [ 2.734 ] test_phenograph_graph
+    PASS [ 0.938 ] test_phenograph_labels_and_cut
+    PASS [ 2.079 ] test_phenograph_leiden_forms
+    PASS [ 0.146 ] test_phenograph_refusals
+    PASS [ 0.014 ] test_phenograph_non_finite
+    PASS [ 0.277 ] test_rp_inverse_gaussian
+    PASS [ 0.126 ] test_rp_inverse_sparse
 --------
-Summary [ 49.928 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 12.999 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

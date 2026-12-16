@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_fitted_digest.mojo 
-    PASS [ 2.867 ] test_same
-    PASS [ 0.400 ] test_changes
-    PASS [ 0.037 ] test_layout
-    PASS [ 83.172 ] test_by_hand
-    PASS [ 346.184 ] test_layouts
-    PASS [ 0.919 ] test_pooled_prepare
+    PASS [ 1.062 ] test_same
+    PASS [ 8.618 ] test_changes
+    PASS [ 0.843 ] test_layout
+    PASS [ 104.290 ] test_by_hand
+    PASS [ 612.627 ] test_layouts
+    PASS [ 7.612 ] test_pooled_prepare
 --------
-Summary [ 433.582 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 735.054 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

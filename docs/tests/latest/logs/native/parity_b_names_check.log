@@ -1,14 +1,13 @@
-2519133 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x734240000000, nodemask=1)
 
 Running 8 tests for bin/tslink-inc/native/parity_b_names_check.mojo 
-    PASS [ 2.993 ] test_one_to_one_names
-    PASS [ 3.153 ] test_class_prefixed_names
-    PASS [ 0.719 ] test_polynomial_names
-    PASS [ 2.685 ] test_selected_names
-    PASS [ 0.318 ] test_spline_names
-    PASS [ 0.366 ] test_isotonic_name
-    PASS [ 0.758 ] test_imputer_drops_empty
-    PASS [ 0.305 ] test_not_fitted
+    PASS [ 1.194 ] test_one_to_one_names
+    PASS [ 1.739 ] test_class_prefixed_names
+    PASS [ 0.480 ] test_polynomial_names
+    PASS [ 3.292 ] test_selected_names
+    PASS [ 0.170 ] test_spline_names
+    PASS [ 0.154 ] test_isotonic_name
+    PASS [ 1.161 ] test_imputer_drops_empty
+    PASS [ 0.180 ] test_not_fitted
 --------
-Summary [ 11.300 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 8.372 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

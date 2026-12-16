@@ -1,16 +1,15 @@
 check: vdf_scope_trees4_fold
-own_sha256: 587a9fd5ce527368c53cc4b4c695ad4075591e936a8681663c18c27b7a4863bd
+own_sha256: 1204e29708555e4b53a2f5cbbe299d05e7943dc1eb786d5ad376be36071cdef4
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 33792
 --- first error ---
-2505889 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58af80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_trees4_fold.mojo 
-    PASS [ 0.402 ] test_host_fixtures
+    PASS [ 0.875 ] test_host_fixtures
 --------
-Summary [ 0.402 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.875 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

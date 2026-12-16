@@ -1,16 +1,15 @@
 check: svc_accuracy_native
-own_sha256: 8cfa2c5418049f2ae0785d836a4820481b8c0c46c6e88f496c339b9404484e95
+own_sha256: 784adcd5d283c72f0e040e1f75520ecfcdc8be7aceea1110271c543418c04a62
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 29696
 --- first error ---
-3176472 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5908c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_svc_accuracy_native.mojo 
-    PASS [ 2.747 ] test_host_fixtures
+    PASS [ 1.446 ] test_host_fixtures
 --------
-Summary [ 2.747 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.446 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

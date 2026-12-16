@@ -1,16 +1,15 @@
 check: kernel_methods_cells
-own_sha256: 92c6523bb7e2d40fa6057f32786424ca33e52b59148d01dc18e6c68ec2f1a9c9
+own_sha256: d1ea49f7a5a0c07d66612290edb8076d2b4237f2a4d667948c0ab2f4cf753113
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-3258863 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x392100000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_kernel_methods_cells.mojo 
-    PASS [ 2.453 ] test_host_fixtures
+    PASS [ 11.083 ] test_host_fixtures
 --------
-Summary [ 2.453 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.083 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

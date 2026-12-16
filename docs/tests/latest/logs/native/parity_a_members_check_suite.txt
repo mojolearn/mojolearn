@@ -1,17 +1,15 @@
 check: parity_a_members_check_suite
 own_sha256: ba263bfdf1867e759c9b8b3ff132a8b2b16e6afca9019d577ad29871a915b06a
 rc: 0
-seconds: 3
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 39936
 --- first error ---
-2514162 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71b180000000, nodemask=1)
-2514162 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38d380000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_members_check_suite.mojo 
-    PASS [ 2317.418 ] test_members_imputers_and_explainers
+    PASS [ 1134.432 ] test_members_imputers_and_explainers
 --------
-Summary [ 2317.418 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1134.432 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

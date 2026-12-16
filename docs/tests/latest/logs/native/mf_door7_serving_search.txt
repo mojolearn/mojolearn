@@ -1,16 +1,15 @@
 check: mf_door7_serving_search
-own_sha256: 0dd468ec6bd9f980c5317cb79cc97e16c2e0c28948b1a2b40b44fff667bfd29b
+own_sha256: 1b5e612a21e9df2f565d14623beae33fd124fe35229d67b369516e9b3aeb8fdc
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 29696
 --- first error ---
-1886402 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a46c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_door7_serving_search.mojo 
-    PASS [ 3.036 ] test_mf_door7_serving_search
+    PASS [ 2.217 ] test_mf_door7_serving_search
 --------
-Summary [ 3.036 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.217 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

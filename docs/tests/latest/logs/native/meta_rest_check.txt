@@ -1,23 +1,22 @@
 check: meta_rest_check
-own_sha256: 90b08ddb4748409d0fb34dca0a84ea65533746512dcf2e552e6c6c0786d6e5dd
+own_sha256: 9a0bbb1bdac47fab24b5976fd0c3c786164da5708223fcf19afb272b78fd9e79
 rc: 0
 seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-1884912 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x708180000000, nodemask=1)
 
 Running 8 tests for bin/tsgen/ts_meta_rest_check.mojo 
-    PASS [ 8.773 ] test_archive_is_version_three
-    PASS [ 0.017 ] test_foreign_node_round_trip
-    PASS [ 0.362 ] test_own_library_node_loads_here
-    PASS [ 0.018 ] test_unreachable_library_is_refused_in_words
-    PASS [ 0.046 ] test_settings_made_by_a_library
-    PASS [ 0.018 ] test_which_nested_position_is_foreign
-    PASS [ 0.115 ] test_which_nested_plan_is_foreign
-    PASS [ 0.012 ] test_search_foreign_base
+    PASS [ 4.819 ] test_archive_is_version_three
+    PASS [ 0.002 ] test_foreign_node_round_trip
+    PASS [ 0.183 ] test_own_library_node_loads_here
+    PASS [ 0.005 ] test_unreachable_library_is_refused_in_words
+    PASS [ 0.011 ] test_settings_made_by_a_library
+    PASS [ 0.012 ] test_which_nested_position_is_foreign
+    PASS [ 0.079 ] test_which_nested_plan_is_foreign
+    PASS [ 0.006 ] test_search_foreign_base
 --------
-Summary [ 9.364 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 5.120 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

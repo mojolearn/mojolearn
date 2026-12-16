@@ -1,13 +1,12 @@
-1887346 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a0140000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_causal_member_check.mojo 
-    PASS [ 3.558 ] test_propensity_intercept
-    PASS [ 0.299 ] test_ipw_horvitz_thompson
-    PASS [ 2.924 ] test_dr_intercept_without_x
-    PASS [ 0.189 ] test_match_pairs
-    PASS [ 0.908 ] test_s_learner_coef_row
-    PASS [ 0.426 ] test_t_learner_effect
-    PASS [ 0.941 ] test_x_learner_coef_rows
+    PASS [ 9.515 ] test_propensity_intercept
+    PASS [ 0.182 ] test_ipw_horvitz_thompson
+    PASS [ 3.419 ] test_dr_intercept_without_x
+    PASS [ 0.113 ] test_match_pairs
+    PASS [ 5.713 ] test_s_learner_coef_row
+    PASS [ 0.630 ] test_t_learner_effect
+    PASS [ 1.229 ] test_x_learner_coef_rows
 --------
-Summary [ 9.248 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 20.804 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,9 @@
-2510903 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a9240000000, nodemask=2)
-2511042 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12cec0000000, nodemask=1)
 
 Running 4 tests for bin/tslink-inc/native/lock_device_kernel_check.mojo 
-    PASS [ 38.721 ] test_gaussian_process_regressor_threads
-    PASS [ 15.581 ] test_kernel_ridge_threads
-    PASS [ 20.916 ] test_rbf_sampler_threads
-    PASS [ 12.110 ] test_nystroem_threads
+    PASS [ 30.962 ] test_gaussian_process_regressor_threads
+    PASS [ 7.219 ] test_kernel_ridge_threads
+    PASS [ 13.544 ] test_rbf_sampler_threads
+    PASS [ 3.364 ] test_nystroem_threads
 --------
-Summary [ 87.329 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 55.090 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

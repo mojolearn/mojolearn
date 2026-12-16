@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_arena_scopes_live.mojo 
-    PASS [ 0.043 ] test_scopes_live_count
+    PASS [ 0.026 ] test_scopes_live_count
 --------
-Summary [ 0.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.026 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

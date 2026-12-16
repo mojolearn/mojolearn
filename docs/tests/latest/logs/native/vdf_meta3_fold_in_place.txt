@@ -1,16 +1,15 @@
 check: vdf_meta3_fold_in_place
-own_sha256: e25ef5a67277be9396f283532f93c32d260ce5b27789170cc8cbde40f14f0f44
+own_sha256: 12eb96362e51be8fa689afaa8dcbd0f7abdce2ad37517a057988e296aa28d8e5
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-3211896 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x331580000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_vdf_meta3_fold_in_place.mojo 
-    PASS [ 13.644 ] test_host_fixtures
+    PASS [ 18.564 ] test_host_fixtures
 --------
-Summary [ 13.644 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.564 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

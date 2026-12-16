@@ -1,17 +1,16 @@
 check: session_ops_pool
-own_sha256: 2c198d2ebf701f616e725c90b6ff40d295f175f7c5744cf680f391ef1961a606
+own_sha256: f71c784198ae8a74893157ba91af2bcb8215ff15b1d8b06750b22fb8437c19be
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
-1906754 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11c100000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_session_ops_pool.mojo 
-    PASS [ 50.044 ] test_session_ops_pool_cases
-    PASS [ 0.054 ] test_session_ops_pool_refusals
+    PASS [ 26.070 ] test_session_ops_pool_cases
+    PASS [ 0.029 ] test_session_ops_pool_refusals
 --------
-Summary [ 50.098 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 26.100 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

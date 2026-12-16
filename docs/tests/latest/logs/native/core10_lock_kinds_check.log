@@ -1,8 +1,7 @@
-2509030 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59d340000000, nodemask=2)
 
 Running 2 tests for bin/tslink-inc/native/core10_lock_kinds_check.mojo 
-    PASS [ 6.268 ] test_freed_kinds_carry_the_bits
-    PASS [ 3.179 ] test_item6_traced_kinds_off_the_process_lock
+    PASS [ 2.749 ] test_freed_kinds_carry_the_bits
+    PASS [ 1.457 ] test_item6_traced_kinds_off_the_process_lock
 --------
-Summary [ 9.447 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 4.206 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

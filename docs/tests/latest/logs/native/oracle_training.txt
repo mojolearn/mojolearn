@@ -1,17 +1,15 @@
 check: oracle_training
-own_sha256: a6f47399416299d9ba4fee71620a63610b109301db06208ffe8b2ce1d0439506
+own_sha256: b88051e8590db1856aad3249a78e6c500ab0c8f44d1ef4f4696be4acb69f34de
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 29696
 --- first error ---
-3234500 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b3840000000, nodemask=2)
-3234508 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x510bc0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_training.mojo 
-    PASS [ 117.970 ] test_training_oracle
+    PASS [ 152.352 ] test_training_oracle
 --------
-Summary [ 117.970 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 152.352 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

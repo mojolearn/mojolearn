@@ -1,17 +1,15 @@
 check: parity_a_embedding_check
-own_sha256: 15191724229c3945ff025eb510c0b24052dc13a103b95c0e4666cbed291314a3
+own_sha256: 58a7b3c5c85d4f66a2018de164eb4541cd3f2ed93c87fdc6c7f9cf0d8d7b9023
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 35840
 --- first error ---
-3233773 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x380780000000, nodemask=2)
-3233776 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13d400000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_embedding_check.mojo 
-    PASS [ 0.968 ] test_embedding_refuses_the_first_bad_input
+    PASS [ 1.027 ] test_embedding_refuses_the_first_bad_input
 --------
-Summary [ 0.968 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.027 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

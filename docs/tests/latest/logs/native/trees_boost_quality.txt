@@ -1,18 +1,17 @@
 check: trees_boost_quality
-own_sha256: 20826d035eb5433a72324559161db21492398ad665e72ea8c72c1d46fc0d1a70
+own_sha256: ea2776f5d851ea5f40144413bf03eefc8f841b760ba9fd998ff5dbbe26082dac
 rc: 0
-seconds: 3
+seconds: 4
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-2505736 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196280000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_trees_boost_quality.mojo 
-    PASS [ 180.218 ] test_random_trees_embedding
-    PASS [ 588.614 ] test_dart
-    PASS [ 1374.849 ] test_dart_options
+    PASS [ 163.802 ] test_random_trees_embedding
+    PASS [ 705.915 ] test_dart
+    PASS [ 2208.859 ] test_dart_options
 --------
-Summary [ 2143.683 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 3078.577 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

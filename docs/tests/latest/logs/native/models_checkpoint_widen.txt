@@ -1,17 +1,15 @@
 check: models_checkpoint_widen
-own_sha256: 819808ea09c1eff756029c69809c5f592ecb7fa2e5ea5fc61a4cddc3fa0614a0
+own_sha256: 33ea9ea45866a5f0251fe5f0070ed6815e867e8d491eb316f284c264da6feb10
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 31744
 --- first error ---
-3215546 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0240000000, nodemask=2)
-3215546 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x503c00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_models_checkpoint_widen.mojo 
-    PASS [ 2.129 ] test_widen_every_bit_pattern
+    PASS [ 7.987 ] test_widen_every_bit_pattern
 --------
-Summary [ 2.129 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.987 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

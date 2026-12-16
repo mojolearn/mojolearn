@@ -1,20 +1,19 @@
 check: radius_vote
-own_sha256: 8cc49eb132d43ca3b3cb8afe2258bd882adfd3938e579d380425fed5ffb9010e
+own_sha256: 239b7c99251d8dd3da346302206cc89b7e58f2907979d9a8edabaf2fe0446900
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 34816
 --- first error ---
-3231529 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x513f80000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_radius_vote.mojo 
-    PASS [ 0.175 ] test_classifier_uniform
-    PASS [ 0.003 ] test_classifier_distance
-    PASS [ 0.002 ] test_regressor
-    PASS [ 0.014 ] test_compaction
+    PASS [ 0.098 ] test_classifier_uniform
+    PASS [ 0.002 ] test_classifier_distance
+    PASS [ 0.003 ] test_regressor
+    PASS [ 0.010 ] test_compaction
     PASS [ 0.001 ] test_weight_refusals_and_mode
 --------
-Summary [ 0.197 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.115 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

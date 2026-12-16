@@ -1,16 +1,15 @@
 check: parity_a_neural_block_check
-own_sha256: cbcb08942dacf062072b4399c9acc085f1e7f54c4dbe3b7ed639b07c075e6b50
+own_sha256: 1d8f98af6ac89f9e75b58cfa480497d66c08e60489dce7a672397097841d26ed
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28400
+maxrss_kb: 34816
 --- first error ---
-1918312 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a5d80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_neural_block_check.mojo 
-    PASS [ 9.221 ] test_parity_neural_blocks
+    PASS [ 13.902 ] test_parity_neural_blocks
 --------
-Summary [ 9.221 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.902 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

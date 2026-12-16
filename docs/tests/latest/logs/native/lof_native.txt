@@ -1,16 +1,15 @@
 check: lof_native
-own_sha256: 5345bf1cdd85051ef7c8ec033b94af57442204943df8cef0a7399fa9d918d161
+own_sha256: b1e027f24742ce8a8132c31cc8c6bd9bdbf2fcb009d36e38c37ed9355d52f5bb
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 27648
 --- first error ---
-3215094 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x191a00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_lof_native.mojo 
-    PASS [ 5.749 ] test_lof_native
+    PASS [ 2.365 ] test_lof_native
 --------
-Summary [ 5.749 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.365 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

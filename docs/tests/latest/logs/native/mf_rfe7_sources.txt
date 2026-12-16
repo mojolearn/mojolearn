@@ -1,17 +1,15 @@
 check: mf_rfe7_sources
-own_sha256: 837d122a651822a5b2e69c89eb60c17a63ab1b45587786dc4e6695e37054d941
+own_sha256: 0250710c01fcb98f3aebac2c5a8c697d6a7ca9007c5ac757f9bf6e4b8ce8204d
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
-1915544 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50f740000000, nodemask=1)
-1915717 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b6040000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_rfe7_sources.mojo 
-    PASS [ 7.606 ] test_mf_rfe7_sources
+    PASS [ 5.519 ] test_mf_rfe7_sources
 --------
-Summary [ 7.606 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.519 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

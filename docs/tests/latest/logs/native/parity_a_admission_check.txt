@@ -1,17 +1,16 @@
 check: parity_a_admission_check
-own_sha256: d7349ac91bab104074a63cbdbe57b68eccd6a8029cb580816b82bd343a6a12c3
+own_sha256: 651fc5f6186bf58ec07f50b38e181e865bf2442307506d26eab761f1201d743d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 31744
 --- first error ---
-2398679 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50b440000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_parity_a_admission_check.mojo 
-    PASS [ 0.025 ] test_x_shape_status
-    PASS [ 5.394 ] test_x_shape_words
+    PASS [ 0.008 ] test_x_shape_status
+    PASS [ 3.243 ] test_x_shape_words
 --------
-Summary [ 5.419 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.251 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: core_import_lower
-own_sha256: cc25009344a3d00d6dbbdcdc437ccdb3eab0fb41d12ab486692881d1bddc7223
+own_sha256: 4adc0cfe893ad0c433e12a8780c136335844c2e526ea37ac1f6a523bcbc97aa2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 29696
 --- first error ---
-1903971 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x590900000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_import_lower.mojo 
-    PASS [ 40.978 ] test_import_lower
+    PASS [ 4.187 ] test_import_lower
 --------
-Summary [ 40.978 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.187 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

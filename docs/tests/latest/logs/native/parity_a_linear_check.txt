@@ -1,16 +1,15 @@
 check: parity_a_linear_check
-own_sha256: 57c5a844d7fe320a2ac8d9a051105080bad912dd5f84cfeb7416d13182a6fbd9
+own_sha256: b360e05eb162b3035f331980d735c66c86cadae39b8cbd1b7da994114c7abdd2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 29696
 --- first error ---
-3118462 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19c400000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_linear_check.mojo 
-    PASS [ 333.687 ] test_parity_linear
+    PASS [ 154.268 ] test_parity_linear
 --------
-Summary [ 333.687 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 154.268 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

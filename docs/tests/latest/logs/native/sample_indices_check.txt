@@ -1,5 +1,5 @@
 check: sample_indices_check
-own_sha256: a59843ac6d1409246150bdff761bb439b6aaf91443b64df0e0ff473a589885e4
+own_sha256: 5c93c35222527859a7b64c06634416de06fdecc260e6f092ecfca19af4570bb5
 rc: 0
 seconds: 0
 cases: 1
@@ -18,7 +18,7 @@ maxrss_kb: 30720
   all gates pass
 
 Running 1 tests for bin/tsgen/ts_sample_indices_check.mojo 
-    PASS [ 33.107 ] test_sample_indices
+    PASS [ 8.700 ] test_sample_indices
 --------
-Summary [ 33.107 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.700 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

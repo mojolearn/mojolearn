@@ -1,4 +1,3 @@
-3227079 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bc640000000, nodemask=2)
 PASS permutation/n1 digest 4953163356653287321 4953163356653287321
 PASS permutation/n2 digest 11126319849012771067 11126319849012771067
 PASS permutation/n37 digest 7619666773946052137 1392992640554151465
@@ -16,7 +15,7 @@ PASS dropout/refusals 2
 PASS data_checks
 
 Running 1 tests for bin/tsgen/ts_autograd_data_cpu.mojo 
-    PASS [ 5.519 ] test_data_cpu
+    PASS [ 2.767 ] test_data_cpu
 --------
-Summary [ 5.519 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.767 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

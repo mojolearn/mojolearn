@@ -1,20 +1,18 @@
 check: parity_b_score_check
 own_sha256: fac8154c70af8dc2f561797ce651fe13eac124eb8efc14455d9328351695251b
 rc: 0
-seconds: 2
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-2516806 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x500080000000, nodemask=1)
-2516806 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ac240000000, nodemask=2)
 
 Running 4 tests for bin/tslink-inc/native/parity_b_score_check.mojo 
-    PASS [ 618.763 ] test_regressor_score_is_r2
-    PASS [ 1192.678 ] test_classifier_score_is_accuracy
-    PASS [ 13.741 ] test_score_refusals
-    PASS [ 0.297 ] test_ridgecv
+    PASS [ 298.373 ] test_regressor_score_is_r2
+    PASS [ 652.249 ] test_classifier_score_is_accuracy
+    PASS [ 5.710 ] test_score_refusals
+    PASS [ 0.187 ] test_ridgecv
 --------
-Summary [ 1825.481 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 956.520 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

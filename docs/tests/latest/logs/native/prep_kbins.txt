@@ -1,19 +1,18 @@
 check: prep_kbins
-own_sha256: 343ab68dad8b244512c3e8b4380f91953130620c0baa0d69cd329a77728063e8
+own_sha256: 62f9ab5c7ebb955df80fb2a70860d5adebaf066a5842774ff86108878551515a
 rc: 0
 seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 33792
 --- first error ---
-1912794 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x192f80000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_kbins.mojo 
-    PASS [ 20.391 ] test_strategies
-    PASS [ 5.106 ] test_onehot
-    PASS [ 13.232 ] test_kbins_quantile_methods
-    PASS [ 21.512 ] test_kbins_sample_weight
+    PASS [ 20.808 ] test_strategies
+    PASS [ 4.964 ] test_onehot
+    PASS [ 8.209 ] test_kbins_quantile_methods
+    PASS [ 7.598 ] test_kbins_sample_weight
 --------
-Summary [ 60.242 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 41.579 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

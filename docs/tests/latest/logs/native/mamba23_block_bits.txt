@@ -1,24 +1,22 @@
 check: mamba23_block_bits
-own_sha256: 1d028dc14c19d8a5b02dd7c1c7078f5dcc703fac5d450be7013fef2f26176bba
+own_sha256: c741c94f2dd73491a9a63d0c25ea41b7a24a3580d00d466444fa2dc1c2fd0e51
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3227816 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bacc0000000, nodemask=2)
 MAMBA23_BITS m2_base_b2_l4_d32 digest 14912188677600475767
 MAMBA23_BITS m2_base_b3_l4_d64 digest 10523122758857245856
 MAMBA23_BITS m2_base_b1_l257_d64 digest 3193373610580126618
-3227816 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bad00000000, nodemask=2)
 MAMBA23_BITS m3_base_b2_l4_d32 digest 7573674033153616323
 MAMBA23_BITS m3_base_b3_l4_d64 digest 6538667904596569363
 MAMBA23_BITS m3_base_b1_l65_d64 digest 3872673350742692436
 
 Running 2 tests for bin/tsgen/ts_mamba23_block_bits.mojo 
-    PASS [ 163.064 ] test_mamba2_block_bits
-    PASS [ 62.127 ] test_mamba3_block_bits
+    PASS [ 280.912 ] test_mamba2_block_bits
+    PASS [ 86.448 ] test_mamba3_block_bits
 --------
-Summary [ 225.192 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 367.360 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

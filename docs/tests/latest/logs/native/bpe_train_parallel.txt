@@ -1,0 +1,20 @@
+check: bpe_train_parallel
+own_sha256: 2fe1dbcdf91b27b72d68b25c1b750202357b4182bc32f28929f972835fc88264
+rc: 0
+seconds: 1
+cases: 6
+failed_cases: 0
+skipped: 0
+maxrss_kb: 34816
+--- first error ---
+
+Running 6 tests for bin/tsgen/ts_bpe_train_parallel.mojo 
+    PASS [ 1010.206 ] test_every_split_gives_the_stated_vocabulary
+    PASS [ 52.921 ] test_the_order_of_documents_does_not_matter
+    PASS [ 1.199 ] test_the_reversed_tie_break_changes_a_corpus_that_ties
+    PASS [ 0.861 ] test_a_document_may_be_cut_where_part_cut_says
+    PASS [ 0.092 ] test_no_cut_falls_after_a_whitespace_character
+    PASS [ 1.994 ] test_equal_hashes_do_not_join_two_pre_tokens
+--------
+Summary [ 1067.276 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+

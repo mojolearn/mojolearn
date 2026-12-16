@@ -1,17 +1,16 @@
 check: training_chunked_lm_head_check
-own_sha256: 7252fbbb817a32d81ff7e5bd888eff6d7721988caf08c4ef31c1ce8baf3f8067
+own_sha256: 91f78dfca9bfe993cdc1ddb3508f4c2150838b6245582acbda1a7ec8e0bfdbc1
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3233169 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bcbc0000000, nodemask=2)
 CHUNKED_LM_HEAD_V2_OK
 
 Running 1 tests for bin/tsgen/ts_training_chunked_lm_head_check.mojo 
-    PASS [ 0.698 ] test_run_checks
+    PASS [ 0.517 ] test_run_checks
 --------
-Summary [ 0.698 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.517 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

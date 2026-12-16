@@ -1,20 +1,19 @@
 check: thin7_core_check
-own_sha256: ae9c97eaec56393c34f2762a427d9aae22378190c8ccfdc63cec7894e0b13126
+own_sha256: 86c6dcc459e6ec925a92b45af76d74b1f3cd136b83c912da208fc66b2b954101
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
-1905505 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b3780000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_thin7_core_check.mojo 
-    PASS [ 0.002 ] test_item_rank
-    PASS [ 0.237 ] test_bool_attribute_copy
-    PASS [ 2.037 ] test_schema_words
-    PASS [ 0.024 ] test_mapping_type_rule
-    PASS [ 0.042 ] test_mapping_answer
+    PASS [ 0.001 ] test_item_rank
+    PASS [ 0.092 ] test_bool_attribute_copy
+    PASS [ 10.348 ] test_schema_words
+    PASS [ 0.013 ] test_mapping_type_rule
+    PASS [ 0.022 ] test_mapping_answer
 --------
-Summary [ 2.344 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 10.478 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

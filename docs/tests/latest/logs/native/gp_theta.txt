@@ -1,16 +1,15 @@
 check: gp_theta
-own_sha256: d0ad6b5f89d021f2121c0700b1c7e89ab2c6288f1c69c75731efccc5fe6cc966
+own_sha256: 15f3fd8e166a74e6faef15636bb918bf6faa06ab3c07fc1f7c633762f2916690
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-3223435 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x398ac0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_gp_theta.mojo 
-    PASS [ 1.331 ] test_gp_theta
+    PASS [ 4.682 ] test_gp_theta
 --------
-Summary [ 1.331 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.682 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

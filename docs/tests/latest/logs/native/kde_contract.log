@@ -1,7 +1,6 @@
-63099 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7889c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_kde_contract.mojo 
-    PASS [ 3.788 ] test_fixture
+    PASS [ 12.982 ] test_fixture
 --------
-Summary [ 3.788 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.982 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

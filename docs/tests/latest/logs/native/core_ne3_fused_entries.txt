@@ -1,16 +1,15 @@
 check: core_ne3_fused_entries
-own_sha256: 6845345ec5c0fb0be77c8df3e9776a6bb1118572e7e327e65aed3b11414fea39
+own_sha256: c0b165050c2a8dd4de14d690929f6de381f26bfc4879b06afdfbcfdcd2db2f07
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 33792
 --- first error ---
-1901383 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x188b40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_ne3_fused_entries.mojo 
-    PASS [ 17.249 ] test_fixtures
+    PASS [ 33.816 ] test_fixtures
 --------
-Summary [ 17.249 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 33.816 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

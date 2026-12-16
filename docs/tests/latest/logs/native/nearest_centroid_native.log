@@ -1,8 +1,7 @@
-3240422 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x384440000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_nearest_centroid_native.mojo 
-    PASS [ 0.570 ] test_fit_query
-    PASS [ 0.051 ] test_empty
+    PASS [ 3.078 ] test_fit_query
+    PASS [ 0.756 ] test_empty
 --------
-Summary [ 0.622 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.834 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

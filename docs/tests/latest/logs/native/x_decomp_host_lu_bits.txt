@@ -1,16 +1,16 @@
 check: x_decomp_host_lu_bits
-own_sha256: 264184a981a0b1fd3055b25248eff47189355db7170000bd94a6098d4824c451
+own_sha256: 0e0e4cbe72ab1012678205ec52662d9f96d966687c01ed72c7e62c89f4b9cdcf
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
+  5307 lu factors host: == oracle, bit for bit
+  5308 lu_solve host: == oracle, bit for bit
   5307 lu tie below the diagonal, pivots host: == oracle, bit for bit
   5307 lu tie below the diagonal, factors host: == oracle, bit for bit
-  5308 lu_solve forward order: fixture separates (31 cells differ between the spellings)
-  5308 lu_solve host: == oracle, bit for bit
   5308 lu_solve 'T' forward order: fixture separates (23 cells differ between the spellings)
   5308 lu_solve trans host: == oracle, bit for bit
   host LU fused vs split trailing update: fixture separates (8126 cells differ between the spellings)
@@ -18,7 +18,7 @@ maxrss_kb: 26624
   host LU pivots n 100: == oracle, bit for bit
 
 Running 1 tests for bin/tsgen/ts_x_decomp_host_lu_bits.mojo 
-    PASS [ 6.678 ] test_host_lu_bits
+    PASS [ 1.371 ] test_host_lu_bits
 --------
-Summary [ 6.678 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.371 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

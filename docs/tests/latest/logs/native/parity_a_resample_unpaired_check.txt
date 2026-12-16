@@ -1,16 +1,15 @@
 check: parity_a_resample_unpaired_check
-own_sha256: 95670fad281df9122c5368a2ff813a09909257699001aa402c4602b3b8a74218
+own_sha256: 269ff2b9bcd58e9baa898b0f001e497b7f3a9ed091f664a6862ae8f8e286a511
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3223963 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58ce40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_resample_unpaired_check.mojo 
-    PASS [ 238.684 ] test_unpaired_bootstrap
+    PASS [ 472.017 ] test_unpaired_bootstrap
 --------
-Summary [ 238.684 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 472.017 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

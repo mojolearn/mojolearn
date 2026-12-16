@@ -1,19 +1,18 @@
 check: gp_fingerprint_kernels
-own_sha256: 30dccfaf600169d4935e9546d99fc9a969021083526465b2d8ff211dc1f0263c
+own_sha256: 2d1f38bdd358e2466a5fd09df06e1877621cc61c56b98ceda908de9880a0560d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3223076 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x580540000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_gp_fingerprint_kernels.mojo 
     PASS [ 0.005 ] test_cells
-    PASS [ 0.325 ] test_dense_equals_bits
-    PASS [ 1.700 ] test_matrix_diag_gradient
-    PASS [ 0.035 ] test_rebuild_and_refusals
+    PASS [ 0.221 ] test_dense_equals_bits
+    PASS [ 4.603 ] test_matrix_diag_gradient
+    PASS [ 0.028 ] test_rebuild_and_refusals
 --------
-Summary [ 2.067 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 4.857 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

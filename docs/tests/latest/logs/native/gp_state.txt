@@ -1,15 +1,15 @@
 check: gp_state
-own_sha256: d7aff5f3caac5b45b4853bea280663033cb9a7797f98185ee4502b01f2fc6708
+own_sha256: bcb083d4712b1aec811094d3a9e11ed38247064027a282984c3fca384ba784df
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 35840
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gp_state.mojo 
-    PASS [ 10.797 ] test_fixture
+    PASS [ 1.640 ] test_fixture
 --------
-Summary [ 10.797 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.640 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

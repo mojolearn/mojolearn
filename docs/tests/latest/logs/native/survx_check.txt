@@ -1,16 +1,15 @@
 check: survx_check
-own_sha256: 8a2d2fefac756b6e7268e81c99f41572118ada2e67e6483ab86baa6ff683c83d
+own_sha256: f2db0448bfb819930eb2e670a5e9e91215f59ac12bcc955c227af6feeb4bba4f
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-3222442 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bbd80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_survx_check.mojo 
-    PASS [ 0.496 ] test_survx
+    PASS [ 0.273 ] test_survx
 --------
-Summary [ 0.496 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.273 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

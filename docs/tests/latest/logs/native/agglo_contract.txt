@@ -1,15 +1,15 @@
 check: agglo_contract
-own_sha256: 6792cd8ebcaa45677e7e08eb7d79e35995c9ed4495db9555f6b0fd53abc8c471
+own_sha256: 8d15c44d4990f8205fb47a16ef75be9599a3792065032f9d22cea5479a4e436f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_agglo_contract.mojo 
-    PASS [ 6.900 ] test_agglo_contract
+    PASS [ 4.406 ] test_agglo_contract
 --------
-Summary [ 6.900 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.406 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

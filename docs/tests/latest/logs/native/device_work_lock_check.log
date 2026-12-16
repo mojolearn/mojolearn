@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_device_work_lock_check.mojo 
-    PASS [ 6.555 ] test_threads_serialized
-    PASS [ 3.258 ] test_reentrant_and_cpu
-    PASS [ 6.336 ] test_lend_to_split
-    PASS [ 0.659 ] test_rank_with_own_plan_owns_its_device
+    PASS [ 7.320 ] test_threads_serialized
+    PASS [ 3.960 ] test_reentrant_and_cpu
+    PASS [ 13.784 ] test_lend_to_split
+    PASS [ 0.503 ] test_rank_with_own_plan_owns_its_device
 --------
-Summary [ 16.810 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 25.568 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

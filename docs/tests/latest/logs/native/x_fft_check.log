@@ -1,21 +1,19 @@
-3239679 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x134d80000000, nodemask=1)
-3239685 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b0500000000, nodemask=2)
 
 Running 14 tests for bin/tsgen/ts_x_fft_check.mojo 
-    PASS [ 0.151 ] test_twiddle_rule
-    PASS [ 0.007 ] test_radix_rule
-    PASS [ 1.859 ] test_fft_lengths_against_dft
-    PASS [ 0.892 ] test_roundtrip_and_ortho
-    PASS [ 1.855 ] test_real_forms
-    PASS [ 0.015 ] test_inner_axis
-    PASS [ 0.324 ] test_shift
-    PASS [ 0.496 ] test_freq
-    PASS [ 1.809 ] test_sht_grids
-    PASS [ 1.374 ] test_sht_constant_and_roundtrip
-    PASS [ 2.515 ] test_vsht_table_closed_forms
-    PASS [ 1.531 ] test_vsht_roundtrip
-    PASS [ 1.669 ] test_tables_kept
+    PASS [ 0.098 ] test_twiddle_rule
+    PASS [ 0.003 ] test_radix_rule
+    PASS [ 5.273 ] test_fft_lengths_against_dft
+    PASS [ 2.466 ] test_roundtrip_and_ortho
+    PASS [ 10.994 ] test_real_forms
+    PASS [ 0.010 ] test_inner_axis
+    PASS [ 3.082 ] test_shift
+    PASS [ 1.642 ] test_freq
+    PASS [ 7.642 ] test_sht_grids
+    PASS [ 6.811 ] test_sht_constant_and_roundtrip
+    PASS [ 7.671 ] test_vsht_table_closed_forms
+    PASS [ 13.337 ] test_vsht_roundtrip
+    PASS [ 9.884 ] test_tables_kept
     PASS [ 0.001 ] test_sht_resident_table
 --------
-Summary [ 14.504 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 68.919 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

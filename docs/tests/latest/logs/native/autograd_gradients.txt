@@ -1,11 +1,11 @@
 check: autograd_gradients
-own_sha256: 11ad33ad5eede5114e2cac8868a727440903ccd7ea4f6827e0a7fde99ea4e2ac
+own_sha256: d4f310df1bb900ca55465711f1c52c0c31efd238a65090aa1bc164c2e81bb836
 rc: 0
 seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
 PASS refusal grad_of_unreached
 PASS refusal inferred_root
@@ -17,8 +17,8 @@ PASS higher refusals=7
 PASS higher-order cases=50
 
 Running 2 tests for bin/tsgen/ts_autograd_gradients.mojo 
-    PASS [ 1.320 ] test_gradients_then_lifecycle
-    PASS [ 3.077 ] test_higher
+    PASS [ 0.737 ] test_gradients_then_lifecycle
+    PASS [ 1.429 ] test_higher
 --------
-Summary [ 4.397 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2.167 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

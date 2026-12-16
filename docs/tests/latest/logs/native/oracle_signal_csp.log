@@ -1,8 +1,7 @@
-3215946 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x781b40000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_oracle_signal_csp.mojo 
-    PASS [ 0.587 ] test_signal_csp_by_hand
-    PASS [ 104.093 ] test_signal_csp_oracle
+    PASS [ 1.202 ] test_signal_csp_by_hand
+    PASS [ 89.077 ] test_signal_csp_oracle
 --------
-Summary [ 104.680 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 90.280 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

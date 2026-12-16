@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_logistic_config.mojo 
-    PASS [ 3.581 ] test_scalar_fixture
-    PASS [ 1.116 ] test_strength_fixture
-    PASS [ 1.673 ] test_tolerance_fixture
-    PASS [ 0.659 ] test_admission_fixture
+    PASS [ 10.413 ] test_scalar_fixture
+    PASS [ 3.879 ] test_strength_fixture
+    PASS [ 0.868 ] test_tolerance_fixture
+    PASS [ 0.433 ] test_admission_fixture
 --------
-Summary [ 7.031 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 15.595 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

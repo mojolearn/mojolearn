@@ -1,17 +1,15 @@
 check: byte_lm_entry
-own_sha256: e8b70205dcdae33153ea4a1eb49848bc08200f483a161b229f01b9290136637b
+own_sha256: b7f325605dca74021ced811cc7be38811ca61ef207f5a7494b98462b3d1dc66a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 31744
 --- first error ---
-3224172 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x736f40000000, nodemask=1)
-3224180 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b5300000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_byte_lm_entry.mojo 
-    PASS [ 2.164 ] test_unpublished_then_published_cases
+    PASS [ 9.039 ] test_unpublished_then_published_cases
 --------
-Summary [ 2.164 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,20 +1,19 @@
 check: x_cluster_harmony_check
-own_sha256: a8877e66de71ef83700653ad229c2f764d405b40d0366068b76e737ce4a94b54
+own_sha256: 6767c1befd54b2b0b141230ff9d6bc6f40a0b25c6d28730dd07f9e86391fbf02
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-3217697 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ac540000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_x_cluster_harmony_check.mojo 
-    PASS [ 0.242 ] test_ridge_correction_by_hand
-    PASS [ 0.005 ] test_update_order_and_blocks
-    PASS [ 58.859 ] test_full_fit_invariants
-    PASS [ 25.452 ] test_lambda_estimation
-    PASS [ 22.907 ] test_reference_batch_stays
+    PASS [ 0.135 ] test_ridge_correction_by_hand
+    PASS [ 0.004 ] test_update_order_and_blocks
+    PASS [ 89.145 ] test_full_fit_invariants
+    PASS [ 31.149 ] test_lambda_estimation
+    PASS [ 40.057 ] test_reference_batch_stays
 --------
-Summary [ 107.467 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 160.492 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

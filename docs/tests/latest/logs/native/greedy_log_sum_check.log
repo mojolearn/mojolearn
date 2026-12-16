@@ -1,4 +1,3 @@
-3140546 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b76c0000000, nodemask=2)
   col 0 budget 15 : 15 borders exact
   col 1 budget 100 : 100 borders exact
   col 2 budget 37 : 37 borders exact
@@ -128,7 +127,7 @@
   all 126 cases match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_greedy_log_sum_check.mojo 
-    PASS [ 8.450 ] test_greedy_log_sum
+    PASS [ 2.948 ] test_greedy_log_sum
 --------
-Summary [ 8.450 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.948 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

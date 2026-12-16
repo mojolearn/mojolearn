@@ -1,24 +1,24 @@
 check: sequential_lengths
-own_sha256: aa3870e207cc94dab59b9b0876dceb1c24844cec19ca5dea3b0f717ebf90c7e2
+own_sha256: 0a1a1a7bc954a468e1d5bb0fecd8fffabbdad1769bb5661011d6342195f8fcf4
 rc: 0
-seconds: 3
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 108544
+maxrss_kb: 110636
 --- first error ---
 SEQUENTIAL_LENGTHS gru alone: 6 rows, one SGD step padded == unpadded (every parameter word); padded batch predictions == each row alone
 SEQUENTIAL_LENGTHS gru alone digest 3805882426587263396
 SEQUENTIAL_LENGTHS lstm alone: 6 rows, one SGD step padded == unpadded (every parameter word); padded batch predictions == each row alone
 SEQUENTIAL_LENGTHS lstm alone digest 9593359847248914422
-SEQUENTIAL_LENGTHS baseline lstm tracks: loss 0.40588233 -> 0.00443451 held-out accuracy 0.9765625
-SEQUENTIAL_LENGTHS baseline lstm digest 3332548280807212473
 SEQUENTIAL_LENGTHS baseline gru tracks: loss 0.1624003 -> 0.014921508 held-out accuracy 0.984375
 SEQUENTIAL_LENGTHS baseline gru digest 3318784180619388061
+SEQUENTIAL_LENGTHS baseline lstm tracks: loss 0.40588233 -> 0.00443451 held-out accuracy 0.9765625
+SEQUENTIAL_LENGTHS baseline lstm digest 3332548280807212473
 PASS SEQUENTIAL_LENGTHS 10
 
 Running 1 tests for bin/tsgen/ts_sequential_lengths.mojo 
-    PASS [ 1421.150 ] test_sequential_lengths
+    PASS [ 276.590 ] test_sequential_lengths
 --------
-Summary [ 1421.150 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 276.590 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

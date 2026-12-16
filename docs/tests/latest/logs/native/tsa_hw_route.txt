@@ -1,20 +1,19 @@
 check: tsa_hw_route
-own_sha256: 5153e30afa7a90efb670590f6fbe84e0a028183e0fdac8ce1c1c357c580d9b20
+own_sha256: ecef3db88157ed2df9afeeb35b0fbfa4a34cdbb4a5a215f8247a1ce3292f901d
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-3239576 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aed80000000, nodemask=2)
 PASS tsa ops span rules
 PASS tsa device rules
 PASS tsa route refused before publication
 PASS tsa published route words and refusals
 
 Running 1 tests for bin/tsgen/ts_tsa_hw_route.mojo 
-    PASS [ 1.354 ] test_unpublished_then_published_route
+    PASS [ 2.129 ] test_unpublished_then_published_route
 --------
-Summary [ 1.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.129 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

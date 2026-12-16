@@ -1,17 +1,15 @@
 check: tsqr_host_ownership
-own_sha256: e322792fcdc6b55f095fe318d33fa04825db194b11af48e09990c8b9437eebe3
+own_sha256: bb4b97df49898cc0f0e9e22379d3ec00b2bf265744c75299591e274c82077f4c
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 30720
 --- first error ---
-3198311 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b9c80000000, nodemask=2)
-3198521 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5093c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_tsqr_host_ownership.mojo 
-    PASS [ 5.807 ] test_retained_and_temporary_owners
+    PASS [ 4.071 ] test_retained_and_temporary_owners
 --------
-Summary [ 5.807 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.071 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

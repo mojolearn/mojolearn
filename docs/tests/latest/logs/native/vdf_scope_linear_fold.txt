@@ -1,16 +1,15 @@
 check: vdf_scope_linear_fold
-own_sha256: d370ff9c66b401e56b8912cc67ae7b92071c72c37ab24abec511a96f04f0aaa2
+own_sha256: eec1af0d4d97432310b6b9812c995153e85a0557ad64314366fed1d2ab19f99d
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-1897564 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x187e40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_linear_fold.mojo 
-    PASS [ 21.314 ] test_host_fixtures
+    PASS [ 32.536 ] test_host_fixtures
 --------
-Summary [ 21.314 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 32.536 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: pandas_input_plan_check
-own_sha256: cdeb04862c5880cd54a3b7efa069eef2b132ef418c3acc4249566d2f31735b92
+own_sha256: f8960ef42f9e579469ac560b91f4ba4f8a054b0ee850b12adc3da8b64baf9420
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_pandas_input_plan_check.mojo 
-    PASS [ 19.616 ] test_fixture
+    PASS [ 3.762 ] test_fixture
 --------
-Summary [ 19.616 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.762 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

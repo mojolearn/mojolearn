@@ -1,19 +1,18 @@
 check: prep_scalers_sklearn
-own_sha256: 25700aab87e8742e8533ff5fd19ec45312cb6107322fa064e03a39dac367ed14
+own_sha256: e124f20f5186e1b879e69ce943166f93e1cef16fc8acc1430290b0dbb1a87cc9
 rc: 0
 seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-3240788 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x585fc0000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_scalers_sklearn.mojo 
-    PASS [ 3.843 ] test_robust_scaler
-    PASS [ 3.268 ] test_maxabs_scaler
-    PASS [ 0.622 ] test_normalizer
-    PASS [ 0.385 ] test_binarizer
+    PASS [ 17.239 ] test_robust_scaler
+    PASS [ 11.181 ] test_maxabs_scaler
+    PASS [ 0.979 ] test_normalizer
+    PASS [ 0.541 ] test_binarizer
 --------
-Summary [ 8.119 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 29.941 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

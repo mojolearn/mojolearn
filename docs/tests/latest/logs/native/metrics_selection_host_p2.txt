@@ -1,18 +1,17 @@
 check: metrics_selection_host_p2
-own_sha256: 4d22168327e9b882ff0986fa6e6ac5d3dbbd89f02f8fea0f1bd089cc17e15687
+own_sha256: b4144df9da8fe09e9061cdf61c271adb2bd75d053cdd503e6b04b7653ca98114
 rc: 0
 seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-1885703 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x781780000000, nodemask=2)
 PASS metrics_selection_host_p2_cpu: precision_recall_curve counts at every threshold
 
 Running 2 tests for bin/tsgen/ts_metrics_selection_host_p2.mojo 
-    PASS [ 7.507 ] test_precision_recall_curve
-    PASS [ 1.120 ] test_binary_ranking
+    PASS [ 6.117 ] test_precision_recall_curve
+    PASS [ 2.438 ] test_binary_ranking
 --------
-Summary [ 8.628 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8.555 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

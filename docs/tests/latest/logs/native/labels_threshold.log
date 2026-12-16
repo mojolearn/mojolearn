@@ -1,7 +1,6 @@
-3234740 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78ea40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_labels_threshold.mojo 
-    PASS [ 0.540 ] test_threshold
+    PASS [ 3.538 ] test_threshold
 --------
-Summary [ 0.540 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.538 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

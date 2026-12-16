@@ -1,21 +1,19 @@
 check: lock_device_decomp_check
 own_sha256: d47771ca00bf90735cdedae442933fe15cffe5032df80cc9ebda973790f77b89
 rc: 0
-seconds: 2
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 27648
 --- first error ---
-2510192 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1351c0000000, nodemask=1)
-2510434 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bd500000000, nodemask=2)
 
 Running 5 tests for bin/tslink-inc/native/lock_device_decomp_check.mojo 
-    PASS [ 23.344 ] test_pca_threads
-    PASS [ 11.624 ] test_truncated_svd_threads
-    PASS [ 1507.759 ] test_nmf_threads
-    PASS [ 26.409 ] test_factor_analysis_threads
-    PASS [ 13.261 ] test_gaussian_random_projection_threads
+    PASS [ 12.650 ] test_pca_threads
+    PASS [ 10.074 ] test_truncated_svd_threads
+    PASS [ 1244.416 ] test_nmf_threads
+    PASS [ 19.625 ] test_factor_analysis_threads
+    PASS [ 5.969 ] test_gaussian_random_projection_threads
 --------
-Summary [ 1582.399 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1292.737 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

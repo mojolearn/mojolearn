@@ -1,16 +1,15 @@
 check: vdf_scope_pins
-own_sha256: 42ec6918622451a44a9d81168839a09665ecc488236fe3c345a8da5230f86686
+own_sha256: 542dc819d93761e515cd412a8f5ae2a3926fdc21d6fd8c9a8554212af9f835c1
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 34816
 --- first error ---
-3212541 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79aac0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_pins.mojo 
-    PASS [ 0.335 ] test_host_fixtures
+    PASS [ 0.605 ] test_host_fixtures
 --------
-Summary [ 0.335 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.605 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

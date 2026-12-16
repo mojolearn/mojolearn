@@ -1,8 +1,6 @@
-3173558 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x388600000000, nodemask=2)
-3173563 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10e640000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_mf_imp6_gbdt_importances.mojo 
-    PASS [ 1.421 ] test_mf_imp6_gbdt_importances
+    PASS [ 3.133 ] test_mf_imp6_gbdt_importances
 --------
-Summary [ 1.421 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.133 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

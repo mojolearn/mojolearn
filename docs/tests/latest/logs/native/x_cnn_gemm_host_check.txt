@@ -1,19 +1,17 @@
 check: x_cnn_gemm_host_check
-own_sha256: ce0b1da74506fbf933de7e19dee0f19e442e261326ab1a7cb81fc786c459884b
+own_sha256: 23e72593204a36a9fc793905f15eb0841765bc6346ce5ab1b444be12b85716bc
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
-3234995 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3806c0000000, nodemask=2)
   5719 tiny: fixture separates the flushed chain from the unflushed (675 cells)
-3235007 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73cb80000000, nodemask=1)
 gemm_host_check: PASS (648 cases equal gemm_oracle bit for bit)
 
 Running 1 tests for bin/tsgen/ts_x_cnn_gemm_host_check.mojo 
-    PASS [ 543.047 ] test_gemm_host
+    PASS [ 692.041 ] test_gemm_host
 --------
-Summary [ 543.047 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 692.041 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

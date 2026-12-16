@@ -14,11 +14,11 @@
 [roundtrip] error 0.008082687520413856 within budget 4.0
 [order]  8000 comparisons agree with a float64 tally
 [float collision] of 3000 pairs the exact comparator separates, 55 collide in Float32
-fixed_point:  8280 cells
+fixed_point:  8290 cells
 fixed_point_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_fixed_point_check.mojo 
-    PASS [ 3.582 ] test_fixed_point_check
+    PASS [ 0.426 ] test_fixed_point_check
 --------
-Summary [ 3.582 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.426 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,15 @@
 check: resample_bca_interval
-own_sha256: 35d4127eacd9f136d58fdbdc20a4d7128921f88f7ae9d102851e2db316a1a54c
+own_sha256: 9fbc9e9875128a15c1aec88cffffa269b829a8c132de19d03601086e5f251b31
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
-3233489 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b62c0000000, nodemask=2)
-3233493 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30e7c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_resample_bca_interval.mojo 
-    PASS [ 254.456 ] test_bca_interval
+    PASS [ 464.483 ] test_bca_interval
 --------
-Summary [ 254.456 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 464.483 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

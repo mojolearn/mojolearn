@@ -1,24 +1,24 @@
 check: x_prep_stats_tests_check
-own_sha256: 84cdb605bbddb4dae729fa995cb98fbade6d8b048c6f6638983090b98fd45cd5
+own_sha256: 8beb7f455cabd33d7762863da1b366f7fe646a415557d3c4ddf4578c5b1dc224
 rc: 0
 seconds: 2
 cases: 18
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 34816
 --- first error ---
-    PASS [ 0.311 ] test_ttest_ind
-    PASS [ 0.041 ] test_ttest_one_and_paired
-    PASS [ 59.174 ] test_sample_route_known_values
-    PASS [ 0.025 ] test_student_quantile
-    PASS [ 0.095 ] test_word_bodies_match_the_host_set
-    PASS [ 639.791 ] test_multitest_stages_match_the_serial_rules
-    PASS [ 0.039 ] test_corrections
-    PASS [ 359.925 ] test_corrections_wide_equal_serial
-    PASS [ 6.758 ] test_permutation_mannwhitneyu_exact
-    PASS [ 8.669 ] test_permutation_wilcoxon_exact
-    PASS [ 4.002 ] test_permutation_ttest_exact
-    PASS [ 8.343 ] test_resampled_counts_and_seed
+    PASS [ 0.455 ] test_ttest_ind
+    PASS [ 0.020 ] test_ttest_one_and_paired
+    PASS [ 66.053 ] test_sample_route_known_values
+    PASS [ 0.014 ] test_student_quantile
+    PASS [ 0.036 ] test_word_bodies_match_the_host_set
+    PASS [ 451.223 ] test_multitest_stages_match_the_serial_rules
+    PASS [ 0.029 ] test_corrections
+    PASS [ 369.900 ] test_corrections_wide_equal_serial
+    PASS [ 38.987 ] test_permutation_mannwhitneyu_exact
+    PASS [ 25.213 ] test_permutation_wilcoxon_exact
+    PASS [ 22.498 ] test_permutation_ttest_exact
+    PASS [ 23.860 ] test_resampled_counts_and_seed
 --------
-Summary [ 1090.325 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 1017.514 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

@@ -1,19 +1,17 @@
 check: bf16_linalg
-own_sha256: 6fa261ad8fdcb72b67b26483c7017b2ca23aee95090db9a1b310f9c87745475e
+own_sha256: 61a84d9c46d4d940d42c460038a4a173503f182f28555b2b45246bba9511d2a7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 2
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
-3174679 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x181580000000, nodemask=2)
-3174690 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x304380000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_bf16_linalg.mojo 
     SKIP [ 0.001 ] test_fast_cold_one_hot
     SKIP [ 0.001 ] test_fast_products
-    PASS [ 97.094 ] test_host_fixtures
+    PASS [ 31.006 ] test_host_fixtures
 --------
-Summary [ 97.094 ] 3 tests run: 1 passed , 0 failed , 2 skipped 
+Summary [ 31.006 ] 3 tests run: 1 passed , 0 failed , 2 skipped 
 

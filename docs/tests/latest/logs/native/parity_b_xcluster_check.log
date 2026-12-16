@@ -1,22 +1,20 @@
-2516778 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59d240000000, nodemask=2)
-2516778 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x130700000000, nodemask=1)
 
 Running 15 tests for bin/tslink-inc/native/parity_b_xcluster_check.mojo 
-    PASS [ 3.228 ] test_som_defaults
-    PASS [ 5.104 ] test_som_attributes
-    PASS [ 4.076 ] test_som_options
-    PASS [ 0.975 ] test_som_seed
-    PASS [ 0.674 ] test_som_refusals
-    PASS [ 4.946 ] test_flowsom_planted
-    PASS [ 1.154 ] test_flowsom_options
-    PASS [ 0.168 ] test_harmony_defaults
-    PASS [ 431.231 ] test_harmony_attributes
-    PASS [ 181.816 ] test_harmony_correction
-    PASS [ 111.613 ] test_harmony_covariates
-    PASS [ 344.458 ] test_harmony_seed
-    PASS [ 0.867 ] test_harmony_refusals
-    PASS [ 0.440 ] test_harmony_input_refusals
-    PASS [ 246.759 ] test_harmony_reference
+    PASS [ 1.002 ] test_som_defaults
+    PASS [ 4.294 ] test_som_attributes
+    PASS [ 5.215 ] test_som_options
+    PASS [ 0.425 ] test_som_seed
+    PASS [ 0.717 ] test_som_refusals
+    PASS [ 4.465 ] test_flowsom_planted
+    PASS [ 0.338 ] test_flowsom_options
+    PASS [ 0.092 ] test_harmony_defaults
+    PASS [ 327.921 ] test_harmony_attributes
+    PASS [ 117.405 ] test_harmony_correction
+    PASS [ 50.076 ] test_harmony_covariates
+    PASS [ 202.306 ] test_harmony_seed
+    PASS [ 0.528 ] test_harmony_refusals
+    PASS [ 0.238 ] test_harmony_input_refusals
+    PASS [ 137.565 ] test_harmony_reference
 --------
-Summary [ 1337.515 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+Summary [ 852.594 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

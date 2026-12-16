@@ -1,16 +1,15 @@
-3225653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a7980000000, nodemask=2)
 
 Running 10 tests for bin/tsgen/ts_nmtran_check.mojo 
-    PASS [ 0.480 ] test_theophylline_oral_spec
-    PASS [ 0.238 ] test_twocmt_iv_spec
-    PASS [ 0.177 ] test_iv_two_cmt_tutorial_form
-    PASS [ 0.095 ] test_one_cmt_fo_w_form
-    PASS [ 0.532 ] test_refusals_by_name
-    PASS [ 0.090 ] test_trans1_rate_constants_mapped
-    PASS [ 0.106 ] test_lag_bioavailability_and_sd_sum_mapped
-    PASS [ 1.036 ] test_bounds_and_fix_mapped
-    PASS [ 0.182 ] test_report_in_nonmem_order
-    PASS [ 0.204 ] test_report_transformed_thetas
+    PASS [ 0.303 ] test_theophylline_oral_spec
+    PASS [ 0.179 ] test_twocmt_iv_spec
+    PASS [ 0.113 ] test_iv_two_cmt_tutorial_form
+    PASS [ 0.067 ] test_one_cmt_fo_w_form
+    PASS [ 0.374 ] test_refusals_by_name
+    PASS [ 0.065 ] test_trans1_rate_constants_mapped
+    PASS [ 0.076 ] test_lag_bioavailability_and_sd_sum_mapped
+    PASS [ 3.782 ] test_bounds_and_fix_mapped
+    PASS [ 0.120 ] test_report_in_nonmem_order
+    PASS [ 0.160 ] test_report_transformed_thetas
 --------
-Summary [ 3.145 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 5.242 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

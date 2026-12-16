@@ -1,16 +1,15 @@
 check: vdf_meta4_fold_store
-own_sha256: f1c2a7101a5b98cf68ac9124f9cf6041ae653a77f32d8970b1cd6343bc1d47d5
+own_sha256: ff02ca9304b4e97b21d663d4dd41267bfad3250a5545511227f9e70b0369ce29
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
-3174573 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x798180000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf_meta4_fold_store.mojo 
-    PASS [ 4.800 ] test_host_fixtures
+    PASS [ 4.338 ] test_host_fixtures
 --------
-Summary [ 4.800 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.338 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 check: ctr_permutation_check
-own_sha256: 0f403489cc821874f001325d1a02d483acb2c2e6ed33cb9597acf0b23efaf38c
+own_sha256: dfb742d501623f4fc1c237b0cc1d7302dfa7e02ff70b6204ebd710a1a525f258
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 31744
 --- first error ---
 CTR estimation permutation:
   MT19937-64: 3 seeds x 20 draws, every 64-bit pattern equal to CatBoost's util/random/mersenne64.cpp
@@ -17,7 +17,7 @@ CTR estimation permutation:
   all five sections green
 
 Running 1 tests for bin/tsgen/ts_ctr_permutation_check.mojo 
-    PASS [ 6.110 ] test_permutation
+    PASS [ 0.822 ] test_permutation
 --------
-Summary [ 6.110 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.822 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

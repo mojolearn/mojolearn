@@ -1,17 +1,17 @@
 check: capi_error_check
-own_sha256: 463f5a207100ce77954ef7325fd5c748e702ddb59b20d4f63dc70c2f5cf7b9ea
+own_sha256: 510a4334e407ec65949824fe88f19d3ab7eb132e808520758ec4c4cde41282d9
 rc: 0
 seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 32768
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_capi_error_check.mojo 
-    PASS [ 0.006 ] test_class_word_kept
-    PASS [ 0.002 ] test_default_class_added
-    PASS [ 0.002 ] test_texts_no_core_refusal_produces
+    PASS [ 0.008 ] test_class_word_kept
+    PASS [ 0.001 ] test_default_class_added
+    PASS [ 0.001 ] test_texts_no_core_refusal_produces
 --------
-Summary [ 0.012 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.011 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

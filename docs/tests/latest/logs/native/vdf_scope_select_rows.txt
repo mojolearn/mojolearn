@@ -1,17 +1,15 @@
 check: vdf_scope_select_rows
-own_sha256: 53ad8a9e3d59ab043790d4e8a0a5b59a8e6d1b71553f20357083c91f1897f74a
+own_sha256: 5e7e23e9415b580b4c7403cc0d75e07e3b97413f71df3260047691c758b0173d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-2128876 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x320b80000000, nodemask=1)
-2128876 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1af440000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_select_rows.mojo 
-    PASS [ 8.515 ] test_vdf_scope_select_rows
+    PASS [ 126.140 ] test_vdf_scope_select_rows
 --------
-Summary [ 8.515 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 126.140 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

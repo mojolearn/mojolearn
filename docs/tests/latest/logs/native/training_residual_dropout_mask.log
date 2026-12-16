@@ -1,7 +1,6 @@
-3232803 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a0600000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_training_residual_dropout_mask.mojo 
-    PASS [ 0.600 ] test_cases
+    PASS [ 3.344 ] test_cases
 --------
-Summary [ 0.600 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.344 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

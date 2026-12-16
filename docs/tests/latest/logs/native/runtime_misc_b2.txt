@@ -1,23 +1,21 @@
 check: runtime_misc_b2
 own_sha256: 2234502d55cb41ffd28a2bc45a9b0ffdc4e2b7f96286392343569a073ba53d79
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 29696
 --- first error ---
-1906414 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a5e40000000, nodemask=2)
-1906414 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31e480000000, nodemask=1)
 
 Running 7 tests for bin/tsgen/ts_runtime_misc_b2.mojo 
-    PASS [ 0.168 ] test_digest_array_leaf
-    PASS [ 0.098 ] test_digest_scalars
-    PASS [ 2.632 ] test_digest_containers
-    PASS [ 0.068 ] test_digest_refusals
-    PASS [ 0.004 ] test_set_numeric_mode_empty
-    PASS [ 0.055 ] test_recipe_layout
+    PASS [ 0.049 ] test_digest_array_leaf
+    PASS [ 0.030 ] test_digest_scalars
+    PASS [ 0.268 ] test_digest_containers
+    PASS [ 0.014 ] test_digest_refusals
+    PASS [ 0.001 ] test_set_numeric_mode_empty
+    PASS [ 0.019 ] test_recipe_layout
     PASS [ 0.001 ] test_check_shape
 --------
-Summary [ 3.028 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.384 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

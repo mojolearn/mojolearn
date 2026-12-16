@@ -1,17 +1,16 @@
 check: lm_head_ignore
-own_sha256: 3876f4ceb6a1fcd78a63ee81193899df99d3884312dabb2484398e054d095778
+own_sha256: 97a7092c17e7c466646830a3dcf206e921ce79817abeaf5968e4fd7b8398cb28
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-3218440 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b03c0000000, nodemask=2)
 PASS LM_HEAD_IGNORE 2
 
 Running 1 tests for bin/tsgen/ts_lm_head_ignore.mojo 
-    PASS [ 0.237 ] test_lm_head_ignore_columns
+    PASS [ 0.136 ] test_lm_head_ignore_columns
 --------
-Summary [ 0.237 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.136 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

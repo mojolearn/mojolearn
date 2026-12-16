@@ -1,18 +1,17 @@
 check: core_state_check
-own_sha256: 832f4e73084a6bb57a72e833ee49f776e67dfb64c3381106b5365dcdbbf27cf2
+own_sha256: 32675067bbd77fbd862a4f35e3c5f6d599db1341c3eccf4510bda4530bc6e0c5
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-1910245 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x391e40000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_core_state_check.mojo 
-    PASS [ 3.575 ] test_fitted_blob_round_trips_bit_for_bit
-    PASS [ 0.474 ] test_settings_blob_round_trips_unfitted
-    PASS [ 2.042 ] test_meta_clone_is_made_from_settings
+    PASS [ 1.446 ] test_fitted_blob_round_trips_bit_for_bit
+    PASS [ 0.227 ] test_settings_blob_round_trips_unfitted
+    PASS [ 7.537 ] test_meta_clone_is_made_from_settings
 --------
-Summary [ 6.093 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 9.211 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

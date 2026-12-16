@@ -1,17 +1,15 @@
 check: conformal_suite_check
-own_sha256: 12c16c2eabb567a12d251e2bca1b8d1938ee72f7ccca931f3f468c462dffb89d
+own_sha256: 67a4e9763d85dc0cdb0d025fa59a0d79416605c9c0793e4c020840e8b14a595c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3075670 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79bf40000000, nodemask=2)
-3075807 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x52bb40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_conformal_suite_check.mojo 
-    PASS [ 3.700 ] test_conformal
+    PASS [ 11.681 ] test_conformal
 --------
-Summary [ 3.700 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.681 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

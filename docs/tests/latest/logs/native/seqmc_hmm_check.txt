@@ -1,16 +1,15 @@
 check: seqmc_hmm_check
-own_sha256: 2763040170c32718852e5ecd442c44bd14f947ffbe686f399092ab3d318829b7
+own_sha256: 6f8307bd1696ac2a2a49e952d15fd0cd5ac94d749b8f6311972d4d1872bb0d67
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3238798 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3998c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_seqmc_hmm_check.mojo 
-    PASS [ 2.302 ] test_seqmc_hmm
+    PASS [ 1.800 ] test_seqmc_hmm
 --------
-Summary [ 2.302 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.800 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

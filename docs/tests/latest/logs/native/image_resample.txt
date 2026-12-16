@@ -1,24 +1,24 @@
 check: image_resample
-own_sha256: 654f7f036b516a280ab996f49aadc6a0202d98cf21f77ffd2d5e70909e570a61
+own_sha256: ac9d13934ed186e98bedc3a2cd667f3fd6ac5a7615f2f2b3e285a65696b0111b
 rc: 0
 seconds: 0
 cases: 16
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-    PASS [ 0.573 ] test_interpolating_property
-    PASS [ 0.015 ] test_linear_ramp_zoom
-    PASS [ 1.717 ] test_unit_zoom_is_identity
-    PASS [ 0.046 ] test_skimage_constant_with_antialiasing
-    PASS [ 0.582 ] test_skimage_two_samples_to_four
-    PASS [ 0.035 ] test_pil_bilinear_and_box
-    PASS [ 0.040 ] test_area_windows
-    PASS [ 0.027 ] test_label_vote_keeps_labels
-    PASS [ 3.000 ] test_label_splines_keep_labels
-    PASS [ 0.001 ] test_label_pick_thresholds
+    PASS [ 0.419 ] test_interpolating_property
+    PASS [ 0.011 ] test_linear_ramp_zoom
+    PASS [ 3.563 ] test_unit_zoom_is_identity
+    PASS [ 0.027 ] test_skimage_constant_with_antialiasing
+    PASS [ 1.711 ] test_skimage_two_samples_to_four
+    PASS [ 0.022 ] test_pil_bilinear_and_box
+    PASS [ 0.428 ] test_area_windows
+    PASS [ 0.015 ] test_label_vote_keeps_labels
+    PASS [ 2.092 ] test_label_splines_keep_labels
+    PASS [ 0.002 ] test_label_pick_thresholds
     PASS [ 0.008 ] test_pil_reduce_block_means
-    PASS [ 0.018 ] test_spline_filter_constant
+    PASS [ 0.014 ] test_spline_filter_constant
 --------
-Summary [ 6.433 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 8.512 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

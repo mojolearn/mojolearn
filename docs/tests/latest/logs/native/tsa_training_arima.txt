@@ -1,17 +1,15 @@
 check: tsa_training_arima
-own_sha256: f5ba6bf5946433917e85247829f4a886fd3613e675f7814283686960ff23df90
+own_sha256: 1b2b827e634c36dcfb222153d270b9361b14b2270ccfecc8f03342090daf9f00
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-3235525 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x321940000000, nodemask=1)
-3235542 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b9180000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_tsa_training_arima.mojo 
-    PASS [ 120.955 ] test_fits_then_refits
+    PASS [ 141.322 ] test_fits_then_refits
 --------
-Summary [ 120.955 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 141.322 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

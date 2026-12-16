@@ -1,17 +1,15 @@
 check: gp_native
-own_sha256: 6e365e1ca61bbf32b073374f9e37efab5efddf08e3e7603a172b94d2a60f1bc9
+own_sha256: 8feca00ba6eec8ecafb4557b319090c1e72dcd5dcea035cb1ab63ecf85e6a245
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 35840
 --- first error ---
-3223291 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18b4c0000000, nodemask=2)
-3223309 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x507640000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_gp_native.mojo 
-    PASS [ 82.046 ] test_gp_native
+    PASS [ 86.913 ] test_gp_native
 --------
-Summary [ 82.046 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 86.913 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

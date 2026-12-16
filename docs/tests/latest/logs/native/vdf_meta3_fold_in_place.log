@@ -1,7 +1,6 @@
-3211896 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x331580000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_vdf_meta3_fold_in_place.mojo 
-    PASS [ 13.644 ] test_host_fixtures
+    PASS [ 18.564 ] test_host_fixtures
 --------
-Summary [ 13.644 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.564 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

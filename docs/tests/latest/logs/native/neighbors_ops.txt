@@ -1,16 +1,15 @@
 check: neighbors_ops
-own_sha256: 08a45aa3312568188a673697aede2b6a56fd2d7fce986232949eb3365d9e531e
+own_sha256: 4dbf4911d0596691200fb841594724c3acc2b8941bed27ebbca4ad749c930db2
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3225360 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196080000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_neighbors_ops.mojo 
-    PASS [ 0.479 ] test_table_then_cases
+    PASS [ 6.222 ] test_table_then_cases
 --------
-Summary [ 0.479 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.222 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

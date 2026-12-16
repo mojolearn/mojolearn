@@ -1,16 +1,15 @@
 check: host_entry_forest
-own_sha256: 5229799c206e2588e1b1aaa1a44cf3b2fc3433f8a7e5a141920585851a8df90e
+own_sha256: 6dce6286b255f948eb4557936045afb1c8a6a4019c9135fe26e7316b4f081109
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
-3173455 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bce80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_host_entry_forest.mojo 
-    PASS [ 0.835 ] test_unpublished_then_published_operations
+    PASS [ 3.082 ] test_unpublished_then_published_operations
 --------
-Summary [ 0.835 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.082 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

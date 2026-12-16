@@ -1,17 +1,15 @@
 check: prep_label_binarizer_inverse_window
-own_sha256: 5fefcd8f1de61479f8fb613a97439f38ea72fcffc1ce99b26e071f58b08ef67b
+own_sha256: 7d18be97943f29094314619f741a99956295da013c121105db127ed22c1b0128
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-3212321 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10ec40000000, nodemask=1)
-3212380 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b7d00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_prep_label_binarizer_inverse_window.mojo 
-    PASS [ 1.556 ] test_fixtures
+    PASS [ 0.224 ] test_fixtures
 --------
-Summary [ 1.556 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.224 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

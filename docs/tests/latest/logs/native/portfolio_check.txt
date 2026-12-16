@@ -1,9 +1,7 @@
 check: portfolio_check
-own_sha256: 3e513534cfdf849f39fbe6d1989b7f4e68abe3ac8ee3da2487ce12d348a766f3
+own_sha256: 87d59f63ac54b03a332acf3a83384e5f2ba050c9caa2bdf08cfc2a088aedfb99
 rc: 0
 seconds: 1
-maxrss_kb: 28672
+maxrss_kb: 29696
 --- first error ---
-2705958 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x586040000000, nodemask=2)
-2705958 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31edc0000000, nodemask=1)
 portfolio checks: PASS

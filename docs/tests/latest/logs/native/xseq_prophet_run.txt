@@ -1,15 +1,15 @@
 check: xseq_prophet_run
-own_sha256: b0fe364cd5dbf3525be6775c103716a6c8c3030edc81f4cd08306ece1f60be3a
+own_sha256: 33996a903f77eff9c8814874cd639e1ae258bb78ac694650306b42877fbd21e2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xseq_prophet_run.mojo 
-    PASS [ 1.800 ] test_cases
+    PASS [ 13.147 ] test_cases
 --------
-Summary [ 1.800 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.147 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,10 @@
-3239576 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aed80000000, nodemask=2)
 PASS tsa ops span rules
 PASS tsa device rules
 PASS tsa route refused before publication
 PASS tsa published route words and refusals
 
 Running 1 tests for bin/tsgen/ts_tsa_hw_route.mojo 
-    PASS [ 1.354 ] test_unpublished_then_published_route
+    PASS [ 2.129 ] test_unpublished_then_published_route
 --------
-Summary [ 1.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.129 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

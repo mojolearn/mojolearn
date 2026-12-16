@@ -1,17 +1,15 @@
 check: xcnn_classifier_run
-own_sha256: 549d7f49b39347f4e0c6a2ce1713cf228de3c084ae2953c93f154d98661698cb
+own_sha256: 9c1366abd0e9c2fcfb8e50c6c80077a75808d56748633ffed141793c8330e260
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
-3228936 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x504b40000000, nodemask=1)
-3228941 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19df40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xcnn_classifier_run.mojo 
-    PASS [ 1.430 ] test_case
+    PASS [ 5.728 ] test_case
 --------
-Summary [ 1.430 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.728 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

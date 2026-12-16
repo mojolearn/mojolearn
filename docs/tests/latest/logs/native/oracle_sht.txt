@@ -1,17 +1,15 @@
 check: oracle_sht
-own_sha256: 84d127ca9755c19c073ad02570f5566397f2872980cbd6878fb20cd28220004a
+own_sha256: f3db9ed2a2e047f4404b8b17f84dd82134ce143bda4f394b5c58f79edaff0038
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3237952 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a2bc0000000, nodemask=2)
-3237955 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x732640000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_sht.mojo 
-    PASS [ 3.158 ] test_sht_oracle
+    PASS [ 3.800 ] test_sht_oracle
 --------
-Summary [ 3.158 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.800 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

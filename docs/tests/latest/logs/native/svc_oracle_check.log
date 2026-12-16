@@ -1,4 +1,3 @@
-3259315 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bc0c0000000, nodemask=2)
 == svm/svc_main.mojo [IDENTICAL] oracle ==
 C-SVC certified Apple M4, NVIDIA H100 and AMD MI325X at a0a0eee (E3 round 13, 2026-08-28); SVR gated 2026-08-31 (fea6becc, 44 of 44) and not yet in a cross-vendor round.
   F1.blobs [IDENTICAL] oracle f32: n_support=5 outer=4 inner=11 b=0.09479657/0x3dc224b4 kkt_gap=0.00087659806/0x3a65cb80 acc=1.0
@@ -86,7 +85,7 @@ PASS svr_signed_zero_from_ordinary_input R6.zero [IDENTICAL]
 == svm/svc_main.mojo [IDENTICAL] 35/35 gates passed ==
 
 Running 1 tests for bin/tsgen/ts_svc_oracle_check.mojo 
-    PASS [ 171.343 ] test_svc_oracle_gates
+    PASS [ 90.676 ] test_svc_oracle_gates
 --------
-Summary [ 171.343 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 90.676 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

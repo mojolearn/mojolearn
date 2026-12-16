@@ -1,16 +1,15 @@
 check: oracle_survx
-own_sha256: 1fd0d5754464830ef6916f9403ba36ac8eee6cab41003fe947d5b02fe221a608
+own_sha256: 3fe8d38c65bd98b2928d1e73df8f8679344fe1568a3efaec2cd24bc9637cc5a8
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
-3226295 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x381080000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_survx.mojo 
-    PASS [ 2.742 ] test_survx_oracle
+    PASS [ 3.568 ] test_survx_oracle
 --------
-Summary [ 2.742 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.568 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

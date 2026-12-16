@@ -1,17 +1,15 @@
 check: xcnn_entry_table
-own_sha256: e5bdd8b56b10340f7dedaaecb040c924382578691214d771d1318c07c08de347
+own_sha256: c1f306bcaea195bc0e018538d7d5041f99ebbbcc70058086ce8279ce4641c2d3
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 33792
 --- first error ---
-3169901 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x590100000000, nodemask=2)
-3169968 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12a800000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_xcnn_entry_table.mojo 
-    PASS [ 3.124 ] test_unpublished_then_published_operations
+    PASS [ 0.990 ] test_unpublished_then_published_operations
 --------
-Summary [ 3.124 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.990 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

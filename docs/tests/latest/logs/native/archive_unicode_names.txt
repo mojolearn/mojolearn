@@ -1,19 +1,17 @@
 check: archive_unicode_names
-own_sha256: 85341041ef0325d1b51653243c61b912bf3babc154cdb88502b3feb4dff52f3e
+own_sha256: b672b4fc2b2096f0922697761869d1240233075d998db279bbee921a80a5dc0a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-1900572 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5379c0000000, nodemask=1)
-1900801 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x193d80000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_archive_unicode_names.mojo 
-    PASS [ 5.693 ] test_version
-    PASS [ 0.163 ] test_profile
-    PASS [ 0.032 ] test_refusal
+    PASS [ 6.439 ] test_version
+    PASS [ 5.946 ] test_profile
+    PASS [ 0.854 ] test_refusal
 --------
-Summary [ 5.889 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 13.240 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,15 @@
 check: program_periodic_check
-own_sha256: 29b797f7d0f9b92cc4d60d791af2b344a623dd42821185c4b76f7ae2a1b55fee
+own_sha256: 85a418a01024e05594b97b8c48cbb8d28d82cdbaac679a7dda5fc58d974b1553
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-1893653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x722740000000, nodemask=1)
-1893653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b4480000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_program_periodic_check.mojo 
-    PASS [ 8.774 ] test_program_periodic
+    PASS [ 152.347 ] test_program_periodic
 --------
-Summary [ 8.774 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 152.347 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

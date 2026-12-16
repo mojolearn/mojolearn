@@ -1,17 +1,16 @@
 check: prep_scalers
-own_sha256: d746f543b3dfabdcbbb5662bacd7a41af5cd7be12126ea8fa0cb402e236c3196
+own_sha256: 1f9d57d49fc5ac20c16012ae190e53c0f9b6dc6611e8a782af99505a9352464c
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 31744
 --- first error ---
-1906797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ba7c0000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_prep_scalers.mojo 
-    PASS [ 52.826 ] test_minmax_scaler_smoke
-    PASS [ 2.085 ] test_scalers_host_e2
+    PASS [ 22.257 ] test_minmax_scaler_smoke
+    PASS [ 0.869 ] test_scalers_host_e2
 --------
-Summary [ 54.911 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 23.126 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

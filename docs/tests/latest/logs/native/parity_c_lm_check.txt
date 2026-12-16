@@ -5,20 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 30720
 --- first error ---
-2518653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x782540000000, nodemask=2)
-2518690 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x105a80000000, nodemask=1)
 
 Running 8 tests for bin/tslink-inc/native/parity_c_lm_check.mojo 
-    PASS [ 8.715 ] test_counts
-    PASS [ 4.250 ] test_eos
-    PASS [ 3.054 ] test_failed_read
-    PASS [ 2.539 ] test_positions
-    PASS [ 12.218 ] test_checkpoint_policy
-    PASS [ 7.900 ] test_fingerprint
-    PASS [ 0.422 ] test_tokenizer_devices
-    PASS [ 1.381 ] test_bpe_devices
+    PASS [ 3.787 ] test_counts
+    PASS [ 3.380 ] test_eos
+    PASS [ 1.875 ] test_failed_read
+    PASS [ 0.845 ] test_positions
+    PASS [ 5.595 ] test_checkpoint_policy
+    PASS [ 1.530 ] test_fingerprint
+    PASS [ 0.251 ] test_tokenizer_devices
+    PASS [ 0.622 ] test_bpe_devices
 --------
-Summary [ 40.484 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 17.889 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

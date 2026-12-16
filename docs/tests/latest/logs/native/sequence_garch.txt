@@ -1,17 +1,16 @@
 check: sequence_garch
-own_sha256: 223154438f1a290ce46a60ded9bf37d7d7d5fd400a8ae14e120813fb4f3ca333
+own_sha256: 58ec0086021d2eead68617c2ebd40fdca0ce1f8019045793ff7824a3eefc29d5
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
-1906836 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x394680000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_sequence_garch.mojo 
-    PASS [ 35.070 ] test_host_fixtures
-    PASS [ 35.520 ] test_host_arch
+    PASS [ 16.284 ] test_host_fixtures
+    PASS [ 16.069 ] test_host_arch
 --------
-Summary [ 70.590 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 32.354 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

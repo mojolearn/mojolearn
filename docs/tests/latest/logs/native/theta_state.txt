@@ -1,16 +1,15 @@
 check: theta_state
-own_sha256: d46013298a11c41a6e00180eb5738a7a5271b9ffde4bd3bac6b8bef048b63b10
+own_sha256: 8b60c34755668c8b285a66fa3d0f6f8f56a928ef275d6e9af611a5251b97470c
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
-1909326 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3838c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_theta_state.mojo 
-    PASS [ 6.064 ] test_theta_state
+    PASS [ 1.700 ] test_theta_state
 --------
-Summary [ 6.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.700 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

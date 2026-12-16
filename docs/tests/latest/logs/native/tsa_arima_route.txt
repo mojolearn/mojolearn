@@ -1,19 +1,18 @@
 check: tsa_arima_route
-own_sha256: 5b98c363597dffd810d6f8a7f3bc43282a03d5600992c1328df98f6176850c76
+own_sha256: 5ebf89b0f91dc3b6881bafea403b9f7f3a9eaca3dec50a62670324f0b2ae6605
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
-3234291 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78c440000000, nodemask=2)
 PASS arima ops span rules
 PASS arima route refused before publication
 PASS arima published route words and refusals
 
 Running 1 tests for bin/tsgen/ts_tsa_arima_route.mojo 
-    PASS [ 21.894 ] test_unpublished_then_published_route
+    PASS [ 74.064 ] test_unpublished_then_published_route
 --------
-Summary [ 21.894 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 74.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

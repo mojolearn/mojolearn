@@ -1,20 +1,19 @@
 check: spectral_tape
-own_sha256: 2aafb95840cc4f523070a6f5622303035e23b1ee96e231a28ea8e0478197c808
+own_sha256: 4ba965b765f362462998722a5afa4a2dc1064eec33acb72587595670b546f2fc
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-3219115 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7929c0000000, nodemask=2)
 SPECTRAL_TAPE unit 0 digest 7046982800221810705
 SPECTRAL_TAPE unit 1 digest 9605099027271077648
 SPECTRAL_TAPE unit 2 digest 5959163932431259092
 PASS SPECTRAL_TAPE units 3
 
 Running 1 tests for bin/tsgen/ts_spectral_tape.mojo 
-    PASS [ 10.703 ] test_spectral_tape
+    PASS [ 14.902 ] test_spectral_tape
 --------
-Summary [ 10.703 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.902 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

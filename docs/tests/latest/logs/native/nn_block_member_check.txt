@@ -1,16 +1,15 @@
 check: nn_block_member_check
-own_sha256: b3bf1794934b9d86617f77e204c0b3ce6e7c6a7650baa61827f25c899a689ed5
+own_sha256: 675e8a116ba51ecf03fa98a038eec6c8fafc7c21dd004a849f0c3891ab3bea7d
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-1896888 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b6e40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_nn_block_member_check.mojo 
-    PASS [ 2.344 ] test_nn_block_member_check
+    PASS [ 0.774 ] test_nn_block_member_check
 --------
-Summary [ 2.344 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.774 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

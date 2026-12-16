@@ -1,16 +1,15 @@
 check: optimizer_all_reduce_check
-own_sha256: 434ea959b85c999536190ccd96134a202531c68c728c27a64a16af884a9dbe1f
+own_sha256: 368721c1b30b5776f6cefff24914ccbec61c26288418426fe1d4823e4e468423
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
-3231748 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x381e80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_optimizer_all_reduce_check.mojo 
-    PASS [ 0.490 ] test_optimizer_all_reduce
+    PASS [ 16.470 ] test_optimizer_all_reduce
 --------
-Summary [ 0.490 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.470 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,16 @@
 check: metrics_host_rand_score_check
-own_sha256: 1e9c3d334ddd01f51dc746b16f400fb157ec059f4399ffb01d4593622b1ea09d
+own_sha256: a4bc5480275eefdc4985ac98e4b7137c4b1a00dc9d63fd886a2105d1c203400a
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-1904697 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7909c0000000, nodemask=2)
 PASS host rand_score: exact pair numerator, negative labels, 0..257 rows
 
 Running 1 tests for bin/tsgen/ts_metrics_host_rand_score_check.mojo 
-    PASS [ 9.815 ] test_run_checks
+    PASS [ 10.343 ] test_run_checks
 --------
-Summary [ 9.815 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.343 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

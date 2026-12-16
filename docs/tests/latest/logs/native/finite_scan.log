@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_finite_scan.mojo 
-    PASS [ 56.632 ] test_layouts
-    PASS [ 79.158 ] test_general_layouts
-    PASS [ 14.182 ] test_predicates
+    PASS [ 72.102 ] test_layouts
+    PASS [ 91.754 ] test_general_layouts
+    PASS [ 25.866 ] test_predicates
 --------
-Summary [ 149.973 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 189.724 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

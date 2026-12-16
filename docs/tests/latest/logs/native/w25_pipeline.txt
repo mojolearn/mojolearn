@@ -1,17 +1,15 @@
 check: w25_pipeline
-own_sha256: 0e91e4a7be6a531d1a6a63e636c8c7401e6596784caa2dbce79cfe7bc358e7ad
+own_sha256: f832259b69c7ccd784b058c9a0f195c1a2954d6a3d4c81bbffb45551079bab63
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-1909702 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x388b80000000, nodemask=2)
-1909702 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x512140000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_w25_pipeline.mojo 
-    PASS [ 30.059 ] test_pipeline_cases
+    PASS [ 5.183 ] test_pipeline_cases
 --------
-Summary [ 30.059 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.183 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

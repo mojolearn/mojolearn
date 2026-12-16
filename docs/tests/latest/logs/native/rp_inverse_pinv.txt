@@ -1,16 +1,15 @@
 check: rp_inverse_pinv
-own_sha256: ea8bf3c646e3d6cf2ed207eb7c7545cf0f3aded7e134cd560b5a00edb645dd56
+own_sha256: 1fd529bd4a6ac58a06bc137d5e6b9fdd01e6ef8cc83888fe3171f5c317b79b80
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-3196000 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7880c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_rp_inverse_pinv.mojo 
-    PASS [ 0.684 ] test_fixtures
+    PASS [ 1.050 ] test_fixtures
 --------
-Summary [ 0.684 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.050 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

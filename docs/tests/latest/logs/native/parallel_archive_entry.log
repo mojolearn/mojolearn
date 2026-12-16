@@ -1,8 +1,6 @@
-3217475 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1afe00000000, nodemask=2)
-3217487 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x126700000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parallel_archive_entry.mojo 
-    PASS [ 3.233 ] test_unpublished_then_published_cases
+    PASS [ 8.241 ] test_unpublished_then_published_cases
 --------
-Summary [ 3.233 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.241 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

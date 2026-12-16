@@ -1,7 +1,6 @@
-1897884 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x787dc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_msel_split_stratified_res.mojo 
-    PASS [ 0.895 ] test_stratified_res
+    PASS [ 19.410 ] test_stratified_res
 --------
-Summary [ 0.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.410 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

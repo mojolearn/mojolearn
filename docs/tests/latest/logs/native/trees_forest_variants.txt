@@ -1,16 +1,15 @@
 check: trees_forest_variants
-own_sha256: 03df420eb6211d7daf252d700d8dafacec17410d03b9089e8a3f356d00fc8b5b
+own_sha256: 15d84a5cb127f9648f000c88e60b12f69935f3f9c68b988c8a8a77e86f93434b
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3159906 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bbf00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_forest_variants.mojo 
-    PASS [ 55.822 ] test_forest_variants
+    PASS [ 38.245 ] test_forest_variants
 --------
-Summary [ 55.822 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 38.245 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

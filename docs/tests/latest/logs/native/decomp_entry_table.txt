@@ -1,5 +1,5 @@
 check: decomp_entry_table
-own_sha256: 7bb776e5c9118f5b0cc2ecd1fb88209413c438d5b7360e16790f464368d2e9eb
+own_sha256: bcba89bcf7e8ac19f79741a6777b37180935dfa5b5c0f3a1640ac69a43299c51
 rc: 0
 seconds: 0
 cases: 1
@@ -7,10 +7,9 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3214719 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bea80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_decomp_entry_table.mojo 
-    PASS [ 1.785 ] test_unpublished_then_published_operations
+    PASS [ 3.546 ] test_unpublished_then_published_operations
 --------
-Summary [ 1.785 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 check: options_check
-own_sha256: d04e8012cd85be4532c21183c939e0b083809be4f3a04488ea1aafbb35a876c7
+own_sha256: 0d3a173b15eb68d1e3b522f0cdd0a5ccbf9d3aef929af49430fba31062f7c84d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
     refused: depth=0
   every unimplemented option refuses by name
@@ -18,7 +18,7 @@ maxrss_kb: 28672
   Newton availability matches their Validate (DEVIATION 257)
 
 Running 1 tests for bin/tsgen/ts_options_check.mojo 
-    PASS [ 0.280 ] test_options
+    PASS [ 0.102 ] test_options
 --------
-Summary [ 0.280 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.102 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

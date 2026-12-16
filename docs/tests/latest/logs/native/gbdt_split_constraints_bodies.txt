@@ -1,24 +1,23 @@
 check: gbdt_split_constraints_bodies
-own_sha256: 85367b003e4dcb7ba14849e701fd12b37a77078e6ab30632dd229baaa46162b2
+own_sha256: 25fee6e885870620e2a26035113ebfe6c4f8a1449088ae090aed49a0bb9c04ca
 rc: 0
 seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 33792
 --- first error ---
-3213076 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x525e00000000, nodemask=1)
 
 Running 9 tests for bin/tsgen/ts_gbdt_split_constraints_bodies.mojo 
-    PASS [ 0.003 ] test_soft_threshold_and_clamp
+    PASS [ 0.001 ] test_soft_threshold_and_clamp
     PASS [ 0.001 ] test_constrained_value_and_gain_at_weight
     PASS [ 0.001 ] test_gain_where_the_two_libraries_differ
     PASS [ 0.001 ] test_monotone_order_and_bounds
     PASS [ 0.001 ] test_monotone_gain_factor
-    PASS [ 0.021 ] test_interaction_rows
-    PASS [ 0.028 ] test_variant_and_refusals
-    PASS [ 0.003 ] test_fit_admission_is_one_body
-    PASS [ 0.021 ] test_host_walk_passes
+    PASS [ 0.011 ] test_interaction_rows
+    PASS [ 0.010 ] test_variant_and_refusals
+    PASS [ 0.001 ] test_fit_admission_is_one_body
+    PASS [ 0.009 ] test_host_walk_passes
 --------
-Summary [ 0.079 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 0.034 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

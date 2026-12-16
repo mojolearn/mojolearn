@@ -1,17 +1,15 @@
 check: kde_state
-own_sha256: 8577913be465f29f8be024f4f1b4e76d05e4c612b055ce428582bcf13d8bc207
+own_sha256: 00b10c3f81f298b03e62c1944d0caf02a8bed86d8ac5a32c2267e0a3635d5f56
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-69949 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x383900000000, nodemask=2)
-70221 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x135400000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_kde_state.mojo 
-    PASS [ 2.295 ] test_fixture
+    PASS [ 9.480 ] test_fixture
 --------
-Summary [ 2.295 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.480 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

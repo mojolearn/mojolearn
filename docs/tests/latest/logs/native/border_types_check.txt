@@ -1,13 +1,12 @@
 check: border_types_check
 own_sha256: 7907b894238c77a4f9f107c1c459913f77b8fff6aefa246d74c89f45365db176
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3126966 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x192bc0000000, nodemask=2)
    GreedyLogSum : 42 of 42 cases match CatBoost by bits
    Median : 42 of 42 cases match CatBoost by bits
    Uniform : 42 of 42 cases match CatBoost by bits
@@ -18,7 +17,7 @@ maxrss_kb: 28672
   all 294 cases match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_border_types_check.mojo 
-    PASS [ 418.487 ] test_border_types
+    PASS [ 146.201 ] test_border_types
 --------
-Summary [ 418.487 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 146.201 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

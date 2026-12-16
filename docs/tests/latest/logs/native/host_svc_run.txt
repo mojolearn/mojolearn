@@ -1,18 +1,18 @@
 check: host_svc_run
-own_sha256: 34cc70addbfb4d08adb8ad6434517a2850ff500dbbdcd7f960fc5344a6a7a087
+own_sha256: 96a03124c2be083cc5e25937572ed5142d60300501f01f578523d2be6d03f79c
 rc: 0
 seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 33792
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_host_svc_run.mojo 
-    PASS [ 0.008 ] test_operations_and_kernels
+    PASS [ 0.009 ] test_operations_and_kernels
     PASS [ 0.001 ] test_bounds
     PASS [ 0.001 ] test_svr_and_coefficients
     PASS [ 0.001 ] test_epilogue_layouts
 --------
-Summary [ 0.009 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.012 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

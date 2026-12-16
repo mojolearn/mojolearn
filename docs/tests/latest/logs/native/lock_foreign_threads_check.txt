@@ -1,18 +1,17 @@
 check: lock_foreign_threads_check
-own_sha256: ea634f3cd5706184fd678c52191b06589fe41e2a04528ce48a34b95006788fd4
+own_sha256: d8e4462b1f54b695c840811738d7c6f59e44149813199a4f21261caaae99cb83
 rc: 0
 seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-1904646 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78ea80000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_lock_foreign_threads_check.mojo 
-    PASS [ 0.049 ] test_cpu_route_work_address
-    PASS [ 139.296 ] test_measured_shape
-    PASS [ 311.523 ] test_foreign_threads
+    PASS [ 0.021 ] test_cpu_route_work_address
+    PASS [ 78.908 ] test_measured_shape
+    PASS [ 277.968 ] test_foreign_threads
 --------
-Summary [ 450.870 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 356.898 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

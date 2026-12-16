@@ -1,5 +1,5 @@
 check: rankn_math
-own_sha256: 87c64a14c6fee60665d284f4ae7d7212baf21cd8988b4c13e488ff551df94c0d
+own_sha256: 569ac0a33be9aa134ff5d174d8a1b13dbab1ae89f64f284ba2aaa7e4d77834e1
 rc: 0
 seconds: 1
 cases: 1
@@ -7,11 +7,9 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
-1918718 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x114100000000, nodemask=1)
-1918724 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a43c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_rankn_math.mojo 
-    PASS [ 3.239 ] test_fixture
+    PASS [ 0.918 ] test_fixture
 --------
-Summary [ 3.239 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.918 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

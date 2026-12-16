@@ -1,7 +1,6 @@
-2513843 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1aa500000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_meta_check_suite.mojo 
-    PASS [ 12.216 ] test_meta_boundary
+    PASS [ 18.359 ] test_meta_boundary
 --------
-Summary [ 12.216 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.359 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

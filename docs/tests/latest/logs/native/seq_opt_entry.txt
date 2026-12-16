@@ -1,5 +1,5 @@
 check: seq_opt_entry
-own_sha256: 8a86221afc97f136659905efb0d491b405a7a30a8096c4a401b0b2807a515090
+own_sha256: 7bc225cf974b2ca8471b056e6b101fd9791bcdf772b2e6e48acdac9cf3f223cf
 rc: 0
 seconds: 1
 cases: 1
@@ -7,10 +7,9 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
-1908378 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x189a00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_seq_opt_entry.mojo 
-    PASS [ 10.440 ] test_run_case
+    PASS [ 8.198 ] test_run_case
 --------
-Summary [ 10.440 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.198 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

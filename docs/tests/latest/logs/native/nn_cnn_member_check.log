@@ -1,8 +1,6 @@
-1915090 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x713980000000, nodemask=1)
-1915246 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x781800000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_nn_cnn_member_check.mojo 
-    PASS [ 18.181 ] test_nn_cnn_member
+    PASS [ 6.304 ] test_nn_cnn_member
 --------
-Summary [ 18.181 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.304 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

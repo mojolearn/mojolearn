@@ -1,22 +1,21 @@
 check: mf_member8_members
-own_sha256: 5d711fe76db2bddeb69eb8499e7c10d87e6a959c7fb9714c58034f8449f1e771
+own_sha256: c7083f15f416d52f261c05e54ecc6d263424a3035201de54370383ef8a26e355
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-1889735 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b45c0000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_mf_member8_members.mojo 
-    PASS [ 0.649 ] test_nn_points_round_trip
-    PASS [ 0.227 ] test_nn_metric_input_checked
-    PASS [ 0.004 ] test_neighbors_unknown_kind
-    PASS [ 0.261 ] test_optics_words_and_sizes
-    PASS [ 0.175 ] test_mds_words_and_mask
-    PASS [ 0.161 ] test_se_refusals_before_entry
-    PASS [ 0.009 ] test_rfe_named_rows
+    PASS [ 0.190 ] test_nn_points_round_trip
+    PASS [ 0.067 ] test_nn_metric_input_checked
+    PASS [ 0.001 ] test_neighbors_unknown_kind
+    PASS [ 0.079 ] test_optics_words_and_sizes
+    PASS [ 0.041 ] test_mds_words_and_mask
+    PASS [ 0.040 ] test_se_refusals_before_entry
+    PASS [ 0.004 ] test_rfe_named_rows
 --------
-Summary [ 1.489 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.424 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

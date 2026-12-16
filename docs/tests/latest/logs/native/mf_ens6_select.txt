@@ -1,16 +1,15 @@
 check: mf_ens6_select
-own_sha256: b9f8bb602e14639cb69c9f6a128ea01d8e37ea273c08cd6c83125e8c42cc79c4
+own_sha256: 8bba8cae971fee0a8c22c09bd9da12751ee216b9da8072f0fb79b0f101434965
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-1901213 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59fbc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_ens6_select.mojo 
-    PASS [ 8.327 ] test_mf_ens6_select
+    PASS [ 7.654 ] test_mf_ens6_select
 --------
-Summary [ 8.327 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.654 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

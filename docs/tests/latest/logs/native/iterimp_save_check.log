@@ -1,8 +1,6 @@
-2509645 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1acac0000000, nodemask=2)
-2509836 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x530f40000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/iterimp_save_check.mojo 
-    PASS [ 376.895 ] test_iterimp_save_round_trips
+    PASS [ 447.326 ] test_iterimp_save_round_trips
 --------
-Summary [ 376.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 447.326 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

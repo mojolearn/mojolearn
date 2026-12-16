@@ -1,8 +1,6 @@
-1915544 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50f740000000, nodemask=1)
-1915717 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b6040000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_rfe7_sources.mojo 
-    PASS [ 7.606 ] test_mf_rfe7_sources
+    PASS [ 5.519 ] test_mf_rfe7_sources
 --------
-Summary [ 7.606 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.519 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

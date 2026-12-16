@@ -1,9 +1,8 @@
-3237730 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a3a00000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_oracle_medimg.mojo 
-    PASS [ 5.280 ] test_medimg_oracle
-    PASS [ 17.794 ] test_register_identity_invariant
-    PASS [ 1.775 ] test_demons_equal_images_invariant
+    PASS [ 8.925 ] test_medimg_oracle
+    PASS [ 30.545 ] test_register_identity_invariant
+    PASS [ 1.336 ] test_demons_equal_images_invariant
 --------
-Summary [ 24.850 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 40.807 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

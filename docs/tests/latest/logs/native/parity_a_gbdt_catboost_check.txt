@@ -1,24 +1,22 @@
 check: parity_a_gbdt_catboost_check
-own_sha256: d3d65a8a0bc849a92ef4a838db72007d49c79aa2d4d86d479e8c702909053f26
+own_sha256: 71b9efc34237b8c1cdb78e9068832a5cb7405192e1cdcb91d87def8709319329
 rc: 0
 seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 35840
 --- first error ---
-3173830 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a5bc0000000, nodemask=2)
-3173835 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x135b80000000, nodemask=1)
 
 Running 8 tests for bin/tsgen/ts_parity_a_gbdt_catboost_check.mojo 
-    PASS [ 2.586 ] test_auto_rate_cpu
-    PASS [ 1.934 ] test_auto_rate_gpu
-    PASS [ 0.128 ] test_leaf_iterations
-    PASS [ 0.047 ] test_boosting_type_default
-    PASS [ 0.001 ] test_default_strength
-    PASS [ 0.047 ] test_kept_strengths
-    PASS [ 0.050 ] test_refused_strengths
-    PASS [ 0.010 ] test_pointwise_needs_the_symmetric_policy
+    PASS [ 1.625 ] test_auto_rate_cpu
+    PASS [ 1.036 ] test_auto_rate_gpu
+    PASS [ 0.832 ] test_leaf_iterations
+    PASS [ 0.620 ] test_boosting_type_default
+    PASS [ 0.002 ] test_default_strength
+    PASS [ 0.830 ] test_kept_strengths
+    PASS [ 0.639 ] test_refused_strengths
+    PASS [ 0.002 ] test_pointwise_needs_the_symmetric_policy
 --------
-Summary [ 4.806 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 5.588 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

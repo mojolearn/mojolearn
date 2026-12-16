@@ -1,16 +1,15 @@
 check: randstreams_checks
-own_sha256: 1264940d8c9084380fb04ec4d40563042abb315f5b0e32182292d773d0db9ac3
+own_sha256: 98a59d13d61e2666cc32c1c43a5bc8610cd82b248fdc9dbce5ce69e34426d31b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-3222236 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b0f40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_randstreams_checks.mojo 
-    PASS [ 48.415 ] test_randstreams
+    PASS [ 47.308 ] test_randstreams
 --------
-Summary [ 48.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 47.308 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,17 @@
 check: mamba_mamba3_s17_tail_tree_check
-own_sha256: 21f19ef7bb74b07f76be44986f6243acac96a9e595351c855a80c0e18bf8404c
+own_sha256: 3fb774674d3f5f89b524f160e16c6b13efbfec3c626931dff496169fabea21b6
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 31744
 --- first error ---
-3168892 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59bb40000000, nodemask=2)
 d_dacs_rec tree words 20 fnv1a64 1463930877843254935
 mamba3 S17 tail check: PASS
 
 Running 1 tests for bin/tsgen/ts_mamba_mamba3_s17_tail_tree_check.mojo 
-    PASS [ 5.980 ] test_mamba3_s17_tail_tree_check
+    PASS [ 2.005 ] test_mamba3_s17_tail_tree_check
 --------
-Summary [ 5.980 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.005 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

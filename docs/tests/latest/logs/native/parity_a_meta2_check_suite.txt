@@ -5,13 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 31744
 --- first error ---
-2512297 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ba280000000, nodemask=2)
-2512372 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3156c0000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_meta2_check_suite.mojo 
-    PASS [ 850.676 ] test_meta_members_and_rfe_rounds
+    PASS [ 615.849 ] test_meta_members_and_rfe_rounds
 --------
-Summary [ 850.676 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 615.849 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

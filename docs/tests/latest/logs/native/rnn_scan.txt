@@ -1,24 +1,24 @@
 check: rnn_scan
-own_sha256: a2826331ce8a73dde1dc8d4e90a47103f611a40288a0fb395c582fe640f41119
+own_sha256: f8a85a7f241e8956b28338dc5d9db49daf995f139eb4b9a7a598cdd318ae1849
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 40960
+maxrss_kb: 41984
 --- first error ---
-RNN_SCAN unit 28 cell 2 B 16 T 2 H 160 : scan == chain, forward and backward (fold forward 64 backward 64 )
-RNN_SCAN unit 30 cell 2 B 16 T 2 H 160 masked : scan == chain, forward and backward (fold forward 64 backward 64 )
-RNN_SCAN unit 33 cell 2 B 2 T 2 H 300 reverse : scan == chain, forward and backward (fold forward 0 backward 0 )
-RNN_SCAN unit 34 cell 2 B 2 T 2 H 300 masked : scan == chain, forward and backward (fold forward 0 backward 0 )
-RNN_SCAN unit 35 cell 2 B 2 T 2 H 300 masked reverse : scan == chain, forward and backward (fold forward 0 backward 0 )
 RNN_SCAN unit 32 cell 2 B 2 T 2 H 300 : scan == chain, forward and backward (fold forward 0 backward 0 )
+RNN_SCAN unit 30 cell 2 B 16 T 2 H 160 masked : scan == chain, forward and backward (fold forward 64 backward 64 )
+RNN_SCAN unit 16 cell 3 B 16 T 2 H 160 : scan == chain, forward and backward (fold forward 64 backward 0 )
 RNN_SCAN unit 29 cell 2 B 16 T 2 H 160 reverse : scan == chain, forward and backward (fold forward 64 backward 64 )
+RNN_SCAN unit 28 cell 2 B 16 T 2 H 160 : scan == chain, forward and backward (fold forward 64 backward 64 )
+RNN_SCAN unit 34 cell 2 B 2 T 2 H 300 masked : scan == chain, forward and backward (fold forward 0 backward 0 )
 RNN_SCAN unit 31 cell 2 B 16 T 2 H 160 masked reverse : scan == chain, forward and backward (fold forward 64 backward 64 )
+RNN_SCAN unit 35 cell 2 B 2 T 2 H 300 masked reverse : scan == chain, forward and backward (fold forward 0 backward 0 )
 PASS RNN_SCAN 36
 
 Running 1 tests for bin/tsgen/ts_rnn_scan.mojo 
-    PASS [ 352.621 ] test_rnn_scan
+    PASS [ 137.213 ] test_rnn_scan
 --------
-Summary [ 352.621 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 137.213 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

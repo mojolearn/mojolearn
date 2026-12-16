@@ -1,17 +1,16 @@
 check: training_chunked_lm_head_door
-own_sha256: dbf7284313d05cfbca180602a53a86837f8e6827a88332bb881a1912aa413961
+own_sha256: ba4432296e63abcbf46c08d96bf25e6229e2a4622b5746eea21e79ff5455a3cc
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-3232163 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a5340000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_training_chunked_lm_head_door.mojo 
-    PASS [ 4.707 ] test_against_reference
-    PASS [ 1.077 ] test_two_calls
+    PASS [ 25.958 ] test_against_reference
+    PASS [ 13.106 ] test_two_calls
 --------
-Summary [ 5.784 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 39.065 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

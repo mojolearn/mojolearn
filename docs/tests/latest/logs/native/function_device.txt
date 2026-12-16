@@ -1,15 +1,15 @@
 check: function_device
-own_sha256: a33c2e39dd6b3073ea82bdf2de51c434276f4fd7eaa9e2a3587f67b7779de72e
+own_sha256: b8ae20d0fbdd1d2e0591be82684ba7a7c54b0e71cadcafa195185ec628fe692c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_function_device.mojo 
-    PASS [ 1.901 ] test_function_device
+    PASS [ 0.039 ] test_function_device
 --------
-Summary [ 1.901 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

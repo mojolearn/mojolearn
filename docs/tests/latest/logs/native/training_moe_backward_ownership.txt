@@ -1,17 +1,15 @@
 check: training_moe_backward_ownership
-own_sha256: 344e036b5e4efdea6bccdca8ce8e37179d9c504bfff030eb58305c23eff6f7a8
+own_sha256: d8e6751361dbfa54beb75ee93c052e784badfbf01e689a20003293a54ec00aac
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 34816
 --- first error ---
-3169557 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72e6c0000000, nodemask=1)
-3169557 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b6d00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_training_moe_backward_ownership.mojo 
-    PASS [ 94.447 ] test_moe_backward_ownership
+    PASS [ 52.908 ] test_moe_backward_ownership
 --------
-Summary [ 94.447 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 52.908 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

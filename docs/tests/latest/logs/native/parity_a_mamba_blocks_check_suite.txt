@@ -5,14 +5,11 @@ seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 29696
 --- first error ---
-2511589 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b2140000000, nodemask=2)
-2511589 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11c140000000, nodemask=1)
-2511589 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b2180000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_mamba_blocks_check_suite.mojo 
-    PASS [ 1526.584 ] test_mamba_blocks
+    PASS [ 1354.875 ] test_mamba_blocks
 --------
-Summary [ 1526.584 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1354.875 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

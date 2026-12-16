@@ -1,17 +1,15 @@
 check: forest_fit_loop
-own_sha256: a78de08e02bfbeca8959c9f683eb581eb6611b876a144e2d3f42b68631f97a1f
+own_sha256: 9b409ed3c69901100c261e1e97b77c0069882bb785c90e72ede498cad9c2cb74
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 34816
 --- first error ---
-3172538 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7100c0000000, nodemask=1)
-3172543 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0fc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_forest_fit_loop.mojo 
-    PASS [ 146.741 ] test_forest_fit_loop
+    PASS [ 118.364 ] test_forest_fit_loop
 --------
-Summary [ 146.741 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 118.364 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

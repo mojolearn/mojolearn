@@ -1,16 +1,15 @@
 check: x_neighbors_spatial_psort_check
-own_sha256: 325fe4d7b1c1a144e53a3b5f5900daaef5ff207626263cc0d8c25e39a2a186df
+own_sha256: bf2c56673e6ebea42aed7b8dc372bb287f3f67db8f97aecd1b6785927f9031ae
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3240107 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a17c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_x_neighbors_spatial_psort_check.mojo 
-    PASS [ 0.482 ] test_pair_sort
+    PASS [ 0.344 ] test_pair_sort
 --------
-Summary [ 0.482 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.344 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

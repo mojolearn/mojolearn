@@ -1,11 +1,9 @@
-1918962 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a6900000000, nodemask=2)
-1918962 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5061c0000000, nodemask=1)
 
 Running 4 tests for bin/tsgen/ts_prep_labels.mojo 
-    PASS [ 3.206 ] test_label_encoder
-    PASS [ 3.015 ] test_label_binarizer
-    PASS [ 12.729 ] test_multilabel_binarizer
-    PASS [ 2.348 ] test_multilabel_indicator
+    PASS [ 1.467 ] test_label_encoder
+    PASS [ 16.050 ] test_label_binarizer
+    PASS [ 23.286 ] test_multilabel_binarizer
+    PASS [ 1.013 ] test_multilabel_indicator
 --------
-Summary [ 21.299 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 41.818 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

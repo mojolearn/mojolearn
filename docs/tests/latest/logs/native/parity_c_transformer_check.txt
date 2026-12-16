@@ -1,18 +1,17 @@
 check: parity_c_transformer_check
 own_sha256: ec02439528739b7380c3f0ba44d32b1fcedb714a9f95b4621a436c819da5f51c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-2518334 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x796400000000, nodemask=2)
 
 Running 3 tests for bin/tslink-inc/native/parity_c_transformer_check.mojo 
-    PASS [ 7.472 ] test_surface_refusals
-    PASS [ 2.469 ] test_state_and_session
-    PASS [ 1.650 ] test_state_refusals
+    PASS [ 4.981 ] test_surface_refusals
+    PASS [ 1.061 ] test_state_and_session
+    PASS [ 1.410 ] test_state_refusals
 --------
-Summary [ 11.592 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 7.453 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

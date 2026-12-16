@@ -7,7 +7,7 @@
 histograms helper state machine: F1-F6 pass
 
 Running 1 tests for bin/tsgen/ts_histograms_helper_check.mojo 
-    PASS [ 0.086 ] test_histograms_helper
+    PASS [ 0.043 ] test_histograms_helper
 --------
-Summary [ 0.086 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

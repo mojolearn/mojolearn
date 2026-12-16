@@ -1,16 +1,15 @@
 check: oracle_mixedmodels
-own_sha256: 3090411f9042449d2033b1d35ffb45b18926837fac7009000f5b88017189657f
+own_sha256: 5bbdc558482816ad25799207d0633b4d47e4fddcc03c9aeab4e5fa4cf7fab701
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 35840
 --- first error ---
-3221456 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bfd80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_mixedmodels.mojo 
-    PASS [ 37.426 ] test_mixedmodels_oracle
+    PASS [ 28.747 ] test_mixedmodels_oracle
 --------
-Summary [ 37.426 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.747 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

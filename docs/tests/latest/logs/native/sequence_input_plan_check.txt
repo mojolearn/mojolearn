@@ -1,17 +1,17 @@
 check: sequence_input_plan_check
-own_sha256: 525a5767e19f801e0c9b3741bea8c1f9b9112c4915de747c339d5a4775396633
+own_sha256: 49a82d1f80c92ca5213f2dfa3c615ca1859ef5d65901ad2aa3664774c80482b4
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 sequence parallel output: 98307 cells, 1 resolved write tasks
 
 Running 2 tests for bin/tsgen/ts_sequence_input_plan_check.mojo 
-    PASS [ 13.961 ] test_metadata
-    PASS [ 4.973 ] test_buffers
+    PASS [ 16.105 ] test_metadata
+    PASS [ 8.652 ] test_buffers
 --------
-Summary [ 18.934 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 24.757 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

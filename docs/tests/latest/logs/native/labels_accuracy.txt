@@ -1,18 +1,16 @@
 check: labels_accuracy
-own_sha256: 0acad0995534e71a50480c841c36f48ebf87e5941e2159ab89e217d149c8db76
+own_sha256: 5c759e9fe87c60f257f3990ca897e221b71bbaa52d5f77bca7f5fe15f8202e20
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 30720
 --- first error ---
-3182049 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18a7c0000000, nodemask=2)
-3182297 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53e800000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_labels_accuracy.mojo 
-    PASS [ 2.821 ] test_score
-    PASS [ 0.335 ] test_edge
+    PASS [ 9.129 ] test_score
+    PASS [ 1.297 ] test_edge
 --------
-Summary [ 3.157 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 10.426 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

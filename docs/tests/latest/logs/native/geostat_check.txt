@@ -1,24 +1,24 @@
 check: geostat_check
-own_sha256: 9ed38799f85994d32083405035ef2df999b17e26d5bb7e51d853b782eb93dde1
+own_sha256: 0745609abf7c9b9fdd90df2a640893f9c31bec7fcffbc9c1df2a117abcc24dee
 rc: 0
-seconds: 0
+seconds: 1
 cases: 10
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 10 tests for bin/tsgen/ts_geostat_check.mojo 
-    PASS [ 0.034 ] test_tree_fold
-    PASS [ 0.266 ] test_variogram_line
-    PASS [ 0.016 ] test_variogram_directions
-    PASS [ 0.010 ] test_pair_range
-    PASS [ 0.002 ] test_models
-    PASS [ 0.128 ] test_fit_recovers
-    PASS [ 0.082 ] test_ordinary_exact_and_far
-    PASS [ 0.032 ] test_simple_far_and_nugget
-    PASS [ 0.025 ] test_universal_linear
-    PASS [ 0.078 ] test_local_equals_global
+    PASS [ 0.013 ] test_tree_fold
+    PASS [ 0.127 ] test_variogram_line
+    PASS [ 0.005 ] test_variogram_directions
+    PASS [ 0.002 ] test_pair_range
+    PASS [ 0.001 ] test_models
+    PASS [ 0.051 ] test_fit_recovers
+    PASS [ 0.037 ] test_ordinary_exact_and_far
+    PASS [ 0.014 ] test_simple_far_and_nugget
+    PASS [ 0.010 ] test_universal_linear
+    PASS [ 0.037 ] test_local_equals_global
 --------
-Summary [ 0.677 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 0.300 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

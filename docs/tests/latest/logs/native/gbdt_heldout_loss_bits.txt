@@ -1,15 +1,15 @@
 check: gbdt_heldout_loss_bits
-own_sha256: 15780a2b2c82e758760d7b6fd8132f60b4cd8b0527c998c088528e77031f743b
+own_sha256: c5706b23c237a03f101145ef18d4542a3e4ddb487397d861c520f525a7c943fd
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gbdt_heldout_loss_bits.mojo 
-    PASS [ 6.915 ] test_gbdt_heldout_loss_bits
+    PASS [ 5.435 ] test_gbdt_heldout_loss_bits
 --------
-Summary [ 6.915 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.435 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

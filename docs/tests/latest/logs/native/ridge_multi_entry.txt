@@ -1,18 +1,16 @@
 check: ridge_multi_entry
-own_sha256: e0d981e952e0a79f8b9ee0505759653145a083934fb656c6ccf2a20cb8457de5
+own_sha256: 299b6dd30c3ebbe4eda46b60d9e7bb066867e76d3540b9183152e4628feb3774
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3211569 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x304980000000, nodemask=1)
-3211569 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a3ac0000000, nodemask=2)
 PASS ridge multi entry (not carried by this build: unpublished)
 
 Running 1 tests for bin/tsgen/ts_ridge_multi_entry.mojo 
-    PASS [ 0.064 ] test_unpublished_then_published_cases
+    PASS [ 0.059 ] test_unpublished_then_published_cases
 --------
-Summary [ 0.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.059 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

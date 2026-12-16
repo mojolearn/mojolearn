@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_function_device_fitted.mojo 
-    PASS [ 0.866 ] test_function_device_fitted
+    PASS [ 7.262 ] test_function_device_fitted
 --------
-Summary [ 0.866 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.262 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

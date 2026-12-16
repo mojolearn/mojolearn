@@ -1,16 +1,15 @@
 check: parity_a_optimizer_check
-own_sha256: 32c72fc349dbc77dd1b8ccb79a2ee3467d5a6edafcef3d82ac5fbb6702bc5e00
+own_sha256: 7b1074918500e69ad2dc1f525a55e1b1c0af1e2f742b4958c267d652419eb841
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 31744
 --- first error ---
-1913201 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bf6c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_optimizer_check.mojo 
-    PASS [ 4.994 ] test_optimizer_settings_refused
+    PASS [ 14.620 ] test_optimizer_settings_refused
 --------
-Summary [ 4.994 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.620 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

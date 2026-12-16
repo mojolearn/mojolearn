@@ -1,11 +1,11 @@
 check: min_entropy_check
-own_sha256: 12f292f9b1d505cdf1d586392bfcb694d0b20dc431ef206c12899d035f86f8f2
+own_sha256: 68143463cd437d6b4cbe37da601dde54b165e85f11578042490b962e66791ad4
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
   col 1 budget 23 : 23 borders exact
   col 2 budget 31 : 31 borders exact
@@ -18,7 +18,7 @@ maxrss_kb: 30720
   all 10 budgets match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_min_entropy_check.mojo 
-    PASS [ 26.457 ] test_min_entropy
+    PASS [ 10.674 ] test_min_entropy
 --------
-Summary [ 26.457 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.674 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

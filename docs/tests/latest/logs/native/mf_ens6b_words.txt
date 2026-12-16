@@ -1,15 +1,15 @@
 check: mf_ens6b_words
-own_sha256: 96ac631dcaa391aa3f32af708ac0c70c8e9a16f46886bb5527344668ae7fb2e8
+own_sha256: b0e06fa0ba36dc94625c00d90cc006b8e6b924d06a29aca8d6ff53e990023135
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_ens6b_words.mojo 
-    PASS [ 0.959 ] test_mf_ens6b_words
+    PASS [ 15.769 ] test_mf_ens6b_words
 --------
-Summary [ 0.959 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.769 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,16 @@
 check: core_ne2_rounds
-own_sha256: 3dac6d650b16bf4f77ada7c03a7d54e6af63361e13c2bbf843cd53a729e15c3d
+own_sha256: f6cda48ffafc6216e84f1f4025b3c00a6a76997fc71950662f2bf1a091094a35
 rc: 0
 seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-3232907 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x380380000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_core_ne2_rounds.mojo 
-    PASS [ 14.293 ] test_fixtures
-    PASS [ 3.219 ] test_permute_order_total_order
+    PASS [ 33.120 ] test_fixtures
+    PASS [ 6.197 ] test_permute_order_total_order
 --------
-Summary [ 17.512 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 39.318 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

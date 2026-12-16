@@ -1,17 +1,15 @@
 check: xseq_score_run
-own_sha256: 38b384e893a3f4761a20f7f9a6e7e28070bdbff7c4cf91e7edcb57a0a0f4bde3
+own_sha256: 4747b5d05f3c8e9e54bb68feef270d12ca0e2afe95f4e6488e69bfa63f9d7b86
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-3224069 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x127dc0000000, nodemask=1)
-3224072 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1adcc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xseq_score_run.mojo 
-    PASS [ 1.026 ] test_cases
+    PASS [ 10.338 ] test_cases
 --------
-Summary [ 1.026 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.338 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,4 +1,3 @@
-3171842 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18ba40000000, nodemask=2)
   ok   F12 -- IntLog2 exact over [1, 1<<20] and at the four powers of two MinEstimationSize's threshold lands on
   ok   F1 -- MinEstimationSize: the 499->500 cliff (1 -> 10), the docCount/50 taper, the 13,107,200 maxFolds edge (100 -> 51), and the arm at min_fold_size = 1
   ok   F2 -- Plain collapses to ONE fold covering [0, n) at 9 sizes x 4 growth rates x 3 min_fold_sizes x 2 device counts, and still honours both ensures
@@ -14,7 +13,7 @@
 dynamic boosting folds: F1-F12 pass -- CreateFolds, MinEstimationSize, both groupings, both device arms, both boosting types
 
 Running 1 tests for bin/tsgen/ts_dynamic_boosting_folds_check.mojo 
-    PASS [ 11.441 ] test_dynamic_boosting_folds
+    PASS [ 5.764 ] test_dynamic_boosting_folds
 --------
-Summary [ 11.441 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.764 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

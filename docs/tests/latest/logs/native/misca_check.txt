@@ -1,19 +1,19 @@
 check: misca_check
-own_sha256: 04a862f9998ffbb0e6c3f4c34066570d57d3540301fe53b1046eafa20c0eac1e
+own_sha256: 98228a8b30543725f7dca6c8e2bba019e6b5ed5f4702d04f5ddcc5cbfd58d6fb
 rc: 0
 seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_misca_check.mojo 
-    PASS [ 0.015 ] test_group_order_is_the_stable_sort_by_code
-    PASS [ 0.189 ] test_host_file_bytes_reads_what_was_written
-    PASS [ 0.027 ] test_host_file_bytes_refuses_a_missing_file
-    PASS [ 0.003 ] test_learning_units_are_size_major_prefixes
-    PASS [ 0.003 ] test_requested_sizes_keep_int_and_float_kinds
+    PASS [ 0.010 ] test_group_order_is_the_stable_sort_by_code
+    PASS [ 0.167 ] test_host_file_bytes_reads_what_was_written
+    PASS [ 0.021 ] test_host_file_bytes_refuses_a_missing_file
+    PASS [ 0.005 ] test_learning_units_are_size_major_prefixes
+    PASS [ 0.002 ] test_requested_sizes_keep_int_and_float_kinds
 --------
-Summary [ 0.239 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.207 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

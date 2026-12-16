@@ -1,12 +1,11 @@
-3226832 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38a380000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_survival_device_check.mojo 
-    PASS [ 4.718 ] test_cox_fit_columns
-    PASS [ 3.395 ] test_entry_zero_is_untruncated
-    PASS [ 0.024 ] test_entry_by_hand
-    PASS [ 0.753 ] test_rank_counts_against_pairs
-    PASS [ 0.578 ] test_metric_columns
-    PASS [ 0.675 ] test_predict_columns
+    PASS [ 11.399 ] test_cox_fit_columns
+    PASS [ 18.468 ] test_entry_zero_is_untruncated
+    PASS [ 0.051 ] test_entry_by_hand
+    PASS [ 0.661 ] test_rank_counts_against_pairs
+    PASS [ 0.535 ] test_metric_columns
+    PASS [ 0.547 ] test_predict_columns
 --------
-Summary [ 10.145 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 31.663 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

@@ -1,8 +1,7 @@
-3233169 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bcbc0000000, nodemask=2)
 CHUNKED_LM_HEAD_V2_OK
 
 Running 1 tests for bin/tsgen/ts_training_chunked_lm_head_check.mojo 
-    PASS [ 0.698 ] test_run_checks
+    PASS [ 0.517 ] test_run_checks
 --------
-Summary [ 0.698 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.517 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

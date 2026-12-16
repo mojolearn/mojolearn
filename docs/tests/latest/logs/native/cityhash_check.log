@@ -3,7 +3,7 @@ cityhash chains: 5 rows, 0 wrong
 cityhash check OK
 
 Running 1 tests for bin/tsgen/ts_cityhash_check.mojo 
-    PASS [ 0.272 ] test_cityhash
+    PASS [ 0.131 ] test_cityhash
 --------
-Summary [ 0.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.131 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

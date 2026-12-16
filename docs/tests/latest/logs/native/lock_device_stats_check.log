@@ -1,8 +1,7 @@
-2512717 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a8b40000000, nodemask=2)
 
 Running 2 tests for bin/tslink-inc/native/lock_device_stats_check.mojo 
-    PASS [ 5.827 ] test_kaplan_meier_threads
-    PASS [ 4.007 ] test_pelt_threads
+    PASS [ 13.586 ] test_kaplan_meier_threads
+    PASS [ 3.201 ] test_pelt_threads
 --------
-Summary [ 9.835 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 16.788 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

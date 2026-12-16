@@ -1,9 +1,7 @@
-3231854 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a0380000000, nodemask=2)
-3231859 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x533e40000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_spectral_dense.mojo 
-    PASS [ 2.923 ] test_coo
-    PASS [ 0.803 ] test_affinity
+    PASS [ 4.786 ] test_coo
+    PASS [ 8.328 ] test_affinity
 --------
-Summary [ 3.727 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 13.115 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

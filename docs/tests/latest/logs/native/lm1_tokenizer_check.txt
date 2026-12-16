@@ -1,24 +1,23 @@
 check: lm1_tokenizer_check
-own_sha256: bfc312a29231653cf9deebb02837f0178f9db682ccae2003603abc1e1763422c
+own_sha256: aae5cbba7f7e5e9a8449b3348d460d6ab1431beffb318c4939cc4c12d1b29325
 rc: 0
-seconds: 1
+seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3220660 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x184e00000000, nodemask=2)
 
 Running 9 tests for bin/tsgen/ts_lm1_tokenizer_check.mojo 
-    PASS [ 0.021 ] test_utf8_replace
-    PASS [ 0.005 ] test_utf8_ignore_and_backslashreplace
-    PASS [ 0.035 ] test_utf8_strict_words
-    PASS [ 0.073 ] test_repr_and_identity
+    PASS [ 0.006 ] test_utf8_replace
+    PASS [ 0.003 ] test_utf8_ignore_and_backslashreplace
+    PASS [ 0.012 ] test_utf8_strict_words
+    PASS [ 0.033 ] test_repr_and_identity
     PASS [ 0.001 ] test_step_base
-    PASS [ 0.049 ] test_expected_vocabulary
-    PASS [ 0.839 ] test_token_bytes_tokenizer
-    PASS [ 0.035 ] test_trained_by_name
-    PASS [ 0.017 ] test_vocab_merge_pairs
+    PASS [ 0.020 ] test_expected_vocabulary
+    PASS [ 6.318 ] test_token_bytes_tokenizer
+    PASS [ 0.015 ] test_trained_by_name
+    PASS [ 0.015 ] test_vocab_merge_pairs
 --------
-Summary [ 1.076 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 6.426 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

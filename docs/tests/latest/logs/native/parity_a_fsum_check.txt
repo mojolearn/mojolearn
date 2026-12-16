@@ -1,18 +1,16 @@
 check: parity_a_fsum_check
-own_sha256: 9884544889719f734657458b093731ebe7586f5681c578f2ef78f7645660b57e
+own_sha256: 3881cef4c4e0413b841ddbaa9a4a03a838c2c3fcc55f67acd5f7c8ddb4334dc0
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3235267 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x394940000000, nodemask=2)
-3235295 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x510940000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_parity_a_fsum_check.mojo 
-    PASS [ 1.576 ] test_fsum_edge_cases
-    PASS [ 6.266 ] test_fsum_random_sweep
+    PASS [ 20.025 ] test_fsum_edge_cases
+    PASS [ 28.565 ] test_fsum_random_sweep
 --------
-Summary [ 7.843 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 48.591 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

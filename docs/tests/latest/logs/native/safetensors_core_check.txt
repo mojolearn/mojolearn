@@ -1,17 +1,15 @@
 check: safetensors_core_check
-own_sha256: f652c0fe2a82ff140f14c2ca190f4fdacda77decc6242e849798f4712e44de70
+own_sha256: 7974f05d9f1f37876f37f78f4a54774f8746e6c0e06b9824ea55271ae0136f36
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30504
 --- first error ---
-3070106 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a75c0000000, nodemask=2)
-3070261 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x126340000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_safetensors_core_check.mojo 
-    PASS [ 4.808 ] test_safetensors_core
+    PASS [ 7.023 ] test_safetensors_core
 --------
-Summary [ 4.808 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.023 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

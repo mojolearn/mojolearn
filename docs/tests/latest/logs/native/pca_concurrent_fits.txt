@@ -1,18 +1,16 @@
 check: pca_concurrent_fits
-own_sha256: 4f8f799a75397f38d2ff9cec7a4cbe0548643a4152075be5de79b6eb952702e9
+own_sha256: afa1d785ecf1d23fd7fc767118688e28b0b6dc28d898c8c5d9d993f5d5879b8a
 rc: 0
 seconds: 2
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 36864
+maxrss_kb: 40716
 --- first error ---
-1908393 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x184300000000, nodemask=2)
-1908393 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x123100000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_pca_concurrent_fits.mojo 
-    PASS [ 130.137 ] test_randomized_concurrent
-    PASS [ 468.975 ] test_exact_concurrent
+    PASS [ 95.710 ] test_randomized_concurrent
+    PASS [ 260.532 ] test_exact_concurrent
 --------
-Summary [ 599.112 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 356.242 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

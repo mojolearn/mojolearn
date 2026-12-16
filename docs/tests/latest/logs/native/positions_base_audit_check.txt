@@ -1,0 +1,15 @@
+check: positions_base_audit_check
+own_sha256: bddf2bd2fca67e8c4a1a3eb55b6b4ba9bb8de2dd8e55cd7de15136ec13b4125f
+rc: 0
+seconds: 1
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 27648
+--- first error ---
+
+Running 1 tests for bin/tslink-inc/native/positions_base_audit_check.mojo 
+    PASS [ 1.809 ] test_positions_in_the_callers_base_audit
+--------
+Summary [ 1.809 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -1,16 +1,15 @@
 check: spectral_member_scope
-own_sha256: bacaba9eec6242458326adf138af1723cecbf27e88042cd72f6f528149917c27
+own_sha256: c4d475e9b46d98f83402e3c8e9f66b6b20c7ca91fbd1f78c9ed6462a5d51738f
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 31744
 --- first error ---
-1890655 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b4100000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_spectral_member_scope.mojo 
-    PASS [ 15.166 ] test_spectral_member_scope
+    PASS [ 19.667 ] test_spectral_member_scope
 --------
-Summary [ 15.166 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.667 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

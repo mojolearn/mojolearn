@@ -1,21 +1,19 @@
 check: lock_device_cluster_check
 own_sha256: 83644cc0eb80b94a62807aa64a0f1363e0c2ee324aa7b8ae99acaebde0638e59
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 29696
 --- first error ---
-2510137 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58da40000000, nodemask=2)
-2510198 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x713f80000000, nodemask=1)
 
 Running 5 tests for bin/tslink-inc/native/lock_device_cluster_check.mojo 
-    PASS [ 18.563 ] test_kmeans_threads
-    PASS [ 12.155 ] test_minibatch_kmeans_threads
-    PASS [ 5.701 ] test_bisecting_kmeans_threads
-    PASS [ 40.852 ] test_bayesian_gaussian_mixture_threads
-    PASS [ 7.063 ] test_optics_threads
+    PASS [ 9.145 ] test_kmeans_threads
+    PASS [ 6.863 ] test_minibatch_kmeans_threads
+    PASS [ 2.746 ] test_bisecting_kmeans_threads
+    PASS [ 19.536 ] test_bayesian_gaussian_mixture_threads
+    PASS [ 1.409 ] test_optics_threads
 --------
-Summary [ 84.336 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 39.702 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

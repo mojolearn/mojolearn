@@ -1,7 +1,6 @@
-3212850 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39c7c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_gbdt_binary_probabilities.mojo 
-    PASS [ 1.386 ] test_binary_probabilities_and_classes
+    PASS [ 6.598 ] test_binary_probabilities_and_classes
 --------
-Summary [ 1.386 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.598 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,27 +1,25 @@
-1886938 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a88c0000000, nodemask=2)
-1887240 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13f380000000, nodemask=1)
 
 Running 20 tests for bin/tsgen/ts_trees_shap.mojo 
-    PASS [ 52.717 ] test_tree_explainer_rf
-    PASS [ 35.570 ] test_kernel_explainer
-    PASS [ 99.821 ] test_permutation_explainer
-    PASS [ 38.307 ] test_kernel_explainer_logit
-    PASS [ 15.649 ] test_agnostic_logistic_member
-    PASS [ 1037.269 ] test_agn_labels_run
-    PASS [ 55.303 ] test_agnostic_label_member
-    PASS [ 85.899 ] test_agnostic_categorical_member
-    PASS [ 7.210 ] test_agnostic_vote
-    PASS [ 8.631 ] test_agnostic_meta_hard_vote
-    PASS [ 7.028 ] test_agnostic_meta_bagging
-    PASS [ 11.385 ] test_agnostic_meta_stacking
-    PASS [ 7.388 ] test_agnostic_meta_ovr
-    PASS [ 7.022 ] test_agnostic_meta_calibrated
-    PASS [ 7.970 ] test_agnostic_meta_adaboost
-    PASS [ 12.967 ] test_agnostic_meta_regressor_shapes
-    PASS [ 7.857 ] test_agnostic_meta_stacking_labels
-    PASS [ 4.535 ] test_agnostic_select_member
-    PASS [ 6.178 ] test_agnostic_int_values
-    PASS [ 2.754 ] test_agnostic_label_propagation
+    PASS [ 25.375 ] test_tree_explainer_rf
+    PASS [ 12.889 ] test_kernel_explainer
+    PASS [ 79.400 ] test_permutation_explainer
+    PASS [ 29.181 ] test_kernel_explainer_logit
+    PASS [ 23.633 ] test_agnostic_logistic_member
+    PASS [ 543.324 ] test_agn_labels_run
+    PASS [ 195.796 ] test_agnostic_label_member
+    PASS [ 132.861 ] test_agnostic_categorical_member
+    PASS [ 13.411 ] test_agnostic_vote
+    PASS [ 6.382 ] test_agnostic_meta_hard_vote
+    PASS [ 14.424 ] test_agnostic_meta_bagging
+    PASS [ 16.005 ] test_agnostic_meta_stacking
+    PASS [ 9.958 ] test_agnostic_meta_ovr
+    PASS [ 7.220 ] test_agnostic_meta_calibrated
+    PASS [ 13.702 ] test_agnostic_meta_adaboost
+    PASS [ 30.441 ] test_agnostic_meta_regressor_shapes
+    PASS [ 10.783 ] test_agnostic_meta_stacking_labels
+    PASS [ 17.640 ] test_agnostic_select_member
+    PASS [ 8.012 ] test_agnostic_int_values
+    PASS [ 2.361 ] test_agnostic_label_propagation
 --------
-Summary [ 1511.469 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 1192.810 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

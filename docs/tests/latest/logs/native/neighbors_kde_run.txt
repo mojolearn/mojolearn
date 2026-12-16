@@ -1,17 +1,15 @@
 check: neighbors_kde_run
-own_sha256: f20f7ea992fb7a6d1de948d8a8666edae552470decb0a5b7897d2b35c2741f32
+own_sha256: 2b7915a6de78730a2a6c7348fef3e38041d15bca4570b71e96cfb324f25e8b76
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 32768
 --- first error ---
-65066 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7be440000000, nodemask=2)
-65263 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x721e00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_neighbors_kde_run.mojo 
-    PASS [ 3.262 ] test_fixtures
+    PASS [ 8.628 ] test_fixtures
 --------
-Summary [ 3.262 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.628 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: xneighbors_member_lp_rows
-own_sha256: 9ea86728c89072308265969c5030b77aa3c354d3592830bad8685c20433e2c98
+own_sha256: f39bf9b76dc576ca72a0a3e2c6f5fed3cfae86249fc4dbc66c2036a0d3132690
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 31744
 --- first error ---
-1903709 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x784cc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xneighbors_member_lp_rows.mojo 
-    PASS [ 4.999 ] test_host_fixtures
+    PASS [ 1.892 ] test_host_fixtures
 --------
-Summary [ 4.999 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.892 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

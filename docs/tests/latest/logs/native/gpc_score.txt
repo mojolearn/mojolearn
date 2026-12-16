@@ -1,16 +1,15 @@
 check: gpc_score
-own_sha256: 961ca708df516c5ed02ef776a2964c303ec2b57b14565d3db687846b79b19502
+own_sha256: 97200b404761662e35ad527f3a2d662a05caeceaf513946aaed1fea7cfcbac0f
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
-3223538 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78d0c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_gpc_score.mojo 
-    PASS [ 2.388 ] test_gpc_score
+    PASS [ 10.285 ] test_gpc_score
 --------
-Summary [ 2.388 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.285 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

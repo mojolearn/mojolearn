@@ -1,4 +1,3 @@
-1889200 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x398b80000000, nodemask=2)
 UMAP transform batch-determinism measurement, CPU host route
 BATCH_SCALARS full.nsr5 rows 8 mean_bits 4615822832926143283 mean 3.837114682048559 max_weight_bits 1061399533 max_weight 0.76434213
 BATCH_SCALARS full-again.nsr5 rows 8 mean_bits 4615822832926143283 mean 3.837114682048559 max_weight_bits 1061399533 max_weight 0.76434213
@@ -211,7 +210,6 @@ ARM FLOOR_BIND row 0 alone differs from row 0 in the pair: False
 UMAP batch determinism measurement COMPLETE
 UMAP transform epoch-count cliff at 10,000 queries, CPU host route
 CLIFF_RUN rows 9999 n_epochs 0 epochs 100 nsr 0
-1889305 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51f5c0000000, nodemask=1)
 CLIFF_RUN rows 10000 n_epochs 0 epochs 100 nsr 0
 CLIFF_RUN rows 10001 n_epochs 0 epochs 100 nsr 0
 SAME CONTROL.9999-vs-10000.nsr0 query 0 component 0 bits 3231549180 value -4.9227276
@@ -278,8 +276,8 @@ SUMMARY nsr5 control 0.0 cliff 0.0 epochs-by-name 0.34588432
 UMAP epoch cliff measurement COMPLETE
 
 Running 2 tests for bin/tsgen/ts_umap_batch_checks.mojo 
-    PASS [ 910.546 ] test_batch_determinism
-    PASS [ 90555.438 ] test_epoch_cliff
+    PASS [ 875.876 ] test_batch_determinism
+    PASS [ 46951.743 ] test_epoch_cliff
 --------
-Summary [ 91465.985 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 47827.619 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

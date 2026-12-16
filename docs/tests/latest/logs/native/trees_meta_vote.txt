@@ -1,5 +1,5 @@
 check: trees_meta_vote
-own_sha256: d3b2f1f83c0228aaf646bb4735e88fef363f0a0e6ecb8b64202e524bc92c6e1b
+own_sha256: c78c7fabceeb6be578f33c9a855a65c2e53f15b0108a4454af10fa62a381f820
 rc: 0
 seconds: 0
 cases: 1
@@ -7,10 +7,9 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 32768
 --- first error ---
-654060 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0880000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_meta_vote.mojo 
-    PASS [ 4.580 ] test_vote_run
+    PASS [ 13.025 ] test_vote_run
 --------
-Summary [ 4.580 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.025 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

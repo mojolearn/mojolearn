@@ -1,17 +1,15 @@
 check: oracle_fft
-own_sha256: 63b6802d1c16121d5d7b647db2429a2ebb63a0c6fcac044506c2969a20ba87fa
+own_sha256: af322f1af69d11ef88fa5ca662be41e8c83d47b204657dca14f645fa3bb16219
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3237524 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b6f00000000, nodemask=2)
-3237530 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50ae40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_fft.mojo 
-    PASS [ 4.567 ] test_fft_oracle
+    PASS [ 8.962 ] test_fft_oracle
 --------
-Summary [ 4.567 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.962 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,17 @@
 check: boundary_layout
-own_sha256: 037a7c5eb4eb8248d816fac99eef47024454107c14d785adf73074f9a465f4e1
+own_sha256: c27ebf99d2562e9cb544441579f290c7408d2b6b3561f855ec7831aa3089dc72
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_boundary_layout.mojo 
-    PASS [ 14.365 ] test_fixtures
-    PASS [ 17.891 ] test_last_fixture
-    PASS [ 0.012 ] test_text
+    PASS [ 47.249 ] test_fixtures
+    PASS [ 11.492 ] test_last_fixture
+    PASS [ 0.011 ] test_text
 --------
-Summary [ 32.269 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 58.753 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

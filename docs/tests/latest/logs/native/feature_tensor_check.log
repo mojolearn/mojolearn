@@ -13,7 +13,7 @@
 feature tensor check OK
 
 Running 1 tests for bin/tsgen/ts_feature_tensor_check.mojo 
-    PASS [ 12.899 ] test_feature_tensor
+    PASS [ 1.365 ] test_feature_tensor
 --------
-Summary [ 12.899 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.365 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

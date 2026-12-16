@@ -1,24 +1,24 @@
 check: parity_b_devices2_check
 own_sha256: 57ee34fc93c2c848c7b1df91594e1ccd2a13408a1ace7f7e619d596740d271e8
 rc: 0
-seconds: 2
+seconds: 1
 cases: 20
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 29696
 --- first error ---
-    PASS [ 209.917 ] test_arima_cpu
-    PASS [ 477.632 ] test_autoarima_cpu
-    PASS [ 0.053 ] test_fitted_on_other_device
-    PASS [ 3.430 ] test_hw_cpu_device
-    PASS [ 1.860 ] test_hw_default_device
-    PASS [ 0.054 ] test_hw_explicit_gpu
-    PASS [ 7.748 ] test_hw_interleave
-    PASS [ 6.011 ] test_hw_construct_again
-    PASS [ 12.109 ] test_hw_saved_model
-    PASS [ 0.086 ] test_column_cpu_words
-    PASS [ 0.033 ] test_scaler_cpu_bytes
-    PASS [ 0.024 ] test_select_cpu_device
+    PASS [ 176.617 ] test_arima_cpu
+    PASS [ 319.600 ] test_autoarima_cpu
+    PASS [ 0.060 ] test_fitted_on_other_device
+    PASS [ 0.536 ] test_hw_cpu_device
+    PASS [ 0.245 ] test_hw_default_device
+    PASS [ 0.011 ] test_hw_explicit_gpu
+    PASS [ 0.623 ] test_hw_interleave
+    PASS [ 7.704 ] test_hw_construct_again
+    PASS [ 7.762 ] test_hw_saved_model
+    PASS [ 0.020 ] test_column_cpu_words
+    PASS [ 0.009 ] test_scaler_cpu_bytes
+    PASS [ 0.008 ] test_select_cpu_device
 --------
-Summary [ 1036.971 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 727.017 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

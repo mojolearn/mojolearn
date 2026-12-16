@@ -1,16 +1,15 @@
 check: sequential_describe_check
-own_sha256: fbc6fc26b6d89bd5ae0f62700d878f7844263329f4a6fff83231f34ed03b3e49
+own_sha256: 7c606cdd5c8c9ece53bd270a74dff43fb8deceffea9bf9110e42a46dcd8db62b
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 32768
 --- first error ---
-1905440 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bbd40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequential_describe_check.mojo 
-    PASS [ 0.252 ] test_sequential_describe
+    PASS [ 0.088 ] test_sequential_describe
 --------
-Summary [ 0.252 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.088 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

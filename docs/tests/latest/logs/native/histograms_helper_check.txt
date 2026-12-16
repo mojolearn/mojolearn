@@ -1,11 +1,11 @@
 check: histograms_helper_check
-own_sha256: 2bf9b4e84ce1d91ad1e4e9f37e00dd7f87906baaa1f379fab1285ad583e3a991
+own_sha256: 52ad195aefffd3190e81f07337951699fa129f65b23b5ac1c89148f2ee84a994
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 31744
 --- first error ---
   ok   F1 -- depth 0 full, depths 1-5 partial
   ok   F2 -- a second tree's depth 0 rebuilds
@@ -16,7 +16,7 @@ maxrss_kb: 29184
 histograms helper state machine: F1-F6 pass
 
 Running 1 tests for bin/tsgen/ts_histograms_helper_check.mojo 
-    PASS [ 0.086 ] test_histograms_helper
+    PASS [ 0.043 ] test_histograms_helper
 --------
-Summary [ 0.086 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

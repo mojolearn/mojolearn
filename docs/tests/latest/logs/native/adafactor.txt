@@ -1,16 +1,15 @@
 check: adafactor
-own_sha256: fc5750d9c43c169385767b8a53d498642088d145d2cfa5d2707980a61d12018e
+own_sha256: 2bb6807bba40f2d06342d0173ceb92385cc4af0f5448385d5397e34ed8f2fef1
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 32768
 --- first error ---
-2056608 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b0dc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_adafactor.mojo 
-    PASS [ 1.989 ] test_host_fixtures
+    PASS [ 7.529 ] test_host_fixtures
 --------
-Summary [ 1.989 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.529 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

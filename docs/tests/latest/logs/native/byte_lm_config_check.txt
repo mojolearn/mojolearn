@@ -1,18 +1,16 @@
 check: byte_lm_config_check
-own_sha256: 75a056d04d897a68df0ef89a1add5802591201c46173fab2128b8e8f236bc901
+own_sha256: 25c471a245db9b312cf59697565d6e62fd4c6c2f3f8c670b1437bcd9f9bba4fe
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
-3223757 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7867c0000000, nodemask=2)
-3223763 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50ef00000000, nodemask=1)
 PASS byte LM host-only runtime config: 25 native fixtures, parallel
 
 Running 1 tests for bin/tsgen/ts_byte_lm_config_check.mojo 
-    PASS [ 1.854 ] test_byte_lm_config
+    PASS [ 1.957 ] test_byte_lm_config
 --------
-Summary [ 1.854 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.957 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

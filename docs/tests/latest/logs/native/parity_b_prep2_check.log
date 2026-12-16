@@ -1,21 +1,19 @@
-2514910 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11f280000000, nodemask=1)
-2514910 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b2d40000000, nodemask=2)
 
 Running 14 tests for bin/tslink-inc/native/parity_b_prep2_check.mojo 
-    PASS [ 2.862 ] test_label_binarizer
-    PASS [ 0.776 ] test_label_encoder
-    PASS [ 74.242 ] test_lda_refusals
-    PASS [ 0.199 ] test_multilabel_binarizer
-    PASS [ 1.179 ] test_one_hot_refusals
-    PASS [ 0.419 ] test_ordinal_refusals
-    PASS [ 8.184 ] test_target_encoder_refusals
-    PASS [ 94.781 ] test_rfe_fit_transform
-    PASS [ 19.532 ] test_nb_partial_fit_refusals
-    PASS [ 232.317 ] test_iterative_imputer_refusals
-    PASS [ 6.630 ] test_kbins_refusals
-    PASS [ 29.375 ] test_scaler_save_load
-    PASS [ 3.110 ] test_infinity_and_parameters
-    PASS [ 0.283 ] test_support_unfitted
+    PASS [ 11.349 ] test_label_binarizer
+    PASS [ 0.244 ] test_label_encoder
+    PASS [ 55.690 ] test_lda_refusals
+    PASS [ 0.073 ] test_multilabel_binarizer
+    PASS [ 1.050 ] test_one_hot_refusals
+    PASS [ 0.638 ] test_ordinal_refusals
+    PASS [ 3.938 ] test_target_encoder_refusals
+    PASS [ 147.839 ] test_rfe_fit_transform
+    PASS [ 27.950 ] test_nb_partial_fit_refusals
+    PASS [ 222.742 ] test_iterative_imputer_refusals
+    PASS [ 6.581 ] test_kbins_refusals
+    PASS [ 23.669 ] test_scaler_save_load
+    PASS [ 9.246 ] test_infinity_and_parameters
+    PASS [ 0.143 ] test_support_unfitted
 --------
-Summary [ 473.896 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 511.159 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

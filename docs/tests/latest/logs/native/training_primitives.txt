@@ -1,16 +1,15 @@
 check: training_primitives
-own_sha256: 34c4be76381cf6d27c4c4be3982fc704f546217da64d019dd0a18a9b3c790f5e
+own_sha256: 7c026194fb400ca5fd83412be4a9a6fff68707c8ee3cc6c5fb2199d7f7194a00
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
-3219218 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x797740000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_training_primitives.mojo 
-    PASS [ 0.484 ] test_primitives
+    PASS [ 6.127 ] test_primitives
 --------
-Summary [ 0.484 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.127 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

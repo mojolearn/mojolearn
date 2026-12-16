@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parallel_byte_session.mojo 
-    PASS [ 1.572 ] test_session_contracts
+    PASS [ 4.734 ] test_session_contracts
 --------
-Summary [ 1.572 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.734 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,17 @@
 check: mcrisk_copula
-own_sha256: 2a7cbe34e8c8e2a78bd093f5593153788fbe55d3f7d309637f54c7f4f6dfd4d8
+own_sha256: 7d3d59050df31e8456372ad648c08d8abf7ce0a4f11586d1427ea9fec1554358
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3235972 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a9500000000, nodemask=2)
 MCRISK_COPULA digest 2544191488926437622
 PASS mcrisk copula_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_copula.mojo 
-    PASS [ 37.157 ] test_mcrisk_copula
+    PASS [ 115.064 ] test_mcrisk_copula
 --------
-Summary [ 37.157 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 115.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

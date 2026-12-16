@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_causal_owner.mojo 
-    PASS [ 0.011 ] test_admission
-    PASS [ 0.044 ] test_state
+    PASS [ 0.012 ] test_admission
+    PASS [ 11.956 ] test_state
     PASS [ 0.001 ] test_program_route
-    PASS [ 37.078 ] test_lease
+    PASS [ 30.986 ] test_lease
 --------
-Summary [ 37.134 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 42.955 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

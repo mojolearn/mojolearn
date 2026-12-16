@@ -1,9 +1,7 @@
-3234849 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79c340000000, nodemask=2)
-3234854 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71af00000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_parity_a_lr_schedule_check.mojo 
-    PASS [ 41.847 ] test_block_matches_series_in_every_order
-    PASS [ 11.061 ] test_refusals_unchanged
+    PASS [ 96.545 ] test_block_matches_series_in_every_order
+    PASS [ 21.273 ] test_refusals_unchanged
 --------
-Summary [ 52.909 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 117.819 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

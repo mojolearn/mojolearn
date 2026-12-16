@@ -1,16 +1,15 @@
 check: gbdt_feature_freq_experimental
-own_sha256: 08be2672ef0bbce806f91891e9e1888771f9bd4e21e78a23d132857954fee31e
+own_sha256: baa421b8e7eef04db6191c155848686a2bea4869a83754ed70e8e943aee32cb9
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 34816
 --- first error ---
-3134287 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x593ec0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_gbdt_feature_freq_experimental.mojo 
-    PASS [ 15.235 ] test_cases
+    PASS [ 12.377 ] test_cases
 --------
-Summary [ 15.235 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.377 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

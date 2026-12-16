@@ -1,13 +1,13 @@
 check: nn_norms
-own_sha256: 82eff351f663001b0f80c1e95fef9f869ed20b324d0c8b69e2a330ca2c578e5a
+own_sha256: 8bbf7bbdcae3f42bb0adce5379eb0b9bfd5ffc6aca35a7d3a140d6458e28797d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-NN_NORMS instance_norm1d tracked eval digest 4815260541104248254
+NN_NORMS group_norm 2d G3 of C6 digest 11340955444266207021
 NN_NORMS instance-norm state: running statistics kept from the optimizer, eval predictions, checkpoint
 PASS NN_NORMS ops 8
 NN_NORMS fit cnn1d-in loss 0.82218254 -> 0.5110953 held-out accuracy 0.96875
@@ -17,8 +17,8 @@ NN_NORMS fit resnet1d-gn digest 217981853119883527
 PASS NN_NORMS fits 2
 
 Running 2 tests for bin/tsgen/ts_nn_norms.mojo 
-    PASS [ 3.385 ] test_nn_norms_ops
-    PASS [ 558.710 ] test_nn_norms_fits
+    PASS [ 28.993 ] test_nn_norms_ops
+    PASS [ 273.122 ] test_nn_norms_fits
 --------
-Summary [ 562.096 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 302.115 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

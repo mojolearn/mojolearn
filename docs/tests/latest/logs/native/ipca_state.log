@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ipca_state.mojo 
-    PASS [ 15.941 ] test_ipca_state
+    PASS [ 4.986 ] test_ipca_state
 --------
-Summary [ 15.941 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.986 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

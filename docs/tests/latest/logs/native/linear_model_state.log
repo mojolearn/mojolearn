@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_linear_model_state.mojo 
-    PASS [ 5.105 ] test_requests_float32
-    PASS [ 0.675 ] test_requests_float64
-    PASS [ 1.736 ] test_fitted
-    PASS [ 3.684 ] test_parameters
+    PASS [ 6.749 ] test_requests_float32
+    PASS [ 1.532 ] test_requests_float64
+    PASS [ 6.000 ] test_fitted
+    PASS [ 1.905 ] test_parameters
 --------
-Summary [ 11.201 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 16.188 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

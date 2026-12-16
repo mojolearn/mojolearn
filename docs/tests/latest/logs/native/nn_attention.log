@@ -1,4 +1,3 @@
-1916678 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1828c0000000, nodemask=2)
 NN_ATTENTION mha_self_bias params 410 digest 66364364389266619
 NN_ATTENTION mha_causal_nobias params 410 digest 11081469665234607896
 NN_ATTENTION mha_cross params 397 digest 10365819974782082881
@@ -15,8 +14,8 @@ NN_ATTENTION copy host loss 1.6571403 -> 0.00040081586 held-out token accuracy 1
 PASS NN_ATTENTION copy
 
 Running 2 tests for bin/tsgen/ts_nn_attention.mojo 
-    PASS [ 107.679 ] test_nn_attention_layers
-    PASS [ 7622.901 ] test_nn_attention_copy
+    PASS [ 31.720 ] test_nn_attention_layers
+    PASS [ 8267.795 ] test_nn_attention_copy
 --------
-Summary [ 7730.580 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8299.516 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

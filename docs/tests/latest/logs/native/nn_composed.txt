@@ -1,16 +1,15 @@
 check: nn_composed
-own_sha256: 86d7cbb0e4e92eb5318bc40cc84a3b275c6d6cb5cd23712a277f8e37efcb966c
+own_sha256: 3a565efbbc9887f87856290dc56a60c23b946752826a145c2883031ffec061bc
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 29696
 --- first error ---
-1916794 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58e100000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_nn_composed.mojo 
-    PASS [ 10.534 ] test_nn_composed
+    PASS [ 2.600 ] test_nn_composed
 --------
-Summary [ 10.534 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.600 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

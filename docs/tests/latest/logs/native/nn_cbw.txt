@@ -1,16 +1,15 @@
 check: nn_cbw
-own_sha256: 21f86c01464b38dad673219987722cd5e2b9bae1958817ec98da3c1fedb07e1d
+own_sha256: a168c8f263f06f2236481128779373fc50052c690f35224647a5f4f649f6b637
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26408
+maxrss_kb: 33792
 --- first error ---
-1913774 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b0200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_nn_cbw.mojo 
-    PASS [ 10.654 ] test_nn_cbw
+    PASS [ 1.881 ] test_nn_cbw
 --------
-Summary [ 10.654 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.881 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

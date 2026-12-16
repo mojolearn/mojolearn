@@ -1,16 +1,15 @@
 check: samba_entry_table
-own_sha256: 801911605559bf06ce3aed74014f92654fb5c98b9dd8de15561b266ec68bea8a
+own_sha256: a8863ef39c87aefe90dd01bf894c0dfc0403ac973312ca8d55fd66bb6a3a6008
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
-3169416 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x586f80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_samba_entry_table.mojo 
-    PASS [ 1.716 ] test_run_case
+    PASS [ 0.478 ] test_run_case
 --------
-Summary [ 1.716 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.478 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

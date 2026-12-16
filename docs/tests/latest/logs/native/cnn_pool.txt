@@ -1,16 +1,15 @@
 check: cnn_pool
-own_sha256: b75e0999581c45697fbabc501118afc4b4fc15abb9421f4317bd51d7b64e7841
+own_sha256: 10c97e28a73e822691a16a1859f775fb5fb2799c68d536048c88ef6369bb83a5
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 34816
 --- first error ---
-3218215 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38cc00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_cnn_pool.mojo 
-    PASS [ 1.129 ] test_case
+    PASS [ 2.420 ] test_case
 --------
-Summary [ 1.129 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.420 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

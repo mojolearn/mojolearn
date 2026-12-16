@@ -1,17 +1,15 @@
-3121509 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b4d40000000, nodemask=2)
-3121509 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x304c80000000, nodemask=1)
 
 Running 10 tests for bin/tsgen/ts_signal_csp_check.mojo 
-    PASS [ 1.026 ] test_two_classes
-    PASS [ 0.357 ] test_sources_span
-    PASS [ 0.580 ] test_three_classes
-    PASS [ 1.693 ] test_spoc
-    PASS [ 0.537 ] test_csp_space
-    PASS [ 0.644 ] test_rank
-    PASS [ 1.233 ] test_rank64
-    PASS [ 3.914 ] test_reduced_shrinkage
-    PASS [ 2.548 ] test_reduced_lambda
-    PASS [ 0.055 ] test_xdawn
+    PASS [ 0.319 ] test_two_classes
+    PASS [ 0.070 ] test_sources_span
+    PASS [ 0.038 ] test_three_classes
+    PASS [ 0.028 ] test_spoc
+    PASS [ 0.042 ] test_csp_space
+    PASS [ 0.047 ] test_rank
+    PASS [ 0.109 ] test_rank64
+    PASS [ 0.252 ] test_reduced_shrinkage
+    PASS [ 0.190 ] test_reduced_lambda
+    PASS [ 0.022 ] test_xdawn
 --------
-Summary [ 12.590 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 1.122 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

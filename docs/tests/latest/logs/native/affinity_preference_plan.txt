@@ -1,15 +1,15 @@
 check: affinity_preference_plan
-own_sha256: a01bd91453baeaa021d6785fc086be737790b87a1f2ab7c849863ad370c5b868
+own_sha256: a27e32482fc17a2dcf6f3d3281344aa9bfc360189aaadfcfc473a084d630a6aa
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_affinity_preference_plan.mojo 
-    PASS [ 1.899 ] test_affinity_preference_plan
+    PASS [ 2.130 ] test_affinity_preference_plan
 --------
-Summary [ 1.899 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.130 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

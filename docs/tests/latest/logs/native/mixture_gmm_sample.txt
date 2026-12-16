@@ -1,16 +1,15 @@
 check: mixture_gmm_sample
-own_sha256: abffa370cd74a4e66ce5d3349c135570c555ec605d26c454a071b9ddebcd24e8
+own_sha256: a8e4642a13accf19190122b0aa506a73eab346480fd9edf686238f9c671383bc
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 34816
 --- first error ---
-3171028 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ab3c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mixture_gmm_sample.mojo 
-    PASS [ 17.303 ] test_cases
+    PASS [ 39.557 ] test_cases
 --------
-Summary [ 17.303 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 39.557 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

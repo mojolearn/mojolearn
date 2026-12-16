@@ -1,16 +1,15 @@
 check: mixture_member_scope
-own_sha256: 5d793b602fa1afba5251ade7ee8927afb739a2072aa6b3443dd2f837f7b2e334
+own_sha256: 529e8bcd8b565d41a49c59e6b507663dd03da710c9db241cac4bab73a511d742
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3171142 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33ba00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_mixture_member_scope.mojo 
-    PASS [ 2.460 ] test_mixture_member_scope
+    PASS [ 0.760 ] test_mixture_member_scope
 --------
-Summary [ 2.460 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.760 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

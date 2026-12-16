@@ -1,24 +1,23 @@
 check: parity_c_program_check
 own_sha256: 05faba5741283c8eebfe551266f8806fa823e4f2fe056e4419125d1e2d7c4413
 rc: 0
-seconds: 1
+seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 29696
 --- first error ---
-2517955 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ba640000000, nodemask=2)
 
 Running 9 tests for bin/tslink-inc/native/parity_c_program_check.mojo 
-    PASS [ 25.595 ] test_round_trips
-    PASS [ 1.765 ] test_pool_scan_custom
-    PASS [ 0.227 ] test_create_graph
-    PASS [ 3.665 ] test_custom_op
-    PASS [ 2.197 ] test_checkpoint
-    PASS [ 1.386 ] test_scan
-    PASS [ 6.061 ] test_projected_lstm
-    PASS [ 0.391 ] test_mask_kinds
-    PASS [ 5.068 ] test_onnx_import
+    PASS [ 38.958 ] test_round_trips
+    PASS [ 1.322 ] test_pool_scan_custom
+    PASS [ 0.096 ] test_create_graph
+    PASS [ 1.642 ] test_custom_op
+    PASS [ 1.221 ] test_checkpoint
+    PASS [ 0.494 ] test_scan
+    PASS [ 6.596 ] test_projected_lstm
+    PASS [ 0.112 ] test_mask_kinds
+    PASS [ 4.540 ] test_onnx_import
 --------
-Summary [ 46.359 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 54.985 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

@@ -1,9 +1,7 @@
-3116247 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32c880000000, nodemask=1)
-3116455 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b4000000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_oracle_linalg_dense.mojo 
-    PASS [ 13.439 ] test_linalg_dense_oracle
-    PASS [ 0.283 ] test_qr_r_householder_sign
+    PASS [ 13.438 ] test_linalg_dense_oracle
+    PASS [ 0.460 ] test_qr_r_householder_sign
 --------
-Summary [ 13.722 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 13.899 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

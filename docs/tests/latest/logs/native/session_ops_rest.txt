@@ -1,18 +1,17 @@
 check: session_ops_rest
-own_sha256: cfb28b3ed7beb0f84d8593ccffd7dc6a9bdbc37300b33fba1178604b49615112
+own_sha256: bb3dc7db7026583ed6944fa243178a927544ed53cf26ccc281932a37321d2e4e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31840
+maxrss_kb: 34816
 --- first error ---
-1908554 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ae280000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_session_ops_rest.mojo 
-    PASS [ 186.975 ] test_session_ops_rest_layers
-    PASS [ 13.653 ] test_session_ops_rest_reference
-    PASS [ 0.040 ] test_session_ops_rest_ctc_admission
+    PASS [ 55.782 ] test_session_ops_rest_layers
+    PASS [ 0.721 ] test_session_ops_rest_reference
+    PASS [ 0.024 ] test_session_ops_rest_ctc_admission
 --------
-Summary [ 200.670 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 56.527 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

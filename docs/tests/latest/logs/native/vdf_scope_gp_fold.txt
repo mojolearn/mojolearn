@@ -1,16 +1,15 @@
 check: vdf_scope_gp_fold
-own_sha256: f475f6d277a07d1285a9e9036ef9095f83454b0bbcd1ce81d1962921205437ed
+own_sha256: e701374d7a3bd5c4eb80459fda6cbf2359dce8d5f8528910a1917f2e6aaa092e
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
-1909947 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x100c40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_gp_fold.mojo 
-    PASS [ 0.125 ] test_host_fixtures
+    PASS [ 0.059 ] test_host_fixtures
 --------
-Summary [ 0.125 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.059 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

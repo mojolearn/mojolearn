@@ -1,17 +1,15 @@
 check: oracle_residual_dropout
-own_sha256: 91bd657e542a0ab4894c4d3dde72fa8f8db410dcf3187cc5930dccf05f5e8575
+own_sha256: 822ba996e3500194bce3e9ac8120e792384e50e5a7807d81adabcc310f5cc86a
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3232369 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59a500000000, nodemask=2)
-3232373 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x726b40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_residual_dropout.mojo 
-    PASS [ 19.814 ] test_residual_dropout_relations
+    PASS [ 40.511 ] test_residual_dropout_relations
 --------
-Summary [ 19.814 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 40.511 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

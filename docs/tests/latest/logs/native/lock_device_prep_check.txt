@@ -5,20 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 28672
 --- first error ---
-2512596 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a4bc0000000, nodemask=2)
-2512596 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33b740000000, nodemask=1)
 
 Running 8 tests for bin/tslink-inc/native/lock_device_prep_check.mojo 
-    PASS [ 24.467 ] test_standard_scaler_threads
-    PASS [ 8.581 ] test_minmax_scaler_threads
-    PASS [ 14.848 ] test_robust_scaler_threads
-    PASS [ 9.948 ] test_maxabs_scaler_threads
-    PASS [ 20.848 ] test_variance_threshold_threads
-    PASS [ 27.603 ] test_gaussian_nb_threads
-    PASS [ 61.611 ] test_lda_threads
-    PASS [ 28.211 ] test_empirical_covariance_threads
+    PASS [ 11.398 ] test_standard_scaler_threads
+    PASS [ 12.525 ] test_minmax_scaler_threads
+    PASS [ 15.630 ] test_robust_scaler_threads
+    PASS [ 10.192 ] test_maxabs_scaler_threads
+    PASS [ 28.633 ] test_variance_threshold_threads
+    PASS [ 51.966 ] test_gaussian_nb_threads
+    PASS [ 123.697 ] test_lda_threads
+    PASS [ 34.740 ] test_empirical_covariance_threads
 --------
-Summary [ 196.120 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 288.786 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

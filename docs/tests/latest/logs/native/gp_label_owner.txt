@@ -1,17 +1,16 @@
 check: gp_label_owner
-own_sha256: 601ee972336bcdd5e2fc3f54401f4e5db0f02db90e143a01874cf70eb5f8764a
+own_sha256: 0b7c0666ac00a5d13b0b4cd7aa2af47752f3a82793bf13cffc4e15631a7ef104
 rc: 0
 seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
-3223185 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x394f00000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_gp_label_owner.mojo 
-    PASS [ 0.726 ] test_fixture
-    PASS [ 0.394 ] test_table_case
+    PASS [ 7.307 ] test_fixture
+    PASS [ 3.975 ] test_table_case
 --------
-Summary [ 1.121 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11.282 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

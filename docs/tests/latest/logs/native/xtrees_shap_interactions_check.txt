@@ -1,21 +1,20 @@
 check: xtrees_shap_interactions_check
-own_sha256: 67698a345f7c7f62681e017b2ac7276ea2e6e84c2f92535e8cc5e4dd5845c121
+own_sha256: f21a099b987ccb0eb827fded4188a795d2db587f674ae15fe9c81081cf40b7de
 rc: 0
-seconds: 0
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 35840
 --- first error ---
-654386 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a4e40000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_xtrees_shap_interactions_check.mojo 
-    PASS [ 0.841 ] test_known_values
-    PASS [ 0.223 ] test_additivity
-    PASS [ 0.144 ] test_xgboost_float32_sequence
-    PASS [ 0.024 ] test_lightgbm_double_sum
-    PASS [ 0.096 ] test_decimal_parser
-    PASS [ 0.085 ] test_own_layout
+    PASS [ 0.349 ] test_known_values
+    PASS [ 0.092 ] test_additivity
+    PASS [ 0.042 ] test_xgboost_float32_sequence
+    PASS [ 0.014 ] test_lightgbm_double_sum
+    PASS [ 0.046 ] test_decimal_parser
+    PASS [ 0.033 ] test_own_layout
 --------
-Summary [ 1.416 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.580 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

@@ -1,5 +1,3 @@
-3213541 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71bdc0000000, nodemask=1)
-3213541 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38c600000000, nodemask=2)
 options:
   defaults pass:
     depth 6  grow_policy SymmetricTree  l2_leaf_reg 3.0  border_count 128
@@ -27,7 +25,7 @@ options:
   Newton availability matches their Validate (DEVIATION 257)
 
 Running 1 tests for bin/tsgen/ts_options_check.mojo 
-    PASS [ 0.280 ] test_options
+    PASS [ 0.102 ] test_options
 --------
-Summary [ 0.280 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.102 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

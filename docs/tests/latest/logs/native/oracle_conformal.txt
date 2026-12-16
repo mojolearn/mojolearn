@@ -1,18 +1,16 @@
 check: oracle_conformal
-own_sha256: 304687217d14492b449c2c5423d772e6916591607e522bb18bc494335aac25d0
+own_sha256: f0e66740ad01515c4b214ac31edc9c5149b8d3295a54ac628ae7b21f6c2e7d84
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3084684 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x396e80000000, nodemask=2)
-3084856 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x728780000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_oracle_conformal.mojo 
-    PASS [ 4.473 ] test_conformal_oracle
-    PASS [ 8.841 ] test_conformal_folds_invariant
+    PASS [ 8.423 ] test_conformal_oracle
+    PASS [ 8.546 ] test_conformal_folds_invariant
 --------
-Summary [ 13.314 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 16.969 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

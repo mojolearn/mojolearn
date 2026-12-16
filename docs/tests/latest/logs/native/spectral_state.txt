@@ -1,15 +1,15 @@
 check: spectral_state
-own_sha256: 201e8ad6412d4cc3658cf06702b3ccdf2b88b5247ab4526ee45373f6105bc467
+own_sha256: d293b588c80f9316553358559c8c6b36cdd50a1ca916492d8c0463ab37065fd7
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_spectral_state.mojo 
-    PASS [ 8.459 ] test_fixtures
+    PASS [ 3.854 ] test_fixtures
 --------
-Summary [ 8.459 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.854 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: mf_gbdt5_rfe_extras
-own_sha256: 211394ea0e833f9ffafb394b463f7118ae5f613fc65d834ba4be45f3a0f0939c
+own_sha256: d74e9217a97256fd7b2eeb430b65c01500f7a39db7b5d520ddf524cc7e5cc061
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28680
 --- first error ---
-2408810 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5991c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_gbdt5_rfe_extras.mojo 
-    PASS [ 26.494 ] test_mf_gbdt5_rfe_extras
+    PASS [ 27.927 ] test_mf_gbdt5_rfe_extras
 --------
-Summary [ 26.494 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 27.927 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

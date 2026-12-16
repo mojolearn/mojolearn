@@ -1,16 +1,15 @@
 check: oracle_generator
-own_sha256: ba51974524162dca4b8dabb46146080095a8cc57fac2a66a28118bbaef4fca1b
+own_sha256: 54f29736f0eef8370deeeef2e33cd4af9e2019fe73cc0278c44bf09983b0f356
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3232060 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a1d40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_generator.mojo 
-    PASS [ 5.536 ] test_generator_oracle
+    PASS [ 9.786 ] test_generator_oracle
 --------
-Summary [ 5.536 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.786 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

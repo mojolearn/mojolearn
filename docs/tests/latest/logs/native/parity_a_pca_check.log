@@ -1,8 +1,7 @@
-1891741 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x110000000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_parity_a_pca_check.mojo 
-    PASS [ 2.209 ] test_pca_shape_and_solver_refusals
-    PASS [ 0.968 ] test_pca_whitening_state_refusals
+    PASS [ 5.820 ] test_pca_shape_and_solver_refusals
+    PASS [ 0.901 ] test_pca_whitening_state_refusals
 --------
-Summary [ 3.177 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.721 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

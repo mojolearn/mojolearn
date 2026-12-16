@@ -1,17 +1,15 @@
 check: parity_a_resample_check
-own_sha256: ac6ae048494d10136f7d290ea06e722b55c0f5b2f74631e128f5bd99f7875e28
+own_sha256: 1c202233c4bbb561b39802e68d7fe0630624d5e9bd1be8c9f8bef03824c175c4
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3228830 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x589d80000000, nodemask=2)
-3228837 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12db80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_resample_check.mojo 
-    PASS [ 2.680 ] test_resample_host_relations
+    PASS [ 7.246 ] test_resample_host_relations
 --------
-Summary [ 2.680 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,6 @@
-1912597 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79d180000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_nn_layers_check.mojo 
-    PASS [ 9.015 ] test_parity_nn_layers
+    PASS [ 2.396 ] test_parity_nn_layers
 --------
-Summary [ 9.015 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.396 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

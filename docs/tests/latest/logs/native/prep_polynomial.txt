@@ -1,16 +1,15 @@
 check: prep_polynomial
-own_sha256: 895afae74c864ef41a0cffecdd0f8ce4f5b9b0d1fe971324924f9cf3698b7ca1
+own_sha256: 676163147572137299777b4f517373194b8698a930e4a553987e0657485eb005
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-1895934 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53c380000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_prep_polynomial.mojo 
-    PASS [ 14.009 ] test_poly
+    PASS [ 5.349 ] test_poly
 --------
-Summary [ 14.009 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.349 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

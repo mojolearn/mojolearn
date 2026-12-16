@@ -1,17 +1,15 @@
 check: explain_member_check
-own_sha256: 3d652fb3b14621145a815bc6e2b2346e6acd712b14ee707ef5e37a85e7dc865b
+own_sha256: a27d757aa51565a2bc6bff681c67e305b77eeaed7e63687646c93e6b0d605777
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-1905989 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x587b00000000, nodemask=2)
-1906268 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x532cc0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_explain_member_check.mojo 
-    PASS [ 13.805 ] test_tree_shap_values_add_up_to_the_prediction
+    PASS [ 5.412 ] test_tree_shap_values_add_up_to_the_prediction
 --------
-Summary [ 13.805 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.412 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

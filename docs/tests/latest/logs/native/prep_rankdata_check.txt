@@ -1,5 +1,5 @@
 check: prep_rankdata_check
-own_sha256: c89945692154064ab561bdcce52bdfd78c5dc2f89d94f7cb8f528ecadd53cdde
+own_sha256: 1afe6c2ea3d0fc8785efd9e0a445b93f506b309f83e36c2e743f03c0ec0015ef
 rc: 0
 seconds: 1
 cases: 4
@@ -7,13 +7,12 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-1917673 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ada00000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_rankdata_check.mojo 
-    PASS [ 6.213 ] test_methods
-    PASS [ 8.884 ] test_axes
-    PASS [ 7.016 ] test_nan_policies
-    PASS [ 25.153 ] test_ties_across_chunks
+    PASS [ 0.361 ] test_methods
+    PASS [ 0.305 ] test_axes
+    PASS [ 0.298 ] test_nan_policies
+    PASS [ 7.868 ] test_ties_across_chunks
 --------
-Summary [ 47.267 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 8.833 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

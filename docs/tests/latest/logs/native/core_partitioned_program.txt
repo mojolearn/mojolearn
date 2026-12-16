@@ -1,16 +1,15 @@
 check: core_partitioned_program
-own_sha256: 2f6c26591f09ccb567371cbf7d0f098a217cd38197ecbee916df0d80ffc7647c
+own_sha256: 86faf888e78377ee4b16bf6662e35ba0930436eb3dd782435462826351b3a9fe
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-1895960 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x388a00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_partitioned_program.mojo 
-    PASS [ 2.284 ] test_partitioned_program
+    PASS [ 0.882 ] test_partitioned_program
 --------
-Summary [ 2.284 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.882 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

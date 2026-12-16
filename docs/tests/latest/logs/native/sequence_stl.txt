@@ -1,16 +1,15 @@
 check: sequence_stl
-own_sha256: 64cfba0f849191126fa6960a8aa75f18f660bd9186dff1edef4668f541a8c781
+own_sha256: 7d8c9f99cbfdc70a487096c53a74e3a4d19239ee98ab2af0b7c142d2c18fc4dd
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 31744
 --- first error ---
-1915933 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ae9c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequence_stl.mojo 
-    PASS [ 13.759 ] test_stl
+    PASS [ 26.147 ] test_stl
 --------
-Summary [ 13.759 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 26.147 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,20 @@
 check: mf_nbr6_xneighbors
-own_sha256: da79d8fb01395d03eaa1441e479812625589a514aceaecd914b77f2d2fd02a66
+own_sha256: a38306de43160abec58b24a6fae5b989504dc585bcafea62d843d52fdaf2dbff
 rc: 0
 seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 31744
 --- first error ---
-1889598 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bda80000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_xneighbors.mojo 
-    PASS [ 1.358 ] test_ocsvm_precomputed_member_equals_run
-    PASS [ 0.009 ] test_ocsvm_precomputed_refuses_rectangle
-    PASS [ 0.037 ] test_kpca_precomputed_words
-    PASS [ 0.023 ] test_imputer_k0_fits_then_refuses
-    PASS [ 0.014 ] test_schi2_takes_five_words
-    PASS [ 0.648 ] test_svgp_given_inducing_equals_run
+    PASS [ 5.596 ] test_ocsvm_precomputed_member_equals_run
+    PASS [ 0.005 ] test_ocsvm_precomputed_refuses_rectangle
+    PASS [ 0.017 ] test_kpca_precomputed_words
+    PASS [ 0.011 ] test_imputer_k0_fits_then_refuses
+    PASS [ 0.005 ] test_schi2_takes_five_words
+    PASS [ 0.320 ] test_svgp_given_inducing_equals_run
 --------
-Summary [ 2.091 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 5.958 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

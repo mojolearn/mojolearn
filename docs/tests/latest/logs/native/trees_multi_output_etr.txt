@@ -1,16 +1,15 @@
 check: trees_multi_output_etr
-own_sha256: 1025c50e123811b2036c8051efe575f0fe56685b90fb05fae4ed29183a7e6c64
+own_sha256: ebe20201dca6e10b5d0c4d69a7bbd062b0073ee09ddc3bf8a6ee569d49314d05
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3214082 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39a440000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_multi_output_etr.mojo 
-    PASS [ 1.834 ] test_trees_multi_output_etr
+    PASS [ 10.191 ] test_trees_multi_output_etr
 --------
-Summary [ 1.834 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.191 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: neighbors_semi_run
-own_sha256: 9c3b74a5ce7a77945879653bfe2a47ada732a075a60e0f8943bc2889c30069f4
+own_sha256: 9077cc4afa961d4c842693b5596aedb9d98d6285d23bc4177dad9b942ed9207a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27712
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_neighbors_semi_run.mojo 
-    PASS [ 6.591 ] test_fixtures
+    PASS [ 4.529 ] test_fixtures
 --------
-Summary [ 6.591 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.529 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,4 +1,3 @@
-3171592 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x199cc0000000, nodemask=2)
   5119 Jacobi SVD column fold: fixture separates (257 cells differ between the spellings)
   5119 df64 svd u fixture 0 (k 3): device == oracle, bit for bit
   5119 df64 svd singular values fixture 0 (k 3): device == oracle, bit for bit
@@ -27,7 +26,7 @@
 PASS x_cluster spectral_assign_check
 
 Running 1 tests for bin/tsgen/ts_x_cluster_spectral_assign_check.mojo 
-    PASS [ 13.800 ] test_spectral_assign
+    PASS [ 8.542 ] test_spectral_assign
 --------
-Summary [ 13.800 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.542 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: member_class_weight
-own_sha256: 9ff9877b593a63c28554da4928817579e137645baec3102fcd02b9a22cc2a6ee
+own_sha256: 6277f71207ace5c1faf2e4ce7f79cc40fda7908812a95c639b2a1ed7a721db8f
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-1902659 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1953c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_member_class_weight.mojo 
-    PASS [ 21.462 ] test_member_class_weight
+    PASS [ 22.437 ] test_member_class_weight
 --------
-Summary [ 21.462 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.437 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

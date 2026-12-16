@@ -1,16 +1,15 @@
 check: prep_entry_table
-own_sha256: 2fca37dc5f5e27b371bb1afdb63428786b1c0d2c90022fde6e610f07f28362d3
+own_sha256: a5f9d915b8ec7de6ea8dc722e639029eaf03aff3980305eda52efd26cd7a3161
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-1907892 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x785600000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_prep_entry_table.mojo 
-    PASS [ 5.123 ] test_unpublished_then_published_cases
+    PASS [ 7.664 ] test_unpublished_then_published_cases
 --------
-Summary [ 5.123 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.664 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

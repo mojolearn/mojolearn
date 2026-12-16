@@ -1,9 +1,8 @@
-1897620 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5af280000000, nodemask=2)
 
 Running 3 tests for bin/tsstage/checks/native_tests/training_small_mlp_relations.mojo 
-    PASS [ 0.781 ] test_predict
-    PASS [ 0.337 ] test_apply
-    PASS [ 0.355 ] test_steps
+    PASS [ 0.336 ] test_predict
+    PASS [ 2.333 ] test_apply
+    PASS [ 0.169 ] test_steps
 --------
-Summary [ 1.474 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 2.838 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

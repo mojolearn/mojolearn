@@ -1,18 +1,18 @@
 check: native_array_layout_check
-own_sha256: f59f0efcc3c4f9c2d670f1af44541015a62dc0f31e7b298660c2927a168dd5e9
+own_sha256: 243ddfcb9ced86ed7ed93feefd5f44c0b0a98b27edb5442438f64c822f901687
 rc: 0
 seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28184
+maxrss_kb: 31744
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_native_array_layout_check.mojo 
-    PASS [ 10.586 ] test_layout
-    PASS [ 2.206 ] test_dtype
-    PASS [ 4.987 ] test_dtype_refusal
-    PASS [ 2.851 ] test_layout_refusal
+    PASS [ 5.540 ] test_layout
+    PASS [ 7.984 ] test_dtype
+    PASS [ 3.395 ] test_dtype_refusal
+    PASS [ 8.383 ] test_layout_refusal
 --------
-Summary [ 20.631 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 25.303 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

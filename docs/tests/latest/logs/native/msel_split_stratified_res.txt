@@ -1,16 +1,15 @@
 check: msel_split_stratified_res
-own_sha256: 3fd4c7b806ef86375aa9c8e477bb7c969a148bd067026e8897d5aa8cd521566f
+own_sha256: 62d249547444f91a38a78b19df68276cb7e4a035d6ad3a810f71dfbdae42e989
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-1897884 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x787dc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_msel_split_stratified_res.mojo 
-    PASS [ 0.895 ] test_stratified_res
+    PASS [ 19.410 ] test_stratified_res
 --------
-Summary [ 0.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.410 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

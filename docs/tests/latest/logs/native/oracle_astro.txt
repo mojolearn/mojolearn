@@ -1,17 +1,15 @@
 check: oracle_astro
-own_sha256: 71468e27081cc565b8a697b1027fd4468e3f643dde6705a279672187de863aba
+own_sha256: 07b3e1779bfb9ebc7e863268a82e24ad2fc49f175c5b7d5d1d22a715aeda36b3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3225756 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x52ed00000000, nodemask=1)
-3225759 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x386780000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_astro.mojo 
-    PASS [ 5.293 ] test_astro_oracle
+    PASS [ 16.635 ] test_astro_oracle
 --------
-Summary [ 5.293 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.635 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,16 @@
 check: archive_codec
-own_sha256: 4734a19db427deeffb0193034b47982f8fe24a5eb9eea0905fde53359ea89459
+own_sha256: 4af59ab14e4ed73eb49911c22589c1598a21c5143e004c36b3aa7095529deb7a
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 26276
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_archive_codec.mojo 
-    PASS [ 12.486 ] test_codec
-    PASS [ 0.938 ] test_span
+    PASS [ 45.315 ] test_codec
+    PASS [ 2.165 ] test_span
 --------
-Summary [ 13.424 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 47.481 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

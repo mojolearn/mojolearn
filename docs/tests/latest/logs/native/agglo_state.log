@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_agglo_state.mojo 
-    PASS [ 2.554 ] test_agglo_state
+    PASS [ 3.415 ] test_agglo_state
 --------
-Summary [ 2.554 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

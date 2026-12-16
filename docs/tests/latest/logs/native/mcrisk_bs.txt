@@ -1,18 +1,17 @@
 check: mcrisk_bs
-own_sha256: b87ac17a2a943f2610f7800606b16be78f8b51077f8b929b68aa2fed6a5f1f74
+own_sha256: c0e92bb129cc1b8685770bf38411414b61f7c3096f2f6af7c3866ecbdd11d6f2
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
-3235766 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x590a80000000, nodemask=2)
 MCRISK_BS digest 10441483107200269404
 PASS mcrisk bs_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_bs.mojo 
-    PASS [ 0.862 ] test_mcrisk_bs
+    PASS [ 18.110 ] test_mcrisk_bs
 --------
-Summary [ 0.862 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.110 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

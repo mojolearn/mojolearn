@@ -1,16 +1,15 @@
 check: geostat_door_rules_run
-own_sha256: 27e65707a92892a7040ed4e3ad570d3d9cca4310b5cbfe8d925e736ca9433d1b
+own_sha256: 0867195c0be5e32cde35e7fdd10ab481f910b9351eaddbbb65f4cdfbf408f11b
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-3219871 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39c980000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_geostat_door_rules_run.mojo 
-    PASS [ 0.434 ] test_fixtures
+    PASS [ 2.684 ] test_fixtures
 --------
-Summary [ 0.434 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.684 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

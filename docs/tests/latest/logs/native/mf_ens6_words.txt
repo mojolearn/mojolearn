@@ -1,16 +1,15 @@
 check: mf_ens6_words
-own_sha256: 2347f246a937037663f22f38189930cb3ea263ce7289adeee772d94d61811608
+own_sha256: bf68c158a8acc56ff7b2f5d390abd27dc345e85cb57f813fbd5c5c7a08651496
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-1905711 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3be440000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_ens6_words.mojo 
-    PASS [ 1.218 ] test_mf_ens6_words
+    PASS [ 3.285 ] test_mf_ens6_words
 --------
-Summary [ 1.218 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.285 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

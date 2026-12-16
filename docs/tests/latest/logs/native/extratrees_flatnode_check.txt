@@ -1,11 +1,11 @@
 check: extratrees_flatnode_check
-own_sha256: f3f3ec0d58d2b9631dc55963c1840fb1200fed4a3f65e45e8299616f02df5d86
+own_sha256: 2a0d773276d23930074f72d046440248be09848f39614938a60c128add9d0df8
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27064
+maxrss_kb: 33792
 --- first error ---
 T1 stump               cells 584  wrong 0  boundary rows reached 35
 T2 asymmetric depth 3  cells 642  wrong 0  boundary rows reached 36
@@ -18,7 +18,7 @@ TOTAL cells 5706  wrong 0
 flatnode_check: OK
 
 Running 1 tests for bin/tsgen/ts_extratrees_flatnode_check.mojo 
-    PASS [ 8.246 ] test_flatnode_check
+    PASS [ 1.325 ] test_flatnode_check
 --------
-Summary [ 8.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.325 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

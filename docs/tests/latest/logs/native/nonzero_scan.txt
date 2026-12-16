@@ -1,15 +1,15 @@
 check: nonzero_scan
-own_sha256: 7ff51f4c2c5b751bbf1f5f10b6b6161579749baa7840e31afe1f72a2ee109dc0
+own_sha256: efdb9f587765b12796c767dfb08ca5d5033e95332a4fe4650f55d4c43c1c63ff
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nonzero_scan.mojo 
-    PASS [ 19.992 ] test_fixtures_by_implementation
+    PASS [ 10.138 ] test_fixtures_by_implementation
 --------
-Summary [ 19.992 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.138 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,6 @@
-3218687 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x791340000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_moe_backward_resident_io.mojo 
-    PASS [ 10.485 ] test_moe_backward_resident_io
+    PASS [ 34.294 ] test_moe_backward_resident_io
 --------
-Summary [ 10.485 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.294 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

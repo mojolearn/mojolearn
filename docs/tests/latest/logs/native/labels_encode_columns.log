@@ -1,8 +1,7 @@
-3230002 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0680000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_labels_encode_columns.mojo 
-    PASS [ 0.730 ] test_encode_columns
-    PASS [ 156.768 ] test_encode_columns_split
+    PASS [ 15.206 ] test_encode_columns
+    PASS [ 240.994 ] test_encode_columns_split
 --------
-Summary [ 157.498 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 256.201 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

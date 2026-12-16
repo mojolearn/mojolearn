@@ -1,16 +1,15 @@
 check: ivf_ops_table
-own_sha256: 3503d3b054b1b166d58275509ae0aabe7f83d235000ceb8ae3ccc2527227bb1b
+own_sha256: d0a9703f02fb1a6fc03eca6acb37e8ccc1384931355ed4fa13d74c9aa3eab5d1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3170430 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78ec40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ivf_ops_table.mojo 
-    PASS [ 0.826 ] test_fixture
+    PASS [ 8.948 ] test_fixture
 --------
-Summary [ 0.826 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.948 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

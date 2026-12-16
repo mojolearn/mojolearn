@@ -1,17 +1,16 @@
 check: archive_reader
-own_sha256: ff27d888ae467d82fe1c381ccd370ae0987d36859694e17bf7a1a48313e9c639
+own_sha256: 5fe07f7b59ae006c78c78a1337ae0951bb3eb4727ce8885521ed7eb74e88fcbc
 rc: 0
 seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
-1907323 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19e580000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_archive_reader.mojo 
-    PASS [ 3.504 ] test_fixture
-    PASS [ 0.478 ] test_warning_before_failure
+    PASS [ 2.992 ] test_fixture
+    PASS [ 0.943 ] test_warning_before_failure
 --------
-Summary [ 3.982 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.935 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

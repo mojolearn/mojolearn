@@ -1,16 +1,15 @@
 check: neural_fit_loop
-own_sha256: 9ac0e4301bea7f8cf59daefcf9023a7a3c8f6db33af250a82f7ff52b5a0f1ac9
+own_sha256: 7874d6ee8168f42afd07b0fc7df911d7f1e9bc63157d04b7d084129f39cdeb63
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 34816
 --- first error ---
-2513405 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bbf80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_neural_fit_loop.mojo 
-    PASS [ 19.427 ] test_neural_fit_loop
+    PASS [ 8.632 ] test_neural_fit_loop
 --------
-Summary [ 19.427 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.632 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

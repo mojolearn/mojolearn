@@ -1,15 +1,15 @@
 check: hdbscan_plan
-own_sha256: 2800355c0bac1cae30c9225cafd7a8412dd2ec9d1527b714666add77ed63fb30
+own_sha256: b074d1b5fa8cc873674cbd00a8ba787506627fa25bacc45a4acbf70b8615bca9
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_hdbscan_plan.mojo 
-    PASS [ 2.440 ] test_fixtures
+    PASS [ 8.959 ] test_fixtures
 --------
-Summary [ 2.440 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.959 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

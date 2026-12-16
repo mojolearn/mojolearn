@@ -1,16 +1,15 @@
 check: logistic_label_weights
-own_sha256: aab4dd9aeb05c4b2841f765effc1930ff9d547ac9d74751b8902e2312658469e
+own_sha256: f1e432063cf576ed1eb9e6ed2243db26c4b4c3557a7c412d11dad7ae3bec3ae7
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3223860 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x780240000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_logistic_label_weights.mojo 
-    PASS [ 9.665 ] test_label_weights
+    PASS [ 6.592 ] test_label_weights
 --------
-Summary [ 9.665 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.592 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

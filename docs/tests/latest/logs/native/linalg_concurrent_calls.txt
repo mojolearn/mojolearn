@@ -1,17 +1,16 @@
 check: linalg_concurrent_calls
-own_sha256: 3d0d7336d06771ab87f955d807e2531b1162876288013944485165c970b9d218
+own_sha256: db27d79c76159ce1a2539b13e6cebb79552549fdf5035a8d161912643ea4119b
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-3214980 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a4740000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_linalg_concurrent_calls.mojo 
-    PASS [ 619.818 ] test_qr_svd_concurrent
-    PASS [ 137.494 ] test_owners_interleaved
+    PASS [ 542.521 ] test_qr_svd_concurrent
+    PASS [ 139.207 ] test_owners_interleaved
 --------
-Summary [ 757.312 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 681.729 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

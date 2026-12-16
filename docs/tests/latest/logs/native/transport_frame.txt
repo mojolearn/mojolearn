@@ -1,17 +1,16 @@
 check: transport_frame
-own_sha256: 30dca6acd0f6d199b584894c42aea63e74c95cb54b64af613aff39de66f2d719
+own_sha256: 5d05556ef67685f376abb60a40064ac186eff509a75fc007cf9b202f49171a1d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 35840
 --- first error ---
-3094891 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x789440000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_transport_frame.mojo 
-    PASS [ 0.921 ] test_fixture
-    PASS [ 234.871 ] test_archive
+    PASS [ 1.912 ] test_fixture
+    PASS [ 197.805 ] test_archive
 --------
-Summary [ 235.792 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 199.718 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

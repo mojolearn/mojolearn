@@ -1,16 +1,15 @@
 check: oracle_statespace
-own_sha256: 130a09d431dd128d0c81dad4fe11a607ad382ecb846d77dbf86c249b7e74205f
+own_sha256: bf2f2a0c3688bb4f704382db2d11b28a14333ed34fe108df142dbcb6bb80e84c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3238364 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18b540000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_statespace.mojo 
-    PASS [ 3.523 ] test_statespace_oracle
+    PASS [ 5.546 ] test_statespace_oracle
 --------
-Summary [ 3.523 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

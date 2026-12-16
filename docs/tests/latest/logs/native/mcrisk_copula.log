@@ -1,9 +1,8 @@
-3235972 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a9500000000, nodemask=2)
 MCRISK_COPULA digest 2544191488926437622
 PASS mcrisk copula_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_copula.mojo 
-    PASS [ 37.157 ] test_mcrisk_copula
+    PASS [ 115.064 ] test_mcrisk_copula
 --------
-Summary [ 37.157 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 115.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

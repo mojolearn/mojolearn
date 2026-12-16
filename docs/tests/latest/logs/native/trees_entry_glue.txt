@@ -1,16 +1,15 @@
 check: trees_entry_glue
-own_sha256: 5286a7db4e10fc69462f797e56505f72c17514cf61569d7d927e08f6b8cc7c24
+own_sha256: 7b97ad456b8832d39e41e84094720be28b5c3d77a9b20a3e0729db7245f55f20
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-653958 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a1200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_entry_glue.mojo 
-    PASS [ 3.515 ] test_unpublished_then_published_operations
+    PASS [ 11.589 ] test_unpublished_then_published_operations
 --------
-Summary [ 3.515 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.589 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

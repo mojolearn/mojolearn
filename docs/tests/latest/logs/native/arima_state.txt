@@ -1,17 +1,15 @@
 check: arima_state
-own_sha256: f283f19f7eda4a3409a0b79bf1d6e189ee91aa75dc463913c6d4521a794a1df4
+own_sha256: 539d0eabf2eea9b3ae2f80dbceeb73fe10976d6eae2cf732bcb948e85b78f7ac
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 35840
 --- first error ---
-3204940 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38e340000000, nodemask=2)
-3205179 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x124c80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_arima_state.mojo 
-    PASS [ 3.396 ] test_arima_state
+    PASS [ 13.770 ] test_arima_state
 --------
-Summary [ 3.396 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.770 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

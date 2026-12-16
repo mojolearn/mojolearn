@@ -1,7 +1,6 @@
-3214719 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bea80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_decomp_entry_table.mojo 
-    PASS [ 1.785 ] test_unpublished_then_published_operations
+    PASS [ 3.546 ] test_unpublished_then_published_operations
 --------
-Summary [ 1.785 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.546 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,23 +1,22 @@
 check: signal_cross_check
-own_sha256: df4202ad4b96b97b41c9ab12fc91afe754a17883b0e6f7ec10af76997a00922a
+own_sha256: efd805a86937ef836b0eee6d7cd07f92004285fe8336a3e531b6b76833a3674d
 rc: 0
 seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 35840
 --- first error ---
-3239148 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59f5c0000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_signal_cross_check.mojo 
-    PASS [ 2.170 ] test_coherence_of_a_signal_with_itself
-    PASS [ 1.076 ] test_csd_hermitian
-    PASS [ 7.056 ] test_tfr_tone_peaks_at_its_frequency
-    PASS [ 2.583 ] test_jackknife_interval
-    PASS [ 0.023 ] test_covariances
-    PASS [ 8.363 ] test_tfr_complex_output_and_decimation
-    PASS [ 5.453 ] test_tfr_wavelet_length
-    PASS [ 6.642 ] test_csd_adaptive_nfft
+    PASS [ 20.158 ] test_coherence_of_a_signal_with_itself
+    PASS [ 8.435 ] test_csd_hermitian
+    PASS [ 34.722 ] test_tfr_tone_peaks_at_its_frequency
+    PASS [ 9.876 ] test_jackknife_interval
+    PASS [ 0.021 ] test_covariances
+    PASS [ 49.283 ] test_tfr_complex_output_and_decimation
+    PASS [ 29.292 ] test_tfr_wavelet_length
+    PASS [ 22.186 ] test_csd_adaptive_nfft
 --------
-Summary [ 33.370 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 173.974 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

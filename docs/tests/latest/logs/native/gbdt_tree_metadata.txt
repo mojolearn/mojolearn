@@ -1,15 +1,15 @@
 check: gbdt_tree_metadata
-own_sha256: c8251cb3ef5af6059a5f38c87b5e6c3f0febd00502ff51f72f895904d43448d5
+own_sha256: 186e7dc08fda770f9a49a6fee8e6bee660c8af0898a167db284f61ae5e983036
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27716
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gbdt_tree_metadata.mojo 
-    PASS [ 4.537 ] test_cases
+    PASS [ 15.055 ] test_cases
 --------
-Summary [ 4.537 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.055 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

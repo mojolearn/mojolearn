@@ -1,8 +1,6 @@
-3238576 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x138f80000000, nodemask=1)
-3238579 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a83c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_pde_check.mojo 
-    PASS [ 1.180 ] test_pde_parity_cases
+    PASS [ 6.868 ] test_pde_parity_cases
 --------
-Summary [ 1.180 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.868 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

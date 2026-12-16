@@ -1,15 +1,15 @@
 check: agglo_state
-own_sha256: 8182d134b0d5cdffade15da45b313a21a1b4db27f21d0974dcc6ec009949cc9a
+own_sha256: bf12234d37cd51eed332390721920aa5ebafe55469433751c4f38a5156f3ee97
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_agglo_state.mojo 
-    PASS [ 2.554 ] test_agglo_state
+    PASS [ 3.415 ] test_agglo_state
 --------
-Summary [ 2.554 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

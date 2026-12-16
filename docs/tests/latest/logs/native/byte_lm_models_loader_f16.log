@@ -1,7 +1,6 @@
-3177189 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a5ec0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_byte_lm_models_loader_f16.mojo 
-    PASS [ 2.206 ] test_widen_every_half
+    PASS [ 5.991 ] test_widen_every_half
 --------
-Summary [ 2.206 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.991 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

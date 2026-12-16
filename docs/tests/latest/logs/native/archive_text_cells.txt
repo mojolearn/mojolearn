@@ -1,16 +1,15 @@
 check: archive_text_cells
-own_sha256: bf6092fb21d983ae393020731056bd777f6c59b1bd1ed210f9bc93f13dccd568
+own_sha256: 9e478e5a0144d8166e52fbe4735924bc9d8eda407d32c6c6a437004ace149108
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-1911739 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5835c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_archive_text_cells.mojo 
-    PASS [ 47.588 ] test_fixture
+    PASS [ 10.313 ] test_fixture
 --------
-Summary [ 47.588 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.313 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

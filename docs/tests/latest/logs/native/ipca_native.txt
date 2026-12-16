@@ -1,5 +1,5 @@
 check: ipca_native
-own_sha256: 6f9678e37016cad713068c7374ea81c5efa10ab858d29c166e497b287ae33349
+own_sha256: 5cc1ee430dcfaceb1327d99a952ec0d96ee923b54276d3097f48235094267f19
 rc: 0
 seconds: 0
 cases: 1
@@ -7,10 +7,9 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3180224 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b5840000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ipca_native.mojo 
-    PASS [ 2.717 ] test_ipca_native
+    PASS [ 4.167 ] test_ipca_native
 --------
-Summary [ 2.717 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.167 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

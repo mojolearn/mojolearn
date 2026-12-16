@@ -1,8 +1,7 @@
-3234085 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x100580000000, nodemask=1)
 PARTITION ROUTES GREEN; opt_in False disabled False
 
 Running 1 tests for bin/tsgen/ts_gbdt_partition_route_check.mojo 
-    PASS [ 0.029 ] test_gbdt_partition_route
+    PASS [ 0.044 ] test_gbdt_partition_route
 --------
-Summary [ 0.029 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.044 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

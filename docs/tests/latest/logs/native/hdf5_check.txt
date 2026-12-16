@@ -1,24 +1,24 @@
 check: hdf5_check
-own_sha256: aacc4b3f9ac45dc7759f8016ed0c63874ad4f6434e8080d942a9c1c5f67c0abd
+own_sha256: 37c5e377473e89873be482514cde03f52426b73626786ab7bd9fa491a3bfa9af
 rc: 0
 seconds: 0
-cases: 13
+cases: 15
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-    PASS [ 0.815 ] test_chunked_deflate_shuffle
-    PASS [ 0.325 ] test_superblock2_vlen_attrs
-    PASS [ 0.602 ] test_minc2_volume
-    PASS [ 0.365 ] test_minc1_volume
-    PASS [ 0.558 ] test_h5ad_read
-    PASS [ 0.542 ] test_refusals_by_name
+    PASS [ 0.129 ] test_minc2_volume
+    PASS [ 0.081 ] test_minc1_volume
+    PASS [ 0.140 ] test_h5ad_read
+    PASS [ 0.489 ] test_read_h5ad_by_name
+    PASS [ 0.124 ] test_refusals_by_name
     PASS [ 0.001 ] test_lookup3_known_answers
-    PASS [ 0.564 ] test_fixed_array_paged
-    PASS [ 0.668 ] test_dense_links
-    PASS [ 0.597 ] test_btree2_two_levels
-    PASS [ 0.472 ] test_group_btree_cycle
-    PASS [ 0.336 ] test_superblock2_checksum
+    PASS [ 0.112 ] test_fixed_array_paged
+    PASS [ 0.119 ] test_dense_links
+    PASS [ 0.085 ] test_btree2_two_levels
+    PASS [ 0.048 ] test_group_btree_cycle
+    PASS [ 0.039 ] test_superblock2_checksum
+    PASS [ 0.001 ] test_h5ad_keys_one_str
 --------
-Summary [ 6.621 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
+Summary [ 1.980 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

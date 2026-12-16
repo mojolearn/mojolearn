@@ -1,15 +1,15 @@
 check: meta_device_rule
-own_sha256: 7e1b55e094cee322efb0e62285a6bd70c5706c39969ec7ef56bc4948519cbd91
+own_sha256: e411c09d7640db000a78da14ba976de2d7c4647486eb011b3618c8e6ea18a666
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_meta_device_rule.mojo 
-    PASS [ 11.737 ] test_meta_device_rule
+    PASS [ 5.194 ] test_meta_device_rule
 --------
-Summary [ 11.737 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.194 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

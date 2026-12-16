@@ -1,16 +1,15 @@
 check: gp_entry_table
-own_sha256: b6bcc20fddcb68f8ac8529e24caa8a14b09a8ebc324c9c5270fb09a3db977c3f
+own_sha256: 427f29cac87f62566729c9f9e0b700f425d6e5330192e12b60598c859d6ea581
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-3222973 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x599ac0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_gp_entry_table.mojo 
-    PASS [ 5.017 ] test_gp_entry_table
+    PASS [ 4.319 ] test_gp_entry_table
 --------
-Summary [ 5.017 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.319 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

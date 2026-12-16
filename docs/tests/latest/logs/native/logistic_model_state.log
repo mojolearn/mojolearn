@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_logistic_model_state.mojo 
-    PASS [ 23.704 ] test_packed_fixture
-    PASS [ 0.708 ] test_refusal_fixture
-    PASS [ 1.137 ] test_metadata_fixture
+    PASS [ 17.188 ] test_packed_fixture
+    PASS [ 6.840 ] test_refusal_fixture
+    PASS [ 0.455 ] test_metadata_fixture
 --------
-Summary [ 25.550 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 24.484 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

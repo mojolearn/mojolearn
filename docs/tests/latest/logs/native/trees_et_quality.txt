@@ -1,16 +1,15 @@
 check: trees_et_quality
-own_sha256: aecd9956974b8990b3930dc31f278bbd556daa96457f03c9b812ad9308315ce5
+own_sha256: d3569ccbdc0995c1775c5b9ea8eefe17f528434394a0a646392129b5dba09285
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3213860 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7be280000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_et_quality.mojo 
-    PASS [ 267.680 ] test_et_quality
+    PASS [ 152.740 ] test_et_quality
 --------
-Summary [ 267.680 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 152.740 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

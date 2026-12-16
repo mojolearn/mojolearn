@@ -1,18 +1,18 @@
 check: labels_score_keys
-own_sha256: 58fcf855b99a7dc8261649e4dd6e86c28c5614a7ed2aa678776525015792748b
+own_sha256: ce7dab729d2e9c811933c80de9474efd266bd11cf20cfedcd661156293a4aab3
 rc: 0
 seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 51456
+maxrss_kb: 52224
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_labels_score_keys.mojo 
-    PASS [ 159.633 ] test_integer_index
-    PASS [ 3.586 ] test_unicode_pair
-    PASS [ 1.669 ] test_bigint_index
-    PASS [ 0.993 ] test_join_codes
+    PASS [ 241.436 ] test_integer_index
+    PASS [ 9.982 ] test_unicode_pair
+    PASS [ 0.507 ] test_bigint_index
+    PASS [ 0.661 ] test_join_codes
 --------
-Summary [ 165.883 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 252.588 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

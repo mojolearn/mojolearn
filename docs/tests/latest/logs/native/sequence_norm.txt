@@ -1,16 +1,15 @@
 check: sequence_norm
-own_sha256: 2e0913482f02f573a7f0328be5bc87840bbdd75ceb9280de8eb46f6923413524
+own_sha256: 81b3864419e0886d07eab1812e5aedfcd1c9de237a9764d768f700ac24f672d0
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-2143507 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b4540000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequence_norm.mojo 
-    PASS [ 0.647 ] test_norm
+    PASS [ 3.568 ] test_norm
 --------
-Summary [ 0.647 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.568 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

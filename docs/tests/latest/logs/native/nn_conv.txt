@@ -1,11 +1,11 @@
 check: nn_conv
-own_sha256: 5780a6e0e208d7e3874bb2976bc32d372b58a132d8e872a9eba7f78fa4cefd1a
+own_sha256: ebf6096bab1dae592c3e98f9c063ac7f03676220113058a117473be1b24a7bc6
 rc: 0
-seconds: 3
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
 NN_CONV model all-codes-2d loss 1.324464 -> 1.1058329 params 153
 NN_CONV model all-codes-2d digest 166064140317302937
@@ -18,7 +18,7 @@ NN_CONV decoder digest 15320939220376713660
 PASS NN_CONV units 31
 
 Running 1 tests for bin/tsgen/ts_nn_conv.mojo 
-    PASS [ 2126.824 ] test_nn_conv
+    PASS [ 892.310 ] test_nn_conv
 --------
-Summary [ 2126.824 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 892.310 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

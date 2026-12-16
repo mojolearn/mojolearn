@@ -1,15 +1,15 @@
 check: dbscan_contract
-own_sha256: bf1b16aa79b8a9e7fc69238fb3a936f1ef8f0a4c039ddf3f3cf34e22270523ce
+own_sha256: 1fcdf84a32c63bd9631f7675c0a17ec477f13efd3fadefbf2b1fa7530a957055
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_dbscan_contract.mojo 
-    PASS [ 2.804 ] test_dbscan_contract
+    PASS [ 2.858 ] test_dbscan_contract
 --------
-Summary [ 2.804 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.858 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

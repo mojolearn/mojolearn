@@ -1,20 +1,19 @@
 check: class_weight_plan
-own_sha256: 51911bcf52b634550b6cb6a00398ddf4d0bb92a555fea51174b855d7c9f91bdb
+own_sha256: 02bf2eafbafa484e3975775e682aabfbdd8135eec97814bf2de6195e8df5d93b
 rc: 0
 seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 35840
 --- first error ---
-3230970 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b7780000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_class_weight_plan.mojo 
-    PASS [ 0.504 ] test_class_weight_rows
-    PASS [ 2.912 ] test_publication
-    PASS [ 0.520 ] test_refusals
-    PASS [ 0.269 ] test_scalar_contract
-    PASS [ 0.995 ] test_text_key
+    PASS [ 4.824 ] test_class_weight_rows
+    PASS [ 5.230 ] test_publication
+    PASS [ 10.157 ] test_refusals
+    PASS [ 0.854 ] test_scalar_contract
+    PASS [ 6.526 ] test_text_key
 --------
-Summary [ 5.203 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 27.594 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_linear_boundary_contracts.mojo 
-    PASS [ 7.385 ] test_prediction_spans
-    PASS [ 6.944 ] test_fit_spans
-    PASS [ 5.647 ] test_ridge_spans
-    PASS [ 3.170 ] test_plans
-    PASS [ 2.406 ] test_host_ownership
-    PASS [ 0.463 ] test_device_ownership
-    PASS [ 0.009 ] test_upload_failure
-    PASS [ 0.904 ] test_ridge_requests
+    PASS [ 0.996 ] test_prediction_spans
+    PASS [ 10.973 ] test_fit_spans
+    PASS [ 10.971 ] test_ridge_spans
+    PASS [ 2.424 ] test_plans
+    PASS [ 0.566 ] test_host_ownership
+    PASS [ 2.204 ] test_device_ownership
+    PASS [ 0.008 ] test_upload_failure
+    PASS [ 1.291 ] test_ridge_requests
 --------
-Summary [ 26.931 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 29.437 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

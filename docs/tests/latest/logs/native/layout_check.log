@@ -1,4 +1,3 @@
-3142569 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a1980000000, nodemask=2)
 compressed index layout (host):
   feature  folds  policy       column  shift  first_fold
     0        1     BinaryFeatures    0      31      0
@@ -22,9 +21,9 @@ compressed index layout (host):
   every feature boundary and policy crossing resolves correctly
 
 Running 3 tests for bin/tsgen/ts_layout_check.mojo 
-    PASS [ 0.187 ] test_layout
-    PASS [ 0.125 ] test_feature_blocks
-    PASS [ 0.048 ] test_split_resolution
+    PASS [ 0.067 ] test_layout
+    PASS [ 0.024 ] test_feature_blocks
+    PASS [ 0.008 ] test_split_resolution
 --------
-Summary [ 0.362 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.101 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

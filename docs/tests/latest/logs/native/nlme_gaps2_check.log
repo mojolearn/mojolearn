@@ -1,20 +1,19 @@
-3225547 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x399f40000000, nodemask=2)
 
 Running 14 tests for bin/tsgen/ts_nlme_gaps2_check.mojo 
-    PASS [ 0.066 ] test_bounds_map_transforms
-    PASS [ 0.049 ] test_unbounded_request_is_not_mapped
-    PASS [ 131.000 ] test_fixed_parameters_held
-    PASS [ 183.357 ] test_upper_bound_holds_the_estimate
-    PASS [ 0.083 ] test_bounds_refusals
-    PASS [ 0.247 ] test_rate_forms_match_the_clearance_forms
-    PASS [ 21.339 ] test_rate_form_objective_and_gradient
-    PASS [ 0.193 ] test_lag_and_bioavailability_against_the_closed_form
-    PASS [ 82.227 ] test_lag_and_bioavailability_gradients
-    PASS [ 78.719 ] test_combined1_gradients
-    PASS [ 0.022 ] test_combined1_variance
-    PASS [ 0.140 ] test_dose_parameter_refusals
-    PASS [ 0.011 ] test_too_many_structural_parameters
-    PASS [ 89.547 ] test_shrinkage_forms
+    PASS [ 0.088 ] test_bounds_map_transforms
+    PASS [ 0.025 ] test_unbounded_request_is_not_mapped
+    PASS [ 881.072 ] test_fixed_parameters_held
+    PASS [ 1289.977 ] test_upper_bound_holds_the_estimate
+    PASS [ 0.051 ] test_bounds_refusals
+    PASS [ 0.108 ] test_rate_forms_match_the_clearance_forms
+    PASS [ 122.858 ] test_rate_form_objective_and_gradient
+    PASS [ 2.983 ] test_lag_and_bioavailability_against_the_closed_form
+    PASS [ 363.985 ] test_lag_and_bioavailability_gradients
+    PASS [ 465.199 ] test_combined1_gradients
+    PASS [ 0.025 ] test_combined1_variance
+    PASS [ 0.894 ] test_dose_parameter_refusals
+    PASS [ 0.009 ] test_too_many_structural_parameters
+    PASS [ 903.651 ] test_shrinkage_forms
 --------
-Summary [ 587.007 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 4030.931 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

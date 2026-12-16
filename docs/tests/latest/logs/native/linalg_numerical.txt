@@ -1,17 +1,15 @@
 check: linalg_numerical
-own_sha256: e8ea437447b7ab7aeae720061129debeae45112d73e31d1048355d50dd02abd2
+own_sha256: f42428c1ecabcb20aee49b63088b3baf909dbaa9d0e805e1ef07e5351d973578
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 29696
 --- first error ---
-3107389 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13e0c0000000, nodemask=1)
-3107520 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x591900000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_linalg_numerical.mojo 
-    PASS [ 3.957 ] test_fixtures
+    PASS [ 3.226 ] test_fixtures
 --------
-Summary [ 3.957 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.226 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

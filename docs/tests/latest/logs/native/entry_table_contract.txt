@@ -1,17 +1,15 @@
 check: entry_table_contract
-own_sha256: c36d477005c86443d392a22145a50e0d3ed0dcba8645d49bc01d870dfb674d48
+own_sha256: 4e8bd2924399c591d20f9ce6a6ba168196f0d299f0d13dddd12860fc5b180716
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-3207187 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3be400000000, nodemask=2)
-3207376 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x52ca40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_entry_table_contract.mojo 
-    PASS [ 4.799 ] test_contracts
+    PASS [ 12.404 ] test_contracts
 --------
-Summary [ 4.799 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.404 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 check: sequence_lengths
-own_sha256: 4ed2691e40e25b2a33b4408ee0203e34283ba8e22a7f27dcbb6bbd97166bad74
+own_sha256: fb5cae3a1e670c147c8503b7552ecae4e281560e2c49329c9023067a87b1431c
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 445452
+maxrss_kb: 458644
 --- first error ---
 SEQ_LENGTHS gru alone: 6 rows bit-equal padded vs unpadded (output + 762 gradients); batch outputs bit-equal; batch gradient vs float64 sum of alone: max |diff| / sum|terms| 2.8132602632982216e-07
 SEQ_LENGTHS gru alone digest 6625148272757374558
@@ -18,7 +18,7 @@ SEQ_LENGTHS baseline lstm digest 12760364198490876278
 PASS SEQ_LENGTHS 6
 
 Running 1 tests for bin/tsgen/ts_sequence_lengths.mojo 
-    PASS [ 1300.332 ] test_sequence_lengths
+    PASS [ 626.018 ] test_sequence_lengths
 --------
-Summary [ 1300.332 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 626.018 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

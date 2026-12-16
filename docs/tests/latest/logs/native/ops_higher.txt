@@ -1,17 +1,15 @@
 check: ops_higher
-own_sha256: 54398b66a18ee7af0bc73a88d5f12a1c44d53e3bf40e3cd9ab07218d3e1cb419
+own_sha256: 4cefd4e74a1a94ed17b05f400d19f2c09a626442ca1bb9439f857c06c6eab517
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
-1918599 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x123c40000000, nodemask=1)
-1918609 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3abc80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ops_higher.mojo 
-    PASS [ 6.461 ] test_ops_higher
+    PASS [ 5.414 ] test_ops_higher
 --------
-Summary [ 6.461 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.414 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

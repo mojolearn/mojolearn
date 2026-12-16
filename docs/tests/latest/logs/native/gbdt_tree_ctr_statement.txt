@@ -1,5 +1,5 @@
 check: gbdt_tree_ctr_statement
-own_sha256: 060dfcf7aca1104965122681c18672f5a299d0a4f3d0a612949b30457495a543
+own_sha256: ed49262be4b1747b3f1dd84a40485e83fa53958b715614b0aae2d81ac2a2676e
 rc: 0
 seconds: 0
 cases: 3
@@ -7,13 +7,11 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
-3173352 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x106400000000, nodemask=1)
-3173356 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ab840000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_gbdt_tree_ctr_statement.mojo 
-    PASS [ 0.053 ] test_tensor_and_candidates
-    PASS [ 4.590 ] test_groups_and_columns
-    PASS [ 3.547 ] test_median_grid
+    PASS [ 0.024 ] test_tensor_and_candidates
+    PASS [ 0.935 ] test_groups_and_columns
+    PASS [ 0.973 ] test_median_grid
 --------
-Summary [ 8.192 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1.933 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

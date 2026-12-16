@@ -1,16 +1,15 @@
 check: oracle_neuralops
-own_sha256: cd308f5b56f16d736f96d74f5aa154efe08171807381ca835ec1ee7b25c8637f
+own_sha256: c3d6e6beca331fd4b0a3a5376bc8b4ab5f17a6028f0e6296893b2bff94c2eb33
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3237833 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x590900000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_neuralops.mojo 
-    PASS [ 4.946 ] test_neuralops_oracle
+    PASS [ 8.315 ] test_neuralops_oracle
 --------
-Summary [ 4.946 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.315 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

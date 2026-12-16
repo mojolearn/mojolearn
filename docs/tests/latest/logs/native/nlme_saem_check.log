@@ -1,13 +1,12 @@
-3220903 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bf380000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_nlme_saem_check.mojo 
-    PASS [ 0.009 ] test_t_constant_and_step_sizes
-    PASS [ 0.005 ] test_block_kernel_draws
-    PASS [ 0.070 ] test_parameter_classes
-    PASS [ 1.627 ] test_complete_data_derivatives
-    PASS [ 241.176 ] test_seed_determinism_and_chains
-    PASS [ 386.683 ] test_saem_recovers_known_parameters_and_agrees_with_focei
-    PASS [ 1650.127 ] test_numerical_m_step
+    PASS [ 0.003 ] test_t_constant_and_step_sizes
+    PASS [ 0.002 ] test_block_kernel_draws
+    PASS [ 0.046 ] test_parameter_classes
+    PASS [ 21.393 ] test_complete_data_derivatives
+    PASS [ 2559.981 ] test_seed_determinism_and_chains
+    PASS [ 4784.402 ] test_saem_recovers_known_parameters_and_agrees_with_focei
+    PASS [ 12615.187 ] test_numerical_m_step
 --------
-Summary [ 2279.699 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 19981.017 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

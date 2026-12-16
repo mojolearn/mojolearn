@@ -1,23 +1,22 @@
 check: core_member_smoke_cases
-own_sha256: fe6832885b2473d7eed9215da2bc34d358ec0fb6695dfc2287a03ad0bd640c1a
+own_sha256: 88f6989b91051c9b6537f39fdc37e385da3628751caf94c34de500a7924d2768
 rc: 0
-seconds: 2
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 33792
 --- first error ---
-1909729 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a10c0000000, nodemask=2)
 sparse_admit_suite: PASS
 labels_out_suite: PASS
 
 Running 6 tests for bin/tsgen/ts_core_member_smoke_cases.mojo 
-    PASS [ 5.200 ] test_scaler_member
-    PASS [ 0.502 ] test_kmeans_member
-    PASS [ 12.785 ] test_schema_reader
-    PASS [ 0.304 ] test_schema_reader_abi9
-    PASS [ 0.223 ] test_sparse_admission
-    PASS [ 0.106 ] test_labels_out
+    PASS [ 7.607 ] test_scaler_member
+    PASS [ 0.206 ] test_kmeans_member
+    PASS [ 2.763 ] test_schema_reader
+    PASS [ 0.149 ] test_schema_reader_abi9
+    PASS [ 0.162 ] test_sparse_admission
+    PASS [ 0.062 ] test_labels_out
 --------
-Summary [ 19.124 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 10.950 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

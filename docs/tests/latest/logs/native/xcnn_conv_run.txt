@@ -1,15 +1,15 @@
 check: xcnn_conv_run
-own_sha256: 5b8da513f2b31c000b207160f1bcd0207cb76e21705c77dfea2d1918d65a6c22
+own_sha256: ea6a57a94994e8660273b3e7be713c536edf9a71d90c1c8bceb2b2a7b93e716e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26656
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xcnn_conv_run.mojo 
-    PASS [ 5.110 ] test_case
+    PASS [ 8.909 ] test_case
 --------
-Summary [ 5.110 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.909 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

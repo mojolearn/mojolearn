@@ -1,20 +1,18 @@
 check: nan_canon
-own_sha256: a2bf9626a4255cf44c04170cea4b666f912bbb284e21b6abfd0d81ba906efd0b
+own_sha256: 70600c357f29910c41b1a74c9ea06f0c4292588b047fa3751f705c7e973dcd57
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 96256
+maxrss_kb: 99836
 --- first error ---
-3111075 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7017c0000000, nodemask=1)
-3111075 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3aab40000000, nodemask=2)
 NANCANON host-gemm 64x64x300 arm=on cells=4096 oracle_nan=1216 oracle_inf=1480 first_nan_word=0x7fc00000
 NANCANON host-gemm 640x512x40 arm=on cells=327680 oracle_nan=95040 oracle_inf=122723 first_nan_word=0x7fc00000
 NANCANON host-gemm 2112x2048x2 arm=on cells=4325376 oracle_nan=1257696 oracle_inf=1633770 first_nan_word=0x7fc00000
 
 Running 1 tests for bin/tsgen/ts_nan_canon.mojo 
-    PASS [ 305.448 ] test_host_fixtures
+    PASS [ 189.338 ] test_host_fixtures
 --------
-Summary [ 305.448 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 189.338 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

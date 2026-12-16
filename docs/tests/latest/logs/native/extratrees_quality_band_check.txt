@@ -1,11 +1,11 @@
 check: extratrees_quality_band_check
-own_sha256: 7dba4eff223c729d2f15b3ccd33353e1ad4d169fc6b5eaa4b770527302617567
+own_sha256: a537f70e3edb3631ab818a2ce4507aa3f0cf4a6ae3b383a39657dc11d81912e7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
      depth  0.0  sklearn [ 0.0 , 0.0 ]    leaves  1.0  sklearn [ 1.0 , 1.0 ]
    hashed_reg  mse  0.3779417023871853  sklearn [ 0.3661126122609123 , 0.38368537514654627 ]
@@ -18,7 +18,7 @@ quality_band:  11 asserted cells
 quality_band_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_quality_band_check.mojo 
-    PASS [ 842.367 ] test_quality_band_check
+    PASS [ 231.120 ] test_quality_band_check
 --------
-Summary [ 842.367 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 231.120 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

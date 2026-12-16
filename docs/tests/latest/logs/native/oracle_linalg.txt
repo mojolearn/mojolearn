@@ -1,16 +1,15 @@
 check: oracle_linalg
-own_sha256: 75b4b7d48bdc6de0199dd6fc6e2b2d1723169059ff3210751c6074be90aaf3a5
+own_sha256: 0116f0adde197cfb4d66eea8ca48c67b9272e3d82fc8a75e069662fd25f8ef25
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-3215843 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x597740000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_linalg.mojo 
-    PASS [ 10.450 ] test_linalg_oracle
+    PASS [ 12.942 ] test_linalg_oracle
 --------
-Summary [ 10.450 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.942 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

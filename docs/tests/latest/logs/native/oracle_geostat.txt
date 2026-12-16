@@ -1,17 +1,15 @@
 check: oracle_geostat
-own_sha256: 88264fcf7f3a3104544b6553214f4e090bbfc78033f3ea3c1bc33b6dffe51fbe
+own_sha256: f52ac54efa809a86ac62a0b59d569ba6cd8f76c4c6e99560c672152e135e58fa
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-3225983 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b0c00000000, nodemask=2)
-3225989 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50e080000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_geostat.mojo 
-    PASS [ 4.238 ] test_geostat_oracle
+    PASS [ 8.371 ] test_geostat_oracle
 --------
-Summary [ 4.238 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.371 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

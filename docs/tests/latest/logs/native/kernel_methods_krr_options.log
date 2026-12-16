@@ -1,8 +1,6 @@
-3258975 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7889c0000000, nodemask=2)
-3258975 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x733200000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_kernel_methods_krr_options.mojo 
-    PASS [ 2.978 ] test_host_fixtures
+    PASS [ 6.476 ] test_host_fixtures
 --------
-Summary [ 2.978 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.476 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: dbscan_door_run
-own_sha256: 7a30269bd53398770072825f8209ed4bd1c46d680d05a9267b192b0eaafb372a
+own_sha256: 97368d19b050c2fc991e0555c08f1168bd062809fd670a16ffdf2ba6b4622129
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 34816
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_dbscan_door_run.mojo 
-    PASS [ 1.727 ] test_dbscan_door_run
+    PASS [ 2.326 ] test_dbscan_door_run
 --------
-Summary [ 1.727 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.326 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

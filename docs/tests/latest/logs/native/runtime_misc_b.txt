@@ -1,18 +1,17 @@
 check: runtime_misc_b
-own_sha256: bb6af0ab312c51f50f1c4f74bba88b94d6b5f0aae12f36c7eece9db55a1f45fe
+own_sha256: 1a43aff127ead316d71db48224ff616021ed86f9af58dba43129cf27f2a36e3b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-1900910 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19a1c0000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_runtime_misc_b.mojo 
-    PASS [ 0.108 ] test_digest_rank
-    PASS [ 0.022 ] test_set_numeric_mode
-    PASS [ 0.152 ] test_verdict_shape
+    PASS [ 0.045 ] test_digest_rank
+    PASS [ 0.010 ] test_set_numeric_mode
+    PASS [ 0.076 ] test_verdict_shape
 --------
-Summary [ 0.283 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.133 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

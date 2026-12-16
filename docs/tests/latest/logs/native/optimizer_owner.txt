@@ -1,16 +1,15 @@
 check: optimizer_owner
-own_sha256: 29fbaf702f048929bd60906c3fe7797d8501ab48c2872d6c30936b665f70ccb3
+own_sha256: 66b7d155366551a0ea3342227c8e79bea52fa5f095d0fa296b719579169b3af8
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 35840
 --- first error ---
-3169310 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a4340000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_optimizer_owner.mojo 
-    PASS [ 2.471 ] test_owner
+    PASS [ 8.549 ] test_owner
 --------
-Summary [ 2.471 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.549 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: trees_sklearn_quality
-own_sha256: a788b7dd86ba996245cf1db0defb5beeeeeab9edeace425e8048b5eb298008af
+own_sha256: 2000e03d433a5571a74f52710923bf079ffbb240db151b2ffd173b22b2f140f5
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
-3161536 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a4300000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_sklearn_quality.mojo 
-    PASS [ 54.140 ] test_decision_trees
+    PASS [ 34.132 ] test_decision_trees
 --------
-Summary [ 54.140 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.132 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,16 @@
 check: pca_native
-own_sha256: b8adda15fb53d0936f04363d6f62b7ff74938520ceeefc952328e04ef60bdc24
+own_sha256: bc5e70ef7575e688f1bae5d4e10e248190d53c160ed8f79b8717598bec5ea4e3
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
-1904595 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x338d00000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_pca_native.mojo 
-    PASS [ 4.904 ] test_pca_native
-    PASS [ 19.467 ] test_pca_randomized_options
+    PASS [ 16.061 ] test_pca_native
+    PASS [ 7.205 ] test_pca_randomized_options
 --------
-Summary [ 24.371 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 23.266 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

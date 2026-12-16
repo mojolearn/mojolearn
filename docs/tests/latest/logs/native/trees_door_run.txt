@@ -1,17 +1,15 @@
 check: trees_door_run
-own_sha256: 4845537cb6534fa2a1cc4e3321f8f68606d57e1294624b9e765a4101ab96d171
+own_sha256: b7e434de505fde079029ae2bef68ee32702eaa4ba037d98e630d37d3e19dc9f2
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 29696
 --- first error ---
-3159643 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ba440000000, nodemask=2)
-3159651 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1047c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_trees_door_run.mojo 
-    PASS [ 3.616 ] test_case
+    PASS [ 2.611 ] test_case
 --------
-Summary [ 3.616 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.611 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

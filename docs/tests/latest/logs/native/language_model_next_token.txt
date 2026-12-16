@@ -1,17 +1,16 @@
 check: language_model_next_token
-own_sha256: b0c74769fbe819e143ec2a4259e8fd2df7321abc60071bfbd43136431a564388
+own_sha256: 423dc85a457fa2637f716ffc0ba1c4ff12e041be0f32b8eedad9474b5115207b
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 35840
 --- first error ---
-3227713 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x127d00000000, nodemask=1)
 PASS LM_NEXT_TOKEN 3
 
 Running 1 tests for bin/tsgen/ts_language_model_next_token.mojo 
-    PASS [ 0.345 ] test_next_token_columns
+    PASS [ 0.124 ] test_next_token_columns
 --------
-Summary [ 0.345 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.124 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

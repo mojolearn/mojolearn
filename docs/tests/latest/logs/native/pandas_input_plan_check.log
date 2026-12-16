@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_pandas_input_plan_check.mojo 
-    PASS [ 19.616 ] test_fixture
+    PASS [ 3.762 ] test_fixture
 --------
-Summary [ 19.616 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.762 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

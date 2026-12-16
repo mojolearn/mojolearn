@@ -1,4 +1,3 @@
-3099646 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b2940000000, nodemask=2)
   NN one leaf, tail: 19000 cells equal
   NN one leaf, no tail: 12432 cells equal
   NN ragged leaves: 840 cells equal; 785 differ from the serial chain
@@ -11,7 +10,7 @@
 PASS cluster host_gemm_check
 
 Running 1 tests for bin/tsgen/ts_cluster_host_gemm_check.mojo 
-    PASS [ 462.856 ] test_host_gemm
+    PASS [ 161.850 ] test_host_gemm
 --------
-Summary [ 462.856 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 161.850 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

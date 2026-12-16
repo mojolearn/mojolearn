@@ -1,17 +1,16 @@
 check: prep_simple_imputer
-own_sha256: 79d85594dc85878b1f15f99b1f0b7948572fdc339e736e0852389da38791e35f
+own_sha256: 3b0930d4dea3a593ed6b7e692753c5c16cdece5c7d32b0b6240f030f2e80fe8f
 rc: 0
 seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
-1908501 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3816c0000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_prep_simple_imputer.mojo 
-    PASS [ 6.511 ] test_simple_imputer_strategies
-    PASS [ 7.487 ] test_simple_imputer_numeric_missing
+    PASS [ 19.582 ] test_simple_imputer_strategies
+    PASS [ 13.983 ] test_simple_imputer_numeric_missing
 --------
-Summary [ 13.999 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 33.566 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

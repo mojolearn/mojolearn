@@ -1,23 +1,22 @@
 check: mf_clu6_routes
-own_sha256: 28fb7023068fa32f3fb53d8d577715adec2da6cd6cb57159d502381297aa24ff
+own_sha256: 739dedd9da8e03d809816985a2556d9be259fb72699ea7f85c201b40cdf530fb
 rc: 0
-seconds: 0
+seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-1884408 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bf9c0000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_mf_clu6_routes.mojo 
-    PASS [ 0.026 ] test_words_round_trip
-    PASS [ 0.170 ] test_kde_name_words
-    PASS [ 0.024 ] test_dbscan_no_prediction_data
-    PASS [ 0.146 ] test_hierarchy_connectivity_refusal
-    PASS [ 0.031 ] test_hierarchy_predict_rule
-    PASS [ 0.133 ] test_spectral_precomputed_square
-    PASS [ 0.112 ] test_mixture_init_name_words
-    PASS [ 0.220 ] test_gmm_plain_weights_shape
+    PASS [ 0.006 ] test_words_round_trip
+    PASS [ 0.051 ] test_kde_name_words
+    PASS [ 0.017 ] test_dbscan_no_prediction_data
+    PASS [ 0.042 ] test_hierarchy_connectivity_refusal
+    PASS [ 0.009 ] test_hierarchy_predict_rule
+    PASS [ 0.038 ] test_spectral_precomputed_square
+    PASS [ 0.029 ] test_mixture_init_name_words
+    PASS [ 0.075 ] test_gmm_plain_weights_shape
 --------
-Summary [ 0.865 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.270 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: oracle_biomed
-own_sha256: 879046dd3a2ca84064e06c244308f082c3ab62ec89ed1fe2e1272288fe0cc26e
+own_sha256: c7034f6648d570cf23e68aa2d316e3fa94a5662dedf79caf05193a90e1d701aa
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-3225880 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x187f00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_biomed.mojo 
-    PASS [ 17.784 ] test_oracle_biomed
+    PASS [ 65.149 ] test_oracle_biomed
 --------
-Summary [ 17.784 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 65.149 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

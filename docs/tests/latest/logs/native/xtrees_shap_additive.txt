@@ -1,16 +1,15 @@
 check: xtrees_shap_additive
-own_sha256: 1fc862c9a5d1e4e07ce590740ee93ffa85f3e42e584b977b5ce2f384845081dd
+own_sha256: f37125886c369b928f82b9a5f54048f0acd20c597fd9b99797ae242762a86dea
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 29696
 --- first error ---
-1887927 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1831c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xtrees_shap_additive.mojo 
-    PASS [ 6.723 ] test_dart_tree_explainer_is_additive
+    PASS [ 14.927 ] test_dart_tree_explainer_is_additive
 --------
-Summary [ 6.723 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.927 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

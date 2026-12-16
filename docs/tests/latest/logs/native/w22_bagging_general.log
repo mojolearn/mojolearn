@@ -1,8 +1,6 @@
-2517947 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x534d00000000, nodemask=1)
-2518132 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b3580000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/w22_bagging_general.mojo 
-    PASS [ 15.709 ] test_general_bagging
+    PASS [ 11.509 ] test_general_bagging
 --------
-Summary [ 15.709 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.509 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

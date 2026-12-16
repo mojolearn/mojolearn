@@ -1,13 +1,12 @@
-3214185 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b5e40000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_w3f3_bag_draws.mojo 
-    PASS [ 0.008 ] test_counts
-    PASS [ 0.003 ] test_counts_times_class_rows
-    PASS [ 0.052 ] test_draws_skip_zero_weights
-    PASS [ 0.019 ] test_fewer_positive_than_draw
-    PASS [ 0.020 ] test_rows_count
-    PASS [ 0.897 ] test_units_equal_one_by_one
-    PASS [ 0.002 ] test_weight_refusals
+    PASS [ 0.002 ] test_counts
+    PASS [ 0.001 ] test_counts_times_class_rows
+    PASS [ 0.017 ] test_draws_skip_zero_weights
+    PASS [ 0.007 ] test_fewer_positive_than_draw
+    PASS [ 0.008 ] test_rows_count
+    PASS [ 0.337 ] test_units_equal_one_by_one
+    PASS [ 0.001 ] test_weight_refusals
 --------
-Summary [ 1.005 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.374 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

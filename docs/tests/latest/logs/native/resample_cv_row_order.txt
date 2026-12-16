@@ -1,17 +1,15 @@
 check: resample_cv_row_order
-own_sha256: bc4a7c118b8bfb4629cc8f7589fb862629541666444e03ec408e6c63ad8f8cce
+own_sha256: 53a336c33c4e9dc06c47d60bea50eeed1fa650314d17bdd6eb9472c3cad30964
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 31744
 --- first error ---
-1899219 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b3500000000, nodemask=2)
-1899219 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x536280000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_resample_cv_row_order.mojo 
-    PASS [ 5.958 ] test_cv_row_order
+    PASS [ 13.015 ] test_cv_row_order
 --------
-Summary [ 5.958 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.015 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

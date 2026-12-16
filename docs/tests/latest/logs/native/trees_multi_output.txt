@@ -1,16 +1,15 @@
 check: trees_multi_output
-own_sha256: 90c26e56dac744946574f79d9b235f2eb12a5753af881b47b5bd88beab9200a6
+own_sha256: 0facf29d0b8c2f3663647388ebb5a1f80d8b242471a74532d775a88fef05fb41
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-3174251 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b6ec0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_multi_output.mojo 
-    PASS [ 8.531 ] test_trees_multi_output
+    PASS [ 11.275 ] test_trees_multi_output
 --------
-Summary [ 8.531 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.275 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

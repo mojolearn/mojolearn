@@ -1,16 +1,15 @@
 check: svc_probability
-own_sha256: 0e0c3b9ea623f374ff605429c95bca976a080f794664e75c1ec00027dc613a5a
+own_sha256: 41dab736fc9ca8f10a26ddb5596f9f49747df624bf4ba7fc16b82bb5f9cc7e8b
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 34816
 --- first error ---
-3259465 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a0bc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_svc_probability.mojo 
-    PASS [ 0.569 ] test_host_fixtures
+    PASS [ 15.016 ] test_host_fixtures
 --------
-Summary [ 0.569 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.016 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

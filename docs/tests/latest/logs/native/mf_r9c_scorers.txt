@@ -1,16 +1,15 @@
 check: mf_r9c_scorers
-own_sha256: 9eaa3a73a53ff5a0d925ea3947ee07b35ecc0f1ec6ace45e71c55a0532fa2688
+own_sha256: 66838b5e516c5aef1b9fd53f5935eb706b98a8771acfbe70cd4e8ab445591eb1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-1900499 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196ec0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_r9c_scorers.mojo 
-    PASS [ 2.459 ] test_mf_r9c_scorers
+    PASS [ 10.235 ] test_mf_r9c_scorers
 --------
-Summary [ 2.459 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.235 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,16 @@
 check: kmeans_native
-own_sha256: fc43f1eec61de1ccd5a928d0fd3eb4fae886bf8b63dab5341063c77f125fa294
+own_sha256: 1311b8f867acc3830ffccf1789e283b0f7693dcc07330e72400838f0fd6ad8be
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-3216960 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a3680000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_kmeans_native.mojo 
-    PASS [ 0.292 ] test_fit_loop
-    PASS [ 0.308 ] test_fixtures
+    PASS [ 0.186 ] test_fit_loop
+    PASS [ 5.821 ] test_fixtures
 --------
-Summary [ 0.600 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.008 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

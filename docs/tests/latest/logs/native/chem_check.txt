@@ -1,17 +1,16 @@
 check: chem_check
-own_sha256: 8493d67a5777b451009f30badc7100093c263f739423acb8cddfe9cd06894797
+own_sha256: d0e60065e3ae558f30a05ef7c9ed0b53711a5d1bc444eba120340432278531ab
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
-3230622 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x390980000000, nodemask=2)
 chem_suite PASS
 
 Running 1 tests for bin/tsgen/ts_chem_check.mojo 
-    PASS [ 0.403 ] test_chem
+    PASS [ 0.309 ] test_chem
 --------
-Summary [ 0.403 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.309 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

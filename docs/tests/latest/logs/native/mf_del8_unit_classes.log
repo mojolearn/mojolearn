@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_mf_del8_unit_classes.mojo 
-    PASS [ 0.238 ] test_every_class_held
+    PASS [ 0.140 ] test_every_class_held
     PASS [ 0.002 ] test_lacking_rows
-    PASS [ 0.003 ] test_lacking_draw
+    PASS [ 0.002 ] test_lacking_draw
     PASS [ 0.001 ] test_one_class
-    PASS [ 0.003 ] test_outside_raises
-    PASS [ 0.179 ] test_split_rows
+    PASS [ 0.006 ] test_outside_raises
+    PASS [ 0.099 ] test_split_rows
 --------
-Summary [ 0.428 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.251 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

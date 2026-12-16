@@ -1,19 +1,18 @@
 check: xtrees_shap_gbdt_check
-own_sha256: b08b78583abf9276190ef894c0395c5abfd3fc49f40da05932af55fb6dadb9b3
+own_sha256: 007ab9217057a20d7caa297d310551ff0ee540fc42e0ee97c777672fce126449
 rc: 0
 seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-654283 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a17c0000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_xtrees_shap_gbdt_check.mojo 
-    PASS [ 0.623 ] test_known_values
-    PASS [ 0.186 ] test_margin_is_predicts
-    PASS [ 0.491 ] test_additivity
-    PASS [ 0.297 ] test_refusals
+    PASS [ 2.010 ] test_known_values
+    PASS [ 0.086 ] test_margin_is_predicts
+    PASS [ 0.217 ] test_additivity
+    PASS [ 0.118 ] test_refusals
 --------
-Summary [ 1.598 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 2.433 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

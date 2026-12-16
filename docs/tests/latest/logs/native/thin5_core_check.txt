@@ -1,24 +1,22 @@
 check: thin5_core_check
-own_sha256: ab4109e849ae6439443eed1ba1d93cfde502f91becde1c0c29b3461da1e0b509
+own_sha256: d556ae9744480f6d2f5bd24de68bdee037084664276eec865624677b6f122547
 rc: 0
 seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 33792
 --- first error ---
-1887851 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3baa40000000, nodemask=2)
-1887851 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x125400000000, nodemask=1)
 
 Running 8 tests for bin/tsgen/ts_thin5_core_check.mojo 
-    PASS [ 4.065 ] test_fold_tail_and_tail_of_sizes
-    PASS [ 0.626 ] test_tail_of_call_lays_the_answer_out
-    PASS [ 0.098 ] test_per_key_sizes_and_refusals
-    PASS [ 0.206 ] test_per_key_call_answers_each_key_as_its_own_call
-    PASS [ 0.039 ] test_method_output_container
-    PASS [ 0.150 ] test_per_key_one_key_and_none
-    PASS [ 0.026 ] test_method_container_of_one_and_rows
-    PASS [ 0.048 ] test_bool32_strided_refused
+    PASS [ 0.441 ] test_fold_tail_and_tail_of_sizes
+    PASS [ 0.262 ] test_tail_of_call_lays_the_answer_out
+    PASS [ 0.045 ] test_per_key_sizes_and_refusals
+    PASS [ 0.075 ] test_per_key_call_answers_each_key_as_its_own_call
+    PASS [ 0.013 ] test_method_output_container
+    PASS [ 0.039 ] test_per_key_one_key_and_none
+    PASS [ 0.010 ] test_method_container_of_one_and_rows
+    PASS [ 0.017 ] test_bool32_strided_refused
 --------
-Summary [ 5.260 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.907 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

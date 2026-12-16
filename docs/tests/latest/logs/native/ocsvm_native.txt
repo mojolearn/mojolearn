@@ -1,17 +1,15 @@
 check: ocsvm_native
-own_sha256: 643339783c3b8ab05ec12f38d6c0aae183561c4a56f64c5afb2c311780e31c0e
+own_sha256: 852f9b71ceade61236a2a59c8b56defa2e7b97bce927458b216513df049a780e
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-3093867 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5abf40000000, nodemask=2)
-3094111 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32d1c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_ocsvm_native.mojo 
-    PASS [ 152.052 ] test_fixtures
+    PASS [ 97.525 ] test_fixtures
 --------
-Summary [ 152.052 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 97.525 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 check: extratrees_pcg_rng_check
-own_sha256: 301ddbbd3df73292dd01bc399bb6b6b96be3bc98de4389bbe3e6e9f8acb8a4fe
+own_sha256: 85e02abbba43b7e70209f438a13dd62b7f672ecde38658ea636d39d9cfbd5ed4
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 PCG / fnv1a32 vs RAFT+cuML own arithmetic (src/extratrees/tools/rng_oracle/pcg_reference.txt):
   RAFT 661a3b840c3300f95f053812a560c952c9d049a4
@@ -14,7 +14,7 @@ PCG / fnv1a32 vs RAFT+cuML own arithmetic (src/extratrees/tools/rng_oracle/pcg_r
   PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_pcg_rng_check.mojo 
-    PASS [ 9.242 ] test_pcg_rng_check
+    PASS [ 1.478 ] test_pcg_rng_check
 --------
-Summary [ 9.242 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.478 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

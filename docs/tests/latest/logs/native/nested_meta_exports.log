@@ -1,10 +1,8 @@
-2513061 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18fd00000000, nodemask=2)
-2513598 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x736640000000, nodemask=1)
 
 Running 3 tests for bin/tslink-inc/native/nested_meta_exports.mojo 
-    PASS [ 68.661 ] test_exports_outlive_their_meta
-    PASS [ 20.041 ] test_fitted_copies_answer_their_shape
-    PASS [ 11.246 ] test_fingerprint_gp_copy_answers_bits
+    PASS [ 41.374 ] test_exports_outlive_their_meta
+    PASS [ 32.091 ] test_fitted_copies_answer_their_shape
+    PASS [ 8.151 ] test_fingerprint_gp_copy_answers_bits
 --------
-Summary [ 99.949 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 81.618 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

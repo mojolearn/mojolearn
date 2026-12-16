@@ -1,16 +1,15 @@
 check: mamba_decode_n_tokens
-own_sha256: d20ff523c620723934fb5e4e3344890748822280f70a5b759f908afdfb54f26c
+own_sha256: 7f28cadf06d250e497e53c0226fa92632957ff10bffbddd7de53c5ef23e9a856
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 33792
 --- first error ---
-1900188 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a4dc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mamba_decode_n_tokens.mojo 
-    PASS [ 23.464 ] test_decode_n_tokens
+    PASS [ 10.957 ] test_decode_n_tokens
 --------
-Summary [ 23.464 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.957 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,20 +1,18 @@
 check: nearest_centroid_plan
-own_sha256: d9adf0dc3383bb52ce1be607a2a1b27922ff5a0d457f1761efd05a2e31fd7a8f
+own_sha256: 75daae7a09f27d8d0ba69b9df780af915d482800948922e5dfe5a80c1891445a
 rc: 0
 seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
-3231076 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x108800000000, nodemask=1)
-3231084 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ac000000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_nearest_centroid_plan.mojo 
-    PASS [ 3.295 ] test_offsets
-    PASS [ 2.226 ] test_prior
-    PASS [ 0.067 ] test_refusal
-    PASS [ 0.044 ] test_code_shape_refusal
+    PASS [ 4.634 ] test_offsets
+    PASS [ 2.426 ] test_prior
+    PASS [ 0.873 ] test_refusal
+    PASS [ 0.433 ] test_code_shape_refusal
 --------
-Summary [ 5.633 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 8.367 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: cross_vendor_loopback
-own_sha256: 036f4c070b91753e9ceeb1c7b4bfb31bc2375528461d3b4c7964810812aa3472
+own_sha256: 234a9729f054831256bf4bafee8939db233383177e10615a2274ac79ff2e9281
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-3077283 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x586180000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_loopback.mojo 
-    PASS [ 4.558 ] test_loopback
+    PASS [ 7.653 ] test_loopback
 --------
-Summary [ 4.558 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.653 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

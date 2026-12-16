@@ -1,19 +1,18 @@
 check: nn_losses_ignore
-own_sha256: d3deab7c34183a87f188224fd3c34026793b56ace0280bdfbbe9cb1fd770e4ff
+own_sha256: f9524ebbb536f58c23b7bc8b2c2131cd9e1e1245b391de20c1c63fee27a61975
 rc: 0
 seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-1888136 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x186480000000, nodemask=2)
 PASS NN_LOSSES_IGNORE search and drop
 PASS NN_LOSSES_IGNORE 4 loss cases
 
 Running 2 tests for bin/tsgen/ts_nn_losses_ignore.mojo 
-    PASS [ 0.338 ] test_ignore_class_search_and_drop
-    PASS [ 0.294 ] test_masked_and_multi_margin
+    PASS [ 6.403 ] test_ignore_class_search_and_drop
+    PASS [ 0.168 ] test_masked_and_multi_margin
 --------
-Summary [ 0.632 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.571 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

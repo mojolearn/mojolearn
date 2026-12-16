@@ -1,20 +1,19 @@
 check: final_core_check
-own_sha256: ee3c4508126107f21445292047285d357c37c6a00aec14ec0738df3350448d57
+own_sha256: 2e4c59fde55bd5247ca26b7c7c42402b28da17a9d0ca570d1afd449a4fdd5948
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 35840
 --- first error ---
-1904916 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bb500000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_final_core_check.mojo 
-    PASS [ 0.051 ] test_one_out_rule
-    PASS [ 0.002 ] test_one_column_column_major_is_flat
-    PASS [ 0.018 ] test_named_device
-    PASS [ 0.010 ] test_last_error_in_core
-    PASS [ 0.014 ] test_root0_work_address
+    PASS [ 0.029 ] test_one_out_rule
+    PASS [ 0.001 ] test_one_column_column_major_is_flat
+    PASS [ 0.007 ] test_named_device
+    PASS [ 0.005 ] test_last_error_in_core
+    PASS [ 0.005 ] test_root0_work_address
 --------
-Summary [ 0.098 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.049 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

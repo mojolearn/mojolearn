@@ -1,17 +1,16 @@
 check: tokenizer_generation_policy_check
-own_sha256: f47c4659ce72754893d31f594cadad1e32da0728b03b62328518467fde521e48
+own_sha256: 6d61ea64af4f597af0708391c74d4879931c1e8cafa9bcfc64acc3ba5ee6d71d
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-3072145 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a3140000000, nodemask=2)
 generation-policy: 74 assertions passed
 
 Running 1 tests for bin/tsgen/ts_tokenizer_generation_policy_check.mojo 
-    PASS [ 0.112 ] test_generation_policy
+    PASS [ 0.036 ] test_generation_policy
 --------
-Summary [ 0.112 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.036 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

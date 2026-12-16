@@ -1,18 +1,16 @@
 check: nn_ckpt
-own_sha256: 22f65f03f5bc8631df19e3cfe3d5a6b5913035c90a4265bc3714b028de250780
+own_sha256: 358bbbfc5ddd003c3f27e586c2dadcca4e89e02541a886f54f48ac993cf2ae53
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 35840
 --- first error ---
-1904745 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72f280000000, nodemask=1)
-1904745 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x380780000000, nodemask=2)
 STREAM_FITS2 ALIAS denormal seed: dL/du words differing only by a flushed denormal: 0 of 6 (leaves and parameters equal)
 
 Running 1 tests for bin/tsgen/ts_nn_ckpt.mojo 
-    PASS [ 23.174 ] test_nn_ckpt
+    PASS [ 11.126 ] test_nn_ckpt
 --------
-Summary [ 23.174 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.126 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

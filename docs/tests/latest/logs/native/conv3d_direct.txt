@@ -1,24 +1,24 @@
 check: conv3d_direct
-own_sha256: ef988e67494a6237c37649f00f73b6675be862fab9fb2448b947ce3084788ee9
+own_sha256: 0846de320fb132a4117c9b6b48d221d25dccb0a31ce169562a2f79ba3fcdd509
 rc: 0
 seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
-CONV3D_DIRECT conv_depthwise digest 4640343535802598387
-CONV3D_DIRECT ct_split_dw digest 3900936780941400617
-CONV3D_DIRECT conv_k133_s122 digest 1898220066199867761
-CONV3D_DIRECT conv_split_fwd_dw digest 1501708585135299387
+CONV3D_DIRECT ct_k133_s122_groups digest 16968484095104128435
 CONV3D_DIRECT conv_groups2 digest 13097182894558252315
+CONV3D_DIRECT ct_split_dw digest 3900936780941400617
+CONV3D_DIRECT conv_depthwise digest 4640343535802598387
 CONV3D_DIRECT conv_k333_pad digest 14154022113632283347
 CONV3D_DIRECT conv_k355_dil digest 7306881879434915265
+CONV3D_DIRECT conv_split_fwd_dw digest 1501708585135299387
 PASS CONV3D_DIRECT cases 12
 
 Running 2 tests for bin/tsgen/ts_conv3d_direct.mojo 
-    PASS [ 0.032 ] test_conv3d_direct_rule
-    PASS [ 18.970 ] test_conv3d_direct_cases
+    PASS [ 0.033 ] test_conv3d_direct_rule
+    PASS [ 8.159 ] test_conv3d_direct_cases
 --------
-Summary [ 19.003 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8.193 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: int8_linalg
-own_sha256: 37399740c52e3288d7f7de1ca4708e1fe72fd15568db855fdc18bf276132bf93
+own_sha256: 784bf876d2a699b12955005ecb782ae3d51773bb313eb373f00c4b4e0d72adfd
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
-3174896 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b5a80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_int8_linalg.mojo 
-    PASS [ 21.458 ] test_host_fixtures
+    PASS [ 18.905 ] test_host_fixtures
 --------
-Summary [ 21.458 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.905 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

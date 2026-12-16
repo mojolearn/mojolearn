@@ -1,17 +1,15 @@
 check: member_abi
-own_sha256: 52a172e07aa88f62747c4f68c957c978a06f965af7ac8f0522114b88cb7bcd8d
+own_sha256: d9536d62f407532f663430016ba720f1602e4527171baa09a2cc476023eb357f
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-1884598 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1aa680000000, nodemask=2)
-1884598 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x735b80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_member_abi.mojo 
-    PASS [ 9.177 ] test_member_abi
+    PASS [ 2.840 ] test_member_abi
 --------
-Summary [ 9.177 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.840 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

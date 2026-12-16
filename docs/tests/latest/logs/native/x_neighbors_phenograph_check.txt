@@ -1,19 +1,17 @@
 check: x_neighbors_phenograph_check
-own_sha256: 39b6f94f1c6e49555786a32859527a13118c2bf9869b1de7031e7605d294b28f
+own_sha256: 2b70c46c8055d18b39963fd28fd96ab6729eefc3e5a0575743647ad887dcf781
 rc: 0
 seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-3169877 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x384b00000000, nodemask=2)
-3169877 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x730cc0000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_x_neighbors_phenograph_check.mojo 
-    PASS [ 0.335 ] test_jaccard_graph_hand_checked
-    PASS [ 0.036 ] test_size_cut
-    PASS [ 0.690 ] test_fit_two_blobs
+    PASS [ 0.135 ] test_jaccard_graph_hand_checked
+    PASS [ 0.016 ] test_size_cut
+    PASS [ 0.262 ] test_fit_two_blobs
 --------
-Summary [ 1.062 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.414 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

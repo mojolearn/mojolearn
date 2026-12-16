@@ -1,4 +1,3 @@
-3227932 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x706fc0000000, nodemask=1)
 MOE_BWD case0.host_vs_oracle y 40 9297005297427381555 9297005297427381555 SAME
 MOE_BWD case0.host_vs_oracle logits 20 2199174293037192583 2199174293037192583 SAME
 MOE_BWD case0.host_vs_oracle selected 10 18408255467411039835 18408255467411039835 SAME
@@ -86,7 +85,7 @@ MOE_BWD_DIGEST case5 host dx 8907184135865425515 drouter 952293366490772063 dgat
 MOE_BACKWARD_CHECK_PASS host tape == host walk word for word, float64 reference within 1e-3
 
 Running 1 tests for bin/tsgen/ts_moe_backward_check.mojo 
-    PASS [ 19.112 ] test_moe_backward
+    PASS [ 5.330 ] test_moe_backward
 --------
-Summary [ 19.112 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.330 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

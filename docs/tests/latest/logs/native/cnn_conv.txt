@@ -1,16 +1,15 @@
 check: cnn_conv
-own_sha256: 3a459c0c42a3c0041a24e16fb04c72926765a7acea16d3abd92a0f33ec449dbd
+own_sha256: f4c92eddb3054715a43ae17b2b49310cf8d6009ef187e7e1a7299a2a74f5e2be
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
-3227507 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a7c40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_cnn_conv.mojo 
-    PASS [ 1.482 ] test_case
+    PASS [ 2.159 ] test_case
 --------
-Summary [ 1.482 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.159 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

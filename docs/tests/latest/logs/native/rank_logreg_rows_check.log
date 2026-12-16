@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_rank_logreg_rows_check.mojo 
-    PASS [ 11.357 ] test_tested_rows
+    PASS [ 6.546 ] test_tested_rows
     PASS [ 0.005 ] test_csr_dense
     PASS [ 0.003 ] test_ranked_rows
 --------
-Summary [ 11.365 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 6.555 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

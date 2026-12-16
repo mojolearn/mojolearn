@@ -1,16 +1,15 @@
 check: pca_whitening
-own_sha256: 73f05db807269fe4d9c2c8132816b1011e26ffe7d0c51f8c56ecdc6c6eff6ead
+own_sha256: 8e5dcb1fcebfd209c6bd213d1ad1a4f02b94588848a177eb10f7ea7bd8af65ed
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-1889964 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x791a80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_pca_whitening.mojo 
-    PASS [ 1.172 ] test_pca_whitening
+    PASS [ 0.634 ] test_pca_whitening
 --------
-Summary [ 1.172 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.634 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

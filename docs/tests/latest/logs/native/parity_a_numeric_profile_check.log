@@ -1,9 +1,8 @@
-1913785 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a7200000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_parity_a_numeric_profile_check.mojo 
-    PASS [ 8.512 ] test_parity_numeric_profile_registry
-    PASS [ 9.690 ] test_parity_numeric_profile_models
-    PASS [ 0.857 ] test_parity_numeric_profile_process
+    PASS [ 3.662 ] test_parity_numeric_profile_registry
+    PASS [ 15.705 ] test_parity_numeric_profile_models
+    PASS [ 0.388 ] test_parity_numeric_profile_process
 --------
-Summary [ 19.060 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 19.756 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

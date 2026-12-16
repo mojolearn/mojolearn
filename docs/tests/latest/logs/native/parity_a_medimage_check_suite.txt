@@ -1,16 +1,15 @@
 check: parity_a_medimage_check_suite
-own_sha256: bd4244c8516f561119dc720f74511c817de23e759713dc9c3bca397015419b7f
+own_sha256: 703c3bdb4adc91eb05b7e2f4f89adcddf7767a48603da3cf0dda70fc64e7ac19
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-2511979 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19d280000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_medimage_check_suite.mojo 
-    PASS [ 27.893 ] test_medical_image_files
+    PASS [ 8.389 ] test_medical_image_files
 --------
-Summary [ 27.893 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.389 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

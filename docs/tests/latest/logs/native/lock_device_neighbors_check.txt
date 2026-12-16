@@ -1,17 +1,15 @@
 check: lock_device_neighbors_check
 own_sha256: 56086ee5f31ed4f2dd78fea6d0cda53ccd393d2050e5741856c4d0a3c93b631f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-2511628 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x300440000000, nodemask=1)
-2511628 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19c180000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/lock_device_neighbors_check.mojo 
-    PASS [ 19.776 ] test_kneighbors_regressor_threads
+    PASS [ 14.266 ] test_kneighbors_regressor_threads
 --------
-Summary [ 19.776 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.266 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

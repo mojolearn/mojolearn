@@ -1,10 +1,9 @@
-2135365 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x583480000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_target_encoder.mojo 
-    PASS [ 5.227 ] test_fit_transform_like_reference
-    PASS [ 2.744 ] test_cross_fit_uses_fold_encodings
-    PASS [ 6.740 ] test_stratified_folds_unshuffled_are_the_reference
-    PASS [ 1.136 ] test_target_encoder_cv_categories
+    PASS [ 9.483 ] test_fit_transform_like_reference
+    PASS [ 3.484 ] test_cross_fit_uses_fold_encodings
+    PASS [ 11.049 ] test_stratified_folds_unshuffled_are_the_reference
+    PASS [ 1.414 ] test_target_encoder_cv_categories
 --------
-Summary [ 15.849 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 25.432 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

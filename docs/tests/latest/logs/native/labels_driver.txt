@@ -1,24 +1,24 @@
 check: labels_driver
-own_sha256: 30b93a46b949a939981a21224a59922f59be5843fac13619046f10b40d69cc32
+own_sha256: 239e61a64fe6bc1cc36529790931cb88028983ebdad07b8f978a632e80f0fac8
 rc: 0
 seconds: 0
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-    PASS [ 0.617 ] test_encode
-    PASS [ 0.836 ] test_refusal
-    PASS [ 0.732 ] test_weights
-    PASS [ 0.647 ] test_stat
-    PASS [ 0.467 ] test_gather
-    PASS [ 0.039 ] test_argmax_f32
-    PASS [ 0.033 ] test_argmax_f64
-    PASS [ 0.241 ] test_ratio
-    PASS [ 0.035 ] test_fsum
-    PASS [ 1.146 ] test_large
-    PASS [ 0.706 ] test_wire
-    PASS [ 0.901 ] test_concurrent
+    PASS [ 22.271 ] test_encode
+    PASS [ 23.987 ] test_refusal
+    PASS [ 1.520 ] test_weights
+    PASS [ 1.689 ] test_stat
+    PASS [ 1.680 ] test_gather
+    PASS [ 0.440 ] test_argmax_f32
+    PASS [ 0.632 ] test_argmax_f64
+    PASS [ 5.792 ] test_ratio
+    PASS [ 4.613 ] test_fsum
+    PASS [ 1.399 ] test_large
+    PASS [ 1.670 ] test_wire
+    PASS [ 7.564 ] test_concurrent
 --------
-Summary [ 6.405 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 73.263 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

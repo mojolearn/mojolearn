@@ -1,4 +1,3 @@
-3174470 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58a6c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf2_gbdtcat_fold.mojo 
     PASS [ 0.001 ] test_host_build

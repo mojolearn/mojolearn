@@ -1,14 +1,13 @@
-2505741 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bb1c0000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_nested_meta_words.mojo 
-    PASS [ 0.004 ] test_call_options
-    PASS [ 0.012 ] test_fit_lent
-    PASS [ 0.042 ] test_cw_codes
-    PASS [ 0.011 ] test_cw_held
-    PASS [ 0.126 ] test_cw_plan_tables
+    PASS [ 0.001 ] test_call_options
+    PASS [ 0.007 ] test_fit_lent
+    PASS [ 0.021 ] test_cw_codes
+    PASS [ 0.004 ] test_cw_held
+    PASS [ 0.049 ] test_cw_plan_tables
     PASS [ 0.001 ] test_cw_option_table
-    PASS [ 0.040 ] test_own_words_round_trip
-    PASS [ 0.414 ] test_lent_words_outlive_the_source
+    PASS [ 0.008 ] test_own_words_round_trip
+    PASS [ 16.920 ] test_lent_words_outlive_the_source
 --------
-Summary [ 0.652 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 17.013 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: oracle_image
-own_sha256: 56528afb2426b5b3a0df3bc7c6c139da04096e082df69c5a7bb6f1cd2905a6c7
+own_sha256: 899b4ac67a5b47898e03af47f00ff35f817c6b55ffcddde29744498dd69e4701
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-3237627 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x593700000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_image.mojo 
-    PASS [ 18.261 ] test_image_oracle
+    PASS [ 20.168 ] test_image_oracle
 --------
-Summary [ 18.261 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.168 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

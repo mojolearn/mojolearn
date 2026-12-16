@@ -1,17 +1,16 @@
 check: gbdt_partition_route_check
-own_sha256: ef2701515252f8a26e92d2cf0334fca40cdc5415f9d4a61f19d21e9c9ee5580c
+own_sha256: 1db0df08bde8540d81e41d5dc6703d959c2459a5968b764a6277578071444e00
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 30720
 --- first error ---
-3234085 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x100580000000, nodemask=1)
 PARTITION ROUTES GREEN; opt_in False disabled False
 
 Running 1 tests for bin/tsgen/ts_gbdt_partition_route_check.mojo 
-    PASS [ 0.029 ] test_gbdt_partition_route
+    PASS [ 0.044 ] test_gbdt_partition_route
 --------
-Summary [ 0.029 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.044 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

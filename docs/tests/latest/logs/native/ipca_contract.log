@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ipca_contract.mojo 
-    PASS [ 16.445 ] test_ipca_contract
+    PASS [ 1.731 ] test_ipca_contract
 --------
-Summary [ 16.445 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.731 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

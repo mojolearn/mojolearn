@@ -1,19 +1,18 @@
 check: nn_gaps_check
-own_sha256: 7c15f92a8d1d055ae62afe1a999bf8eb50cf75da39c937b9ff3b53ac9cd30402
+own_sha256: b01ef769720f433fa863919f77864538ca85c0dd044363d84a81aa36063b0517
 rc: 0
 seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28584
+maxrss_kb: 33792
 --- first error ---
-1907361 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aee00000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_nn_gaps_check.mojo 
-    PASS [ 0.276 ] test_add_name_takes_the_defaults
-    PASS [ 0.081 ] test_add_refusals_in_the_old_words
-    PASS [ 0.016 ] test_add_threshold_refused_when_built
-    PASS [ 5.998 ] test_sequential_has_check
+    PASS [ 6.481 ] test_add_name_takes_the_defaults
+    PASS [ 0.036 ] test_add_refusals_in_the_old_words
+    PASS [ 0.008 ] test_add_threshold_refused_when_built
+    PASS [ 5.561 ] test_sequential_has_check
 --------
-Summary [ 6.372 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 12.088 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

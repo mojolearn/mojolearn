@@ -1,16 +1,15 @@
 check: seqmc_pf_check
-own_sha256: bee109eccb3ca4070379086e7d179d07662ccd35d128f8db7fbb9f1361bff1dc
+own_sha256: 4bde82618346bf19a2d26c3f411b473e16eafcfac353e22ab8a963b62fafcc8d
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 34816
 --- first error ---
-3238901 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38c100000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_seqmc_pf_check.mojo 
-    PASS [ 685.415 ] test_seqmc_pf
+    PASS [ 568.730 ] test_seqmc_pf
 --------
-Summary [ 685.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 568.730 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

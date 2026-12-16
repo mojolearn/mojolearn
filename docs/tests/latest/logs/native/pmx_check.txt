@@ -1,16 +1,15 @@
 check: pmx_check
-own_sha256: 28933f29712e949519854509ba96cb0a6bf93324de04d0f9a5eaeb8453cf58df
+own_sha256: 4e0dba940e637a5165de2bbd374eadbf72be1172a480c84c51ffc4cbcba9dde2
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29572
 --- first error ---
-3226617 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18e900000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_pmx_check.mojo 
-    PASS [ 0.516 ] test_pmx
+    PASS [ 1.168 ] test_pmx
 --------
-Summary [ 0.516 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.168 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

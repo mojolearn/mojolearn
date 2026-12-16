@@ -1,5 +1,5 @@
 check: lowbit_weights
-own_sha256: 22677e1dfb1ba65c6c45ecb22d3762cc0dbeb728b862e74557dc55653a90b2f6
+own_sha256: e160e82ddf1916455d92b8c761982f0e6d0d4f56e66dd25d44b571d30f6c0843
 rc: 0
 seconds: 1
 cases: 1
@@ -7,10 +7,9 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-3109132 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a84c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_lowbit_weights.mojo 
-    PASS [ 1.144 ] test_host_fixtures
+    PASS [ 0.558 ] test_host_fixtures
 --------
-Summary [ 1.144 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.558 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

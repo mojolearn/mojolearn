@@ -1,17 +1,15 @@
 check: core_stratified_group_fp64
-own_sha256: 7a48200b5dbe0032f01a7a62ea745f25f2d678f062103805dca20849e52265d5
+own_sha256: 206e944bd679f26ac35f4e11654b614d1ceba2bf9e5adfe3d661fe495b39e33f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 31744
 --- first error ---
-3232266 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53b6c0000000, nodemask=1)
-3232269 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a1dc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_stratified_group_fp64.mojo 
-    PASS [ 1.916 ] test_plan
+    PASS [ 15.313 ] test_plan
 --------
-Summary [ 1.916 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.313 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: pde_check
-own_sha256: 6e0870d3e99c6a84f98555d11c2376c6264b225227b3a7e7d29e86d19e0a1b7e
+own_sha256: a11e90c69c18070af387088f78b4dea89051277b85dac472abf23639ff91d9cb
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-3238695 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x790780000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_pde_check.mojo 
-    PASS [ 4.011 ] test_pde
+    PASS [ 11.496 ] test_pde
 --------
-Summary [ 4.011 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.496 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

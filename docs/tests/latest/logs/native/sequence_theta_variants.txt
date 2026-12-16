@@ -1,16 +1,15 @@
 check: sequence_theta_variants
-own_sha256: 32ea936578bedb34f3432581c1850c647e317a849a6aaa5cf9923f4a8d951c4b
+own_sha256: 44f88464445edc66eae0cc7588bc7c7379e9ab8df9a6df8bf539b4398fdb9dd9
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
-1913080 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1853c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequence_theta_variants.mojo 
-    PASS [ 13.717 ] test_cases
+    PASS [ 7.801 ] test_cases
 --------
-Summary [ 13.717 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.801 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

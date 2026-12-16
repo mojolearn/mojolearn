@@ -1,16 +1,15 @@
 check: x_linear_bayes_std
-own_sha256: 0c91838c15bbddb4a42dd599da1cf7c9eb8c8c65af05d62351c0d9bd590e7e28
+own_sha256: 5c5971a67644f1927bca4eebdf932ea35d061067af6dbc957f595e8e85a85a41
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 32768
 --- first error ---
-1896504 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39b600000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_x_linear_bayes_std.mojo 
-    PASS [ 3.472 ] test_bayes_predict_std
+    PASS [ 2.616 ] test_bayes_predict_std
 --------
-Summary [ 3.472 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.616 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,24 @@
 check: nn_conv3d
-own_sha256: 5f469cab633809d2bf8519012a10913b2f2459ce0dd56ff4d5186b23b6eec527
+own_sha256: b125246c804dc7eb1916d71e0b981de4cf7d080b000935cb3148a54b7f9829fe
 rc: 0
-seconds: 2
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 106496
+maxrss_kb: 86016
 --- first error ---
 PASS NN_CONV3D ops 13
-NN_CONV3D baseline cnn3d-max loss 0.6991387 -> 0.002087717 held-out accuracy 1.0
-NN_CONV3D baseline cnn3d-max digest 10566298565401579510
 NN_CONV3D baseline cnn3d-avg loss 0.7147536 -> 0.06368245 held-out accuracy 1.0
 NN_CONV3D baseline cnn3d-avg digest 6998214839747103841
+NN_CONV3D baseline cnn3d-max loss 0.6991387 -> 0.002087717 held-out accuracy 1.0
+NN_CONV3D baseline cnn3d-max digest 10566298565401579510
 PASS NN_CONV3D baselines 2
 PASS NN_CONV3D state_dict round trip 6 tensors 1002 parameters
 
 Running 3 tests for bin/tsgen/ts_nn_conv3d.mojo 
-    PASS [ 585.257 ] test_nn_conv3d_ops
-    PASS [ 1127.152 ] test_nn_conv3d_baselines
-    PASS [ 0.155 ] test_nn_conv3d_state_dict_round_trip
+    PASS [ 413.385 ] test_nn_conv3d_ops
+    PASS [ 684.435 ] test_nn_conv3d_baselines
+    PASS [ 0.083 ] test_nn_conv3d_state_dict_round_trip
 --------
-Summary [ 1712.564 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1097.903 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

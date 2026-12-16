@@ -1,19 +1,18 @@
 check: causal_check
-own_sha256: 71ac775926b37f93735fa29c61fe9bd9af16ad454b395f224d19ba8678b7751d
+own_sha256: 6f64350a8c7aecff254c4753e4efee67de7cb2beae33b235d7fdc6487457c400
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
-3219633 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ac100000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_causal_check.mojo 
-    PASS [ 0.363 ] test_ipw
-    PASS [ 0.420 ] test_dr
-    PASS [ 0.061 ] test_match
-    PASS [ 0.117 ] test_uplift
+    PASS [ 0.247 ] test_ipw
+    PASS [ 1.304 ] test_dr
+    PASS [ 0.038 ] test_match
+    PASS [ 0.061 ] test_uplift
 --------
-Summary [ 0.963 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1.652 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

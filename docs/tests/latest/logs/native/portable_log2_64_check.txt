@@ -1,20 +1,19 @@
 check: portable_log2_64_check
-own_sha256: bc8772a2cea35a3ff9a363968401b6bfd601de4bdf76cdac23c4bbf7a2e53e73
+own_sha256: ae1f51ad5b25b180647774e814fd6f1c71130013f2097bcc369d4437086ca9f5
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 34816
 --- first error ---
-3230519 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x389ac0000000, nodemask=2)
 portable_log2_64: 2098 powers exact; boundary inputs 82
 portable_log2_64: 262144 hashed doubles; worst 1 ulp from this host's libm at x = 7.38097006515398e-26 ; 0 beyond 2 ulp; edges exact
 portable_log2_64 device-independent hash: 18138053008657378164
 portable log2_64 check OK
 
 Running 1 tests for bin/tsgen/ts_portable_log2_64_check.mojo 
-    PASS [ 9.556 ] test_portable_log2_64
+    PASS [ 12.169 ] test_portable_log2_64
 --------
-Summary [ 9.556 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.169 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

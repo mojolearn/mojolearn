@@ -1,17 +1,15 @@
 check: lock_device_mlp_check
 own_sha256: 61f37fa1218ffe4d6919b436b787c6ab5ad127edd4f39fc1a7f27673603bc26d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 30720
 --- first error ---
-2511596 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x188b00000000, nodemask=2)
-2511972 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x719f00000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/lock_device_mlp_check.mojo 
-    PASS [ 40.537 ] test_mlp_regressor_threads
+    PASS [ 27.716 ] test_mlp_regressor_threads
 --------
-Summary [ 40.537 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 27.716 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

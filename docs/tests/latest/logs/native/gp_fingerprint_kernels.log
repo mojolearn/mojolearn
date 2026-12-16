@@ -1,10 +1,9 @@
-3223076 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x580540000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_gp_fingerprint_kernels.mojo 
     PASS [ 0.005 ] test_cells
-    PASS [ 0.325 ] test_dense_equals_bits
-    PASS [ 1.700 ] test_matrix_diag_gradient
-    PASS [ 0.035 ] test_rebuild_and_refusals
+    PASS [ 0.221 ] test_dense_equals_bits
+    PASS [ 4.603 ] test_matrix_diag_gradient
+    PASS [ 0.028 ] test_rebuild_and_refusals
 --------
-Summary [ 2.067 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 4.857 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

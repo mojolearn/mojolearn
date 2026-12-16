@@ -1,17 +1,15 @@
 check: mixture_native
-own_sha256: d3addf452ff8358eac3a388af94ed9f21b8ae5f9a64328fcef82d672c3f1f083
+own_sha256: 6779f792d145118c8e8704ba822925b23d7f0b9bc002c190b53bf5c77efa99f2
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 33792
 --- first error ---
-3217269 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x529e80000000, nodemask=1)
-3217272 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19b200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mixture_native.mojo 
-    PASS [ 1.879 ] test_cases
+    PASS [ 17.171 ] test_cases
 --------
-Summary [ 1.879 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.171 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

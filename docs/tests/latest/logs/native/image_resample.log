@@ -1,22 +1,21 @@
-3236944 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x714ac0000000, nodemask=1)
 
 Running 16 tests for bin/tsgen/ts_image_resample.mojo 
-    PASS [ 0.073 ] test_bspline_weights
-    PASS [ 0.230 ] test_scipy_doc_map_coordinates_order1
-    PASS [ 0.033 ] test_scipy_doc_geometric_shift_order3
-    PASS [ 0.030 ] test_scipy_doc_shift_modes
-    PASS [ 0.573 ] test_interpolating_property
-    PASS [ 0.015 ] test_linear_ramp_zoom
-    PASS [ 1.717 ] test_unit_zoom_is_identity
-    PASS [ 0.046 ] test_skimage_constant_with_antialiasing
-    PASS [ 0.582 ] test_skimage_two_samples_to_four
-    PASS [ 0.035 ] test_pil_bilinear_and_box
-    PASS [ 0.040 ] test_area_windows
-    PASS [ 0.027 ] test_label_vote_keeps_labels
-    PASS [ 3.000 ] test_label_splines_keep_labels
-    PASS [ 0.001 ] test_label_pick_thresholds
+    PASS [ 0.038 ] test_bspline_weights
+    PASS [ 0.112 ] test_scipy_doc_map_coordinates_order1
+    PASS [ 0.022 ] test_scipy_doc_geometric_shift_order3
+    PASS [ 0.020 ] test_scipy_doc_shift_modes
+    PASS [ 0.419 ] test_interpolating_property
+    PASS [ 0.011 ] test_linear_ramp_zoom
+    PASS [ 3.563 ] test_unit_zoom_is_identity
+    PASS [ 0.027 ] test_skimage_constant_with_antialiasing
+    PASS [ 1.711 ] test_skimage_two_samples_to_four
+    PASS [ 0.022 ] test_pil_bilinear_and_box
+    PASS [ 0.428 ] test_area_windows
+    PASS [ 0.015 ] test_label_vote_keeps_labels
+    PASS [ 2.092 ] test_label_splines_keep_labels
+    PASS [ 0.002 ] test_label_pick_thresholds
     PASS [ 0.008 ] test_pil_reduce_block_means
-    PASS [ 0.018 ] test_spline_filter_constant
+    PASS [ 0.014 ] test_spline_filter_constant
 --------
-Summary [ 6.433 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 8.512 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

@@ -1,20 +1,20 @@
 check: idna_host_check
-own_sha256: aaa56b2eee6018d96cd09194e21222ee8617f2e03e1099c8940b011941d2f225
+own_sha256: 108688c5e6feeece52c559a6c1bcdc2c4c669785aa71d529697c884d17db8dbc
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27484
+maxrss_kb: 30720
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_idna_host_check.mojo 
-    PASS [ 0.018 ] test_ascii_hosts_are_as_given
-    PASS [ 1.873 ] test_punycode_labels
-    PASS [ 1.324 ] test_nameprep_maps
-    PASS [ 0.332 ] test_separators_and_trailing_dot
-    PASS [ 0.332 ] test_japanese_labels
-    PASS [ 1.994 ] test_refusals
+    PASS [ 0.013 ] test_ascii_hosts_are_as_given
+    PASS [ 1.210 ] test_punycode_labels
+    PASS [ 4.752 ] test_nameprep_maps
+    PASS [ 0.347 ] test_separators_and_trailing_dot
+    PASS [ 0.373 ] test_japanese_labels
+    PASS [ 0.776 ] test_refusals
 --------
-Summary [ 5.876 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 7.473 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

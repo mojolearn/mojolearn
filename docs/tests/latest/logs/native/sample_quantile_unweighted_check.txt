@@ -1,17 +1,17 @@
 check: sample_quantile_unweighted_check
-own_sha256: be19452fdc6448540b3629301cb4e2b58592dc7b3e21058947cdb58959c5e4f4
+own_sha256: 313b90e388b3f1d81739979afd084b3745fb58394d1d5d67e83e7d1037b65526
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32256
+maxrss_kb: 35840
 --- first error ---
-sample quantile unweighted ms= 133.362885  explicit-unit-weight ms= 57.059557  checksum= 5e-06
+sample quantile unweighted ms= 21.023036  explicit-unit-weight ms= 21.317452  checksum= 5e-06
 sample quantile unweighted check: PASS
 
 Running 1 tests for bin/tsgen/ts_sample_quantile_unweighted_check.mojo 
-    PASS [ 351.874 ] test_sample_quantile_unweighted
+    PASS [ 85.988 ] test_sample_quantile_unweighted
 --------
-Summary [ 351.874 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 85.988 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,15 @@
 check: trees_ada_fit
-own_sha256: 216e7a4dfb8f42f728537080f947769f4528b5454a0f7b329eb4b70d16302b2b
+own_sha256: 8117f7274bfd81ddaf87de83ea258c68368ddd05f9f6f356d55b9568a166589d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 29696
 --- first error ---
-1885793 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7295c0000000, nodemask=1)
-1886002 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38d9c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_ada_fit.mojo 
-    PASS [ 81.849 ] test_ada_fit_run_matches_the_door
+    PASS [ 30.828 ] test_ada_fit_run_matches_the_door
 --------
-Summary [ 81.849 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 30.828 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

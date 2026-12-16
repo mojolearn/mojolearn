@@ -1,19 +1,18 @@
 check: core10_check
-own_sha256: 39549716aae2d429c3eae2a11809c4d84e631c4bb26644c8a0f9be53fdf5a2e6
+own_sha256: 4cc2ab64abec9e72653fb160650b10b31e148b6e067c6e89f80097114cf5f329
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-1910408 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x182280000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_core10_check.mojo 
-    PASS [ 0.068 ] test_import_problems_are_field_lines
-    PASS [ 0.022 ] test_item_numbers_read_from_a_tree
-    PASS [ 0.033 ] test_ids_given_as_float64_cast_once
-    PASS [ 0.016 ] test_ids_edge_cases
+    PASS [ 0.032 ] test_import_problems_are_field_lines
+    PASS [ 0.013 ] test_item_numbers_read_from_a_tree
+    PASS [ 0.014 ] test_ids_given_as_float64_cast_once
+    PASS [ 0.005 ] test_ids_edge_cases
 --------
-Summary [ 0.140 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.066 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

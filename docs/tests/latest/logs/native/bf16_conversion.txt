@@ -1,17 +1,15 @@
 check: bf16_conversion
-own_sha256: e29484eedbca6a21fd86ea3e87440633c1fe02e52d2e6e9faeaae6eff6d1feee
+own_sha256: eec009572166ae8146295af0eb17f09f3192a9b8f25ac3b5505aa15be3f9fb81
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-3097751 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b0e00000000, nodemask=2)
-3097927 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70d680000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_bf16_conversion.mojo 
-    PASS [ 15.842 ] test_host_units
+    PASS [ 4.890 ] test_host_units
 --------
-Summary [ 15.842 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.890 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

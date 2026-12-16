@@ -1,16 +1,15 @@
 check: kmeans_variants_contract
-own_sha256: a704b3c399e9fccf11ad19b78ef82db56441d0d0e551981c3b46ab01562adb56
+own_sha256: f60c9b3516d06fe06b7d8d3b7fd2f42d12f7d5e945ca0278a554790ddf9fac06
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
-3170819 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78ea80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_kmeans_variants_contract.mojo 
-    PASS [ 1.516 ] test_fixtures
+    PASS [ 3.977 ] test_fixtures
 --------
-Summary [ 1.516 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.977 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

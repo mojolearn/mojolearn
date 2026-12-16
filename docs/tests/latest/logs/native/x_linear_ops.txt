@@ -1,17 +1,15 @@
 check: x_linear_ops
-own_sha256: cb82ccef53f70a607c809127903574f4769e1802224644f704defe6feadbf490
+own_sha256: 8c9f286df32ee08442737309ea50cff50df1a860cd6fa39ba1f434ef4a4ee15e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-3202704 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ba2c0000000, nodemask=2)
-3202704 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x300300000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_x_linear_ops.mojo 
-    PASS [ 1.161 ] test_host_fixtures
+    PASS [ 3.086 ] test_host_fixtures
 --------
-Summary [ 1.161 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.086 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

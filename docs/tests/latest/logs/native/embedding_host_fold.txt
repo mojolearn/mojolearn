@@ -1,16 +1,15 @@
 check: embedding_host_fold
-own_sha256: 18ffda88192fb3c7dd33265097514d2ca175402b92adff3601f52e9ef5f1cd5a
+own_sha256: ce1139062ed526813b41a44bb0dcde897d1da49cd9193bd1329c25ab55b95862
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-3234394 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x715580000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_embedding_host_fold.mojo 
-    PASS [ 0.954 ] test_embedding_host_fold
+    PASS [ 4.316 ] test_embedding_host_fold
 --------
-Summary [ 0.954 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.316 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

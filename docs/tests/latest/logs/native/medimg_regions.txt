@@ -1,16 +1,15 @@
 check: medimg_regions
-own_sha256: 4f561d6bb410b33a5b5f4f49089aaddd6e4e67b030870c89f7c107a4e6f0ed91
+own_sha256: 90726abff5ebcf9e032da644cb5d447f957710d957b5c7f443af965664adffe0
 rc: 0
 seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
-3237058 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73fb80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_medimg_regions.mojo 
-    PASS [ 0.350 ] test_medimg_regions
+    PASS [ 0.170 ] test_medimg_regions
 --------
-Summary [ 0.350 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.170 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: w3f2_cal_scorer_words
-own_sha256: 6f1ae6fa09d2ee6db6c4859eedc8b97a1d38e810b4c01c39e70f80ef0057f954
+own_sha256: 985d2de6eed6e3a7a3704ac67bddaf4bfb464b4aa7276b007c7e815bbfe2b5ae
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 31744
 --- first error ---
-1890677 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x788ac0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_w3f2_cal_scorer_words.mojo 
-    PASS [ 0.932 ] test_w3f2_cal_scorer_words
+    PASS [ 1.017 ] test_w3f2_cal_scorer_words
 --------
-Summary [ 0.932 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.017 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

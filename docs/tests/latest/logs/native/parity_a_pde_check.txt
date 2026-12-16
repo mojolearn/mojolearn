@@ -1,17 +1,15 @@
 check: parity_a_pde_check
-own_sha256: e498e9da9336662873a32d90789826ab89b81583c9877be8c045a4bf20f4c4f2
+own_sha256: 11d649da60935547cec8e42dffd78e8cba8ed5a8d1967c7b8371e1812828d544
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 35840
 --- first error ---
-3238576 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x138f80000000, nodemask=1)
-3238579 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a83c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_pde_check.mojo 
-    PASS [ 1.180 ] test_pde_parity_cases
+    PASS [ 6.868 ] test_pde_parity_cases
 --------
-Summary [ 1.180 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.868 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

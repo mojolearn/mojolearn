@@ -1,4 +1,3 @@
-3227298 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b5f40000000, nodemask=2)
 PASS sgd params 37 steps 6 digest 13045457209768963315
 PASS sgd_momentum params 37 steps 6 digest 12177681888690003778
 PASS sgd_nesterov params 37 steps 6 digest 13987835646506187379
@@ -10,7 +9,7 @@ PASS schedules 60
 PASS optim_cases 7
 
 Running 1 tests for bin/tsgen/ts_autograd_optim_cpu.mojo 
-    PASS [ 0.435 ] test_optim_cpu
+    PASS [ 0.180 ] test_optim_cpu
 --------
-Summary [ 0.435 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.180 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

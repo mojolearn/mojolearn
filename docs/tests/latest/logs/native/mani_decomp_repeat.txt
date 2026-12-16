@@ -1,16 +1,15 @@
 check: mani_decomp_repeat
-own_sha256: 2f9dca1eb4dc1009d6266e12b942f5a5e9efad3e7c1a987596f95f4fe078c602
+own_sha256: d10034dda1725ac97e900879e3ca815426a41a8c818acf62eb68463eb3cbf46d
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 27648
 --- first error ---
-3175247 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196780000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mani_decomp_repeat.mojo 
-    PASS [ 215.058 ] test_cases
+    PASS [ 409.041 ] test_cases
 --------
-Summary [ 215.058 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 409.041 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,13 +1,11 @@
-3215289 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x186dc0000000, nodemask=2)
-3215289 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x708380000000, nodemask=1)
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_decomp_manifold.mojo 
-    PASS [ 0.210 ] test_ica_w_init_shape_refused
-    PASS [ 0.036 ] test_isomap_radius_text_words
-    PASS [ 0.046 ] test_lle_helper_needs_second_entry
-    PASS [ 0.131 ] test_umap_array_init_shape_refused
-    PASS [ 0.004 ] test_umap_random_needs_images
-    PASS [ 0.005 ] test_umap_takes_thirty_three_words
+    PASS [ 0.089 ] test_ica_w_init_shape_refused
+    PASS [ 0.015 ] test_isomap_radius_text_words
+    PASS [ 0.018 ] test_lle_helper_needs_second_entry
+    PASS [ 0.116 ] test_umap_array_init_shape_refused
+    PASS [ 0.003 ] test_umap_random_needs_images
+    PASS [ 0.002 ] test_umap_takes_thirty_three_words
 --------
-Summary [ 0.434 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.245 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

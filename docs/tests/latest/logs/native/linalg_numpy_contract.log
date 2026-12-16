@@ -1,8 +1,6 @@
-3175134 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x190b40000000, nodemask=2)
-3175140 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3363c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_linalg_numpy_contract.mojo 
-    PASS [ 6.136 ] test_numpy_contract
+    PASS [ 5.972 ] test_numpy_contract
 --------
-Summary [ 6.136 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.972 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

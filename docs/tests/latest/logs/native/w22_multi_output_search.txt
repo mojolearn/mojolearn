@@ -1,17 +1,15 @@
 check: w22_multi_output_search
 own_sha256: 2646933710cf233dced55b2844b9540088be1909f84f231b8bba6759cd112759
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-2519823 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b4640000000, nodemask=2)
-2519891 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x708040000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/w22_multi_output_search.mojo 
-    PASS [ 13.133 ] test_multi_output_search
+    PASS [ 2.789 ] test_multi_output_search
 --------
-Summary [ 13.133 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.789 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

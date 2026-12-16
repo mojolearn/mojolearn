@@ -1,16 +1,15 @@
 check: hdbscan_native
-own_sha256: da54519868bd689bfbafac47e74d403314af79fa9e22aeb6a421961f939b1d28
+own_sha256: 11fddc3d8613c09c69657232c754a72064a4d633b95ef57d7e065f0198ba2fad
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 27648
 --- first error ---
-1883992 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x586d00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_hdbscan_native.mojo 
-    PASS [ 9.691 ] test_fixtures
+    PASS [ 2.273 ] test_fixtures
 --------
-Summary [ 9.691 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.273 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

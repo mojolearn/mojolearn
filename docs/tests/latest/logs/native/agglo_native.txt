@@ -1,16 +1,15 @@
 check: agglo_native
-own_sha256: cc1e3dc7a1bbe5b7a1c88260141cf1986ac38d202912249bba51d7cdb4f10653
+own_sha256: 76d64a96e6bd454982dc0c6948f3228ea6f516ab489cbb7a8f8afeb12deeeadf
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-3170112 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a0f80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_agglo_native.mojo 
-    PASS [ 42.893 ] test_agglo_native
+    PASS [ 53.284 ] test_agglo_native
 --------
-Summary [ 42.893 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 53.284 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,15 @@
 check: transformer_ops_program
-own_sha256: 246ad96542c196585f0442b757b9eaa002e30793417167d31b27895744e14dbe
+own_sha256: a0e69141af3681a3e4f195864861998ea07cc42f87491e5e5a355a339c5b839c
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 31744
 --- first error ---
-1903690 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32bc40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_transformer_ops_program.mojo 
-    PASS [ 17.971 ] test_transformer_ops_program
+    PASS [ 7.084 ] test_transformer_ops_program
 --------
-Summary [ 17.971 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.084 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

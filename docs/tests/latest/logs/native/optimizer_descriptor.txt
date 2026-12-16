@@ -1,17 +1,15 @@
 check: optimizer_descriptor
-own_sha256: 89eeda3ae1cdfb6038395046af6ed69f1bbf5b2670b9554d37b54135c8ca877d
+own_sha256: e026fc8bd73bdbdc188f105d3391423842cc58edb2aae141d58ee46712c340ec
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
-3169207 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b8b40000000, nodemask=2)
-3169207 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70d640000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_optimizer_descriptor.mojo 
-    PASS [ 5.060 ] test_descriptor
+    PASS [ 9.311 ] test_descriptor
 --------
-Summary [ 5.060 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.311 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

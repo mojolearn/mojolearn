@@ -1,8 +1,6 @@
-3232266 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53b6c0000000, nodemask=1)
-3232269 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a1dc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_stratified_group_fp64.mojo 
-    PASS [ 1.916 ] test_plan
+    PASS [ 15.313 ] test_plan
 --------
-Summary [ 1.916 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.313 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

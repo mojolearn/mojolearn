@@ -1,17 +1,15 @@
 check: oracle_linear
-own_sha256: 2b83dc8f710e481421ecbe518e3dfa04bb16ec2c3b66ad9e38af1fd878dabba1
+own_sha256: 302422bc0bcae6d162808e3486b58defac804e41eb7da277c50a6861e4c0e2cd
 rc: 0
 seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
-3175616 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x531280000000, nodemask=1)
-3175616 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3aba80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_linear.mojo 
-    PASS [ 812.392 ] test_linear_oracle
+    PASS [ 370.223 ] test_linear_oracle
 --------
-Summary [ 812.392 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 370.223 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

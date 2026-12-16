@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_archive_path.mojo 
-    PASS [ 13.218 ] test_decode
-    PASS [ 3.299 ] test_join
-    PASS [ 1.758 ] test_normalize
+    PASS [ 7.199 ] test_decode
+    PASS [ 5.025 ] test_join
+    PASS [ 4.169 ] test_normalize
 --------
-Summary [ 18.276 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 16.394 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

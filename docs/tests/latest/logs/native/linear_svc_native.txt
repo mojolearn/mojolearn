@@ -1,18 +1,16 @@
 check: linear_svc_native
-own_sha256: d9a1b6d2c4cd63dc9262d42929078d8cf06451709d8c2fcc7b0951e0a87c9973
+own_sha256: 378b08573f142c6d973f00d17fc5efc0230a6dec44ce757ba14f586de33bb9f5
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-3209402 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a5c80000000, nodemask=2)
-3209402 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50fb80000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_linear_svc_native.mojo 
-    PASS [ 2.351 ] test_fixtures
-    PASS [ 1.957 ] test_class_and_sample_weight_product
+    PASS [ 11.919 ] test_fixtures
+    PASS [ 4.638 ] test_class_and_sample_weight_product
 --------
-Summary [ 4.309 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 16.557 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

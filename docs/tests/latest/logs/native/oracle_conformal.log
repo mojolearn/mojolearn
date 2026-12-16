@@ -1,9 +1,7 @@
-3084684 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x396e80000000, nodemask=2)
-3084856 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x728780000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_oracle_conformal.mojo 
-    PASS [ 4.473 ] test_conformal_oracle
-    PASS [ 8.841 ] test_conformal_folds_invariant
+    PASS [ 8.423 ] test_conformal_oracle
+    PASS [ 8.546 ] test_conformal_folds_invariant
 --------
-Summary [ 13.314 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 16.969 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

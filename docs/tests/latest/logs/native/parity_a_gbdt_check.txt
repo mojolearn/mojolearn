@@ -1,17 +1,15 @@
 check: parity_a_gbdt_check
-own_sha256: 1d9802d3b48bf6052c861f055bf5993f1fbc37250d1d6ef1cb3e74422a0555a3
+own_sha256: 98d2b679f5f6898ec66e1c8f0fe86ef7c17f8cf1777ae61971e890b0ecd57411
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 33792
 --- first error ---
-3157704 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78f000000000, nodemask=2)
-3157916 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x531680000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_gbdt_check.mojo 
-    PASS [ 3.108 ] test_gbdt_store_refusals
+    PASS [ 4.694 ] test_gbdt_store_refusals
 --------
-Summary [ 3.108 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.694 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
