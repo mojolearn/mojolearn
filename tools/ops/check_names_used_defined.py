@@ -885,6 +885,9 @@ def _check_job(path):
     if pf is None:
         return path, [], {}
     out = []
+    problem = _G.get('gen_problems', {}).get(path)
+    if problem:
+        out.append((0, 'a', '-', 'its generator refuses it: ' + problem))
     stats = dict(uses=0, shadow=0, calls_checked=0, star_off=0, mod_unresolved=0)
     imported = {}
     star_ok = True
@@ -918,7 +921,7 @@ def _check_job(path):
                     stats['calls_checked'] += 1
                     prob = _arity_problem(cands[0][2], call)
                     if prob:
-                        out.append((ln, 'd', name, '%s (def in %s)' % (prob, cands[0][0])))
+                        out.append((ln, 'd', name, '%s (def in %s)' % (prob, shown(cands[0][0]))))
             continue
         if name in PRELUDE or name in PRELUDE_CALIBRATED or name.startswith('__mlir') or name == 'self':
             continue
@@ -982,6 +985,52 @@ def _check_job(path):
     if unused:
         out.append((0, 'b', str(unused), 'imported names never used'))
     return path, sorted(set(out)), stats      # one line per (line, kind, name)
+
+
+#: FILES A GENERATOR COMPLETES AT BUILD TIME (lane w406-merge-checks, 2026-12-16): the tracked file is an engine with
+#: marker lines, and the build compiles the generator's output, which writes definitions at the markers. The check
+#: reads the names the generator writes (never a blanket skip): a name the engine uses that the generator does not
+#: write is still a finding, and a generator that refuses the engine is one finding of its own. Before this, the 257
+#: H_<NAME> header words of the stand-in were findings of every run. path -> function(root, path) -> generated text.
+def _stand_in_text(root, path):
+    """tools/ops/gen_stand_in.py `build` over the checked tree's header, engine and data (its own default paths, read
+    under `root`)."""
+    ops = os.path.dirname(os.path.abspath(__file__))
+    if ops not in sys.path:
+        sys.path.insert(0, ops)
+    import gen_stand_in
+
+    def at(p):
+        return os.path.join(root, os.path.relpath(p, gen_stand_in.ROOT))
+    try:
+        text, _summary = gen_stand_in.build(at(gen_stand_in.HEADER), os.path.join(root, path), at(gen_stand_in.CANNED),
+                                            at(gen_stand_in.EXPECTED), at(gen_stand_in.SHELLS))
+    except Exception as e:  # its Problem, a missing input, a malformed canned value: each a refusal of this engine
+        raise ValueError('tools/ops/gen_stand_in.py: %s' % e)
+    return text
+
+
+GENERATED_INTO = {SRC + '/capi/tests/stand_in/stand_in.mojo': _stand_in_text}
+
+
+def complete_generated(root, parsed):
+    """Adds to each GENERATED_INTO file's module scope the definitions its generator writes (those the engine does not
+    define itself). Returns {path: problem} for a generator that refuses its engine."""
+    problems = {}
+    for path, render in GENERATED_INTO.items():
+        pf = parsed.get(path)
+        if pf is None:
+            continue
+        try:
+            gp = parse_file(path, render(root, path))
+        except ValueError as e:
+            problems[path] = str(e)
+            continue
+        own = {d[0] for d in pf['defs']}
+        written = [d for d in gp['defs'] if d[0] not in own]
+        pf['defs'] = pf['defs'] + written
+        pf['scopes'][0] |= {d[0] for d in written}
+    return problems
 
 
 def build_closure(root, parsed, known):
@@ -1064,6 +1113,7 @@ def main(argv=None):
             if name and name != '*':
                 for g in module_files(mod, f, known):
                     reexported.add((g, name))
+    gen_problems = complete_generated(root, parsed)
     closure = build_closure(root, parsed, known)
     global PRELUDE
     if a.learn:
@@ -1079,7 +1129,8 @@ def main(argv=None):
             sel.append(f)
         files = sel
         a.kinds = 'a'
-    g = {'root': root, 'parsed': parsed, 'known': known, 'reexported': reexported, 'kinds': a.kinds}
+    g = {'root': root, 'parsed': parsed, 'known': known, 'reexported': reexported, 'kinds': a.kinds,
+         'gen_problems': gen_problems}
     with ctx.Pool(a.jobs, initializer=_init_worker, initargs=(g,)) as pool:
         results = sorted(pool.imap_unordered(_check_job, files, chunksize=16))
     if a.learn:
