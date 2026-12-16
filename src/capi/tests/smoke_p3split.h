@@ -541,11 +541,163 @@ static void p3s_spec_values(void) {
    exactly are cases2_p3split_leave_p_out_* (lane cases2). p3s_new_one and p3s_stored_values deleted (C at
    7346f9a9e9).) */
 
+/* THE SEEDED FOLDS CHECKED BY THEIR DEFINITION (audit w425a, 2026-12-16): the rows of a shuffled splitter are checked
+   against what the splitter promises, never against a stored copy: every split's train and test are disjoint rows of
+   [0, n) (`cover`: together all n rows); the tests of each run of `per` splits (one repeat of a K-fold) are disjoint and
+   together all n rows; with `y` (codes 0 .. classes - 1, classes <= 8) every test holds `share[c]` rows of class c;
+   with `groups`, no group has rows on both sides of a split and every test holds `groups_per_test` groups (0: any).
+   `splits` the expected count. The result is freed. */
+static void p3s_folds(int64_t result, const char *what, int64_t n, int64_t splits, int64_t per, int cover,
+                      const int32_t *y, int classes, const int64_t *share, const double *groups,
+                      int64_t groups_per_test) {
+    CHECK(result > 0, "%s: split refused: %s", what, last_error());
+    if (result <= 0) return;
+    int64_t train[P3S_CAP], test[P3S_CAP], train_ends[P3S_CAP], test_ends[P3S_CAP];
+    int64_t s1 = 0, s2 = 0;
+    int64_t nt = p3s_side(result, 0, train, train_ends, &s1), ne = p3s_side(result, 1, test, test_ends, &s2);
+    OK(mojolearn_result_free(result));
+    CHECK(nt >= 0 && ne >= 0 && s1 == splits && s2 == splits, "%s: %lld / %lld splits read (expected %lld)", what,
+          (long long)s1, (long long)s2, (long long)splits);
+    if (nt < 0 || ne < 0 || s1 != splits || s2 != splits || n > P3S_CAP || classes > 8) return;
+    char tested[P3S_CAP];
+    memset(tested, 0, sizeof tested);
+    for (int64_t s = 0; s < splits; s++) {
+        char side[P3S_CAP]; /* 0 neither, 1 train, 2 test */
+        memset(side, 0, sizeof side);
+        int64_t count[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        int ok = 1, retested = 0;
+        for (int64_t i = s ? train_ends[s - 1] : 0; i < train_ends[s]; i++) {
+            int64_t r = train[i];
+            ok = ok && r >= 0 && r < n && !side[r];
+            if (r >= 0 && r < n) side[r] = 1;
+        }
+        int64_t test_rows = 0;
+        for (int64_t i = s ? test_ends[s - 1] : 0; i < test_ends[s]; i++) {
+            int64_t r = test[i];
+            ok = ok && r >= 0 && r < n && !side[r];
+            if (r < 0 || r >= n) continue;
+            side[r] = 2;
+            test_rows++;
+            if (per > 0 && tested[r]) retested = 1;
+            tested[r] = 1;
+            if (y && y[r] >= 0 && y[r] < classes) count[y[r]]++;
+        }
+        if (cover)
+            for (int64_t r = 0; r < n; r++) ok = ok && side[r] != 0;
+        CHECK(ok, "%s: split %lld's train and test are not disjoint rows of [0, %lld)%s", what, (long long)s,
+              (long long)n, cover ? " that together are every row" : "");
+        CHECK(!retested, "%s: split %lld tests a row an earlier split of its repeat tested", what, (long long)s);
+        if (share)
+            for (int c = 0; c < classes; c++)
+                CHECK(count[c] == share[c], "%s: split %lld's test holds %lld rows of class %d (expected %lld)", what,
+                      (long long)s, (long long)count[c], c, (long long)share[c]);
+        if (groups) {
+            int intact = 1;
+            int64_t distinct = 0;
+            for (int64_t r = 0; r < n; r++) {
+                for (int64_t q = r + 1; q < n; q++)
+                    if (groups[q] == groups[r] && side[q] && side[r] && side[q] != side[r]) intact = 0;
+                if (side[r] == 2) {
+                    int first = 1;
+                    for (int64_t q = 0; q < r; q++)
+                        if (side[q] == 2 && groups[q] == groups[r]) first = 0;
+                    distinct += first;
+                }
+            }
+            CHECK(intact, "%s: split %lld puts rows of one group on both sides", what, (long long)s);
+            CHECK(groups_per_test == 0 || distinct == groups_per_test,
+                  "%s: split %lld's test holds %lld groups (expected %lld)", what, (long long)s, (long long)distinct,
+                  (long long)groups_per_test);
+        }
+        CHECK(test_rows > 0, "%s: split %lld has an empty test", what, (long long)s);
+        if (per > 0 && s % per == per - 1) {
+            int all = 1;
+            for (int64_t r = 0; r < n; r++) all = all && tested[r];
+            CHECK(all, "%s: the tests of splits %lld .. %lld are not every row", what, (long long)(s - per + 1),
+                  (long long)s);
+            memset(tested, 0, sizeof tested);
+        }
+    }
+}
+
+/* the seeded splitters whose rows the deleted stored-rows comparison held (below), each checked by its definition
+   here (their bits on every column are the verify tests named below); the seeded ParameterSampler's draws are checked
+   in p3s_param_grid (two distinct candidates of four, the same for the same seed), KFold(shuffle) in p3s_kfold and
+   ShuffleSplit, StratifiedShuffleSplit's sizes and RepeatedKFold in p3s_shuffle */
+static void p3s_seeded_folds(void) {
+    const char *kf[3] = {"n_splits", "shuffle", "random_state"};
+    int64_t kfk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT};
+    int64_t family = -1, state = 0;
+    /* StratifiedKFold(3, shuffle=True, random_state=3) on the class_y fixture (verify test .stratified_shuffle): six
+       rows of each class, so every test holds two of each */
+    static const int32_t y12[12] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
+    static const int64_t two_each[2] = {2, 2};
+    double n3[3] = {3, 1, 3};
+    int64_t i3[3] = {3, 1, 3};
+    OK(p3s_new("StratifiedKFold", 3, kf, kfk, n3, i3, NULL, &family, &state));
+    p3s_folds(p3s_split(family, state, 12, y12, 12, 1, MOJOLEARN_DTYPE_I32, NULL, 0),
+              "StratifiedKFold(3, shuffle, 3) of six and six", 12, 3, 3, 1, y12, 2, two_each, NULL, 0);
+    OK(mojolearn_member_free(family, state));
+    /* GroupKFold(3, shuffle=True, random_state=5), groups 0 0 1 1 .. 5 5 (verify test .group_shuffle): the six groups
+       dealt two to a test, never split */
+    static const double g12[12] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+    double n5[3] = {3, 1, 5};
+    int64_t i5[3] = {3, 1, 5};
+    OK(p3s_new("GroupKFold", 3, kf, kfk, n5, i5, NULL, &family, &state));
+    p3s_folds(p3s_split(family, state, 12, NULL, 0, 0, 0, g12, 12), "GroupKFold(3, shuffle, 5) of six pairs", 12, 3, 3,
+              1, NULL, 0, NULL, g12, 2);
+    OK(mojolearn_member_free(family, state));
+    /* StratifiedGroupKFold(2, shuffle=True, random_state=1), each group one row of each class: groups never split */
+    static const int32_t y_sg[10] = {0, 1, 0, 1, 0, 1, 0, 1, 0, 1};
+    static const double g_sg[10] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4};
+    double n1[3] = {2, 1, 1};
+    int64_t i1[3] = {2, 1, 1};
+    OK(p3s_new("StratifiedGroupKFold", 3, kf, kfk, n1, i1, NULL, &family, &state));
+    p3s_folds(p3s_split(family, state, 10, y_sg, 10, 1, MOJOLEARN_DTYPE_I32, g_sg, 10),
+              "StratifiedGroupKFold(2, shuffle, 1) of five pairs", 10, 2, 2, 1, NULL, 0, NULL, g_sg, 0);
+    OK(mojolearn_member_free(family, state));
+    /* GroupShuffleSplit(2, test_size=0.5, random_state=2) over four groups: two groups tested, the rest trained */
+    static const double g10[10] = {2, 2, 0, 0, 0, 3, 3, 3, 3, 1};
+    const char *kg[3] = {"n_splits", "test_size", "random_state"};
+    int64_t kgk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
+    double g2[3] = {2, 0.5, 2};
+    int64_t gi2[3] = {2, 0, 2};
+    OK(p3s_new("GroupShuffleSplit", 3, kg, kgk, g2, gi2, NULL, &family, &state));
+    p3s_folds(p3s_split(family, state, 10, NULL, 0, 0, 0, g10, 10), "GroupShuffleSplit(2, 0.5, 2) of four groups", 10, 2,
+              0, 1, NULL, 0, NULL, g10, 2);
+    OK(mojolearn_member_free(family, state));
+    /* RepeatedStratifiedKFold(2, 2, random_state=4), four rows of each class: each repeat's two tests are every row,
+       two of each class */
+    static const int32_t y8[8] = {0, 0, 0, 1, 1, 1, 0, 1};
+    const char *kr[3] = {"n_splits", "n_repeats", "random_state"};
+    int64_t kint[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double r4[3] = {2, 2, 4};
+    int64_t ri4[3] = {2, 2, 4};
+    OK(p3s_new("RepeatedStratifiedKFold", 3, kr, kint, r4, ri4, NULL, &family, &state));
+    p3s_folds(p3s_split(family, state, 8, y8, 8, 1, MOJOLEARN_DTYPE_I32, NULL, 0),
+              "RepeatedStratifiedKFold(2, 2, 4) of four and four", 8, 4, 2, 1, y8, 2, two_each, NULL, 0);
+    OK(mojolearn_member_free(family, state));
+    /* StratifiedShuffleSplit(3, random_state=0) of 100 alternating rows: every test of ten holds five of each */
+    int32_t y100[100];
+    for (int i = 0; i < 100; i++) y100[i] = i % 2;
+    static const int64_t five_each[2] = {5, 5};
+    const char *ks[2] = {"n_splits", "random_state"};
+    double s0[2] = {3, 0};
+    int64_t si0[2] = {3, 0};
+    OK(p3s_new("StratifiedShuffleSplit", 2, ks, kint, s0, si0, NULL, &family, &state));
+    p3s_folds(p3s_split(family, state, 100, y100, 100, 1, MOJOLEARN_DTYPE_I32, NULL, 0),
+              "StratifiedShuffleSplit(3, 0) of 50 and 50", 100, 3, 0, 1, y100, 2, five_each, NULL, 0);
+    OK(mojolearn_member_free(family, state));
+}
+
 /* (2026-12-16) THE SHUFFLED SPLITTERS' STORED ROWS (lane AUDIT-N-SPLIT's p3s_stored_rows) are deleted: they compared
    the C library's rows with the old Python package's for the same random_state, through a header whose generator
    (tools/fixtures/gen_split_rows.py) needed that package and went with it (4deadb5338), so the comparison only ever
    printed a skip; and a comparison with another package's bits is not a check this version can make. What checks those
-   rows now: p3s_shuffle (sizes, partition, the same rows from the same seed) here, and the verify tests that hold the
+   rows now: their values by the splitters' definitions here (p3s_kfold, p3s_shuffle and p3s_param_grid: sizes,
+   partition, the same rows from the same seed; p3s_seeded_folds: every test a partition of the rows, the class shares,
+   the groups never split, for the stored cases StratifiedKFold, GroupKFold, StratifiedGroupKFold, GroupShuffleSplit,
+   RepeatedStratifiedKFold and StratifiedShuffleSplit), and the verify tests that hold the
    rows' bits on every column: identity.x-metrics-splitters (KFold), .stratified_group, .stratified_shuffle
    (StratifiedKFold), .group_shuffle (GroupKFold), .sampler_seeded (ParameterSampler) in
    core/schema/verify_lanes.d/G5.json, and the seeded default lanes of ShuffleSplit, GroupShuffleSplit,
@@ -557,6 +709,7 @@ static void smoke_p3split(void) {
     p3s_groups();
     p3s_rows();
     p3s_shuffle();
+    p3s_seeded_folds();
     p3s_param_grid();
     p3s_spec_values();
 }
