@@ -143,6 +143,96 @@ def choose_scale(
     return snapped
 
 
+# ---- THE SCALE OF A PLANE A BOOTSTRAP SUMS
+#
+# "Any leaf's rows are a subset of all rows" (module docstring) is false for a tree grown on a BOOTSTRAP: its rows
+# are drawn with replacement and a row's units enter a sum as often as it was drawn. With one row holding most of the
+# total, three or four draws of it pass Int32, and the wrapped sum may well look like a good one, so no later look at
+# the word can tell. The functions below halve `choose_scale`'s answer until the DRAWN total fits. ONE RULE for the
+# random forests and the ExtraTrees (extratrees/checks/fixed_point.mojo `choose_scale_drawn` calls
+# `scale_for_drawn_total` with its own limit), on the host column and on every device: the inputs are the same words
+# and every step is a correctly rounded product or quotient alone (no product feeds a sum, so nothing can be
+# contracted) or an integer operation.
+
+#: The largest drawn total: below 2^30, as the non-bootstrap fits keep theirs.
+comptime DRAWN_LIMIT = (1 << 30) - 1
+
+
+def _drawn_total_fits(mean_units: Int, max_units: Int, draws: Int, limit: Int) -> Bool:
+    """Whether the units of a tree's `draws` rows sum to at most `limit` (`mean_units` at least the mean of that
+    total, `max_units` the largest row's).
+
+    THE BOUND. Either `draws * max` fits, which holds for any draw; or Bernstein's inequality for `draws`
+    independent draws of values in [0, max] whose total has mean M (so a variance of at most M max):
+
+        P(total >= M + t) <= exp(-L)   at   t = (2/3) L max + sqrt(2 L M max),   L = 48
+
+    that is `t = 32 max + sqrt(96 M max)` and a chance below 1.5e-21 a tree and plane. (Bounding by `draws * max`
+    alone would cost a plane with one dominant row log2(rows) bits.) It holds whatever the draw's probabilities, as
+    long as M is the mean under them. Integers below 2^63 throughout: `draws` is an Int32 count, `max_units` at most
+    2^30, and the last line runs only when `mean + 32 * max <= limit < 2^30` (its products are then below 2^61)."""
+    if draws * max_units <= limit:
+        return True
+    var room = limit - mean_units - 32 * max_units
+    if room < 0:
+        return False
+    return room * room >= 96 * mean_units * max_units
+
+
+def scale_for_drawn_total(
+    scale: Float64, mean_total: Float64, max_magnitude: Float64, draws: Int, limit: Int
+) -> Float64:
+    """`scale` (a power of two at which `max_magnitude` is at most 2^30 units) halved until a tree's drawn total fits
+    `limit`. `mean_total`: the mean magnitude of the `draws` rows' total. Not halved when it fits already, which is
+    the ordinary case; none or one bit when no row dominates, at most six when one row holds everything and each
+    row is drawn once on average."""
+    if not (scale > 0.0):
+        return scale  # an infinite magnitude: the caller refuses the zero scale, as without a bootstrap
+    var fitted = scale
+    while not _drawn_total_fits(Int(mean_total * fitted) + 2, Int(max_magnitude * fitted), draws, limit):
+        fitted /= 2.0
+    return fitted
+
+
+def choose_scale_drawn(
+    sum_of_magnitudes: Float64, row_count: Int, draws: Int, max_magnitude: Float64
+) raises -> Float64:
+    """`choose_scale(sum_of_magnitudes, row_count)` for a tree grown on `draws` rows drawn UNIFORMLY with replacement
+    from the `row_count` rows; `max_magnitude` the largest |value|. `draws` 0 (no bootstrap): `choose_scale`'s word,
+    `max_magnitude` unread."""
+    var scale = choose_scale(sum_of_magnitudes, row_count)
+    if draws <= 0 or sum_of_magnitudes == 0.0:
+        return scale
+    var drawn = sum_of_magnitudes * Float64(draws)
+    return scale_for_drawn_total(scale, drawn / Float64(row_count), max_magnitude, draws, DRAWN_LIMIT)
+
+
+#: 2^-95: what 2^31 products flushed to zero below 2^-126 can hide from their sum.
+comptime _FLUSHED_PRODUCTS = Float64(2.524354896707238e-29)
+
+
+def choose_scale_weight_drawn(
+    weighted_sum: Float64, weight_total: Float64, draws: Int, max_magnitude: Float64
+) raises -> Float64:
+    """The scale for a tree grown on `draws` rows drawn WITH REPLACEMENT IN PROPORTION TO THEIR WEIGHTS (a random
+    forest's bootstrap with sample_weight: the weights steer the draw and a drawn row counts once). The sum over the
+    rows says nothing about such a tree: a heavy row with a large |value| is drawn almost every time. `weighted_sum`
+    is the sum of `ftz(w |v|)` in Float32 products, `weight_total` the weights' sum, `max_magnitude` the largest
+    |v|: a draw's mean magnitude is their quotient, taken a little high (the flushed products, and a factor
+    1 + 2^-20 for the products' rounding) and never above `max_magnitude`."""
+    if max_magnitude == 0.0:
+        return 1.0
+    var lifted = weighted_sum + _FLUSHED_PRODUCTS
+    var mean = lifted / weight_total
+    mean = mean * 1.00000095367431640625
+    if not (mean < max_magnitude):
+        mean = max_magnitude
+    var mean_total = mean * Float64(draws)
+    # the starting scale: the mean total or one row, whichever is larger
+    var start = choose_scale(mean_total if mean_total > max_magnitude else max_magnitude, draws)
+    return scale_for_drawn_total(start, mean_total, max_magnitude, draws, DRAWN_LIMIT)
+
+
 def quantize(value: Float64, scale: Float64) -> Int32:
     """One value into its fixed-point slot.
 
