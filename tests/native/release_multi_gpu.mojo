@@ -17,8 +17,7 @@ in a scratch directory:
                  workers as separate OS processes started together (one GPU per worker when the machine shows two,
                  else both on GPU 0, said in the compare's placement word), then one compare process, where the core
                  runs the one-process lane, reads every role's document and makes the verdict: every worker's state
-                 equals the one-process run. (The loopback form of part 2, every worker in one process, is SKIPPED by
-                 the core on every column, its own words: it is not run here.)
+                 equals the one-process run. (Part 2's only form: the core refuses it in one process.)
 Each document's status must be PASS (no case DIFFER or REFUSED; a SKIPPED case is the core's statement, not a failure).
 A failing part's log line names its failing cases with the core's words (the first five, `_case_lines`), and the parts'
 documents and logs are kept (`_keep`: NC_CHECK_KEEP, which tools/ops/native_testsuite.sh `run` sets to
@@ -36,7 +35,7 @@ release it runs once on one two-GPU machine (AGENTS.md part 5 "Runs": multi-GPU 
 
 THE CHILD PROCESS: the check's program started again (its argv[0], through libc `system`, with the job's environment
 and working directory) with MOJOLEARN_MGPU_OUT (the document's path) and either MOJOLEARN_MGPU_ARGS ("<devices>
-<processes> <parts>") or MOJOLEARN_MGPU_MODE (one role's words: "coordinator case=C port=N workers=P", "worker case=C
+<parts>") or MOJOLEARN_MGPU_MODE (one role's words: "coordinator case=C port=N workers=P", "worker case=C
 port=N worker=I workers=P device=D", "compare workers=P placement=<word>"); its main() calls `mgpu_child` first, which
 calls the C function once and ends the process (a refusal: the core's words and a non-zero exit). The Coordinator's port
 is a loopback port free at that moment (`_free_port`: bound to port 0 and read back), once per joined lane; a worker retries its connect for the core's join timeout.
@@ -58,7 +57,6 @@ from mojo_api.capi_extern import VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA, VENDOR_H
 from mojo_api.capi_pack import c_text, capi_check, core_column
 
 comptime MGPU_PART_DEVICES = 1
-comptime MGPU_PART_PROCESSES = 2
 comptime MGPU_PART_OPTIMIZER = 4
 comptime MGPU_PART_PROFILES = 8
 comptime MGPU_PROCESSES = 2
@@ -81,20 +79,17 @@ def mgpu_child() raises -> Bool:
         return False
     var mode = String(getenv(MGPU_MODE_ENV))
     var devices = 1
-    var processes = MGPU_PROCESSES
     var parts = 0
     if mode.byte_length() == 0:
         var given = String(getenv(MGPU_ARGS_ENV))
         var words = given.split(" ")
-        require(len(words) == 3, String(MGPU_ARGS_ENV) + " is not '<devices> <processes> <parts>'")
+        require(len(words) == 2, String(MGPU_ARGS_ENV) + " is not '<devices> <parts>'")
         devices = Int(atol(String(words[0])))
-        processes = Int(atol(String(words[1])))
-        parts = Int(atol(String(words[2])))
+        parts = Int(atol(String(words[1])))
     var out_c = c_text(out_path)
     var mode_c = c_text(mode)
     var mode_at = Int(mode_c.unsafe_ptr()) if mode.byte_length() > 0 else 0
-    var rc = external_call["mojolearn_verify_multi_gpu", Int](Int(out_c.unsafe_ptr()), devices, processes, parts,
-                                                              mode_at)
+    var rc = external_call["mojolearn_verify_multi_gpu", Int](Int(out_c.unsafe_ptr()), devices, parts, mode_at)
     _ = len(out_c)  # read through its address by the call
     _ = len(mode_c)
     capi_check(rc)
@@ -335,8 +330,7 @@ struct Parts(Movable):
     def add(mut self, name: String, devices: String, part: Int, optimizer_devices: Int, side_by_side: Bool):
         var doc = self.directory + "/" + name + ".json"
         var log = self.directory + "/" + name + ".log"
-        var cmd = _child(doc, log, devices + " " + String(MGPU_PROCESSES) + " " + String(part), String(""),
-                         optimizer_devices)
+        var cmd = _child(doc, log, devices + " " + String(part), String(""), optimizer_devices)
         self.units.append(name.copy())
         self.docs.append(doc^)
         self.logs.append(log^)

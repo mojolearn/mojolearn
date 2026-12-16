@@ -25,18 +25,15 @@ THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, modu
     uninterrupted fit: parameters, optimizer state and data position). A lane with a same_as partner must give the
     partner's digest at every N; a lane with a recorded reference must give it at N = 1.
   2 PROCESSES. (b) The DistributedProgram lanes `_JOINED_LANE` and `_JOINED_TWO_OUTPUT_LANE` (a two-output program,
-    loss="output": genfix6, lane driver-gaps W-DG7), each trained by `processes` workers joined to one
-    Coordinator on 127.0.0.1 (each worker the lane's own calls with a `join` before its fit and a `leave` after it,
-    owning a contiguous block of the logical shards; the Coordinator and the workers are host tasks of this process,
-    the loopback form of the core verify's peer lane, over the same sockets and protocol a second process would use):
-    every worker's state() must be the one-process lane's. THE OS-PROCESS FORM (mgpu-procs, 2026-12-08; section of
-    that name; `multi_gpu_evidence_role`): the same cases with the Coordinator and every worker a separate OS process
-    started by the tool (one GPU per worker when the host has P GPUs, else sharing GPU 0), the one-process run and
-    the verdict in a last "compare" process: the claim on GPUs with real processes. The loopback form below stays for
-    the CPU column. (audit-driver, 2026-12-08: the Coordinator's shards and
-    rounds are read from the lane; the part is SKIPPED in words on a GPU column, where two in-process workers' fits
-    would wait on each other under the device-work lock, and REFUSED in words inside a host split, on a host with
-    fewer than P + 1 cores, or with more workers than logical shards: `_processes_part`.)
+    loss="output": genfix6, lane driver-gaps W-DG7), each trained by P workers joined to one Coordinator on
+    127.0.0.1 (each worker the lane's own calls with a `join` before its fit and a `leave` after it, owning a
+    contiguous block of the logical shards): every worker's state() must be the one-process lane's. Its only form is
+    THE OS-PROCESS FORM (mgpu-procs, 2026-12-08; section of that name; `multi_gpu_evidence_role`): the Coordinator and
+    every worker a separate OS process started by the caller (one GPU per worker when the host has P GPUs, else
+    sharing GPU 0), the one-process run and the verdict in a last "compare" process, on every column. The Coordinator's
+    shards and rounds are read from the lane (audit-driver, 2026-12-08). `multi_gpu_evidence` refuses this bit: the
+    loopback form (every worker a host task of one process) was deleted (audit w425a, 2026-12-16; the tombstone above
+    the OS-process section says why it could never run).
   4 OPTIMIZER. (d) The optimizer lanes `_OPTIMIZER_LANES`: step_all_reduce on device-resident parameters
     (params_to_device) must give the host-parameter step's digest. The optimizer's device count is its plan's
     (MOJOLEARN_OPTIMIZER_DEVICE_COUNT, read once a process): the tool runs this part once per device count and the
@@ -47,7 +44,7 @@ THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, modu
 (tools/ops/native_fault_runner.py --rows dist_: a rebuild per patch), run by that runner, not by the release check.
 
 THE RECORD: one JSON document written to `out_path` (format MGPU_FORMAT): the install block (version, mode, vendor,
-column, schema hash), max_devices, processes, the parts run, one case per lane and part with its digest per device
+column, schema hash), max_devices (the compare's: processes), the parts run, one case per lane and part with its digest per device
 count (or per worker), its verdict (MATCH, DIFFER, REFUSED, SKIPPED with the reason) and the words of any refusal, and
 the document's status (PASS when no case is DIFFER or REFUSED).
 
@@ -55,20 +52,18 @@ PARALLEL PLAN: serial inside a part, by the core verify's own rule: a lane that 
 lane here: captured programs, Sequential's layer calls, the optimizer's calls) runs on the calling thread
 (core/core_verify.mojo `_parallel_outcome`), and each device-count variant uses every device it names (the GPUs are
 the unit, not the cores). The parts are independent units: the tool runs them side by side as processes on the CPU
-column, and a part that uses every GPU alone. The joined part runs its Coordinator and workers as `processes + 1`
-concurrent host tasks (each blocks on a socket: the host needs processes + 1 cores; the tool passes 2). The OS-process
-form is processes + 1 concurrent OS processes, one per worker GPU (each role serial inside, by the rule above), then
-one compare process: it needs every GPU of the host and runs alone.
+column, and a part that uses every GPU alone. The joined part (the OS-process form) is P + 1 concurrent OS processes,
+one per worker GPU (each role serial inside, by the rule above), then one compare process: it needs every GPU of the
+host and runs alone.
 
 CARE: an evidence tool, once per run; nothing here is on a product path. A one-device fit pays nothing for it (no
 product file reads anything of this file)."""
-from std.atomic import Atomic, Ordering
 # sub-lane split-verify: the front's lane index and its `verify_lane` (built by the table that holds the lane), and the
 # lane run's pieces this evidence test drives in-process (core/verify_run.mojo, moved there unchanged from
 # core/core_verify.mojo). A split build runs this module in the evidence unit (core/seam_verify_evidence.mojo).
 from core.core_verify import verify_lane_find, verify_lane_names, verify_lane
 from core.verify_run import (
-    _lane_digest, _made, _run_method, _peer_port, _peer_knock, _free_handle, _free_held, _is_gpu_only_here,
+    _lane_digest, _made, _run_method, _free_handle, _free_held, _is_gpu_only_here,
 )
 from core.verify_types import VerifyLane, VerifyCall, VerifyArray
 from core.verify_profiles import (
@@ -77,10 +72,6 @@ from core.verify_profiles import (
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
 )
-from core.member_state_entry import member_state_find
-from core.host_parallel import host_parallelize, host_in_region
-from core.device_work_lock import device_work_entry  # audit-driver: the joined part's GPU-column gate
-from std.sys.info import num_logical_cores  # audit-driver: the joined part's P + 1 tasks
 from core.native_json_value import (
     JsonDoc, json_add_object, json_add_array, json_add_string, json_add_int, json_add_bool, json_put, json_push,
     json_parse, json_member, json_string, json_number_int, json_count, json_item,
@@ -428,16 +419,6 @@ def _owned_shards(worker: Int, workers: Int, logical: Int) -> List[Int]:
     return out^
 
 
-def _processes_part(mut doc: JsonDoc, cases: Int, processes: Int) raises -> Bool:
-    """Part 2 (module note): the joined lanes, one case each (genfix6: the one-output replay lane and the two-output
-    program lane); True when no case failed. Both cases run; a failing first one does not hide the second."""
-    var names = _joined_lanes()
-    var ok = True
-    for w in range(len(names)):  # small-loop(the joined lanes: two)
-        ok = _processes_case(doc, cases, processes, names[w]) and ok
-    return ok
-
-
 def _joined_lanes() -> List[String]:
     """The joined lanes, in the order of the OS-process form's `case=` index (mgpu-procs)."""
     var names: List[String] = [String(_JOINED_LANE), String(_JOINED_TWO_OUTPUT_LANE)]
@@ -446,7 +427,7 @@ def _joined_lanes() -> List[String]:
 
 def _joined_coordinator(port: Int, workers: Int, shards: Int, rounds: Int) raises -> Int:
     """A Coordinator for `workers` joined workers on 127.0.0.1:`port` (0: any free port), made by the core verify's own
-    construction path; its handle. One implementation for the loopback form and the OS-process form."""
+    construction path; its handle (the OS-process form's coordinator role)."""
     var keys: List[String] = [String("port"), String("workers"), String("logical_shards"), String("steps"),
                               String("host"), String("timeout"), String("accept_timeout")]
     var values = List[SchemaValue]()
@@ -469,7 +450,7 @@ def _coordinator_run(coordinator: Int) raises:
 
 def _worker_digest(k: Int, port: Int, worker: Int, workers: Int, shards: Int, device: Int) raises -> String:
     """Worker `worker` of `workers`: lane `k` on device `device`, joined to the Coordinator on `port` owning its block of
-    the `shards` logical shards; its state() digest. One implementation for both forms."""
+    the `shards` logical shards; its state() digest (the OS-process form's worker role)."""
     var lane = verify_lane(k)
     _ = _with_devices(lane, 1, 1, device)
     _joined(lane, port, _owned_shards(worker, workers, shards), worker)
@@ -478,7 +459,7 @@ def _worker_digest(k: Int, port: Int, worker: Int, workers: Int, shards: Int, de
 
 def _joined_close(mut doc: JsonDoc, cases: Int, node: Int, alone: _Run, setup_error: String,
                   digests: List[String], errors: List[String], devices: List[Int], coordinator_error: String) -> Bool:
-    """THE JOINED VERDICT (both forms, one implementation): every worker's digest must be the one-process digest
+    """THE JOINED VERDICT (the compare role's): every worker's digest must be the one-process digest
     `alone`; MATCH, DIFFER or REFUSED (the one-process run, the setup, a worker or the Coordinator's run refused, in
     that order of report). Writes the node's workers, verdict and why, pushes it; True when the case did not fail."""
     var verdict = String("MATCH")
@@ -514,123 +495,14 @@ def _joined_close(mut doc: JsonDoc, cases: Int, node: Int, alone: _Run, setup_er
     return not _failing(verdict)
 
 
-def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: String) raises -> Bool:
-    """One joined lane of part 2 (module note); True when the case did not fail."""
-    var k = verify_lane_find(joined_lane)
-    # audit-driver (2026-12-08): the Coordinator's shards and rounds come from the lane (they were constants)
-    var joined_words = _joined_words(verify_lane(k))
-    var joined_shards = joined_words[0]
-    var joined_steps = joined_words[1]
-    var node = json_add_object(doc)
-    json_put(doc, node, String("part"), json_add_string(doc, String("processes")))
-    json_put(doc, node, String("case"), json_add_string(doc, joined_lane))
-    json_put(doc, node, String("processes"), json_add_int(doc, processes))
-    json_put(doc, node, String("logical_shards"), json_add_int(doc, joined_shards))
-    json_put(doc, node, String("rounds"), json_add_int(doc, joined_steps))
-    # audit-driver: the two runtime conditions of the loopback form, decided before anything runs, in words:
-    # - THE DEVICE-WORK LOCK (core/device_work_lock.mojo): on a GPU column every worker's fit is a public operation
-    #   holding its device's lock for the whole fit (the workers name device 0 and bind no plan), and a worker's fit
-    #   waits on the Coordinator's round, which waits on every other worker: two in-process workers would wait on each
-    #   other until the sockets time out. The joined form runs on the CPU column (no lock: a CPU route takes nothing);
-    #   on a GPU column the workers must be separate processes (each its own lock), which this in-process part is not.
-    # - P + 1 TASKS AT ONCE: the Coordinator's run and the P workers each block on a socket, so the host must run them
-    #   all at once (host_parallelize over P + 1 tasks); fewer cores would leave a worker queued behind a blocked task.
-    # - every worker owns at least one logical shard (the Coordinator refuses an empty shard list).
-    var gate = String("")
-    var skip = False
-    if device_work_entry() != 0:
-        skip = True
-        gate = String("the joined workers run in one process here, and on a GPU column each worker's fit holds the ")
-        gate += "device's work lock (core/device_work_lock.mojo) while it waits on the Coordinator's round: run this "
-        gate += "part on the CPU column (the same protocol and fold); the GPU column's case is the OS-process form "
-        gate += "(tests/native/release_multi_gpu.mojo part processes_os: one process per worker, each its own lock)"
-    elif processes > 1:
-        # lane w110-verify-c-interface (2026-12-14): the lane run goes through the library's public functions now
-        # (core/verify_run.mojo THROUGH THE C FUNCTIONS), as a caller's does, and a worker's lane is a neural session's
-        # calls: the session is not thread-safe (autograd/session_member.mojo MEMBER_GIL_DOOR), so each of its calls
-        # holds the process lock (core/process_lock.mojo). A worker's joined fit holds it while it waits on the
-        # Coordinator's round, which waits on every other worker, whose calls wait for that lock: two in-process
-        # workers would wait on each other until the sockets time out (the same shape as the device-work gate above).
-        # No caller can run two joined workers in one process either: the form is the OS-process one. `processes` is
-        # 2 .. MGPU_MAX_PROCESSES (`multi_gpu_evidence`), so THIS LOOPBACK FORM IS NOW SKIPPED ON EVERY COLUMN and the
-        # body below never runs: an OWED DELETION (this function's host-task body and the tool's `processes` unit),
-        # to be made with a run that shows the OS-process form (unit processes_os, every column) green in its place
-        skip = True
-        gate = String("the joined workers run in one process here, and each worker's calls go through the library's ")
-        gate += "public functions, which hold the process lock for a neural session's call (core/process_lock.mojo): "
-        gate += "a worker's joined fit holds it while it waits on the Coordinator's round, which waits on the other "
-        gate += "workers: the case is the OS-process form (tests/native/release_multi_gpu.mojo part processes_os: one "
-        gate += "process per worker, each its own lock)"
-    elif host_in_region():
-        gate = String("called inside a host split, whose tasks run one after another (core/host_parallel.mojo "
-                      + "NESTED REGIONS): the Coordinator's run would wait on workers that never start")
-    elif num_logical_cores() < processes + 1:
-        gate = String("the Coordinator and ") + String(processes) + " workers are " + String(processes + 1)
-        gate += " host tasks that block on sockets at once; this host runs " + String(num_logical_cores())
-        gate += " at once: ask processes <= " + String(num_logical_cores() - 1)
-    elif processes > joined_shards:
-        gate = String("processes=") + String(processes) + " workers for " + String(joined_shards)
-        gate += " logical shards: every worker owns at least one shard"
-    if gate.byte_length() > 0:
-        var verdict_words = String("SKIPPED") if skip else String("REFUSED")
-        json_put(doc, node, String("verdict"), json_add_string(doc, verdict_words))
-        json_put(doc, node, String("why"), json_add_string(doc, gate))
-        json_push(doc, cases, node)
-        return skip
-    json_put(doc, node, String("form"), json_add_string(doc, String("one process, host tasks")))
-    var alone = _variant(k, 1, 1)
-    json_put(doc, node, String("one_process"), _run_node(doc, String("processes"), 1, alone))
-    # the Coordinator (the core verify's own construction path), its run in task 0, the workers in tasks 1 .. P
-    var coordinator = 0
-    var setup_error = String("")
-    var digests = List[String](length=processes + 1, fill=String(""))
-    var errors = List[String](length=processes + 1, fill=String(""))
-    if alone.error.byte_length() == 0:
-        try:
-            coordinator = _joined_coordinator(0, processes, joined_shards, joined_steps)
-        except error:
-            setup_error = String("Coordinator: ") + String(error)
-    if alone.error.byte_length() == 0 and setup_error.byte_length() == 0:
-        var server = member_state_find(coordinator)[].state
-        var stop = List[Int64](length=1, fill=Int64(0))
-        var stop_at = Int(stop.unsafe_ptr())
-        var digests_at = Int(digests.unsafe_ptr())
-        var errors_at = Int(errors.unsafe_ptr())
-
-        def task(t: Int) {imm stop_at, imm digests_at, imm errors_at, imm server, imm coordinator, imm k,
-                          imm processes, imm joined_shards}:
-            var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)
-            var got = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=digests_at)
-            if t == 0:
-                try:
-                    _coordinator_run(coordinator)
-                except error:
-                    said[0] = String(error)
-                    Atomic.store[ordering=Ordering.RELEASE](
-                        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
-                return
-            var port = -1
-            try:
-                port = _peer_port(server, stop_at)
-                got[t] = _worker_digest(k, port, t - 1, processes, joined_shards, 0)
-            except error:
-                said[t] = String(error)
-                if port > 0:
-                    _peer_knock(port)
-
-        host_parallelize(task, processes + 1)
-        _ = len(stop)  # polled through stop_at by the workers
-        _ = len(digests)  # written through digests_at
-        _ = len(errors)  # written through errors_at
-        _free_handle(coordinator)
-    var worker_digests = List[String](capacity=processes)
-    var worker_errors = List[String](capacity=processes)
-    var worker_devices = List[Int](length=processes, fill=0)
-    for t in range(1, processes + 1):  # small-loop(the workers)
-        worker_digests.append(digests[t].copy())
-        worker_errors.append(errors[t].copy())
-    return _joined_close(doc, cases, node, alone, setup_error, worker_digests, worker_errors, worker_devices,
-                         errors[0])
+# TOMBSTONE (audit w425a, 2026-12-16): the loopback form of part 2 (`_processes_part` / `_processes_case`: the
+# Coordinator and every worker as host tasks of one process) is deleted. It was SKIPPED on every column: a worker's
+# calls go through the library's public functions, which hold the process lock for a neural session's call
+# (core/process_lock.mojo), and on a GPU column the device-work lock (core/device_work_lock.mojo), while its joined fit
+# waits on the Coordinator's round, which waits on the other workers, so two in-process workers could only wait on
+# each other; no caller can run two joined workers in one process. Its body never ran. The claim is made by the
+# OS-process form below, which the release check runs on every column (tests/native/release_multi_gpu.mojo
+# processes_os). Code recoverable at 741b263aba (src/core/multi_gpu_evidence.mojo `_processes_case`).
 
 
 # ---------------------------------------------------------------- part 2, THE OS-PROCESS FORM (mgpu-procs)
@@ -639,7 +511,7 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
 # the role "worker" per joined lane, each loading the library and calling the internal entry with a mode word; then
 # one process in the role "compare", which runs the one-process lane and makes the verdict. Every role's document is written beside the
 # record's unit document (`_role_path`), so the compare reads them by the same rule. Each worker is its own process,
-# so its fit holds only its own device-work lock: the form runs on a GPU column, where the loopback form is SKIPPED.
+# so its fit holds only its own process and device-work locks: the form runs on every column.
 # The tool only starts the processes, passes the port and the device of each worker, and reaps them.
 #
 # MODE WORDS (space-separated `key=value`, the first word the role):
@@ -821,8 +693,8 @@ def _compare_case(mut doc: JsonDoc, cases: Int, out_path: String, which: Int, la
 
 
 def _compare_role(out_path: String, mode: String) raises -> Bool:
-    """Role "compare": the unit document of the OS-process form at `out_path` (the in-process document's shape: one
-    case per joined lane); True when no case failed."""
+    """Role "compare": the unit document of the OS-process form at `out_path` (the shape of `multi_gpu_evidence`'s
+    record: one case per joined lane); True when no case failed."""
     var workers = _mode_int(mode, String("workers"), 2, MGPU_MAX_PROCESSES)
     var doc = JsonDoc()
     var root = json_add_object(doc)
@@ -960,35 +832,32 @@ def _profiles_part(mut doc: JsonDoc, cases: Int, out_path: String) raises -> Boo
 # ---------------------------------------------------------------- the entry
 
 
-def multi_gpu_evidence(out_path: String, max_devices: Int, processes: Int, parts: Int) raises -> Bool:
-    """THE EVIDENCE RUN (module note): the parts `parts` (MGPU_PART_* bits) on device counts max_devices .. 1 and
-    `processes` joined workers; the record written to `out_path`. True when no case is DIFFER or REFUSED. Refused (in
-    words, nothing written) for an empty path, max_devices outside 1 .. MGPU_MAX_DEVICES, processes outside
-    2 .. MGPU_MAX_PROCESSES (when the PROCESSES part is asked) or parts outside 1 .. MGPU_PARTS_ALL."""
+def multi_gpu_evidence(out_path: String, max_devices: Int, parts: Int) raises -> Bool:
+    """THE EVIDENCE RUN (module note): the parts `parts` (MGPU_PART_* bits) on device counts max_devices .. 1; the
+    record written to `out_path`. True when no case is DIFFER or REFUSED. Refused (in words, nothing written) for an
+    empty path, max_devices outside 1 .. MGPU_MAX_DEVICES, parts outside 1 .. MGPU_PARTS_ALL, or the PROCESSES bit,
+    whose only form is the OS-process one (`multi_gpu_evidence_role`)."""
     if out_path.byte_length() == 0:
         raise Error("ValueError: " + _WORDS + "the record's path is required")
     if max_devices < 1 or max_devices > MGPU_MAX_DEVICES:
         raise Error("ValueError: " + _WORDS + "max_devices is 1 .. " + String(MGPU_MAX_DEVICES) + ", got "
             + String(max_devices))
     if parts < 1 or parts > MGPU_PARTS_ALL:
-        raise Error("ValueError: " + _WORDS + "parts is a mask of 1 (devices), 2 (processes), 4 (optimizer), "
-            + "8 (profiles), got " + String(parts))
-    if (parts & MGPU_PART_PROCESSES) != 0 and (processes < 2 or processes > MGPU_MAX_PROCESSES):
-        raise Error("ValueError: " + _WORDS + "processes is 2 .. " + String(MGPU_MAX_PROCESSES) + ", got "
-            + String(processes))
+        raise Error("ValueError: " + _WORDS + "parts is a mask of 1 (devices), 4 (optimizer), 8 (profiles), got "
+            + String(parts))
+    if (parts & MGPU_PART_PROCESSES) != 0:
+        raise Error("ValueError: " + _WORDS + "parts 2 (processes) runs only as separate OS processes, one a role "
+            + "(coordinator, worker, compare: the mode words of mojolearn_verify_multi_gpu), never in one process")
     var doc = JsonDoc()
     var root = json_add_object(doc)
     json_put(doc, root, String("format"), json_add_string(doc, String(MGPU_FORMAT)))
     json_put(doc, root, String("install"), _install(doc))
     json_put(doc, root, String("max_devices"), json_add_int(doc, max_devices))
-    json_put(doc, root, String("processes"), json_add_int(doc, processes))
     json_put(doc, root, String("parts"), json_add_int(doc, parts))
     var cases = json_add_array(doc)
     var ok = True
     if (parts & MGPU_PART_DEVICES) != 0:
         ok = _devices_part(doc, cases, max_devices) and ok
-    if (parts & MGPU_PART_PROCESSES) != 0:
-        ok = _processes_part(doc, cases, processes) and ok
     if (parts & MGPU_PART_OPTIMIZER) != 0:
         ok = _optimizer_part(doc, cases, max_devices) and ok
     if (parts & MGPU_PART_PROFILES) != 0:

@@ -12,8 +12,8 @@ from core.multi_gpu_evidence import multi_gpu_evidence, multi_gpu_evidence_role
 
 
 @always_inline
-def seam_multi_gpu_evidence(out_path: String, max_devices: Int, processes: Int, parts: Int) raises -> Bool:
-    return multi_gpu_evidence(out_path, max_devices, processes, parts)
+def seam_multi_gpu_evidence(out_path: String, max_devices: Int, parts: Int) raises -> Bool:
+    return multi_gpu_evidence(out_path, max_devices, parts)
 
 
 @always_inline

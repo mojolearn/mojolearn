@@ -10266,10 +10266,11 @@ def mojolearn_verify_coverage(result: Int) abi("C") -> Int:
 
 
 @export
-def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, parts: Int, mode: Int) abi("C") -> Int:
+def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, parts: Int, mode: Int) abi("C") -> Int:
     """INTERNAL (lane mgpu-evidence; not in mojolearn_core.h, the manifest or any adapter): the multi-GPU evidence of
     composed models (core/multi_gpu_evidence.mojo), its record written to the NUL-ended path `out_path`. `mode`: NULL
-    or "" for the in-process run of `parts`; else the NUL-ended mode words of one role of the OS-process form
+    or "" for the in-process run of `parts` (devices, optimizer, profiles; the processes part is refused there: its
+    only form is the roles); else the NUL-ended mode words of one role of the OS-process form
     ("coordinator ...", "worker ...", "compare ...": core/multi_gpu_evidence.mojo THE OS-PROCESS FORM; lane mgpu-procs),
     whose other arguments are then unused. 0 when the record was written (PASS or FAIL: read it), 1 refused (words in
     mojolearn_core_last_error). Only the release check tests/native/release_multi_gpu.mojo calls it."""
@@ -10284,7 +10285,7 @@ def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, 
         if words.byte_length() > 0:
             _ = seam_multi_gpu_evidence_role(_c_text(out_path), words)
         else:
-            _ = seam_multi_gpu_evidence(_c_text(out_path), max_devices, processes, parts)
+            _ = seam_multi_gpu_evidence(_c_text(out_path), max_devices, parts)
         return CAPI_OK
     except error:
         return _refused(String(error))
