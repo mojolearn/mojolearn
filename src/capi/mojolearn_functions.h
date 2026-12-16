@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 561
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 664710362400824049LL
+#define MOJOLEARN_FUNCTION_COUNT 562
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 17765129782656616LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7100,6 +7100,15 @@
  *   value  names                ignored                construct default null
  *   value  missing_text         ignored                construct default null
  *   output positions            data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_CATEGORY_CODES "adapters.single_cell.category_codes"
+/* adapters.single_cell.category_codes: The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  index                ignored                construct default null
+ *   value  names                ignored                construct default null
+ *   value  missing_text         ignored                construct default null
+ *   output codes                data   I64 [...]
  */
 
 #define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_INTERSECT_NAMES "adapters.single_cell.intersect_names"

@@ -26,7 +26,7 @@ from core.member_schema_types import (
 )
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every row
-comptime SCHEMA_DECODE_STAMP = 4077427721
+comptime SCHEMA_DECODE_STAMP = 384862468
 
 
 @no_inline
@@ -138,6 +138,12 @@ def schema_unpack_array(mut r: PackedReader, owner: String) raises -> SchemaArra
             continue
         if f == 11:
             _schema_set_text(r, v.rank_text)
+            continue
+        if f == 12:
+            _schema_set_flag(r, v.positions)
+            continue
+        if f == 13:
+            _schema_set_flag(r, v.positions_mask)
             continue
         raise Error("mojolearn core: packed rows: SchemaArray has no field " + String(f))
     r.skip_end()
@@ -1569,6 +1575,12 @@ def schema_unpack_param(mut r: PackedReader, owner: String) raises -> SchemaPara
             _schema_set_flag(r, v.numbers_tuple)
             continue
         if f == 171:
+            _schema_set_text(r, v.positions_text)
+            continue
+        if f == 172:
+            _schema_set_flag(r, v.positions_keys)
+            continue
+        if f == 173:
             var entry = r.next_pooled()
             var mask = entry.next_int()
             for k in range(SCHEMA_VALUE_KINDS):  # small-loop(the value kinds: ten)
