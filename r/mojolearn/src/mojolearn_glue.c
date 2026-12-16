@@ -4401,20 +4401,28 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
     if (dtype == MOJOLEARN_DTYPE_BOOL) return ml_byte_attribute(h, attribute, item, rank, rows, cols);
     if (dtype == MOJOLEARN_DTYPE_U8) return ml_raw_attribute(h, attribute, item, rank, rows, cols);
     if (item >= 0 && rows > 1 && cols > 1) rank = 2;  /* a list item of rows x cols (an MLP layer's weights) */
-    if (dtype == MOJOLEARN_DTYPE_I64 && rank <= 2) {
-        /* AN int64 ATTRIBUTE: its exact words, read once by the core (column-major for a matrix), in the exact carrier
-         * (`ml_int64_carrier`), which R/model.R answers by the schema's range of the attribute. (Was: an R integer
-         * through the core's int32 conversion, or a double matrix that rounded past 2^53.) */
+    if (dtype == MOJOLEARN_DTYPE_I64) {
+        /* AN int64 ATTRIBUTE, at any rank: its exact words, read once by the core (column-major for a matrix or a
+         * rank-3 array), in the exact carrier (`ml_int64_carrier`), which R/model.R answers by the schema's range of
+         * the attribute; a rank-3 one gets the dim of its extents, as the float64 array below. (Was: an R integer
+         * through the core's int32 conversion, or a double matrix that rounded past 2^53; a rank-3 one read as
+         * float64 until 2026-12-16.) */
         int64_t n = rows * cols;
         int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
         if (n > 0) {
             ML_CHECK("attribute", ml_attr_read(h, attribute, item, words, n * 8,
-                                               MOJOLEARN_DTYPE_I64 | (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0),
+                                               MOJOLEARN_DTYPE_I64 | (rank >= 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0),
                                                &rows, &cols, &dtype));
         }
-        return ml_int64_carrier(words, n, rank == 2 ? rows : -1, cols);
+        if (rank != 3) return ml_int64_carrier(words, n, rank == 2 ? rows : -1, cols);
+        SEXP obj = PROTECT(ml_int64_carrier(words, n, -1, -1));
+        SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
+        for (int a = 0; a < 3; a++) INTEGER(dims)[a] = (int)extents[a];
+        Rf_setAttrib(obj, R_DimSymbol, dims);
+        UNPROTECT(2); /* dims: held by obj; obj: returned unprotected, as the carrier is */
+        return obj;
     }
-    int whole = dtype == MOJOLEARN_DTYPE_I64 || dtype == MOJOLEARN_DTYPE_I32;
+    int whole = dtype == MOJOLEARN_DTYPE_I32;  /* (int64: the carrier, above) */
     SEXP out;
     void *dst;
     int64_t want, bytes;
