@@ -23,6 +23,9 @@ through with no list built (lane care-spine). No state; Python-free. The block's
 block (the caller keeps it alive past the member call, `_ = len(block.ptrs)`).
 """
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
+# (2026-12-16) `member_array_block_from_base`: a 1-based caller's positions taken to the core's 0 by the one body
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL, MEMBER_BOOL32
+from core.index_base import index_base_take
 from core.text_utf8 import text_admitted, text_utf8_first_invalid  # the text rule at admission: a block array's name
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
 from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
@@ -560,6 +563,72 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         # the caller's own words in the declared order with no cast: passed through (no copy per call)
         block.through = True
     return block^
+
+
+def member_array_block_from_base(mut block: MemberArrayBlock, method: SchemaMethod, est: String, base: Int, n: Int,
+                                 arrays: Int, ranks: Int, shapes: Int, dtypes: Int) raises:
+    """(2026-12-16, Andrew: "Accept one-based gene positions in R ... Preserve zero-based native internals") The
+    declared arrays the schema marks "positions" (SchemaArray.positions: SCVI's gene_list) of a block a caller of index
+    base `base` gave (a state made with "__index_base__" 1: R, Julia, MATLAB), taken to the core's 0 ONCE before the
+    member reads them: an int32 / int64 entry is copied into the block's own buffer (`admitted`, alive past the member
+    call; core/index_base.mojo `index_base_take`, one pass split over the host's cores) and the block points at the
+    copy; the caller's array is never written. A 0 / 1 mask the array also takes (U8, BOOL, where the schema says so:
+    SchemaArray.positions_mask) passes as given; any other
+    dtype from a 1-based caller is refused in words (a float position is not taken: give integers). A 0 or negative
+    position is refused in words naming the item. Only a call with base 1 to a method with a marked array pays more
+    than the one scan of its few declared arrays; base 0 returns at once. A block passed through (the caller's own
+    words) is laid into the block's lists first, so the entry can point at the copy. Serial by nature: a few entries."""
+    if base == 0 or method.arrays_named:
+        return  # (a caller-named block, a state_dict, holds no declared positions: the generator marks none there)
+    var marked = False
+    for j in range(len(method.arrays)):  # small-loop(the method's declared arrays)
+        marked = marked or method.arrays[j].positions
+    if not marked:
+        return
+    if block.through:
+        # the caller's words in the declared order (`member_array_block` checked them): laid into the lists once
+        for i in range(n):  # small-loop(the arrays of one call)
+            block.ptrs.append(Int(_array_word(arrays, i)))
+            block.ranks.append(_array_word(ranks, i))
+            block.shapes.append(Int(_array_word(shapes, i)))
+            block.dtypes.append(_array_word(dtypes, i))
+        block.through = False
+    for j in range(len(method.arrays)):  # small-loop(the method's declared arrays)
+        if method.arrays[j].variadic:
+            break  # (an entry after a list is not at its declared place; the generator marks no array there)
+        if not method.arrays[j].positions or j >= len(block.ptrs) or block.ptrs[j] == 0:
+            continue
+        var name = method.arrays[j].name.copy()
+        var code = Int(block.dtypes[j]) & 0xFF
+        var masked = method.arrays[j].positions_mask
+        if masked and (code == MEMBER_U8 or code == MEMBER_BOOL or code == MEMBER_BOOL32):
+            continue  # a mask of 0 / 1 entries the array also takes (SchemaArray.positions_mask): no positions
+        if code != MEMBER_I32 and code != MEMBER_I64:
+            # (w408a) any other dtype from a 1-based caller, uint8 included where the array takes no mask (a graph
+            # layer's edge_index): refused, never passed on unshifted (was: every U8 passed as a mask, and int8 /
+            # uint32 were told "give them as integers")
+            raise Error("TypeError: " + _what(est, method.name) + ": " + name + " holds positions counted from "
+                + String(base) + " in this language: give them as int32 or int64 integers"
+                + (String(", or as a mask of 0 / 1 entries") if masked else String("")))
+        var count = 1
+        var rank = Int(block.ranks[j])
+        if block.shapes[j] != 0:
+            var extents = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=block.shapes[j])
+            for k in range(rank):  # small-loop(one array's rank)
+                count *= Int(extents[k])
+        var width = 8 if code == MEMBER_I64 else 4
+        var copy = List[UInt64](length=max((count * width + 7) // 8, 1), fill=UInt64(0))
+        var dst = Int(copy.unsafe_ptr())
+        var bad = index_base_take(block.ptrs[j], dst, count, code, base, False)
+        if bad >= 0:
+            var value = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=block.ptrs[j])[bad])
+                         if code == MEMBER_I64
+                         else Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=block.ptrs[j])[bad]))
+            raise Error("ValueError: " + _what(est, method.name) + ": " + name + " holds positions counted from "
+                + String(base) + " in this language; item number " + String(bad + 1) + " of " + name + " is "
+                + String(value) + ", below " + String(base) + " (0 and negative values name no position here)")
+        block.ptrs[j] = dst
+        block.admitted.append(copy^)
 
 
 def member_array_block_into(mut block: MemberArrayBlock, mut call: MemberCall, n: Int, arrays: Int, ranks: Int,

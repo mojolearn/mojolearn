@@ -12,7 +12,7 @@
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
-        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E): row 0 the sources, row 1 the targets."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "positions": true,"rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E): row 0 the sources, row 1 the targets."},
         {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(out_channels, in_channels)."},
         {"name": "bias", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "optional": true, "pack": {"address": 6}, "doc": "(out_channels,) or None."},
         {"name": "edge_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "optional": true, "pack": {"address": 7}, "doc": "(E,) or None."}
@@ -36,7 +36,7 @@
       "arrays": [
         {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(nodes, out_channels)."},
         {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
-        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "positions": true,"rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
         {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(out_channels, in_channels)."},
         {"name": "edge_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "optional": true, "pack": {"address": 7}, "doc": "(E,) or None."}
       ],
@@ -64,7 +64,7 @@
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
-        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "positions": true,"rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
         {"name": "lin_l_weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(out_channels, in_channels): the neighbours' weight."},
         {"name": "lin_l_bias", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "optional": true, "none_positional": true, "pack": {"address": 6}, "doc": "(out_channels,), or not given for Python's None (Python takes it positionally, with no default)."},
         {"name": "lin_r_weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "(out_channels, in_channels): the root weight."}
@@ -85,7 +85,7 @@
       "arrays": [
         {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(nodes, out_channels)."},
         {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
-        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "positions": true,"rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
         {"name": "lin_l_weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(out_channels, in_channels)."},
         {"name": "lin_r_weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "(out_channels, in_channels)."}
       ],
@@ -110,7 +110,7 @@
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
-        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "positions": true,"rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
         {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(heads * out_channels, in_channels)."},
         {"name": "att_src", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "pack": {"address": 6}, "doc": "heads * out_channels attention words of the sources."},
         {"name": "att_dst", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "heads * out_channels attention words of the targets."},
@@ -136,7 +136,7 @@
       "arrays": [
         {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(nodes, output width)."},
         {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
-        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "positions": true,"rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
         {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(heads * out_channels, in_channels)."},
         {"name": "att_src", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "pack": {"address": 6}, "doc": "The sources' attention words."},
         {"name": "att_dst", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "The targets' attention words."}
@@ -167,7 +167,7 @@
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
-        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "positions": true,"rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
         {"name": "weight1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(hidden, in_channels)."},
         {"name": "bias1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "pack": {"address": 6}, "doc": "(hidden,)."},
         {"name": "weight2", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "(out_channels, hidden)."},
@@ -190,7 +190,7 @@
       "arrays": [
         {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(nodes, out_channels)."},
         {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
-        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "positions": true,"rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
         {"name": "weight1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(hidden, in_channels)."},
         {"name": "bias1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "pack": {"address": 6}, "doc": "(hidden,)."},
         {"name": "weight2", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "(out_channels, hidden)."}

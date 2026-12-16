@@ -123,7 +123,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "indices", "kind": "data", "dtype": "I32", "pack": {"address": 2}, "capacity": {"int": 3}, "bound": "d", "count": {"output": "sizes", "at": 0}, "doc": "Feature indices by total IV descending, a tie going to the lower index."},
+        {"name": "indices", "kind": "data", "dtype": "I32", "pack": {"address": 2}, "capacity": {"int": 3}, "positions": true,"bound": "d", "count": {"output": "sizes", "at": 0}, "doc": "Feature indices by total IV descending, a tie going to the lower index."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 1, "hidden": true, "doc": "The number kept."}
       ],
       "conformance": {"refusal": {"param": "top", "kind": "float", "value": 2.5, "text": "TypeError: select_features_by_iv: top must be an integer, got 2.5"}}

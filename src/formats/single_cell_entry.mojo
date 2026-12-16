@@ -14,15 +14,17 @@ TABLE mojolearn.single_cell.plan.v1 (single_cell_plan_entry_v1)
   THE RESULT WORD: the plan's byte count.
 
 TABLE mojolearn.single_cell.functions.v1 (single_cell_fn_entry_v1)
-  0 name_positions  1 intersect_names  2 long_frame
-  addresses (SC_FN_ADDRESSES 5): 0 the first TEXTS (name_positions' index, intersect_names' names), 1 name_positions'
-    names (TEXTS), 2 missing_text's text, 3 the first array (name_positions' mask U8, intersect_names' counts I64,
-    long_frame's values F32 / F64), 4 long_frame's bins (F32 / F64)
+  0 name_positions  1 intersect_names  2 long_frame  3 category_codes
+  addresses (SC_FN_ADDRESSES 5): 0 the first TEXTS (name_positions' / category_codes' index, intersect_names' names),
+    1 name_positions' / category_codes' names (TEXTS), 2 missing_text's text, 3 the first array (name_positions' mask
+    U8, intersect_names' counts I64, long_frame's values F32 / F64), 4 long_frame's bins (F32 / F64)
   ints (SC_FN_INTS 27): 0 / 1 the first TEXTS' byte length and item count, 2 / 3 the names', 4 names given (the
     none_flag_word), 5 missing_text's byte length, 6 missing_text given, 7 the first array's rank, 8 .. 15 its
     extents, 16 its dtype (MEMBER code), 17 the bins' rank, 18 .. 25 their extents, 26 their dtype
   THE RESULT WORD: the RESULT this entry mints (core/fn_entry_kit.mojo FnResult): name_positions' `positions`
-  (int64); intersect_names' `keep` (uint8, one per name), `starts` (int64, one per list and the total), `subset`
+  (int64; the schema marks them positions, so the C library gives them in the caller's index base); category_codes'
+  `codes` (int64, the same lookup over a column's categories: codes are values, 0-based in every language);
+  intersect_names' `keep` (uint8, one per name), `starts` (int64, one per list and the total), `subset`
   (uint8, one per list); long_frame's `bins` (the bins' dtype), `rows` (int64), `values` (the values' dtype), each
   rows * cols.
 
@@ -48,8 +50,8 @@ comptime SC_PLAN_INTS = 5
 comptime SC_PLAN_FLOATS = 0
 
 comptime SC_FN_ABI = "mojolearn.single_cell.functions.v1"
-comptime SC_FN_OPERATION_COUNT = 3
-comptime SC_FN_OPERATIONS = "0 name_positions -;1 intersect_names -;2 long_frame -"
+comptime SC_FN_OPERATION_COUNT = 4
+comptime SC_FN_OPERATIONS = "0 name_positions -;1 intersect_names -;2 long_frame -;3 category_codes -"
 comptime SC_FN_ADDRESSES = 5
 comptime SC_FN_INTS = 27
 comptime SC_FN_FLOATS = 0
@@ -57,6 +59,7 @@ comptime SC_FN_FLOATS = 0
 comptime _OP_NAME_POSITIONS = 0
 comptime _OP_INTERSECT_NAMES = 1
 comptime _OP_LONG_FRAME = 2
+comptime _OP_CATEGORY_CODES = 3
 
 comptime _A_FIRST = 0
 comptime _A_NAMES = 1
@@ -142,8 +145,11 @@ def _uint8_field(mut r: FnResult, which: Int, values: List[UInt8]) raises:
 
 
 
-def _name_positions(a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    """name_positions: the positions of the names (or of the mask's set entries, or every position) in the index."""
+def _name_positions(a: FnIntPtr, q: FnIntPtr, output: String) raises -> Int:
+    """name_positions: the positions of the names (or of the mask's set entries, or every position) in the index,
+    answered as `output` "positions". category_codes: the same lookup over a column's categories, answered as `output`
+    "codes" (its schema gives it no mask). The two differ only in the C library's index base, which applies to the
+    first (the schema marks it positions) and never to the second (codes are values): one body."""
     var index = names_keys(a[_A_FIRST], q[_Q_FIRST_LEN], q[_Q_FIRST_COUNT])
     var names_given = fn_given(q, _Q_NAMES_GIVEN)
     var names = List[ScoreLabelKey]()
@@ -156,7 +162,7 @@ def _name_positions(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if mask.given() and mask.dtype != FN_U8:
         raise Error("TypeError: name_positions: the mask is a uint8 array of 0 / 1 entries")
     var positions = name_positions(index, names, names_given, mask.address, mask.count(), mask.given(), text)
-    var out_names: List[String] = [String("positions")]
+    var out_names: List[String] = [output.copy()]
     var out_dtypes: List[Int] = [FN_I64]
     var r = FnResult(out_names^, out_dtypes^)
     _int64_field(r, 0, positions)
@@ -225,7 +231,9 @@ def single_cell_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         var q = FnIntPtr(unsafe_from_address=pp)
         var handle = 0
         if operation == _OP_NAME_POSITIONS:
-            handle = _name_positions(a, q)
+            handle = _name_positions(a, q, String("positions"))
+        elif operation == _OP_CATEGORY_CODES:
+            handle = _name_positions(a, q, String("codes"))
         elif operation == _OP_INTERSECT_NAMES:
             handle = _intersect_names(a, q)
         elif operation == _OP_LONG_FRAME:

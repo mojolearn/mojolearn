@@ -877,6 +877,16 @@ struct SchemaParam(Copyable, Movable):
     # this param is a TUPLE in the languages that tell the two apart (its stated value type is a tuple); else a list.
     # Answered by capi mojolearn_estimator_get_param_shape. GEN: the param's "value" text starting with "tuple"
     var numbers_tuple: Bool
+    # (2026-12-16, w408a; the orchestrator's decision) "positions_text": the words refusing a TEXT value of a positions
+    # param from a 1-based caller, whose text form counts from 0 by its own format (GBDT's interaction_constraints:
+    # XGBoost's '[[0, 1], [2, 3]]'), so it is read neither way silently; a 0-based caller's text is taken as before.
+    # "" when the param has no such text form. GEN writes `pJ.positions_text = String(<text>)`
+    var positions_text: String
+    # (2026-12-16, w408a) "positions_keys": a DICT value with numeric keys holds feature POSITIONS as its keys and
+    # values beside them (GBDT's monotone_constraints {column: sign}); its other forms (a list of signs by place) hold no
+    # position. Only the keys follow the caller's index base: taken off a 1-based caller's keys once, given back by
+    # get_params (capi `_position_keys_from_base`). GEN writes `pJ.positions_keys = True`
+    var positions_keys: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -1050,6 +1060,8 @@ struct SchemaParam(Copyable, Movable):
         self.dict_lift = String("")
         self.positions = False
         self.numbers_tuple = False
+        self.positions_text = String("")
+        self.positions_keys = False
 
     def __init__(out self, var name: String, reads: Int, stage: Int, value_stage: Int):
         """A param with its stages (lane schema-compact: the generated tables write every param's stage and
@@ -1747,6 +1759,15 @@ struct SchemaArray(Copyable, Movable):
     # "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]"); empty: the core's generic words.
     # GEN writes `mK.arrays[j].rank_text = String(<text>)`
     var rank_text: String
+    # (2026-12-16) JSON "positions": true: the array holds positions the caller gives in the state's index base
+    # (SCVI's gene_list); a 1-based caller's integer entry is taken to the core's 0 once, before the member reads it
+    # (core/member_array_block.mojo `member_array_block_from_base`). GEN writes `mK.arrays[j].positions = True`
+    var positions: Bool
+    # (2026-12-16, w408a) JSON "positions_mask": true, with "positions": the array also takes a 0 / 1 mask (U8 / BOOL:
+    # SCVI's gene_list), passed as given in every base. Without it a 1-based caller's positions in any dtype but
+    # int32 / int64 are refused in words (a graph layer's edge_index of uint8 would else go unshifted). GEN writes
+    # `mK.arrays[j].positions_mask = True`
+    var positions_mask: Bool
 
     def __init__(out self, var name: String, role: Int, dtypes: Int, rank_lo: Int, rank_hi: Int, optional: Bool,
                  variadic: Bool):
@@ -1762,6 +1783,8 @@ struct SchemaArray(Copyable, Movable):
         self.shape_of = -1
         self.shape = List[String]()
         self.rank_text = String("")
+        self.positions = False
+        self.positions_mask = False
 
     def f32_only(self) -> Bool:
         """The array is declared float32 only (bit 0): a model's weights or state. Another dtype is refused by the

@@ -145,10 +145,19 @@
     return(as.matrix(as.data.frame(cd[, unlist(op$keys), drop = FALSE])))
   }
   if (kind == "positions") {
-    index <- if (identical(op[["in"]], "features")) rownames(x) else levels(.sce_slot_get(x, op[["in"]]$slot, op[["in"]]$categories))
-    mask <- if (is.null(op$mask)) NULL else as.raw(as.logical(.sce_slot_get(x, op$mask$slot, op$mask$key)))
     names <- if (is.null(op$names)) NULL else vapply(op$names, as.character, character(1))
-    at <- adapters_single_cell$name_positions(as.character(index), names = names, mask = mask, missing_text = op$text)
+    if (identical(op[["in"]], "features")) {
+      # the genes' positions, from 1 as R counts (the core gives name_positions' answer in R's index base and takes
+      # spatial_autocorr's genes from it: nothing is added or subtracted here)
+      mask <- if (is.null(op$mask)) NULL else as.raw(as.logical(.sce_slot_get(x, op$mask$slot, op$mask$key)))
+      at <- adapters_single_cell$name_positions(as.character(rownames(x)), names = names, mask = mask,
+                                                missing_text = op$text)
+    } else {
+      # a factor's level names as their codes (category_codes: values from 0 in every language, as the plan's
+      # rank_genes_groups groups / reference take them)
+      levels_of <- levels(.sce_slot_get(x, op[["in"]]$slot, op[["in"]]$categories))
+      at <- adapters_single_cell$category_codes(as.character(levels_of), names = names, missing_text = op$text)
+    }
     at <- as.integer(at)
     return(if (isTRUE(op$one)) at[[1L]] else at)
   }
@@ -217,7 +226,9 @@
            keep <- setdiff(names(result), pack$drop)
            for (p in unlist(pack$drop_prefixes)) keep <- keep[!startsWith(keep, p)]
            out <- as.data.frame(result[keep])
-           rownames(out) <- rownames(x)[as.integer(.ml_whole(result$genes, "genes")) + 1L]
+           # (spatial_autocorr's genes are positions the core answers in R's index base, from 1: they index rownames
+           # as they are. Was `+ 1L` here, when the core answered them from 0)
+           rownames(out) <- rownames(x)[as.integer(.ml_whole(result$genes, "genes"))]
            out
          },
          stop(sprintf("the single-cell plan names a pack this front-end does not know: %s", kind), call. = FALSE))

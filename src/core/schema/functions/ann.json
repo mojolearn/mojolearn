@@ -15,7 +15,7 @@
       "arrays": [
         {"name": "dataset", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input dataset or queries contains NaN or infinity (refine).", "doc": "The indexed rows, read as float32."},
         {"name": "queries", "role": "queries", "dtypes": ["F32"], "cast": "F32", "shape": "[m,d]", "pack": {"address": 1}, "finite_text": "ValueError: Input dataset or queries contains NaN or infinity (refine).", "doc": "Query rows, read as float32."},
-        {"name": "candidates", "role": "ids", "dtypes": ["I32", "I64", "F32", "F64"], "shape": "[c,k0]", "pack": {"address": 2}, "dtype_pack": {"int": 0}, "doc": "Candidate row ids, (n_queries, n_candidates), int32 or int64 (int32 read in place); a float array is refused; ids outside [0, n) are skipped."}
+        {"name": "candidates", "role": "ids", "dtypes": ["I32", "I64", "F32", "F64"], "shape": "[c,k0]", "pack": {"address": 2}, "dtype_pack": {"int": 0}, "positions": true, "positions_none": true, "doc": "Candidate row ids, (n_queries, n_candidates), int32 or int64, as positions in the caller's index base (a search's indices as they come back); a float array is refused; -1 (a pad) and ids outside the dataset's rows are skipped."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 6}, "kind_texts": ["", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}"], "stage": "fit_data", "value": "int", "doc": "Number of neighbors to return per query."},
@@ -25,7 +25,7 @@
       ],
       "outputs": [
         {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[m,k]", "pack": {"address": 5}, "capacity": {"int": 8}, "doc": "Exact distances, ascending; inf where a query has fewer than k valid candidates."},
-        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 6}, "capacity": {"int": 9}, "doc": "Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates."}
+        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 6}, "capacity": {"int": 9}, "positions": true,"doc": "Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates."}
       ],
       "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "inner_product", "text": "ValueError: mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"}}
     },

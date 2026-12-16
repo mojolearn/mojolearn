@@ -363,7 +363,7 @@ from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matrix sample_weight (one weight a step)
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
-from core.member_array_block import member_array_device_method
+from core.member_array_block import member_array_device_method, member_array_block_from_base
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, admission_rank_text, admission_x_ranks, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN,
@@ -3192,6 +3192,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # (lane capi-root2, item 6: the block is the core's, core/member_array_block.mojo)
             block = member_array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes,
                                        array_dtypes, member_array_device_method(family, am.query))
+            # (2026-12-16) a declared array the schema marks "positions" (SCVI's gene_list) taken from a 1-based
+            # state's base once, into the block's own copy; base 0 returns at its first compare
+            member_array_block_from_base(block, am, entry[].record.name, entry[].index_base, n_arrays, arrays, ranks,
+                                         shapes, array_dtypes)
             member_array_block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
         elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
             var ragged_taken = False
@@ -6788,22 +6792,51 @@ def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: 
     for i in range(len(named.keys)):  # small-loop(the construction's named values)
         var positions = False
         var none_kept = False
+        var text_refused = String("")
+        var keys_only = False
         for j in range(len(params)):  # small-loop(the params)
             if params[j].name == named.keys[i] and params[j].positions:
                 positions = True
                 none_kept = params[j].none_number == -1.0
+                text_refused = params[j].positions_text.copy()
+            elif params[j].name == named.keys[i] and params[j].positions_keys:
+                keys_only = True  # (w408a) a numeric-keyed dict's keys alone (monotone_constraints {column: sign})
         for j in range(len(named.shifted)):  # small-loop(the values given BASE1: none or a few)
             if named.shifted[j] == named.keys[i]:
                 positions = False  # lane core-audit3: already taken from base 1 by `_c_named_into` (no double shift)
+                keys_only = False
+        if keys_only:
+            _position_keys_from_base(named.values[i], named.keys[i], base)
         if not positions:
             continue
-        _position_value_from_base(named.values[i], named.keys[i], base, none_kept)
+        _position_value_from_base(named.values[i], named.keys[i], base, none_kept, text_refused)
 
 
-def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, none_kept: Bool) raises:
+def _position_keys_from_base(mut value: SchemaValue, name: String, base: Int) raises:
+    """(2026-12-16, w408a) The KEYS of a DICT value with numeric keys (`keys` empty: `numbers` its n keys then its n
+    values) of a param whose keys alone are positions (SchemaParam.positions_keys: GBDT's monotone_constraints
+    {column: sign} from Julia's or MATLAB's numeric map), taken from index base `base` once, each checked
+    (`_given_position`); the values and every other form (a list of signs by place, text keys naming features) are
+    left as given. Was: such keys were read 0-based from a 1-based caller, constraining the next column. Once per
+    such value of a call given a base."""
+    if value.kind != SCHEMA_VALUE_DICT or len(value.keys) > 0:
+        return
+    var n = len(value.numbers) // 2
+    for k in range(n):  # small-loop(the dict's keys)
+        _given_position(name, value.numbers[k], base, False)
+        value.numbers[k] -= Float64(base)
+
+
+def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, none_kept: Bool,
+                              text_refused: String) raises:
     """ONE given value of a param marked "positions" taken from index base `base` (`_positions_from_base_of`'s body
     per value, and the nested keys' of `_nested_positions_from_base`): a boolean mask kept, a lent view owned, each
-    element checked (`_given_position`) and less `base`, -1 kept. Once per such value of a call given a base."""
+    element checked (`_given_position`) and less `base`, -1 kept. Once per such value of a call given a base.
+    (w408a; the orchestrator's decision) A TEXT value of a param whose text form counts from 0 by its own format
+    (SchemaParam.positions_text: GBDT's interaction_constraints, XGBoost's '[[0, 1], [2, 3]]') is refused in those
+    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before."""
+    if base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0:
+        raise Error(text_refused)
     if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
             and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):
         # (2026-12-16) a BOOLEAN MASK given to a param that takes a mask or positions (TotalCountNormalizer's columns,
@@ -6862,7 +6895,10 @@ def _nested_positions_from_base(e: SchemaEstimator, keys: List[String], values: 
             continue
         ref leaf = schema_estimator_ref(found[0])[].params[found[1]]
         if leaf.positions:
-            _position_value_from_base(named.values[i], named.keys[i], base, leaf.none_number == -1.0)
+            _position_value_from_base(named.values[i], named.keys[i], base, leaf.none_number == -1.0,
+                                      leaf.positions_text)
+        elif leaf.positions_keys:
+            _position_keys_from_base(named.values[i], named.keys[i], base)  # (w408a)
 
 
 def _has_estimator_param(e: SchemaEstimator) -> Bool:
@@ -7489,6 +7525,14 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
                 _free_states(_result_states(meta_arrays, wanted))
                 raise error^
         member_result_form(meta_arrays, wanted)  # interface version 14 (core-labels-out W4): "@form" words
+        if contained >= 0 and e.attributes[contained].positions and entry[].index_base != 0:
+            # (2026-12-16) a RESULT attribute the schema marks "positions" (a search's best_index_, a row of
+            # cv_results_) in the state's index base, as mojolearn_estimator_attribute writes a plain one (was: R read
+            # it 0-based and picked the next candidate's row). One compare for every other RESULT attribute
+            for f in range(len(meta_arrays)):  # small-loop(the RESULT's fields: a handful)
+                if meta_arrays[f].name == wanted:
+                    _add_base(Int(meta_arrays[f].data.unsafe_ptr()), meta_arrays[f].count(), meta_arrays[f].dtype,
+                              entry[].index_base)
         return meta_arrays^
     if e.family == MEMBER_FAMILY_LM_CAUSAL and wanted == CAUSAL_BLOCKS_NAME:
         # interface version 14 (lane core-state W-CS6, row 29): CausalLM.blocks as ONE RESULT of NEW NN_BLOCK states
@@ -8494,7 +8538,20 @@ def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaVa
         # 1-based language's get_params); one compare for a 0-based state
         ref e = schema_estimator_ref(entry[].record.index)[]
         for j in range(len(e.params)):  # small-loop(the estimator's params, once per such read)
+            if (e.params[j].name == wanted and e.params[j].positions_keys and value.kind == SCHEMA_VALUE_DICT
+                    and len(value.keys) == 0):
+                # (w408a) a numeric-keyed dict's keys answered in the state's base, its values as given (the way
+                # back of `_position_keys_from_base`)
+                for k in range(len(value.numbers) // 2):  # small-loop(the dict's keys)
+                    value.numbers[k] += Float64(entry[].index_base)
+                break
             if e.params[j].name == wanted and e.params[j].positions:
+                if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
+                        and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):
+                    # (w408a) a BOOLEAN MASK kept for a param that takes a mask or positions (TotalCountNormalizer's
+                    # columns): never shifted, as `_position_value_from_base` takes it (was: a 1-based get_params
+                    # answered the mask [1, 0, 1] as [2, 1, 2])
+                    break
                 var base = entry[].index_base
                 # (lane capi-root2: -1, no position in every base (decided item 4), is answered as -1)
                 if value.kind == SCHEMA_VALUE_INT and value.integer != -1:

@@ -26,7 +26,8 @@
     "         splitter's split and `position_outputs` of a method or a function (RandomStream.permutation's values, default_folds' train and test; R/model.R `.ml_result_read`, `.ml_int_outs`)."
   ],
   "r_int32": [
-    "control_index", "control_index_", "drop_idx_", "indices", "selected_experts_", "treated_index", "treated_index_"
+    "control_index", "control_index_", "covariate_columns_", "drop_idx_", "feature_columns_", "indices",
+    "selected_experts_", "site_covariate_column_", "treated_index", "treated_index_"
   ],
   "int32": [
     "best_index_", "d_model", "degree", "epochs", "extra_tree_depth_", "fit_status_", "head_dim", "in_channels",

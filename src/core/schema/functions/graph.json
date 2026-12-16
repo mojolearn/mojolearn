@@ -35,7 +35,7 @@
       "dims": {"n": {"int": 1}, "k": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "doc": "Row i lists the k neighbors of node i (int32 / int64), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL)."}
+        {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "positions": true, "doc": "Row i lists the k neighbors of node i (int32 / int64, as positions in the caller's index base: kneighbors' indices as they come back), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL; the sparse matrix's own indices as the language keeps them)."}
       ],
       "params": [
         {"name": "prune_snn", "type": "number", "default": 0.06666666666666667, "default_python": "1 / 15", "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value."},
@@ -203,7 +203,7 @@
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,f]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "Feature values (cells x features), read as float32; a CSR X is made dense once."},
         {"name": "connectivities", "role": "graph", "dtypes": ["F32"], "cast": "F32", "shape": "[c,c2]", "pack": {"address": 1}, "dtype_pack": {"int": 1}, "sparse": {"rule": "kernel"}, "doc": "The cell graph: a CSR descriptor (rows sorted, no repeats; data NULL: every weight 1) or a dense square matrix."},
-        {"name": "genes", "role": "columns", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[g]", "optional": true, "pack": {"address": 2}, "doc": "Columns of X to test; absent: every column."}
+        {"name": "genes", "role": "columns", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[g]", "optional": true, "pack": {"address": 2}, "positions": true, "doc": "Columns of X to test, as positions in the caller's index base; absent: every column."}
       ],
       "params": [
         {"name": "mode", "type": "enum", "default": "moran", "pack": {"int": 7}, "spellings": {"moran": 0, "geary": 1}, "enum_text": "ValueError: spatial_autocorr: mode must be 'moran' or 'geary', got '{str}'", "kind_texts": ["TypeError: spatial_autocorr: mode must be one of 'moran', 'geary', got {type}", "TypeError: spatial_autocorr: mode must be one of 'moran', 'geary', got {type}", "TypeError: spatial_autocorr: mode must be one of 'moran', 'geary', got {type}", "", "TypeError: spatial_autocorr: mode must be one of 'moran', 'geary', got {type}"], "stage": "construct", "value": "str", "doc": "'moran' (Moran's I) or 'geary' (Geary's C)."},
@@ -220,7 +220,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "genes", "kind": "data", "entry": true, "dtype": "I32", "shape": "[g]", "doc": "The column of X of each row, rows sorted by the statistic (descending for Moran, ascending for Geary, NaN last)."},
+        {"name": "genes", "kind": "data", "entry": true, "dtype": "I32", "shape": "[g]", "positions": true, "doc": "The column of X of each row (a position in the caller's index base), rows sorted by the statistic (descending for Moran, ascending for Geary, NaN last)."},
         {"name": "I", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 7, "equals": 0}, "doc": "Moran's I of each tested feature (mode 'moran'); NaN for a constant feature (zero variance), as squidpy's."},
         {"name": "C", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 7, "equals": 1}, "doc": "Geary's C of each tested feature (mode 'geary'); NaN for a constant feature (zero variance), as squidpy's."},
         {"name": "pval_norm", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "doc": "Normal-approximation p-values; NaN for a constant feature (its statistic is NaN), as squidpy's."},

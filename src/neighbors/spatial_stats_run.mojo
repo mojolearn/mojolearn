@@ -73,8 +73,10 @@ def spatial_autocorr_run(driver: XnDriver, request: AutocorrRunRequest) raises -
     var at = Int(info.unsafe_ptr())
     var bad_col = xn_i32_word(at, 2)
     if bad_col < request.m:
-        raise Error("ValueError: spatial_autocorr: genes[" + String(bad_col) + "] is not a column of X (X has "
-                    + String(request.mf) + " columns)")
+        # (2026-12-16) the item is named by its ordinal, never as genes[k]: genes is given 1-based in R, Julia and
+        # MATLAB and 0-based elsewhere, and "genes[1]" read in R names a different item than in Python
+        raise Error("ValueError: spatial_autocorr: item number " + String(bad_col + 1) + " of genes (counting items "
+                    + "from 1) is not a column of X (X has " + String(request.mf) + " columns)")
     var bad_span = xn_i32_word(at, 1)
     if bad_span < request.n:
         raise Error("ValueError: spatial_autocorr: the connectivities' indptr is not a valid CSR row span at row "

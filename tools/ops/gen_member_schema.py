@@ -645,6 +645,9 @@ PARAM_KEYS = {
     # (audit-p3-f8 R2-F8b); a FUNCTION param that is an output's dst, Python's out= (audit-p3-f3a S-DST-OF; manifest
     # only); an enum's spellings that are a function module's names (audit-p3-f8 R2-F8g)
     "also_stage", "cols_word", "datetime_word", "positions", "kwarg", "dst_of", "spellings_of",
+    # (w408a) the words refusing a 1-based caller's text form of a positions param (SchemaParam.positions_text); a
+    # numeric-keyed dict whose keys alone are positions (SchemaParam.positions_keys)
+    "positions_text", "positions_keys",
     # W2-GEN (V1 validation, seqmc's 31): a text_read param whose unparsable-str text is the door's own words ("<Class>:
     # <p> must be a number"), per param (TEXT_READ_DOOR_PARAMS is the by-name list of before)
     "text_read_door",
@@ -1779,6 +1782,13 @@ def check_param(e, p, j, where, ctx):
     for key in ("positions", "kwarg"):
         if key in p and p[key] is not True:
             problem(where, "%s takes true" % key)
+    if "positions_text" in p and (not isinstance(p["positions_text"], str) or not p["positions_text"]
+                                  or p.get("positions") is not True):
+        # (w408a) a positions param whose text form counts from 0 by its own format: a 1-based caller's text refused
+        problem(where, "positions_text is the refusal's words (a text), on a positions param")
+    if "positions_keys" in p and (p["positions_keys"] is not True or p.get("positions")):
+        # (w408a) only the keys of a numeric-keyed DICT value are positions (its list form holds none): never both
+        problem(where, "positions_keys takes true, on a param not marked positions (its dict keys alone are positions)")
     if "kwarg" in p and ctx["method"]:
         problem(where, "kwarg is a constructor param's (a keyword the Python def takes through **kwargs)")
     if "dst_of" in p and (not isinstance(p["dst_of"], str) or "pack" in p):
@@ -3039,7 +3049,11 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # bytes through the array "data", a str through the keyword "text"; manifest_array carries it)
                      "form_of",
                      # genfix: an inout array whose non-float32 dtypes the member refuses by name (check_arrays)
-                     "member_dtype_check"}
+                     "member_dtype_check",
+                     # (2026-12-16) positions the caller gives in the state's index base (SCVI's gene_list):
+                     # SchemaArray.positions, core/member_array_block.mojo `member_array_block_from_base`;
+                     # (w408a) such an array that also takes a 0 / 1 mask (SchemaArray.positions_mask)
+                     "positions", "positions_mask"}
 ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
@@ -3142,6 +3156,16 @@ def check_arrays(e, m, w):
             problem(wa, "form_of names the method keyword this array is another form of (genfix)")
         if "same_count_as" in a and a["same_count_as"] not in names:
             problem(wa, "same_count_as names another array of the method")
+        if "positions" in a and (a["positions"] is not True or a.get("role", "input") != "input" or a.get("variadic")
+                                 or m.get("named") or not set(a.get("dtypes") or []) & {"I32", "I64"}):
+            # (2026-12-16) an input array, not a list, that takes int32 / int64 positions (other dtypes it takes, a
+            # U8 mask, pass as given; a 1-based caller's float positions are refused in words by the core)
+            problem(wa, "positions takes true, on an input array (not variadic) that takes I32 or I64 positions")
+        if "positions_mask" in a and (a["positions_mask"] is not True or a.get("positions") is not True
+                                      or not set(a.get("dtypes") or []) & {"U8", "BOOL"}):
+            # (w408a) the U8 / BOOL form of a positions array is a 0 / 1 mask, passed as given in every base; without
+            # this key a 1-based caller's U8 is refused (it would else go unshifted)
+            problem(wa, "positions_mask takes true, on a positions array that also takes a U8 / BOOL mask")
         if "extents" in a and (not isinstance(a["extents"], list) or not all(
                 isinstance(x, str) and re.match(r"^[A-Za-z0-9_]+([*+][A-Za-z0-9_]+)*$", x) for x in a["extents"])):
             problem(wa, "extents lists the array's extents, each a sum of products of integers and symbols")
@@ -4939,6 +4963,12 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.untyped_parts = %d" % (v, parts))
     if p.get("positions"):
         lines.append("    %s.positions = True" % v)  # lane wiring-core: get_param answers it in the state's base
+    if p.get("positions_text"):
+        # (w408a) the words refusing a 1-based caller's TEXT value of this positions param (SchemaParam.positions_text)
+        lines.append("    %s.positions_text = String(%s)" % (v, mojo_str(p["positions_text"])))
+    if p.get("positions_keys"):
+        # (w408a) a numeric-keyed dict's keys are positions (SchemaParam.positions_keys)
+        lines.append("    %s.positions_keys = True" % v)
     if str(p.get("value", "")).split("|")[0].strip().startswith("tuple"):
         # lane thin7-core (item 1 (h)): a numbers value of this param is a tuple where a language tells the two apart
         lines.append("    %s.numbers_tuple = True" % v)
@@ -6146,6 +6176,12 @@ def wave1_method_lines(e, m, k, texts):
         if a.get("rank_text"):
             # lane leftovers-a (rt-classical Q): the reference's words for a wrong rank (SchemaArray.rank_text)
             out.append("    m%d.arrays[%d].rank_text = String(%s)" % (k, j, mojo_str(a["rank_text"])))
+        if a.get("positions"):
+            # (2026-12-16) positions a 1-based caller gives (SchemaArray.positions)
+            out.append("    m%d.arrays[%d].positions = True" % (k, j))
+        if a.get("positions_mask"):
+            # (w408a) its U8 / BOOL form is a mask (SchemaArray.positions_mask)
+            out.append("    m%d.arrays[%d].positions_mask = True" % (k, j))
         if a.get("shape"):
             rule, other = a["shape"].split(":", 1)
             out.append("    m%d.arrays[%d].shape_rule = %d" % (k, j, {"rows_of": 1, "like": 2}[rule]))
@@ -7591,6 +7627,10 @@ def manifest_array(a):
             # lane integ2 (nn2b2 W1 / W2): the arrays the adapter keeps from the construction (its held_arrays param)
             # passed here first; a nested Python list (microbatch-major) flattened by the adapter
             out[key] = True
+    if a.get("positions"):
+        out["positions"] = True  # (2026-12-16) positions the caller gives (SCVI's gene_list): R's page says from 1
+    if a.get("positions_mask"):
+        out["positions_mask"] = True  # (w408a) or a 0 / 1 mask
     return out
 
 

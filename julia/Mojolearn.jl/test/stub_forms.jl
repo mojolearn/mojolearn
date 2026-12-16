@@ -221,6 +221,18 @@ end
         close(m)
     end
 
+    @testset "spatial_autocorr's genes go as Julia counts them, from 1 (first and last column)" begin
+        # (2026-12-16) spatial_autocorr's genes are marked "positions" in and out: Julia sends them as it holds them
+        # with "__index_base__" 1 and the core takes the 1 once (the refusals of 0, p + 1 and a negative are the
+        # core's: tests/native/spatial_autocorr_genes_base_check.mojo)
+        X = reshape(collect(1.0:12.0), 4, 3)
+        conn = Float64[0 1 0 0; 1 0 1 0; 0 1 0 1; 0 0 1 0]
+        ML.spatial_autocorr(X, conn; genes = [1, size(X, 2)])
+        rec = last_call()
+        @test occursin("rank=1 shape=2", line(rec, "array genes")) && occursin("sum=4", line(rec, "array genes"))
+        @test occursin("integer=1", line(rec, "value __index_base__"))
+    end
+
     @testset "a method output marked absent by the core is left out" begin
         # the stub's kneighbors leaves the distances out under return_distance=false and marks them 0 in "@present"
         nn = ML.NearestNeighbors(n_neighbors = 2)

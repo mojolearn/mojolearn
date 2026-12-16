@@ -417,9 +417,13 @@ struct FunctionArraySpec(Copyable, Movable):
     # (2026-12-16) "positions": the array holds ROW POSITIONS the caller gives (fit_ordered_rmse's permutation): a call
     # made with an index base (R, Julia, MATLAB: "__index_base__") gives them in that base, and the core takes them to
     # its 0 once, after the contents are admitted and before the entry reads them (`_arrays_from_base`; an element
-    # below the base refused in words), as capi takes a position param's values. Last field: the packed rows number
-    # fields by their place in this struct
+    # below the base refused in words), as capi takes a position param's values
     var positions: Bool
+    # (2026-12-16, w408a) "positions_none": with "positions", -1 is the array's "no position" (refine's candidates, an
+    # ECG line's peaks padded with -1): kept -1 in every base, as a position output's -1 is written. Without it a
+    # 1-based caller's -1 is refused like any value below its base. Last field: the packed rows number fields by their
+    # place in this struct
+    var positions_none: Bool
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
         self.name = name^
@@ -458,6 +462,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.none_item_text = String("")
         self.fold_tail = False
         self.positions = False
+        self.positions_none = False
 
 
 struct FunctionOutputSpec(Copyable, Movable):
@@ -1852,24 +1857,39 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
     (int32 or int64, the caller's or a held cast), written ONCE into a held buffer of the same dtype with `base` taken
     from every element (core/index_base.mojo `index_base_take`: one pass, split over the host's cores); the entry and
     its checks (the bijection) read the 0-based copy. Never the caller's buffer. An element below the caller's base (a
-    1-based caller's 0 or a negative, -1 included: a positions array has no "none") is refused in words naming the
-    array, never turned into -1 or the last row. Only a call given a base (R, Julia, MATLAB) pays it."""
+    1-based caller's 0 or a negative, -1 included unless the schema marks it the array's "no position":
+    FunctionArraySpec.positions_none) is refused in words naming the array, never turned into -1 or the last row. An
+    array admitted in another dtype (refine's candidates also take a float array, which its entry refuses) is refused
+    here in words for a 1-based caller, never passed on unshifted (w408a). Only a call given a base (R, Julia, MATLAB)
+    pays it."""
     ref lay = plan.layout
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
         if not lay.arrays[i].positions or view_of[i] < 0 or held.address[i] == 0:
             continue
+        if (held.dtype[i] & _FUNCTION_LAYOUT_SPARSE) != 0:
+            # (w408a) a sparse matrix given instead (shared_neighbors_graph's sparse kNN graph): its own index arrays
+            # are the sparse format's, converted whole by the language as every CSR is, never shifted
+            continue
         var n = arrays[view_of[i]].count()
         var code = held.dtype[i] & 255
         if code != MEMBER_I64 and code != MEMBER_I32:
-            continue  # (the generator admits int32 / int64 positions arrays only)
+            raise Error("TypeError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
+                + String(base) + " in this language: give them as int32 or int64 integers")
         var width = 8 if code == MEMBER_I64 else 4
         var buffer = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
         var dst = Int(buffer.unsafe_ptr())
-        var bad = index_base_take(held.address[i], dst, n, code, base, False)
+        var bad = index_base_take(held.address[i], dst, n, code, base, lay.arrays[i].positions_none)
         if bad >= 0:
+            # (2026-12-16) the item by its ordinal and its value (was "its element <place + base>", the PLACE printed
+            # where a reader looks for the value: R's genes = 0 read "its element 1 is below 1")
+            var value = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.address[i])[bad])
+                         if code == MEMBER_I64
+                         else Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held.address[i])[bad]))
             raise Error("ValueError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
-                + String(base) + " in this language; its element " + String(bad + base) + " is below " + String(base)
-                + " (0 and negative values name no position here)")
+                + String(base) + " in this language; item number " + String(bad + 1) + " of " + lay.arrays[i].name
+                + " is " + String(value) + ", below " + String(base)
+                + (String(" (-1 is no position; 0 and other negative values name none here)")
+                   if lay.arrays[i].positions_none else String(" (0 and negative values name no position here)")))
         held.address[i] = dst
         held.buffers.append(buffer^)
 
