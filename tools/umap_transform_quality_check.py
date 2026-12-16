@@ -39,7 +39,7 @@ SOURCE_FILES = (
     "umap/transform.mojo", "umap/estimator.mojo", "umap/params.mojo",
     "umap/curve.mojo", "umap/optimizer.mojo", "umap/graph.mojo",
     "spectral/umap_spectral_init.mojo", "umap/spectral_init_dense.mojo", "umap/sparse_estimator.mojo",
-    "umap/sparse_graph.mojo", "umap/sparse_optimizer.mojo",
+    "umap/sparse_graph.mojo", "umap/sparse_optimizer.mojo", "umap/sparse_optimizer_fast.mojo",
     "neighbors/impl/detail/knn_brute_force.mojo", "neighbors/estimator.mojo",
     "neighbors/checks/pinned_distance_tile.mojo",
     "neighbors/checks/select_radix_identical.mojo", "core/row_norms.mojo",
