@@ -1948,7 +1948,10 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
         if name_buf != 0 and name_cap > m.name.byte_length():
             _ = _text_out("mojolearn_estimator_method", m.name, name_buf, name_cap, 0)
         _put_if(op, m.op)
-        _put_if(fit_output, 0)
+        # a class's own fit method with a query word (fit_transform, canned.json): its fit output word is that query's
+        # field, query + 1, which the fit's form and call then carry in their flags (`_method_for_call` finds the row by
+        # it); every other method has none
+        _put_if(fit_output, m.query + 1 if m.op == H_OP_FIT and m.query > 0 else 0)
         _put_if(inputs, m.inputs)
         _put_if(output, m.output)
         _put_if(output_dtype, -1)
@@ -2102,8 +2105,9 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
                                 dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, flags: Int, value: Int,
                                 result: Int) abi("C") -> Int:
     """THE FIT'S AND THE CANNED OPERATIONS' FORMS: records "member op=<op>", then X, y (a dense y of one column marked
-    MOJOLEARN_LAYOUT_Y_MATRIX: rank 2, n x 1) and sample_weight as arrays, then the keywords; fits nothing. A method's
-    one dst is written 1, 2, ..; a fit marks the state fitted with its shape; a fit whose X holds a missing value is
+    MOJOLEARN_LAYOUT_Y_MATRIX: rank 2, n x 1) and sample_weight as arrays, then the keywords, then the array block's
+    arrays by their keys; fits nothing. A method's one dst is written 1, 2, ..; a fit marks the state fitted with its
+    shape; a fit whose X holds a missing value is
     refused after the record; a RESULT method answers its canned group, an output left absent by its keyword marked 0
     in "@present"."""
     _put_if(result, 0)
@@ -2189,6 +2193,13 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             record += _describe_array(String("sample_weight"), weights, 1, ws, weights_dtype)
         for i in range(n_keywords):  # small-loop(the keywords of one call)
             record += _describe_value(i, keywords, kinds, numbers, integers, texts, tuples, handles)
+        if n_arrays > 0 and arrays != 0 and ranks != 0 and array_dtypes != 0:
+            # the call's array block (a label set's samples, keyword arrays), each recorded as a function's arrays are
+            for i in range(n_arrays):  # small-loop(the block arrays of one call)
+                var key = _c_text(_word(array_keys, i)) if array_keys != 0 and _word(array_keys, i) != 0 else String("")
+                var rank = _word(ranks, i)
+                var shape_at = _word(shapes, i) if shapes != 0 else 0
+                record += _describe_array(key, _word(arrays, i), rank, _extents(shape_at, rank), _word(array_dtypes, i))
         _keep(_LAST, record)
         _keep(_MEMBER, record)
         if value != 0:
