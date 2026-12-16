@@ -16,7 +16,7 @@ from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, TARGET_COLUMN, lib_sm
 from checks.vendor import COMPILED_VENDOR
 from x_decomp.householder_qr import qr_factor, qr_slice_count
 from core.fold_x_device import fold_x_fill
-from gemm.afn_apple_gate import AFN_GEMM_APPLE
+from x_decomp.fast_gates import DECOMP_FAST_GEMM_MMA
 from x_decomp.cells import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
 # TOMBSTONE: MOJOLEARN_SCOPED_GEMM_AUDIT (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
 # f59d913b0b. Same commit: the whole scoped G1/G2 adapter family (MOJOLEARN_SCOPED_GEMM_G1_TALL, _G1_DENSE, _G1_GRAM,
@@ -1784,7 +1784,8 @@ def gemm_scratch(m: Int, k: Int, n: Int) -> Int:
 #: is the matrix unit's (FAST's fold order is free).
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_GEMM_MMA_OFF (old path, EXP:435 DROPPED-slower; the FAST Apple MMA GEMM is the default) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at f899386021.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_GEMM_MMA_OFF.patch; record in docs/TOMBSTONES.md.
-comptime DECOMP_FAST_GEMM_MMA = AFN_GEMM_APPLE
+# (`comptime DECOMP_FAST_GEMM_MMA = AFN_GEMM_APPLE` is in the leaf x_decomp/fast_gates.mojo, imported above and still
+# found under this module's name: the MCD switch there reads it, and a switch leaf must not import this module.)
 # (DFG_BLOCK_TARGET and DFG_MIN_SPLIT_STEPS are in x_decomp/cells.mojo, imported above; the launcher
 # `_launch_gemm_mma` is in the fast-only x_decomp/device_fast.mojo, imported inside `launch_gemm`'s
 # `comptime if DECOMP_FAST_GEMM_MMA` branch.)
