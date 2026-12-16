@@ -3114,7 +3114,7 @@
         "expect": [{"of": "shap_values", "shape": [2, 3]},
                    {"of": "shap_values", "values": [-0.75, 0.0, 0.0, 0.25, 0.0, 0.0], "tolerance": 1e-6}]}
      ]},
-    {"name": "tree_explainer_no_data_host_forest_without_counts_refused", "fixture": "The same stump made WITHOUT n_node_samples holds no node counts, so TreeExplainer made over it without data is refused in words that name the argument (xtrees/explain_member.mojo _NO_COUNTS); a wrong-length n_node_samples is refused at the construction",
+    {"name": "tree_explainer_no_data_host_forest_without_counts_refused", "fixture": "The same stump made WITHOUT n_node_samples holds no node counts, so TreeExplainer made over it without data is refused in words that name the argument (xtrees/explain_member.mojo _NO_COUNTS); a wrong-length n_node_samples, and one whose split node is not its two children's sum, are refused at the construction",
      "calls": [
        {"make": {"estimator": "HostForest", "construct": [{"param": "estimator", "kind": "str", "value": "RandomForestRegressor"},
                    {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
@@ -3127,7 +3127,13 @@
                    {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
                    {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},
                    {"param": "n_trees", "kind": "int", "value": 1}, {"param": "num_outputs", "kind": "int", "value": 1},
-                   {"param": "n_node_samples", "kind": "array", "value": [4, 1]}]}, "as": "$short", "refusal": {"contains": "n_node_samples must hold one value per node (3), got 2"}}
+                   {"param": "n_node_samples", "kind": "array", "value": [4, 1]}]}, "as": "$short", "refusal": {"contains": "n_node_samples must hold one value per node (3), got 2"}},
+       {"make": {"estimator": "HostForest", "construct": [{"param": "estimator", "kind": "str", "value": "RandomForestRegressor"},
+                   {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
+                   {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
+                   {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},
+                   {"param": "n_trees", "kind": "int", "value": 1}, {"param": "num_outputs", "kind": "int", "value": 1},
+                   {"param": "n_node_samples", "kind": "array", "value": [5, 1, 3]}]}, "as": "$unsummed", "refusal": {"contains": "node 0 holds 5 but its two children hold 1 and 3"}}
      ]},
     {"name": "cases2_misca2_kernel_explainer_additive","fixture": "capi/tests/smoke_misca2.h:123-196 (7346f9a9e9) ma2_explainers: a LinearRegression fitted on the same two features; KernelExplainer(model = it, data = the 8 x 2 rows, random_state 0): every coalition enumerated, per row the values plus expected_value equal the model's prediction within 1e-3 (the solve's efficiency) (lane cases2)",
      "calls": [
