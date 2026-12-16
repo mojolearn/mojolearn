@@ -52,7 +52,7 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code, UTF8_POLICY_TEXT
 from core.py_str_repr import py_str_repr
 from tokenizer.tokenizer_json_repr import _json_value_repr  # lane untangle-nn: the word only, not the member
-from tokenizer.vocab import VocabTokenizer
+from tokenizer.vocab import VocabTokenizer, SP_LSTRIP, SP_RSTRIP
 from tokenizer.gpu.vocab_gpu import vocab_gpu_load_tokenizer, vocab_gpu_free, vocab_gpu_encode, vocab_gpu_decode
 from tokenizer.impl.pretokenize import DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS
 
@@ -116,6 +116,7 @@ struct HfTokSettings(Copyable, Movable):
     var added_names: List[String]
     var added_ids: List[Int]
     var added_special: List[Bool]  # False: matched in every text (tokenizer.json "special": false)
+    var added_strip: List[Int]     # tokenizer/vocab.mojo SP_LSTRIP | SP_RSTRIP per token (tokenizer.json only)
     var normalizer: String       # "" None, else its text
     var bos_ids: List[Int]
     var eos_ids: List[Int]
@@ -129,6 +130,7 @@ struct HfTokSettings(Copyable, Movable):
         self.added_names = List[String]()
         self.added_ids = List[Int]()
         self.added_special = List[Bool]()
+        self.added_strip = List[Int]()
         self.normalizer = String()
         self.bos_ids = List[Int]()
         self.eos_ids = List[Int]()
@@ -191,7 +193,9 @@ def _finish(var tok: VocabTokenizer, s: HfTokSettings) raises -> HfTokenizer:
         tokenizer_append_bytes(arena, b)
         # the constructor's `added` mapping names special tokens; a tokenizer.json gives each token's flag
         special.append(s.added_special[k] if k < len(s.added_special) else True)
-    tok.set_specials(arena, lengths, s.added_ids, special)
+    # the constructor's tokens take no whitespace; a tokenizer.json gives each token's lstrip / rstrip
+    var strip = s.added_strip.copy() if len(s.added_strip) == len(s.added_names) else List[Int]()
+    tok.set_specials(arena, lengths, s.added_ids, special, strip)
     tok.digits = s.digits
     var t = HfTokenizer(tok^)
     t.pattern = s.pattern
@@ -596,13 +600,13 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
             var id = _get(doc, e, "id")
             if content < 0 or doc.kind[content] != JSON_STRING or id < 0 or doc.kind[id] != JSON_NUMBER:
                 raise Error("tokenizer: added token lacks string content or int id")
-            # lstrip / rstrip / single_word change where Hugging Face matches the token (whitespace taken in, word
-            # edges required); this reader matches the content alone, so a token asking for them is refused naming it
-            for which in range(3):  # small-loop(the three match options)
-                var key = String("lstrip") if which == 0 else (String("rstrip") if which == 1 else String("single_word"))
-                if _truthy(doc, _get(doc, e, key)):
-                    raise Error("tokenizer: added token " + py_str_repr(doc.text[content]) + " with " + key
-                                + " true is not supported yet")
+            # lstrip / rstrip take the whitespace beside the token into it (tokenizer/vocab.mojo, Hugging Face's
+            # find_matches; RoBERTa's <mask> has lstrip); single_word (word edges required) is refused naming it
+            if _truthy(doc, _get(doc, e, "single_word")):
+                raise Error("tokenizer: added token " + py_str_repr(doc.text[content])
+                            + " with single_word true is not supported yet")
+            var strip = (SP_LSTRIP if _truthy(doc, _get(doc, e, "lstrip")) else 0) | (
+                SP_RSTRIP if _truthy(doc, _get(doc, e, "rstrip")) else 0)
             # "special": false is matched in every text (Hugging Face's added vocabulary); a file without the
             # key keeps the former reading, a special token
             var flag = _get(doc, e, "special")
@@ -615,10 +619,12 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
             if at >= 0:
                 s.added_ids[at] = value
                 s.added_special[at] = special
+                s.added_strip[at] = strip
             else:
                 s.added_names.append(doc.text[content].copy())
                 s.added_ids.append(value)
                 s.added_special.append(special)
+                s.added_strip.append(strip)
     var vocab = _get(doc, model, "vocab")
     if vocab < 0 or doc.kind[vocab] != JSON_OBJECT:
         raise Error("tokenizer: model.vocab is not an object")

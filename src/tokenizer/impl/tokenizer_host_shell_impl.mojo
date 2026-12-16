@@ -959,7 +959,12 @@ def vocab_fingerprint_hex(tok: VocabTokenizer, tail: List[UInt8]) -> String:
     for i in range(len(tok.sp_id)):
         # an added token matched in every text (tokenizer.json "special": false) encodes differently from a special
         # one, so it is marked in the stream; a special token's words are the former ones
-        var always = String("n:") if tok.sp_special[i] == 0 else String("")
+        var always = String("n:") if (tok.sp_special[i] & 1) == 0 else String("")
+        # lstrip / rstrip (tokenizer/vocab.mojo SP_LSTRIP 2, SP_RSTRIP 4) take whitespace in: marked the same way
+        if (tok.sp_special[i] & 2) != 0:
+            always += "l:"
+        if (tok.sp_special[i] & 4) != 0:
+            always += "r:"
         tokenizer_append_bytes(
             stream, string_bytes(String(tok.sp_id[i]) + ":" + String(tok.sp_length[i]) + ":" + always)
         )

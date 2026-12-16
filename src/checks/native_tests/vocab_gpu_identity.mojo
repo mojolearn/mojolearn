@@ -19,7 +19,9 @@ is matched with allow_special False too (the host's `n_always`); the table ends 
 id with no token, `table_from_tokens(..., holes=True)`), which decode refuses on both columns; and
 every pattern runs with the Digits step off, isolating each number, and keeping number runs, over
 texts with ASCII, Arabic-Indic, superscript, fraction and Bengali numbers, a space before a digit
-and digits beside added tokens."""
+and digits beside added tokens. Added tokens with lstrip (`<m>`), rstrip (`<r>`, not special) and
+both (`<lr>`) take ASCII and non-ASCII whitespace (U+3000, U+00A0, U+2003, U+0085) beside them,
+never into the previous token, on both columns."""
 from std.testing import TestSuite, assert_equal, assert_true
 
 from tokenizer.encoding import string_bytes
@@ -50,8 +52,10 @@ def _tokenizer(pattern: Int, digits: Int = DIGITS_NONE) raises -> VocabTokenizer
     var top = ranks.n_tokens()
     var tok = VocabTokenizer(ranks^, builtin_unicode_classes(), pattern)
     tok.digits = digits
-    var specials: List[String] = ["<|endoftext|>", "<|end", "<|e", "aa", "\n <sep>"]
-    var special: List[Bool] = [True, True, True, False, True]
+    var specials: List[String] = ["<|endoftext|>", "<|end", "<|e", "aa", "\n <sep>", "<m>", "<r>", "<lr>"]
+    var special: List[Bool] = [True, True, True, False, True, True, False, True]
+    # lstrip (2) on <m>, rstrip (4) on <r> (matched in every text), both on <lr> (tokenizer/vocab.mojo SP_*)
+    var strip: List[Int] = [0, 0, 0, 0, 0, 2, 4, 6]
     var sp_arena = List[UInt8]()
     var sp_lengths = List[Int]()
     var sp_ids = List[Int]()
@@ -61,7 +65,7 @@ def _tokenizer(pattern: Int, digits: Int = DIGITS_NONE) raises -> VocabTokenizer
             sp_arena.append(bytes[k])
         sp_lengths.append(len(bytes))
         sp_ids.append(top + 3 + i)
-    tok.set_specials(sp_arena, sp_lengths, sp_ids, special)
+    tok.set_specials(sp_arena, sp_lengths, sp_ids, special, strip)
     return tok^
 
 
@@ -89,6 +93,8 @@ def _texts() -> List[List[UInt8]]:
         "in 2026, 7 of 10 x1y22z333",
         "٣٤٥ arabic ½ ² ৩ 🙂🙂 9🙂",
         "aa1aa22<|endoftext|>3<|e4\n <sep>55",
+        "x \t <m>y<m>  <r> 　 z<lr>\n\n<m><r>  ",
+        " <m>aa  <m><lr> <lr>  5<r> 9",
     ]
     var out = List[List[UInt8]]()
     for i in range(len(texts)):

@@ -21,11 +21,13 @@ ENCODE (`vocab_gpu_encode_device`):
   added tokens (allow_special and the file has some). The host splits leftmost first, the longer
      content winning a tie in position: from i it takes the first position p >= i where any added
      token matches, the first token (in its order) matching there, encodes [i, p) alone and goes
-     on at p + its length. Per byte the first matching token (`vgpu_special_match_kernel`); the
-     host's walk is then the chain 0, s(0), s(s(0)), ... with s(p) = p + length where a token
-     matches at p and p + 1 elsewhere, which `cut_chain_marks` (tokenizer/gpu/pretokenize_gpu.mojo)
-     finds by pointer jumping. A token is CHOSEN where the chain stands on a match. The chosen
-     tokens' starts and ends cut the text into segments (an integer scan packs them as segment
+     on at p + its length. Per byte the first matching token among those starting with that byte
+     (`vgpu_special_match_kernel`, the host's first-byte buckets); the host's walk is then the chain
+     0, s(0), s(s(0)), ... with s(p) = p + length (+ the whitespace after it with rstrip) where a
+     token matches at p and p + 1 elsewhere, which `cut_chain_marks` (tokenizer/gpu/pretokenize_gpu.mojo)
+     finds by pointer jumping. A token is CHOSEN where the chain stands on a match; with lstrip its
+     piece starts at the whitespace before it that the chain walked. The chosen pieces' starts and
+     ends cut the text into segments (an integer scan packs them as segment
      offsets; the tail is filled with n so the segment count stays a bound known on the host);
      a token is a segment of its own.
   pieces. The units of every segment (`gpu_unit_kernel`, bounded by its segment), then for GPT-2
@@ -50,7 +52,9 @@ from tokenizer.impl.pretokenize import (
     PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS,
     digits_cut_before,
 )
-from tokenizer.vocab import VocabTokenizer
+from tokenizer.vocab import (
+    VocabTokenizer, SP_SPECIAL, SP_LSTRIP, SP_RSTRIP, added_white_space, first_byte_buckets,
+)
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_LEN, S_TOTAL
 from tokenizer.gpu.bpe_gpu import (
     G_BAD, G_NONE, I32P, I64P, U8P, BpeGpuClasses, bpe_gpu_ctx, gpu_unit_kernel, gpu_start_kernel,
@@ -81,6 +85,8 @@ struct VocabGpuTable(Movable):
     var sp_id: DeviceBuffer[DType.int64]
     var sp_special: DeviceBuffer[DType.int64]
     var added_of: DeviceBuffer[DType.int64]
+    var sp_first: DeviceBuffer[DType.int64]
+    var sp_by_first: DeviceBuffer[DType.int64]
     var tprio: DeviceBuffer[DType.int64]
     var tleft: DeviceBuffer[DType.int64]
     var rank_rule: Int
@@ -114,12 +120,20 @@ struct VocabGpuTable(Movable):
         self.nadded = nadded
         self.pattern = pattern
         self.digits = digits
-        # the added tokens matched in every text, counted once at load (the host's `n_always`)
+        # the added tokens matched in every text, counted once at load (the host's `n_always`), and their
+        # first-byte buckets (tokenizer/vocab.mojo `first_byte_buckets`, the host split's same table)
         var flags = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sp_special_addr)
+        var h_arena = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sp_arena_addr)
+        var h_off = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sp_off_addr)
         self.n_always = 0
+        var firsts = List[Int](capacity=nsp)
         for r in range(nsp):  # small-loop(the added tokens, once per load)
-            if flags[r] == 0:
+            if (flags[r] & SP_SPECIAL) == 0:
                 self.n_always += 1
+            firsts.append(Int(h_arena[h_off[r]]))
+        var h_first = List[Int]()
+        var h_by_first = List[Int]()
+        first_byte_buckets(firsts, h_first, h_by_first)
         self.classes = BpeGpuClasses(ctx, builtin_unicode_classes())
         self.arena = ctx.enqueue_create_buffer[DType.uint8](max(arena_bytes, 1))
         self.toff = ctx.enqueue_create_buffer[DType.int64](ntok)
@@ -148,33 +162,42 @@ struct VocabGpuTable(Movable):
         if nrule > 0:
             _up64(ctx, self.tprio, prio_addr, nrule)
             _up64(ctx, self.tleft, left_addr, nrule)
+        self.sp_first = ctx.enqueue_create_buffer[DType.int64](257)
+        self.sp_by_first = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
+        _up64(ctx, self.sp_first, Int(h_first.unsafe_ptr()), 257)
+        _up64(ctx, self.sp_by_first, Int(h_by_first.unsafe_ptr()), nsp)
         # The caller's host spans are read by the copies above until the context runs them.
         ctx.synchronize()
+        _ = len(h_first)
+        _ = len(h_by_first)
 
 
 # ------------------------------------------------------------------ encode kernels
 
 
-def vgpu_special_match_kernel(text: U8P, n: Int64, sp_arena: U8P, sp_off: I64P, sp_len: I64P, nsp: Int64,
-                              sp_special: I64P, allow: Int64, sm: I32P):
+def vgpu_special_match_kernel(text: U8P, n: Int64, sp_arena: U8P, sp_off: I64P, sp_len: I64P,
+                              sp_first: I64P, sp_by_first: I64P, sp_special: I64P, allow: Int64, sm: I32P):
     """One thread per position p in [0, n]: the first added token (in the host's order) whose
-    content matches at p and ends inside the text, or -1 (always -1 at n). Without `allow` a
-    special token takes no part (the host's `encode` skips it the same way)."""
+    content matches at p and ends inside the text, or -1 (always -1 at n): the tokens of the
+    bucket of p's byte only (the host's `_match_at`). Without `allow` a special token takes no
+    part (the host's `encode` skips it the same way)."""
     var b = _gtid()
     var m = Int(n)
     if b > m:
         return
     var found = -1
     if b < m:
-        for r in range(Int(nsp)):
-            if allow == 0 and sp_special[r] != 0:
+        var c = Int(text[b])
+        for q in range(Int(sp_first[c]), Int(sp_first[c + 1])):
+            var r = Int(sp_by_first[q])
+            if allow == 0 and (Int(sp_special[r]) & SP_SPECIAL) != 0:
                 continue
             var k = Int(sp_len[r])
             if b + k > m:
                 continue
             var o = Int(sp_off[r])
             var hit = True
-            for j in range(k):
+            for j in range(1, k):
                 if text[b + j] != sp_arena[o + j]:
                     hit = False
                     break
@@ -184,9 +207,22 @@ def vgpu_special_match_kernel(text: U8P, n: Int64, sp_arena: U8P, sp_off: I64P, 
     sm.unsafe_store(b, Int32(found))
 
 
-def vgpu_special_step_kernel(sm: I32P, sp_len: I64P, n: Int64, step: I32P):
-    """One thread per position p in [0, n]: the host split's step from p (past the matching token,
-    or one byte on); n at n."""
+@always_inline
+def _white_fwd_dev(text: U8P, e: Int, m: Int) -> Int:
+    """rstrip on the device: past the whitespace codepoints starting at `e` (the host's `_white_fwd`,
+    the class `added_white_space`)."""
+    var q = e
+    while q < m:
+        var cp = _decode_cp(text, q, m)
+        if not added_white_space(cp):
+            break
+        q += _width(cp)
+    return q
+
+
+def vgpu_special_step_kernel(text: U8P, sm: I32P, sp_len: I64P, sp_special: I64P, n: Int64, step: I32P):
+    """One thread per position p in [0, n]: the host split's step from p (past the matching token
+    and, with rstrip, the whitespace after it; or one byte on); n at n."""
     var p = _gtid()
     var m = Int(n)
     if p > m:
@@ -195,13 +231,24 @@ def vgpu_special_step_kernel(sm: I32P, sp_len: I64P, n: Int64, step: I32P):
         step.unsafe_store(p, Int32(m))
         return
     var r = Int(sm[p])
-    step.unsafe_store(p, Int32(p + Int(sp_len[r])) if r >= 0 else Int32(p + 1))
+    if r < 0:
+        step.unsafe_store(p, Int32(p + 1))
+        return
+    var e = p + Int(sp_len[r])
+    if (Int(sp_special[r]) & SP_RSTRIP) != 0:
+        e = _white_fwd_dev(text, e, m)
+    step.unsafe_store(p, Int32(e))
 
 
-def vgpu_special_chosen_kernel(sm: I32P, on: I32P, sp_len: I64P, n: Int64, spk: I32P, bflag: I32P):
-    """One thread per position p in [0, n]: spk[p] = the token chosen at p (the chain stands on a
-    match there) or -1; the segment boundaries (0, n, every chosen token's start and end) are
-    marked 1 in `bflag` (zeroed by the caller; only 1s are stored, so overlapping marks agree)."""
+def vgpu_special_chosen_kernel(text: U8P, sm: I32P, on: I32P, sp_len: I64P, sp_special: I64P, n: Int64,
+                               spk: I32P, spr: I32P, plen: I64P, bflag: I32P):
+    """One thread per position p in [0, n]: where the chain stands on a match at b, the chosen
+    token's piece [s, e): s = b, or with lstrip the start of the whitespace codepoints before b that
+    the chain walked byte by byte (never into the previous token: the host's `_white_back` bound),
+    e = b + its length, with rstrip past the whitespace after it. At s: spk[s] = s, spr[s] = the
+    token, plen[s] = e - s (spk and spr filled with -1 by the caller; only chosen pieces are
+    written, so no two threads store one word). The segment boundaries (0, n, every piece's start
+    and end) are marked 1 in `bflag` (zeroed by the caller; only 1s are stored)."""
     var b = _gtid()
     var m = Int(n)
     if b > m:
@@ -209,19 +256,41 @@ def vgpu_special_chosen_kernel(sm: I32P, on: I32P, sp_len: I64P, n: Int64, spk: 
     if b == 0 or b == m:
         bflag.unsafe_store(b, Int32(1))
     if b == m:
-        spk.unsafe_store(b, Int32(-1))
         return
     var r = Int(sm[b])
-    if on[b] != 0 and r >= 0:
-        spk.unsafe_store(b, Int32(r))
-        bflag.unsafe_store(b, Int32(1))
-        bflag.unsafe_store(b + Int(sp_len[r]), Int32(1))
-    else:
-        spk.unsafe_store(b, Int32(-1))
+    if on[b] == 0 or r < 0:
+        return
+    var flags = Int(sp_special[r])
+    var e = b + Int(sp_len[r])
+    if (flags & SP_RSTRIP) != 0:
+        e = _white_fwd_dev(text, e, m)
+    var s = b
+    if (flags & SP_LSTRIP) != 0:
+        while s > 0:
+            var found = False
+            for w in range(1, 5):
+                var q = s - w
+                if q < 0:
+                    break
+                var cq = _decode_cp(text, q, m)
+                if cq >= 0 and _width(cq) == w:
+                    # a free byte: the chain stood there and chose no token (not inside the previous one)
+                    if added_white_space(cq) and on[q] != 0 and sm[q] < 0:
+                        s = q
+                        found = True
+                    break
+            if not found:
+                break
+    spk.unsafe_store(s, Int32(s))
+    spr.unsafe_store(s, Int32(r))
+    plen.unsafe_store(s, Int64(e - s))
+    bflag.unsafe_store(s, Int32(1))
+    bflag.unsafe_store(e, Int32(1))
 
 
 def vgpu_special_tflag_kernel(spk: I32P, sp_len: I64P, n: Int64, tflag: U8P):
-    """One thread per byte (GPT-2): a chosen token's segment is one piece of flag 2."""
+    """One thread per byte (GPT-2): a chosen token's piece is one piece of flag 2 (`sp_len[spk[b]]` is
+    the piece length: the caller passes plen, indexed by the piece start)."""
     var b = _gtid()
     if b >= Int(n):
         return
@@ -245,20 +314,21 @@ def vgpu_llama_tflag_kernel(on: I32P, spk: I32P, n: Int64, tflag: U8P):
         tflag.unsafe_store(b, UInt8(1) if on[b] != 0 else UInt8(0))
 
 
-def vgpu_special_id_kernel(spk: I32P, sp_id: I64P, n: Int64, outi: I32P):
+def vgpu_special_id_kernel(spr: I32P, sp_id: I64P, n: Int64, outi: I32P):
     """One thread per byte: a chosen token's piece (one id, written by the merge kernel as a
     placeholder) becomes its id."""
     var b = _gtid()
     if b >= Int(n):
         return
-    var r = Int(spk[b])
+    var r = Int(spr[b])
     if r >= 0:
         outi.unsafe_store(b, Int32(sp_id[r]))
 
 
 def vgpu_cover_kernel(spk: I32P, sp_len: I64P, n: Int64, cover: U8P):
     """One thread per byte: the bytes after a chosen token's first, inside it, marked 1 in
-    `cover` (zeroed by the caller): no Digits boundary falls inside an added token."""
+    `cover` (zeroed by the caller): no Digits boundary falls inside an added token's piece
+    (`sp_len[spk[b]]` its length: the caller passes plen)."""
     var b = _gtid()
     if b >= Int(n):
         return
@@ -383,7 +453,12 @@ def vocab_gpu_encode_device(
     # Segment offsets: [0, n] without added tokens or Digits; with them, every boundary packed in order
     # and the tail filled with n (n + 1 segments at most, the trailing ones empty at n).
     var d_offs = ctx.enqueue_create_buffer[DType.int64](n + 2)
+    # A chosen added token's piece [s, e) (`vgpu_special_chosen_kernel`): spk[s] = s, spr[s] = the token,
+    # plen[s] = e - s; -1 elsewhere. The piece kernels read plen through spk as they read a length.
     var spk = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var spr = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var plen = ctx.enqueue_create_buffer[DType.int64](n + 1)
+    spk.enqueue_fill(Int32(-1))
     var ndocs = 1
     var offs_host: List[Int64] = [Int64(0), Int64(n)]
     if has_sp or has_digits:
@@ -394,29 +469,29 @@ def vocab_gpu_encode_device(
             var sm = ctx.enqueue_create_buffer[DType.int32](n + 1)
             var step = ctx.enqueue_create_buffer[DType.int32](n + 1)
             var on0 = ctx.enqueue_create_buffer[DType.int32](n + 1)
+            spr.enqueue_fill(Int32(-1))
             ctx.enqueue_function[vgpu_special_match_kernel](
-                text, Int64(n), _p8(t.sp_arena), _p64(t.sp_off), _p64(t.sp_len), Int64(t.nsp), _p64(t.sp_special),
-                Int64(1) if allow else Int64(0), _p32(sm), grid_dim=nblk1, block_dim=BPE_TPB,
+                text, Int64(n), _p8(t.sp_arena), _p64(t.sp_off), _p64(t.sp_len), _p64(t.sp_first),
+                _p64(t.sp_by_first), _p64(t.sp_special), Int64(1) if allow else Int64(0), _p32(sm),
+                grid_dim=nblk1, block_dim=BPE_TPB,
             )
-            ctx.enqueue_function[vgpu_special_step_kernel](_p32(sm), _p64(t.sp_len), Int64(n), _p32(step),
-                                                           grid_dim=nblk1, block_dim=BPE_TPB)
+            ctx.enqueue_function[vgpu_special_step_kernel](text, _p32(sm), _p64(t.sp_len), _p64(t.sp_special),
+                                                           Int64(n), _p32(step), grid_dim=nblk1, block_dim=BPE_TPB)
             cut_chain_marks(ctx, _p32(step), on0, n + 1)
             ctx.enqueue_function[vgpu_special_chosen_kernel](
-                _p32(sm), _p32(on0), _p64(t.sp_len), Int64(n), _p32(spk), _p32(bflag), grid_dim=nblk1,
-                block_dim=BPE_TPB,
+                text, _p32(sm), _p32(on0), _p64(t.sp_len), _p64(t.sp_special), Int64(n), _p32(spk), _p32(spr),
+                _p64(plen), _p32(bflag), grid_dim=nblk1, block_dim=BPE_TPB,
             )
             ctx.synchronize()
             _ = sm^
             _ = step^
             _ = on0^
-        else:
-            spk.enqueue_fill(Int32(-1))
         if has_digits:
             # The Digits step inside every segment between added tokens (the host cuts each segment alone)
             var cover = ctx.enqueue_create_buffer[DType.uint8](n + 1)
             cover.enqueue_fill(UInt8(0))
             if has_sp:
-                ctx.enqueue_function[vgpu_cover_kernel](_p32(spk), _p64(t.sp_len), Int64(n), _p8(cover),
+                ctx.enqueue_function[vgpu_cover_kernel](_p32(spk), _p64(plen), Int64(n), _p8(cover),
                                                         grid_dim=nblk, block_dim=BPE_TPB)
             ctx.enqueue_function[vgpu_digit_cut_kernel](
                 text, Int64(n), _p8(cover), Int64(1) if has_sp else Int64(0), Int64(t.digits),
@@ -433,7 +508,6 @@ def vocab_gpu_encode_device(
         _ = bflag^
         _ = bpfx^
     else:
-        spk.enqueue_fill(Int32(-1))
         _up64(ctx, d_offs, Int(offs_host.unsafe_ptr()), 2)
     var mflag = ctx.enqueue_create_buffer[DType.uint8](n)
     var ustart = ctx.enqueue_create_buffer[DType.uint8](n)
@@ -459,11 +533,11 @@ def vocab_gpu_encode_device(
             _p8(tflag), grid_dim=nblk, block_dim=BPE_TPB,
         )
         if has_sp:
-            ctx.enqueue_function[vgpu_special_tflag_kernel](_p32(spk), _p64(t.sp_len), Int64(n), _p8(tflag),
+            ctx.enqueue_function[vgpu_special_tflag_kernel](_p32(spk), _p64(plen), Int64(n), _p8(tflag),
                                                             grid_dim=nblk, block_dim=BPE_TPB)
     else:
         cut_llama_marks(ctx, text, _p64(d_offs), ndocs, n, 3 if t.pattern == PATTERN_LLAMA3 else 1, _p8(ustart),
-                        _p8(ulen), _p8(ucls), _p32(spk), _p64(t.sp_len), has_sp, on, st)
+                        _p8(ulen), _p8(ucls), _p32(spk), _p64(plen), has_sp, on, st)
         ctx.enqueue_function[vgpu_llama_tflag_kernel](_p32(on), _p32(spk), Int64(n), _p8(tflag),
                                                       grid_dim=nblk, block_dim=BPE_TPB)
     ctx.enqueue_function[gpu_merge_kernel](
@@ -474,7 +548,7 @@ def vocab_gpu_encode_device(
         grid_dim=nblk, block_dim=BPE_TPB,
     )
     if has_sp:
-        ctx.enqueue_function[vgpu_special_id_kernel](_p32(spk), _p64(t.sp_id), Int64(n), _p32(outi),
+        ctx.enqueue_function[vgpu_special_id_kernel](_p32(spr), _p64(t.sp_id), Int64(n), _p32(outi),
                                                      grid_dim=nblk, block_dim=BPE_TPB)
     _scan(ctx, _p32(cnt), _p32(pfx), st, n)
     ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n),
@@ -483,6 +557,8 @@ def vocab_gpu_encode_device(
     _ = len(offs_host)
     _ = d_offs^
     _ = spk^
+    _ = spr^
+    _ = plen^
     _ = mflag^
     _ = ustart^
     _ = ulen^
