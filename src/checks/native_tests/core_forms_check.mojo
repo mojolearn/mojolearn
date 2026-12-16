@@ -29,7 +29,7 @@ from core.member_schema_types import (
     SCHEMA_UNTYPED_INTEGERS, SCHEMA_UNTYPED_BOOLS_MASK, SCHEMA_UNTYPED_TEXTS,
 )
 from core.member_untyped import untyped_resolve, UNTYPED_MARK, UNTYPED_BOOLS_MARK
-from core.answer_fields import answer_grid_candidates, answer_value_fields
+from core.answer_fields import answer_grid_candidates, answer_value_fields, ANSWER_DTYPE_ESTIMATOR
 from core.result_store import ResultArray, ResultNesting, RESULT_FORM_LIST, RESULT_FORM_MAPPING, result_copy_planes
 from core.admission_array import admission_array, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, ADMIT_STRIDED_WORDS
 from core.admission_array import ADMIT_STRIDED_IMAG_PLANE
@@ -92,6 +92,38 @@ def test_b3_grid_candidates_are_their_values() raises:
     except:
         refused = True
     require(refused, "a pick past its entry's three values was read")
+    # an entry of estimators (python_capi/tests/test_runtime.py, git history,
+    # test_parameter_grid_answers_an_estimator_candidate_as_the_callers_object: ParameterGrid({"estimator": [a, b]})):
+    # each candidate answers the handle the caller GAVE, an ESTIMATOR field, never a new state, so the adapter reads it
+    # back as the caller's own object (test_stub_forms.py test_a_grid_candidate_estimator_is_read_back_as_the_callers_
+    # object)
+    var est_keys: List[String] = [String("estimator")]
+    var est_counts: List[Int] = [2]
+    var est_values = List[SchemaValue]()
+    var first = SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1001), String(""))
+    first.kind = SCHEMA_VALUE_ESTIMATOR
+    est_values.append(first^)
+    var second = SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2002), String(""))
+    second.kind = SCHEMA_VALUE_ESTIMATOR
+    est_values.append(second^)
+    var est_order: List[Int] = [0]
+    var est_choices: List[Int] = [0, 1]
+    var est_fields = List[ResultArray]()
+    var est_nesting = ResultNesting()
+    answer_grid_candidates(est_keys, est_counts, est_values, est_choices, est_order, 2, True, est_fields, est_nesting)
+    var e0 = _field_at(est_fields, String("0.estimator"))
+    var e1 = _field_at(est_fields, String("1.estimator"))
+    require(e0 >= 0 and e1 >= 0, "an estimator candidate's field is missing")
+    require(est_fields[e0].dtype == ANSWER_DTYPE_ESTIMATOR and _i64(est_fields[e0]) == 1001,
+            "candidate 0's estimator is not the handle given first, as an ESTIMATOR field")
+    require(est_fields[e1].dtype == ANSWER_DTYPE_ESTIMATOR and _i64(est_fields[e1]) == 2002,
+            "candidate 1's estimator is not the handle given second, as an ESTIMATOR field")
+    var est_one = List[ResultArray]()
+    var est_one_nesting = ResultNesting()
+    var est_pick: List[Int] = [1]
+    answer_grid_candidates(est_keys, est_counts, est_values, est_pick, est_order, 1, False, est_one, est_one_nesting)
+    require(len(est_one) == 1 and est_one[0].name == "estimator" and _i64(est_one[0]) == 2002,
+            "getitem 1's estimator is not the handle given second")
 
 
 def _untyped_array(var numbers: List[Float64], mark: Int64) -> SchemaValue:
