@@ -21,6 +21,10 @@ from tokenizer.token_model import (
     TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL, UNK_NONE, UNK_ABSENT,
 )
 from tokenizer.bpe_model import bpe_model
+from tokenizer.text_normalize import bert_normalizer_from_json
+from tokenizer.split_pretokenize import class_split_from_json
+from tokenizer.wordpiece import wordpiece_model
+from tokenizer.wordpiece_decoder import wordpiece_decoder_from_json
 
 
 def step_member(doc: JsonDoc, node: Int, key: String) -> Int:
@@ -144,7 +148,7 @@ def normalizer_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut st
     elif kind == "ByteLevel":
         steps.append(TextStep(NORM_BYTE_LEVEL))
     elif kind == "BertNormalizer":
-        raise Error("tokenizer: normalizer BertNormalizer is not supported yet")  # w418: steps.append(bert_normalizer_from_json(doc, node, tables))
+        steps.append(bert_normalizer_from_json(doc, node, tables))
     elif kind == "StripAccents":
         raise Error("tokenizer: normalizer StripAccents is not supported yet")  # w419: steps.append(...)
     elif kind == "Nmt":
@@ -200,13 +204,13 @@ def pre_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut steps: Li
             raise Error("tokenizer: FixedLength length must be at least 1")
         steps.append(step^)
     elif kind == "BertPreTokenizer":
-        raise Error("tokenizer: pre_tokenizer BertPreTokenizer is not supported yet")  # w418: steps.append(TextStep(PRE_BERT))
+        steps.append(class_split_from_json(doc, node, PRE_BERT, tables))
     elif kind == "Whitespace":
-        raise Error("tokenizer: pre_tokenizer Whitespace is not supported yet")  # w418: steps.append(TextStep(PRE_WHITESPACE))
+        steps.append(class_split_from_json(doc, node, PRE_WHITESPACE, tables))
     elif kind == "WhitespaceSplit":
-        raise Error("tokenizer: pre_tokenizer WhitespaceSplit is not supported yet")  # w418: steps.append(TextStep(PRE_WHITESPACE_SPLIT))
+        steps.append(class_split_from_json(doc, node, PRE_WHITESPACE_SPLIT, tables))
     elif kind == "Punctuation":
-        raise Error("tokenizer: pre_tokenizer Punctuation is not supported yet")  # w418: the step with step_behavior(doc, node, "Isolated")
+        steps.append(class_split_from_json(doc, node, PRE_PUNCTUATION, tables))
     else:
         raise Error("tokenizer: pre_tokenizer " + kind + " is not a step of the format")
 
@@ -253,7 +257,7 @@ def decoder_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut steps
         step.flag_a = step_flag(doc, node, String("cleanup"), True)
         steps.append(step^)
     elif kind == "WordPiece":
-        raise Error("tokenizer: decoder WordPiece is not supported yet")  # w418: steps.append(wordpiece_decoder_from_json(doc, node))
+        steps.append(wordpiece_decoder_from_json(doc, node))
     else:
         raise Error("tokenizer: decoder " + kind + " is not a step of the format")
 
@@ -328,7 +332,9 @@ def model_from_json(doc: JsonDoc, model: Int) raises -> TokenModel:
         model_vocab(doc, model, m)
         model_unk(doc, model, m)
     elif m.kind == MODEL_WORDPIECE:
-        raise Error("tokenizer: model WordPiece is not supported yet")  # w418: model_vocab, model_unk, wordpiece_model(doc, model, m)
+        model_vocab(doc, model, m)
+        model_unk(doc, model, m)
+        wordpiece_model(doc, model, m)
     else:
         raise Error("tokenizer: model Unigram is not supported yet")  # w419: unigram_model(doc, model, m)
     return m^

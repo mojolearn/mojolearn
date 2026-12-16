@@ -4,76 +4,43 @@
 """The character-class pre-tokenizer steps of a tokenizer.json and the split rule they share (Hugging Face tokenizers
 0.22.2, src/pre_tokenizers/{bert,whitespace,punctuation}.rs and src/tokenizer/normalizer.rs `split`).
 
-THE STEPS (`split_step_from_json`):
+THE STEPS (`class_split_from_json` fills the TextStep; the bodies have the pipeline's pre-tokenizer form):
 
-  WhitespaceSplit    split on every white-space character (White_Space), the character removed
-  Punctuation        split on every punctuation character (ASCII punctuation or general category P*), with the
-                     step's `behavior` (default Isolated)
-  BertPreTokenizer   WhitespaceSplit, then Punctuation Isolated on each piece
-  Whitespace         the pieces of the regex `\\w+|[^\\w\\s]+`: maximal runs of word characters and maximal runs of
-                     characters that are neither word nor white space; white space removed
+  WhitespaceSplit    `whitespace_split_pre`: split on every white-space character (White_Space), removed
+  Punctuation        `punctuation_pre`: split on every punctuation character (ASCII punctuation or general category
+                     P*) with the step's behavior (default Isolated)
+  BertPreTokenizer   `bert_pre_tokenize`: WhitespaceSplit, then Punctuation Isolated on each piece
+  Whitespace         `whitespace_pre`: the matches of the regex `\\w+|[^\\w\\s]+` (maximal runs of word characters,
+                     maximal runs of characters that are neither word nor white space), the rest removed; `\\w` is
+                     Alphabetic, every mark, Nd, Pc and Join_Control (the property index of Alphabetic is kept in
+                     the step's `number`)
 
-THE SPLIT RULE (`split_by_behavior`), general in every behavior the format names: a segment is cut into alternating
-spans, each MATCHED character a span of its own and the characters between matches one span; the behavior then
-decides the pieces:
+THE SPLIT RULE (`split_by_behavior`), general in every behavior of the format: a piece is cut into alternating spans,
+each MATCHED character a span of its own and the characters between two matches one span; then
 
   Removed             the matched spans are dropped
   Isolated            every span is a piece
-  MergedWithPrevious  a matched span joins the piece before it (the first, with none before, stands alone)
+  MergedWithPrevious  a matched span joins the piece before it (with none before, it stands alone)
   MergedWithNext      a matched span joins the piece after it (scanning from the end, symmetrically)
   Contiguous          consecutive spans with the same matched flag join
   invert              swaps the matched flag before the behavior
 
-and an empty piece is never kept. Any other split (a regex, a string) gives its spans to the same rule.
+and an empty piece is never kept (Pieces.add drops it). Any other split that has its spans can use the same rule.
 
-OUTPUT (the form every pre-tokenizer step of the tokenizer shares, as tokenizer/metaspace.mojo's): the kept bytes are
-appended to `text` and the offset in `text` where each piece starts to `starts` (a piece ends where the next starts,
-the last at `len(text)`); a segment with no piece appends nothing.
-
-Cost (AGENTS.md "Care"): one pass over the segment's code points (a binary search per code point off ASCII) and one
-over its spans; the bytes are copied once. Serial by nature within one segment; the callers run whole documents on
-separate cores.
+Cost (AGENTS.md "Care"): one pass over the piece's characters (a binary search over the category runs per character
+off ASCII) and one over its spans. Serial by nature within one piece; the pipeline runs documents and pieces on every
+core (tokenizer/pipeline.mojo).
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_STRING, json_member
-from tokenizer.impl.unicode_props import UnicodeProps, is_ascii_punctuation, utf8_at, utf8_width
-
-comptime SPLIT_REMOVED = 0
-comptime SPLIT_ISOLATED = 1
-comptime SPLIT_MERGED_WITH_PREVIOUS = 2
-comptime SPLIT_MERGED_WITH_NEXT = 3
-comptime SPLIT_CONTIGUOUS = 4
+from tokenizer.impl.unicode_steps import StepTables, char_at, UC_MARK, UC_ND, UC_PC, UC_PUNCTUATION
+from tokenizer.step_types import (
+    TextStep, Pieces, PRE_BERT, PRE_WHITESPACE, PRE_WHITESPACE_SPLIT, PRE_PUNCTUATION, SPLIT_REMOVED, SPLIT_ISOLATED,
+    SPLIT_MERGED_WITH_PREVIOUS, SPLIT_MERGED_WITH_NEXT, SPLIT_CONTIGUOUS,
+)
+from tokenizer.vocab import added_white_space
 
 comptime CLASS_WHITE_SPACE = 0
 comptime CLASS_PUNCTUATION = 1
-
-comptime PRE_WHITESPACE_SPLIT = 0
-comptime PRE_PUNCTUATION = 1
-comptime PRE_BERT = 2
-comptime PRE_WHITESPACE = 3
-
-
-struct SplitStep(Copyable, Movable):
-    """One character-class pre-tokenizer step: PRE_* and, for Punctuation, its SPLIT_* behavior."""
-
-    var kind: Int
-    var behavior: Int
-
-    def __init__(out self, kind: Int, behavior: Int):
-        self.kind = kind
-        self.behavior = behavior
-
-
-def split_step_kind(name: String) -> Int:
-    """The PRE_* of a pre-tokenizer type this module executes, or -1."""
-    if name == "WhitespaceSplit":
-        return PRE_WHITESPACE_SPLIT
-    if name == "Punctuation":
-        return PRE_PUNCTUATION
-    if name == "BertPreTokenizer":
-        return PRE_BERT
-    if name == "Whitespace":
-        return PRE_WHITESPACE
-    return -1
 
 
 def split_behavior_code(name: String) raises -> Int:
@@ -88,48 +55,80 @@ def split_behavior_code(name: String) raises -> Int:
         return SPLIT_MERGED_WITH_NEXT
     if name == "Contiguous":
         return SPLIT_CONTIGUOUS
-    raise Error("ValueError: tokenizer: split behavior " + name + " is not one of Removed, Isolated, "
-                + "MergedWithPrevious, MergedWithNext, Contiguous")
+    raise Error("tokenizer: split behavior " + name + " is not one of Removed, Isolated, MergedWithPrevious, "
+                + "MergedWithNext, Contiguous")
 
 
-def split_step_from_json(doc: JsonDoc, step: Int) raises -> SplitStep:
-    var t = json_member(doc, step, "type")
-    var name = doc.text[t].copy() if t >= 0 and doc.kind[t] == JSON_STRING else String("None")
-    var kind = split_step_kind(name)
-    if kind < 0:
-        raise Error("tokenizer: pre_tokenizer step " + name + " is not a character-class split")
-    var behavior = SPLIT_REMOVED
+def class_split_from_json(doc: JsonDoc, node: Int, kind: Int, mut tables: StepTables) raises -> TextStep:
+    """The step of kind PRE_BERT, PRE_WHITESPACE, PRE_WHITESPACE_SPLIT or PRE_PUNCTUATION; the tables it reads loaded
+    once."""
+    var step = TextStep(kind)
     if kind == PRE_PUNCTUATION:
-        behavior = SPLIT_ISOLATED
-        var b = json_member(doc, step, "behavior")
+        step.behavior = SPLIT_ISOLATED
+        var b = json_member(doc, node, "behavior")
         if b >= 0 and doc.kind[b] != JSON_NULL:
             if doc.kind[b] != JSON_STRING:
                 raise Error("TypeError: tokenizer: pre_tokenizer Punctuation behavior must be a string")
-            behavior = split_behavior_code(doc.text[b])
-    return SplitStep(kind, behavior)
+            step.behavior = split_behavior_code(doc.text[b])
+    else:
+        step.behavior = SPLIT_REMOVED
+    if kind != PRE_WHITESPACE_SPLIT:
+        tables.need_characters()
+    if kind == PRE_WHITESPACE:
+        tables.need_properties()
+        step.number = -1
+        for k in range(len(tables.property_names)):  # small-loop(the binary properties' names, once per load)
+            if tables.property_names[k] == "Alphabetic":
+                step.number = k
+        if step.number < 0:
+            raise Error("RuntimeError: tokenizer: the property table has no Alphabetic ranges")
+    return step^
 
 
 @always_inline
-def is_bert_punctuation(props: UnicodeProps, cp: Int) -> Bool:
-    """punctuation.rs `is_punc` and bert.rs `is_bert_punc`: ASCII punctuation or general category P*."""
+def is_bert_punctuation(tables: StepTables, cp: Int) -> Bool:
+    """punctuation.rs `is_punc` / bert.rs `is_bert_punc`: ASCII punctuation (Rust's `is_ascii_punctuation`) or
+    general category P*."""
+    if cp < 0:
+        return False
     if cp < 0x80:
-        return is_ascii_punctuation(cp)
-    return props.is_punctuation(cp)
+        return (cp >= 33 and cp <= 47) or (cp >= 58 and cp <= 64) or (cp >= 91 and cp <= 96) or (cp >= 123 and cp <= 126)
+    return tables.is_in(cp, UC_PUNCTUATION)
 
 
-@always_inline
-def _in_class(props: UnicodeProps, cls: Int, cp: Int) -> Bool:
-    if cls == CLASS_WHITE_SPACE:
-        return props.is_white_space(cp)
-    return is_bert_punctuation(props, cp)
+def _in_pairs(pairs: List[Int], cp: Int) -> Bool:
+    """Binary search over [first, last] pairs, ascending."""
+    var lo = 0
+    var hi = len(pairs) // 2 - 1
+    while lo <= hi:  # small-loop(one binary search)
+        var mid = (lo + hi) // 2
+        if cp < pairs[2 * mid]:
+            hi = mid - 1
+        elif cp > pairs[2 * mid + 1]:
+            lo = mid + 1
+        else:
+            return True
+    return False
 
 
-def class_spans(props: UnicodeProps, cls: Int, seg: Span[UInt8, _], mut begin: List[Int], mut end: List[Int],
+def is_word_char(step: TextStep, tables: StepTables, cp: Int) -> Bool:
+    """The regex class `\\w` (Unicode): Alphabetic, marks, Nd, Pc, Join_Control."""
+    if cp < 0:
+        return False
+    if cp < 0x80:
+        return (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122) or cp == 95
+    if cp == 0x200C or cp == 0x200D:
+        return True
+    if tables.is_in(cp, UC_MARK | (1 << UC_ND) | (1 << UC_PC)):
+        return True
+    return _in_pairs(tables.property_ranges[step.number], cp)
+
+
+def class_spans(tables: StepTables, cls: Int, piece: Span[UInt8, _], mut begin: List[Int], mut end: List[Int],
                 mut matched: List[Bool]):
-    """The spans of a character-predicate split (normalizer.rs `Pattern for Fn(char) -> bool`): every character of
-    the class a matched span of its own, the characters between two of them one unmatched span. An empty segment is
-    one empty unmatched span."""
-    var n = len(seg)
+    """The spans of a character-predicate split (normalizer.rs, `Pattern for Fn(char) -> bool`): every character of
+    the class a matched span of its own, the characters between two of them one unmatched span."""
+    var n = len(piece)
     if n == 0:
         begin.append(0)
         end.append(0)
@@ -137,18 +136,19 @@ def class_spans(props: UnicodeProps, cls: Int, seg: Span[UInt8, _], mut begin: L
         return
     var last = 0
     var p = 0
-    while p < n:  # small-loop(the bytes of one segment: one pass)
-        var w = utf8_width(seg[p])
-        if _in_class(props, cls, utf8_at(seg, p)):
+    while p < n:  # small-loop(the bytes of one piece: one pass)
+        var c = char_at(piece, p)
+        var hit = added_white_space(c[0]) if cls == CLASS_WHITE_SPACE else is_bert_punctuation(tables, c[0])
+        if hit:
             if last < p:
                 begin.append(last)
                 end.append(p)
                 matched.append(False)
             begin.append(p)
-            end.append(p + w)
+            end.append(p + c[1])
             matched.append(True)
-            last = p + w
-        p += w
+            last = p + c[1]
+        p += c[1]
     if n > last:
         begin.append(last)
         end.append(n)
@@ -157,17 +157,16 @@ def class_spans(props: UnicodeProps, cls: Int, seg: Span[UInt8, _], mut begin: L
 
 def split_by_behavior(begin: List[Int], end: List[Int], matched: List[Bool], behavior: Int, invert: Bool,
                       mut piece_begin: List[Int], mut piece_end: List[Int]):
-    """The pieces the behavior keeps from the spans (normalizer.rs `split`), empty pieces left out."""
+    """The pieces the behavior keeps from the spans (normalizer.rs `split`), empty ones left out."""
     var m = len(begin)
     var pb = List[Int](capacity=m)
     var pe = List[Int](capacity=m)
     if behavior == SPLIT_MERGED_WITH_NEXT:
-        # from the end: a matched span joins the piece after it
         var rb = List[Int](capacity=m)
         var re = List[Int](capacity=m)
         var previous = False
         var k = m - 1
-        while k >= 0:  # small-loop(the spans of one segment, backwards)
+        while k >= 0:  # small-loop(the spans of one piece, backwards)
             var hit = matched[k] != invert
             if hit and not previous and len(rb) > 0:
                 rb[len(rb) - 1] = begin[k]
@@ -183,7 +182,7 @@ def split_by_behavior(begin: List[Int], end: List[Int], matched: List[Bool], beh
             j -= 1
     else:
         var previous = False
-        for k in range(m):  # small-loop(the spans of one segment)
+        for k in range(m):  # small-loop(the spans of one piece)
             var hit = matched[k] != invert
             if behavior == SPLIT_REMOVED:
                 if not hit:
@@ -205,71 +204,74 @@ def split_by_behavior(begin: List[Int], end: List[Int], matched: List[Bool], beh
                     pb.append(begin[k])
                     pe.append(end[k])
             previous = hit
-    for k in range(len(pb)):  # small-loop(the pieces of one segment)
+    for k in range(len(pb)):  # small-loop(the pieces of one piece)
         if pe[k] > pb[k]:
             piece_begin.append(pb[k])
             piece_end.append(pe[k])
 
 
-def _emit(seg: Span[UInt8, _], pb: List[Int], pe: List[Int], mut text: List[UInt8], mut starts: List[Int]):
-    for k in range(len(pb)):  # small-loop(the pieces of one segment)
-        starts.append(len(text))
-        for i in range(pb[k], pe[k]):  # small-loop(the bytes of one piece)
-            text.append(seg[i])
-
-
-def class_split(props: UnicodeProps, cls: Int, behavior: Int, seg: Span[UInt8, _], mut piece_begin: List[Int],
+def class_split(tables: StepTables, cls: Int, behavior: Int, piece: Span[UInt8, _], mut piece_begin: List[Int],
                 mut piece_end: List[Int]):
-    """One character-class split of a segment: its pieces as byte ranges of `seg`."""
+    """One character-class split of a piece: its pieces as byte ranges of `piece`."""
     var b = List[Int]()
     var e = List[Int]()
     var f = List[Bool]()
-    class_spans(props, cls, seg, b, e, f)
+    class_spans(tables, cls, piece, b, e, f)
     split_by_behavior(b, e, f, behavior, False, piece_begin, piece_end)
 
 
-def _word_runs(props: UnicodeProps, seg: Span[UInt8, _], mut pb: List[Int], mut pe: List[Int]):
-    """The matches of `\\w+|[^\\w\\s]+` (leftmost, greedy): maximal runs of one class, word (1) or neither word nor
-    white space (2); white space (0) belongs to no match."""
-    var n = len(seg)
+def _add_all(piece: Span[UInt8, _], at_start: Bool, pb: List[Int], pe: List[Int], mut dst: Pieces):
+    for k in range(len(pb)):  # small-loop(the pieces of one piece)
+        dst.add(piece[pb[k] : pe[k]], at_start and pb[k] == 0)
+
+
+def whitespace_split_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+                         mut dst: Pieces) raises:
+    var pb = List[Int]()
+    var pe = List[Int]()
+    class_split(tables, CLASS_WHITE_SPACE, SPLIT_REMOVED, piece, pb, pe)
+    _add_all(piece, at_start, pb, pe, dst)
+
+
+def punctuation_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+                    mut dst: Pieces) raises:
+    var pb = List[Int]()
+    var pe = List[Int]()
+    class_split(tables, CLASS_PUNCTUATION, step.behavior, piece, pb, pe)
+    _add_all(piece, at_start, pb, pe, dst)
+
+
+def bert_pre_tokenize(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+                      mut dst: Pieces) raises:
+    """The white-space split (removed), then each piece split on punctuation (isolated)."""
+    var wb = List[Int]()
+    var we = List[Int]()
+    class_split(tables, CLASS_WHITE_SPACE, SPLIT_REMOVED, piece, wb, we)
+    for k in range(len(wb)):  # small-loop(the white-space pieces of one piece)
+        var qb = List[Int]()
+        var qe = List[Int]()
+        class_split(tables, CLASS_PUNCTUATION, SPLIT_ISOLATED, piece[wb[k] : we[k]], qb, qe)
+        for j in range(len(qb)):  # small-loop(the punctuation pieces of one piece)
+            var b = wb[k] + qb[j]
+            dst.add(piece[b : wb[k] + qe[j]], at_start and b == 0)
+
+
+def whitespace_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+                   mut dst: Pieces) raises:
+    """The matches of `\\w+|[^\\w\\s]+` (leftmost, greedy): maximal runs of word characters (class 1) or of characters
+    neither word nor white space (class 2); white space (class 0) belongs to no match."""
+    var n = len(piece)
     var p = 0
     var run_class = 0
     var run_start = 0
-    while p < n:  # small-loop(the bytes of one segment: one pass)
-        var cp = utf8_at(seg, p)
-        var c = 1 if props.is_word(cp) else (0 if props.is_white_space(cp) else 2)
-        if c != run_class:
+    while p < n:  # small-loop(the bytes of one piece: one pass)
+        var c = char_at(piece, p)
+        var cls = 1 if is_word_char(step, tables, c[0]) else (0 if added_white_space(c[0]) else 2)
+        if cls != run_class:
             if run_class != 0:
-                pb.append(run_start)
-                pe.append(p)
-            run_class = c
+                dst.add(piece[run_start:p], at_start and run_start == 0)
+            run_class = cls
             run_start = p
-        p += utf8_width(seg[p])
+        p += c[1]
     if run_class != 0 and n > run_start:
-        pb.append(run_start)
-        pe.append(n)
-
-
-def split_step_apply(step: SplitStep, props: UnicodeProps, seg: Span[UInt8, _], mut text: List[UInt8],
-                     mut starts: List[Int]):
-    """The step over one segment: its pieces' bytes appended to `text`, each piece's start to `starts`."""
-    var pb = List[Int]()
-    var pe = List[Int]()
-    if step.kind == PRE_WHITESPACE_SPLIT:
-        class_split(props, CLASS_WHITE_SPACE, SPLIT_REMOVED, seg, pb, pe)
-    elif step.kind == PRE_PUNCTUATION:
-        class_split(props, CLASS_PUNCTUATION, step.behavior, seg, pb, pe)
-    elif step.kind == PRE_WHITESPACE:
-        _word_runs(props, seg, pb, pe)
-    else:  # PRE_BERT: the white-space split, then each piece split on punctuation, isolated
-        var wb = List[Int]()
-        var we = List[Int]()
-        class_split(props, CLASS_WHITE_SPACE, SPLIT_REMOVED, seg, wb, we)
-        for k in range(len(wb)):  # small-loop(the white-space pieces of one segment)
-            var qb = List[Int]()
-            var qe = List[Int]()
-            class_split(props, CLASS_PUNCTUATION, SPLIT_ISOLATED, seg[wb[k] : we[k]], qb, qe)
-            for j in range(len(qb)):  # small-loop(the punctuation pieces of one piece)
-                pb.append(wb[k] + qb[j])
-                pe.append(wb[k] + qe[j])
-    _emit(seg, pb, pe, text, starts)
+        dst.add(piece[run_start:n], at_start and run_start == 0)

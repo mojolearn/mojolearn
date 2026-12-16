@@ -1,65 +1,41 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The `BertNormalizer` step of a tokenizer.json and the general bodies it composes (Hugging Face tokenizers 0.22.2,
-src/normalizers/bert.rs), each usable alone by any other step.
+"""The `BertNormalizer` step of a tokenizer.json (Hugging Face tokenizers 0.22.2, src/normalizers/bert.rs) and the
+general bodies it composes, each usable by any other step.
 
-THE OPTIONS (`bert_normalizer_from_json`; an absent or null member takes the format's default):
+THE OPTIONS (`bert_normalizer_from_json`; an absent or null member takes the format's default), on the TextStep
+(tokenizer/step_types.mojo NORM_BERT): flag_a clean_text (true), flag_b handle_chinese_chars (true), flag_c
+lowercase (true), number strip_accents (-1 null, the default, follows lowercase; 0 false; 1 true).
 
-  clean_text            true: drop U+0000, U+FFFD and every "other" character (general category C*) but \\t \\n \\r,
-                        then write every white-space character (White_Space, and \\t \\n \\r) as one space
-  handle_chinese_chars  true: put a space before and after every CJK ideograph (the ranges of `is_cjk_ideograph`)
-  strip_accents         null (the default) follows `lowercase`; true: canonical decomposition (NFD) and every
-                        nonspacing mark (Mn) dropped; false: nothing
-  lowercase             true: every character replaced by its full lowercase (`char::to_lowercase`)
+THE STEP (`bert_normalize`), each part over the whole text, in this order:
 
-The four run in that order, each over the whole segment, as the format's step does.
+  clean_text            drop U+0000, U+FFFD and every "other" character (general category C*) but \\t \\n \\r, then
+                        write every white-space character (White_Space) as one space (`clean_text_bytes`)
+  handle_chinese_chars  a space before and after every CJK ideograph (`is_cjk_ideograph`, `cjk_space_bytes`)
+  strip_accents         canonical decomposition (NFD), then every nonspacing mark (Mn) dropped
+                        (`drop_nonspacing_marks_bytes`)
+  lowercase             every character replaced by its full lowercase, each alone (StepTables `append_lower`)
 
-THE BODIES (code points in, code points out; `bert_normalize` decodes and encodes once):
+It answers False when the text's first character was removed (clean_text, or a text that starts with a mark under
+strip_accents), as every normalizer of the pipeline does.
 
-  clean_text_into, cjk_space_into, canonical_decompose (NFD: full canonical decomposition, then the stable canonical
-  ordering of each run of marks, over the NFC module's tables), drop_nonspacing_marks, lowercase_into_all.
+FAST BODY: a text of ASCII bytes takes `bert_ascii`, one pass over the bytes (NFD, the marks and the CJK ranges do not
+occur below U+0080; clean_text and lowercase are byte rules there). It is chosen by a property of the input (every
+byte < 0x80), gives the general body's bytes, and checks/native_tests/wordpiece_check.mojo compares the two.
 
-FAST BODY: a text of ASCII bytes only takes `_bert_ascii`, one pass over the bytes (NFD, the CJK ranges and the
-marks cannot occur; clean_text and lowercase are byte rules). It is chosen by a property of the input (every byte
-< 0x80), gives the general body's bytes, and the native check checks/native_tests/wordpiece_check.mojo compares the
-two on ASCII texts.
-
-Cost (AGENTS.md "Care"): one decode and one encode per segment and one pass per option that is on, each O(code
-points) with a binary search or a dictionary lookup per code point; NFD reads the decomposition dictionary only off
-ASCII. Serial by nature within one segment (the steps read the code points in order); the callers run whole
-documents on separate cores.
+Cost (AGENTS.md "Care"): per text one pass per option that is on, each O(bytes) with a binary search over the
+category runs per non-ASCII character; NFD is the unicode_nfc body. Serial by nature within one text; the pipeline
+runs documents and pieces on every core (tokenizer/pipeline.mojo).
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, json_member
-from tokenizer.impl.unicode_nfc import NfcTables, _decompose_into, _class
-from tokenizer.impl.unicode_props import UnicodeProps, utf8_at, utf8_width, utf8_append
+from tokenizer.impl.unicode_nfc import normalize_form
+from tokenizer.impl.unicode_steps import StepTables, char_at, UC_MN, UC_OTHER
+from tokenizer.step_types import TextStep, NORM_BERT
+from tokenizer.vocab import added_white_space
 
 comptime STRIP_ACCENTS_FOLLOW = -1
-"""strip_accents null: follow `lowercase`."""
-
-
-struct BertNormalizer(Copyable, Movable):
-    """One BertNormalizer step: its four options (`strip_accents` STRIP_ACCENTS_FOLLOW, 0 or 1)."""
-
-    var clean_text: Bool
-    var handle_chinese_chars: Bool
-    var strip_accents: Int
-    var lowercase: Bool
-
-    def __init__(out self, clean_text: Bool, handle_chinese_chars: Bool, strip_accents: Int, lowercase: Bool):
-        self.clean_text = clean_text
-        self.handle_chinese_chars = handle_chinese_chars
-        self.strip_accents = strip_accents
-        self.lowercase = lowercase
-
-    def strips(self) -> Bool:
-        """strip_accents as it acts: null follows lowercase."""
-        if self.strip_accents == STRIP_ACCENTS_FOLLOW:
-            return self.lowercase
-        return self.strip_accents == 1
-
-    def needs_nfd(self) -> Bool:
-        return self.strips()
+"""strip_accents null: follow lowercase."""
 
 
 def _bool_option(doc: JsonDoc, step: Int, key: String, default: Bool) raises -> Bool:
@@ -73,28 +49,38 @@ def _bool_option(doc: JsonDoc, step: Int, key: String, default: Bool) raises -> 
     raise Error("TypeError: tokenizer: normalizer BertNormalizer option " + key + " must be a bool")
 
 
-def bert_normalizer_from_json(doc: JsonDoc, step: Int) raises -> BertNormalizer:
-    """The step's options from its JSON object (the format's defaults: true, true, null, true)."""
-    var strip = STRIP_ACCENTS_FOLLOW
-    var v = json_member(doc, step, "strip_accents")
+def bert_normalizer_from_json(doc: JsonDoc, node: Int, mut tables: StepTables) raises -> TextStep:
+    """The step's options (the format's defaults: true, true, null, true); the tables it reads loaded once."""
+    var step = TextStep(NORM_BERT)
+    step.flag_a = _bool_option(doc, node, String("clean_text"), True)
+    step.flag_b = _bool_option(doc, node, String("handle_chinese_chars"), True)
+    step.flag_c = _bool_option(doc, node, String("lowercase"), True)
+    step.number = STRIP_ACCENTS_FOLLOW
+    var v = json_member(doc, node, "strip_accents")
     if v >= 0 and doc.kind[v] != JSON_NULL:
         if doc.kind[v] == JSON_TRUE:
-            strip = 1
+            step.number = 1
         elif doc.kind[v] == JSON_FALSE:
-            strip = 0
+            step.number = 0
         else:
             raise Error("TypeError: tokenizer: normalizer BertNormalizer option strip_accents must be a bool or null")
-    return BertNormalizer(
-        _bool_option(doc, step, "clean_text", True),
-        _bool_option(doc, step, "handle_chinese_chars", True),
-        strip,
-        _bool_option(doc, step, "lowercase", True),
-    )
+    tables.need_characters()
+    if bert_strips(step):
+        tables.need_forms()
+    return step^
+
+
+@always_inline
+def bert_strips(step: TextStep) -> Bool:
+    """strip_accents as it acts: null follows lowercase."""
+    if step.number == STRIP_ACCENTS_FOLLOW:
+        return step.flag_c
+    return step.number == 1
 
 
 @always_inline
 def is_cjk_ideograph(cp: Int) -> Bool:
-    """The ranges the format's `handle_chinese_chars` spaces (bert.rs `is_chinese_char`, as written there: its fifth
+    """The ranges the format's handle_chinese_chars spaces (bert.rs `is_chinese_char`, as written there: its sixth
     range starts at U+2B920)."""
     return ((cp >= 0x4E00 and cp <= 0x9FFF) or (cp >= 0x3400 and cp <= 0x4DBF) or (cp >= 0x20000 and cp <= 0x2A6DF)
             or (cp >= 0x2A700 and cp <= 0x2B73F) or (cp >= 0x2B740 and cp <= 0x2B81F)
@@ -103,138 +89,136 @@ def is_cjk_ideograph(cp: Int) -> Bool:
 
 
 @always_inline
-def _is_control(props: UnicodeProps, cp: Int) -> Bool:
-    """bert.rs `is_control`: \\t \\n \\r are not; any other "other" character is."""
+def _is_control(tables: StepTables, cp: Int) -> Bool:
+    """bert.rs `is_control`: \\t \\n \\r are not; any other character of category C* is (a byte that starts no
+    character, -1, is category Cn)."""
     if cp == 9 or cp == 10 or cp == 13:
         return False
-    return props.is_other(cp)
+    return tables.is_in(cp, UC_OTHER)
 
 
-def decode_code_points(src: Span[UInt8, _], mut cps: List[Int]):
-    """The code points of a UTF-8 text appended (the text is valid UTF-8: the reader admitted it)."""
-    var p = 0
-    var n = len(src)
-    while p < n:  # small-loop(the bytes of one segment: one decode pass)
-        cps.append(utf8_at(src, p))
-        p += utf8_width(src[p])
+def _copy_char(text: Span[UInt8, _], i: Int, w: Int, mut dst: List[UInt8]):
+    for k in range(w):  # small-loop(the bytes of one character)
+        dst.append(text[i + k])
 
 
-def encode_code_points(cps: List[Int], mut dst: List[UInt8]):
-    for i in range(len(cps)):  # small-loop(the code points of one segment: one encode pass)
-        utf8_append(dst, cps[i])
-
-
-def clean_text_into(props: UnicodeProps, src: List[Int], mut dst: List[Int]):
-    """clean_text: U+0000, U+FFFD and the control characters dropped, every white-space character a space."""
-    for i in range(len(src)):  # small-loop(the code points of one segment)
-        var cp = src[i]
-        if cp == 0 or cp == 0xFFFD or _is_control(props, cp):
-            continue
-        dst.append(32 if props.is_white_space(cp) else cp)
-
-
-def cjk_space_into(src: List[Int], mut dst: List[Int]):
-    """handle_chinese_chars: a space before and after every CJK ideograph."""
-    for i in range(len(src)):  # small-loop(the code points of one segment)
-        var cp = src[i]
-        if is_cjk_ideograph(cp):
-            dst.append(32)
-            dst.append(cp)
+def clean_text_bytes(tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
+    """clean_text appended to `dst`; False when the first character was dropped."""
+    var first_kept = True
+    var i = 0
+    while i < len(text):  # small-loop(the bytes of one text: one pass)
+        var c = char_at(text, i)
+        if c[0] == 0 or c[0] == 0xFFFD or _is_control(tables, c[0]):
+            if i == 0:
+                first_kept = False
+        elif added_white_space(c[0]):
             dst.append(32)
         else:
-            dst.append(cp)
+            _copy_char(text, i, c[1], dst)
+        i += c[1]
+    return first_kept
 
 
-def canonical_decompose(nfc: NfcTables, src: List[Int]) raises -> List[Int]:
-    """NFD: the full canonical decomposition of every code point, then a stable insertion sort of each run of nonzero
-    combining classes (the first two passes of tokenizer/impl/unicode_nfc.mojo `nfc_normalize`, without
-    composition)."""
-    var d = List[Int](capacity=len(src) + 8)
-    for i in range(len(src)):  # small-loop(the code points of one segment: one decomposition pass)
-        _decompose_into(nfc, src[i], d)
-    var classes = List[Int](capacity=len(d))
-    for i in range(len(d)):  # small-loop(the decomposed code points)
-        classes.append(_class(nfc, d[i]))
-    for i in range(1, len(d)):  # small-loop(the decomposed code points: the ordering pass)
-        var cc = classes[i]
-        if cc == 0:
-            continue
-        var j = i
-        while j > 0 and classes[j - 1] > cc:  # small-loop(the marks before one mark in its run)
-            var held = d[j]
-            d[j] = d[j - 1]
-            d[j - 1] = held
-            classes[j] = classes[j - 1]
-            classes[j - 1] = cc
-            j -= 1
-    return d^
+def cjk_space_bytes(text: Span[UInt8, _], mut dst: List[UInt8]):
+    """handle_chinese_chars: a space before and after every CJK ideograph."""
+    var i = 0
+    while i < len(text):  # small-loop(the bytes of one text: one pass)
+        var c = char_at(text, i)
+        if is_cjk_ideograph(c[0]):
+            dst.append(32)
+            _copy_char(text, i, c[1], dst)
+            dst.append(32)
+        else:
+            _copy_char(text, i, c[1], dst)
+        i += c[1]
 
 
-def drop_nonspacing_marks(props: UnicodeProps, src: List[Int], mut dst: List[Int]):
-    """Every nonspacing mark (Mn) dropped."""
-    for i in range(len(src)):  # small-loop(the code points of one segment)
-        if not props.is_mark_nonspacing(src[i]):
-            dst.append(src[i])
+def drop_nonspacing_marks_bytes(tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
+    """Every nonspacing mark (Mn) dropped; False when the first character was one."""
+    var first_kept = True
+    var i = 0
+    while i < len(text):  # small-loop(the bytes of one text: one pass)
+        var c = char_at(text, i)
+        if c[0] >= 0x300 and tables.is_in(c[0], 1 << UC_MN):
+            if i == 0:
+                first_kept = False
+        else:
+            _copy_char(text, i, c[1], dst)
+        i += c[1]
+    return first_kept
 
 
-def lowercase_into_all(props: UnicodeProps, src: List[Int], mut dst: List[Int]):
-    """Every code point replaced by its full lowercase."""
-    for i in range(len(src)):  # small-loop(the code points of one segment)
-        props.lowercase_into(src[i], dst)
+def lowercase_bytes(tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises:
+    """Every character replaced by its full lowercase (a byte that starts no character is kept as it is)."""
+    var i = 0
+    while i < len(text):  # small-loop(the bytes of one text: one pass)
+        var c = char_at(text, i)
+        if c[0] < 0:
+            dst.append(text[i])
+        else:
+            tables.append_lower(c[0], dst)
+        i += c[1]
 
 
-def _is_ascii(src: Span[UInt8, _]) -> Bool:
-    for i in range(len(src)):  # small-loop(one scan of the segment)
-        if src[i] >= 0x80:
+def _is_ascii(text: Span[UInt8, _]) -> Bool:
+    for i in range(len(text)):  # small-loop(one scan of the text)
+        if text[i] >= 0x80:
             return False
     return True
 
 
-def _bert_ascii(step: BertNormalizer, src: Span[UInt8, _], mut dst: List[UInt8]):
-    """The step over an ASCII text, byte by byte: the general body's result (NFD, marks and the CJK ranges do not
-    occur below U+0080; the controls are U+0000..U+001F but \\t \\n \\r, and U+007F; \\t \\n \\r and the four
-    other ASCII white spaces U+000B, U+000C (controls, dropped first) and U+0020)."""
-    for i in range(len(src)):  # small-loop(the bytes of one segment)
-        var c = Int(src[i])
-        if step.clean_text:
+def bert_ascii(step: TextStep, text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
+    """The step over an ASCII text, byte by byte: the general body's result. Below U+0080 the C* characters are
+    U+0000..U+001F and U+007F; of the white spaces U+0009..U+000D and U+0020, U+000B and U+000C are controls and
+    dropped first, so \\t \\n \\r become spaces."""
+    var first_kept = True
+    for i in range(len(text)):  # small-loop(the bytes of one text)
+        var c = Int(text[i])
+        if step.flag_a:
             if c == 9 or c == 10 or c == 13:
                 c = 32
             elif c < 32 or c == 127:
+                if i == 0:
+                    first_kept = False
                 continue
-        if step.lowercase and c >= 65 and c <= 90:
+        if step.flag_c and c >= 65 and c <= 90:
             c += 32
         dst.append(UInt8(c))
+    return first_kept
 
 
-def bert_normalize_general(step: BertNormalizer, props: UnicodeProps, nfc: NfcTables, src: Span[UInt8, _],
-                           mut dst: List[UInt8]) raises:
-    """The step's general body: the segment's normalized bytes appended to `dst`."""
-    var cps = List[Int](capacity=len(src))
-    decode_code_points(src, cps)
-    if step.clean_text:
-        var stage = List[Int](capacity=len(cps))
-        clean_text_into(props, cps, stage)
-        cps = stage^
-    if step.handle_chinese_chars:
-        var stage = List[Int](capacity=len(cps) + 8)
-        cjk_space_into(cps, stage)
-        cps = stage^
-    if step.strips():
-        var decomposed = canonical_decompose(nfc, cps)
-        var stage = List[Int](capacity=len(decomposed))
-        drop_nonspacing_marks(props, decomposed, stage)
-        cps = stage^
-    if step.lowercase:
-        var stage = List[Int](capacity=len(cps) + 4)
-        lowercase_into_all(props, cps, stage)
-        cps = stage^
-    encode_code_points(cps, dst)
+def bert_normalize_general(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
+    """The step's general body (every part over the whole text)."""
+    var first_kept = True
+    var cur = List[UInt8](capacity=len(text))
+    for i in range(len(text)):  # small-loop(the bytes of one text: the working copy)
+        cur.append(text[i])
+    if step.flag_a:
+        var stage = List[UInt8](capacity=len(cur))
+        if not clean_text_bytes(tables, Span(cur), stage):
+            first_kept = False
+        cur = stage^
+    if step.flag_b:
+        var stage = List[UInt8](capacity=len(cur) + 8)
+        cjk_space_bytes(Span(cur), stage)
+        cur = stage^
+    if bert_strips(step) and not _is_ascii(Span(cur)):
+        var decomposed = normalize_form[False, False](tables.forms, Span(cur))
+        var stage = List[UInt8](capacity=len(decomposed))
+        if not drop_nonspacing_marks_bytes(tables, Span(decomposed), stage) and first_kept:
+            first_kept = False
+        cur = stage^
+    if step.flag_c:
+        var stage = List[UInt8](capacity=len(cur) + 4)
+        lowercase_bytes(tables, Span(cur), stage)
+        cur = stage^
+    for i in range(len(cur)):  # small-loop(the normalized bytes)
+        dst.append(cur[i])
+    return first_kept
 
 
-def bert_normalize(step: BertNormalizer, props: UnicodeProps, nfc: NfcTables, src: Span[UInt8, _],
-                   mut dst: List[UInt8]) raises:
-    """The step: the segment's normalized bytes appended to `dst` (the ASCII body for an ASCII segment)."""
-    if _is_ascii(src):
-        _bert_ascii(step, src, dst)
-        return
-    bert_normalize_general(step, props, nfc, src, dst)
+def bert_normalize(step: TextStep, tables: StepTables, text: Span[UInt8, _], mut dst: List[UInt8]) raises -> Bool:
+    """The BertNormalizer step (the pipeline's normalizer form): the ASCII body for an ASCII text."""
+    if _is_ascii(text):
+        return bert_ascii(step, text, dst)
+    return bert_normalize_general(step, tables, text, dst)

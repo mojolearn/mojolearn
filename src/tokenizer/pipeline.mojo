@@ -44,6 +44,10 @@ from tokenizer.post_steps import PostItem
 from tokenizer.step_types import *
 from tokenizer.token_model import TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL
 from tokenizer.wordlevel import wordlevel_append
+from tokenizer.text_normalize import bert_normalize
+from tokenizer.split_pretokenize import bert_pre_tokenize, whitespace_pre, whitespace_split_pre, punctuation_pre
+from tokenizer.wordpiece import wordpiece_append
+from tokenizer.wordpiece_decoder import wordpiece_decode
 
 comptime PIPELINE_SPLIT_BYTES = 16384
 """Below this many bytes of pieces the model runs on one worker: starting the
@@ -101,7 +105,7 @@ def normalizer_apply(step: TextStep, tables: StepTables, text: Span[UInt8, _], m
     if k == NORM_BYTE_LEVEL:
         return normalize_byte_level(step, tables, text, dst)
     if k == NORM_BERT:
-        step_unserved("BertNormalizer")  # w418: return bert_normalize(step, tables, text, dst)
+        return bert_normalize(step, tables, text, dst)
     if k == NORM_STRIP_ACCENTS:
         step_unserved("StripAccents")    # w419: return strip_accents(step, tables, text, dst)
     if k == NORM_NMT:
@@ -129,13 +133,13 @@ def pre_apply(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_star
     elif k == PRE_FIXED_LENGTH:
         pre_fixed_length(step, tables, piece, at_start, dst)
     elif k == PRE_BERT:
-        step_unserved("BertPreTokenizer")  # w418: bert_pre_tokenize(step, tables, piece, at_start, dst)
+        bert_pre_tokenize(step, tables, piece, at_start, dst)
     elif k == PRE_WHITESPACE:
-        step_unserved("Whitespace")        # w418: whitespace_pre(step, tables, piece, at_start, dst)
+        whitespace_pre(step, tables, piece, at_start, dst)
     elif k == PRE_WHITESPACE_SPLIT:
-        step_unserved("WhitespaceSplit")   # w418: whitespace_split_pre(step, tables, piece, at_start, dst)
+        whitespace_split_pre(step, tables, piece, at_start, dst)
     elif k == PRE_PUNCTUATION:
-        step_unserved("Punctuation")       # w418: punctuation_pre(step, tables, piece, at_start, dst)
+        punctuation_pre(step, tables, piece, at_start, dst)
     else:
         raise Error("tokenizer: unknown pre_tokenizer step " + String(k))
 
@@ -160,7 +164,7 @@ def decoder_apply(step: TextStep, tokens: TokenTexts, mut dst: TokenTexts) raise
     elif k == DEC_CTC:
         decode_ctc(step, tokens, dst)
     elif k == DEC_WORDPIECE:
-        step_unserved("WordPiece decoder")  # w418: wordpiece_decode(step, tokens, dst)
+        wordpiece_decode(step, tokens, dst)
     else:
         raise Error("tokenizer: unknown decoder step " + String(k))
 
@@ -172,7 +176,7 @@ def model_append(m: TokenModel, piece: Span[UInt8, _], mut scratch: BpeScratch, 
     elif m.kind == MODEL_WORDLEVEL:
         wordlevel_append(m, piece, ids)
     elif m.kind == MODEL_WORDPIECE:
-        step_unserved("WordPiece")  # w418: wordpiece_append(m, piece, ids)
+        wordpiece_append(m, piece, ids)
     elif m.kind == MODEL_UNIGRAM:
         step_unserved("Unigram")    # w419: unigram_append(m, piece, ids)
     else:
