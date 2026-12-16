@@ -2,7 +2,7 @@
 \name{distributed_ivf_index}
 \alias{distributed_ivf_index}
 \title{Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own}
-\description{Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own. The estimator DistributedIVFIndex of the mojolearn core.}
+\description{Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own. The estimator DistributedIVFIndex of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 distributed_ivf_index()
 }

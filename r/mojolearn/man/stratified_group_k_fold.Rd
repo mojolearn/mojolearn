@@ -2,7 +2,7 @@
 \name{stratified_group_k_fold}
 \alias{stratified_group_k_fold}
 \title{Stratified k-fold cross-validator that keeps each group in a single fold}
-\description{Stratified k-fold cross-validator that keeps each group in a single fold. The estimator StratifiedGroupKFold of the mojolearn core.}
+\description{Stratified k-fold cross-validator that keeps each group in a single fold. The estimator StratifiedGroupKFold of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 stratified_group_k_fold(n_splits = 5, ..., shuffle = FALSE, random_state = NULL,
     device = NULL)

@@ -4027,7 +4027,7 @@ const _KW_DOCS = String[
     "- `alpha` (default `0.05`): Confidence intervals cover each coefficient with level 1 - alpha.",
     "- `penalizer` (default `0.0`): Strength of the elastic-net penalty on the standardized coefficients: n_rows * penalizer * ((1 - l1_ratio) / 2 * beta**2 + l1_ratio * |beta|), n_rows the table's intervals, the absolute value smoothed as lifelines' CoxTimeVaryingFitter does (sharpness 1.5**iteration).",
     "- `l1_ratio` (default `0.0`): Share of the penalty that is the L1 term; 0 is ridge.",
-    "- `strata` (default `nothing`): Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both.",
+    "- `strata` (default `nothing`): Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both. A position, counted from 1 as Julia counts (0 and negative values are refused).",
     "- `ties` (default `\"efron\"`): Handling of tied event times (lifelines uses Efron's; R's coxph offers both). One of: \"efron\", \"breslow\".",
     "- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: \"fast\", \"identical\". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).",
     "- `device` (default `nothing`): Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. One of: \"gpu\", \"cpu\". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).",
@@ -4584,7 +4584,7 @@ const _KW_DOCS = String[
     "- `fold_permutation_block` (default `nothing`): Ordered only: the permutation block size.",
     "- `max_ctr_complexity` (default `nothing`): The largest number of features one feature combination may hold.",
     "- `monotone_constraints` (default `nothing`): Force the prediction to move in one direction with a feature.",
-    "- `interaction_constraints` (default `nothing`): Groups of features that may interact.",
+    "- `interaction_constraints` (default `nothing`): Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0. A position, counted from 1 as Julia counts (0 and negative values are refused).",
     "- `reg_alpha` (default `nothing`): L1 penalty on leaf values.",
     "- `max_delta_step` (default `nothing`): Largest absolute value a leaf may take before the learning rate is applied.",
     "- `scale_pos_weight` (default `nothing`): Weight of the positive class in a binary 'Logloss' fit.",
@@ -4624,7 +4624,7 @@ const _KW_DOCS = String[
     "- `fold_len_multiplier` (default `2.0`): As in GradientBoosting.",
     "- `fold_permutation_block` (default `nothing`): As in GradientBoosting.",
     "- `monotone_constraints` (default `nothing`): As in GradientBoosting.",
-    "- `interaction_constraints` (default `nothing`): As in GradientBoosting.",
+    "- `interaction_constraints` (default `nothing`): As in GradientBoosting. A position, counted from 1 as Julia counts (0 and negative values are refused).",
     "- `reg_alpha` (default `nothing`): As in GradientBoosting.",
     "- `max_delta_step` (default `nothing`): As in GradientBoosting.",
     "- `scale_pos_weight` (default `nothing`): As in GradientBoosting (the classifier only).",
@@ -6556,8 +6556,9 @@ _readings(::Type{Estimator{:HMC}}) = Dict{String,String}("model" => "estimator")
 
 _readings(::Type{Estimator{:NUTS}}) = Dict{String,String}("model" => "estimator")
 
+_position_params(::Type{Estimator{:CoxTimeVaryingFitter}}) = ("strata",)
 _answers(::Type{Estimator{:CoxTimeVaryingFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "hazard_ratios_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary_z_" => (:dense, _DTYPE_F64), "summary_p_" => (:dense, _DTYPE_F64), "summary_log2p_" => (:dense, _DTYPE_F64), "summary_exp_coef_lower_" => (:dense, _DTYPE_F64), "summary_exp_coef_upper_" => (:dense, _DTYPE_F64), "baseline_timeline_" => (:dense, _DTYPE_F64), "baseline_cumulative_hazard_" => (:dense, _DTYPE_F64), "baseline_survival_" => (:dense, _DTYPE_F64), "baseline_hazard_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64), "covariate_columns_" => (:dense, _DTYPE_I64), "strata_" => (:dense, _DTYPE_F64))
-const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none; position_params = String["event_col", "start_col", "stop_col", "id_col", "weights_col"])
+const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none; position_params = String["event_col", "start_col", "stop_col", "id_col", "weights_col", "strata"])
 const _M_CoxTimeVaryingFitter_predict_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_partial_hazard", :one)
 const _M_CoxTimeVaryingFitter_predict_log_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_log_partial_hazard", :one)
 
@@ -7325,7 +7326,7 @@ const _M_RandomForestRegressor_apply = _Method("RandomForestRegressor", "apply",
 const _M_RandomForestRegressor_staged_predict = _Method("RandomForestRegressor", "staged_predict", :k)
 const _M_RandomForestRegressor_predict_with_leaves = _Method("RandomForestRegressor", "predict_with_leaves", :k; call = :result)
 
-_position_params(::Type{Estimator{:GradientBoosting}}) = ("cat_features", "one_hot_features",)
+_position_params(::Type{Estimator{:GradientBoosting}}) = ("cat_features", "one_hot_features", "interaction_constraints",)
 _answers(::Type{Estimator{:GradientBoosting}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64), "loss_curve_" => (:dense, _DTYPE_F64), "test_loss_curve_" => (:dense, _DTYPE_F64))
 const _M_GradientBoosting_fit = _Method("GradientBoosting", "fit", :none; rich_kw = _Rich(String["X", "y", "sample_weight", "eval_set", "group_id", "subgroup_id", "pairs", "pairs_weight"], Tuple{String,Bool,Bool,Bool}[("eval_set", false, true, false), ("group_id", false, true, false), ("subgroup_id", false, true, false), ("pairs", false, true, false), ("pairs_weight", false, true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()), array_kw = String["eval_set", "group_id", "subgroup_id", "pairs", "pairs_weight"])
 fit!(model::GradientBoosting, X, y = nothing, eval_set = _UNSET, group_id = _UNSET, subgroup_id = _UNSET, pairs = _UNSET, pairs_weight = _UNSET; sample_weight = nothing, kwargs...) = _fit!(model, _M_GradientBoosting_fit, X, y, sample_weight, _with_positional(kwargs, (eval_set = eval_set, group_id = group_id, subgroup_id = subgroup_id, pairs = pairs, pairs_weight = pairs_weight,)))
@@ -7335,6 +7336,7 @@ const _M_GradientBoosting_predict_classes = _Method("GradientBoosting", "predict
 const _M_GradientBoosting_get_tree_leaf_counts = _Method("GradientBoosting", "get_tree_leaf_counts", :none; call = :result)
 const _M_GradientBoosting_get_leaf_values = _Method("GradientBoosting", "get_leaf_values", :none; call = :result)
 
+_position_params(::Type{Estimator{:GradientBoostingClassifier}}) = ("interaction_constraints",)
 _answers(::Type{Estimator{:GradientBoostingClassifier}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64), "loss_curve_" => (:dense, _DTYPE_F64), "test_loss_curve_" => (:dense, _DTYPE_F64))
 const _M_GradientBoostingClassifier_fit = _Method("GradientBoostingClassifier", "fit", :none; rich_kw = _Rich(String["X", "y", "sample_weight", "eval_set"], Tuple{String,Bool,Bool,Bool}[("eval_set", false, true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()), array_kw = String["eval_set"])
 fit!(model::GradientBoostingClassifier, X, y = nothing, eval_set = _UNSET; sample_weight = nothing, kwargs...) = _fit!(model, _M_GradientBoostingClassifier_fit, X, y, sample_weight, _with_positional(kwargs, (eval_set = eval_set,)))
@@ -7343,6 +7345,7 @@ const _M_GradientBoostingClassifier_predict_proba = _Method("GradientBoostingCla
 const _M_GradientBoostingClassifier_decision_function = _Method("GradientBoostingClassifier", "decision_function", :one)
 const _M_GradientBoostingClassifier_score = _Method("GradientBoostingClassifier", "score", :none)
 
+_position_params(::Type{Estimator{:GradientBoostingRegressor}}) = ("interaction_constraints",)
 _answers(::Type{Estimator{:GradientBoostingRegressor}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64), "loss_curve_" => (:dense, _DTYPE_F64), "test_loss_curve_" => (:dense, _DTYPE_F64))
 const _M_GradientBoostingRegressor_fit = _Method("GradientBoostingRegressor", "fit", :none; rich_kw = _Rich(String["X", "y", "sample_weight", "eval_set"], Tuple{String,Bool,Bool,Bool}[("eval_set", false, true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()), array_kw = String["eval_set"])
 fit!(model::GradientBoostingRegressor, X, y = nothing, eval_set = _UNSET; sample_weight = nothing, kwargs...) = _fit!(model, _M_GradientBoostingRegressor_fit, X, y, sample_weight, _with_positional(kwargs, (eval_set = eval_set,)))

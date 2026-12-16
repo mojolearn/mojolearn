@@ -2,7 +2,7 @@
 \name{svc}
 \alias{svc}
 \title{C-support vector classification}
-\description{C-support vector classification. The estimator SVC of the mojolearn core.}
+\description{C-support vector classification. The estimator SVC of the mojolearn core. Positions count from 1 as R counts: support_.}
 \usage{
 svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001,
     cache_size = 1024.0, max_iter = -1, nochange_steps = 1000, verbose = FALSE,

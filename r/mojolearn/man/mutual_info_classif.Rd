@@ -2,7 +2,7 @@
 \name{mutual_info_classif}
 \alias{mutual_info_classif}
 \title{Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats}
-\description{Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.}
+\description{Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats. Positions count from 1 as R counts (given: discrete_features); 0 and negative positions are refused.}
 \usage{
 mutual_info_classif(X, y, ..., discrete_features = "auto", n_neighbors = 3, copy = TRUE,
     random_state = NULL, n_jobs = NULL, device = NULL)

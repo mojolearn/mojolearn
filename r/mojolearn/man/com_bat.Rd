@@ -2,7 +2,7 @@
 \name{com_bat}
 \alias{com_bat}
 \title{ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones}
-\description{ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones. The estimator ComBat of the mojolearn core.}
+\description{ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones. The estimator ComBat of the mojolearn core. Positions count from 1 as R counts: site_covariate_column_, feature_columns_.}
 \usage{
 com_bat(batch_col, categorical_cols = NULL, continuous_cols = NULL, eb = TRUE,
     parametric = TRUE, mean_only = FALSE, ref_batch = NULL, ..., numeric_mode = NULL,

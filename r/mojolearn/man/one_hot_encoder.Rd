@@ -2,7 +2,7 @@
 \name{one_hot_encoder}
 \alias{one_hot_encoder}
 \title{Encode numeric categorical features as one-hot columns}
-\description{Encode numeric categorical features as one-hot columns. The estimator OneHotEncoder of the mojolearn core.}
+\description{Encode numeric categorical features as one-hot columns. The estimator OneHotEncoder of the mojolearn core. Positions count from 1 as R counts: drop_idx_.}
 \usage{
 one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = TRUE, dtype = NULL,
     handle_unknown = "error", min_frequency = NULL, max_categories = NULL,

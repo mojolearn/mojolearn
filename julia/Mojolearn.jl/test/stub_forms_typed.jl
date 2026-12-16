@@ -39,10 +39,6 @@ end
 
 @testset "Mojolearn.jl typed entries (stub library)" begin
     state = ML.KMeans()
-    @testset "refine" begin
-        ML.refine(typed_array(2, 0), typed_array(2, 10), typed_array(2, 20); k = 2, metric = "euclidean")
-        check(last_call(), [("function refine", String[]), ("array dataset", String["rank=2", "shape=2x2", "sum=10"]), ("array queries", String["rank=2", "shape=2x2", "sum=50"]), ("array candidates", String["rank=2", "shape=2x2", "sum=90"]), ("value k", String["kind=INT", "integer=2"]), ("value metric", String["kind=TEXT", "text=euclidean"])])
-    end
     @testset "neighbors_graph" begin
         ML.neighbors_graph(typed_array(2, 0); n_neighbors = 2, method = "ivf", set_op_mix_ratio = 0.5)
         check(last_call(), [("function neighbors_graph", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_neighbors", String["kind=INT", "integer=2"]), ("value method", String["kind=TEXT", "text=ivf"]), ("value set_op_mix_ratio", String["kind=FLOAT", "number=0.5"])])
@@ -107,18 +103,6 @@ end
         ML.Bayes.summary(typed_array(1, 0))
         check(last_call(), [("function bayes.summary", String[]), ("array data", String["rank=1", "shape=3", "sum=6"])])
     end
-    @testset "ecg.pan_tompkins_detect" begin
-        ML.Ecg.pan_tompkins_detect(typed_array(2, 0); fs = 0.5, lowcut = 0.5, order = 2)
-        check(last_call(), [("function ecg.pan_tompkins_detect", String[]), ("array sig", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value lowcut", String["kind=FLOAT", "number=0.5"]), ("value order", String["kind=INT", "integer=2"])])
-    end
-    @testset "ecg.correct_peaks" begin
-        ML.Ecg.correct_peaks(typed_array(2, 0), typed_array(2, 10); search_radius = 2, smooth_window_size = 2, peak_dir = "up")
-        check(last_call(), [("function ecg.correct_peaks", String[]), ("array sig", String["rank=2", "shape=2x2", "sum=10"]), ("array peak_inds", String["rank=2", "shape=2x2", "sum=50"]), ("value search_radius", String["kind=INT", "integer=2"]), ("value smooth_window_size", String["kind=INT", "integer=2"]), ("value peak_dir", String["kind=TEXT", "text=up"])])
-    end
-    @testset "ecg.compare_annotations" begin
-        ML.Ecg.compare_annotations(typed_array(2, 0), typed_array(2, 10); window_width = 2)
-        check(last_call(), [("function ecg.compare_annotations", String[]), ("array ref_sample", String["rank=2", "shape=2x2", "sum=10"]), ("array test_sample", String["rank=2", "shape=2x2", "sum=50"]), ("value window_width", String["kind=INT", "integer=2"])])
-    end
     @testset "ecg.calc_rr" begin
         ML.Ecg.calc_rr(typed_array(2, 0); fs = 0.5, qrs_units = "seconds")
         check(last_call(), [("function ecg.calc_rr", String[]), ("array qrs_locs", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value qrs_units", String["kind=TEXT", "text=seconds"])])
@@ -131,9 +115,9 @@ end
         ML.Ecg.hrv_time_domain(typed_array(2, 0); fs = 0.5)
         check(last_call(), [("function ecg.hrv_time_domain", String[]), ("array qrs_locs", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"])])
     end
-    @testset "survival.schoenfeld_residuals" begin
-        ML.Survival.schoenfeld_residuals(typed_array(2, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(2, 50), typed_array(1, 60), typed_array(1, 70); weights = typed_array(1, 80), ties = "breslow")
-        check(last_call(), [("function survival.schoenfeld_residuals", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array start", String["rank=1", "shape=3", "sum=36"]), ("array stop", String["rank=1", "shape=3", "sum=66"]), ("array event", String["rank=1", "shape=3", "sum=96"]), ("array params", String["rank=1", "shape=3", "sum=126"]), ("array variance_matrix", String["rank=2", "shape=2x2", "sum=210"]), ("array norm_mean", String["rank=1", "shape=3", "sum=186"]), ("array norm_std", String["rank=1", "shape=3", "sum=216"]), ("array weights", String["rank=1", "shape=3", "sum=246"]), ("value ties", String["kind=TEXT", "text=breslow"])])
+    @testset "survival.proportional_hazard_test" begin
+        ML.Survival.proportional_hazard_test(typed_array(2, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(2, 50), typed_array(1, 60), typed_array(1, 70), typed_array(1, 80); weights = typed_array(1, 90), ties = "breslow")
+        check(last_call(), [("function survival.proportional_hazard_test", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array start", String["rank=1", "shape=3", "sum=36"]), ("array stop", String["rank=1", "shape=3", "sum=66"]), ("array event", String["rank=1", "shape=3", "sum=96"]), ("array params", String["rank=1", "shape=3", "sum=126"]), ("array variance_matrix", String["rank=2", "shape=2x2", "sum=210"]), ("array norm_mean", String["rank=1", "shape=3", "sum=186"]), ("array norm_std", String["rank=1", "shape=3", "sum=216"]), ("array standard_errors", String["rank=1", "shape=3", "sum=246"]), ("array weights", String["rank=1", "shape=3", "sum=276"]), ("value ties", String["kind=TEXT", "text=breslow"])])
     end
     @testset "survival.survival_along_path" begin
         ML.Survival.survival_along_path(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(2, 30), typed_array(1, 40), typed_array(1, 50), typed_array(1, 60), typed_array(2, 70), typed_array(1, 80); strata = typed_array(1, 90))
@@ -267,13 +251,13 @@ end
         ML.spatial_neighbors(typed_array(2, 0); coord_type = "generic", n_neighs = 2, delaunay = true, percentile = 0.5)
         check(last_call(), [("function spatial_neighbors", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("value coord_type", String["kind=TEXT", "text=generic"]), ("value n_neighs", String["kind=INT", "integer=2"]), ("value delaunay", String["kind=BOOL", "number=1"]), ("value percentile", String["kind=FLOAT", "number=0.5"])])
     end
-    @testset "spatial_autocorr" begin
-        ML.spatial_autocorr(typed_array(2, 0), typed_array(2, 10); genes = typed_array(1, 20), transformation = false, n_perms = 2, corr_method = "bonferroni")
-        check(last_call(), [("function spatial_autocorr", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array connectivities", String["rank=2", "shape=2x2", "sum=50"]), ("array genes", String["rank=1", "shape=3", "sum=66"]), ("value transformation", String["kind=BOOL", "number=0"]), ("value n_perms", String["kind=INT", "integer=2"]), ("value corr_method", String["kind=TEXT", "text=bonferroni"])])
-    end
     @testset "ripley" begin
         ML.ripley(typed_array(2, 0), typed_array(1, 10); support = typed_array(1, 20), n_neigh = 3, max_dist = 0.5, edge_correction = "none")
         check(last_call(), [("function ripley", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=36"]), ("array support", String["rank=1", "shape=3", "sum=66"]), ("value n_neigh", String["kind=INT", "integer=3"]), ("value max_dist", String["kind=FLOAT", "number=0.5"]), ("value edge_correction", String["kind=TEXT", "text=none"])])
+    end
+    @testset "nhood_enrichment" begin
+        ML.nhood_enrichment(typed_array(1, 0), typed_array(2, 10); libraries = typed_array(1, 20), n_perms = 2, numba_parallel = true, backend = "a")
+        check(last_call(), [("function nhood_enrichment", String[]), ("array clusters", String["rank=1", "shape=3", "sum=6"]), ("array connectivities", String["rank=2", "shape=2x2", "sum=50"]), ("array libraries", String["rank=1", "shape=3", "sum=66"]), ("value n_perms", String["kind=INT", "integer=2"]), ("value numba_parallel", String["kind=BOOL", "number=1"]), ("value backend", String["kind=TEXT", "text=a"])])
     end
     @testset "co_occurrence" begin
         ML.co_occurrence(typed_array(2, 0), typed_array(1, 10); n_splits = 2, backend = "a", show_progress_bar = false)
@@ -295,6 +279,22 @@ end
         ML.Image.spline_filter(typed_array(1, 0); order = 2)
         check(last_call(), [("function image.spline_filter", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("value order", String["kind=INT", "integer=2"])])
     end
+    @testset "linalg.numeric_mode" begin
+        ML.Linalg.numeric_mode()
+        check(last_call(), [("function linalg.numeric_mode", String[])])
+    end
+    @testset "linalg.profile" begin
+        ML.Linalg.profile()
+        check(last_call(), [("function linalg.profile", String[])])
+    end
+    @testset "linalg.dequantize_int15" begin
+        ML.Linalg.dequantize_int15(typed_array(2, 0), typed_array(2, 10), typed_array(1, 20))
+        check(last_call(), [("function linalg.dequantize_int15", String[]), ("array hi", String["rank=2", "shape=2x2", "sum=10"]), ("array lo", String["rank=2", "shape=2x2", "sum=50"]), ("array exponents", String["rank=1", "shape=3", "sum=66"])])
+    end
+    @testset "linalg.svd" begin
+        ML.Linalg.svd(typed_array(2, 0); full_matrices = false)
+        check(last_call(), [("function linalg.svd", String[]), ("array a", String["rank=2", "shape=2x2", "sum=10"]), ("value full_matrices", String["kind=BOOL", "number=0"])])
+    end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)
         check(last_call(), [("construct IVFPQIndex", String[]), ("value n_lists", String["kind=INT", "integer=2"]), ("value n_probes", String["kind=INT", "integer=2"]), ("value pq_dim", String["kind=INT", "integer=2"])])
@@ -306,8 +306,8 @@ end
         close(m)
     end
     @testset "CoxTimeVaryingFitter" begin
-        m = ML.CoxTimeVaryingFitter(; alpha = 0.5, strata = 2, ties = "breslow")
-        check(last_call(), [("construct CoxTimeVaryingFitter", String[]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value strata", String["kind=INT", "integer=2"]), ("value ties", String["kind=TEXT", "text=breslow"])])
+        m = ML.CoxTimeVaryingFitter(; alpha = 0.5, ties = "breslow")
+        check(last_call(), [("construct CoxTimeVaryingFitter", String[]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value ties", String["kind=TEXT", "text=breslow"])])
         close(m)
     end
     @testset "LogisticRegressionPropensityModel" begin
@@ -315,9 +315,9 @@ end
         check(last_call(), [("construct LogisticRegressionPropensityModel", String[]), ("value C", String["kind=FLOAT", "number=0.5"]), ("value penalty", String["kind=TEXT", "text=a"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value fit_intercept", String["kind=BOOL", "number=0"])])
         close(m)
     end
-    @testset "IPWEstimator" begin
-        m = ML.IPWEstimator(; estimand = "a", alpha = 0.5)
-        check(last_call(), [("construct IPWEstimator", String[]), ("value estimand", String["kind=TEXT", "text=a"]), ("value alpha", String["kind=FLOAT", "number=0.5"])])
+    @testset "DRLearner" begin
+        m = ML.DRLearner(; min_propensity = 0.5, categories = "a", cv = 3)
+        check(last_call(), [("construct DRLearner", String[]), ("value min_propensity", String["kind=FLOAT", "number=0.5"]), ("value categories", String["kind=TEXT", "text=a"]), ("value cv", String["kind=INT", "integer=3"])])
         close(m)
     end
     @testset "NearestNeighborMatch" begin

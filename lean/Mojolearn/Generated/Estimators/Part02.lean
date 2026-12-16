@@ -1952,7 +1952,7 @@ structure Params where
   maxCtrComplexity : Arg := .unset
   /-- Force the prediction to move in one direction with a feature. Default: `none`. -/
   monotoneConstraints : Arg := .unset
-  /-- Groups of features that may interact. Default: `none`. -/
+  /-- Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0. Default: `none`. -/
   interactionConstraints : Arg := .unset
   /-- L1 penalty on leaf values. Default: `none`. -/
   regAlpha : Arg := .unset

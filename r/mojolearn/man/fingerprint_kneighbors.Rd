@@ -2,7 +2,7 @@
 \name{fingerprint_kneighbors}
 \alias{fingerprint_kneighbors}
 \title{Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics)}
-\description{Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).}
+\description{Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics). Positions count from 1 as R counts (answered: indices); 0 and negative positions are refused.}
 \usage{
 fingerprint_kneighbors(X, Y = NULL, n_neighbors = 5, ..., metric = "tanimoto",
     return_distance = TRUE, numeric_mode = NULL, device = NULL)

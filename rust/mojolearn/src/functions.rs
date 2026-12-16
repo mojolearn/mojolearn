@@ -13766,6 +13766,50 @@ pub mod adapters {
 
         static F_NAME_POSITIONS: FunctionCell = FunctionCell::new(c"adapters.single_cell.name_positions");
 
+        /// The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
+        ///
+        /// Its outputs: `codes` (data). Optional arguments through [`CategoryCodes`].
+        pub fn category_codes<'a>(index: &[f64]) -> CategoryCodes<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"index", Value::Numbers(index.to_vec()));
+            CategoryCodes { call }
+        }
+
+        /// The call of [`category_codes`]: its optional arguments, then [`CategoryCodes::call`].
+        #[must_use]
+        pub struct CategoryCodes<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> CategoryCodes<'a> {
+            /// The category names to find (None: every category) (default `None`).
+            pub fn names(mut self, names: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"names", names.into());
+                self
+            }
+
+            /// The words of the refusal of a name that is not a category: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}') (default `None`).
+            pub fn missing_text(mut self, missing_text: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"missing_text", match missing_text { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CATEGORY_CODES)
+            }
+        }
+
+        static F_CATEGORY_CODES: FunctionCell = FunctionCell::new(c"adapters.single_cell.category_codes");
+
         /// The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
         ///
         /// Its outputs: `keep` (data), `starts` (data), `subset` (data). Optional arguments through [`IntersectNames`].

@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 664710362400824049LL;
+inline constexpr std::int64_t schema_hash = 17765129782656616LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -4146,7 +4146,7 @@ public:
         std::optional<Value> fold_permutation_block;  ///< int or None, default None: Ordered only: the permutation block size.
         std::optional<Value> max_ctr_complexity;  ///< int or None, default None: The largest number of features one feature combination may hold.
         std::optional<Value> monotone_constraints;  ///< array or tuple of numbers or dict or str or None, default None: Force the prediction to move in one direction with a feature.
-        std::optional<Value> interaction_constraints;  ///< array or str or None, default None: Groups of features that may interact.
+        std::optional<Value> interaction_constraints;  ///< array or str or None, default None: Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0.
         std::optional<Value> reg_alpha;  ///< float or None, default None: L1 penalty on leaf values.
         std::optional<Value> max_delta_step;  ///< float or None, default None: Largest absolute value a leaf may take before the learning rate is applied.
         std::optional<Value> scale_pos_weight;  ///< float or None, default None: Weight of the positive class in a binary 'Logloss' fit.

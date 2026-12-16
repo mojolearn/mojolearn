@@ -2,7 +2,7 @@
 \name{reference_sharded_neighbors}
 \alias{reference_sharded_neighbors}
 \title{Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own}
-\description{Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own. The estimator ReferenceShardedNeighbors of the mojolearn core.}
+\description{Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own. The estimator ReferenceShardedNeighbors of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 reference_sharded_neighbors(estimator, ..., devices = c(0.0),
     reference_rows_per_shard = NULL, query_rows_per_shard = 128)

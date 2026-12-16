@@ -2,7 +2,7 @@
 \name{halving_grid_search_cv}
 \alias{halving_grid_search_cv}
 \title{Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more}
-\description{Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more. The estimator HalvingGridSearchCV of the mojolearn core.}
+\description{Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more. The estimator HalvingGridSearchCV of the mojolearn core. Positions count from 1 as R counts: best_index_.}
 \usage{
 halving_grid_search_cv(estimator, param_grid, ..., factor = 3, resource = "n_samples",
     max_resources = "auto", min_resources = "exhaust", aggressive_elimination = FALSE,

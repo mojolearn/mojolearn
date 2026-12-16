@@ -2,7 +2,7 @@
 \name{random_forest_classifier}
 \alias{random_forest_classifier}
 \title{Random forest classifier with cuML's defaults}
-\description{Random forest classifier with cuML's defaults. The estimator RandomForestClassifier of the mojolearn core.}
+\description{Random forest classifier with cuML's defaults. The estimator RandomForestClassifier of the mojolearn core. Positions count from 1 as R counts: leaves.}
 \usage{
 random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth = NULL,
     min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0,

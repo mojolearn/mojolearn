@@ -2,7 +2,7 @@
 \name{gcn_conv}
 \alias{gcn_conv}
 \title{Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b}
-\description{Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b. The estimator GCNConv of the mojolearn core.}
+\description{Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b. The estimator GCNConv of the mojolearn core. Positions count from 1 as R counts: edge_index.}
 \usage{
 gcn_conv(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE,
     normalize = TRUE, bias = TRUE, random_state = 0, numeric_mode = NULL, cached = FALSE,

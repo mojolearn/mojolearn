@@ -2,7 +2,7 @@
 \name{shuffle_split}
 \alias{shuffle_split}
 \title{Random permutation cross-validator}
-\description{Random permutation cross-validator. The estimator ShuffleSplit of the mojolearn core.}
+\description{Random permutation cross-validator. The estimator ShuffleSplit of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL,
     random_state = NULL, device = NULL)

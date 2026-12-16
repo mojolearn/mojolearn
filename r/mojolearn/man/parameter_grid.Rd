@@ -2,7 +2,7 @@
 \name{parameter_grid}
 \alias{parameter_grid}
 \title{Grid of parameter combinations, iterated as dicts}
-\description{Grid of parameter combinations, iterated as dicts. The estimator ParameterGrid of the mojolearn core.}
+\description{Grid of parameter combinations, iterated as dicts. The estimator ParameterGrid of the mojolearn core. Positions count from 1 as R counts: dict, choices, order.}
 \usage{
 parameter_grid(param_grid)
 }

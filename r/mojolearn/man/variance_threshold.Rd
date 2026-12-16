@@ -2,7 +2,7 @@
 \name{variance_threshold}
 \alias{variance_threshold}
 \title{Feature selector that removes low-variance features}
-\description{Feature selector that removes low-variance features. The estimator VarianceThreshold of the mojolearn core.}
+\description{Feature selector that removes low-variance features. The estimator VarianceThreshold of the mojolearn core. Positions count from 1 as R counts: support.}
 \usage{
 variance_threshold(threshold = 0.0, device = NULL)
 }

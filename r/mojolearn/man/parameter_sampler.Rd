@@ -2,7 +2,7 @@
 \name{parameter_sampler}
 \alias{parameter_sampler}
 \title{Random sample of parameter combinations, iterated as dicts}
-\description{Random sample of parameter combinations, iterated as dicts. The estimator ParameterSampler of the mojolearn core.}
+\description{Random sample of parameter combinations, iterated as dicts. The estimator ParameterSampler of the mojolearn core. Positions count from 1 as R counts: dict, choices, order.}
 \usage{
 parameter_sampler(param_distributions, n_iter, ..., random_state = NULL)
 }

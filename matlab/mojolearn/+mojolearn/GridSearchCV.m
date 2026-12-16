@@ -26,7 +26,7 @@ classdef GridSearchCV < mojolearn.Model
         classes_  % The class labels of best_estimator_ (a search over a classifier only).
         cv_results_  % The per-candidate scores, ranks and parameters.
         best_params_  % The best candidate's parameters.
-        best_index_  % Index of the best candidate in cv_results_.
+        best_index_  % Index of the best candidate in cv_results_ (a position in the state's index base).
         best_score_  % Mean cross-validated score of the best candidate.
         n_splits_  % Number of cross-validation splits.
         multimetric_  % Whether several metrics were scored.

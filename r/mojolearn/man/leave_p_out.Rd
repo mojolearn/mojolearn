@@ -2,7 +2,7 @@
 \name{leave_p_out}
 \alias{leave_p_out}
 \title{Leave-P-out cross-validator}
-\description{Leave-P-out cross-validator. The estimator LeavePOut of the mojolearn core.}
+\description{Leave-P-out cross-validator. The estimator LeavePOut of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 leave_p_out(p, ..., device = NULL)
 }

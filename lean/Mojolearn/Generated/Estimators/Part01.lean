@@ -1838,7 +1838,7 @@ def cvResults_ (m : GridSearchCV) : IO Value := Runtime.attr m.model "cv_results
 /-- The best candidate's parameters. (Python's `best_params_`, shape scalar.) -/
 def bestParams_ (m : GridSearchCV) : IO Value := Runtime.attr m.model "best_params_"
 
-/-- Index of the best candidate in cv_results_. (Python's `best_index_`, shape scalar.) -/
+/-- Index of the best candidate in cv_results_ (a position in the state's index base). (Python's `best_index_`, shape scalar.) -/
 def bestIndex_ (m : GridSearchCV) : IO Value := Runtime.attr m.model "best_index_"
 
 /-- Mean cross-validated score of the best candidate. (Python's `best_score_`, shape scalar.) -/
@@ -1937,7 +1937,7 @@ def cvResults_ (m : RandomizedSearchCV) : IO Value := Runtime.attr m.model "cv_r
 /-- The best candidate's parameters. (Python's `best_params_`, shape scalar.) -/
 def bestParams_ (m : RandomizedSearchCV) : IO Value := Runtime.attr m.model "best_params_"
 
-/-- Index of the best candidate in cv_results_. (Python's `best_index_`, shape scalar.) -/
+/-- Index of the best candidate in cv_results_ (a position in the state's index base). (Python's `best_index_`, shape scalar.) -/
 def bestIndex_ (m : RandomizedSearchCV) : IO Value := Runtime.attr m.model "best_index_"
 
 /-- Mean cross-validated score of the best candidate. (Python's `best_score_`, shape scalar.) -/
@@ -2042,7 +2042,7 @@ def cvResults_ (m : HalvingGridSearchCV) : IO Value := Runtime.attr m.model "cv_
 /-- The best candidate's parameters. (Python's `best_params_`, shape scalar.) -/
 def bestParams_ (m : HalvingGridSearchCV) : IO Value := Runtime.attr m.model "best_params_"
 
-/-- Index of the best candidate in cv_results_. (Python's `best_index_`, shape scalar.) -/
+/-- Index of the best candidate in cv_results_ (a position in the state's index base). (Python's `best_index_`, shape scalar.) -/
 def bestIndex_ (m : HalvingGridSearchCV) : IO Value := Runtime.attr m.model "best_index_"
 
 /-- Mean cross-validated score of the best candidate. (Python's `best_score_`, shape scalar.) -/
@@ -2173,7 +2173,7 @@ def cvResults_ (m : HalvingRandomSearchCV) : IO Value := Runtime.attr m.model "c
 /-- The best candidate's parameters. (Python's `best_params_`, shape scalar.) -/
 def bestParams_ (m : HalvingRandomSearchCV) : IO Value := Runtime.attr m.model "best_params_"
 
-/-- Index of the best candidate in cv_results_. (Python's `best_index_`, shape scalar.) -/
+/-- Index of the best candidate in cv_results_ (a position in the state's index base). (Python's `best_index_`, shape scalar.) -/
 def bestIndex_ (m : HalvingRandomSearchCV) : IO Value := Runtime.attr m.model "best_index_"
 
 /-- Mean cross-validated score of the best candidate. (Python's `best_score_`, shape scalar.) -/

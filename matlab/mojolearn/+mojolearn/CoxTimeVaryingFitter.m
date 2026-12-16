@@ -9,7 +9,7 @@ classdef CoxTimeVaryingFitter < mojolearn.Model
 %     alpha: Confidence intervals cover each coefficient with level 1 - alpha (float, default 0.05).
 %     penalizer: Strength of the elastic-net penalty on the standardized coefficients: n_rows * penalizer * ((1 - l1_ratio) / 2 * beta**2 + l1_ratio * |beta|), n_rows the table's intervals, the absolute value smoothed as lifelines' CoxTimeVaryingFitter does (sharpness 1.5**iteration) (float, default 0.0).
 %     l1_ratio: Share of the penalty that is the L1 term; 0 is ridge (float, default 0.0).
-%     strata: Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both (int|None, default null).
+%     strata: Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both (int|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     ties: Handling of tied event times (lifelines uses Efron's; R's coxph offers both) (str, default "efron").
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

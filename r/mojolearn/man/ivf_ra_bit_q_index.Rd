@@ -2,7 +2,7 @@
 \name{ivf_ra_bit_q_index}
 \alias{ivf_ra_bit_q_index}
 \title{Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ)}
-\description{Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ). The estimator IVFRaBitQIndex of the mojolearn core.}
+\description{Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ). The estimator IVFRaBitQIndex of the mojolearn core. Positions count from 1 as R counts: list_indices_, indices.}
 \usage{
 ivf_ra_bit_q_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20,
     random_state = 0, ..., numeric_mode = NULL, device = NULL)

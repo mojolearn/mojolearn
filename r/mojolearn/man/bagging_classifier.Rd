@@ -2,7 +2,7 @@
 \name{bagging_classifier}
 \alias{bagging_classifier}
 \title{A bagging ensemble of classifiers}
-\description{A bagging ensemble of classifiers. The estimator BaggingClassifier of the mojolearn core.}
+\description{A bagging ensemble of classifiers. The estimator BaggingClassifier of the mojolearn core. Positions count from 1 as R counts: estimators_features_, estimators_samples_.}
 \usage{
 bagging_classifier(estimator = NULL, n_estimators = 10, ..., max_samples = NULL,
     max_features = 1.0, bootstrap = TRUE, bootstrap_features = FALSE, oob_score = FALSE,

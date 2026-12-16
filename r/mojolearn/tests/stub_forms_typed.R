@@ -29,11 +29,6 @@ check <- function(record, expect) {
 
 state <- mojolearn:::k_means()
 
-test_that("refine", {
-  mojolearn:::refine(dataset = typed_array(2, 0), queries = typed_array(2, 10), candidates = typed_array(2, 20), k = 2L, metric = "euclidean")
-  check(last_record(), list(list("function refine", character(0)), list("array dataset", c("rank=2", "shape=2x2", "sum=10")), list("array queries", c("rank=2", "shape=2x2", "sum=50")), list("array candidates", c("rank=2", "shape=2x2", "sum=90")), list("value k", c("kind=INT", "integer=2")), list("value metric", c("kind=TEXT", "text=euclidean"))))
-})
-
 test_that("neighbors_graph", {
   mojolearn:::neighbors_graph(X = typed_array(2, 0), n_neighbors = 2L, method = "ivf", set_op_mix_ratio = 0.5)
   check(last_record(), list(list("function neighbors_graph", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value n_neighbors", c("kind=INT", "integer=2")), list("value method", c("kind=TEXT", "text=ivf")), list("value set_op_mix_ratio", c("kind=FLOAT", "number=0.5"))))
@@ -114,21 +109,6 @@ test_that("bayes.summary", {
   check(last_record(), list(list("function bayes.summary", character(0)), list("array data", c("rank=1", "shape=3", "sum=6"))))
 })
 
-test_that("ecg.pan_tompkins_detect", {
-  mojolearn:::ecg$pan_tompkins_detect(sig = typed_array(2, 0), fs = 0.5, lowcut = 0.5, order = 2L)
-  check(last_record(), list(list("function ecg.pan_tompkins_detect", character(0)), list("array sig", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value lowcut", c("kind=FLOAT", "number=0.5")), list("value order", c("kind=INT", "integer=2"))))
-})
-
-test_that("ecg.correct_peaks", {
-  mojolearn:::ecg$correct_peaks(sig = typed_array(2, 0), peak_inds = typed_array(2, 10), search_radius = 2L, smooth_window_size = 2L, peak_dir = "up")
-  check(last_record(), list(list("function ecg.correct_peaks", character(0)), list("array sig", c("rank=2", "shape=2x2", "sum=10")), list("array peak_inds", c("rank=2", "shape=2x2", "sum=50")), list("value search_radius", c("kind=INT", "integer=2")), list("value smooth_window_size", c("kind=INT", "integer=2")), list("value peak_dir", c("kind=TEXT", "text=up"))))
-})
-
-test_that("ecg.compare_annotations", {
-  mojolearn:::ecg$compare_annotations(ref_sample = typed_array(2, 0), test_sample = typed_array(2, 10), window_width = 2L)
-  check(last_record(), list(list("function ecg.compare_annotations", character(0)), list("array ref_sample", c("rank=2", "shape=2x2", "sum=10")), list("array test_sample", c("rank=2", "shape=2x2", "sum=50")), list("value window_width", c("kind=INT", "integer=2"))))
-})
-
 test_that("ecg.calc_rr", {
   mojolearn:::ecg$calc_rr(qrs_locs = typed_array(2, 0), fs = 0.5, qrs_units = "seconds")
   check(last_record(), list(list("function ecg.calc_rr", character(0)), list("array qrs_locs", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value qrs_units", c("kind=TEXT", "text=seconds"))))
@@ -144,9 +124,9 @@ test_that("ecg.hrv_time_domain", {
   check(last_record(), list(list("function ecg.hrv_time_domain", character(0)), list("array qrs_locs", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5"))))
 })
 
-test_that("survival.schoenfeld_residuals", {
-  mojolearn:::survival$schoenfeld_residuals(X = typed_array(2, 0), start = typed_array(1, 10), stop = typed_array(1, 20), event = typed_array(1, 30), params = typed_array(1, 40), variance_matrix = typed_array(2, 50), norm_mean = typed_array(1, 60), norm_std = typed_array(1, 70), weights = typed_array(1, 80), ties = "breslow")
-  check(last_record(), list(list("function survival.schoenfeld_residuals", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array start", c("rank=1", "shape=3", "sum=36")), list("array stop", c("rank=1", "shape=3", "sum=66")), list("array event", c("rank=1", "shape=3", "sum=96")), list("array params", c("rank=1", "shape=3", "sum=126")), list("array variance_matrix", c("rank=2", "shape=2x2", "sum=210")), list("array norm_mean", c("rank=1", "shape=3", "sum=186")), list("array norm_std", c("rank=1", "shape=3", "sum=216")), list("array weights", c("rank=1", "shape=3", "sum=246")), list("value ties", c("kind=TEXT", "text=breslow"))))
+test_that("survival.proportional_hazard_test", {
+  mojolearn:::survival$proportional_hazard_test(X = typed_array(2, 0), start = typed_array(1, 10), stop = typed_array(1, 20), event = typed_array(1, 30), params = typed_array(1, 40), variance_matrix = typed_array(2, 50), norm_mean = typed_array(1, 60), norm_std = typed_array(1, 70), standard_errors = typed_array(1, 80), weights = typed_array(1, 90), ties = "breslow")
+  check(last_record(), list(list("function survival.proportional_hazard_test", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array start", c("rank=1", "shape=3", "sum=36")), list("array stop", c("rank=1", "shape=3", "sum=66")), list("array event", c("rank=1", "shape=3", "sum=96")), list("array params", c("rank=1", "shape=3", "sum=126")), list("array variance_matrix", c("rank=2", "shape=2x2", "sum=210")), list("array norm_mean", c("rank=1", "shape=3", "sum=186")), list("array norm_std", c("rank=1", "shape=3", "sum=216")), list("array standard_errors", c("rank=1", "shape=3", "sum=246")), list("array weights", c("rank=1", "shape=3", "sum=276")), list("value ties", c("kind=TEXT", "text=breslow"))))
 })
 
 test_that("survival.survival_along_path", {
@@ -314,14 +294,14 @@ test_that("spatial_neighbors", {
   check(last_record(), list(list("function spatial_neighbors", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("value coord_type", c("kind=TEXT", "text=generic")), list("value n_neighs", c("kind=INT", "integer=2")), list("value delaunay", c("kind=BOOL", "number=1")), list("value percentile", c("kind=FLOAT", "number=0.5"))))
 })
 
-test_that("spatial_autocorr", {
-  mojolearn:::spatial_autocorr(X = typed_array(2, 0), connectivities = typed_array(2, 10), genes = typed_array(1, 20), transformation = FALSE, n_perms = 2L, corr_method = "bonferroni")
-  check(last_record(), list(list("function spatial_autocorr", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array connectivities", c("rank=2", "shape=2x2", "sum=50")), list("array genes", c("rank=1", "shape=3", "sum=66")), list("value transformation", c("kind=BOOL", "number=0")), list("value n_perms", c("kind=INT", "integer=2")), list("value corr_method", c("kind=TEXT", "text=bonferroni"))))
-})
-
 test_that("ripley", {
   mojolearn:::ripley(coords = typed_array(2, 0), clusters = typed_array(1, 10), support = typed_array(1, 20), n_neigh = 3L, max_dist = 0.5, edge_correction = "none")
   check(last_record(), list(list("function ripley", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("array clusters", c("rank=1", "shape=3", "sum=36")), list("array support", c("rank=1", "shape=3", "sum=66")), list("value n_neigh", c("kind=INT", "integer=3")), list("value max_dist", c("kind=FLOAT", "number=0.5")), list("value edge_correction", c("kind=TEXT", "text=none"))))
+})
+
+test_that("nhood_enrichment", {
+  mojolearn:::nhood_enrichment(clusters = typed_array(1, 0), connectivities = typed_array(2, 10), libraries = typed_array(1, 20), n_perms = 2L, numba_parallel = TRUE, backend = "a")
+  check(last_record(), list(list("function nhood_enrichment", character(0)), list("array clusters", c("rank=1", "shape=3", "sum=6")), list("array connectivities", c("rank=2", "shape=2x2", "sum=50")), list("array libraries", c("rank=1", "shape=3", "sum=66")), list("value n_perms", c("kind=INT", "integer=2")), list("value numba_parallel", c("kind=BOOL", "number=1")), list("value backend", c("kind=TEXT", "text=a"))))
 })
 
 test_that("co_occurrence", {
@@ -349,6 +329,26 @@ test_that("image.spline_filter", {
   check(last_record(), list(list("function image.spline_filter", character(0)), list("array input", c("rank=1", "shape=3", "sum=6")), list("value order", c("kind=INT", "integer=2"))))
 })
 
+test_that("linalg.numeric_mode", {
+  mojolearn:::linalg$numeric_mode()
+  check(last_record(), list(list("function linalg.numeric_mode", character(0))))
+})
+
+test_that("linalg.profile", {
+  mojolearn:::linalg$profile()
+  check(last_record(), list(list("function linalg.profile", character(0))))
+})
+
+test_that("linalg.dequantize_int15", {
+  mojolearn:::linalg$dequantize_int15(hi = typed_array(2, 0), lo = typed_array(2, 10), exponents = typed_array(1, 20))
+  check(last_record(), list(list("function linalg.dequantize_int15", character(0)), list("array hi", c("rank=2", "shape=2x2", "sum=10")), list("array lo", c("rank=2", "shape=2x2", "sum=50")), list("array exponents", c("rank=1", "shape=3", "sum=66"))))
+})
+
+test_that("linalg.svd", {
+  mojolearn:::linalg$svd(a = typed_array(2, 0), full_matrices = FALSE)
+  check(last_record(), list(list("function linalg.svd", character(0)), list("array a", c("rank=2", "shape=2x2", "sum=10")), list("value full_matrices", c("kind=BOOL", "number=0"))))
+})
+
 test_that("IVFPQIndex", {
   m <- mojolearn:::ivfpq_index(n_lists = 2L, n_probes = 2L, pq_dim = 2L)
   check(last_record(), list(list("construct IVFPQIndex", character(0)), list("value n_lists", c("kind=INT", "integer=2")), list("value n_probes", c("kind=INT", "integer=2")), list("value pq_dim", c("kind=INT", "integer=2"))))
@@ -360,8 +360,8 @@ test_that("CagraIndex", {
 })
 
 test_that("CoxTimeVaryingFitter", {
-  m <- mojolearn:::cox_time_varying_fitter(alpha = 0.5, strata = 2L, ties = "breslow")
-  check(last_record(), list(list("construct CoxTimeVaryingFitter", character(0)), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value strata", c("kind=INT", "integer=2")), list("value ties", c("kind=TEXT", "text=breslow"))))
+  m <- mojolearn:::cox_time_varying_fitter(alpha = 0.5, ties = "breslow")
+  check(last_record(), list(list("construct CoxTimeVaryingFitter", character(0)), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value ties", c("kind=TEXT", "text=breslow"))))
 })
 
 test_that("LogisticRegressionPropensityModel", {
@@ -369,9 +369,9 @@ test_that("LogisticRegressionPropensityModel", {
   check(last_record(), list(list("construct LogisticRegressionPropensityModel", character(0)), list("value C", c("kind=FLOAT", "number=0.5")), list("value penalty", c("kind=TEXT", "text=a")), list("value max_iter", c("kind=INT", "integer=2")), list("value fit_intercept", c("kind=BOOL", "number=0"))))
 })
 
-test_that("IPWEstimator", {
-  m <- mojolearn:::ipw_estimator(estimand = "a", alpha = 0.5)
-  check(last_record(), list(list("construct IPWEstimator", character(0)), list("value estimand", c("kind=TEXT", "text=a")), list("value alpha", c("kind=FLOAT", "number=0.5"))))
+test_that("DRLearner", {
+  m <- mojolearn:::dr_learner(min_propensity = 0.5, categories = "a", cv = 3L)
+  check(last_record(), list(list("construct DRLearner", character(0)), list("value min_propensity", c("kind=FLOAT", "number=0.5")), list("value categories", c("kind=TEXT", "text=a")), list("value cv", c("kind=INT", "integer=3"))))
 })
 
 test_that("NearestNeighborMatch", {

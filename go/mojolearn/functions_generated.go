@@ -14630,6 +14630,36 @@ func AdaptersSingleCellNamePositionsMissingText(v string) Option {
 // AdaptersSingleCellNamePositionsMissingTextNone sets missing_text to None.
 func AdaptersSingleCellNamePositionsMissingTextNone() Option { return With("missing_text", None()) }
 
+var fnAdaptersSingleCellCategoryCodes = &function{path: "adapters.single_cell.category_codes"}
+
+// AdaptersSingleCellCategoryCodes is adapters.single_cell.category_codes: The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
+// Its options: AdaptersSingleCellCategoryCodesIndex, AdaptersSingleCellCategoryCodesNames, AdaptersSingleCellCategoryCodesMissingText.
+// It returns the function's outputs by name: codes (data).
+func AdaptersSingleCellCategoryCodes(opts ...Option) (Outputs, error) {
+	return fnAdaptersSingleCellCategoryCodes.call(nil, opts)
+}
+
+// AdaptersSingleCellCategoryCodesIndex sets index: The categories' names, in order (a categorical column's categories, or a factor's levels). Required.
+func AdaptersSingleCellCategoryCodesIndex(v ...float64) Option {
+	return With("index", Numbers(v...))
+}
+
+// AdaptersSingleCellCategoryCodesNames sets names: The category names to find (None: every category). Default: None.
+func AdaptersSingleCellCategoryCodesNames(v ...float64) Option {
+	return With("names", Numbers(v...))
+}
+
+// AdaptersSingleCellCategoryCodesNamesNone sets names to None.
+func AdaptersSingleCellCategoryCodesNamesNone() Option { return With("names", None()) }
+
+// AdaptersSingleCellCategoryCodesMissingText sets missing_text: The words of the refusal of a name that is not a category: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}'). Default: None.
+func AdaptersSingleCellCategoryCodesMissingText(v string) Option {
+	return With("missing_text", Str(v))
+}
+
+// AdaptersSingleCellCategoryCodesMissingTextNone sets missing_text to None.
+func AdaptersSingleCellCategoryCodesMissingTextNone() Option { return With("missing_text", None()) }
+
 var fnAdaptersSingleCellIntersectNames = &function{path: "adapters.single_cell.intersect_names"}
 
 // AdaptersSingleCellIntersectNames is adapters.single_cell.intersect_names: The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.

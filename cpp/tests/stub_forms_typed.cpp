@@ -88,12 +88,6 @@ void run(const char *name, F call, const std::vector<Line> &expect) {
 int main() {
     mojolearn::set_warning_handler([](const mojolearn::Warning &) {});
     mojolearn::KMeans state;
-    run("refine", [&]() {
-        mojolearn::refine_params p;
-        p.k = Value(std::int64_t{2});
-        p.metric = Value(std::string("euclidean"));
-        (void)mojolearn::refine(array_of(2, 0), array_of(2, 1), array_of(2, 2), p);
-    }, {{"function refine", {}}, {"array dataset", {"rank=2", "shape=2x2", "sum=10"}}, {"array queries", {"rank=2", "shape=2x2", "sum=50"}}, {"array candidates", {"rank=2", "shape=2x2", "sum=90"}}, {"value k", {"kind=INT", "integer=2"}}, {"value metric", {"kind=TEXT", "text=euclidean"}}});
     run("neighbors_graph", [&]() {
         mojolearn::neighbors_graph_params p;
         p.n_neighbors = Value(std::int64_t{2});
@@ -182,25 +176,6 @@ int main() {
         mojolearn::bayes::summary_params p;
         (void)mojolearn::bayes::summary(array_of(1, 0), p);
     }, {{"function bayes.summary", {}}, {"array data", {"rank=1", "shape=3", "sum=6"}}});
-    run("ecg.pan_tompkins_detect", [&]() {
-        mojolearn::ecg::pan_tompkins_detect_params p;
-        p.fs = Value(0.5);
-        p.lowcut = Value(0.5);
-        p.order = Value(std::int64_t{2});
-        (void)mojolearn::ecg::pan_tompkins_detect(array_of(2, 0), p);
-    }, {{"function ecg.pan_tompkins_detect", {}}, {"array sig", {"rank=2", "shape=2x2", "sum=10"}}, {"value fs", {"kind=FLOAT", "number=0.5"}}, {"value lowcut", {"kind=FLOAT", "number=0.5"}}, {"value order", {"kind=INT", "integer=2"}}});
-    run("ecg.correct_peaks", [&]() {
-        mojolearn::ecg::correct_peaks_params p;
-        p.search_radius = Value(std::int64_t{2});
-        p.smooth_window_size = Value(std::int64_t{2});
-        p.peak_dir = Value(std::string("up"));
-        (void)mojolearn::ecg::correct_peaks(array_of(2, 0), array_of(2, 1), p);
-    }, {{"function ecg.correct_peaks", {}}, {"array sig", {"rank=2", "shape=2x2", "sum=10"}}, {"array peak_inds", {"rank=2", "shape=2x2", "sum=50"}}, {"value search_radius", {"kind=INT", "integer=2"}}, {"value smooth_window_size", {"kind=INT", "integer=2"}}, {"value peak_dir", {"kind=TEXT", "text=up"}}});
-    run("ecg.compare_annotations", [&]() {
-        mojolearn::ecg::compare_annotations_params p;
-        p.window_width = Value(std::int64_t{2});
-        (void)mojolearn::ecg::compare_annotations(array_of(2, 0), array_of(2, 1), p);
-    }, {{"function ecg.compare_annotations", {}}, {"array ref_sample", {"rank=2", "shape=2x2", "sum=10"}}, {"array test_sample", {"rank=2", "shape=2x2", "sum=50"}}, {"value window_width", {"kind=INT", "integer=2"}}});
     run("ecg.calc_rr", [&]() {
         mojolearn::ecg::calc_rr_params p;
         p.fs = Value(0.5);
@@ -218,11 +193,11 @@ int main() {
         p.fs = Value(0.5);
         (void)mojolearn::ecg::hrv_time_domain(array_of(2, 0), p);
     }, {{"function ecg.hrv_time_domain", {}}, {"array qrs_locs", {"rank=2", "shape=2x2", "sum=10"}}, {"value fs", {"kind=FLOAT", "number=0.5"}}});
-    run("survival.schoenfeld_residuals", [&]() {
-        mojolearn::survival::schoenfeld_residuals_params p;
+    run("survival.proportional_hazard_test", [&]() {
+        mojolearn::survival::proportional_hazard_test_params p;
         p.ties = Value(std::string("breslow"));
-        (void)mojolearn::survival::schoenfeld_residuals(array_of(2, 0), array_of(1, 1), array_of(1, 2), array_of(1, 3), array_of(1, 4), array_of(2, 5), array_of(1, 6), array_of(1, 7), array_of(1, 8), Input(), p);
-    }, {{"function survival.schoenfeld_residuals", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array start", {"rank=1", "shape=3", "sum=36"}}, {"array stop", {"rank=1", "shape=3", "sum=66"}}, {"array event", {"rank=1", "shape=3", "sum=96"}}, {"array params", {"rank=1", "shape=3", "sum=126"}}, {"array variance_matrix", {"rank=2", "shape=2x2", "sum=210"}}, {"array norm_mean", {"rank=1", "shape=3", "sum=186"}}, {"array norm_std", {"rank=1", "shape=3", "sum=216"}}, {"array weights", {"rank=1", "shape=3", "sum=246"}}, {"value ties", {"kind=TEXT", "text=breslow"}}});
+        (void)mojolearn::survival::proportional_hazard_test(array_of(2, 0), array_of(1, 1), array_of(1, 2), array_of(1, 3), array_of(1, 4), array_of(2, 5), array_of(1, 6), array_of(1, 7), array_of(1, 8), array_of(1, 9), Input(), p);
+    }, {{"function survival.proportional_hazard_test", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array start", {"rank=1", "shape=3", "sum=36"}}, {"array stop", {"rank=1", "shape=3", "sum=66"}}, {"array event", {"rank=1", "shape=3", "sum=96"}}, {"array params", {"rank=1", "shape=3", "sum=126"}}, {"array variance_matrix", {"rank=2", "shape=2x2", "sum=210"}}, {"array norm_mean", {"rank=1", "shape=3", "sum=186"}}, {"array norm_std", {"rank=1", "shape=3", "sum=216"}}, {"array standard_errors", {"rank=1", "shape=3", "sum=246"}}, {"array weights", {"rank=1", "shape=3", "sum=276"}}, {"value ties", {"kind=TEXT", "text=breslow"}}});
     run("survival.survival_along_path", [&]() {
         (void)mojolearn::survival::survival_along_path(array_of(1, 0), array_of(1, 1), array_of(1, 2), array_of(2, 3), array_of(1, 4), array_of(1, 5), array_of(1, 6), array_of(2, 7), array_of(1, 8), array_of(1, 9));
     }, {{"function survival.survival_along_path", {}}, {"array path_id", {"rank=1", "shape=3", "sum=6"}}, {"array start", {"rank=1", "shape=3", "sum=36"}}, {"array stop", {"rank=1", "shape=3", "sum=66"}}, {"array X", {"rank=2", "shape=2x2", "sum=130"}}, {"array norm_mean", {"rank=1", "shape=3", "sum=126"}}, {"array params", {"rank=1", "shape=3", "sum=156"}}, {"array baseline_timeline", {"rank=1", "shape=3", "sum=186"}}, {"array baseline_cumulative_hazard", {"rank=2", "shape=2x2", "sum=290"}}, {"array times", {"rank=1", "shape=3", "sum=246"}}, {"array strata", {"rank=1", "shape=3", "sum=276"}}});
@@ -405,13 +380,6 @@ int main() {
         p.percentile = Value(0.5);
         (void)mojolearn::spatial_neighbors(array_of(2, 0), p);
     }, {{"function spatial_neighbors", {}}, {"array coords", {"rank=2", "shape=2x2", "sum=10"}}, {"value coord_type", {"kind=TEXT", "text=generic"}}, {"value n_neighs", {"kind=INT", "integer=2"}}, {"value delaunay", {"kind=BOOL", "number=1"}}, {"value percentile", {"kind=FLOAT", "number=0.5"}}});
-    run("spatial_autocorr", [&]() {
-        mojolearn::spatial_autocorr_params p;
-        p.transformation = Value(false);
-        p.n_perms = Value(std::int64_t{2});
-        p.corr_method = Value(std::string("bonferroni"));
-        (void)mojolearn::spatial_autocorr(array_of(2, 0), array_of(2, 1), array_of(1, 2), p);
-    }, {{"function spatial_autocorr", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array connectivities", {"rank=2", "shape=2x2", "sum=50"}}, {"array genes", {"rank=1", "shape=3", "sum=66"}}, {"value transformation", {"kind=BOOL", "number=0"}}, {"value n_perms", {"kind=INT", "integer=2"}}, {"value corr_method", {"kind=TEXT", "text=bonferroni"}}});
     run("ripley", [&]() {
         mojolearn::ripley_params p;
         p.n_neigh = Value(std::int64_t{3});
@@ -419,6 +387,13 @@ int main() {
         p.edge_correction = Value(std::string("none"));
         (void)mojolearn::ripley(array_of(2, 0), array_of(1, 1), array_of(1, 2), p);
     }, {{"function ripley", {}}, {"array coords", {"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", {"rank=1", "shape=3", "sum=36"}}, {"array support", {"rank=1", "shape=3", "sum=66"}}, {"value n_neigh", {"kind=INT", "integer=3"}}, {"value max_dist", {"kind=FLOAT", "number=0.5"}}, {"value edge_correction", {"kind=TEXT", "text=none"}}});
+    run("nhood_enrichment", [&]() {
+        mojolearn::nhood_enrichment_params p;
+        p.n_perms = Value(std::int64_t{2});
+        p.numba_parallel = Value(true);
+        p.backend = Value(std::string("a"));
+        (void)mojolearn::nhood_enrichment(array_of(1, 0), array_of(2, 1), array_of(1, 2), p);
+    }, {{"function nhood_enrichment", {}}, {"array clusters", {"rank=1", "shape=3", "sum=6"}}, {"array connectivities", {"rank=2", "shape=2x2", "sum=50"}}, {"array libraries", {"rank=1", "shape=3", "sum=66"}}, {"value n_perms", {"kind=INT", "integer=2"}}, {"value numba_parallel", {"kind=BOOL", "number=1"}}, {"value backend", {"kind=TEXT", "text=a"}}});
     run("co_occurrence", [&]() {
         mojolearn::co_occurrence_params p;
         p.n_splits = Value(std::int64_t{2});
@@ -448,6 +423,21 @@ int main() {
         p.order = Value(std::int64_t{2});
         (void)mojolearn::image::spline_filter(array_of(1, 0), p);
     }, {{"function image.spline_filter", {}}, {"array input", {"rank=1", "shape=3", "sum=6"}}, {"value order", {"kind=INT", "integer=2"}}});
+    run("linalg.numeric_mode", [&]() {
+        (void)mojolearn::linalg::numeric_mode();
+    }, {{"function linalg.numeric_mode", {}}});
+    run("linalg.profile", [&]() {
+        (void)mojolearn::linalg::profile();
+    }, {{"function linalg.profile", {}}});
+    run("linalg.dequantize_int15", [&]() {
+        mojolearn::linalg::dequantize_int15_params p;
+        (void)mojolearn::linalg::dequantize_int15(array_of(2, 0), array_of(2, 1), array_of(1, 2), p);
+    }, {{"function linalg.dequantize_int15", {}}, {"array hi", {"rank=2", "shape=2x2", "sum=10"}}, {"array lo", {"rank=2", "shape=2x2", "sum=50"}}, {"array exponents", {"rank=1", "shape=3", "sum=66"}}});
+    run("linalg.svd", [&]() {
+        mojolearn::linalg::svd_params p;
+        p.full_matrices = Value(false);
+        (void)mojolearn::linalg::svd(array_of(2, 0), p);
+    }, {{"function linalg.svd", {}}, {"array a", {"rank=2", "shape=2x2", "sum=10"}}, {"value full_matrices", {"kind=BOOL", "number=0"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});
@@ -463,10 +453,9 @@ int main() {
     run("CoxTimeVaryingFitter", [&]() {
         mojolearn::CoxTimeVaryingFitter::Params p;
         p.alpha = Value(0.5);
-        p.strata = Value(std::int64_t{2});
         p.ties = Value(std::string("breslow"));
         mojolearn::CoxTimeVaryingFitter made(p);
-    }, {{"construct CoxTimeVaryingFitter", {}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value strata", {"kind=INT", "integer=2"}}, {"value ties", {"kind=TEXT", "text=breslow"}}});
+    }, {{"construct CoxTimeVaryingFitter", {}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value ties", {"kind=TEXT", "text=breslow"}}});
     run("LogisticRegressionPropensityModel", [&]() {
         mojolearn::LogisticRegressionPropensityModel::Params p;
         p.C = Value(0.5);
@@ -475,12 +464,13 @@ int main() {
         p.fit_intercept = Value(false);
         mojolearn::LogisticRegressionPropensityModel made(p);
     }, {{"construct LogisticRegressionPropensityModel", {}}, {"value C", {"kind=FLOAT", "number=0.5"}}, {"value penalty", {"kind=TEXT", "text=a"}}, {"value max_iter", {"kind=INT", "integer=2"}}, {"value fit_intercept", {"kind=BOOL", "number=0"}}});
-    run("IPWEstimator", [&]() {
-        mojolearn::IPWEstimator::Params p;
-        p.estimand = Value(std::string("a"));
-        p.alpha = Value(0.5);
-        mojolearn::IPWEstimator made(p);
-    }, {{"construct IPWEstimator", {}}, {"value estimand", {"kind=TEXT", "text=a"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}});
+    run("DRLearner", [&]() {
+        mojolearn::DRLearner::Params p;
+        p.min_propensity = Value(0.5);
+        p.categories = Value(std::string("a"));
+        p.cv = Value(std::int64_t{3});
+        mojolearn::DRLearner made(p);
+    }, {{"construct DRLearner", {}}, {"value min_propensity", {"kind=FLOAT", "number=0.5"}}, {"value categories", {"kind=TEXT", "text=a"}}, {"value cv", {"kind=INT", "integer=3"}}});
     run("NearestNeighborMatch", [&]() {
         mojolearn::NearestNeighborMatch::Params p;
         p.caliper = Value(0.5);

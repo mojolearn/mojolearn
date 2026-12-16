@@ -2,7 +2,7 @@
 \name{gradient_boosting}
 \alias{gradient_boosting}
 \title{Gradient-boosted decision trees with CatBoost's GPU defaults}
-\description{Gradient-boosted decision trees with CatBoost's GPU defaults. The estimator GradientBoosting of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
+\description{Gradient-boosted decision trees with CatBoost's GPU defaults. The estimator GradientBoosting of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories. Positions count from 1 as R counts: best_iteration_.}
 \usage{
 gradient_boosting(loss = "RMSE", n_estimators = NULL, max_depth = 6, learning_rate = NULL,
     l2_leaf_reg = NULL, border_count = 128, random_state = 0, loss_alpha = NULL,
@@ -68,7 +68,7 @@ gradient_boosting(loss = "RMSE", n_estimators = NULL, max_depth = 6, learning_ra
 \item{fold_permutation_block}{Ordered only: the permutation block size (default NULL).}
 \item{max_ctr_complexity}{The largest number of features one feature combination may hold (default NULL).}
 \item{monotone_constraints}{Force the prediction to move in one direction with a feature (default NULL).}
-\item{interaction_constraints}{Groups of features that may interact (default NULL).}
+\item{interaction_constraints}{Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0. A position, counted from 1 as R counts (0 and negative values are refused) (default NULL).}
 \item{reg_alpha}{L1 penalty on leaf values (default NULL).}
 \item{max_delta_step}{Largest absolute value a leaf may take before the learning rate is applied (default NULL).}
 \item{scale_pos_weight}{Weight of the positive class in a binary 'Logloss' fit (default NULL).}

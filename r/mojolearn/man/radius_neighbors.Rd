@@ -2,7 +2,7 @@
 \name{radius_neighbors}
 \alias{radius_neighbors}
 \title{Find every fitted point within a radius of each query}
-\description{Find every fitted point within a radius of each query. The estimator RadiusNeighbors of the mojolearn core.}
+\description{Find every fitted point within a radius of each query. The estimator RadiusNeighbors of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 radius_neighbors(radius = 1.0, ..., metric = "euclidean", algorithm = "auto", p = 2,
     device = NULL)

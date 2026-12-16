@@ -2,7 +2,7 @@
 \name{extra_trees_classifier}
 \alias{extra_trees_classifier}
 \title{Extra-trees classifier with scikit-learn's defaults}
-\description{Extra-trees classifier with scikit-learn's defaults. The estimator ExtraTreesClassifier of the mojolearn core.}
+\description{Extra-trees classifier with scikit-learn's defaults. The estimator ExtraTreesClassifier of the mojolearn core. Positions count from 1 as R counts: leaves.}
 \usage{
 extra_trees_classifier(n_estimators = 100, ..., criterion = "gini", max_depth = NULL,
     min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0,

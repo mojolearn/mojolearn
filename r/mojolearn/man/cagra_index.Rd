@@ -2,7 +2,7 @@
 \name{cagra_index}
 \alias{cagra_index}
 \title{Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA)}
-\description{Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA). The estimator CagraIndex of the mojolearn core.}
+\description{Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA). The estimator CagraIndex of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 cagra_index(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8,
     itopk_size = 64, search_width = 1, max_iterations = 0, n_seeds = 0,

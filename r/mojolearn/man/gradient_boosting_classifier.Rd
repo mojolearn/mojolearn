@@ -2,7 +2,7 @@
 \name{gradient_boosting_classifier}
 \alias{gradient_boosting_classifier}
 \title{Binary gradient-boosted tree classifier with a scikit-learn interface}
-\description{Binary gradient-boosted tree classifier with a scikit-learn interface. The estimator GradientBoostingClassifier of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
+\description{Binary gradient-boosted tree classifier with a scikit-learn interface. The estimator GradientBoostingClassifier of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories. Positions count from 1 as R counts: best_iteration_.}
 \usage{
 gradient_boosting_classifier(..., n_estimators = NULL, max_depth = 6,
     learning_rate = NULL, l2_leaf_reg = NULL, border_count = 128, random_state = 0,
@@ -55,7 +55,7 @@ gradient_boosting_classifier(..., n_estimators = NULL, max_depth = 6,
 \item{fold_len_multiplier}{As in GradientBoosting (default 2.0).}
 \item{fold_permutation_block}{As in GradientBoosting (default NULL).}
 \item{monotone_constraints}{As in GradientBoosting (default NULL).}
-\item{interaction_constraints}{As in GradientBoosting (default NULL).}
+\item{interaction_constraints}{As in GradientBoosting. A position, counted from 1 as R counts (0 and negative values are refused) (default NULL).}
 \item{reg_alpha}{As in GradientBoosting (default NULL).}
 \item{max_delta_step}{As in GradientBoosting (default NULL).}
 \item{scale_pos_weight}{As in GradientBoosting (the classifier only) (default NULL).}

@@ -2,7 +2,7 @@
 \name{simple_imputer}
 \alias{simple_imputer}
 \title{Replace missing values with a per-column statistic}
-\description{Replace missing values with a per-column statistic. The estimator SimpleImputer of the mojolearn core.}
+\description{Replace missing values with a per-column statistic. The estimator SimpleImputer of the mojolearn core. Positions count from 1 as R counts: kept_features_, indicator_features_.}
 \usage{
 simple_imputer(..., missing_values = NULL, strategy = "mean", fill_value = NULL,
     copy = TRUE, add_indicator = FALSE, keep_empty_features = FALSE, device = NULL)

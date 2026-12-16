@@ -2,7 +2,7 @@
 \name{nearest_neighbors}
 \alias{nearest_neighbors}
 \title{Exact k-nearest-neighbor search}
-\description{Exact k-nearest-neighbor search. The estimator NearestNeighbors of the mojolearn core.}
+\description{Exact k-nearest-neighbor search. The estimator NearestNeighbors of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 nearest_neighbors(n_neighbors = 5, query_tile = 0, ..., radius = 1.0,
     metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL,

@@ -2,13 +2,13 @@
 \name{shared_neighbors_graph}
 \alias{shared_neighbors_graph}
 \title{Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn}
-\description{Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.}
+\description{Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn. Positions count from 1 as R counts (given: knn); 0 and negative positions are refused.}
 \usage{
 shared_neighbors_graph(knn, prune_snn = 0.06666666666666667, numeric_mode = NULL, ...,
     device = NULL)
 }
 \arguments{
-\item{knn}{an array (I32).}
+\item{knn}{an array (I32). A position, counted from 1 as R counts (0 and negative values are refused).}
 \item{prune_snn}{Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value (default 0.06666666666666667).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}

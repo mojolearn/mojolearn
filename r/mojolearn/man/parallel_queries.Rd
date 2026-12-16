@@ -2,7 +2,7 @@
 \name{parallel_queries}
 \alias{parallel_queries}
 \title{Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own}
-\description{Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own. The estimator ParallelQueries of the mojolearn core.}
+\description{Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own. The estimator ParallelQueries of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 parallel_queries(estimator, ..., devices = c(0.0), rows_per_shard = 128)
 }

@@ -2,7 +2,7 @@
 \name{ivfpq_index}
 \alias{ivfpq_index}
 \title{Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ)}
-\description{Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ). The estimator IVFPQIndex of the mojolearn core.}
+\description{Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ). The estimator IVFPQIndex of the mojolearn core. Positions count from 1 as R counts: list_indices_, indices.}
 \usage{
 ivfpq_index(n_lists, n_probes, pq_dim = 4, pq_bits = 8, n_neighbors = 8,
     kmeans_n_iters = 20, pq_kmeans_n_iters = 20, random_state = 0, ...,

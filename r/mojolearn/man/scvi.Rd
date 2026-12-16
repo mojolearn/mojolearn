@@ -2,7 +2,7 @@
 \name{scvi}
 \alias{scvi}
 \title{scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI}
-\description{scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI. The estimator SCVI of the mojolearn core.}
+\description{scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI. The estimator SCVI of the mojolearn core. Positions count from 1 as R counts: gene_list.}
 \usage{
 scvi(n_hidden = 128, n_latent = 10, n_layers = 1, dropout_rate = 0.1, dispersion = "gene",
     gene_likelihood = "zinb", latent_distribution = "normal",

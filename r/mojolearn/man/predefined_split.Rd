@@ -2,7 +2,7 @@
 \name{predefined_split}
 \alias{predefined_split}
 \title{Cross-validator with user-defined folds}
-\description{Cross-validator with user-defined folds. The estimator PredefinedSplit of the mojolearn core.}
+\description{Cross-validator with user-defined folds. The estimator PredefinedSplit of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 predefined_split(test_fold, ..., device = NULL)
 }

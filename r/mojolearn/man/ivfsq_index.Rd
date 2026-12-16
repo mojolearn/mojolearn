@@ -2,7 +2,7 @@
 \name{ivfsq_index}
 \alias{ivfsq_index}
 \title{Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ)}
-\description{Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ). The estimator IVFSQIndex of the mojolearn core.}
+\description{Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ). The estimator IVFSQIndex of the mojolearn core. Positions count from 1 as R counts: list_indices_, indices.}
 \usage{
 ivfsq_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0,
     max_train_points_per_cluster = NULL, ..., numeric_mode = NULL, device = NULL)

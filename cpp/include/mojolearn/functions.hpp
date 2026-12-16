@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(664710362400824049LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(17765129782656616LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -12949,6 +12949,30 @@ inline AnyArray name_positions(const Input &mask = Input(), const name_positions
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace single_cell
+} // namespace adapters
+
+namespace adapters {
+namespace single_cell {
+
+/// The parameters of category_codes (Python's names); a field left unset is not sent: the core's default applies.
+struct category_codes_params {
+    std::optional<Value> index;  ///< list of numbers, required: The categories' names, in order (a categorical column's categories, or a factor's levels).
+    std::optional<Value> names;  ///< list of numbers or None, default None: The category names to find (None: every category).
+    std::optional<Value> missing_text;  ///< str or None, default None: The words of the refusal of a name that is not a category: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}').
+    detail::Pack pack() const { return detail::pack_fields<category_codes_params>(*this, false, {{"index", &category_codes_params::index}, {"names", &category_codes_params::names}, {"missing_text", &category_codes_params::missing_text}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
+/// Python: category_codes(index, *, names=None, missing_text=None). Returns the array codes (I64 [...]).
+inline AnyArray category_codes(const category_codes_params &params = category_codes_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.single_cell.category_codes");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take(0);
 }
 

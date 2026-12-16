@@ -2,7 +2,7 @@
 \name{leave_one_out}
 \alias{leave_one_out}
 \title{Leave-one-out cross-validator}
-\description{Leave-one-out cross-validator. The estimator LeaveOneOut of the mojolearn core.}
+\description{Leave-one-out cross-validator. The estimator LeaveOneOut of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 leave_one_out(..., device = NULL)
 }

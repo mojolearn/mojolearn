@@ -2,7 +2,7 @@
 \name{leave_one_group_out}
 \alias{leave_one_group_out}
 \title{Leave-one-group-out cross-validator}
-\description{Leave-one-group-out cross-validator. The estimator LeaveOneGroupOut of the mojolearn core.}
+\description{Leave-one-group-out cross-validator. The estimator LeaveOneGroupOut of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 leave_one_group_out(..., device = NULL)
 }

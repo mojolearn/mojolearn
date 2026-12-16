@@ -2,7 +2,7 @@
 \name{select_features_by_iv}
 \alias{select_features_by_iv}
 \title{The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv)}
-\description{The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).}
+\description{The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv). Positions count from 1 as R counts (answered: indices); 0 and negative positions are refused.}
 \usage{
 select_features_by_iv(binning, ..., min_iv = 0.02, max_iv = NULL, top = NULL,
     device = NULL)

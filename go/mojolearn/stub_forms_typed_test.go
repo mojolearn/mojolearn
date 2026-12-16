@@ -61,10 +61,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 		call   func() error
 		expect []typedLine
 	}{
-		{"refine", func() error {
-			_, err := Refine(typedArray(2, 0), typedArray(2, 10), typedArray(2, 20), RefineK(2), RefineMetric("euclidean"))
-			return err
-		}, []typedLine{{"function refine", nil}, {"array dataset", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array queries", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array candidates", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value k", []string{"kind=INT", "integer=2"}}, {"value metric", []string{"kind=TEXT", "text=euclidean"}}}},
 		{"neighbors_graph", func() error {
 			_, err := NeighborsGraph(typedArray(2, 0), NeighborsGraphNNeighbors(2), NeighborsGraphMethod("ivf"), NeighborsGraphSetOpMixRatio(Float(0.5)))
 			return err
@@ -129,18 +125,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := BayesSummary(typedArray(1, 0))
 			return err
 		}, []typedLine{{"function bayes.summary", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}}},
-		{"ecg.pan_tompkins_detect", func() error {
-			_, err := EcgPanTompkinsDetect(typedArray(2, 0), EcgPanTompkinsDetectFs(Float(0.5)), EcgPanTompkinsDetectLowcut(Float(0.5)), EcgPanTompkinsDetectOrder(2))
-			return err
-		}, []typedLine{{"function ecg.pan_tompkins_detect", nil}, {"array sig", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value lowcut", []string{"kind=FLOAT", "number=0.5"}}, {"value order", []string{"kind=INT", "integer=2"}}}},
-		{"ecg.correct_peaks", func() error {
-			_, err := EcgCorrectPeaks(typedArray(2, 0), typedArray(2, 10), EcgCorrectPeaksSearchRadius(2), EcgCorrectPeaksSmoothWindowSize(2), EcgCorrectPeaksPeakDir("up"))
-			return err
-		}, []typedLine{{"function ecg.correct_peaks", nil}, {"array sig", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array peak_inds", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value search_radius", []string{"kind=INT", "integer=2"}}, {"value smooth_window_size", []string{"kind=INT", "integer=2"}}, {"value peak_dir", []string{"kind=TEXT", "text=up"}}}},
-		{"ecg.compare_annotations", func() error {
-			_, err := EcgCompareAnnotations(typedArray(2, 0), typedArray(2, 10), EcgCompareAnnotationsWindowWidth(2))
-			return err
-		}, []typedLine{{"function ecg.compare_annotations", nil}, {"array ref_sample", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array test_sample", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value window_width", []string{"kind=INT", "integer=2"}}}},
 		{"ecg.calc_rr", func() error {
 			_, err := EcgCalcRr(typedArray(2, 0), EcgCalcRrFs(Float(0.5)), EcgCalcRrQrsUnits("seconds"))
 			return err
@@ -153,10 +137,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := EcgHrvTimeDomain(typedArray(2, 0), EcgHrvTimeDomainFs(Float(0.5)))
 			return err
 		}, []typedLine{{"function ecg.hrv_time_domain", nil}, {"array qrs_locs", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"survival.schoenfeld_residuals", func() error {
-			_, err := SurvivalSchoenfeldResiduals(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(2, 50), typedArray(1, 60), typedArray(1, 70), typedArray(1, 80), nil, SurvivalSchoenfeldResidualsTies("breslow"))
+		{"survival.proportional_hazard_test", func() error {
+			_, err := SurvivalProportionalHazardTest(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(2, 50), typedArray(1, 60), typedArray(1, 70), typedArray(1, 80), typedArray(1, 90), nil, SurvivalProportionalHazardTestTies("breslow"))
 			return err
-		}, []typedLine{{"function survival.schoenfeld_residuals", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array start", []string{"rank=1", "shape=3", "sum=36"}}, {"array stop", []string{"rank=1", "shape=3", "sum=66"}}, {"array event", []string{"rank=1", "shape=3", "sum=96"}}, {"array params", []string{"rank=1", "shape=3", "sum=126"}}, {"array variance_matrix", []string{"rank=2", "shape=2x2", "sum=210"}}, {"array norm_mean", []string{"rank=1", "shape=3", "sum=186"}}, {"array norm_std", []string{"rank=1", "shape=3", "sum=216"}}, {"array weights", []string{"rank=1", "shape=3", "sum=246"}}, {"value ties", []string{"kind=TEXT", "text=breslow"}}}},
+		}, []typedLine{{"function survival.proportional_hazard_test", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array start", []string{"rank=1", "shape=3", "sum=36"}}, {"array stop", []string{"rank=1", "shape=3", "sum=66"}}, {"array event", []string{"rank=1", "shape=3", "sum=96"}}, {"array params", []string{"rank=1", "shape=3", "sum=126"}}, {"array variance_matrix", []string{"rank=2", "shape=2x2", "sum=210"}}, {"array norm_mean", []string{"rank=1", "shape=3", "sum=186"}}, {"array norm_std", []string{"rank=1", "shape=3", "sum=216"}}, {"array standard_errors", []string{"rank=1", "shape=3", "sum=246"}}, {"array weights", []string{"rank=1", "shape=3", "sum=276"}}, {"value ties", []string{"kind=TEXT", "text=breslow"}}}},
 		{"survival.survival_along_path", func() error {
 			_, err := SurvivalSurvivalAlongPath(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(2, 30), typedArray(1, 40), typedArray(1, 50), typedArray(1, 60), typedArray(2, 70), typedArray(1, 80), typedArray(1, 90))
 			return err
@@ -294,14 +278,14 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := SpatialNeighbors(typedArray(2, 0), SpatialNeighborsCoordType("generic"), SpatialNeighborsNNeighs(2), SpatialNeighborsDelaunay(true), SpatialNeighborsPercentile(Float(0.5)))
 			return err
 		}, []typedLine{{"function spatial_neighbors", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value coord_type", []string{"kind=TEXT", "text=generic"}}, {"value n_neighs", []string{"kind=INT", "integer=2"}}, {"value delaunay", []string{"kind=BOOL", "number=1"}}, {"value percentile", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"spatial_autocorr", func() error {
-			_, err := SpatialAutocorr(typedArray(2, 0), typedArray(2, 10), typedArray(1, 20), SpatialAutocorrTransformation(false), SpatialAutocorrNPerms(2), SpatialAutocorrCorrMethod("bonferroni"))
-			return err
-		}, []typedLine{{"function spatial_autocorr", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array connectivities", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array genes", []string{"rank=1", "shape=3", "sum=66"}}, {"value transformation", []string{"kind=BOOL", "number=0"}}, {"value n_perms", []string{"kind=INT", "integer=2"}}, {"value corr_method", []string{"kind=TEXT", "text=bonferroni"}}}},
 		{"ripley", func() error {
 			_, err := Ripley(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), RipleyNNeigh(3), RipleyMaxDist(Float(0.5)), RipleyEdgeCorrection("none"))
 			return err
 		}, []typedLine{{"function ripley", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=36"}}, {"array support", []string{"rank=1", "shape=3", "sum=66"}}, {"value n_neigh", []string{"kind=INT", "integer=3"}}, {"value max_dist", []string{"kind=FLOAT", "number=0.5"}}, {"value edge_correction", []string{"kind=TEXT", "text=none"}}}},
+		{"nhood_enrichment", func() error {
+			_, err := NhoodEnrichment(typedArray(1, 0), typedArray(2, 10), typedArray(1, 20), NhoodEnrichmentNPerms(2), NhoodEnrichmentNumbaParallel(true), NhoodEnrichmentBackend("a"))
+			return err
+		}, []typedLine{{"function nhood_enrichment", nil}, {"array clusters", []string{"rank=1", "shape=3", "sum=6"}}, {"array connectivities", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array libraries", []string{"rank=1", "shape=3", "sum=66"}}, {"value n_perms", []string{"kind=INT", "integer=2"}}, {"value numba_parallel", []string{"kind=BOOL", "number=1"}}, {"value backend", []string{"kind=TEXT", "text=a"}}}},
 		{"co_occurrence", func() error {
 			_, err := CoOccurrence(typedArray(2, 0), typedArray(1, 10), CoOccurrenceNSplits(2), CoOccurrenceBackend("a"), CoOccurrenceShowProgressBar(false))
 			return err
@@ -322,6 +306,22 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := ImageSplineFilter(typedArray(1, 0), ImageSplineFilterOrder(2))
 			return err
 		}, []typedLine{{"function image.spline_filter", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"value order", []string{"kind=INT", "integer=2"}}}},
+		{"linalg.numeric_mode", func() error {
+			_, err := LinalgNumericMode()
+			return err
+		}, []typedLine{{"function linalg.numeric_mode", nil}}},
+		{"linalg.profile", func() error {
+			_, err := LinalgProfile()
+			return err
+		}, []typedLine{{"function linalg.profile", nil}}},
+		{"linalg.dequantize_int15", func() error {
+			_, err := LinalgDequantizeInt15(typedArray(2, 0), typedArray(2, 10), typedArray(1, 20))
+			return err
+		}, []typedLine{{"function linalg.dequantize_int15", nil}, {"array hi", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array lo", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array exponents", []string{"rank=1", "shape=3", "sum=66"}}}},
+		{"linalg.svd", func() error {
+			_, err := LinalgSvd(typedArray(2, 0), LinalgSvdFullMatrices(false))
+			return err
+		}, []typedLine{{"function linalg.svd", nil}, {"array a", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value full_matrices", []string{"kind=BOOL", "number=0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {
@@ -337,12 +337,12 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct CagraIndex", nil}, {"value graph_degree", []string{"kind=INT", "integer=2"}}}},
 		{"CoxTimeVaryingFitter", func() error {
-			m, err := NewCoxTimeVaryingFitter(CoxTimeVaryingFitterParams{Alpha: Some(0.5), Strata: Some(2), Ties: Some("breslow")})
+			m, err := NewCoxTimeVaryingFitter(CoxTimeVaryingFitterParams{Alpha: Some(0.5), Ties: Some("breslow")})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct CoxTimeVaryingFitter", nil}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value strata", []string{"kind=INT", "integer=2"}}, {"value ties", []string{"kind=TEXT", "text=breslow"}}}},
+		}, []typedLine{{"construct CoxTimeVaryingFitter", nil}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value ties", []string{"kind=TEXT", "text=breslow"}}}},
 		{"LogisticRegressionPropensityModel", func() error {
 			m, err := NewLogisticRegressionPropensityModel(LogisticRegressionPropensityModelParams{C: Some(0.5), Penalty: Some("a"), MaxIter: Some(2), FitIntercept: Some(false)})
 			if err != nil {
@@ -350,13 +350,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct LogisticRegressionPropensityModel", nil}, {"value C", []string{"kind=FLOAT", "number=0.5"}}, {"value penalty", []string{"kind=TEXT", "text=a"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value fit_intercept", []string{"kind=BOOL", "number=0"}}}},
-		{"IPWEstimator", func() error {
-			m, err := NewIPWEstimator(IPWEstimatorParams{Estimand: Some("a"), Alpha: Some(0.5)})
+		{"DRLearner", func() error {
+			m, err := NewDRLearner(DRLearnerParams{MinPropensity: Some(0.5), Categories: Some("a"), Cv: Some(3)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct IPWEstimator", nil}, {"value estimand", []string{"kind=TEXT", "text=a"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"construct DRLearner", nil}, {"value min_propensity", []string{"kind=FLOAT", "number=0.5"}}, {"value categories", []string{"kind=TEXT", "text=a"}}, {"value cv", []string{"kind=INT", "integer=3"}}}},
 		{"NearestNeighborMatch", func() error {
 			m, err := NewNearestNeighborMatch(NearestNeighborMatchParams{Caliper: Some(0.5), Replace: Some(true), Ratio: Some(2)})
 			if err != nil {

@@ -51,7 +51,7 @@ classdef GradientBoosting < mojolearn.Model
 %     fold_permutation_block: Ordered only: the permutation block size (int|None, default null).
 %     max_ctr_complexity: The largest number of features one feature combination may hold (int|None, default null).
 %     monotone_constraints: Force the prediction to move in one direction with a feature (array|tuple|dict|str|None, default null).
-%     interaction_constraints: Groups of features that may interact (array|str|None, default null).
+%     interaction_constraints: Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0 (array|str|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     reg_alpha: L1 penalty on leaf values (float|None, default null).
 %     max_delta_step: Largest absolute value a leaf may take before the learning rate is applied (float|None, default null).
 %     scale_pos_weight: Weight of the positive class in a binary 'Logloss' fit (float|None, default null).

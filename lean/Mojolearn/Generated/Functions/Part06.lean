@@ -174,13 +174,17 @@ def singleCellPlan (function : Arg) (arguments : Arg) (contents : Arg) (containe
 def namePositions (index : Arg) (names : Arg := .unset) (mask : Option NDArray := Option.none) (missingText : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 519 "adapters.single_cell.name_positions" (Runtime.pushOptionalArray (#[]) "mask" mask) (Runtime.given #[("index", index), ("names", names), ("missing_text", missingText)] kwargs)
 
+/-- The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given. Python's `adapters.single_cell.category_codes`; returns its output. -/
+def categoryCodes (index : Arg) (names : Arg := .unset) (missingText : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 520 "adapters.single_cell.category_codes" (#[]) (Runtime.given #[("index", index), ("names", names), ("missing_text", missingText)] kwargs)
+
 /-- The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names. Arrays: `counts` (I64). Python's `adapters.single_cell.intersect_names`; returns its output (several: `Value.fields` by name: keep, starts, subset). -/
 def intersectNames (names : Arg) (counts : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 520 "adapters.single_cell.intersect_names" (#[("counts", (Option.some counts))]) (Runtime.given #[("names", names)] kwargs)
+  Runtime.function 521 "adapters.single_cell.intersect_names" (#[("counts", (Option.some counts))]) (Runtime.given #[("names", names)] kwargs)
 
 /-- A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order. Arrays: `values` (F32/F64), `bins` (F32/F64). Python's `adapters.single_cell.long_frame`; returns its output (several: `Value.fields` by name: bins, rows, values). -/
 def longFrame (values : NDArray) (bins : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 521 "adapters.single_cell.long_frame" (#[("values", (Option.some values)), ("bins", (Option.some bins))]) kwargs
+  Runtime.function 522 "adapters.single_cell.long_frame" (#[("values", (Option.some values)), ("bins", (Option.some bins))]) kwargs
 
 end Mojolearn.Adapters.SingleCell
 
@@ -188,154 +192,150 @@ namespace Mojolearn
 
 /-- Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64. Arrays: `x` (F32), `y` (F32). Python's `mannwhitneyu`; returns its output (several: `Value.fields` by name: statistic, pvalue, zstatistic). -/
 def mannwhitneyu (x : NDArray) (y : NDArray) (useContinuity : Arg := .unset) (alternative : Arg := .unset) (axis : Arg := .unset) (method : Arg := .unset) (nanPolicy : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 522 "mannwhitneyu" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("use_continuity", useContinuity), ("alternative", alternative), ("axis", axis), ("method", method), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
+  Runtime.function 523 "mannwhitneyu" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("use_continuity", useContinuity), ("alternative", alternative), ("axis", axis), ("method", method), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
 
 /-- Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64. Arrays: `x` (F32), `y` (F32). Python's `ranksums`; returns its output (several: `Value.fields` by name: statistic, pvalue). -/
 def ranksums (x : NDArray) (y : NDArray) (alternative : Arg := .unset) (axis : Arg := .unset) (nanPolicy : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 523 "ranksums" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("alternative", alternative), ("axis", axis), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
+  Runtime.function 524 "ranksums" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("alternative", alternative), ("axis", axis), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
 
 /-- Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64. Arrays: `x` (F32), `y` (F32, optional). Python's `wilcoxon`; returns its output (several: `Value.fields` by name: statistic, pvalue, zstatistic). -/
 def wilcoxon (x : NDArray) (y : Option NDArray := Option.none) (zeroMethod : Arg := .unset) (correction : Arg := .unset) (alternative : Arg := .unset) (method : Arg := .unset) (axis : Arg := .unset) (nanPolicy : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 524 "wilcoxon" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "y" y) (Runtime.given #[("zero_method", zeroMethod), ("correction", correction), ("alternative", alternative), ("method", method), ("axis", axis), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
+  Runtime.function 525 "wilcoxon" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "y" y) (Runtime.given #[("zero_method", zeroMethod), ("correction", correction), ("alternative", alternative), ("method", method), ("axis", axis), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
 
 /-- t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). Arrays: `a` (F32), `b` (F32). Python's `ttest_ind`; returns its output (several: `Value.fields` by name: statistic, pvalue, df, standard_error, estimate). -/
 def ttestInd (a : NDArray) (b : NDArray) (axis : Arg := .unset) (equalVar : Arg := .unset) (nanPolicy : Arg := .unset) (alternative : Arg := .unset) (trim : Arg := .unset) (method : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 525 "ttest_ind" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("axis", axis), ("equal_var", equalVar), ("nan_policy", nanPolicy), ("alternative", alternative), ("trim", trim), ("method", method), ("keepdims", keepdims), ("device", device)] kwargs)
+  Runtime.function 526 "ttest_ind" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("axis", axis), ("equal_var", equalVar), ("nan_policy", nanPolicy), ("alternative", alternative), ("trim", trim), ("method", method), ("keepdims", keepdims), ("device", device)] kwargs)
 
 /-- t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). Arrays: `a` (F32), `b` (F32). Python's `ttest_rel`; returns its output (several: `Value.fields` by name: statistic, pvalue, df, standard_error, estimate). -/
 def ttestRel (a : NDArray) (b : NDArray) (axis : Arg := .unset) (nanPolicy : Arg := .unset) (alternative : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 526 "ttest_rel" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("axis", axis), ("nan_policy", nanPolicy), ("alternative", alternative), ("keepdims", keepdims), ("device", device)] kwargs)
+  Runtime.function 527 "ttest_rel" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("axis", axis), ("nan_policy", nanPolicy), ("alternative", alternative), ("keepdims", keepdims), ("device", device)] kwargs)
 
 /-- t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). Arrays: `a` (F32), `popmean` (F32). Python's `ttest_1samp`; returns its output (several: `Value.fields` by name: statistic, pvalue, df, standard_error, estimate). -/
 def ttest1samp (a : NDArray) (popmean : NDArray) (axis : Arg := .unset) (nanPolicy : Arg := .unset) (alternative : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 527 "ttest_1samp" (#[("a", (Option.some a)), ("popmean", (Option.some popmean))]) (Runtime.given #[("axis", axis), ("nan_policy", nanPolicy), ("alternative", alternative), ("keepdims", keepdims), ("device", device)] kwargs)
+  Runtime.function 528 "ttest_1samp" (#[("a", (Option.some a)), ("popmean", (Option.some popmean))]) (Runtime.given #[("axis", axis), ("nan_policy", nanPolicy), ("alternative", alternative), ("keepdims", keepdims), ("device", device)] kwargs)
 
 /-- Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64. Arrays: `ps` (F64). Python's `false_discovery_control`; returns its output. -/
 def falseDiscoveryControl (ps : NDArray) (axis : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 528 "false_discovery_control" (#[("ps", (Option.some ps))]) (Runtime.given #[("axis", axis), ("method", method), ("device", device)] kwargs)
+  Runtime.function 529 "false_discovery_control" (#[("ps", (Option.some ps))]) (Runtime.given #[("axis", axis), ("method", method), ("device", device)] kwargs)
 
 /-- Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64. Arrays: `pvals` (F64). Python's `multipletests`; returns its output (several: `Value.fields` by name: reject, pvals_corrected, alphac_sidak, alphac_bonf). -/
 def multipletests (pvals : NDArray) (alpha : Arg := .unset) (method : Arg := .unset) (maxiter : Arg := .unset) (isSorted : Arg := .unset) (returnsorted : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 529 "multipletests" (#[("pvals", (Option.some pvals))]) (Runtime.given #[("alpha", alpha), ("method", method), ("maxiter", maxiter), ("is_sorted", isSorted), ("returnsorted", returnsorted), ("device", device)] kwargs)
+  Runtime.function 530 "multipletests" (#[("pvals", (Option.some pvals))]) (Runtime.given #[("alpha", alpha), ("method", method), ("maxiter", maxiter), ("is_sorted", isSorted), ("returnsorted", returnsorted), ("device", device)] kwargs)
 
 /-- Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64. Arrays: `df` (F64), `standardError` (F64), `estimate` (F64). Python's `ttest_confidence_interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def ttestConfidenceInterval (df : NDArray) (standardError : NDArray) (estimate : NDArray) (confidenceLevel : Arg := .unset) (alternative : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 530 "ttest_confidence_interval" (#[("df", (Option.some df)), ("standard_error", (Option.some standardError)), ("estimate", (Option.some estimate))]) (Runtime.given #[("confidence_level", confidenceLevel), ("alternative", alternative)] kwargs)
+  Runtime.function 531 "ttest_confidence_interval" (#[("df", (Option.some df)), ("standard_error", (Option.some standardError)), ("estimate", (Option.some estimate))]) (Runtime.given #[("confidence_level", confidenceLevel), ("alternative", alternative)] kwargs)
 
 /-- Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test). Arrays: `durationsA` (F64), `durationsB` (F64), `eventObservedA` (F64, optional), `eventObservedB` (F64, optional), `weightsA` (F64, optional), `weightsB` (F64, optional). Python's `logrank_test`; returns its output (several: `Value.fields` by name: test_statistic, p_value, degrees_of_freedom, t_0, n_groups, test_name, null_distribution, weightings, p, q). -/
 def logrankTest (durationsA : NDArray) (durationsB : NDArray) (eventObservedA : Option NDArray := Option.none) (eventObservedB : Option NDArray := Option.none) (t0 : Arg := .unset) (weightsA : Option NDArray := Option.none) (weightsB : Option NDArray := Option.none) (weightings : Arg := .unset) (p : Arg := .unset) (q : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 531 "logrank_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("durations_A", (Option.some durationsA)), ("durations_B", (Option.some durationsB))]) "event_observed_A" eventObservedA) "event_observed_B" eventObservedB) "weights_A" weightsA) "weights_B" weightsB) (Runtime.given #[("t_0", t0), ("weightings", weightings), ("p", p), ("q", q), ("device", device)] kwargs)
+  Runtime.function 532 "logrank_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("durations_A", (Option.some durationsA)), ("durations_B", (Option.some durationsB))]) "event_observed_A" eventObservedA) "event_observed_B" eventObservedB) "weights_A" weightsA) "weights_B" weightsB) (Runtime.given #[("t_0", t0), ("weightings", weightings), ("p", p), ("q", q), ("device", device)] kwargs)
 
 /-- Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test). Arrays: `eventDurations` (F64), `groups` (labels), `eventObserved` (F64, optional), `weights` (F64, optional). Python's `multivariate_logrank_test`; returns its output (several: `Value.fields` by name: test_statistic, p_value, degrees_of_freedom, t_0, n_groups, test_name, null_distribution, weightings, p, q). -/
 def multivariateLogrankTest (eventDurations : NDArray) (groups : NDArray) (eventObserved : Option NDArray := Option.none) (weights : Option NDArray := Option.none) (t0 : Arg := .unset) (weightings : Arg := .unset) (p : Arg := .unset) (q : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 532 "multivariate_logrank_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("event_durations", (Option.some eventDurations)), ("groups", (Option.some groups))]) "event_observed" eventObserved) "weights" weights) (Runtime.given #[("t_0", t0), ("weightings", weightings), ("p", p), ("q", q), ("device", device)] kwargs)
+  Runtime.function 533 "multivariate_logrank_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("event_durations", (Option.some eventDurations)), ("groups", (Option.some groups))]) "event_observed" eventObserved) "weights" weights) (Runtime.given #[("t_0", t0), ("weightings", weightings), ("p", p), ("q", q), ("device", device)] kwargs)
 
 /-- Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times. Arrays: `eventTimes` (F64), `predictedScores` (F64), `eventObserved` (F64, optional). Python's `concordance_index`; returns its output. -/
 def concordanceIndex (eventTimes : NDArray) (predictedScores : NDArray) (eventObserved : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 533 "concordance_index" (Runtime.pushOptionalArray (#[("event_times", (Option.some eventTimes)), ("predicted_scores", (Option.some predictedScores))]) "event_observed" eventObserved) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 534 "concordance_index" (Runtime.pushOptionalArray (#[("event_times", (Option.some eventTimes)), ("predicted_scores", (Option.some predictedScores))]) "event_observed" eventObserved) (Runtime.given #[("device", device)] kwargs)
 
 /-- Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk. Arrays: `eventIndicator` (F64), `eventTime` (F64), `estimate` (F64). Python's `concordance_index_censored`; returns its output (several: `Value.fields` by name: cindex, concordant, discordant, tied_risk, tied_time). -/
 def concordanceIndexCensored (eventIndicator : NDArray) (eventTime : NDArray) (estimate : NDArray) (tiedTol : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 534 "concordance_index_censored" (#[("event_indicator", (Option.some eventIndicator)), ("event_time", (Option.some eventTime)), ("estimate", (Option.some estimate))]) (Runtime.given #[("tied_tol", tiedTol), ("device", device)] kwargs)
+  Runtime.function 535 "concordance_index_censored" (#[("event_indicator", (Option.some eventIndicator)), ("event_time", (Option.some eventTime)), ("estimate", (Option.some estimate))]) (Runtime.given #[("tied_tol", tiedTol), ("device", device)] kwargs)
 
 /-- Uno's concordance index with inverse probability of censoring weights (scikit-survival's metrics.concordance_index_ipcw). Arrays: `survivalTrain` (F64), `survivalTest` (F64), `estimate` (F64). Python's `concordance_index_ipcw`; returns its output (several: `Value.fields` by name: cindex, concordant, discordant, tied_risk, tied_time). -/
 def concordanceIndexIpcw (survivalTrain : NDArray) (survivalTest : NDArray) (estimate : NDArray) (tau : Arg := .unset) (tiedTol : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 535 "concordance_index_ipcw" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate))]) (Runtime.given #[("tau", tau), ("tied_tol", tiedTol), ("device", device)] kwargs)
+  Runtime.function 536 "concordance_index_ipcw" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate))]) (Runtime.given #[("tau", tau), ("tied_tol", tiedTol), ("device", device)] kwargs)
 
 /-- The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc). Arrays: `survivalTrain` (F64), `survivalTest` (F64), `estimate` (F64), `times` (F64). Python's `cumulative_dynamic_auc`; returns its output (several: `Value.fields` by name: auc, mean_auc). -/
 def cumulativeDynamicAuc (survivalTrain : NDArray) (survivalTest : NDArray) (estimate : NDArray) (times : NDArray) (tiedTol : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 536 "cumulative_dynamic_auc" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("tied_tol", tiedTol), ("device", device)] kwargs)
+  Runtime.function 537 "cumulative_dynamic_auc" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("tied_tol", tiedTol), ("device", device)] kwargs)
 
 /-- The time-dependent Brier score with censoring weights (scikit-survival's metrics.brier_score). Arrays: `survivalTrain` (F64), `survivalTest` (F64), `estimate` (F64), `times` (F64). Python's `brier_score`; returns its output (several: `Value.fields` by name: times, brier_scores). -/
 def brierScore (survivalTrain : NDArray) (survivalTest : NDArray) (estimate : NDArray) (times : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 537 "brier_score" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 538 "brier_score" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The Brier score integrated over the times (trapezoid rule) and divided by their range (scikit-survival's metrics.integrated_brier_score). Arrays: `survivalTrain` (F64), `survivalTest` (F64), `estimate` (F64), `times` (F64). Python's `integrated_brier_score`; returns its output. -/
 def integratedBrierScore (survivalTrain : NDArray) (survivalTest : NDArray) (estimate : NDArray) (times : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 538 "integrated_brier_score" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 539 "integrated_brier_score" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics. Arrays: `y` (F32). Python's `kpss_test`; returns its output (several: `Value.fields` by name: stationary, statistic). -/
 def kpssTest (y : NDArray) (d : Arg := .unset) (D : Arg := .unset) (s : Arg := .unset) (pvalThreshold : Arg := .unset) (returnStatistic : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 539 "kpss_test" (#[("y", (Option.some y))]) (Runtime.given #[("d", d), ("D", D), ("s", s), ("pval_threshold", pvalThreshold), ("return_statistic", returnStatistic), ("device", device)] kwargs)
+  Runtime.function 540 "kpss_test" (#[("y", (Option.some y))]) (Runtime.given #[("d", d), ("D", D), ("s", s), ("pval_threshold", pvalThreshold), ("return_statistic", returnStatistic), ("device", device)] kwargs)
 
 /-- Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want. Arrays: `y` (F32). Python's `select_d`; returns its output. -/
 def selectD (y : NDArray) (D : Arg := .unset) (s : Arg := .unset) (dMax : Arg := .unset) (pvalThreshold : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 540 "select_d" (#[("y", (Option.some y))]) (Runtime.given #[("D", D), ("s", s), ("d_max", dMax), ("pval_threshold", pvalThreshold), ("device", device)] kwargs)
+  Runtime.function 541 "select_d" (#[("y", (Option.some y))]) (Runtime.given #[("D", D), ("s", s), ("d_max", dMax), ("pval_threshold", pvalThreshold), ("device", device)] kwargs)
 
 /-- Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document. Python's `verify_lanes`; returns its output. -/
 def verifyLanes (lanes : Arg := .unset) (profile : Arg := .unset) (quick : Arg := .unset) (repeats : Arg := .unset) (tamper : Arg := .unset) (smoke : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (units : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 541 "verify_lanes" (#[]) (Runtime.given #[("lanes", lanes), ("profile", profile), ("quick", quick), ("repeats", repeats), ("tamper", tamper), ("smoke", smoke), ("out", out), ("as_json", asJson), ("units", units)] kwargs)
+  Runtime.function 542 "verify_lanes" (#[]) (Runtime.given #[("lanes", lanes), ("profile", profile), ("quick", quick), ("repeats", repeats), ("tamper", tamper), ("smoke", smoke), ("out", out), ("as_json", asJson), ("units", units)] kwargs)
 
 /-- Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs. Python's `verify_tamper_test`; returns its output. -/
 def verifyTamperTest (lanes : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 542 "verify_tamper_test" (#[]) (Runtime.given #[("lanes", lanes), ("as_json", asJson)] kwargs)
+  Runtime.function 543 "verify_tamper_test" (#[]) (Runtime.given #[("lanes", lanes), ("as_json", asJson)] kwargs)
 
 /-- Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side. Python's `verify_cross_check`; returns its output. -/
 def verifyCrossCheck (scope : Arg := .unset) (lanes : Arg := .unset) (library : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 543 "verify_cross_check" (#[]) (Runtime.given #[("scope", scope), ("lanes", lanes), ("library", library), ("as_json", asJson)] kwargs)
+  Runtime.function 544 "verify_cross_check" (#[]) (Runtime.given #[("scope", scope), ("lanes", lanes), ("library", library), ("as_json", asJson)] kwargs)
 
 /-- Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker). Python's `verify_compare`; returns its output. -/
 def verifyCompare (a : Arg) (b : Arg) (commitmentA : Arg := .unset) (commitmentB : Arg := .unset) (challengeCommitmentA : Arg := .unset) (challengeCommitmentB : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 544 "verify_compare" (#[]) (Runtime.given #[("a", a), ("b", b), ("commitment_a", commitmentA), ("commitment_b", commitmentB), ("challenge_commitment_a", challengeCommitmentA), ("challenge_commitment_b", challengeCommitmentB), ("as_json", asJson)] kwargs)
+  Runtime.function 545 "verify_compare" (#[]) (Runtime.given #[("a", a), ("b", b), ("commitment_a", commitmentA), ("commitment_b", commitmentB), ("challenge_commitment_a", challengeCommitmentA), ("challenge_commitment_b", challengeCommitmentB), ("as_json", asJson)] kwargs)
 
 /-- Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged. Python's `verify_commitment`; returns its output. -/
 def verifyCommitment (doc : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 545 "verify_commitment" (#[]) (Runtime.given #[("doc", doc)] kwargs)
+  Runtime.function 546 "verify_commitment" (#[]) (Runtime.given #[("doc", doc)] kwargs)
 
 /-- Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment). Python's `verify_challenge`; returns its output. -/
 def verifyChallenge (doc : Arg) (challengeFromA : Arg) (challengeFromB : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 546 "verify_challenge" (#[]) (Runtime.given #[("doc", doc), ("challenge_from_a", challengeFromA), ("challenge_from_b", challengeFromB)] kwargs)
+  Runtime.function 547 "verify_challenge" (#[]) (Runtime.given #[("doc", doc), ("challenge_from_a", challengeFromA), ("challenge_from_b", challengeFromB)] kwargs)
 
 /-- The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by. Python's `verify_report`; returns its output. -/
 def verifyReport (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 547 "verify_report" (#[]) (Runtime.given #[("as_json", asJson)] kwargs)
+  Runtime.function 548 "verify_report" (#[]) (Runtime.given #[("as_json", asJson)] kwargs)
 
 /-- What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's. Python's `verify_env`; returns its output. -/
 def verifyEnv (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 548 "verify_env" (#[]) (Runtime.given #[("as_json", asJson)] kwargs)
+  Runtime.function 549 "verify_env" (#[]) (Runtime.given #[("as_json", asJson)] kwargs)
 
 /-- Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs. Python's `verify_check_fixture`; returns its output. -/
 def verifyCheckFixture (expect : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 549 "verify_check_fixture" (#[]) (Runtime.given #[("expect", expect), ("as_json", asJson)] kwargs)
+  Runtime.function 550 "verify_check_fixture" (#[]) (Runtime.given #[("expect", expect), ("as_json", asJson)] kwargs)
 
 /-- Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step. Python's `verify_install_reference`; returns its output. -/
 def verifyInstallReference (produced : Arg) (confirmed : Arg) (out : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 550 "verify_install_reference" (#[]) (Runtime.given #[("produced", produced), ("confirmed", confirmed), ("out", out)] kwargs)
+  Runtime.function 551 "verify_install_reference" (#[]) (Runtime.given #[("produced", produced), ("confirmed", confirmed), ("out", out)] kwargs)
 
 /-- Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing. Python's `verify_identity`; returns its output. -/
 def verifyIdentity (lanes : Arg := .unset) (keep : Arg := .unset) (repeats : Arg := .unset) (check : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 551 "verify_identity" (#[]) (Runtime.given #[("lanes", lanes), ("keep", keep), ("repeats", repeats), ("check", check), ("as_json", asJson)] kwargs)
+  Runtime.function 552 "verify_identity" (#[]) (Runtime.given #[("lanes", lanes), ("keep", keep), ("repeats", repeats), ("check", check), ("as_json", asJson)] kwargs)
 
 /-- Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given. Python's `verify_generation`; returns its output. -/
 def verifyGeneration (device : Arg := .unset) (out : Arg) (expect : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 552 "verify_generation" (#[]) (Runtime.given #[("device", device), ("out", out), ("expect", expect)] kwargs)
+  Runtime.function 553 "verify_generation" (#[]) (Runtime.given #[("device", device), ("out", out), ("expect", expect)] kwargs)
 
 /-- Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything. Python's `verify_causal_lm`; returns its output. -/
 def verifyCausalLm (device : Arg := .unset) (formats : Arg := .unset) (output : Arg := .unset) (compareLeft : Arg := .unset) (compareRight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 553 "verify_causal_lm" (#[]) (Runtime.given #[("device", device), ("formats", formats), ("output", output), ("compare_left", compareLeft), ("compare_right", compareRight)] kwargs)
+  Runtime.function 554 "verify_causal_lm" (#[]) (Runtime.given #[("device", device), ("formats", formats), ("output", output), ("compare_left", compareLeft), ("compare_right", compareRight)] kwargs)
 
 /-- Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect). Python's `verify_graph`; returns its output. -/
 def verifyGraph (vendor : Arg := .unset) (expect : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 554 "verify_graph" (#[]) (Runtime.given #[("vendor", vendor), ("expect", expect), ("out", out), ("as_json", asJson)] kwargs)
+  Runtime.function 555 "verify_graph" (#[]) (Runtime.given #[("vendor", vendor), ("expect", expect), ("out", out), ("as_json", asJson)] kwargs)
 
 /-- Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare). Python's `verify_distributed_program`; returns its output. -/
 def verifyDistributedProgram (compare : Arg := .unset) (output : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 555 "verify_distributed_program" (#[]) (Runtime.given #[("compare", compare), ("output", output)] kwargs)
+  Runtime.function 556 "verify_distributed_program" (#[]) (Runtime.given #[("compare", compare), ("output", output)] kwargs)
 
 /-- Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare). Python's `verify_partitioned_program`; returns its output. -/
 def verifyPartitionedProgram (compare : Arg := .unset) (output : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 556 "verify_partitioned_program" (#[]) (Runtime.given #[("compare", compare), ("output", output)] kwargs)
+  Runtime.function 557 "verify_partitioned_program" (#[]) (Runtime.given #[("compare", compare), ("output", output)] kwargs)
 
 /-- Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run). Python's `conformance_export`; returns its output. -/
 def conformanceExport (out : Arg) (fromCard : Arg := .unset) (force : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 557 "conformance_export" (#[]) (Runtime.given #[("out", out), ("from_card", fromCard), ("force", force)] kwargs)
+  Runtime.function 558 "conformance_export" (#[]) (Runtime.given #[("out", out), ("from_card", fromCard), ("force", force)] kwargs)
 
 /-- Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared). Python's `conformance_validate`; returns its output. -/
 def conformanceValidate (bundle : Arg) (report : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 558 "conformance_validate" (#[]) (Runtime.given #[("bundle", bundle), ("report", report)] kwargs)
-
-/-- Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane. Python's `conformance_diff`; returns its output. -/
-def conformanceDiff (bundle : Arg) (report : Arg := .unset) (selfCheck : Arg := .unset) (allLanes : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 559 "conformance_diff" (#[]) (Runtime.given #[("bundle", bundle), ("report", report), ("self_check", selfCheck), ("all_lanes", allLanes)] kwargs)
+  Runtime.function 559 "conformance_validate" (#[]) (Runtime.given #[("bundle", bundle), ("report", report)] kwargs)
 
 end Mojolearn

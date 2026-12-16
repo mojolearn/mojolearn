@@ -966,6 +966,7 @@ signal.psd_array_multitaper	function	1	1	signal.psd_array_multitaper[answer]		-
 signal.multitaper_ftest	function	1	1	signal.multitaper_ftest[answer]		-
 adapters.single_cell.single_cell_plan	function	0	7	identity.extras-single-cell-plan.pca[answer]; identity.extras-single-cell-plan.umap-inherit[answer]; identity.extras-single-cell-plan.spatial-neighbors[answer]; identity.extras-single-cell-plan.rank-genes[answer]; identity.extras-single-cell-plan.mudata-joint[answer]; identity.extras-single-cell-plan.sce-umap[answer]; identity.extras-single-cell-plan.sce-pca[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.name_positions	function	0	1	identity.extras-name-positions.mask[answer]		no succeeding conformance case (owes a case)
+adapters.single_cell.category_codes	function	0	1	identity.extras-category-codes.names[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.intersect_names	function	0	1	identity.extras-intersect-names.three[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.long_frame	function	0	1	identity.extras-long-frame.ripley[answer]		every conformance case is a refusal
 mannwhitneyu	function	1	3	mannwhitneyu[answer]; identity.fn-stats-rank[answer]; identity.cover2.mannwhitneyu.permutation[answer]		-

@@ -2,7 +2,7 @@
 \name{grid_search_cv}
 \alias{grid_search_cv}
 \title{Exhaustive search over a parameter grid by cross-validation}
-\description{Exhaustive search over a parameter grid by cross-validation. The estimator GridSearchCV of the mojolearn core.}
+\description{Exhaustive search over a parameter grid by cross-validation. The estimator GridSearchCV of the mojolearn core. Positions count from 1 as R counts: best_index_.}
 \usage{
 grid_search_cv(estimator, param_grid, ..., scoring = NULL, n_jobs = NULL, refit = TRUE,
     cv = NULL, verbose = 0, pre_dispatch = "2*n_jobs", error_score = NaN,

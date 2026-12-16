@@ -2,7 +2,7 @@
 \name{time_series_split}
 \alias{time_series_split}
 \title{Time-series cross-validator with expanding training windows}
-\description{Time-series cross-validator with expanding training windows. The estimator TimeSeriesSplit of the mojolearn core.}
+\description{Time-series cross-validator with expanding training windows. The estimator TimeSeriesSplit of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 time_series_split(n_splits = 5, ..., max_train_size = NULL, test_size = NULL, gap = 0,
     device = NULL)

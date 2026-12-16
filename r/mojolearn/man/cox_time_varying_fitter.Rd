@@ -2,7 +2,7 @@
 \name{cox_time_varying_fitter}
 \alias{cox_time_varying_fitter}
 \title{Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter)}
-\description{Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter). The estimator CoxTimeVaryingFitter of the mojolearn core.}
+\description{Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter). The estimator CoxTimeVaryingFitter of the mojolearn core. Positions count from 1 as R counts: covariate_columns_.}
 \usage{
 cox_time_varying_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, strata = NULL, ...,
     ties = "efron", numeric_mode = NULL, device = NULL)
@@ -11,7 +11,7 @@ cox_time_varying_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, strata = 
 \item{alpha}{Confidence intervals cover each coefficient with level 1 - alpha (default 0.05).}
 \item{penalizer}{Strength of the elastic-net penalty on the standardized coefficients: n_rows * penalizer * ((1 - l1_ratio) / 2 * beta**2 + l1_ratio * |beta|), n_rows the table's intervals, the absolute value smoothed as lifelines' CoxTimeVaryingFitter does (sharpness 1.5**iteration) (default 0.0).}
 \item{l1_ratio}{Share of the penalty that is the L1 term; 0 is ridge (default 0.0).}
-\item{strata}{Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both (default NULL).}
+\item{strata}{Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both. A position, counted from 1 as R counts (0 and negative values are refused) (default NULL).}
 \item{ties}{Handling of tied event times (lifelines uses Efron's; R's coxph offers both) (default "efron").}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

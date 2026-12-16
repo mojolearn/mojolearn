@@ -2,7 +2,7 @@
 \name{self_organizing_map}
 \alias{self_organizing_map}
 \title{Self-organizing map (Kohonen map) as trained by FlowSOM}
-\description{Self-organizing map (Kohonen map) as trained by FlowSOM. The estimator SelfOrganizingMap of the mojolearn core.}
+\description{Self-organizing map (Kohonen map) as trained by FlowSOM. The estimator SelfOrganizingMap of the mojolearn core. Positions count from 1 as R counts: cluster_labels_.}
 \usage{
 self_organizing_map(xdim = 10, ydim = 10, rlen = 10, mst = 1, alpha = c(0.05, 0.01), ...,
     radius = NULL, distf = 2, neighborhood = "bubble", training = "batch", init = FALSE,

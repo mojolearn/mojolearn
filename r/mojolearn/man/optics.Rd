@@ -2,7 +2,7 @@
 \name{optics}
 \alias{optics}
 \title{Ordering points to identify the clustering structure}
-\description{Ordering points to identify the clustering structure. The estimator OPTICS of the mojolearn core.}
+\description{Ordering points to identify the clustering structure. The estimator OPTICS of the mojolearn core. Positions count from 1 as R counts: ordering_, predecessor_.}
 \usage{
 optics(..., min_samples = 5, max_eps = Inf, metric = "minkowski", p = 2,
     metric_params = NULL, cluster_method = "xi", eps = NULL, xi = 0.05,

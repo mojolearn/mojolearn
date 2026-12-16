@@ -2,7 +2,7 @@
 \name{repeated_k_fold}
 \alias{repeated_k_fold}
 \title{Repeated k-fold cross-validator}
-\description{Repeated k-fold cross-validator. The estimator RepeatedKFold of the mojolearn core.}
+\description{Repeated k-fold cross-validator. The estimator RepeatedKFold of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 repeated_k_fold(..., n_splits = 5, n_repeats = 10, random_state = NULL, device = NULL)
 }

@@ -2,7 +2,7 @@
 \name{halving_random_search_cv}
 \alias{halving_random_search_cv}
 \title{Search over parameter lists by successive halving of randomly drawn candidates}
-\description{Search over parameter lists by successive halving of randomly drawn candidates. The estimator HalvingRandomSearchCV of the mojolearn core.}
+\description{Search over parameter lists by successive halving of randomly drawn candidates. The estimator HalvingRandomSearchCV of the mojolearn core. Positions count from 1 as R counts: best_index_.}
 \usage{
 halving_random_search_cv(estimator, param_distributions, ..., n_candidates = "exhaust",
     factor = 3, resource = "n_samples", max_resources = "auto",

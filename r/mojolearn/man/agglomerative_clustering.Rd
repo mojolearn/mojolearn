@@ -2,7 +2,7 @@
 \name{agglomerative_clustering}
 \alias{agglomerative_clustering}
 \title{Hierarchical clustering by merging the closest pairs of clusters}
-\description{Hierarchical clustering by merging the closest pairs of clusters. The estimator AgglomerativeClustering of the mojolearn core.}
+\description{Hierarchical clustering by merging the closest pairs of clusters. The estimator AgglomerativeClustering of the mojolearn core. Positions count from 1 as R counts: children_.}
 \usage{
 agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL,
     linkage = "ward", c = 15, memory = NULL, compute_full_tree = "auto",

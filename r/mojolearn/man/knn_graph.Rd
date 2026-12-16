@@ -2,7 +2,7 @@
 \name{knn_graph}
 \alias{knn_graph}
 \title{The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation}
-\description{The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation.}
+\description{The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation. Positions count from 1 as R counts (answered: indices); 0 and negative positions are refused.}
 \usage{
 knn_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes = NULL,
     random_state = 0, metric = "sqeuclidean", numeric_mode = NULL, device = NULL)

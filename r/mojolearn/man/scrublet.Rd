@@ -2,7 +2,7 @@
 \name{scrublet}
 \alias{scrublet}
 \title{Detect doublets (two cells captured as one) in a single-cell count matrix}
-\description{Detect doublets (two cells captured as one) in a single-cell count matrix. The estimator Scrublet of the mojolearn core.}
+\description{Detect doublets (two cells captured as one) in a single-cell count matrix. The estimator Scrublet of the mojolearn core. Positions count from 1 as R counts: doublet_parents_.}
 \usage{
 scrublet(..., sim_doublet_ratio = 2.0, n_neighbors = NULL, expected_doublet_rate = 0.1,
     stdev_doublet_rate = 0.02, n_prin_comps = 30, gene_mask = NULL, log_transform = FALSE,

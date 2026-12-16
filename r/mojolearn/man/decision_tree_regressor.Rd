@@ -2,7 +2,7 @@
 \name{decision_tree_regressor}
 \alias{decision_tree_regressor}
 \title{A single regression tree (CART)}
-\description{A single regression tree (CART). The estimator DecisionTreeRegressor of the mojolearn core.}
+\description{A single regression tree (CART). The estimator DecisionTreeRegressor of the mojolearn core. Positions count from 1 as R counts: leaves.}
 \usage{
 decision_tree_regressor(..., criterion = "squared_error", splitter = "best",
     max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1,

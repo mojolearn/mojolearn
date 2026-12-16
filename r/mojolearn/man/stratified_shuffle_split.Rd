@@ -2,7 +2,7 @@
 \name{stratified_shuffle_split}
 \alias{stratified_shuffle_split}
 \title{Stratified random-permutation cross-validator}
-\description{Stratified random-permutation cross-validator. The estimator StratifiedShuffleSplit of the mojolearn core.}
+\description{Stratified random-permutation cross-validator. The estimator StratifiedShuffleSplit of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 stratified_shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL,
     random_state = NULL, device = NULL)

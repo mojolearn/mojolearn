@@ -2,7 +2,7 @@
 \name{flow_som}
 \alias{flow_som}
 \title{FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering}
-\description{FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering. The estimator FlowSOM of the mojolearn core.}
+\description{FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering. The estimator FlowSOM of the mojolearn core. Positions count from 1 as R counts: cluster_labels_.}
 \usage{
 flow_som(n_clusters = 10, ..., xdim = 10, ydim = 10, rlen = 10, mst = 1,
     alpha = c(0.05, 0.01), radius = NULL, distf = 2, neighborhood = "bubble",

@@ -2,7 +2,7 @@
 \name{rfe}
 \alias{rfe}
 \title{Feature ranking with recursive feature elimination}
-\description{Feature ranking with recursive feature elimination. The estimator RFE of the mojolearn core.}
+\description{Feature ranking with recursive feature elimination. The estimator RFE of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 rfe(estimator, ..., n_features_to_select = NULL, step = 1, verbose = 0,
     importance_getter = "auto", device = NULL)

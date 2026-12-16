@@ -2,7 +2,7 @@
 \name{group_shuffle_split}
 \alias{group_shuffle_split}
 \title{Shuffle-split cross-validator over groups}
-\description{Shuffle-split cross-validator over groups. The estimator GroupShuffleSplit of the mojolearn core.}
+\description{Shuffle-split cross-validator over groups. The estimator GroupShuffleSplit of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 group_shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL,
     random_state = NULL, device = NULL)

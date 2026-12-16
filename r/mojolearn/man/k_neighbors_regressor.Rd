@@ -2,7 +2,7 @@
 \name{k_neighbors_regressor}
 \alias{k_neighbors_regressor}
 \title{Regressor that averages the targets of the k nearest training points}
-\description{Regressor that averages the targets of the k nearest training points. The estimator KNeighborsRegressor of the mojolearn core.}
+\description{Regressor that averages the targets of the k nearest training points. The estimator KNeighborsRegressor of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 k_neighbors_regressor(n_neighbors = 5, query_tile = 0, ..., weights = "uniform",
     metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL,

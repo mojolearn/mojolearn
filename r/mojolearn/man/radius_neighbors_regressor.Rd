@@ -2,7 +2,7 @@
 \name{radius_neighbors_regressor}
 \alias{radius_neighbors_regressor}
 \title{Regressor that averages the targets of the training points within a radius}
-\description{Regressor that averages the targets of the training points within a radius. The estimator RadiusNeighborsRegressor of the mojolearn core.}
+\description{Regressor that averages the targets of the training points within a radius. The estimator RadiusNeighborsRegressor of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 radius_neighbors_regressor(radius = 1.0, ..., weights = "uniform", algorithm = "auto",
     leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL,

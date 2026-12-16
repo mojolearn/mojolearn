@@ -2,7 +2,7 @@
 \name{extra_trees_regressor}
 \alias{extra_trees_regressor}
 \title{Extra-trees regressor with scikit-learn's defaults}
-\description{Extra-trees regressor with scikit-learn's defaults. The estimator ExtraTreesRegressor of the mojolearn core.}
+\description{Extra-trees regressor with scikit-learn's defaults. The estimator ExtraTreesRegressor of the mojolearn core. Positions count from 1 as R counts: leaves.}
 \usage{
 extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
     max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1,

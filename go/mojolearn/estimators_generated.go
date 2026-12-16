@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 664710362400824049
+const schemaHash int64 = 17765129782656616
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -811,7 +811,7 @@ type CoxTimeVaryingFitterParams struct {
 	Alpha       Opt[float64] `ml:"alpha"`        // Confidence intervals cover each coefficient with level 1 - alpha. Default: 0.05.
 	Penalizer   Opt[float64] `ml:"penalizer"`    // Strength of the elastic-net penalty on the standardized coefficients: n_rows * penalizer * ((1 - l1_ratio) / 2 * beta**2 + l1_ratio * |beta|), n_rows the table's intervals, the absolute value smoothed as lifelines' CoxTimeVaryingFitter does (sharpness 1.5**iteration). Default: 0.0.
 	L1Ratio     Opt[float64] `ml:"l1_ratio"`     // Share of the penalty that is the L1 term; 0 is ridge. Default: 0.0.
-	Strata      Opt[int]     `ml:"strata"`       // Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both. Default: None.
+	Strata      Opt[int]     `ml:"strata"`       // Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	Ties        Opt[string]  `ml:"ties"`         // Handling of tied event times (lifelines uses Efron's; R's coxph offers both). One of 'efron', 'breslow'. Default: 'efron'.
 	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]  `ml:"device"`       // Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. One of 'gpu', 'cpu'. Default: None.
@@ -824,7 +824,7 @@ type CoxTimeVaryingFitterFitArgs struct {
 	WeightsCol   Opt[int]              `ml:"weights_col"`   // Position of the column of positive row weights. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	ShowProgress Opt[bool]             `ml:"show_progress"` // Must be False; read iterations_ and converged_ after the fit. Default: False.
 	Robust       Opt[bool]             `ml:"robust"`        // Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True). Default: False.
-	Strata       Opt[int]              `ml:"strata"`        // Position of the stratum column (instead of the constructor's). Default: None.
+	Strata       Opt[int]              `ml:"strata"`        // Position of the stratum column (instead of the constructor's). Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	InitialPoint Opt[*Matrix[float64]] `ml:"initial_point"` // Must be None in the C form; the iterations start from zero. Default: None.
 	Formula      Opt[string]           `ml:"formula"`       // Must be None: the covariates are the table's columns that have no role. Default: None.
 	FitOptions   Opt[Value]            `ml:"fit_options"`   // Must be None: its keys are the keywords below. Default: None.
@@ -998,7 +998,7 @@ func (e *CoxTimeVaryingFitter) Score() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "score_")
 }
 
-// CovariateColumns returns the fitted attribute covariate_columns_: Positions of the covariate columns in the fitted table (lifelines' params_ index).
+// CovariateColumns returns the fitted attribute covariate_columns_: Positions of the covariate columns in the fitted table (lifelines' params_ index). Positions are 0-based; a negative one is none.
 func (e *CoxTimeVaryingFitter) CovariateColumns() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "covariate_columns_")
 }
@@ -1070,7 +1070,7 @@ func (e *ComBat) SiteCovariateR2() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "site_covariate_r2_")
 }
 
-// SiteCovariateColumn returns the fitted attribute site_covariate_column_: The design column (a row of B_hat_) of that covariate, or -1 without covariates.
+// SiteCovariateColumn returns the fitted attribute site_covariate_column_: The design column (a row of B_hat_) of that covariate, or -1 without covariates. Positions are 0-based; a negative one is none.
 func (e *ComBat) SiteCovariateColumn() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "site_covariate_column_")
 }
@@ -1133,7 +1133,7 @@ func (e *ComBat) BPrior() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "b_prior_")
 }
 
-// FeatureColumns returns the fitted attribute feature_columns_: Positions of the harmonized feature columns in the table.
+// FeatureColumns returns the fitted attribute feature_columns_: Positions of the harmonized feature columns in the table. Positions are 0-based; a negative one is none.
 func (e *ComBat) FeatureColumns() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "feature_columns_")
 }
@@ -5152,7 +5152,7 @@ func (e *GridSearchCV) BestParams() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_params_")
 }
 
-// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *GridSearchCV) BestIndex() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_index_")
 }
@@ -5250,7 +5250,7 @@ func (e *RandomizedSearchCV) BestParams() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_params_")
 }
 
-// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *RandomizedSearchCV) BestIndex() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_index_")
 }
@@ -5355,7 +5355,7 @@ func (e *HalvingGridSearchCV) BestParams() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_params_")
 }
 
-// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *HalvingGridSearchCV) BestIndex() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_index_")
 }
@@ -5501,7 +5501,7 @@ func (e *HalvingRandomSearchCV) BestParams() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_params_")
 }
 
-// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// BestIndex returns the fitted attribute best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *HalvingRandomSearchCV) BestIndex() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_index_")
 }
@@ -8954,7 +8954,7 @@ type GradientBoostingParams struct {
 	FoldPermutationBlock       Opt[int]     `ml:"fold_permutation_block"`        // Ordered only: the permutation block size. Default: None.
 	MaxCtrComplexity           Opt[int]     `ml:"max_ctr_complexity"`            // The largest number of features one feature combination may hold. Default: None.
 	MonotoneConstraints        Opt[Value]   `ml:"monotone_constraints"`          // Force the prediction to move in one direction with a feature. Default: None.
-	InteractionConstraints     Opt[Value]   `ml:"interaction_constraints"`       // Groups of features that may interact. Default: None.
+	InteractionConstraints     Opt[Value]   `ml:"interaction_constraints"`       // Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	RegAlpha                   Opt[float64] `ml:"reg_alpha"`                     // L1 penalty on leaf values. Default: None.
 	MaxDeltaStep               Opt[float64] `ml:"max_delta_step"`                // Largest absolute value a leaf may take before the learning rate is applied. Default: None.
 	ScalePosWeight             Opt[float64] `ml:"scale_pos_weight"`              // Weight of the positive class in a binary 'Logloss' fit. Default: None.
@@ -9112,7 +9112,7 @@ type GradientBoostingClassifierParams struct {
 	FoldLenMultiplier         Opt[float64] `ml:"fold_len_multiplier"`         // As in GradientBoosting. Default: 2.0.
 	FoldPermutationBlock      Opt[int]     `ml:"fold_permutation_block"`      // As in GradientBoosting. Default: None.
 	MonotoneConstraints       Opt[Value]   `ml:"monotone_constraints"`        // As in GradientBoosting. Default: None.
-	InteractionConstraints    Opt[Value]   `ml:"interaction_constraints"`     // As in GradientBoosting. Default: None.
+	InteractionConstraints    Opt[Value]   `ml:"interaction_constraints"`     // As in GradientBoosting. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	RegAlpha                  Opt[float64] `ml:"reg_alpha"`                   // As in GradientBoosting. Default: None.
 	MaxDeltaStep              Opt[float64] `ml:"max_delta_step"`              // As in GradientBoosting. Default: None.
 	ScalePosWeight            Opt[float64] `ml:"scale_pos_weight"`            // As in GradientBoosting (the classifier only). Default: None.
@@ -9237,7 +9237,7 @@ type GradientBoostingRegressorParams struct {
 	FoldLenMultiplier         Opt[float64] `ml:"fold_len_multiplier"`         // As in GradientBoosting. Default: 2.0.
 	FoldPermutationBlock      Opt[int]     `ml:"fold_permutation_block"`      // As in GradientBoosting. Default: None.
 	MonotoneConstraints       Opt[Value]   `ml:"monotone_constraints"`        // As in GradientBoosting. Default: None.
-	InteractionConstraints    Opt[Value]   `ml:"interaction_constraints"`     // As in GradientBoosting. Default: None.
+	InteractionConstraints    Opt[Value]   `ml:"interaction_constraints"`     // As in GradientBoosting. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	RegAlpha                  Opt[float64] `ml:"reg_alpha"`                   // As in GradientBoosting. Default: None.
 	MaxDeltaStep              Opt[float64] `ml:"max_delta_step"`              // As in GradientBoosting. Default: None.
 	ScalePosWeight            Opt[float64] `ml:"scale_pos_weight"`            // As in GradientBoosting (the classifier only). Default: None.
@@ -33182,12 +33182,12 @@ func (e *SimpleImputer) FillValues() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "fill_values_")
 }
 
-// KeptFeatures returns the fitted attribute kept_features_: The columns transform keeps.
+// KeptFeatures returns the fitted attribute kept_features_: The columns transform keeps. Positions are 0-based; a negative one is none.
 func (e *SimpleImputer) KeptFeatures() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "kept_features_")
 }
 
-// IndicatorFeatures returns the fitted attribute indicator_features_: The columns with a missing-indicator output (add_indicator=True).
+// IndicatorFeatures returns the fitted attribute indicator_features_: The columns with a missing-indicator output (add_indicator=True). Positions are 0-based; a negative one is none.
 func (e *SimpleImputer) IndicatorFeatures() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "indicator_features_")
 }

@@ -2,7 +2,7 @@
 \name{spatial_autocorr}
 \alias{spatial_autocorr}
 \title{Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values}
-\description{Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values.}
+\description{Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values. Positions count from 1 as R counts (given: genes; answered: genes); 0 and negative positions are refused.}
 \usage{
 spatial_autocorr(X, connectivities, ..., genes = NULL, mode = "moran",
     transformation = TRUE, n_perms = NULL, two_tailed = FALSE, corr_method = "fdr_bh",
@@ -12,7 +12,7 @@ spatial_autocorr(X, connectivities, ..., genes = NULL, mode = "moran",
 \arguments{
 \item{X}{an array (F32).}
 \item{connectivities}{an array (F32).}
-\item{genes}{an array (I32).}
+\item{genes}{an array (I32). A position, counted from 1 as R counts (0 and negative values are refused).}
 \item{mode}{'moran' (Moran's I) or 'geary' (Geary's C) (default "moran").}
 \item{transformation}{Divide each row's weights by the sum of their absolute values (Squidpy's) (default TRUE).}
 \item{n_perms}{Permutations of the cells for the permutation p-values (at least 1); None: none (default NULL).}

@@ -2,7 +2,7 @@
 \name{dbscan}
 \alias{dbscan}
 \title{Density-based clustering (DBSCAN)}
-\description{Density-based clustering (DBSCAN). The estimator DBSCAN of the mojolearn core.}
+\description{Density-based clustering (DBSCAN). The estimator DBSCAN of the mojolearn core. Positions count from 1 as R counts: core_sample_indices_.}
 \usage{
 dbscan(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc",
     max_mbytes_per_batch = NULL, max_iterations = NULL, prediction_data = FALSE,

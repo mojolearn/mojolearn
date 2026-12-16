@@ -2,7 +2,7 @@
 \name{decision_tree_classifier}
 \alias{decision_tree_classifier}
 \title{A single classification tree (CART)}
-\description{A single classification tree (CART). The estimator DecisionTreeClassifier of the mojolearn core.}
+\description{A single classification tree (CART). The estimator DecisionTreeClassifier of the mojolearn core. Positions count from 1 as R counts: leaves.}
 \usage{
 decision_tree_classifier(..., criterion = "gini", splitter = "best", max_depth = NULL,
     min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0,

@@ -2,7 +2,7 @@
 \name{radius_neighbors_classifier}
 \alias{radius_neighbors_classifier}
 \title{Classifier that votes among the training points within a radius}
-\description{Classifier that votes among the training points within a radius. The estimator RadiusNeighborsClassifier of the mojolearn core.}
+\description{Classifier that votes among the training points within a radius. The estimator RadiusNeighborsClassifier of the mojolearn core. Positions count from 1 as R counts: indices.}
 \usage{
 radius_neighbors_classifier(radius = 1.0, ..., weights = "uniform", algorithm = "auto",
     leaf_size = 30, p = 2, metric = "minkowski", outlier_label = NULL,

@@ -2,7 +2,7 @@
 \name{randomized_search_cv}
 \alias{randomized_search_cv}
 \title{Randomized search over parameter lists by cross-validation}
-\description{Randomized search over parameter lists by cross-validation. The estimator RandomizedSearchCV of the mojolearn core.}
+\description{Randomized search over parameter lists by cross-validation. The estimator RandomizedSearchCV of the mojolearn core. Positions count from 1 as R counts: best_index_.}
 \usage{
 randomized_search_cv(estimator, param_distributions, ..., n_iter = 10, scoring = NULL,
     n_jobs = NULL, refit = TRUE, cv = NULL, verbose = 0, pre_dispatch = "2*n_jobs",

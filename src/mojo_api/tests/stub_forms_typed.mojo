@@ -11,8 +11,8 @@ from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
-from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_QUATERNION_TO_MATRIX, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_CONNECTED_COMPONENTS, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CO_OCCURRENCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_COMPARE_ANNOTATIONS, FN_ECG_CORRECT_PEAKS, FN_ECG_HRV_TIME_DOMAIN, FN_ECG_PAN_TOMPKINS_DETECT, FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE, FN_FFT_FFT, FN_FFT_FFTFREQ, FN_FFT_FFTN, FN_FINGERPRINT_DISTANCES, FN_HOST_MODEL, FN_HOST_PREDICT, FN_IMAGE_MAP_COORDINATES, FN_IMAGE_SPLINE_FILTER, FN_LSTSQ, FN_NEIGHBORS_GRAPH, FN_RANDOMIZED_SVD, FN_REFINE, FN_RIPLEY, FN_SPARSE_ENCODE, FN_SPATIAL_AUTOCORR, FN_SPATIAL_NEIGHBORS, FN_STANDARD_BINS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_SCHOENFELD_RESIDUALS, FN_SURVIVAL_SURVIVAL_ALONG_PATH, FN_TANIMOTO_SIMILARITY
-from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, ConstantLR, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, Embedding, ExponentialLR, HFConfig, Halton, HostGBDT, IPWEstimator, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, OneCycleLR, QuadraticDiscriminantAnalysis, RBF, RealSHT, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StepLR, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor, WarmupLinearLR
+from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_QUATERNION_TO_MATRIX, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_CONNECTED_COMPONENTS, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CO_OCCURRENCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE, FN_FFT_FFT, FN_FFT_FFTFREQ, FN_FFT_FFTN, FN_FINGERPRINT_DISTANCES, FN_HOST_MODEL, FN_HOST_PREDICT, FN_IMAGE_MAP_COORDINATES, FN_IMAGE_SPLINE_FILTER, FN_LINALG_DEQUANTIZE_INT15, FN_LINALG_NUMERIC_MODE, FN_LINALG_PROFILE, FN_LINALG_SVD, FN_LSTSQ, FN_NEIGHBORS_GRAPH, FN_NHOOD_ENRICHMENT, FN_RANDOMIZED_SVD, FN_RIPLEY, FN_SPARSE_ENCODE, FN_SPATIAL_NEIGHBORS, FN_STANDARD_BINS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH, FN_TANIMOTO_SIMILARITY
+from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, ConstantLR, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, ExponentialLR, HFConfig, Halton, HostGBDT, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, OneCycleLR, QuadraticDiscriminantAnalysis, RBF, RealSHT, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StepLR, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor, WarmupLinearLR
 
 
 def last_record() raises -> String:
@@ -58,42 +58,20 @@ def check(record: String, heads: List[String], parts: List[String]) raises -> Bo
 
 def main() raises:
     var failures = 0
-    # refine
-    var keys0: List[String] = ["k", "metric"]
+    # neighbors_graph
+    var keys0: List[String] = ["n_neighbors", "method", "set_op_mix_ratio"]
     var values0 = List[SchemaValue]()
     values0.append(named_int(2))
-    values0.append(named_text("euclidean"))
-    var akeys0: List[String] = ["dataset", "queries", "candidates"]
+    values0.append(named_text("ivf"))
+    values0.append(named_float(0.5))
+    var akeys0: List[String] = ["X"]
     var arrays0 = List[FunctionArray]()
     arrays0.append(typed_array(2, 0.0))
-    arrays0.append(typed_array(2, 10.0))
-    arrays0.append(typed_array(2, 20.0))
-    var heads0: List[String] = ["function refine", "array dataset", "array queries", "array candidates", "value k", "value metric"]
-    var parts0: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=2|shape=2x2|sum=90", "kind=INT|integer=2", "kind=TEXT|text=euclidean"]
+    var heads0: List[String] = ["function neighbors_graph", "array X", "value n_neighbors", "value method", "value set_op_mix_ratio"]
+    var parts0: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=TEXT|text=ivf", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_REFINE), keys0, values0, akeys0, arrays0)
+        _ = function_call(function_id(FN_NEIGHBORS_GRAPH), keys0, values0, akeys0, arrays0)
         if check(last_record(), heads0, parts0):
-            print("PASS", "refine")
-        else:
-            failures += 1
-            print("FAIL", "refine")
-    except e:
-        failures += 1
-        print("FAIL", "refine", String(e))
-    # neighbors_graph
-    var keys1: List[String] = ["n_neighbors", "method", "set_op_mix_ratio"]
-    var values1 = List[SchemaValue]()
-    values1.append(named_int(2))
-    values1.append(named_text("ivf"))
-    values1.append(named_float(0.5))
-    var akeys1: List[String] = ["X"]
-    var arrays1 = List[FunctionArray]()
-    arrays1.append(typed_array(2, 0.0))
-    var heads1: List[String] = ["function neighbors_graph", "array X", "value n_neighbors", "value method", "value set_op_mix_ratio"]
-    var parts1: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=TEXT|text=ivf", "kind=FLOAT|number=0.5"]
-    try:
-        _ = function_call(function_id(FN_NEIGHBORS_GRAPH), keys1, values1, akeys1, arrays1)
-        if check(last_record(), heads1, parts1):
             print("PASS", "neighbors_graph")
         else:
             failures += 1
@@ -102,18 +80,18 @@ def main() raises:
         failures += 1
         print("FAIL", "neighbors_graph", String(e))
     # astro.quaternion_multiply
-    var keys2: List[String] = ["scalar_first"]
-    var values2 = List[SchemaValue]()
-    values2.append(named_bool(True))
-    var akeys2: List[String] = ["p", "q"]
-    var arrays2 = List[FunctionArray]()
-    arrays2.append(typed_array(1, 0.0))
-    arrays2.append(typed_array(1, 10.0))
-    var heads2: List[String] = ["function astro.quaternion_multiply", "array p", "array q", "value scalar_first"]
-    var parts2: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=BOOL|number=1"]
+    var keys1: List[String] = ["scalar_first"]
+    var values1 = List[SchemaValue]()
+    values1.append(named_bool(True))
+    var akeys1: List[String] = ["p", "q"]
+    var arrays1 = List[FunctionArray]()
+    arrays1.append(typed_array(1, 0.0))
+    arrays1.append(typed_array(1, 10.0))
+    var heads1: List[String] = ["function astro.quaternion_multiply", "array p", "array q", "value scalar_first"]
+    var parts1: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_ASTRO_QUATERNION_MULTIPLY), keys2, values2, akeys2, arrays2)
-        if check(last_record(), heads2, parts2):
+        _ = function_call(function_id(FN_ASTRO_QUATERNION_MULTIPLY), keys1, values1, akeys1, arrays1)
+        if check(last_record(), heads1, parts1):
             print("PASS", "astro.quaternion_multiply")
         else:
             failures += 1
@@ -122,19 +100,19 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.quaternion_multiply", String(e))
     # astro.quaternion_slerp
-    var keys3: List[String] = ["scalar_first"]
-    var values3 = List[SchemaValue]()
-    values3.append(named_bool(True))
-    var akeys3: List[String] = ["q0", "q1", "t"]
-    var arrays3 = List[FunctionArray]()
-    arrays3.append(typed_array(1, 0.0))
-    arrays3.append(typed_array(1, 10.0))
-    arrays3.append(typed_array(1, 20.0))
-    var heads3: List[String] = ["function astro.quaternion_slerp", "array q0", "array q1", "array t", "value scalar_first"]
-    var parts3: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=BOOL|number=1"]
+    var keys2: List[String] = ["scalar_first"]
+    var values2 = List[SchemaValue]()
+    values2.append(named_bool(True))
+    var akeys2: List[String] = ["q0", "q1", "t"]
+    var arrays2 = List[FunctionArray]()
+    arrays2.append(typed_array(1, 0.0))
+    arrays2.append(typed_array(1, 10.0))
+    arrays2.append(typed_array(1, 20.0))
+    var heads2: List[String] = ["function astro.quaternion_slerp", "array q0", "array q1", "array t", "value scalar_first"]
+    var parts2: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_ASTRO_QUATERNION_SLERP), keys3, values3, akeys3, arrays3)
-        if check(last_record(), heads3, parts3):
+        _ = function_call(function_id(FN_ASTRO_QUATERNION_SLERP), keys2, values2, akeys2, arrays2)
+        if check(last_record(), heads2, parts2):
             print("PASS", "astro.quaternion_slerp")
         else:
             failures += 1
@@ -143,17 +121,17 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.quaternion_slerp", String(e))
     # astro.quaternion_to_matrix
-    var keys4: List[String] = ["scalar_first"]
-    var values4 = List[SchemaValue]()
-    values4.append(named_bool(True))
-    var akeys4: List[String] = ["q"]
-    var arrays4 = List[FunctionArray]()
-    arrays4.append(typed_array(1, 0.0))
-    var heads4: List[String] = ["function astro.quaternion_to_matrix", "array q", "value scalar_first"]
-    var parts4: List[String] = ["", "rank=1|shape=3|sum=6", "kind=BOOL|number=1"]
+    var keys3: List[String] = ["scalar_first"]
+    var values3 = List[SchemaValue]()
+    values3.append(named_bool(True))
+    var akeys3: List[String] = ["q"]
+    var arrays3 = List[FunctionArray]()
+    arrays3.append(typed_array(1, 0.0))
+    var heads3: List[String] = ["function astro.quaternion_to_matrix", "array q", "value scalar_first"]
+    var parts3: List[String] = ["", "rank=1|shape=3|sum=6", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_ASTRO_QUATERNION_TO_MATRIX), keys4, values4, akeys4, arrays4)
-        if check(last_record(), heads4, parts4):
+        _ = function_call(function_id(FN_ASTRO_QUATERNION_TO_MATRIX), keys3, values3, akeys3, arrays3)
+        if check(last_record(), heads3, parts3):
             print("PASS", "astro.quaternion_to_matrix")
         else:
             failures += 1
@@ -162,18 +140,18 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.quaternion_to_matrix", String(e))
     # astro.quaternion_to_euler
-    var keys5: List[String] = ["seq", "degrees"]
-    var values5 = List[SchemaValue]()
-    values5.append(named_text("a"))
-    values5.append(named_bool(True))
-    var akeys5: List[String] = ["q"]
-    var arrays5 = List[FunctionArray]()
-    arrays5.append(typed_array(1, 0.0))
-    var heads5: List[String] = ["function astro.quaternion_to_euler", "array q", "value seq", "value degrees"]
-    var parts5: List[String] = ["", "rank=1|shape=3|sum=6", "kind=TEXT|text=a", "kind=BOOL|number=1"]
+    var keys4: List[String] = ["seq", "degrees"]
+    var values4 = List[SchemaValue]()
+    values4.append(named_text("a"))
+    values4.append(named_bool(True))
+    var akeys4: List[String] = ["q"]
+    var arrays4 = List[FunctionArray]()
+    arrays4.append(typed_array(1, 0.0))
+    var heads4: List[String] = ["function astro.quaternion_to_euler", "array q", "value seq", "value degrees"]
+    var parts4: List[String] = ["", "rank=1|shape=3|sum=6", "kind=TEXT|text=a", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_ASTRO_QUATERNION_TO_EULER), keys5, values5, akeys5, arrays5)
-        if check(last_record(), heads5, parts5):
+        _ = function_call(function_id(FN_ASTRO_QUATERNION_TO_EULER), keys4, values4, akeys4, arrays4)
+        if check(last_record(), heads4, parts4):
             print("PASS", "astro.quaternion_to_euler")
         else:
             failures += 1
@@ -182,19 +160,19 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.quaternion_to_euler", String(e))
     # astro.geodetic2ecef
-    var keys6: List[String] = ["deg"]
-    var values6 = List[SchemaValue]()
-    values6.append(named_bool(False))
-    var akeys6: List[String] = ["lat", "lon", "alt"]
-    var arrays6 = List[FunctionArray]()
-    arrays6.append(typed_array(1, 0.0))
-    arrays6.append(typed_array(1, 10.0))
-    arrays6.append(typed_array(1, 20.0))
-    var heads6: List[String] = ["function astro.geodetic2ecef", "array lat", "array lon", "array alt", "value deg"]
-    var parts6: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=BOOL|number=0"]
+    var keys5: List[String] = ["deg"]
+    var values5 = List[SchemaValue]()
+    values5.append(named_bool(False))
+    var akeys5: List[String] = ["lat", "lon", "alt"]
+    var arrays5 = List[FunctionArray]()
+    arrays5.append(typed_array(1, 0.0))
+    arrays5.append(typed_array(1, 10.0))
+    arrays5.append(typed_array(1, 20.0))
+    var heads5: List[String] = ["function astro.geodetic2ecef", "array lat", "array lon", "array alt", "value deg"]
+    var parts5: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_ASTRO_GEODETIC2ECEF), keys6, values6, akeys6, arrays6)
-        if check(last_record(), heads6, parts6):
+        _ = function_call(function_id(FN_ASTRO_GEODETIC2ECEF), keys5, values5, akeys5, arrays5)
+        if check(last_record(), heads5, parts5):
             print("PASS", "astro.geodetic2ecef")
         else:
             failures += 1
@@ -203,19 +181,19 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.geodetic2ecef", String(e))
     # astro.eci_to_ecef
-    var keys7: List[String] = []
-    var values7 = List[SchemaValue]()
-    var akeys7: List[String] = ["x", "y", "z", "era"]
-    var arrays7 = List[FunctionArray]()
-    arrays7.append(typed_array(1, 0.0))
-    arrays7.append(typed_array(1, 10.0))
-    arrays7.append(typed_array(1, 20.0))
-    arrays7.append(typed_array(1, 30.0))
-    var heads7: List[String] = ["function astro.eci_to_ecef", "array x", "array y", "array z", "array era"]
-    var parts7: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96"]
+    var keys6: List[String] = []
+    var values6 = List[SchemaValue]()
+    var akeys6: List[String] = ["x", "y", "z", "era"]
+    var arrays6 = List[FunctionArray]()
+    arrays6.append(typed_array(1, 0.0))
+    arrays6.append(typed_array(1, 10.0))
+    arrays6.append(typed_array(1, 20.0))
+    arrays6.append(typed_array(1, 30.0))
+    var heads6: List[String] = ["function astro.eci_to_ecef", "array x", "array y", "array z", "array era"]
+    var parts6: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96"]
     try:
-        _ = function_call(function_id(FN_ASTRO_ECI_TO_ECEF), keys7, values7, akeys7, arrays7)
-        if check(last_record(), heads7, parts7):
+        _ = function_call(function_id(FN_ASTRO_ECI_TO_ECEF), keys6, values6, akeys6, arrays6)
+        if check(last_record(), heads6, parts6):
             print("PASS", "astro.eci_to_ecef")
         else:
             failures += 1
@@ -224,17 +202,17 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.eci_to_ecef", String(e))
     # astro.earth_rotation_angle
-    var keys8: List[String] = []
-    var values8 = List[SchemaValue]()
-    var akeys8: List[String] = ["jd_day", "jd_fraction"]
-    var arrays8 = List[FunctionArray]()
-    arrays8.append(typed_array(1, 0.0))
-    arrays8.append(typed_array(1, 10.0))
-    var heads8: List[String] = ["function astro.earth_rotation_angle", "array jd_day", "array jd_fraction"]
-    var parts8: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36"]
+    var keys7: List[String] = []
+    var values7 = List[SchemaValue]()
+    var akeys7: List[String] = ["jd_day", "jd_fraction"]
+    var arrays7 = List[FunctionArray]()
+    arrays7.append(typed_array(1, 0.0))
+    arrays7.append(typed_array(1, 10.0))
+    var heads7: List[String] = ["function astro.earth_rotation_angle", "array jd_day", "array jd_fraction"]
+    var parts7: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36"]
     try:
-        _ = function_call(function_id(FN_ASTRO_EARTH_ROTATION_ANGLE), keys8, values8, akeys8, arrays8)
-        if check(last_record(), heads8, parts8):
+        _ = function_call(function_id(FN_ASTRO_EARTH_ROTATION_ANGLE), keys7, values7, akeys7, arrays7)
+        if check(last_record(), heads7, parts7):
             print("PASS", "astro.earth_rotation_angle")
         else:
             failures += 1
@@ -243,21 +221,21 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.earth_rotation_angle", String(e))
     # astro.haversine_distance
-    var keys9: List[String] = ["radius", "deg"]
-    var values9 = List[SchemaValue]()
-    values9.append(named_float(0.5))
-    values9.append(named_bool(False))
-    var akeys9: List[String] = ["lat1", "lon1", "lat2", "lon2"]
-    var arrays9 = List[FunctionArray]()
-    arrays9.append(typed_array(1, 0.0))
-    arrays9.append(typed_array(1, 10.0))
-    arrays9.append(typed_array(1, 20.0))
-    arrays9.append(typed_array(1, 30.0))
-    var heads9: List[String] = ["function astro.haversine_distance", "array lat1", "array lon1", "array lat2", "array lon2", "value radius", "value deg"]
-    var parts9: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var keys8: List[String] = ["radius", "deg"]
+    var values8 = List[SchemaValue]()
+    values8.append(named_float(0.5))
+    values8.append(named_bool(False))
+    var akeys8: List[String] = ["lat1", "lon1", "lat2", "lon2"]
+    var arrays8 = List[FunctionArray]()
+    arrays8.append(typed_array(1, 0.0))
+    arrays8.append(typed_array(1, 10.0))
+    arrays8.append(typed_array(1, 20.0))
+    arrays8.append(typed_array(1, 30.0))
+    var heads8: List[String] = ["function astro.haversine_distance", "array lat1", "array lon1", "array lat2", "array lon2", "value radius", "value deg"]
+    var parts8: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_ASTRO_HAVERSINE_DISTANCE), keys9, values9, akeys9, arrays9)
-        if check(last_record(), heads9, parts9):
+        _ = function_call(function_id(FN_ASTRO_HAVERSINE_DISTANCE), keys8, values8, akeys8, arrays8)
+        if check(last_record(), heads8, parts8):
             print("PASS", "astro.haversine_distance")
         else:
             failures += 1
@@ -266,22 +244,22 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.haversine_distance", String(e))
     # astro.vincenty_inverse
-    var keys10: List[String] = ["deg", "tol", "max_iter"]
-    var values10 = List[SchemaValue]()
-    values10.append(named_bool(False))
-    values10.append(named_float(0.5))
-    values10.append(named_int(2))
-    var akeys10: List[String] = ["lat1", "lon1", "lat2", "lon2"]
-    var arrays10 = List[FunctionArray]()
-    arrays10.append(typed_array(1, 0.0))
-    arrays10.append(typed_array(1, 10.0))
-    arrays10.append(typed_array(1, 20.0))
-    arrays10.append(typed_array(1, 30.0))
-    var heads10: List[String] = ["function astro.vincenty_inverse", "array lat1", "array lon1", "array lat2", "array lon2", "value deg", "value tol", "value max_iter"]
-    var parts10: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "kind=BOOL|number=0", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
+    var keys9: List[String] = ["deg", "tol", "max_iter"]
+    var values9 = List[SchemaValue]()
+    values9.append(named_bool(False))
+    values9.append(named_float(0.5))
+    values9.append(named_int(2))
+    var akeys9: List[String] = ["lat1", "lon1", "lat2", "lon2"]
+    var arrays9 = List[FunctionArray]()
+    arrays9.append(typed_array(1, 0.0))
+    arrays9.append(typed_array(1, 10.0))
+    arrays9.append(typed_array(1, 20.0))
+    arrays9.append(typed_array(1, 30.0))
+    var heads9: List[String] = ["function astro.vincenty_inverse", "array lat1", "array lon1", "array lat2", "array lon2", "value deg", "value tol", "value max_iter"]
+    var parts9: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "kind=BOOL|number=0", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_ASTRO_VINCENTY_INVERSE), keys10, values10, akeys10, arrays10)
-        if check(last_record(), heads10, parts10):
+        _ = function_call(function_id(FN_ASTRO_VINCENTY_INVERSE), keys9, values9, akeys9, arrays9)
+        if check(last_record(), heads9, parts9):
             print("PASS", "astro.vincenty_inverse")
         else:
             failures += 1
@@ -290,23 +268,23 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.vincenty_inverse", String(e))
     # astro.kepler_to_state
-    var keys11: List[String] = ["mu", "deg"]
-    var values11 = List[SchemaValue]()
-    values11.append(named_float(0.5))
-    values11.append(named_bool(True))
-    var akeys11: List[String] = ["a", "ecc", "inc", "raan", "argp", "nu"]
-    var arrays11 = List[FunctionArray]()
-    arrays11.append(typed_array(1, 0.0))
-    arrays11.append(typed_array(1, 10.0))
-    arrays11.append(typed_array(1, 20.0))
-    arrays11.append(typed_array(1, 30.0))
-    arrays11.append(typed_array(1, 40.0))
-    arrays11.append(typed_array(1, 50.0))
-    var heads11: List[String] = ["function astro.kepler_to_state", "array a", "array ecc", "array inc", "array raan", "array argp", "array nu", "value mu", "value deg"]
-    var parts11: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "rank=1|shape=3|sum=126", "rank=1|shape=3|sum=156", "kind=FLOAT|number=0.5", "kind=BOOL|number=1"]
+    var keys10: List[String] = ["mu", "deg"]
+    var values10 = List[SchemaValue]()
+    values10.append(named_float(0.5))
+    values10.append(named_bool(True))
+    var akeys10: List[String] = ["a", "ecc", "inc", "raan", "argp", "nu"]
+    var arrays10 = List[FunctionArray]()
+    arrays10.append(typed_array(1, 0.0))
+    arrays10.append(typed_array(1, 10.0))
+    arrays10.append(typed_array(1, 20.0))
+    arrays10.append(typed_array(1, 30.0))
+    arrays10.append(typed_array(1, 40.0))
+    arrays10.append(typed_array(1, 50.0))
+    var heads10: List[String] = ["function astro.kepler_to_state", "array a", "array ecc", "array inc", "array raan", "array argp", "array nu", "value mu", "value deg"]
+    var parts10: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "rank=1|shape=3|sum=126", "rank=1|shape=3|sum=156", "kind=FLOAT|number=0.5", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_ASTRO_KEPLER_TO_STATE), keys11, values11, akeys11, arrays11)
-        if check(last_record(), heads11, parts11):
+        _ = function_call(function_id(FN_ASTRO_KEPLER_TO_STATE), keys10, values10, akeys10, arrays10)
+        if check(last_record(), heads10, parts10):
             print("PASS", "astro.kepler_to_state")
         else:
             failures += 1
@@ -315,19 +293,19 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.kepler_to_state", String(e))
     # astro.state_to_kepler
-    var keys12: List[String] = ["mu", "deg"]
-    var values12 = List[SchemaValue]()
-    values12.append(named_float(0.5))
-    values12.append(named_bool(True))
-    var akeys12: List[String] = ["r", "v"]
-    var arrays12 = List[FunctionArray]()
-    arrays12.append(typed_array(1, 0.0))
-    arrays12.append(typed_array(1, 10.0))
-    var heads12: List[String] = ["function astro.state_to_kepler", "array r", "array v", "value mu", "value deg"]
-    var parts12: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=FLOAT|number=0.5", "kind=BOOL|number=1"]
+    var keys11: List[String] = ["mu", "deg"]
+    var values11 = List[SchemaValue]()
+    values11.append(named_float(0.5))
+    values11.append(named_bool(True))
+    var akeys11: List[String] = ["r", "v"]
+    var arrays11 = List[FunctionArray]()
+    arrays11.append(typed_array(1, 0.0))
+    arrays11.append(typed_array(1, 10.0))
+    var heads11: List[String] = ["function astro.state_to_kepler", "array r", "array v", "value mu", "value deg"]
+    var parts11: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=FLOAT|number=0.5", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_ASTRO_STATE_TO_KEPLER), keys12, values12, akeys12, arrays12)
-        if check(last_record(), heads12, parts12):
+        _ = function_call(function_id(FN_ASTRO_STATE_TO_KEPLER), keys11, values11, akeys11, arrays11)
+        if check(last_record(), heads11, parts11):
             print("PASS", "astro.state_to_kepler")
         else:
             failures += 1
@@ -336,20 +314,20 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.state_to_kepler", String(e))
     # astro.kepler_propagate
-    var keys13: List[String] = ["mu", "newton_iterations"]
-    var values13 = List[SchemaValue]()
-    values13.append(named_float(0.5))
-    values13.append(named_int(2))
-    var akeys13: List[String] = ["r0", "v0", "t"]
-    var arrays13 = List[FunctionArray]()
-    arrays13.append(typed_array(1, 0.0))
-    arrays13.append(typed_array(1, 10.0))
-    arrays13.append(typed_array(1, 20.0))
-    var heads13: List[String] = ["function astro.kepler_propagate", "array r0", "array v0", "array t", "value mu", "value newton_iterations"]
-    var parts13: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
+    var keys12: List[String] = ["mu", "newton_iterations"]
+    var values12 = List[SchemaValue]()
+    values12.append(named_float(0.5))
+    values12.append(named_int(2))
+    var akeys12: List[String] = ["r0", "v0", "t"]
+    var arrays12 = List[FunctionArray]()
+    arrays12.append(typed_array(1, 0.0))
+    arrays12.append(typed_array(1, 10.0))
+    arrays12.append(typed_array(1, 20.0))
+    var heads12: List[String] = ["function astro.kepler_propagate", "array r0", "array v0", "array t", "value mu", "value newton_iterations"]
+    var parts12: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_ASTRO_KEPLER_PROPAGATE), keys13, values13, akeys13, arrays13)
-        if check(last_record(), heads13, parts13):
+        _ = function_call(function_id(FN_ASTRO_KEPLER_PROPAGATE), keys12, values12, akeys12, arrays12)
+        if check(last_record(), heads12, parts12):
             print("PASS", "astro.kepler_propagate")
         else:
             failures += 1
@@ -358,21 +336,21 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.kepler_propagate", String(e))
     # astro.propagate_orbits
-    var keys14: List[String] = ["method", "t0", "max_steps"]
-    var values14 = List[SchemaValue]()
-    values14.append(named_text("a"))
-    values14.append(named_float(0.5))
-    values14.append(named_int(2))
-    var akeys14: List[String] = ["r0", "v0", "t_eval"]
-    var arrays14 = List[FunctionArray]()
-    arrays14.append(typed_array(1, 0.0))
-    arrays14.append(typed_array(1, 10.0))
-    arrays14.append(typed_array(1, 20.0))
-    var heads14: List[String] = ["function astro.propagate_orbits", "array r0", "array v0", "array t_eval", "value method", "value t0", "value max_steps"]
-    var parts14: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=TEXT|text=a", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
+    var keys13: List[String] = ["method", "t0", "max_steps"]
+    var values13 = List[SchemaValue]()
+    values13.append(named_text("a"))
+    values13.append(named_float(0.5))
+    values13.append(named_int(2))
+    var akeys13: List[String] = ["r0", "v0", "t_eval"]
+    var arrays13 = List[FunctionArray]()
+    arrays13.append(typed_array(1, 0.0))
+    arrays13.append(typed_array(1, 10.0))
+    arrays13.append(typed_array(1, 20.0))
+    var heads13: List[String] = ["function astro.propagate_orbits", "array r0", "array v0", "array t_eval", "value method", "value t0", "value max_steps"]
+    var parts13: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=TEXT|text=a", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_ASTRO_PROPAGATE_ORBITS), keys14, values14, akeys14, arrays14)
-        if check(last_record(), heads14, parts14):
+        _ = function_call(function_id(FN_ASTRO_PROPAGATE_ORBITS), keys13, values13, akeys13, arrays13)
+        if check(last_record(), heads13, parts13):
             print("PASS", "astro.propagate_orbits")
         else:
             failures += 1
@@ -381,17 +359,17 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.propagate_orbits", String(e))
     # bayes.rhat
-    var keys15: List[String] = ["method"]
-    var values15 = List[SchemaValue]()
-    values15.append(named_text("split"))
-    var akeys15: List[String] = ["data"]
-    var arrays15 = List[FunctionArray]()
-    arrays15.append(typed_array(1, 0.0))
-    var heads15: List[String] = ["function bayes.rhat", "array data", "value method"]
-    var parts15: List[String] = ["", "rank=1|shape=3|sum=6", "kind=TEXT|text=split"]
+    var keys14: List[String] = ["method"]
+    var values14 = List[SchemaValue]()
+    values14.append(named_text("split"))
+    var akeys14: List[String] = ["data"]
+    var arrays14 = List[FunctionArray]()
+    arrays14.append(typed_array(1, 0.0))
+    var heads14: List[String] = ["function bayes.rhat", "array data", "value method"]
+    var parts14: List[String] = ["", "rank=1|shape=3|sum=6", "kind=TEXT|text=split"]
     try:
-        _ = function_call(function_id(FN_BAYES_RHAT), keys15, values15, akeys15, arrays15)
-        if check(last_record(), heads15, parts15):
+        _ = function_call(function_id(FN_BAYES_RHAT), keys14, values14, akeys14, arrays14)
+        if check(last_record(), heads14, parts14):
             print("PASS", "bayes.rhat")
         else:
             failures += 1
@@ -400,16 +378,16 @@ def main() raises:
         failures += 1
         print("FAIL", "bayes.rhat", String(e))
     # bayes.summary
-    var keys16: List[String] = []
-    var values16 = List[SchemaValue]()
-    var akeys16: List[String] = ["data"]
-    var arrays16 = List[FunctionArray]()
-    arrays16.append(typed_array(1, 0.0))
-    var heads16: List[String] = ["function bayes.summary", "array data"]
-    var parts16: List[String] = ["", "rank=1|shape=3|sum=6"]
+    var keys15: List[String] = []
+    var values15 = List[SchemaValue]()
+    var akeys15: List[String] = ["data"]
+    var arrays15 = List[FunctionArray]()
+    arrays15.append(typed_array(1, 0.0))
+    var heads15: List[String] = ["function bayes.summary", "array data"]
+    var parts15: List[String] = ["", "rank=1|shape=3|sum=6"]
     try:
-        _ = function_call(function_id(FN_BAYES_SUMMARY), keys16, values16, akeys16, arrays16)
-        if check(last_record(), heads16, parts16):
+        _ = function_call(function_id(FN_BAYES_SUMMARY), keys15, values15, akeys15, arrays15)
+        if check(last_record(), heads15, parts15):
             print("PASS", "bayes.summary")
         else:
             failures += 1
@@ -417,82 +395,19 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "bayes.summary", String(e))
-    # ecg.pan_tompkins_detect
-    var keys17: List[String] = ["fs", "lowcut", "order"]
-    var values17 = List[SchemaValue]()
-    values17.append(named_float(0.5))
-    values17.append(named_float(0.5))
-    values17.append(named_int(2))
-    var akeys17: List[String] = ["sig"]
-    var arrays17 = List[FunctionArray]()
-    arrays17.append(typed_array(2, 0.0))
-    var heads17: List[String] = ["function ecg.pan_tompkins_detect", "array sig", "value fs", "value lowcut", "value order"]
-    var parts17: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
-    try:
-        _ = function_call(function_id(FN_ECG_PAN_TOMPKINS_DETECT), keys17, values17, akeys17, arrays17)
-        if check(last_record(), heads17, parts17):
-            print("PASS", "ecg.pan_tompkins_detect")
-        else:
-            failures += 1
-            print("FAIL", "ecg.pan_tompkins_detect")
-    except e:
-        failures += 1
-        print("FAIL", "ecg.pan_tompkins_detect", String(e))
-    # ecg.correct_peaks
-    var keys18: List[String] = ["search_radius", "smooth_window_size", "peak_dir"]
-    var values18 = List[SchemaValue]()
-    values18.append(named_int(2))
-    values18.append(named_int(2))
-    values18.append(named_text("up"))
-    var akeys18: List[String] = ["sig", "peak_inds"]
-    var arrays18 = List[FunctionArray]()
-    arrays18.append(typed_array(2, 0.0))
-    arrays18.append(typed_array(2, 10.0))
-    var heads18: List[String] = ["function ecg.correct_peaks", "array sig", "array peak_inds", "value search_radius", "value smooth_window_size", "value peak_dir"]
-    var parts18: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=INT|integer=2", "kind=INT|integer=2", "kind=TEXT|text=up"]
-    try:
-        _ = function_call(function_id(FN_ECG_CORRECT_PEAKS), keys18, values18, akeys18, arrays18)
-        if check(last_record(), heads18, parts18):
-            print("PASS", "ecg.correct_peaks")
-        else:
-            failures += 1
-            print("FAIL", "ecg.correct_peaks")
-    except e:
-        failures += 1
-        print("FAIL", "ecg.correct_peaks", String(e))
-    # ecg.compare_annotations
-    var keys19: List[String] = ["window_width"]
-    var values19 = List[SchemaValue]()
-    values19.append(named_int(2))
-    var akeys19: List[String] = ["ref_sample", "test_sample"]
-    var arrays19 = List[FunctionArray]()
-    arrays19.append(typed_array(2, 0.0))
-    arrays19.append(typed_array(2, 10.0))
-    var heads19: List[String] = ["function ecg.compare_annotations", "array ref_sample", "array test_sample", "value window_width"]
-    var parts19: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=INT|integer=2"]
-    try:
-        _ = function_call(function_id(FN_ECG_COMPARE_ANNOTATIONS), keys19, values19, akeys19, arrays19)
-        if check(last_record(), heads19, parts19):
-            print("PASS", "ecg.compare_annotations")
-        else:
-            failures += 1
-            print("FAIL", "ecg.compare_annotations")
-    except e:
-        failures += 1
-        print("FAIL", "ecg.compare_annotations", String(e))
     # ecg.calc_rr
-    var keys20: List[String] = ["fs", "qrs_units"]
-    var values20 = List[SchemaValue]()
-    values20.append(named_float(0.5))
-    values20.append(named_text("seconds"))
-    var akeys20: List[String] = ["qrs_locs"]
-    var arrays20 = List[FunctionArray]()
-    arrays20.append(typed_array(2, 0.0))
-    var heads20: List[String] = ["function ecg.calc_rr", "array qrs_locs", "value fs", "value qrs_units"]
-    var parts20: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=TEXT|text=seconds"]
+    var keys16: List[String] = ["fs", "qrs_units"]
+    var values16 = List[SchemaValue]()
+    values16.append(named_float(0.5))
+    values16.append(named_text("seconds"))
+    var akeys16: List[String] = ["qrs_locs"]
+    var arrays16 = List[FunctionArray]()
+    arrays16.append(typed_array(2, 0.0))
+    var heads16: List[String] = ["function ecg.calc_rr", "array qrs_locs", "value fs", "value qrs_units"]
+    var parts16: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=TEXT|text=seconds"]
     try:
-        _ = function_call(function_id(FN_ECG_CALC_RR), keys20, values20, akeys20, arrays20)
-        if check(last_record(), heads20, parts20):
+        _ = function_call(function_id(FN_ECG_CALC_RR), keys16, values16, akeys16, arrays16)
+        if check(last_record(), heads16, parts16):
             print("PASS", "ecg.calc_rr")
         else:
             failures += 1
@@ -501,18 +416,18 @@ def main() raises:
         failures += 1
         print("FAIL", "ecg.calc_rr", String(e))
     # ecg.calc_mean_hr
-    var keys21: List[String] = ["fs", "rr_units"]
-    var values21 = List[SchemaValue]()
-    values21.append(named_float(0.5))
-    values21.append(named_text("seconds"))
-    var akeys21: List[String] = ["rr"]
-    var arrays21 = List[FunctionArray]()
-    arrays21.append(typed_array(2, 0.0))
-    var heads21: List[String] = ["function ecg.calc_mean_hr", "array rr", "value fs", "value rr_units"]
-    var parts21: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=TEXT|text=seconds"]
+    var keys17: List[String] = ["fs", "rr_units"]
+    var values17 = List[SchemaValue]()
+    values17.append(named_float(0.5))
+    values17.append(named_text("seconds"))
+    var akeys17: List[String] = ["rr"]
+    var arrays17 = List[FunctionArray]()
+    arrays17.append(typed_array(2, 0.0))
+    var heads17: List[String] = ["function ecg.calc_mean_hr", "array rr", "value fs", "value rr_units"]
+    var parts17: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=TEXT|text=seconds"]
     try:
-        _ = function_call(function_id(FN_ECG_CALC_MEAN_HR), keys21, values21, akeys21, arrays21)
-        if check(last_record(), heads21, parts21):
+        _ = function_call(function_id(FN_ECG_CALC_MEAN_HR), keys17, values17, akeys17, arrays17)
+        if check(last_record(), heads17, parts17):
             print("PASS", "ecg.calc_mean_hr")
         else:
             failures += 1
@@ -521,17 +436,17 @@ def main() raises:
         failures += 1
         print("FAIL", "ecg.calc_mean_hr", String(e))
     # ecg.hrv_time_domain
-    var keys22: List[String] = ["fs"]
-    var values22 = List[SchemaValue]()
-    values22.append(named_float(0.5))
-    var akeys22: List[String] = ["qrs_locs"]
-    var arrays22 = List[FunctionArray]()
-    arrays22.append(typed_array(2, 0.0))
-    var heads22: List[String] = ["function ecg.hrv_time_domain", "array qrs_locs", "value fs"]
-    var parts22: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
+    var keys18: List[String] = ["fs"]
+    var values18 = List[SchemaValue]()
+    values18.append(named_float(0.5))
+    var akeys18: List[String] = ["qrs_locs"]
+    var arrays18 = List[FunctionArray]()
+    arrays18.append(typed_array(2, 0.0))
+    var heads18: List[String] = ["function ecg.hrv_time_domain", "array qrs_locs", "value fs"]
+    var parts18: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_ECG_HRV_TIME_DOMAIN), keys22, values22, akeys22, arrays22)
-        if check(last_record(), heads22, parts22):
+        _ = function_call(function_id(FN_ECG_HRV_TIME_DOMAIN), keys18, values18, akeys18, arrays18)
+        if check(last_record(), heads18, parts18):
             print("PASS", "ecg.hrv_time_domain")
         else:
             failures += 1
@@ -539,53 +454,54 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "ecg.hrv_time_domain", String(e))
-    # survival.schoenfeld_residuals
-    var keys23: List[String] = ["ties"]
-    var values23 = List[SchemaValue]()
-    values23.append(named_text("breslow"))
-    var akeys23: List[String] = ["X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "weights"]
-    var arrays23 = List[FunctionArray]()
-    arrays23.append(typed_array(2, 0.0))
-    arrays23.append(typed_array(1, 10.0))
-    arrays23.append(typed_array(1, 20.0))
-    arrays23.append(typed_array(1, 30.0))
-    arrays23.append(typed_array(1, 40.0))
-    arrays23.append(typed_array(2, 50.0))
-    arrays23.append(typed_array(1, 60.0))
-    arrays23.append(typed_array(1, 70.0))
-    arrays23.append(typed_array(1, 80.0))
-    var heads23: List[String] = ["function survival.schoenfeld_residuals", "array X", "array start", "array stop", "array event", "array params", "array variance_matrix", "array norm_mean", "array norm_std", "array weights", "value ties"]
-    var parts23: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "rank=1|shape=3|sum=126", "rank=2|shape=2x2|sum=210", "rank=1|shape=3|sum=186", "rank=1|shape=3|sum=216", "rank=1|shape=3|sum=246", "kind=TEXT|text=breslow"]
+    # survival.proportional_hazard_test
+    var keys19: List[String] = ["ties"]
+    var values19 = List[SchemaValue]()
+    values19.append(named_text("breslow"))
+    var akeys19: List[String] = ["X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "standard_errors", "weights"]
+    var arrays19 = List[FunctionArray]()
+    arrays19.append(typed_array(2, 0.0))
+    arrays19.append(typed_array(1, 10.0))
+    arrays19.append(typed_array(1, 20.0))
+    arrays19.append(typed_array(1, 30.0))
+    arrays19.append(typed_array(1, 40.0))
+    arrays19.append(typed_array(2, 50.0))
+    arrays19.append(typed_array(1, 60.0))
+    arrays19.append(typed_array(1, 70.0))
+    arrays19.append(typed_array(1, 80.0))
+    arrays19.append(typed_array(1, 90.0))
+    var heads19: List[String] = ["function survival.proportional_hazard_test", "array X", "array start", "array stop", "array event", "array params", "array variance_matrix", "array norm_mean", "array norm_std", "array standard_errors", "array weights", "value ties"]
+    var parts19: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "rank=1|shape=3|sum=126", "rank=2|shape=2x2|sum=210", "rank=1|shape=3|sum=186", "rank=1|shape=3|sum=216", "rank=1|shape=3|sum=246", "rank=1|shape=3|sum=276", "kind=TEXT|text=breslow"]
     try:
-        _ = function_call(function_id(FN_SURVIVAL_SCHOENFELD_RESIDUALS), keys23, values23, akeys23, arrays23)
-        if check(last_record(), heads23, parts23):
-            print("PASS", "survival.schoenfeld_residuals")
+        _ = function_call(function_id(FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST), keys19, values19, akeys19, arrays19)
+        if check(last_record(), heads19, parts19):
+            print("PASS", "survival.proportional_hazard_test")
         else:
             failures += 1
-            print("FAIL", "survival.schoenfeld_residuals")
+            print("FAIL", "survival.proportional_hazard_test")
     except e:
         failures += 1
-        print("FAIL", "survival.schoenfeld_residuals", String(e))
+        print("FAIL", "survival.proportional_hazard_test", String(e))
     # survival.survival_along_path
-    var keys24: List[String] = []
-    var values24 = List[SchemaValue]()
-    var akeys24: List[String] = ["path_id", "start", "stop", "X", "norm_mean", "params", "baseline_timeline", "baseline_cumulative_hazard", "times", "strata"]
-    var arrays24 = List[FunctionArray]()
-    arrays24.append(typed_array(1, 0.0))
-    arrays24.append(typed_array(1, 10.0))
-    arrays24.append(typed_array(1, 20.0))
-    arrays24.append(typed_array(2, 30.0))
-    arrays24.append(typed_array(1, 40.0))
-    arrays24.append(typed_array(1, 50.0))
-    arrays24.append(typed_array(1, 60.0))
-    arrays24.append(typed_array(2, 70.0))
-    arrays24.append(typed_array(1, 80.0))
-    arrays24.append(typed_array(1, 90.0))
-    var heads24: List[String] = ["function survival.survival_along_path", "array path_id", "array start", "array stop", "array X", "array norm_mean", "array params", "array baseline_timeline", "array baseline_cumulative_hazard", "array times", "array strata"]
-    var parts24: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=2|shape=2x2|sum=130", "rank=1|shape=3|sum=126", "rank=1|shape=3|sum=156", "rank=1|shape=3|sum=186", "rank=2|shape=2x2|sum=290", "rank=1|shape=3|sum=246", "rank=1|shape=3|sum=276"]
+    var keys20: List[String] = []
+    var values20 = List[SchemaValue]()
+    var akeys20: List[String] = ["path_id", "start", "stop", "X", "norm_mean", "params", "baseline_timeline", "baseline_cumulative_hazard", "times", "strata"]
+    var arrays20 = List[FunctionArray]()
+    arrays20.append(typed_array(1, 0.0))
+    arrays20.append(typed_array(1, 10.0))
+    arrays20.append(typed_array(1, 20.0))
+    arrays20.append(typed_array(2, 30.0))
+    arrays20.append(typed_array(1, 40.0))
+    arrays20.append(typed_array(1, 50.0))
+    arrays20.append(typed_array(1, 60.0))
+    arrays20.append(typed_array(2, 70.0))
+    arrays20.append(typed_array(1, 80.0))
+    arrays20.append(typed_array(1, 90.0))
+    var heads20: List[String] = ["function survival.survival_along_path", "array path_id", "array start", "array stop", "array X", "array norm_mean", "array params", "array baseline_timeline", "array baseline_cumulative_hazard", "array times", "array strata"]
+    var parts20: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=2|shape=2x2|sum=130", "rank=1|shape=3|sum=126", "rank=1|shape=3|sum=156", "rank=1|shape=3|sum=186", "rank=2|shape=2x2|sum=290", "rank=1|shape=3|sum=246", "rank=1|shape=3|sum=276"]
     try:
-        _ = function_call(function_id(FN_SURVIVAL_SURVIVAL_ALONG_PATH), keys24, values24, akeys24, arrays24)
-        if check(last_record(), heads24, parts24):
+        _ = function_call(function_id(FN_SURVIVAL_SURVIVAL_ALONG_PATH), keys20, values20, akeys20, arrays20)
+        if check(last_record(), heads20, parts20):
             print("PASS", "survival.survival_along_path")
         else:
             failures += 1
@@ -594,20 +510,20 @@ def main() raises:
         failures += 1
         print("FAIL", "survival.survival_along_path", String(e))
     # survival.concordance_index_time_varying
-    var keys25: List[String] = []
-    var values25 = List[SchemaValue]()
-    var akeys25: List[String] = ["start", "stop", "event", "predicted_scores", "strata"]
-    var arrays25 = List[FunctionArray]()
-    arrays25.append(typed_array(1, 0.0))
-    arrays25.append(typed_array(1, 10.0))
-    arrays25.append(typed_array(1, 20.0))
-    arrays25.append(typed_array(1, 30.0))
-    arrays25.append(typed_array(1, 40.0))
-    var heads25: List[String] = ["function survival.concordance_index_time_varying", "array start", "array stop", "array event", "array predicted_scores", "array strata"]
-    var parts25: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "rank=1|shape=3|sum=126"]
+    var keys21: List[String] = []
+    var values21 = List[SchemaValue]()
+    var akeys21: List[String] = ["start", "stop", "event", "predicted_scores", "strata"]
+    var arrays21 = List[FunctionArray]()
+    arrays21.append(typed_array(1, 0.0))
+    arrays21.append(typed_array(1, 10.0))
+    arrays21.append(typed_array(1, 20.0))
+    arrays21.append(typed_array(1, 30.0))
+    arrays21.append(typed_array(1, 40.0))
+    var heads21: List[String] = ["function survival.concordance_index_time_varying", "array start", "array stop", "array event", "array predicted_scores", "array strata"]
+    var parts21: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "rank=1|shape=3|sum=126"]
     try:
-        _ = function_call(function_id(FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING), keys25, values25, akeys25, arrays25)
-        if check(last_record(), heads25, parts25):
+        _ = function_call(function_id(FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING), keys21, values21, akeys21, arrays21)
+        if check(last_record(), heads21, parts21):
             print("PASS", "survival.concordance_index_time_varying")
         else:
             failures += 1
@@ -616,22 +532,22 @@ def main() raises:
         failures += 1
         print("FAIL", "survival.concordance_index_time_varying", String(e))
     # survival.cox_elastic_net_path
-    var keys26: List[String] = ["n_alphas", "alpha_min_ratio", "normalize", "ties"]
-    var values26 = List[SchemaValue]()
-    values26.append(named_int(2))
-    values26.append(named_float(0.5))
-    values26.append(named_bool(True))
-    values26.append(named_text("efron"))
-    var akeys26: List[String] = ["X", "durations", "event_observed"]
-    var arrays26 = List[FunctionArray]()
-    arrays26.append(typed_array(2, 0.0))
-    arrays26.append(typed_array(1, 10.0))
-    arrays26.append(typed_array(1, 20.0))
-    var heads26: List[String] = ["function survival.cox_elastic_net_path", "array X", "array durations", "array event_observed", "value n_alphas", "value alpha_min_ratio", "value normalize", "value ties"]
-    var parts26: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=1", "kind=TEXT|text=efron"]
+    var keys22: List[String] = ["n_alphas", "alpha_min_ratio", "normalize", "ties"]
+    var values22 = List[SchemaValue]()
+    values22.append(named_int(2))
+    values22.append(named_float(0.5))
+    values22.append(named_bool(True))
+    values22.append(named_text("efron"))
+    var akeys22: List[String] = ["X", "durations", "event_observed"]
+    var arrays22 = List[FunctionArray]()
+    arrays22.append(typed_array(2, 0.0))
+    arrays22.append(typed_array(1, 10.0))
+    arrays22.append(typed_array(1, 20.0))
+    var heads22: List[String] = ["function survival.cox_elastic_net_path", "array X", "array durations", "array event_observed", "value n_alphas", "value alpha_min_ratio", "value normalize", "value ties"]
+    var parts22: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=1", "kind=TEXT|text=efron"]
     try:
-        _ = function_call(function_id(FN_SURVIVAL_COX_ELASTIC_NET_PATH), keys26, values26, akeys26, arrays26)
-        if check(last_record(), heads26, parts26):
+        _ = function_call(function_id(FN_SURVIVAL_COX_ELASTIC_NET_PATH), keys22, values22, akeys22, arrays22)
+        if check(last_record(), heads22, parts22):
             print("PASS", "survival.cox_elastic_net_path")
         else:
             failures += 1
@@ -640,17 +556,17 @@ def main() raises:
         failures += 1
         print("FAIL", "survival.cox_elastic_net_path", String(e))
     # causal.trim_propensity
-    var keys27: List[String] = ["method"]
-    var values27 = List[SchemaValue]()
-    values27.append(named_text("bounds"))
-    var akeys27: List[String] = ["propensity"]
-    var arrays27 = List[FunctionArray]()
-    arrays27.append(typed_array(1, 0.0))
-    var heads27: List[String] = ["function causal.trim_propensity", "array propensity", "value method"]
-    var parts27: List[String] = ["", "rank=1|shape=3|sum=6", "kind=TEXT|text=bounds"]
+    var keys23: List[String] = ["method"]
+    var values23 = List[SchemaValue]()
+    values23.append(named_text("bounds"))
+    var akeys23: List[String] = ["propensity"]
+    var arrays23 = List[FunctionArray]()
+    arrays23.append(typed_array(1, 0.0))
+    var heads23: List[String] = ["function causal.trim_propensity", "array propensity", "value method"]
+    var parts23: List[String] = ["", "rank=1|shape=3|sum=6", "kind=TEXT|text=bounds"]
     try:
-        _ = function_call(function_id(FN_CAUSAL_TRIM_PROPENSITY), keys27, values27, akeys27, arrays27)
-        if check(last_record(), heads27, parts27):
+        _ = function_call(function_id(FN_CAUSAL_TRIM_PROPENSITY), keys23, values23, akeys23, arrays23)
+        if check(last_record(), heads23, parts23):
             print("PASS", "causal.trim_propensity")
         else:
             failures += 1
@@ -659,17 +575,17 @@ def main() raises:
         failures += 1
         print("FAIL", "causal.trim_propensity", String(e))
     # causal.perfect_uplift_curve
-    var keys28: List[String] = []
-    var values28 = List[SchemaValue]()
-    var akeys28: List[String] = ["y_true", "treatment"]
-    var arrays28 = List[FunctionArray]()
-    arrays28.append(typed_array(1, 0.0))
-    arrays28.append(typed_array(1, 10.0))
-    var heads28: List[String] = ["function causal.perfect_uplift_curve", "array y_true", "array treatment"]
-    var parts28: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36"]
+    var keys24: List[String] = []
+    var values24 = List[SchemaValue]()
+    var akeys24: List[String] = ["y_true", "treatment"]
+    var arrays24 = List[FunctionArray]()
+    arrays24.append(typed_array(1, 0.0))
+    arrays24.append(typed_array(1, 10.0))
+    var heads24: List[String] = ["function causal.perfect_uplift_curve", "array y_true", "array treatment"]
+    var parts24: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36"]
     try:
-        _ = function_call(function_id(FN_CAUSAL_PERFECT_UPLIFT_CURVE), keys28, values28, akeys28, arrays28)
-        if check(last_record(), heads28, parts28):
+        _ = function_call(function_id(FN_CAUSAL_PERFECT_UPLIFT_CURVE), keys24, values24, akeys24, arrays24)
+        if check(last_record(), heads24, parts24):
             print("PASS", "causal.perfect_uplift_curve")
         else:
             failures += 1
@@ -678,18 +594,18 @@ def main() raises:
         failures += 1
         print("FAIL", "causal.perfect_uplift_curve", String(e))
     # causal.perfect_qini_curve
-    var keys29: List[String] = ["negative_effect"]
-    var values29 = List[SchemaValue]()
-    values29.append(named_bool(False))
-    var akeys29: List[String] = ["y_true", "treatment"]
-    var arrays29 = List[FunctionArray]()
-    arrays29.append(typed_array(1, 0.0))
-    arrays29.append(typed_array(1, 10.0))
-    var heads29: List[String] = ["function causal.perfect_qini_curve", "array y_true", "array treatment", "value negative_effect"]
-    var parts29: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=BOOL|number=0"]
+    var keys25: List[String] = ["negative_effect"]
+    var values25 = List[SchemaValue]()
+    values25.append(named_bool(False))
+    var akeys25: List[String] = ["y_true", "treatment"]
+    var arrays25 = List[FunctionArray]()
+    arrays25.append(typed_array(1, 0.0))
+    arrays25.append(typed_array(1, 10.0))
+    var heads25: List[String] = ["function causal.perfect_qini_curve", "array y_true", "array treatment", "value negative_effect"]
+    var parts25: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_CAUSAL_PERFECT_QINI_CURVE), keys29, values29, akeys29, arrays29)
-        if check(last_record(), heads29, parts29):
+        _ = function_call(function_id(FN_CAUSAL_PERFECT_QINI_CURVE), keys25, values25, akeys25, arrays25)
+        if check(last_record(), heads25, parts25):
             print("PASS", "causal.perfect_qini_curve")
         else:
             failures += 1
@@ -698,18 +614,18 @@ def main() raises:
         failures += 1
         print("FAIL", "causal.perfect_qini_curve", String(e))
     # causal.uplift_auc_score
-    var keys30: List[String] = []
-    var values30 = List[SchemaValue]()
-    var akeys30: List[String] = ["y_true", "uplift", "treatment"]
-    var arrays30 = List[FunctionArray]()
-    arrays30.append(typed_array(1, 0.0))
-    arrays30.append(typed_array(1, 10.0))
-    arrays30.append(typed_array(1, 20.0))
-    var heads30: List[String] = ["function causal.uplift_auc_score", "array y_true", "array uplift", "array treatment"]
-    var parts30: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66"]
+    var keys26: List[String] = []
+    var values26 = List[SchemaValue]()
+    var akeys26: List[String] = ["y_true", "uplift", "treatment"]
+    var arrays26 = List[FunctionArray]()
+    arrays26.append(typed_array(1, 0.0))
+    arrays26.append(typed_array(1, 10.0))
+    arrays26.append(typed_array(1, 20.0))
+    var heads26: List[String] = ["function causal.uplift_auc_score", "array y_true", "array uplift", "array treatment"]
+    var parts26: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66"]
     try:
-        _ = function_call(function_id(FN_CAUSAL_UPLIFT_AUC_SCORE), keys30, values30, akeys30, arrays30)
-        if check(last_record(), heads30, parts30):
+        _ = function_call(function_id(FN_CAUSAL_UPLIFT_AUC_SCORE), keys26, values26, akeys26, arrays26)
+        if check(last_record(), heads26, parts26):
             print("PASS", "causal.uplift_auc_score")
         else:
             failures += 1
@@ -718,19 +634,19 @@ def main() raises:
         failures += 1
         print("FAIL", "causal.uplift_auc_score", String(e))
     # causal.qini_auc_score
-    var keys31: List[String] = ["negative_effect"]
-    var values31 = List[SchemaValue]()
-    values31.append(named_bool(False))
-    var akeys31: List[String] = ["y_true", "uplift", "treatment"]
-    var arrays31 = List[FunctionArray]()
-    arrays31.append(typed_array(1, 0.0))
-    arrays31.append(typed_array(1, 10.0))
-    arrays31.append(typed_array(1, 20.0))
-    var heads31: List[String] = ["function causal.qini_auc_score", "array y_true", "array uplift", "array treatment", "value negative_effect"]
-    var parts31: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=BOOL|number=0"]
+    var keys27: List[String] = ["negative_effect"]
+    var values27 = List[SchemaValue]()
+    values27.append(named_bool(False))
+    var akeys27: List[String] = ["y_true", "uplift", "treatment"]
+    var arrays27 = List[FunctionArray]()
+    arrays27.append(typed_array(1, 0.0))
+    arrays27.append(typed_array(1, 10.0))
+    arrays27.append(typed_array(1, 20.0))
+    var heads27: List[String] = ["function causal.qini_auc_score", "array y_true", "array uplift", "array treatment", "value negative_effect"]
+    var parts27: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_CAUSAL_QINI_AUC_SCORE), keys31, values31, akeys31, arrays31)
-        if check(last_record(), heads31, parts31):
+        _ = function_call(function_id(FN_CAUSAL_QINI_AUC_SCORE), keys27, values27, akeys27, arrays27)
+        if check(last_record(), heads27, parts27):
             print("PASS", "causal.qini_auc_score")
         else:
             failures += 1
@@ -739,16 +655,16 @@ def main() raises:
         failures += 1
         print("FAIL", "causal.qini_auc_score", String(e))
     # chem.read_smiles
-    var keys32: List[String] = []
-    var values32 = List[SchemaValue]()
-    var akeys32: List[String] = ["smiles"]
-    var arrays32 = List[FunctionArray]()
-    arrays32.append(typed_array(2, 0.0))
-    var heads32: List[String] = ["function chem.read_smiles", "array smiles"]
-    var parts32: List[String] = ["", "rank=2|shape=2x2|sum=10"]
+    var keys28: List[String] = []
+    var values28 = List[SchemaValue]()
+    var akeys28: List[String] = ["smiles"]
+    var arrays28 = List[FunctionArray]()
+    arrays28.append(typed_array(2, 0.0))
+    var heads28: List[String] = ["function chem.read_smiles", "array smiles"]
+    var parts28: List[String] = ["", "rank=2|shape=2x2|sum=10"]
     try:
-        _ = function_call(function_id(FN_CHEM_READ_SMILES), keys32, values32, akeys32, arrays32)
-        if check(last_record(), heads32, parts32):
+        _ = function_call(function_id(FN_CHEM_READ_SMILES), keys28, values28, akeys28, arrays28)
+        if check(last_record(), heads28, parts28):
             print("PASS", "chem.read_smiles")
         else:
             failures += 1
@@ -757,21 +673,21 @@ def main() raises:
         failures += 1
         print("FAIL", "chem.read_smiles", String(e))
     # conformal.split_conformal_interval
-    var keys33: List[String] = ["conformity_score", "allow_infinite_bounds"]
-    var values33 = List[SchemaValue]()
-    values33.append(named_text("residual_normalized"))
-    values33.append(named_bool(True))
-    var akeys33: List[String] = ["y_pred", "y_conformalize", "y_pred_conformalize", "sigma"]
-    var arrays33 = List[FunctionArray]()
-    arrays33.append(typed_array(1, 0.0))
-    arrays33.append(typed_array(1, 10.0))
-    arrays33.append(typed_array(1, 20.0))
-    arrays33.append(typed_array(1, 30.0))
-    var heads33: List[String] = ["function conformal.split_conformal_interval", "array y_pred", "array y_conformalize", "array y_pred_conformalize", "array sigma", "value conformity_score", "value allow_infinite_bounds"]
-    var parts33: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "kind=TEXT|text=residual_normalized", "kind=BOOL|number=1"]
+    var keys29: List[String] = ["conformity_score", "allow_infinite_bounds"]
+    var values29 = List[SchemaValue]()
+    values29.append(named_text("residual_normalized"))
+    values29.append(named_bool(True))
+    var akeys29: List[String] = ["y_pred", "y_conformalize", "y_pred_conformalize", "sigma"]
+    var arrays29 = List[FunctionArray]()
+    arrays29.append(typed_array(1, 0.0))
+    arrays29.append(typed_array(1, 10.0))
+    arrays29.append(typed_array(1, 20.0))
+    arrays29.append(typed_array(1, 30.0))
+    var heads29: List[String] = ["function conformal.split_conformal_interval", "array y_pred", "array y_conformalize", "array y_pred_conformalize", "array sigma", "value conformity_score", "value allow_infinite_bounds"]
+    var parts29: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "kind=TEXT|text=residual_normalized", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL), keys33, values33, akeys33, arrays33)
-        if check(last_record(), heads33, parts33):
+        _ = function_call(function_id(FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL), keys29, values29, akeys29, arrays29)
+        if check(last_record(), heads29, parts29):
             print("PASS", "conformal.split_conformal_interval")
         else:
             failures += 1
@@ -780,21 +696,21 @@ def main() raises:
         failures += 1
         print("FAIL", "conformal.split_conformal_interval", String(e))
     # conformal.split_conformal_set
-    var keys34: List[String] = ["conformity_score", "k_reg", "lambda_reg"]
-    var values34 = List[SchemaValue]()
-    values34.append(named_text("aps"))
-    values34.append(named_int(2))
-    values34.append(named_float(0.5))
-    var akeys34: List[String] = ["y_pred_proba", "y_conformalize", "y_pred_proba_conformalize"]
-    var arrays34 = List[FunctionArray]()
-    arrays34.append(typed_array(2, 0.0))
-    arrays34.append(typed_array(1, 10.0))
-    arrays34.append(typed_array(2, 20.0))
-    var heads34: List[String] = ["function conformal.split_conformal_set", "array y_pred_proba", "array y_conformalize", "array y_pred_proba_conformalize", "value conformity_score", "value k_reg", "value lambda_reg"]
-    var parts34: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=2|shape=2x2|sum=90", "kind=TEXT|text=aps", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
+    var keys30: List[String] = ["conformity_score", "k_reg", "lambda_reg"]
+    var values30 = List[SchemaValue]()
+    values30.append(named_text("aps"))
+    values30.append(named_int(2))
+    values30.append(named_float(0.5))
+    var akeys30: List[String] = ["y_pred_proba", "y_conformalize", "y_pred_proba_conformalize"]
+    var arrays30 = List[FunctionArray]()
+    arrays30.append(typed_array(2, 0.0))
+    arrays30.append(typed_array(1, 10.0))
+    arrays30.append(typed_array(2, 20.0))
+    var heads30: List[String] = ["function conformal.split_conformal_set", "array y_pred_proba", "array y_conformalize", "array y_pred_proba_conformalize", "value conformity_score", "value k_reg", "value lambda_reg"]
+    var parts30: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=2|shape=2x2|sum=90", "kind=TEXT|text=aps", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_CONFORMAL_SPLIT_CONFORMAL_SET), keys34, values34, akeys34, arrays34)
-        if check(last_record(), heads34, parts34):
+        _ = function_call(function_id(FN_CONFORMAL_SPLIT_CONFORMAL_SET), keys30, values30, akeys30, arrays30)
+        if check(last_record(), heads30, parts30):
             print("PASS", "conformal.split_conformal_set")
         else:
             failures += 1
@@ -803,16 +719,16 @@ def main() raises:
         failures += 1
         print("FAIL", "conformal.split_conformal_set", String(e))
     # conformal.regression_mean_width_score
-    var keys35: List[String] = []
-    var values35 = List[SchemaValue]()
-    var akeys35: List[String] = ["y_intervals"]
-    var arrays35 = List[FunctionArray]()
-    arrays35.append(typed_array(2, 0.0))
-    var heads35: List[String] = ["function conformal.regression_mean_width_score", "array y_intervals"]
-    var parts35: List[String] = ["", "rank=2|shape=2x2|sum=10"]
+    var keys31: List[String] = []
+    var values31 = List[SchemaValue]()
+    var akeys31: List[String] = ["y_intervals"]
+    var arrays31 = List[FunctionArray]()
+    arrays31.append(typed_array(2, 0.0))
+    var heads31: List[String] = ["function conformal.regression_mean_width_score", "array y_intervals"]
+    var parts31: List[String] = ["", "rank=2|shape=2x2|sum=10"]
     try:
-        _ = function_call(function_id(FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE), keys35, values35, akeys35, arrays35)
-        if check(last_record(), heads35, parts35):
+        _ = function_call(function_id(FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE), keys31, values31, akeys31, arrays31)
+        if check(last_record(), heads31, parts31):
             print("PASS", "conformal.regression_mean_width_score")
         else:
             failures += 1
@@ -821,17 +737,17 @@ def main() raises:
         failures += 1
         print("FAIL", "conformal.regression_mean_width_score", String(e))
     # conformal.conformal_folds
-    var keys36: List[String] = ["n_samples", "n_splits"]
-    var values36 = List[SchemaValue]()
-    values36.append(named_int(2))
-    values36.append(named_int(2))
-    var akeys36: List[String] = []
-    var arrays36 = List[FunctionArray]()
-    var heads36: List[String] = ["function conformal.conformal_folds", "value n_samples", "value n_splits"]
-    var parts36: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2"]
+    var keys32: List[String] = ["n_samples", "n_splits"]
+    var values32 = List[SchemaValue]()
+    values32.append(named_int(2))
+    values32.append(named_int(2))
+    var akeys32: List[String] = []
+    var arrays32 = List[FunctionArray]()
+    var heads32: List[String] = ["function conformal.conformal_folds", "value n_samples", "value n_splits"]
+    var parts32: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_CONFORMAL_CONFORMAL_FOLDS), keys36, values36, akeys36, arrays36)
-        if check(last_record(), heads36, parts36):
+        _ = function_call(function_id(FN_CONFORMAL_CONFORMAL_FOLDS), keys32, values32, akeys32, arrays32)
+        if check(last_record(), heads32, parts32):
             print("PASS", "conformal.conformal_folds")
         else:
             failures += 1
@@ -840,19 +756,19 @@ def main() raises:
         failures += 1
         print("FAIL", "conformal.conformal_folds", String(e))
     # conformal.adaptive_conformal_interval
-    var keys37: List[String] = ["gamma", "window"]
-    var values37 = List[SchemaValue]()
-    values37.append(named_float(0.5))
-    values37.append(named_int(2))
-    var akeys37: List[String] = ["y_true", "y_pred"]
-    var arrays37 = List[FunctionArray]()
-    arrays37.append(typed_array(1, 0.0))
-    arrays37.append(typed_array(1, 10.0))
-    var heads37: List[String] = ["function conformal.adaptive_conformal_interval", "array y_true", "array y_pred", "value gamma", "value window"]
-    var parts37: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
+    var keys33: List[String] = ["gamma", "window"]
+    var values33 = List[SchemaValue]()
+    values33.append(named_float(0.5))
+    values33.append(named_int(2))
+    var akeys33: List[String] = ["y_true", "y_pred"]
+    var arrays33 = List[FunctionArray]()
+    arrays33.append(typed_array(1, 0.0))
+    arrays33.append(typed_array(1, 10.0))
+    var heads33: List[String] = ["function conformal.adaptive_conformal_interval", "array y_true", "array y_pred", "value gamma", "value window"]
+    var parts33: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL), keys37, values37, akeys37, arrays37)
-        if check(last_record(), heads37, parts37):
+        _ = function_call(function_id(FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL), keys33, values33, akeys33, arrays33)
+        if check(last_record(), heads33, parts33):
             print("PASS", "conformal.adaptive_conformal_interval")
         else:
             failures += 1
@@ -861,17 +777,17 @@ def main() raises:
         failures += 1
         print("FAIL", "conformal.adaptive_conformal_interval", String(e))
     # covariance.shrunk_covariance
-    var keys38: List[String] = ["shrinkage"]
-    var values38 = List[SchemaValue]()
-    values38.append(named_float(0.5))
-    var akeys38: List[String] = ["emp_cov"]
-    var arrays38 = List[FunctionArray]()
-    arrays38.append(typed_array(2, 0.0))
-    var heads38: List[String] = ["function covariance.shrunk_covariance", "array emp_cov", "value shrinkage"]
-    var parts38: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
+    var keys34: List[String] = ["shrinkage"]
+    var values34 = List[SchemaValue]()
+    values34.append(named_float(0.5))
+    var akeys34: List[String] = ["emp_cov"]
+    var arrays34 = List[FunctionArray]()
+    arrays34.append(typed_array(2, 0.0))
+    var heads34: List[String] = ["function covariance.shrunk_covariance", "array emp_cov", "value shrinkage"]
+    var parts34: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_SHRUNK_COVARIANCE), keys38, values38, akeys38, arrays38)
-        if check(last_record(), heads38, parts38):
+        _ = function_call(function_id(FN_COVARIANCE_SHRUNK_COVARIANCE), keys34, values34, akeys34, arrays34)
+        if check(last_record(), heads34, parts34):
             print("PASS", "covariance.shrunk_covariance")
         else:
             failures += 1
@@ -880,18 +796,18 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.shrunk_covariance", String(e))
     # covariance.ledoit_wolf
-    var keys39: List[String] = ["assume_centered", "block_size"]
-    var values39 = List[SchemaValue]()
-    values39.append(named_bool(True))
-    values39.append(named_int(2))
-    var akeys39: List[String] = ["X"]
-    var arrays39 = List[FunctionArray]()
-    arrays39.append(typed_array(2, 0.0))
-    var heads39: List[String] = ["function covariance.ledoit_wolf", "array X", "value assume_centered", "value block_size"]
-    var parts39: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1", "kind=INT|integer=2"]
+    var keys35: List[String] = ["assume_centered", "block_size"]
+    var values35 = List[SchemaValue]()
+    values35.append(named_bool(True))
+    values35.append(named_int(2))
+    var akeys35: List[String] = ["X"]
+    var arrays35 = List[FunctionArray]()
+    arrays35.append(typed_array(2, 0.0))
+    var heads35: List[String] = ["function covariance.ledoit_wolf", "array X", "value assume_centered", "value block_size"]
+    var parts35: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_LEDOIT_WOLF), keys39, values39, akeys39, arrays39)
-        if check(last_record(), heads39, parts39):
+        _ = function_call(function_id(FN_COVARIANCE_LEDOIT_WOLF), keys35, values35, akeys35, arrays35)
+        if check(last_record(), heads35, parts35):
             print("PASS", "covariance.ledoit_wolf")
         else:
             failures += 1
@@ -900,18 +816,18 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.ledoit_wolf", String(e))
     # covariance.ledoit_wolf_shrinkage
-    var keys40: List[String] = ["assume_centered", "block_size"]
-    var values40 = List[SchemaValue]()
-    values40.append(named_bool(True))
-    values40.append(named_int(2))
-    var akeys40: List[String] = ["X"]
-    var arrays40 = List[FunctionArray]()
-    arrays40.append(typed_array(2, 0.0))
-    var heads40: List[String] = ["function covariance.ledoit_wolf_shrinkage", "array X", "value assume_centered", "value block_size"]
-    var parts40: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1", "kind=INT|integer=2"]
+    var keys36: List[String] = ["assume_centered", "block_size"]
+    var values36 = List[SchemaValue]()
+    values36.append(named_bool(True))
+    values36.append(named_int(2))
+    var akeys36: List[String] = ["X"]
+    var arrays36 = List[FunctionArray]()
+    arrays36.append(typed_array(2, 0.0))
+    var heads36: List[String] = ["function covariance.ledoit_wolf_shrinkage", "array X", "value assume_centered", "value block_size"]
+    var parts36: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE), keys40, values40, akeys40, arrays40)
-        if check(last_record(), heads40, parts40):
+        _ = function_call(function_id(FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE), keys36, values36, akeys36, arrays36)
+        if check(last_record(), heads36, parts36):
             print("PASS", "covariance.ledoit_wolf_shrinkage")
         else:
             failures += 1
@@ -920,17 +836,17 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.ledoit_wolf_shrinkage", String(e))
     # covariance.oas
-    var keys41: List[String] = ["assume_centered"]
-    var values41 = List[SchemaValue]()
-    values41.append(named_bool(True))
-    var akeys41: List[String] = ["X"]
-    var arrays41 = List[FunctionArray]()
-    arrays41.append(typed_array(2, 0.0))
-    var heads41: List[String] = ["function covariance.oas", "array X", "value assume_centered"]
-    var parts41: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1"]
+    var keys37: List[String] = ["assume_centered"]
+    var values37 = List[SchemaValue]()
+    values37.append(named_bool(True))
+    var akeys37: List[String] = ["X"]
+    var arrays37 = List[FunctionArray]()
+    arrays37.append(typed_array(2, 0.0))
+    var heads37: List[String] = ["function covariance.oas", "array X", "value assume_centered"]
+    var parts37: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_OAS), keys41, values41, akeys41, arrays41)
-        if check(last_record(), heads41, parts41):
+        _ = function_call(function_id(FN_COVARIANCE_OAS), keys37, values37, akeys37, arrays37)
+        if check(last_record(), heads37, parts37):
             print("PASS", "covariance.oas")
         else:
             failures += 1
@@ -939,17 +855,17 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.oas", String(e))
     # covariance.log_likelihood
-    var keys42: List[String] = []
-    var values42 = List[SchemaValue]()
-    var akeys42: List[String] = ["emp_cov", "precision"]
-    var arrays42 = List[FunctionArray]()
-    arrays42.append(typed_array(2, 0.0))
-    arrays42.append(typed_array(2, 10.0))
-    var heads42: List[String] = ["function covariance.log_likelihood", "array emp_cov", "array precision"]
-    var parts42: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50"]
+    var keys38: List[String] = []
+    var values38 = List[SchemaValue]()
+    var akeys38: List[String] = ["emp_cov", "precision"]
+    var arrays38 = List[FunctionArray]()
+    arrays38.append(typed_array(2, 0.0))
+    arrays38.append(typed_array(2, 10.0))
+    var heads38: List[String] = ["function covariance.log_likelihood", "array emp_cov", "array precision"]
+    var parts38: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_LOG_LIKELIHOOD), keys42, values42, akeys42, arrays42)
-        if check(last_record(), heads42, parts42):
+        _ = function_call(function_id(FN_COVARIANCE_LOG_LIKELIHOOD), keys38, values38, akeys38, arrays38)
+        if check(last_record(), heads38, parts38):
             print("PASS", "covariance.log_likelihood")
         else:
             failures += 1
@@ -958,16 +874,16 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.log_likelihood", String(e))
     # cross_vendor.ordered_fold
-    var keys43: List[String] = []
-    var values43 = List[SchemaValue]()
-    var akeys43: List[String] = ["prefix"]
-    var arrays43 = List[FunctionArray]()
-    arrays43.append(typed_array(1, 0.0))
-    var heads43: List[String] = ["function cross_vendor.ordered_fold", "array prefix"]
-    var parts43: List[String] = ["", "rank=1|shape=3|sum=6"]
+    var keys39: List[String] = []
+    var values39 = List[SchemaValue]()
+    var akeys39: List[String] = ["prefix"]
+    var arrays39 = List[FunctionArray]()
+    arrays39.append(typed_array(1, 0.0))
+    var heads39: List[String] = ["function cross_vendor.ordered_fold", "array prefix"]
+    var parts39: List[String] = ["", "rank=1|shape=3|sum=6"]
     try:
-        _ = function_call(function_id(FN_CROSS_VENDOR_ORDERED_FOLD), keys43, values43, akeys43, arrays43)
-        if check(last_record(), heads43, parts43):
+        _ = function_call(function_id(FN_CROSS_VENDOR_ORDERED_FOLD), keys39, values39, akeys39, arrays39)
+        if check(last_record(), heads39, parts39):
             print("PASS", "cross_vendor.ordered_fold")
         else:
             failures += 1
@@ -976,18 +892,18 @@ def main() raises:
         failures += 1
         print("FAIL", "cross_vendor.ordered_fold", String(e))
     # lstsq
-    var keys44: List[String] = ["rcond"]
-    var values44 = List[SchemaValue]()
-    values44.append(named_float(0.5))
-    var akeys44: List[String] = ["a", "b"]
-    var arrays44 = List[FunctionArray]()
-    arrays44.append(typed_array(2, 0.0))
-    arrays44.append(typed_array(1, 10.0))
-    var heads44: List[String] = ["function lstsq", "array a", "array b", "value rcond"]
-    var parts44: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "kind=FLOAT|number=0.5"]
+    var keys40: List[String] = ["rcond"]
+    var values40 = List[SchemaValue]()
+    values40.append(named_float(0.5))
+    var akeys40: List[String] = ["a", "b"]
+    var arrays40 = List[FunctionArray]()
+    arrays40.append(typed_array(2, 0.0))
+    arrays40.append(typed_array(1, 10.0))
+    var heads40: List[String] = ["function lstsq", "array a", "array b", "value rcond"]
+    var parts40: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_LSTSQ), keys44, values44, akeys44, arrays44)
-        if check(last_record(), heads44, parts44):
+        _ = function_call(function_id(FN_LSTSQ), keys40, values40, akeys40, arrays40)
+        if check(last_record(), heads40, parts40):
             print("PASS", "lstsq")
         else:
             failures += 1
@@ -996,20 +912,20 @@ def main() raises:
         failures += 1
         print("FAIL", "lstsq", String(e))
     # randomized_svd
-    var keys45: List[String] = ["n_components", "n_oversamples", "power_iteration_normalizer", "flip_sign"]
-    var values45 = List[SchemaValue]()
-    values45.append(named_int(2))
-    values45.append(named_int(2))
-    values45.append(named_text("QR"))
-    values45.append(named_bool(False))
-    var akeys45: List[String] = ["M"]
-    var arrays45 = List[FunctionArray]()
-    arrays45.append(typed_array(2, 0.0))
-    var heads45: List[String] = ["function randomized_svd", "array M", "value n_components", "value n_oversamples", "value power_iteration_normalizer", "value flip_sign"]
-    var parts45: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=INT|integer=2", "kind=TEXT|text=QR", "kind=BOOL|number=0"]
+    var keys41: List[String] = ["n_components", "n_oversamples", "power_iteration_normalizer", "flip_sign"]
+    var values41 = List[SchemaValue]()
+    values41.append(named_int(2))
+    values41.append(named_int(2))
+    values41.append(named_text("QR"))
+    values41.append(named_bool(False))
+    var akeys41: List[String] = ["M"]
+    var arrays41 = List[FunctionArray]()
+    arrays41.append(typed_array(2, 0.0))
+    var heads41: List[String] = ["function randomized_svd", "array M", "value n_components", "value n_oversamples", "value power_iteration_normalizer", "value flip_sign"]
+    var parts41: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=INT|integer=2", "kind=TEXT|text=QR", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_RANDOMIZED_SVD), keys45, values45, akeys45, arrays45)
-        if check(last_record(), heads45, parts45):
+        _ = function_call(function_id(FN_RANDOMIZED_SVD), keys41, values41, akeys41, arrays41)
+        if check(last_record(), heads41, parts41):
             print("PASS", "randomized_svd")
         else:
             failures += 1
@@ -1018,22 +934,22 @@ def main() raises:
         failures += 1
         print("FAIL", "randomized_svd", String(e))
     # sparse_encode
-    var keys46: List[String] = ["algorithm", "n_nonzero_coefs", "alpha", "copy_cov"]
-    var values46 = List[SchemaValue]()
-    values46.append(named_text("lasso_cd"))
-    values46.append(named_int(2))
-    values46.append(named_float(0.5))
-    values46.append(named_bool(False))
-    var akeys46: List[String] = ["X", "dictionary", "init"]
-    var arrays46 = List[FunctionArray]()
-    arrays46.append(typed_array(2, 0.0))
-    arrays46.append(typed_array(2, 10.0))
-    arrays46.append(typed_array(2, 20.0))
-    var heads46: List[String] = ["function sparse_encode", "array X", "array dictionary", "array init", "value algorithm", "value n_nonzero_coefs", "value alpha", "value copy_cov"]
-    var parts46: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=2|shape=2x2|sum=90", "kind=TEXT|text=lasso_cd", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var keys42: List[String] = ["algorithm", "n_nonzero_coefs", "alpha", "copy_cov"]
+    var values42 = List[SchemaValue]()
+    values42.append(named_text("lasso_cd"))
+    values42.append(named_int(2))
+    values42.append(named_float(0.5))
+    values42.append(named_bool(False))
+    var akeys42: List[String] = ["X", "dictionary", "init"]
+    var arrays42 = List[FunctionArray]()
+    arrays42.append(typed_array(2, 0.0))
+    arrays42.append(typed_array(2, 10.0))
+    arrays42.append(typed_array(2, 20.0))
+    var heads42: List[String] = ["function sparse_encode", "array X", "array dictionary", "array init", "value algorithm", "value n_nonzero_coefs", "value alpha", "value copy_cov"]
+    var parts42: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=2|shape=2x2|sum=90", "kind=TEXT|text=lasso_cd", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_SPARSE_ENCODE), keys46, values46, akeys46, arrays46)
-        if check(last_record(), heads46, parts46):
+        _ = function_call(function_id(FN_SPARSE_ENCODE), keys42, values42, akeys42, arrays42)
+        if check(last_record(), heads42, parts42):
             print("PASS", "sparse_encode")
         else:
             failures += 1
@@ -1042,20 +958,20 @@ def main() raises:
         failures += 1
         print("FAIL", "sparse_encode", String(e))
     # ensemble.catboost_auto_learning_rate
-    var keys47: List[String] = ["loss", "n_rows", "iterations", "use_best_model", "boost_from_average"]
-    var values47 = List[SchemaValue]()
-    values47.append(named_text("a"))
-    values47.append(named_float(0.5))
-    values47.append(named_float(0.5))
-    values47.append(named_bool(True))
-    values47.append(named_bool(True))
-    var akeys47: List[String] = []
-    var arrays47 = List[FunctionArray]()
-    var heads47: List[String] = ["function ensemble.catboost_auto_learning_rate", "value loss", "value n_rows", "value iterations", "value use_best_model", "value boost_from_average"]
-    var parts47: List[String] = ["", "kind=TEXT|text=a", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5", "kind=BOOL|number=1", "kind=BOOL|number=1"]
+    var keys43: List[String] = ["loss", "n_rows", "iterations", "use_best_model", "boost_from_average"]
+    var values43 = List[SchemaValue]()
+    values43.append(named_text("a"))
+    values43.append(named_float(0.5))
+    values43.append(named_float(0.5))
+    values43.append(named_bool(True))
+    values43.append(named_bool(True))
+    var akeys43: List[String] = []
+    var arrays43 = List[FunctionArray]()
+    var heads43: List[String] = ["function ensemble.catboost_auto_learning_rate", "value loss", "value n_rows", "value iterations", "value use_best_model", "value boost_from_average"]
+    var parts43: List[String] = ["", "kind=TEXT|text=a", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5", "kind=BOOL|number=1", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE), keys47, values47, akeys47, arrays47)
-        if check(last_record(), heads47, parts47):
+        _ = function_call(function_id(FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE), keys43, values43, akeys43, arrays43)
+        if check(last_record(), heads43, parts43):
             print("PASS", "ensemble.catboost_auto_learning_rate")
         else:
             failures += 1
@@ -1064,20 +980,20 @@ def main() raises:
         failures += 1
         print("FAIL", "ensemble.catboost_auto_learning_rate", String(e))
     # fft.fft
-    var keys48: List[String] = ["n", "norm", "pairs"]
-    var values48 = List[SchemaValue]()
-    values48.append(named_int(2))
-    values48.append(named_text("backward"))
-    values48.append(named_bool(True))
-    var akeys48: List[String] = ["a", "out"]
-    var arrays48 = List[FunctionArray]()
-    arrays48.append(typed_array(1, 0.0))
-    arrays48.append(typed_array(1, 10.0))
-    var heads48: List[String] = ["function fft.fft", "array a", "array out", "value n", "value norm", "value pairs"]
-    var parts48: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=TEXT|text=backward", "kind=BOOL|number=1"]
+    var keys44: List[String] = ["n", "norm", "pairs"]
+    var values44 = List[SchemaValue]()
+    values44.append(named_int(2))
+    values44.append(named_text("backward"))
+    values44.append(named_bool(True))
+    var akeys44: List[String] = ["a", "out"]
+    var arrays44 = List[FunctionArray]()
+    arrays44.append(typed_array(1, 0.0))
+    arrays44.append(typed_array(1, 10.0))
+    var heads44: List[String] = ["function fft.fft", "array a", "array out", "value n", "value norm", "value pairs"]
+    var parts44: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=TEXT|text=backward", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_FFT_FFT), keys48, values48, akeys48, arrays48)
-        if check(last_record(), heads48, parts48):
+        _ = function_call(function_id(FN_FFT_FFT), keys44, values44, akeys44, arrays44)
+        if check(last_record(), heads44, parts44):
             print("PASS", "fft.fft")
         else:
             failures += 1
@@ -1086,19 +1002,19 @@ def main() raises:
         failures += 1
         print("FAIL", "fft.fft", String(e))
     # fft.fftn
-    var keys49: List[String] = ["norm", "pairs"]
-    var values49 = List[SchemaValue]()
-    values49.append(named_text("backward"))
-    values49.append(named_bool(True))
-    var akeys49: List[String] = ["a", "out"]
-    var arrays49 = List[FunctionArray]()
-    arrays49.append(typed_array(1, 0.0))
-    arrays49.append(typed_array(1, 10.0))
-    var heads49: List[String] = ["function fft.fftn", "array a", "array out", "value norm", "value pairs"]
-    var parts49: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=TEXT|text=backward", "kind=BOOL|number=1"]
+    var keys45: List[String] = ["norm", "pairs"]
+    var values45 = List[SchemaValue]()
+    values45.append(named_text("backward"))
+    values45.append(named_bool(True))
+    var akeys45: List[String] = ["a", "out"]
+    var arrays45 = List[FunctionArray]()
+    arrays45.append(typed_array(1, 0.0))
+    arrays45.append(typed_array(1, 10.0))
+    var heads45: List[String] = ["function fft.fftn", "array a", "array out", "value norm", "value pairs"]
+    var parts45: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=TEXT|text=backward", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_FFT_FFTN), keys49, values49, akeys49, arrays49)
-        if check(last_record(), heads49, parts49):
+        _ = function_call(function_id(FN_FFT_FFTN), keys45, values45, akeys45, arrays45)
+        if check(last_record(), heads45, parts45):
             print("PASS", "fft.fftn")
         else:
             failures += 1
@@ -1107,17 +1023,17 @@ def main() raises:
         failures += 1
         print("FAIL", "fft.fftn", String(e))
     # fft.fftfreq
-    var keys50: List[String] = ["n", "d"]
-    var values50 = List[SchemaValue]()
-    values50.append(named_int(2))
-    values50.append(named_float(0.5))
-    var akeys50: List[String] = []
-    var arrays50 = List[FunctionArray]()
-    var heads50: List[String] = ["function fft.fftfreq", "value n", "value d"]
-    var parts50: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
+    var keys46: List[String] = ["n", "d"]
+    var values46 = List[SchemaValue]()
+    values46.append(named_int(2))
+    values46.append(named_float(0.5))
+    var akeys46: List[String] = []
+    var arrays46 = List[FunctionArray]()
+    var heads46: List[String] = ["function fft.fftfreq", "value n", "value d"]
+    var parts46: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_FFT_FFTFREQ), keys50, values50, akeys50, arrays50)
-        if check(last_record(), heads50, parts50):
+        _ = function_call(function_id(FN_FFT_FFTFREQ), keys46, values46, akeys46, arrays46)
+        if check(last_record(), heads46, parts46):
             print("PASS", "fft.fftfreq")
         else:
             failures += 1
@@ -1126,20 +1042,20 @@ def main() raises:
         failures += 1
         print("FAIL", "fft.fftfreq", String(e))
     # standard_bins
-    var keys51: List[String] = ["dim", "latlon", "mesh_type", "max_dist"]
-    var values51 = List[SchemaValue]()
-    values51.append(named_int(3))
-    values51.append(named_bool(True))
-    values51.append(named_text("a"))
-    values51.append(named_float(0.5))
-    var akeys51: List[String] = ["pos"]
-    var arrays51 = List[FunctionArray]()
-    arrays51.append(typed_array(2, 0.0))
-    var heads51: List[String] = ["function standard_bins", "array pos", "value dim", "value latlon", "value mesh_type", "value max_dist"]
-    var parts51: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=3", "kind=BOOL|number=1", "kind=TEXT|text=a", "kind=FLOAT|number=0.5"]
+    var keys47: List[String] = ["dim", "latlon", "mesh_type", "max_dist"]
+    var values47 = List[SchemaValue]()
+    values47.append(named_int(3))
+    values47.append(named_bool(True))
+    values47.append(named_text("a"))
+    values47.append(named_float(0.5))
+    var akeys47: List[String] = ["pos"]
+    var arrays47 = List[FunctionArray]()
+    arrays47.append(typed_array(2, 0.0))
+    var heads47: List[String] = ["function standard_bins", "array pos", "value dim", "value latlon", "value mesh_type", "value max_dist"]
+    var parts47: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=3", "kind=BOOL|number=1", "kind=TEXT|text=a", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_STANDARD_BINS), keys51, values51, akeys51, arrays51)
-        if check(last_record(), heads51, parts51):
+        _ = function_call(function_id(FN_STANDARD_BINS), keys47, values47, akeys47, arrays47)
+        if check(last_record(), heads47, parts47):
             print("PASS", "standard_bins")
         else:
             failures += 1
@@ -1148,17 +1064,17 @@ def main() raises:
         failures += 1
         print("FAIL", "standard_bins", String(e))
     # connected_components
-    var keys52: List[String] = ["connection"]
-    var values52 = List[SchemaValue]()
-    values52.append(named_text("strong"))
-    var akeys52: List[String] = ["A"]
-    var arrays52 = List[FunctionArray]()
-    arrays52.append(typed_array(2, 0.0))
-    var heads52: List[String] = ["function connected_components", "array A", "value connection"]
-    var parts52: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=strong"]
+    var keys48: List[String] = ["connection"]
+    var values48 = List[SchemaValue]()
+    values48.append(named_text("strong"))
+    var akeys48: List[String] = ["A"]
+    var arrays48 = List[FunctionArray]()
+    arrays48.append(typed_array(2, 0.0))
+    var heads48: List[String] = ["function connected_components", "array A", "value connection"]
+    var parts48: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=strong"]
     try:
-        _ = function_call(function_id(FN_CONNECTED_COMPONENTS), keys52, values52, akeys52, arrays52)
-        if check(last_record(), heads52, parts52):
+        _ = function_call(function_id(FN_CONNECTED_COMPONENTS), keys48, values48, akeys48, arrays48)
+        if check(last_record(), heads48, parts48):
             print("PASS", "connected_components")
         else:
             failures += 1
@@ -1167,17 +1083,17 @@ def main() raises:
         failures += 1
         print("FAIL", "connected_components", String(e))
     # tanimoto_similarity
-    var keys53: List[String] = []
-    var values53 = List[SchemaValue]()
-    var akeys53: List[String] = ["X", "Y"]
-    var arrays53 = List[FunctionArray]()
-    arrays53.append(typed_array(2, 0.0))
-    arrays53.append(typed_array(2, 10.0))
-    var heads53: List[String] = ["function tanimoto_similarity", "array X", "array Y"]
-    var parts53: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50"]
+    var keys49: List[String] = []
+    var values49 = List[SchemaValue]()
+    var akeys49: List[String] = ["X", "Y"]
+    var arrays49 = List[FunctionArray]()
+    arrays49.append(typed_array(2, 0.0))
+    arrays49.append(typed_array(2, 10.0))
+    var heads49: List[String] = ["function tanimoto_similarity", "array X", "array Y"]
+    var parts49: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50"]
     try:
-        _ = function_call(function_id(FN_TANIMOTO_SIMILARITY), keys53, values53, akeys53, arrays53)
-        if check(last_record(), heads53, parts53):
+        _ = function_call(function_id(FN_TANIMOTO_SIMILARITY), keys49, values49, akeys49, arrays49)
+        if check(last_record(), heads49, parts49):
             print("PASS", "tanimoto_similarity")
         else:
             failures += 1
@@ -1186,18 +1102,18 @@ def main() raises:
         failures += 1
         print("FAIL", "tanimoto_similarity", String(e))
     # fingerprint_distances
-    var keys54: List[String] = ["metric"]
-    var values54 = List[SchemaValue]()
-    values54.append(named_text("jaccard"))
-    var akeys54: List[String] = ["X", "Y"]
-    var arrays54 = List[FunctionArray]()
-    arrays54.append(typed_array(2, 0.0))
-    arrays54.append(typed_array(2, 10.0))
-    var heads54: List[String] = ["function fingerprint_distances", "array X", "array Y", "value metric"]
-    var parts54: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=TEXT|text=jaccard"]
+    var keys50: List[String] = ["metric"]
+    var values50 = List[SchemaValue]()
+    values50.append(named_text("jaccard"))
+    var akeys50: List[String] = ["X", "Y"]
+    var arrays50 = List[FunctionArray]()
+    arrays50.append(typed_array(2, 0.0))
+    arrays50.append(typed_array(2, 10.0))
+    var heads50: List[String] = ["function fingerprint_distances", "array X", "array Y", "value metric"]
+    var parts50: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=TEXT|text=jaccard"]
     try:
-        _ = function_call(function_id(FN_FINGERPRINT_DISTANCES), keys54, values54, akeys54, arrays54)
-        if check(last_record(), heads54, parts54):
+        _ = function_call(function_id(FN_FINGERPRINT_DISTANCES), keys50, values50, akeys50, arrays50)
+        if check(last_record(), heads50, parts50):
             print("PASS", "fingerprint_distances")
         else:
             failures += 1
@@ -1206,20 +1122,20 @@ def main() raises:
         failures += 1
         print("FAIL", "fingerprint_distances", String(e))
     # spatial_neighbors
-    var keys55: List[String] = ["coord_type", "n_neighs", "delaunay", "percentile"]
-    var values55 = List[SchemaValue]()
-    values55.append(named_text("generic"))
-    values55.append(named_int(2))
-    values55.append(named_bool(True))
-    values55.append(named_float(0.5))
-    var akeys55: List[String] = ["coords"]
-    var arrays55 = List[FunctionArray]()
-    arrays55.append(typed_array(2, 0.0))
-    var heads55: List[String] = ["function spatial_neighbors", "array coords", "value coord_type", "value n_neighs", "value delaunay", "value percentile"]
-    var parts55: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=generic", "kind=INT|integer=2", "kind=BOOL|number=1", "kind=FLOAT|number=0.5"]
+    var keys51: List[String] = ["coord_type", "n_neighs", "delaunay", "percentile"]
+    var values51 = List[SchemaValue]()
+    values51.append(named_text("generic"))
+    values51.append(named_int(2))
+    values51.append(named_bool(True))
+    values51.append(named_float(0.5))
+    var akeys51: List[String] = ["coords"]
+    var arrays51 = List[FunctionArray]()
+    arrays51.append(typed_array(2, 0.0))
+    var heads51: List[String] = ["function spatial_neighbors", "array coords", "value coord_type", "value n_neighs", "value delaunay", "value percentile"]
+    var parts51: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=generic", "kind=INT|integer=2", "kind=BOOL|number=1", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_SPATIAL_NEIGHBORS), keys55, values55, akeys55, arrays55)
-        if check(last_record(), heads55, parts55):
+        _ = function_call(function_id(FN_SPATIAL_NEIGHBORS), keys51, values51, akeys51, arrays51)
+        if check(last_record(), heads51, parts51):
             print("PASS", "spatial_neighbors")
         else:
             failures += 1
@@ -1227,45 +1143,22 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "spatial_neighbors", String(e))
-    # spatial_autocorr
-    var keys56: List[String] = ["transformation", "n_perms", "corr_method"]
-    var values56 = List[SchemaValue]()
-    values56.append(named_bool(False))
-    values56.append(named_int(2))
-    values56.append(named_text("bonferroni"))
-    var akeys56: List[String] = ["X", "connectivities", "genes"]
-    var arrays56 = List[FunctionArray]()
-    arrays56.append(typed_array(2, 0.0))
-    arrays56.append(typed_array(2, 10.0))
-    arrays56.append(typed_array(1, 20.0))
-    var heads56: List[String] = ["function spatial_autocorr", "array X", "array connectivities", "array genes", "value transformation", "value n_perms", "value corr_method"]
-    var parts56: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=1|shape=3|sum=66", "kind=BOOL|number=0", "kind=INT|integer=2", "kind=TEXT|text=bonferroni"]
-    try:
-        _ = function_call(function_id(FN_SPATIAL_AUTOCORR), keys56, values56, akeys56, arrays56)
-        if check(last_record(), heads56, parts56):
-            print("PASS", "spatial_autocorr")
-        else:
-            failures += 1
-            print("FAIL", "spatial_autocorr")
-    except e:
-        failures += 1
-        print("FAIL", "spatial_autocorr", String(e))
     # ripley
-    var keys57: List[String] = ["n_neigh", "max_dist", "edge_correction"]
-    var values57 = List[SchemaValue]()
-    values57.append(named_int(3))
-    values57.append(named_float(0.5))
-    values57.append(named_text("none"))
-    var akeys57: List[String] = ["coords", "clusters", "support"]
-    var arrays57 = List[FunctionArray]()
-    arrays57.append(typed_array(2, 0.0))
-    arrays57.append(typed_array(1, 10.0))
-    arrays57.append(typed_array(1, 20.0))
-    var heads57: List[String] = ["function ripley", "array coords", "array clusters", "array support", "value n_neigh", "value max_dist", "value edge_correction"]
-    var parts57: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=INT|integer=3", "kind=FLOAT|number=0.5", "kind=TEXT|text=none"]
+    var keys52: List[String] = ["n_neigh", "max_dist", "edge_correction"]
+    var values52 = List[SchemaValue]()
+    values52.append(named_int(3))
+    values52.append(named_float(0.5))
+    values52.append(named_text("none"))
+    var akeys52: List[String] = ["coords", "clusters", "support"]
+    var arrays52 = List[FunctionArray]()
+    arrays52.append(typed_array(2, 0.0))
+    arrays52.append(typed_array(1, 10.0))
+    arrays52.append(typed_array(1, 20.0))
+    var heads52: List[String] = ["function ripley", "array coords", "array clusters", "array support", "value n_neigh", "value max_dist", "value edge_correction"]
+    var parts52: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=INT|integer=3", "kind=FLOAT|number=0.5", "kind=TEXT|text=none"]
     try:
-        _ = function_call(function_id(FN_RIPLEY), keys57, values57, akeys57, arrays57)
-        if check(last_record(), heads57, parts57):
+        _ = function_call(function_id(FN_RIPLEY), keys52, values52, akeys52, arrays52)
+        if check(last_record(), heads52, parts52):
             print("PASS", "ripley")
         else:
             failures += 1
@@ -1273,21 +1166,44 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "ripley", String(e))
-    # co_occurrence
-    var keys58: List[String] = ["n_splits", "backend", "show_progress_bar"]
-    var values58 = List[SchemaValue]()
-    values58.append(named_int(2))
-    values58.append(named_text("a"))
-    values58.append(named_bool(False))
-    var akeys58: List[String] = ["coords", "clusters"]
-    var arrays58 = List[FunctionArray]()
-    arrays58.append(typed_array(2, 0.0))
-    arrays58.append(typed_array(1, 10.0))
-    var heads58: List[String] = ["function co_occurrence", "array coords", "array clusters", "value n_splits", "value backend", "value show_progress_bar"]
-    var parts58: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=TEXT|text=a", "kind=BOOL|number=0"]
+    # nhood_enrichment
+    var keys53: List[String] = ["n_perms", "numba_parallel", "backend"]
+    var values53 = List[SchemaValue]()
+    values53.append(named_int(2))
+    values53.append(named_bool(True))
+    values53.append(named_text("a"))
+    var akeys53: List[String] = ["clusters", "connectivities", "libraries"]
+    var arrays53 = List[FunctionArray]()
+    arrays53.append(typed_array(1, 0.0))
+    arrays53.append(typed_array(2, 10.0))
+    arrays53.append(typed_array(1, 20.0))
+    var heads53: List[String] = ["function nhood_enrichment", "array clusters", "array connectivities", "array libraries", "value n_perms", "value numba_parallel", "value backend"]
+    var parts53: List[String] = ["", "rank=1|shape=3|sum=6", "rank=2|shape=2x2|sum=50", "rank=1|shape=3|sum=66", "kind=INT|integer=2", "kind=BOOL|number=1", "kind=TEXT|text=a"]
     try:
-        _ = function_call(function_id(FN_CO_OCCURRENCE), keys58, values58, akeys58, arrays58)
-        if check(last_record(), heads58, parts58):
+        _ = function_call(function_id(FN_NHOOD_ENRICHMENT), keys53, values53, akeys53, arrays53)
+        if check(last_record(), heads53, parts53):
+            print("PASS", "nhood_enrichment")
+        else:
+            failures += 1
+            print("FAIL", "nhood_enrichment")
+    except e:
+        failures += 1
+        print("FAIL", "nhood_enrichment", String(e))
+    # co_occurrence
+    var keys54: List[String] = ["n_splits", "backend", "show_progress_bar"]
+    var values54 = List[SchemaValue]()
+    values54.append(named_int(2))
+    values54.append(named_text("a"))
+    values54.append(named_bool(False))
+    var akeys54: List[String] = ["coords", "clusters"]
+    var arrays54 = List[FunctionArray]()
+    arrays54.append(typed_array(2, 0.0))
+    arrays54.append(typed_array(1, 10.0))
+    var heads54: List[String] = ["function co_occurrence", "array coords", "array clusters", "value n_splits", "value backend", "value show_progress_bar"]
+    var parts54: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=TEXT|text=a", "kind=BOOL|number=0"]
+    try:
+        _ = function_call(function_id(FN_CO_OCCURRENCE), keys54, values54, akeys54, arrays54)
+        if check(last_record(), heads54, parts54):
             print("PASS", "co_occurrence")
         else:
             failures += 1
@@ -1296,16 +1212,16 @@ def main() raises:
         failures += 1
         print("FAIL", "co_occurrence", String(e))
     # host_model
-    var keys59: List[String] = ["path"]
-    var values59 = List[SchemaValue]()
-    values59.append(named_text("a"))
-    var akeys59: List[String] = []
-    var arrays59 = List[FunctionArray]()
-    var heads59: List[String] = ["function host_model", "value path"]
-    var parts59: List[String] = ["", "kind=TEXT|text=a"]
+    var keys55: List[String] = ["path"]
+    var values55 = List[SchemaValue]()
+    values55.append(named_text("a"))
+    var akeys55: List[String] = []
+    var arrays55 = List[FunctionArray]()
+    var heads55: List[String] = ["function host_model", "value path"]
+    var parts55: List[String] = ["", "kind=TEXT|text=a"]
     try:
-        _ = function_call(function_id(FN_HOST_MODEL), keys59, values59, akeys59, arrays59)
-        if check(last_record(), heads59, parts59):
+        _ = function_call(function_id(FN_HOST_MODEL), keys55, values55, akeys55, arrays55)
+        if check(last_record(), heads55, parts55):
             print("PASS", "host_model")
         else:
             failures += 1
@@ -1314,17 +1230,17 @@ def main() raises:
         failures += 1
         print("FAIL", "host_model", String(e))
     # host_predict
-    var keys60: List[String] = ["path"]
-    var values60 = List[SchemaValue]()
-    values60.append(named_text("a"))
-    var akeys60: List[String] = ["X"]
-    var arrays60 = List[FunctionArray]()
-    arrays60.append(typed_array(2, 0.0))
-    var heads60: List[String] = ["function host_predict", "array X", "value path"]
-    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=a"]
+    var keys56: List[String] = ["path"]
+    var values56 = List[SchemaValue]()
+    values56.append(named_text("a"))
+    var akeys56: List[String] = ["X"]
+    var arrays56 = List[FunctionArray]()
+    arrays56.append(typed_array(2, 0.0))
+    var heads56: List[String] = ["function host_predict", "array X", "value path"]
+    var parts56: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=a"]
     try:
-        _ = function_call(function_id(FN_HOST_PREDICT), keys60, values60, akeys60, arrays60)
-        if check(last_record(), heads60, parts60):
+        _ = function_call(function_id(FN_HOST_PREDICT), keys56, values56, akeys56, arrays56)
+        if check(last_record(), heads56, parts56):
             print("PASS", "host_predict")
         else:
             failures += 1
@@ -1333,20 +1249,20 @@ def main() raises:
         failures += 1
         print("FAIL", "host_predict", String(e))
     # image.map_coordinates
-    var keys61: List[String] = ["order", "cval", "prefilter"]
-    var values61 = List[SchemaValue]()
-    values61.append(named_int(2))
-    values61.append(named_float(0.5))
-    values61.append(named_bool(False))
-    var akeys61: List[String] = ["input", "coordinates"]
-    var arrays61 = List[FunctionArray]()
-    arrays61.append(typed_array(1, 0.0))
-    arrays61.append(typed_array(1, 10.0))
-    var heads61: List[String] = ["function image.map_coordinates", "array input", "array coordinates", "value order", "value cval", "value prefilter"]
-    var parts61: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var keys57: List[String] = ["order", "cval", "prefilter"]
+    var values57 = List[SchemaValue]()
+    values57.append(named_int(2))
+    values57.append(named_float(0.5))
+    values57.append(named_bool(False))
+    var akeys57: List[String] = ["input", "coordinates"]
+    var arrays57 = List[FunctionArray]()
+    arrays57.append(typed_array(1, 0.0))
+    arrays57.append(typed_array(1, 10.0))
+    var heads57: List[String] = ["function image.map_coordinates", "array input", "array coordinates", "value order", "value cval", "value prefilter"]
+    var parts57: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_IMAGE_MAP_COORDINATES), keys61, values61, akeys61, arrays61)
-        if check(last_record(), heads61, parts61):
+        _ = function_call(function_id(FN_IMAGE_MAP_COORDINATES), keys57, values57, akeys57, arrays57)
+        if check(last_record(), heads57, parts57):
             print("PASS", "image.map_coordinates")
         else:
             failures += 1
@@ -1355,17 +1271,17 @@ def main() raises:
         failures += 1
         print("FAIL", "image.map_coordinates", String(e))
     # image.spline_filter
-    var keys62: List[String] = ["order"]
-    var values62 = List[SchemaValue]()
-    values62.append(named_int(2))
-    var akeys62: List[String] = ["input"]
-    var arrays62 = List[FunctionArray]()
-    arrays62.append(typed_array(1, 0.0))
-    var heads62: List[String] = ["function image.spline_filter", "array input", "value order"]
-    var parts62: List[String] = ["", "rank=1|shape=3|sum=6", "kind=INT|integer=2"]
+    var keys58: List[String] = ["order"]
+    var values58 = List[SchemaValue]()
+    values58.append(named_int(2))
+    var akeys58: List[String] = ["input"]
+    var arrays58 = List[FunctionArray]()
+    arrays58.append(typed_array(1, 0.0))
+    var heads58: List[String] = ["function image.spline_filter", "array input", "value order"]
+    var parts58: List[String] = ["", "rank=1|shape=3|sum=6", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_IMAGE_SPLINE_FILTER), keys62, values62, akeys62, arrays62)
-        if check(last_record(), heads62, parts62):
+        _ = function_call(function_id(FN_IMAGE_SPLINE_FILTER), keys58, values58, akeys58, arrays58)
+        if check(last_record(), heads58, parts58):
             print("PASS", "image.spline_filter")
         else:
             failures += 1
@@ -1373,6 +1289,79 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "image.spline_filter", String(e))
+    # linalg.numeric_mode
+    var keys59: List[String] = []
+    var values59 = List[SchemaValue]()
+    var akeys59: List[String] = []
+    var arrays59 = List[FunctionArray]()
+    var heads59: List[String] = ["function linalg.numeric_mode"]
+    var parts59: List[String] = [""]
+    try:
+        _ = function_call(function_id(FN_LINALG_NUMERIC_MODE), keys59, values59, akeys59, arrays59)
+        if check(last_record(), heads59, parts59):
+            print("PASS", "linalg.numeric_mode")
+        else:
+            failures += 1
+            print("FAIL", "linalg.numeric_mode")
+    except e:
+        failures += 1
+        print("FAIL", "linalg.numeric_mode", String(e))
+    # linalg.profile
+    var keys60: List[String] = []
+    var values60 = List[SchemaValue]()
+    var akeys60: List[String] = []
+    var arrays60 = List[FunctionArray]()
+    var heads60: List[String] = ["function linalg.profile"]
+    var parts60: List[String] = [""]
+    try:
+        _ = function_call(function_id(FN_LINALG_PROFILE), keys60, values60, akeys60, arrays60)
+        if check(last_record(), heads60, parts60):
+            print("PASS", "linalg.profile")
+        else:
+            failures += 1
+            print("FAIL", "linalg.profile")
+    except e:
+        failures += 1
+        print("FAIL", "linalg.profile", String(e))
+    # linalg.dequantize_int15
+    var keys61: List[String] = []
+    var values61 = List[SchemaValue]()
+    var akeys61: List[String] = ["hi", "lo", "exponents"]
+    var arrays61 = List[FunctionArray]()
+    arrays61.append(typed_array(2, 0.0))
+    arrays61.append(typed_array(2, 10.0))
+    arrays61.append(typed_array(1, 20.0))
+    var heads61: List[String] = ["function linalg.dequantize_int15", "array hi", "array lo", "array exponents"]
+    var parts61: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=1|shape=3|sum=66"]
+    try:
+        _ = function_call(function_id(FN_LINALG_DEQUANTIZE_INT15), keys61, values61, akeys61, arrays61)
+        if check(last_record(), heads61, parts61):
+            print("PASS", "linalg.dequantize_int15")
+        else:
+            failures += 1
+            print("FAIL", "linalg.dequantize_int15")
+    except e:
+        failures += 1
+        print("FAIL", "linalg.dequantize_int15", String(e))
+    # linalg.svd
+    var keys62: List[String] = ["full_matrices"]
+    var values62 = List[SchemaValue]()
+    values62.append(named_bool(False))
+    var akeys62: List[String] = ["a"]
+    var arrays62 = List[FunctionArray]()
+    arrays62.append(typed_array(2, 0.0))
+    var heads62: List[String] = ["function linalg.svd", "array a", "value full_matrices"]
+    var parts62: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=0"]
+    try:
+        _ = function_call(function_id(FN_LINALG_SVD), keys62, values62, akeys62, arrays62)
+        if check(last_record(), heads62, parts62):
+            print("PASS", "linalg.svd")
+        else:
+            failures += 1
+            print("FAIL", "linalg.svd")
+    except e:
+        failures += 1
+        print("FAIL", "linalg.svd", String(e))
     # IVFPQIndex
     var eheads0: List[String] = ["construct IVFPQIndex", "value n_lists", "value n_probes", "value pq_dim"]
     var eparts0: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2"]
@@ -1402,10 +1391,10 @@ def main() raises:
         failures += 1
         print("FAIL", "CagraIndex", String(e))
     # CoxTimeVaryingFitter
-    var eheads2: List[String] = ["construct CoxTimeVaryingFitter", "value alpha", "value strata", "value ties"]
-    var eparts2: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=TEXT|text=breslow"]
+    var eheads2: List[String] = ["construct CoxTimeVaryingFitter", "value alpha", "value ties"]
+    var eparts2: List[String] = ["", "kind=FLOAT|number=0.5", "kind=TEXT|text=breslow"]
     try:
-        var made2 = CoxTimeVaryingFitter(alpha=0.5, strata=2, ties="breslow")
+        var made2 = CoxTimeVaryingFitter(alpha=0.5, ties="breslow")
         if check(last_record(), eheads2, eparts2):
             print("PASS", "CoxTimeVaryingFitter")
         else:
@@ -1429,20 +1418,20 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "LogisticRegressionPropensityModel", String(e))
-    # IPWEstimator
-    var eheads4: List[String] = ["construct IPWEstimator", "value estimand", "value alpha"]
-    var eparts4: List[String] = ["", "kind=TEXT|text=a", "kind=FLOAT|number=0.5"]
+    # DRLearner
+    var eheads4: List[String] = ["construct DRLearner", "value min_propensity", "value categories", "value cv"]
+    var eparts4: List[String] = ["", "kind=FLOAT|number=0.5", "kind=TEXT|text=a", "kind=INT|integer=3"]
     try:
-        var made4 = IPWEstimator(estimand="a", alpha=0.5)
+        var made4 = DRLearner(min_propensity=0.5, categories="a", cv=3)
         if check(last_record(), eheads4, eparts4):
-            print("PASS", "IPWEstimator")
+            print("PASS", "DRLearner")
         else:
             failures += 1
-            print("FAIL", "IPWEstimator")
+            print("FAIL", "DRLearner")
         _ = made4^
     except e:
         failures += 1
-        print("FAIL", "IPWEstimator", String(e))
+        print("FAIL", "DRLearner", String(e))
     # NearestNeighborMatch
     var eheads5: List[String] = ["construct NearestNeighborMatch", "value caliper", "value replace", "value ratio"]
     var eparts5: List[String] = ["", "kind=FLOAT|number=0.5", "kind=BOOL|number=1", "kind=INT|integer=2"]

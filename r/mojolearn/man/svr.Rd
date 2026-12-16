@@ -2,7 +2,7 @@
 \name{svr}
 \alias{svr}
 \title{Epsilon-support vector regression}
-\description{Epsilon-support vector regression. The estimator SVR of the mojolearn core.}
+\description{Epsilon-support vector regression. The estimator SVR of the mojolearn core. Positions count from 1 as R counts: support_.}
 \usage{
 svr(..., kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, C = 1.0,
     epsilon = 0.1, cache_size = 1024.0, verbose = FALSE, max_iter = -1,

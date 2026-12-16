@@ -2,7 +2,7 @@
 \name{affinity_propagation}
 \alias{affinity_propagation}
 \title{Affinity propagation clustering}
-\description{Affinity propagation clustering. The estimator AffinityPropagation of the mojolearn core.}
+\description{Affinity propagation clustering. The estimator AffinityPropagation of the mojolearn core. Positions count from 1 as R counts: cluster_centers_indices_.}
 \usage{
 affinity_propagation(..., damping = 0.5, max_iter = 200, convergence_iter = 15,
     copy = TRUE, preference = NULL, affinity = "euclidean", verbose = FALSE,

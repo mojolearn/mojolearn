@@ -40,7 +40,7 @@ classdef GradientBoostingRegressor < mojolearn.Model
 %     fold_len_multiplier: As in GradientBoosting (float, default 2.0).
 %     fold_permutation_block: As in GradientBoosting (int|None, default null).
 %     monotone_constraints: As in GradientBoosting (array|tuple|dict|str|None, default null).
-%     interaction_constraints: As in GradientBoosting (array|str|None, default null).
+%     interaction_constraints: As in GradientBoosting (array|str|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     reg_alpha: As in GradientBoosting (float|None, default null).
 %     max_delta_step: As in GradientBoosting (float|None, default null).
 %     scale_pos_weight: As in GradientBoosting (the classifier only) (float|None, default null).

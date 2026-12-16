@@ -1146,6 +1146,8 @@ comptime FN_SIGNAL_MULTITAPER_FTEST = "signal.multitaper_ftest"
 comptime FN_ADAPTERS_SINGLE_CELL_SINGLE_CELL_PLAN = "adapters.single_cell.single_cell_plan"
 #: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
 comptime FN_ADAPTERS_SINGLE_CELL_NAME_POSITIONS = "adapters.single_cell.name_positions"
+#: The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
+comptime FN_ADAPTERS_SINGLE_CELL_CATEGORY_CODES = "adapters.single_cell.category_codes"
 #: The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
 comptime FN_ADAPTERS_SINGLE_CELL_INTERSECT_NAMES = "adapters.single_cell.intersect_names"
 #: A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.

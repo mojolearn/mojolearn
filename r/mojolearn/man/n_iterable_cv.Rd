@@ -2,7 +2,7 @@
 \name{n_iterable_cv}
 \alias{n_iterable_cv}
 \title{Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs}
-\description{Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs. The estimator _IterableCV of the mojolearn core.}
+\description{Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs. The estimator _IterableCV of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 n_iterable_cv(cv, ..., device = NULL)
 }

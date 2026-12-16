@@ -2,7 +2,7 @@
 \name{nearest_neighbor_match}
 \alias{nearest_neighbor_match}
 \title{Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch)}
-\description{Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch). The estimator NearestNeighborMatch of the mojolearn core.}
+\description{Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch). The estimator NearestNeighborMatch of the mojolearn core. Positions count from 1 as R counts: treated_index_, control_index_, treated_index, control_index.}
 \usage{
 nearest_neighbor_match(caliper = 0.2, replace = FALSE, ratio = 1, shuffle = TRUE,
     random_state = NULL, n_jobs = -1, device = NULL)

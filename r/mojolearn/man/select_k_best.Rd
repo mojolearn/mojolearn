@@ -2,7 +2,7 @@
 \name{select_k_best}
 \alias{select_k_best}
 \title{Select the features with the ``k`` highest scores}
-\description{Select the features with the ``k`` highest scores. The estimator SelectKBest of the mojolearn core.}
+\description{Select the features with the ``k`` highest scores. The estimator SelectKBest of the mojolearn core. Positions count from 1 as R counts: support.}
 \usage{
 select_k_best(score_func = "f_classif", ..., k = 10, device = NULL)
 }

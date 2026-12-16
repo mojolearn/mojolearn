@@ -2,7 +2,7 @@
 \name{group_k_fold}
 \alias{group_k_fold}
 \title{K-fold cross-validator that keeps each group in a single fold}
-\description{K-fold cross-validator that keeps each group in a single fold. The estimator GroupKFold of the mojolearn core.}
+\description{K-fold cross-validator that keeps each group in a single fold. The estimator GroupKFold of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 group_k_fold(n_splits = 5, ..., shuffle = FALSE, random_state = NULL, device = NULL)
 }

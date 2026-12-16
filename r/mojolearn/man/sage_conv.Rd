@@ -2,7 +2,7 @@
 \name{sage_conv}
 \alias{sage_conv}
 \title{GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i)}
-\description{GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i). The estimator SAGEConv of the mojolearn core.}
+\description{GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i). The estimator SAGEConv of the mojolearn core. Positions count from 1 as R counts: edge_index.}
 \usage{
 sage_conv(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weight = TRUE,
     bias = TRUE, project = FALSE, random_state = 0, numeric_mode = NULL, cached = FALSE,

@@ -2,7 +2,7 @@
 \name{ivf_index}
 \alias{ivf_index}
 \title{Approximate nearest-neighbor index with inverted lists (IVF-Flat)}
-\description{Approximate nearest-neighbor index with inverted lists (IVF-Flat). The estimator IVFIndex of the mojolearn core.}
+\description{Approximate nearest-neighbor index with inverted lists (IVF-Flat). The estimator IVFIndex of the mojolearn core. Positions count from 1 as R counts: list_indices_, indices.}
 \usage{
 ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean",
     random_state = 0, ..., numeric_mode = NULL, device = NULL)

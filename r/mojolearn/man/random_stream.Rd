@@ -2,7 +2,7 @@
 \name{random_stream}
 \alias{random_stream}
 \title{A seeded counter-based random stream with NumPy Generator methods}
-\description{A seeded counter-based random stream with NumPy Generator methods. The estimator RandomStream of the mojolearn core.}
+\description{A seeded counter-based random stream with NumPy Generator methods. The estimator RandomStream of the mojolearn core. Positions count from 1 as R counts: values.}
 \usage{
 random_stream(seed = 0, stream = 0, ..., device = NULL)
 }

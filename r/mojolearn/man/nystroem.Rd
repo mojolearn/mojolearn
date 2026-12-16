@@ -2,7 +2,7 @@
 \name{nystroem}
 \alias{nystroem}
 \title{Approximate a kernel map with the Nystroem method}
-\description{Approximate a kernel map with the Nystroem method. The estimator Nystroem of the mojolearn core.}
+\description{Approximate a kernel map with the Nystroem method. The estimator Nystroem of the mojolearn core. Positions count from 1 as R counts: component_indices_.}
 \usage{
 nystroem(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100,
     random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL)

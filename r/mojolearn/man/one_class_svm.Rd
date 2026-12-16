@@ -2,7 +2,7 @@
 \name{one_class_svm}
 \alias{one_class_svm}
 \title{Unsupervised outlier detection with a one-class support vector machine}
-\description{Unsupervised outlier detection with a one-class support vector machine. The estimator OneClassSVM of the mojolearn core.}
+\description{Unsupervised outlier detection with a one-class support vector machine. The estimator OneClassSVM of the mojolearn core. Positions count from 1 as R counts: support_.}
 \usage{
 one_class_svm(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001,
     nu = 0.5, shrinking = TRUE, cache_size = 200, verbose = FALSE, max_iter = -1,

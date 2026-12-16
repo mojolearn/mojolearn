@@ -2,7 +2,7 @@
 \name{leave_p_groups_out}
 \alias{leave_p_groups_out}
 \title{Leave-P-groups-out cross-validator}
-\description{Leave-P-groups-out cross-validator. The estimator LeavePGroupsOut of the mojolearn core.}
+\description{Leave-P-groups-out cross-validator. The estimator LeavePGroupsOut of the mojolearn core. Positions count from 1 as R counts: train, test.}
 \usage{
 leave_p_groups_out(n_groups, ..., device = NULL)
 }
