@@ -15,7 +15,7 @@
 \item write_dicom(labels, like, directory, ..., series_description = "Mojolearn segmentation"): Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
 \item write_mask(labels, like, destination, ..., dtype = NULL, series_description = NULL): Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(adapters_medimage)
 }

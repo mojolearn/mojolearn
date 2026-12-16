@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(222608987830716404LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(499745115985306924LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -624,7 +624,7 @@ namespace astro {
 
 /// The parameters of haversine_distance (Python's names); a field left unset is not sent: the core's default applies.
 struct haversine_distance_params {
-    std::optional<Value> radius;  ///< float, default 6371008.8: The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean Earth radius (m).
+    std::optional<Value> radius;  ///< float, default 6371008.8: The sphere's radius, which must be positive; the default is the mean Earth radius (m).
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -1298,7 +1298,7 @@ struct overlap_diagnostics_params {
     detail::Pack pack() const { return detail::pack_fields<overlap_diagnostics_params>(*this, false, {{"device", &overlap_diagnostics_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+/// Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 /// Python: overlap_diagnostics(X=None, treatment, propensity, *, device=None). Returns the outputs by name: propensity_min (array), propensity_max (array), propensity_mean (array), common_support (array), n_outside_support (scalar), effective_sample_size (array), smd_unweighted (data), smd_weighted (data).
 inline Outputs overlap_diagnostics(const Input &X = Input(), const Input &treatment = Input(), const Input &propensity = Input(), const overlap_diagnostics_params &params = overlap_diagnostics_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("causal.overlap_diagnostics");  // found once per process
@@ -1498,7 +1498,7 @@ struct overlap_diagnostics_params {
     detail::Pack pack() const { return detail::pack_fields<overlap_diagnostics_params>(*this, false, {{"device", &overlap_diagnostics_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+/// Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 /// Python: overlap_diagnostics(X=None, treatment, propensity, *, device=None). Returns the outputs by name: propensity_min (array), propensity_max (array), propensity_mean (array), common_support (array), n_outside_support (scalar), effective_sample_size (array), smd_unweighted (data), smd_weighted (data).
 inline Outputs overlap_diagnostics(const Input &X = Input(), const Input &treatment = Input(), const Input &propensity = Input(), const overlap_diagnostics_params &params = overlap_diagnostics_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("overlap_diagnostics");  // found once per process
@@ -1645,7 +1645,7 @@ struct check_params {
     detail::Pack pack() const { return detail::pack_fields<check_params>(*this, false, {{"estimator", &check_params::estimator}, {"method", &check_params::method}, {"fit_both", &check_params::fit_both}, {"max_rows", &check_params::max_rows}, {"library", &check_params::library}, {"result_class", &check_params::result_class}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+/// Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 /// Python: check(estimator, X, *, method=None, fit=None, fit_both=False, max_rows=None, library=None, result_class=None). Returns the JSON text value.
 inline std::string check(const Input &X, const std::vector<Input> &fit = {}, const check_params &params = check_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("check");  // found once per process
@@ -3447,7 +3447,7 @@ namespace image {
 /// The parameters of resize (Python's names); a field left unset is not sent: the core's default applies.
 struct resize_params {
     std::optional<Value> output_shape;  ///< list of numbers or tuple of numbers or array, required: The output's lengths; one fewer than the image's axes keeps the last (channel) axis.
-    std::optional<Value> order;  ///< int or None, default None: Spline order 0 to 5 (None: 1; checked by the entry in skimage's words).
+    std::optional<Value> order;  ///< int or None, default None: Spline order 0 to 5 (None: 1); another value is refused with scikit-image's message.
     std::optional<Value> mode;  ///< str, default 'reflect': How the input is extended beyond its edges (skimage only): 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', read by the entry (skimage's words for another name; under 'pil' / 'area' any name but 'reflect' is a skimage option).
     std::optional<Value> cval;  ///< int or float, default 0.0: The value outside the edges under mode='constant'.
     std::optional<Value> clip;  ///< bool, default True: Clip the output to the input's range.
@@ -3483,7 +3483,7 @@ namespace image {
 struct rescale_params {
     std::optional<Value> scale;  ///< int or float or list of numbers or tuple of numbers, required: One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python reads it).
     std::optional<Value> order;  ///< int or None, default None: Spline order 0 to 5 (None: 1).
-    std::optional<Value> mode;  ///< str, default 'reflect': How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by the entry with skimage's words).
+    std::optional<Value> mode;  ///< str, default 'reflect': How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', as in scikit-image.
     std::optional<Value> cval;  ///< int or float, default 0.0: The value outside the edges under mode='constant'.
     std::optional<Value> clip;  ///< bool, default True: Clip the output to the input's range.
     std::optional<Value> preserve_range;  ///< bool, default False: Keep an integer image's values.
@@ -3515,7 +3515,7 @@ namespace image {
 struct zoom_params {
     std::optional<Value> zoom;  ///< int or float or list of numbers or tuple of numbers, required: The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it).
     std::optional<Value> output;  ///< None or array, default None: Only None: the result is a new float32 array.
-    std::optional<Value> order;  ///< int, default 3: Spline order 0 to 5 (checked by the entry in scipy's words).
+    std::optional<Value> order;  ///< int, default 3: Spline order 0 to 5; another value is refused with scipy's message.
     std::optional<Value> mode;  ///< str, default 'constant': The boundary mode (scipy.ndimage's names).
     std::optional<Value> cval;  ///< int or float, default 0.0: The value outside the input for the constant modes.
     std::optional<Value> prefilter;  ///< bool, default True: Apply the spline prefilter first (orders above 1).

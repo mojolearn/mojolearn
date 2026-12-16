@@ -15,7 +15,7 @@
 \item matmul_bf16(a, b, ..., transpose_a = FALSE, transpose_b = FALSE): Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.
 \item EPILOGUES: The fused GEMM epilogues and their codes (None: no epilogue).
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(linalg_fast)
 }

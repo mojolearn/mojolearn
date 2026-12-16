@@ -24,7 +24,7 @@
 \item deeponet(u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias = 0.0, ..., activation = "relu", device = NULL): DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias.
 \item deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias = 0.0, ..., activation = "relu", device = NULL): The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(neuralops)
 }

@@ -14,7 +14,7 @@
 \item fit_ordered_rmse(estimator, X, y, ..., permutation, devices = c(0.0), sample_weight = NULL): Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
 \item fit_feature_freq(estimator, X, y, ..., devices = c(0.0), sample_weight = NULL): Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(parallel_ensemble)
 }

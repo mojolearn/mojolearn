@@ -723,7 +723,7 @@ func AstroHaversineDistance(lat1 Array, lon1 Array, lat2 Array, lon2 Array, opts
 	return fnAstroHaversineDistance.call([]fnArray{{"lat1", lat1, rankAsGiven}, {"lon1", lon1, rankAsGiven}, {"lat2", lat2, rankAsGiven}, {"lon2", lon2, rankAsGiven}}, opts)
 }
 
-// AstroHaversineDistanceRadius sets radius: The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean Earth radius (m). Default: 6371008.8.
+// AstroHaversineDistanceRadius sets radius: The sphere's radius, which must be positive; the default is the mean Earth radius (m). Default: 6371008.8.
 func AstroHaversineDistanceRadius(v float64) Option { return With("radius", Float(v)) }
 
 // AstroHaversineDistanceDeg sets deg: Angles in degrees. Default: True.
@@ -1434,7 +1434,7 @@ func CausalTrimPropensityDeviceNone() Option { return With("device", None()) }
 
 var fnCausalOverlapDiagnostics = &function{path: "causal.overlap_diagnostics"}
 
-// CausalOverlapDiagnostics is causal.overlap_diagnostics: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+// CausalOverlapDiagnostics is causal.overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 // Its arrays: x (F32, nil: not given); treatment (F64); propensity (F64).
 // Its options: CausalOverlapDiagnosticsDevice.
 // It returns the function's outputs by name: propensity_min (array), propensity_max (array), propensity_mean (array), common_support (array), n_outside_support (scalar), effective_sample_size (array), smd_unweighted (data), smd_weighted (data).
@@ -1602,7 +1602,7 @@ func TrimPropensityDeviceNone() Option { return With("device", None()) }
 
 var fnOverlapDiagnostics = &function{path: "overlap_diagnostics"}
 
-// OverlapDiagnostics is overlap_diagnostics: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+// OverlapDiagnostics is overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 // Its arrays: x (F32, nil: not given); treatment (F64); propensity (F64).
 // Its options: OverlapDiagnosticsDevice.
 // It returns the function's outputs by name: propensity_min (array), propensity_max (array), propensity_mean (array), common_support (array), n_outside_support (scalar), effective_sample_size (array), smd_unweighted (data), smd_weighted (data).
@@ -1720,7 +1720,7 @@ func QiniAucScoreDeviceNone() Option { return With("device", None()) }
 
 var fnCheck = &function{path: "check"}
 
-// Check is check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+// Check is check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 // Its arrays: x (F32/F64/I32/I64); fit (a list of arrays, F32/F64/I32/I64).
 // Its options: CheckEstimator, CheckMethod, CheckFitBoth, CheckMaxRows, CheckLibrary, CheckResultClass.
 // It returns the function's outputs by name: value (data).
@@ -3888,7 +3888,7 @@ func ImageResize(image Array, opts ...Option) (Outputs, error) {
 // ImageResizeOutputShape sets output_shape (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The output's lengths; one fewer than the image's axes keeps the last (channel) axis. Required.
 func ImageResizeOutputShape(v Value) Option { return With("output_shape", v) }
 
-// ImageResizeOrder sets order: Spline order 0 to 5 (None: 1; checked by the entry in skimage's words). Default: None.
+// ImageResizeOrder sets order: Spline order 0 to 5 (None: 1); another value is refused with scikit-image's message. Default: None.
 func ImageResizeOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageResizeOrderNone sets order to None.
@@ -3958,7 +3958,7 @@ func ImageRescaleOrder(v int64) Option { return With("order", Int(v)) }
 // ImageRescaleOrderNone sets order to None.
 func ImageRescaleOrderNone() Option { return With("order", None()) }
 
-// ImageRescaleMode sets mode: How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by the entry with skimage's words). Default: 'reflect'.
+// ImageRescaleMode sets mode: How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', as in scikit-image. Default: 'reflect'.
 func ImageRescaleMode(v string) Option { return With("mode", Str(v)) }
 
 // ImageRescaleCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the edges under mode='constant'. Default: 0.0.
@@ -4016,7 +4016,7 @@ func ImageZoomOutput(v *Matrix[float64]) Option { return With("output", MatrixVa
 // ImageZoomOutputNone sets output to None.
 func ImageZoomOutputNone() Option { return With("output", None()) }
 
-// ImageZoomOrder sets order: Spline order 0 to 5 (checked by the entry in scipy's words). Default: 3.
+// ImageZoomOrder sets order: Spline order 0 to 5; another value is refused with scipy's message. Default: 3.
 func ImageZoomOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageZoomMode sets mode: The boundary mode (scipy.ndimage's names). One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'constant'.

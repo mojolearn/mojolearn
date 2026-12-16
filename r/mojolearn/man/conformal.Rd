@@ -18,7 +18,7 @@
 \item conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_pred_low_conformalize, y_pred_high_conformalize, ..., confidence_level = 0.9, symmetric_correction = FALSE, allow_infinite_bounds = FALSE, device = NULL): Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions.
 \item adaptive_conformal_interval(y_true, y_pred, ..., confidence_level = 0.9, gamma = 0.005, window = NULL, device = NULL): Adaptive conformal inference (ACI) for a time series of predictions.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(conformal)
 }

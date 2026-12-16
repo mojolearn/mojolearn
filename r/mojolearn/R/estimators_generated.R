@@ -718,7 +718,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "222608987830716404"
+.ml_schema_hash <- "499745115985306924"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -737,9 +737,10 @@
 .ml_package_version <- "0.9.1"
 
 # The integer attributes, outputs and parameters whose definition bounds them to 32 bits (the manifest's
-# "int32_names", core/schema/int_ranges/int_ranges.json): an R integer; every other integer answer is
-# exact (a bit64::integer64, else its decimal text). R/model.R .ml_int_answer.
-.ml_int32_names <- c("best_index_", "d_model", "degree", "epochs", "extra_tree_depth_", "fit_status_", "head_dim", "in_channels", "max_depth", "max_iter", "max_position_embeddings", "max_positions", "n_bins_", "n_candidates_", "n_classes", "n_classes_", "n_classes_per_output_", "n_clusters", "n_components", "n_epochs", "n_epochs_", "n_estimators", "n_features", "n_features_in", "n_features_in_", "n_groups_", "n_heads", "n_init", "n_iter_", "n_iter_no_change", "n_iterations_", "n_jobs", "n_kv_heads", "n_labels", "n_labels_", "n_layers", "n_layers_", "n_leaves_", "n_neighbors", "n_neighbors_", "n_outputs_", "n_possible_iterations_", "n_ranks", "n_remaining_candidates_", "n_required_iterations_", "n_splits", "n_splits_", "n_targets_", "n_trees", "n_vocab", "neqs", "num_classes", "num_features", "num_groups", "num_heads", "num_layers", "opset", "order", "order_", "out_channels", "top_k", "tree_depth", "verbose", "vocab_size", "world_size")
+# "int32_names", core/schema/int_ranges/int_ranges.json), then the positions R indexes by (its "r_int32"):
+# an R integer; every other integer answer is exact (a bit64::integer64, else its decimal text).
+# R/model.R .ml_int_answer.
+.ml_int32_names <- c("best_index_", "d_model", "degree", "epochs", "extra_tree_depth_", "fit_status_", "head_dim", "in_channels", "max_depth", "max_iter", "max_position_embeddings", "max_positions", "n_bins_", "n_candidates_", "n_classes", "n_classes_", "n_classes_per_output_", "n_clusters", "n_components", "n_epochs", "n_epochs_", "n_estimators", "n_features", "n_features_in", "n_features_in_", "n_groups_", "n_heads", "n_init", "n_iter_", "n_iter_no_change", "n_iterations_", "n_jobs", "n_kv_heads", "n_labels", "n_labels_", "n_layers", "n_layers_", "n_leaves_", "n_neighbors", "n_neighbors_", "n_outputs_", "n_possible_iterations_", "n_ranks", "n_remaining_candidates_", "n_required_iterations_", "n_splits", "n_splits_", "n_targets_", "n_trees", "n_vocab", "neqs", "num_classes", "num_features", "num_groups", "num_heads", "num_layers", "opset", "order", "order_", "out_channels", "top_k", "tree_depth", "verbose", "vocab_size", "world_size", "control_index", "control_index_", "drop_idx_", "indices", "selected_experts_", "treated_index", "treated_index_")
 
 # Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'
 # output form and shape rule, its attributes.
@@ -1953,52 +1954,52 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), pseudotime = list(output = "rows", shape = "[n]", query = 80L, call = "result")),
     attributes = c("embedding_", "eigenvalues_", "n_features_in_")),
   KFold = list(r_class = "mojolearn_k_fold", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   StratifiedKFold = list(r_class = "mojolearn_stratified_k_fold", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   GroupKFold = list(r_class = "mojolearn_group_k_fold", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   StratifiedGroupKFold = list(r_class = "mojolearn_stratified_group_k_fold", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   TimeSeriesSplit = list(r_class = "mojolearn_time_series_split", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   LeaveOneOut = list(r_class = "mojolearn_leave_one_out", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   LeavePOut = list(r_class = "mojolearn_leave_p_out", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result", iterated = list(window = "split_window", total = "get_n_splits", chunk = 4096L)), split_window = list(output = "result", shape = NULL, query = 1L, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", iterated = list(window = "split_window", total = "get_n_splits", chunk = 4096L), pairs = c("train", "test")), split_window = list(output = "result", shape = NULL, query = 1L, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   LeaveOneGroupOut = list(r_class = "mojolearn_leave_one_group_out", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   LeavePGroupsOut = list(r_class = "mojolearn_leave_p_groups_out", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   PredefinedSplit = list(r_class = "mojolearn_predefined_split", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   "_IterableCV" = list(r_class = "mojolearn__iterable_cv", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   ShuffleSplit = list(r_class = "mojolearn_shuffle_split", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   GroupShuffleSplit = list(r_class = "mojolearn_group_shuffle_split", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   StratifiedShuffleSplit = list(r_class = "mojolearn_stratified_shuffle_split", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   RepeatedKFold = list(r_class = "mojolearn_repeated_k_fold", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   RepeatedStratifiedKFold = list(r_class = "mojolearn_repeated_stratified_k_fold", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result"), get_n_splits = list(output = "result", shape = NULL, call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   ParameterGrid = list(r_class = "mojolearn_parameter_grid", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
     methods = list("__len__" = list(output = "scalar", shape = NULL, call = "result"), "__iter__" = list(output = "result", shape = NULL, call = "result", grid_candidates = "list"), "__getitem__" = list(output = "result", shape = NULL, query = 0L, call = "result", grid_candidates = "one", position_params = c("ind"))),
@@ -4179,8 +4180,8 @@ random_trees_embedding <- function(n_estimators = 100, ..., max_depth = 5, min_s
 }
 
 # host_forest: A saved random forest or extra-trees model that predicts on the CPU. (man/host_forest.Rd)
-host_forest <- function(..., estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes = NULL, device = NULL, inference_engine = "sequential") {
-  .ml_model("HostForest", c(list(estimator = estimator, offsets = offsets, colid = colid, quesval = quesval, left_child = left_child, leaves = leaves, n_features = n_features, n_trees = n_trees, num_outputs = num_outputs, classes = classes, device = device, inference_engine = inference_engine)[c(!missing(estimator), !missing(offsets), !missing(colid), !missing(quesval), !missing(left_child), !missing(leaves), !missing(n_features), !missing(n_trees), !missing(num_outputs), !missing(classes), !missing(device), !missing(inference_engine))], .ml_extra("host_forest", 0L, ...)))
+host_forest <- function(..., estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes = NULL, device = NULL, inference_engine = "sequential", n_node_samples = NULL) {
+  .ml_model("HostForest", c(list(estimator = estimator, offsets = offsets, colid = colid, quesval = quesval, left_child = left_child, leaves = leaves, n_features = n_features, n_trees = n_trees, num_outputs = num_outputs, classes = classes, device = device, inference_engine = inference_engine, n_node_samples = n_node_samples)[c(!missing(estimator), !missing(offsets), !missing(colid), !missing(quesval), !missing(left_child), !missing(leaves), !missing(n_features), !missing(n_trees), !missing(num_outputs), !missing(classes), !missing(device), !missing(inference_engine), !missing(n_node_samples))], .ml_extra("host_forest", 0L, ...)))
 }
 
 # host_forest_from_file: Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError. (man/host_forest_from_file.Rd)
@@ -7464,8 +7465,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "chem.morgan_fingerprint" = list(arrays = c("molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"), outputs = c(fingerprints = "array", counts = "array")),
   "chem.path_fingerprint" = list(arrays = c("molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"), outputs = c(fingerprints = "array", counts = "array")),
   "chem.molecular_descriptors" = list(arrays = c("molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type", "names"), outputs = c(values = "array")),
-  "chem.butina_clustering" = list(arrays = c("fingerprints"), outputs = c(members = "array", offsets = "data"), nested = c("members"), sizes = c("offsets")),
-  "chem.maxmin_pick" = list(arrays = c("fingerprints"), outputs = c(picks = "array"), position_params = c("first_picks")),
+  "chem.butina_clustering" = list(arrays = c("fingerprints"), outputs = c(members = "array", offsets = "data"), position_outputs = c("members"), nested = c("members"), sizes = c("offsets")),
+  "chem.maxmin_pick" = list(arrays = c("fingerprints"), outputs = c(picks = "array"), position_params = c("first_picks"), position_outputs = c("picks")),
   "conformal.split_conformal_interval" = list(arrays = c("y_pred", "y_conformalize", "y_pred_conformalize", "sigma", "sigma_conformalize"), outputs = c(intervals = "array")),
   "conformal.split_conformal_set" = list(arrays = c("y_pred_proba", "y_conformalize", "y_pred_proba_conformalize"), outputs = c(sets = "array")),
   "conformal.regression_coverage_score" = list(arrays = c("y_true", "y_intervals"), outputs = c(coverage = "array")),
@@ -7705,7 +7706,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "metrics.normalized_mutual_info_score" = list(arrays = c("labels_true", "labels_pred"), outputs = c(score = "scalar")),
   "metrics.pair_confusion_matrix" = list(arrays = c("labels_true", "labels_pred"), outputs = c(matrix = "data")),
   "model_selection.split_descriptor" = list(arrays = c("X", "y", "groups"), outputs = c(schema = "data", n_rows = "scalar", n_features = "scalar", X_sha256 = "data", y_sha256 = "data", groups_sha256 = "data", fold_assignment_sha256 = "data", n_folds = "scalar", fold_sizes = "data", sha256 = "data"), nested = c("fold_sizes")),
-  "model_selection.default_folds" = list(arrays = c("y"), outputs = c(train = "data", train_ends = "data", test = "data", test_ends = "data"), nested = c("train", "test"), sizes = c("test_ends", "train_ends")),
+  "model_selection.default_folds" = list(arrays = c("y"), outputs = c(train = "data", train_ends = "data", test = "data", test_ends = "data"), position_outputs = c("train", "test"), nested = c("train", "test"), sizes = c("test_ends", "train_ends")),
   "model_selection.check_cv" = list(arrays = c("y"), outputs = c(cv = "scalar"), handles = list("cv" = list(family = 57))),
   "model_selection.train_test_split" = list(arrays = c("arrays", "stratify"), outputs = c(train = "data", test = "data"), lists = c("arrays"), nested = c("train", "test")),
   "model_selection.get_scorer_names" = list(arrays = c(), outputs = c(names = "data")),
@@ -8156,7 +8157,7 @@ causal$compute_propensity_score <- function(X, treatment, p_model = NULL, X_pred
 # Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 causal$trim_propensity <- function(propensity, ..., method = "crump", bounds = c(0.1, 0.9), device = NULL) .ml_function_call("causal.trim_propensity", list(propensity = propensity), list(method = method, bounds = bounds, device = device)[c(!missing(method), !missing(bounds), !missing(device))], list(...))
 
-# Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+# Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 causal$overlap_diagnostics <- function(X = NULL, treatment, propensity, ..., device = NULL) .ml_function_call("causal.overlap_diagnostics", list(X = X, treatment = treatment, propensity = propensity), list(device = device)[c(!missing(device))], list(...))
 
 # The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
@@ -8183,7 +8184,7 @@ compute_propensity_score <- function(X, treatment, p_model = NULL, X_pred = NULL
 # Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 trim_propensity <- function(propensity, ..., method = "crump", bounds = c(0.1, 0.9), device = NULL) .ml_function_call("trim_propensity", list(propensity = propensity), list(method = method, bounds = bounds, device = device)[c(!missing(method), !missing(bounds), !missing(device))], list(...))
 
-# Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+# Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 overlap_diagnostics <- function(X = NULL, treatment, propensity, ..., device = NULL) .ml_function_call("overlap_diagnostics", list(X = X, treatment = treatment, propensity = propensity), list(device = device)[c(!missing(device))], list(...))
 
 # The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
@@ -8204,7 +8205,7 @@ uplift_auc_score <- function(y_true, uplift, treatment, ..., device = NULL) .ml_
 # The area under the Qini curve, normalized by the perfect Qini curve's.
 qini_auc_score <- function(y_true, uplift, treatment, negative_effect = TRUE, ..., device = NULL) .ml_function_call("qini_auc_score", list(y_true = y_true, uplift = uplift, treatment = treatment), list(negative_effect = negative_effect, device = device)[c(!missing(negative_effect), !missing(device))], list(...))
 
-# Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+# Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 check <- function(estimator, X, ..., method = NULL, fit = NULL, fit_both = FALSE, max_rows = NULL, library = NULL, result_class = NULL) .ml_function_call("check", list(X = X, fit = fit), list(estimator = estimator, method = method, fit_both = fit_both, max_rows = max_rows, library = library, result_class = result_class)[c(!missing(estimator), !missing(method), !missing(fit_both), !missing(max_rows), !missing(library), !missing(result_class))], list(...))
 
 # Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.

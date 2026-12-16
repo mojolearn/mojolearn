@@ -12,7 +12,7 @@ cov_params(.model, ...)
 \item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
 \item{...}{the method's arguments as the Python method takes them, by position or by name: the data X, one row per sample, and the true targets or labels y where the method takes them, then its keywords by name.}
 }
-\value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}
+\value{a vector, a matrix or one number, as the method's output; several outputs as a named list. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(cov_params))
 }

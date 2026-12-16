@@ -712,7 +712,7 @@ export trim_propensity
 """
     overlap_diagnostics(treatment, propensity; X, device, kwargs...)
 
-Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 
 - `X`: an array (F32), optional.
 - `treatment`: an array (F64).
@@ -824,7 +824,7 @@ export qini_auc_score
 """
     check(X; estimator, method, fit, fit_both, max_rows, library, result_class, kwargs...)
 
-Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 
 - `X`: an array (F32/F64/I32/I64).
 - `fit`: a list of arrays (F32/F64/I32/I64), optional.
@@ -3214,7 +3214,7 @@ The great-circle distance on a sphere of the given radius (the haversine formula
 - `lon1`: an array (F32).
 - `lat2`: an array (F32).
 - `lon2`: an array (F32).
-- `radius` (default `6371008.8`): The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean Earth radius (m).
+- `radius` (default `6371008.8`): The sphere's radius, which must be positive; the default is the mean Earth radius (m).
 - `deg` (default `true`): Angles in degrees.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -3707,7 +3707,7 @@ trim_propensity(propensity; method = Mojolearn._UNSET, bounds = Mojolearn._UNSET
 """
     overlap_diagnostics(treatment, propensity; X, device, kwargs...)
 
-Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 
 - `X`: an array (F32), optional.
 - `treatment`: an array (F64).
@@ -4527,7 +4527,7 @@ Resize an image or a volume to output_shape (skimage.transform.resize; conventio
 
 - `image`: an array (labels/U8/U32).
 - `output_shape` (required): The output's lengths; one fewer than the image's axes keeps the last (channel) axis.
-- `order` (default `nothing`): Spline order 0 to 5 (None: 1; checked by the entry in skimage's words).
+- `order` (default `nothing`): Spline order 0 to 5 (None: 1); another value is refused with scikit-image's message.
 - `mode` (default `"reflect"`): How the input is extended beyond its edges (skimage only): 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', read by the entry (skimage's words for another name; under 'pil' / 'area' any name but 'reflect' is a skimage option).
 - `cval` (default `0.0`): The value outside the edges under mode='constant'.
 - `clip` (default `true`): Clip the output to the input's range.
@@ -4553,7 +4553,7 @@ Scale an image or a volume by scale (skimage.transform.rescale).
 - `image`: an array (labels/U8/U32).
 - `scale` (required): One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python reads it).
 - `order` (default `nothing`): Spline order 0 to 5 (None: 1).
-- `mode` (default `"reflect"`): How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by the entry with skimage's words).
+- `mode` (default `"reflect"`): How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', as in scikit-image.
 - `cval` (default `0.0`): The value outside the edges under mode='constant'.
 - `clip` (default `true`): Clip the output to the input's range.
 - `preserve_range` (default `false`): Keep an integer image's values.
@@ -4575,7 +4575,7 @@ Zoom an array with spline interpolation (scipy.ndimage.zoom).
 - `input`: an array (labels/U8/U32).
 - `zoom` (required): The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it).
 - `output` (default `nothing`): Only None: the result is a new float32 array.
-- `order` (default `3`): Spline order 0 to 5 (checked by the entry in scipy's words).
+- `order` (default `3`): Spline order 0 to 5; another value is refused with scipy's message.
 - `mode` (default `"constant"`): The boundary mode (scipy.ndimage's names).
 - `cval` (default `0.0`): The value outside the input for the constant modes.
 - `prefilter` (default `true`): Apply the spline prefilter first (orders above 1).

@@ -679,8 +679,7 @@ def haversine_distance(lat1, lon1, lat2, lon2, radius=_FD_F_astro_haversine_dist
     lat2 : array (F32)
     lon2 : array (F32)
     radius : float, default=6371008.8
-        The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean
-        Earth radius (m).
+        The sphere's radius, which must be positive; the default is the mean Earth radius (m).
     deg : bool, default=True
         Angles in degrees.
     numeric_mode : str or None, default=None
@@ -1468,7 +1467,7 @@ _FD_F_causal_overlap_diagnostics = (None,)
 
 
 def causal__overlap_diagnostics(X, treatment, propensity, *, device=_FD_F_causal_overlap_diagnostics[0]):
-    """Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+    """Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 
     Parameters
     ----------
@@ -1699,7 +1698,7 @@ _FD_F_overlap_diagnostics = (None,)
 
 
 def _top__overlap_diagnostics(X, treatment, propensity, *, device=_FD_F_overlap_diagnostics[0]):
-    """Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+    """Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 
     Parameters
     ----------
@@ -1871,9 +1870,9 @@ _FD_F_check = (None, False, None, None, None)
 def check(estimator, X, *, method=_FD_F_check[0], fit=None, fit_both=_FD_F_check[1], max_rows=_FD_F_check[2], library=_FD_F_check[3], result_class=_FD_F_check[4]):
     """Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This
     library answers on its own column; the other column's library (library=, else the CPU column's library in
-    MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON
-    text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else
-    both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+    MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text:
+    ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both
+    sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 
     Parameters
     ----------
@@ -3865,7 +3864,7 @@ def resize(image, output_shape, order=_FD_F_image_resize[0], mode=_FD_F_image_re
     output_shape : list or tuple or array
         The output's lengths; one fewer than the image's axes keeps the last (channel) axis.
     order : int or None, default=None
-        Spline order 0 to 5 (None: 1; checked by the entry in skimage's words).
+        Spline order 0 to 5 (None: 1); another value is refused with scikit-image's message.
     mode : str, default='reflect'
         How the input is extended beyond its edges (skimage only): 'constant', 'edge', 'symmetric', 'reflect' or
         'wrap', read by the entry (skimage's words for another name; under 'pil' / 'area' any name but 'reflect' is
@@ -3919,8 +3918,8 @@ def rescale(image, scale, order=_FD_F_image_rescale[0], mode=_FD_F_image_rescale
     order : int or None, default=None
         Spline order 0 to 5 (None: 1).
     mode : str, default='reflect'
-        How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by
-        the entry with skimage's words).
+        How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', as in
+        scikit-image.
     cval : int or float, default=0.0
         The value outside the edges under mode='constant'.
     clip : bool, default=True
@@ -3960,7 +3959,7 @@ def zoom(input, zoom, output=_FD_F_image_zoom[0], order=_FD_F_image_zoom[1], mod
     output : None or array, default=None
         Only None: the result is a new float32 array.
     order : int, default=3
-        Spline order 0 to 5 (checked by the entry in scipy's words).
+        Spline order 0 to 5; another value is refused with scipy's message.
     mode : str, default='constant'
         The boundary mode (scipy.ndimage's names).
     cval : int or float, default=0.0
@@ -12563,10 +12562,9 @@ def digest(value):
     value : array (F32/F64/I32/I64), optional
     items : list of arrays (F32/F64/I32/I64/U8), optional
     structure : str or None, default=None
-        The value when it is not an array: ONE TREE of it (lane adapters-thin: every adapter's tree packer, with the
-        leaf kinds BYTES, BIGINT, RECORD and OTHER; an ARRAY node is item k of `items`), made its structure text (N,
-        T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, r<hex>;, a<k>;, o<hex>;) by the core; a TEXT is
-        that structure text itself.
+        The value when it is not an array: one tree of it (with the leaf kinds BYTES, BIGINT, RECORD and OTHER; an
+        ARRAY node is item k of `items`), made its structure text (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;,
+        l<n>;, d<n>;, r<hex>;, a<k>;, o<hex>;) by the core; a TEXT is that structure text itself.
 
     Returns
     -------

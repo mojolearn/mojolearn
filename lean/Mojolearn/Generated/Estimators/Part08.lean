@@ -2104,7 +2104,7 @@ def _leftChild (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.mo
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
-/-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+/-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
@@ -2227,7 +2227,7 @@ def _leftChild (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.mod
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
-/-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+/-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
@@ -2391,10 +2391,12 @@ structure Params where
   device : Arg := .unset
   /-- 'sequential' or 'parallel_groves'. Default: `"sequential"`. -/
   inferenceEngine : Arg := .unset
+  /-- Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: `none`. -/
+  nNodeSamples : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("estimator", p.estimator), ("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("device", p.device), ("inference_engine", p.inferenceEngine)]
+  #[("estimator", p.estimator), ("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("device", p.device), ("inference_engine", p.inferenceEngine), ("n_node_samples", p.nNodeSamples)]
 
 mojolearn_new HostForest "HostForest"
 

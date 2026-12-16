@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 563
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 222608987830716404LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 499745115985306924LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -777,7 +777,7 @@
  */
 
 #define MOJOLEARN_FN_CAUSAL_OVERLAP_DIAGNOSTICS "causal.overlap_diagnostics"
-/* causal.overlap_diagnostics: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+/* causal.overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  X                    x          F32 [a,b] (optional)
  *   array  treatment            treatment  F64 [t] or [t,tc]
@@ -888,7 +888,7 @@
  */
 
 #define MOJOLEARN_FN_OVERLAP_DIAGNOSTICS "overlap_diagnostics"
-/* overlap_diagnostics: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+/* overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  X                    x          F32 [a,b] (optional)
  *   array  treatment            treatment  F64 [t] or [t,tc]
@@ -969,7 +969,7 @@
  */
 
 #define MOJOLEARN_FN_CHECK "check"
-/* check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+/* check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  X                    data       F32/F64/I32/I64 [n] or [n,d]
  *   array  fit                  data       F32/F64/I32/I64 [...] (optional)

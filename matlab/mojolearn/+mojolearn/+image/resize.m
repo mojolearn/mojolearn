@@ -4,7 +4,7 @@ function varargout = resize(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     image: an array (labels/U8/U32).
 %     output_shape: The output's lengths; one fewer than the image's axes keeps the last (channel) axis (list|tuple|array, required).
-%     order: Spline order 0 to 5 (None: 1; checked by the entry in skimage's words) (int|None, default null).
+%     order: Spline order 0 to 5 (None: 1); another value is refused with scikit-image's message (int|None, default null).
 %     mode: How the input is extended beyond its edges (skimage only): 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', read by the entry (skimage's words for another name; under 'pil' / 'area' any name but 'reflect' is a skimage option) (str, default "reflect").
 %     cval: The value outside the edges under mode='constant' (int|float, default 0.0).
 %     clip: Clip the output to the input's range (bool, default true).

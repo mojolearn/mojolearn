@@ -12,7 +12,7 @@
 \item mcse(data, ..., var_names = NULL, method = "mean", device = NULL): The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
 \item summary(data, ..., var_names = NULL, device = NULL): ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(bayes)
 }

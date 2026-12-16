@@ -417,7 +417,7 @@ impl<'a> TrimPropensity<'a> {
 
 static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], &[OutputForm { name: "band", nested: true, ..OutputForm::BASE }]);
 
-/// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+/// Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 ///
 /// Its outputs: `propensity_min` (array), `propensity_max` (array), `propensity_mean` (array), `common_support` (array), `n_outside_support` (scalar), `effective_sample_size` (array), `smd_unweighted` (data), `smd_weighted` (data). Optional arguments through [`OverlapDiagnostics`].
 pub fn overlap_diagnostics<'a>(treatment: impl Into<ArrayRef<'a>>, propensity: impl Into<ArrayRef<'a>>) -> OverlapDiagnostics<'a> {
@@ -708,7 +708,7 @@ impl<'a> QiniAucScore<'a> {
 
 static F_QINI_AUC_SCORE: FunctionCell = FunctionCell::new(c"qini_auc_score");
 
-/// Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+/// Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 ///
 /// Its outputs: `value` (data). Optional arguments through [`Check`].
 pub fn check<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>) -> Check<'a> {
@@ -8696,7 +8696,7 @@ pub mod astro {
     }
 
     impl<'a> HaversineDistance<'a> {
-        /// The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean Earth radius (m) (default `6371008.8`).
+        /// The sphere's radius, which must be positive; the default is the mean Earth radius (m) (default `6371008.8`).
         pub fn radius(mut self, radius: f64) -> Self {
             let call = &mut self.call;
             call.value(c"radius", Value::Float(radius));
@@ -10455,7 +10455,7 @@ pub mod causal {
 
     static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], &[OutputForm { name: "band", nested: true, ..OutputForm::BASE }]);
 
-    /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+    /// Overlap and balance diagnostics of a propensity score, as an OverlapResult.
     ///
     /// Its outputs: `propensity_min` (array), `propensity_max` (array), `propensity_mean` (array), `common_support` (array), `n_outside_support` (scalar), `effective_sample_size` (array), `smd_unweighted` (data), `smd_weighted` (data). Optional arguments through [`OverlapDiagnostics`].
     pub fn overlap_diagnostics<'a>(treatment: impl Into<ArrayRef<'a>>, propensity: impl Into<ArrayRef<'a>>) -> OverlapDiagnostics<'a> {
@@ -13858,7 +13858,7 @@ pub mod image {
     }
 
     impl<'a> Resize<'a> {
-        /// Spline order 0 to 5 (None: 1; checked by the entry in skimage's words) (default `None`).
+        /// Spline order 0 to 5 (None: 1); another value is refused with scikit-image's message (default `None`).
         pub fn order(mut self, order: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"order", match order { Some(v) => Value::Int(v), None => Value::None });
@@ -13989,7 +13989,7 @@ pub mod image {
             self
         }
 
-        /// How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by the entry with skimage's words) (default `'reflect'`).
+        /// How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', as in scikit-image (default `'reflect'`).
         pub fn mode(mut self, mode: &str) -> Self {
             let call = &mut self.call;
             call.value(c"mode", Value::Text(mode.to_owned()));
@@ -14090,7 +14090,7 @@ pub mod image {
             self
         }
 
-        /// Spline order 0 to 5 (checked by the entry in scipy's words) (default `3`).
+        /// Spline order 0 to 5; another value is refused with scipy's message (default `3`).
         pub fn order(mut self, order: i64) -> Self {
             let call = &mut self.call;
             call.value(c"order", Value::Int(order));

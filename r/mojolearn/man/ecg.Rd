@@ -14,7 +14,7 @@
 \item calc_mean_hr(rr, fs = NULL, min_rr = NULL, max_rr = NULL, rr_units = "samples", ...): Mean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr).
 \item hrv_time_domain(qrs_locs, fs, ...): Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50 (percent) and the mean heart rate (beats per minute).
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(ecg)
 }

@@ -133,7 +133,7 @@ comptime FN_CAUSAL_COMPUTE_PROPENSITY_SCORE_P_MODEL_HANDLE_FAMILY = 54
 comptime FN_CAUSAL_COMPUTE_PROPENSITY_SCORE_P_MODEL_GIVEN_PARAM = "p_model"
 #: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 comptime FN_CAUSAL_TRIM_PROPENSITY = "causal.trim_propensity"
-#: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+#: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 comptime FN_CAUSAL_OVERLAP_DIAGNOSTICS = "causal.overlap_diagnostics"
 #: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
 comptime FN_CAUSAL_UPLIFT_CURVE = "causal.uplift_curve"
@@ -154,7 +154,7 @@ comptime FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_HANDLE_FAMILY = 54
 comptime FN_COMPUTE_PROPENSITY_SCORE_P_MODEL_GIVEN_PARAM = "p_model"
 #: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 comptime FN_TRIM_PROPENSITY = "trim_propensity"
-#: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+#: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 comptime FN_OVERLAP_DIAGNOSTICS = "overlap_diagnostics"
 #: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
 comptime FN_UPLIFT_CURVE = "uplift_curve"
@@ -168,7 +168,7 @@ comptime FN_PERFECT_QINI_CURVE = "perfect_qini_curve"
 comptime FN_UPLIFT_AUC_SCORE = "uplift_auc_score"
 #: The area under the Qini curve, normalized by the perfect Qini curve's.
 comptime FN_QINI_AUC_SCORE = "qini_auc_score"
-#: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+#: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 comptime FN_CHECK = "check"
 #: Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
 comptime FN_RECIPE = "recipe"

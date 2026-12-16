@@ -16,7 +16,7 @@ fit_predict(.model, ...)
 \item{sample_weight}{optional weights, one per row.}
 \item{...}{the fit method's keywords, by name.}
 }
-\value{the training rows' output (cluster numbers from 1 for a clusterer).}
+\value{the training rows' output (a clusterer's cluster labels, numbered from 0). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 if (mojolearn_available()) {
   X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)

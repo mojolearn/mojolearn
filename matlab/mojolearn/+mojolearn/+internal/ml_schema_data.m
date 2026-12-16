@@ -17603,9 +17603,10 @@ s.role = 'regressor';
 s.family = 'EXTRA_TREES';
 s.construct_input = '';
 s.param_names = {'estimator', 'offsets', 'colid', 'quesval', 'left_child', 'leaves', 'n_features', 'n_trees', 'num_outputs', ...
-    'classes', 'device', 'inference_engine'};
-s.param_types = {'str', 'array', 'array', 'array', 'array', 'array', 'int', 'int', 'int', 'array|None', 'str|None', 'str'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
+    'classes', 'device', 'inference_engine', 'n_node_samples'};
+s.param_types = {'str', 'array', 'array', 'array', 'array', 'array', 'int', 'int', 'int', 'array|None', 'str|None', 'str', ...
+    'array|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'n_trees', 'model_sha256', 'classes_', 'n_classes_', 'estimator', 'device', ...
     'inference_engine'};
 s.states = cell(1, 0);

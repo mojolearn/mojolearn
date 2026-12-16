@@ -11,7 +11,7 @@
 \item linprog(c, A_ub = NULL, b_ub = NULL, A_eq = NULL, b_eq = NULL, bounds = NULL, method = "simplex", callback = NULL, options = NULL, x0 = NULL, integrality = NULL, ..., numeric_mode = NULL, device = NULL): The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
 \item minimize(fun, x0, args_0 = NULL, args_1 = NULL, args_2 = NULL, method = "L-BFGS-B", jac = NULL, bounds = NULL, tol = NULL, options = NULL, ..., constraints = NULL, user_objective = NULL, user_objective_int_words = NULL, user_objective_float_words = NULL, user_objective_parameters = NULL, numeric_mode = NULL, device = NULL): Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(optimize_fns)
 }

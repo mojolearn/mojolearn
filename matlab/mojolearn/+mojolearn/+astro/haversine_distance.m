@@ -6,7 +6,7 @@ function varargout = haversine_distance(varargin)
 %     lon1: an array (F32).
 %     lat2: an array (F32).
 %     lon2: an array (F32).
-%     radius: The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean Earth radius (m) (float, default 6371008.8).
+%     radius: The sphere's radius, which must be positive; the default is the mean Earth radius (m) (float, default 6371008.8).
 %     deg: Angles in degrees (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

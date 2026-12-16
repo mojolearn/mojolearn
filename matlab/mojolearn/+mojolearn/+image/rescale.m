@@ -5,7 +5,7 @@ function varargout = rescale(varargin)
 %     image: an array (labels/U8/U32).
 %     scale: One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python reads it) (int|float|list|tuple, required).
 %     order: Spline order 0 to 5 (None: 1) (int|None, default null).
-%     mode: How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by the entry with skimage's words) (str, default "reflect").
+%     mode: How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', as in scikit-image (str, default "reflect").
 %     cval: The value outside the edges under mode='constant' (int|float, default 0.0).
 %     clip: Clip the output to the input's range (bool, default true).
 %     preserve_range: Keep an integer image's values (bool, default false).

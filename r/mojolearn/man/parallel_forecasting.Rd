@@ -12,7 +12,7 @@
 \item predict_exponential_smoothing(estimator, start, end, ..., index = NULL, devices = c(0.0), series_per_shard = 1): Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.
 \item forecast_exponential_smoothing(estimator, h = 1, ..., index = NULL, devices = c(0.0), series_per_shard = 1): Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(parallel_forecasting)
 }

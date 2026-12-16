@@ -20,7 +20,7 @@
 \item learning_curve(estimator, X, y, ..., groups = NULL, train_sizes = c(0.1, 0.325, 0.55, 0.775, 1.0), cv = NULL, scoring = NULL, n_jobs = NULL, shuffle = FALSE, random_state = NULL, error_score = NULL, return_times = FALSE, device = NULL): Training and test scores for growing training-set sizes.
 \item permutation_test_score(estimator, X, y, ..., groups = NULL, cv = NULL, n_permutations = 100, n_jobs = NULL, random_state = 0, verbose = 0, scoring = NULL, fit_params = NULL, params = NULL, device = NULL): Test the significance of a cross-validated score by permuting y.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(model_selection)
 }
