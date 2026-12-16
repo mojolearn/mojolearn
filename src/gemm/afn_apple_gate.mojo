@@ -42,8 +42,9 @@ comptime AFN_GEMM_BF16_MMA = AFN_GEMM_APPLE
 # the fp32 arm's name: the folded constants AFN_GEMM_EPILOGUE and AFN_GEMM_FP32_MMA (False in every build), the
 # entries afn_gemm_fused_into and afn_gemm_fp32_into (only returned False), the epilogue codes 1-6 and the public
 # linalg_fast.matmul_fused / has_fused that only refused deleted 2026-12-16; code recoverable at 83a4028f3c.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch, then
-# git show 83a4028f3c for the public functions; see docs/TOMBSTONES.md.
+# Restore: git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.public-names.patch (back
+# to 83a4028f3c, then rerun the generators), then the define itself with
+# ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch; see docs/TOMBSTONES.md.
 #: lane/identical-gemm-ktail (2026-10-15), FAST default (was A/B define
 #: `-D MOJOLEARN_GEMM_FAST_RAGGED_K`). FAST Apple fp32 GEMMs whose `k` is not
 #: a whole number of this kernel's windows (`k % AFN_GEMM_KB != 0`) run on
