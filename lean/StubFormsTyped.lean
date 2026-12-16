@@ -214,9 +214,6 @@ def main : IO UInt32 := do
   case "co_occurrence" do
     let _ ← Mojolearn.coOccurrence (coords := (typedArray 2 0)) (clusters := (typedArray 1 10)) (nSplits := Arg.given (.int 2)) (backend := Arg.given (.text "a")) (showProgressBar := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function co_occurrence", []), ("array coords", ["rank=2", "shape=2x2", "sum=10"]), ("array clusters", ["rank=1", "shape=3", "sum=36"]), ("value n_splits", ["kind=INT", "integer=2"]), ("value backend", ["kind=TEXT", "text=a"]), ("value show_progress_bar", ["kind=BOOL", "number=0"])]
-  case "host_model" do
-    let _ ← Mojolearn.hostModel (path := Arg.given (.text "a"))
-    return checkRecord (← lastRecord) [("function host_model", []), ("value path", ["kind=TEXT", "text=a"])]
   case "host_predict" do
     let _ ← Mojolearn.hostPredict (X := (typedArray 2 0)) (path := Arg.given (.text "a"))
     return checkRecord (← lastRecord) [("function host_predict", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value path", ["kind=TEXT", "text=a"])]
@@ -238,6 +235,9 @@ def main : IO UInt32 := do
   case "linalg.svd" do
     let _ ← Mojolearn.Linalg.svd (a := (typedArray 2 0)) (fullMatrices := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function linalg.svd", []), ("array a", ["rank=2", "shape=2x2", "sum=10"]), ("value full_matrices", ["kind=BOOL", "number=0"])]
+  case "linalg.expm_multiply" do
+    let _ ← Mojolearn.Linalg.expmMultiply (A := (typedArray 1 0)) (B := (typedArray 1 10)) (u := (Option.some (typedArray 1 20))) (start := Arg.given (.float 0.5)) (num := Arg.given (.int 2)) (endpoint := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function linalg.expm_multiply", []), ("array A", ["rank=1", "shape=3", "sum=6"]), ("array B", ["rank=1", "shape=3", "sum=36"]), ("array u", ["rank=1", "shape=3", "sum=66"]), ("value start", ["kind=FLOAT", "number=0.5"]), ("value num", ["kind=INT", "integer=2"]), ("value endpoint", ["kind=BOOL", "number=1"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

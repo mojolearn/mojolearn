@@ -181,7 +181,7 @@ const _F_ripley = _Function("ripley")
 const _F_nhood_enrichment = _Function("nhood_enrichment")
 const _F_co_occurrence = _Function("co_occurrence")
 const _F_adapters_h5ad_read_h5ad = _Function("adapters.h5ad.read_h5ad"; by_key = String["elements"])
-const _F_host_model = _Function("host_model")
+const _F_host_model = _Function("host_model"; sizes = String["model_family"], state_rows = String["model"])
 const _F_host_predict = _Function("host_predict")
 const _F_host_predict_proba = _Function("host_predict_proba")
 const _F_image_resize = _Function("image.resize")
@@ -885,7 +885,7 @@ export verify_check_model
 """
     lu_factor(a; numeric_mode, device, kwargs...)
 
-LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 
 - `a`: an array (F32).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -898,21 +898,23 @@ lu_factor(a; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs.
 export lu_factor
 
 """
-    lu_solve(b; lu_and_piv, lu, piv, trans, numeric_mode, device, kwargs...)
+    lu_solve(b; lu_and_piv, lu, piv, a, pair, trans, numeric_mode, device, kwargs...)
 
 Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
 
 - `lu`: an array (F32), optional.
 - `piv`: an array (I32), optional.
+- `a`: an array (F32), optional.
 - `b`: an array (F32).
 - `lu_and_piv` (default `nothing`): lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
+- `pair` (default `0`): With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
 - `trans` (default `0`): 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (x).
 """
-lu_solve(b; lu_and_piv, lu = nothing, piv = nothing, trans = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lu_solve, (lu = lu, piv = piv, b = b), (lu_and_piv = lu_and_piv, trans = trans, numeric_mode = numeric_mode, device = device), kwargs)
+lu_solve(b; lu_and_piv, lu = nothing, piv = nothing, a = nothing, pair = Mojolearn._UNSET, trans = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lu_solve, (lu = lu, piv = piv, a = a, b = b), (lu_and_piv = lu_and_piv, pair = pair, trans = trans, numeric_mode = numeric_mode, device = device), kwargs)
 
 export lu_solve
 
@@ -5654,7 +5656,7 @@ Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz
 - `source` (required): A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC, AFNI), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
 - `slice_axis` (default `2`): For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice.
 
-Returns its output, or a NamedTuple of its outputs by name (array, affine, spacing, orientation, slice_axis, format, header, files, dtype).
+Returns its output, or a NamedTuple of its outputs by name (array, affine, spacing, orientation, slice_axis, format, header, files, dtype, geometry).
 """
 read_image(; source, slice_axis = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_read_image, NamedTuple(), (source = source, slice_axis = slice_axis), kwargs)
 
@@ -5666,7 +5668,7 @@ Read a label map as 2-D slices: a volume file or a DICOM series, as for read_ima
 - `source` (required): A volume file or a DICOM series, as for read_image.
 - `slice_axis` (default `2`): As for read_image; use the same value as for the images.
 
-Returns its output, or a NamedTuple of its outputs by name (array, affine, spacing, orientation, slice_axis, format, header, files, dtype).
+Returns its output, or a NamedTuple of its outputs by name (array, affine, spacing, orientation, slice_axis, format, header, files, dtype, geometry).
 """
 read_mask(; source, slice_axis = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_read_mask, NamedTuple(), (source = source, slice_axis = slice_axis), kwargs)
 
@@ -5699,47 +5701,47 @@ Returns its output, or a NamedTuple of its outputs by name (X, masks).
 read_pairs(; images, masks, classes, slice_axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_read_pairs, NamedTuple(), (images = images, masks = masks, classes = classes, slice_axis = slice_axis, device = device), kwargs)
 
 """
-    write_nifti(labels; like, path, dtype, kwargs...)
+    write_nifti(labels, like; path, dtype, kwargs...)
 
 Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
 
 - `labels`: an array (I32/I64/U8/F32/F64).
-- `like` (required): The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file).
+- `like`: an array (U8).
 - `path` (required): The file to write (.nii or .nii.gz).
 - `dtype` (default `"uint8"`): The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64).
 
 Returns its output, or a NamedTuple of its outputs by name (path).
 """
-write_nifti(labels; like, path, dtype = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_write_nifti, (labels = labels,), (like = like, path = path, dtype = dtype), kwargs)
+write_nifti(labels, like; path, dtype = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_write_nifti, (labels = labels, like = like), (path = path, dtype = dtype), kwargs)
 
 """
-    write_dicom(labels; like, directory, series_description, kwargs...)
+    write_dicom(labels, like; directory, series_description, kwargs...)
 
 Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
 
 - `labels`: an array (I32/I64/U8/F32/F64).
-- `like` (required): The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM).
+- `like`: an array (U8).
 - `directory` (required): Directory for the new files (created when missing).
 - `series_description` (default `"Mojolearn segmentation"`): The new series' description.
 
 Returns its output, or a NamedTuple of its outputs by name (files).
 """
-write_dicom(labels; like, directory, series_description = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_write_dicom, (labels = labels,), (like = like, directory = directory, series_description = series_description), kwargs)
+write_dicom(labels, like; directory, series_description = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_write_dicom, (labels = labels, like = like), (directory = directory, series_description = series_description), kwargs)
 
 """
-    write_mask(labels; like, destination, dtype, series_description, kwargs...)
+    write_mask(labels, like; destination, dtype, series_description, kwargs...)
 
 Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
 
 - `labels`: an array (I32/I64/U8/F32/F64).
-- `like` (required): The image the labels were predicted from (read_image's RESULT handle).
+- `like`: an array (U8).
 - `destination` (required): A file for a NIfTI image, a directory for a DICOM series.
 - `dtype` (default `nothing`): write_nifti's dtype (None: its default, 'uint8').
 - `series_description` (default `nothing`): write_dicom's series_description (None: its default).
 
 Returns its output, or a NamedTuple of its outputs by name (written).
 """
-write_mask(labels; like, destination, dtype = Mojolearn._UNSET, series_description = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_write_mask, (labels = labels,), (like = like, destination = destination, dtype = dtype, series_description = series_description), kwargs)
+write_mask(labels, like; destination, dtype = Mojolearn._UNSET, series_description = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_write_mask, (labels = labels, like = like), (destination = destination, dtype = dtype, series_description = series_description), kwargs)
 
 end # @eval AdaptersMedimage
 

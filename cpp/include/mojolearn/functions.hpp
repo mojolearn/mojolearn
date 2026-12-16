@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(467527544695678062LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(349039788970192323LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2359,7 +2359,7 @@ struct lu_factor_params {
     detail::Pack pack() const { return detail::pack_fields<lu_factor_params>(*this, false, {{"numeric_mode", &lu_factor_params::numeric_mode}, {"device", &lu_factor_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 /// Python: lu_factor(a, *, numeric_mode=None, device=None). Returns the outputs by name: lu (data), piv (data), singular (data), pair (data), a (data, when given).
 inline Outputs lu_factor(const Input &a, const lu_factor_params &params = lu_factor_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("lu_factor");  // found once per process
@@ -2376,21 +2376,22 @@ inline Outputs lu_factor(const Input &a, const lu_factor_params &params = lu_fac
 /// The parameters of lu_solve (Python's names); a field left unset is not sent: the core's default applies.
 struct lu_solve_params {
     std::optional<Value> lu_and_piv;  ///< int or None, default None: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
+    std::optional<Value> pair;  ///< int, default 0: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
     std::optional<Value> trans;  ///< int or float or bool, default 0: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lu_solve_params>(*this, false, {{"lu_and_piv", &lu_solve_params::lu_and_piv}, {"trans", &lu_solve_params::trans}, {"numeric_mode", &lu_solve_params::numeric_mode}, {"device", &lu_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<lu_solve_params>(*this, false, {{"lu_and_piv", &lu_solve_params::lu_and_piv}, {"pair", &lu_solve_params::pair}, {"trans", &lu_solve_params::trans}, {"numeric_mode", &lu_solve_params::numeric_mode}, {"device", &lu_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-/// Python: lu_solve(lu_and_piv=None, b, *, lu=None, piv=None, trans=0, numeric_mode=None, device=None). Returns the array x (F32 [...]).
-inline AnyArray lu_solve(const Input &b, const Input &lu = Input(), const Input &piv = Input(), const lu_solve_params &params = lu_solve_params(), const Keywords &keywords = Keywords()) {
+/// Python: lu_solve(lu_and_piv=None, b, *, lu=None, piv=None, a=None, pair=0, trans=0, numeric_mode=None, device=None). Returns the array x (F32 [...]).
+inline AnyArray lu_solve(const Input &b, const Input &lu = Input(), const Input &piv = Input(), const Input &a = Input(), const lu_solve_params &params = lu_solve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("lu_solve");  // found once per process
-    static const char *const names[] = {"b", "lu", "piv"};
-    const Input arrays[] = {b, lu, piv};
+    static const char *const names[] = {"b", "lu", "piv", "a"};
+    const Input arrays[] = {b, lu, piv, a};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 4, values);
     return answer.take(0);
 }
 
@@ -3392,13 +3393,13 @@ struct host_model_params {
 };
 
 /// Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
-/// Python: host_model(path). Returns the number model.
-inline double host_model(const host_model_params &params = host_model_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("host_model");  // found once per process
+/// Python: host_model(path). Returns the outputs by name: model (data).
+inline Outputs host_model(const host_model_params &params = host_model_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("host_model", {}, {{"model", true, false, 0, "", false, false}, {"model_family", false, false, 0, "", false, true}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.scalar(std::size_t{0});
+    return answer;
 }
 
 
@@ -5236,7 +5237,7 @@ struct read_image_params {
 };
 
 /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
-/// Python: read_image(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
+/// Python: read_image(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data), geometry (data).
 inline Outputs read_image(const read_image_params &params = read_image_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.read_image");  // found once per process
     detail::Pack values = params.pack();
@@ -5259,7 +5260,7 @@ struct read_mask_params {
 };
 
 /// Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
-/// Python: read_mask(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
+/// Python: read_mask(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data), geometry (data).
 inline Outputs read_mask(const read_mask_params &params = read_mask_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.read_mask");  // found once per process
     detail::Pack values = params.pack();
@@ -5327,21 +5328,20 @@ namespace medimage {
 
 /// The parameters of write_nifti (Python's names); a field left unset is not sent: the core's default applies.
 struct write_nifti_params {
-    std::optional<Value> like;  ///< int, required: The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file).
     std::optional<Value> path;  ///< str, required: The file to write (.nii or .nii.gz).
     std::optional<Value> dtype;  ///< str or None, default 'uint8': The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64).
-    detail::Pack pack() const { return detail::pack_fields<write_nifti_params>(*this, false, {{"like", &write_nifti_params::like}, {"path", &write_nifti_params::path}, {"dtype", &write_nifti_params::dtype}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<write_nifti_params>(*this, false, {{"path", &write_nifti_params::path}, {"dtype", &write_nifti_params::dtype}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
 /// Python: write_nifti(labels, like, path, *, dtype='uint8'). Returns the texts path.
-inline std::vector<std::string> write_nifti(const Input &labels, const write_nifti_params &params = write_nifti_params(), const Keywords &keywords = Keywords()) {
+inline std::vector<std::string> write_nifti(const Input &labels, const Input &like, const write_nifti_params &params = write_nifti_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.write_nifti");  // found once per process
-    static const char *const names[] = {"labels"};
-    const Input arrays[] = {labels};
+    static const char *const names[] = {"labels", "like"};
+    const Input arrays[] = {labels, like};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.texts("path");
 }
 
@@ -5353,21 +5353,20 @@ namespace medimage {
 
 /// The parameters of write_dicom (Python's names); a field left unset is not sent: the core's default applies.
 struct write_dicom_params {
-    std::optional<Value> like;  ///< int, required: The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM).
     std::optional<Value> directory;  ///< str, required: Directory for the new files (created when missing).
     std::optional<Value> series_description;  ///< str, default 'Mojolearn segmentation': The new series' description.
-    detail::Pack pack() const { return detail::pack_fields<write_dicom_params>(*this, false, {{"like", &write_dicom_params::like}, {"directory", &write_dicom_params::directory}, {"series_description", &write_dicom_params::series_description}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<write_dicom_params>(*this, false, {{"directory", &write_dicom_params::directory}, {"series_description", &write_dicom_params::series_description}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
 /// Python: write_dicom(labels, like, directory, *, series_description='Mojolearn segmentation'). Returns the texts files.
-inline std::vector<std::string> write_dicom(const Input &labels, const write_dicom_params &params = write_dicom_params(), const Keywords &keywords = Keywords()) {
+inline std::vector<std::string> write_dicom(const Input &labels, const Input &like, const write_dicom_params &params = write_dicom_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.write_dicom");  // found once per process
-    static const char *const names[] = {"labels"};
-    const Input arrays[] = {labels};
+    static const char *const names[] = {"labels", "like"};
+    const Input arrays[] = {labels, like};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.texts("files");
 }
 
@@ -5379,22 +5378,21 @@ namespace medimage {
 
 /// The parameters of write_mask (Python's names); a field left unset is not sent: the core's default applies.
 struct write_mask_params {
-    std::optional<Value> like;  ///< int, required: The image the labels were predicted from (read_image's RESULT handle).
     std::optional<Value> destination;  ///< str, required: A file for a NIfTI image, a directory for a DICOM series.
     std::optional<Value> dtype;  ///< str or None, default None: write_nifti's dtype (None: its default, 'uint8').
     std::optional<Value> series_description;  ///< str or None, default None: write_dicom's series_description (None: its default).
-    detail::Pack pack() const { return detail::pack_fields<write_mask_params>(*this, false, {{"like", &write_mask_params::like}, {"destination", &write_mask_params::destination}, {"dtype", &write_mask_params::dtype}, {"series_description", &write_mask_params::series_description}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<write_mask_params>(*this, false, {{"destination", &write_mask_params::destination}, {"dtype", &write_mask_params::dtype}, {"series_description", &write_mask_params::series_description}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
 /// Python: write_mask(labels, like, destination, *, dtype=None, series_description=None). Returns the texts written.
-inline std::vector<std::string> write_mask(const Input &labels, const write_mask_params &params = write_mask_params(), const Keywords &keywords = Keywords()) {
+inline std::vector<std::string> write_mask(const Input &labels, const Input &like, const write_mask_params &params = write_mask_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.write_mask");  // found once per process
-    static const char *const names[] = {"labels"};
-    const Input arrays[] = {labels};
+    static const char *const names[] = {"labels", "like"};
+    const Input arrays[] = {labels, like};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.texts("written");
 }
 

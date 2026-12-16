@@ -3,7 +3,7 @@ function varargout = write_dicom(varargin)
 %   [files] = mojolearn.adapters.medimage.write_dicom(labels, like, directory, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     labels: an array (I32/I64/U8/F32/F64).
-%     like: The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM) (int, required).
+%     like: an array (U8).
 %     directory: Directory for the new files (created when missing) (str, required).
 %     series_description: The new series' description (str, default "Mojolearn segmentation").
 %   Outputs, in this order: files

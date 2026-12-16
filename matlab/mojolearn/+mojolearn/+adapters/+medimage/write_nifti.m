@@ -3,7 +3,7 @@ function varargout = write_nifti(varargin)
 %   [path] = mojolearn.adapters.medimage.write_nifti(labels, like, path, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     labels: an array (I32/I64/U8/F32/F64).
-%     like: The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file) (int, required).
+%     like: an array (U8).
 %     path: The file to write (.nii or .nii.gz) (str, required).
 %     dtype: The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64) (str|None, default "uint8").
 %   Outputs, in this order: path

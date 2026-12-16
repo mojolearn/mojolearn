@@ -11,7 +11,7 @@ from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
-from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_QUATERNION_TO_MATRIX, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_CONNECTED_COMPONENTS, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CO_OCCURRENCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE, FN_FFT_FFT, FN_FFT_FFTFREQ, FN_FFT_FFTN, FN_FINGERPRINT_DISTANCES, FN_HOST_MODEL, FN_HOST_PREDICT, FN_IMAGE_MAP_COORDINATES, FN_IMAGE_SPLINE_FILTER, FN_LINALG_DEQUANTIZE_INT15, FN_LINALG_NUMERIC_MODE, FN_LINALG_PROFILE, FN_LINALG_SVD, FN_LSTSQ, FN_NEIGHBORS_GRAPH, FN_NHOOD_ENRICHMENT, FN_RANDOMIZED_SVD, FN_RIPLEY, FN_SPARSE_ENCODE, FN_SPATIAL_NEIGHBORS, FN_STANDARD_BINS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH, FN_TANIMOTO_SIMILARITY
+from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_QUATERNION_TO_MATRIX, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_CONNECTED_COMPONENTS, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CO_OCCURRENCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE, FN_FFT_FFT, FN_FFT_FFTFREQ, FN_FFT_FFTN, FN_FINGERPRINT_DISTANCES, FN_HOST_PREDICT, FN_IMAGE_MAP_COORDINATES, FN_IMAGE_SPLINE_FILTER, FN_LINALG_DEQUANTIZE_INT15, FN_LINALG_EXPM_MULTIPLY, FN_LINALG_NUMERIC_MODE, FN_LINALG_PROFILE, FN_LINALG_SVD, FN_LSTSQ, FN_NEIGHBORS_GRAPH, FN_NHOOD_ENRICHMENT, FN_RANDOMIZED_SVD, FN_RIPLEY, FN_SPARSE_ENCODE, FN_SPATIAL_NEIGHBORS, FN_STANDARD_BINS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH, FN_TANIMOTO_SIMILARITY
 from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, ConstantLR, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, ExponentialLR, HFConfig, Halton, HostGBDT, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, OneCycleLR, QuadraticDiscriminantAnalysis, RBF, RealSHT, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StepLR, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor, WarmupLinearLR
 
 
@@ -1211,36 +1211,18 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "co_occurrence", String(e))
-    # host_model
+    # host_predict
     var keys55: List[String] = ["path"]
     var values55 = List[SchemaValue]()
     values55.append(named_text("a"))
-    var akeys55: List[String] = []
+    var akeys55: List[String] = ["X"]
     var arrays55 = List[FunctionArray]()
-    var heads55: List[String] = ["function host_model", "value path"]
-    var parts55: List[String] = ["", "kind=TEXT|text=a"]
+    arrays55.append(typed_array(2, 0.0))
+    var heads55: List[String] = ["function host_predict", "array X", "value path"]
+    var parts55: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=a"]
     try:
-        _ = function_call(function_id(FN_HOST_MODEL), keys55, values55, akeys55, arrays55)
+        _ = function_call(function_id(FN_HOST_PREDICT), keys55, values55, akeys55, arrays55)
         if check(last_record(), heads55, parts55):
-            print("PASS", "host_model")
-        else:
-            failures += 1
-            print("FAIL", "host_model")
-    except e:
-        failures += 1
-        print("FAIL", "host_model", String(e))
-    # host_predict
-    var keys56: List[String] = ["path"]
-    var values56 = List[SchemaValue]()
-    values56.append(named_text("a"))
-    var akeys56: List[String] = ["X"]
-    var arrays56 = List[FunctionArray]()
-    arrays56.append(typed_array(2, 0.0))
-    var heads56: List[String] = ["function host_predict", "array X", "value path"]
-    var parts56: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=a"]
-    try:
-        _ = function_call(function_id(FN_HOST_PREDICT), keys56, values56, akeys56, arrays56)
-        if check(last_record(), heads56, parts56):
             print("PASS", "host_predict")
         else:
             failures += 1
@@ -1249,20 +1231,20 @@ def main() raises:
         failures += 1
         print("FAIL", "host_predict", String(e))
     # image.map_coordinates
-    var keys57: List[String] = ["order", "cval", "prefilter"]
-    var values57 = List[SchemaValue]()
-    values57.append(named_int(2))
-    values57.append(named_float(0.5))
-    values57.append(named_bool(False))
-    var akeys57: List[String] = ["input", "coordinates"]
-    var arrays57 = List[FunctionArray]()
-    arrays57.append(typed_array(1, 0.0))
-    arrays57.append(typed_array(1, 10.0))
-    var heads57: List[String] = ["function image.map_coordinates", "array input", "array coordinates", "value order", "value cval", "value prefilter"]
-    var parts57: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var keys56: List[String] = ["order", "cval", "prefilter"]
+    var values56 = List[SchemaValue]()
+    values56.append(named_int(2))
+    values56.append(named_float(0.5))
+    values56.append(named_bool(False))
+    var akeys56: List[String] = ["input", "coordinates"]
+    var arrays56 = List[FunctionArray]()
+    arrays56.append(typed_array(1, 0.0))
+    arrays56.append(typed_array(1, 10.0))
+    var heads56: List[String] = ["function image.map_coordinates", "array input", "array coordinates", "value order", "value cval", "value prefilter"]
+    var parts56: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_IMAGE_MAP_COORDINATES), keys57, values57, akeys57, arrays57)
-        if check(last_record(), heads57, parts57):
+        _ = function_call(function_id(FN_IMAGE_MAP_COORDINATES), keys56, values56, akeys56, arrays56)
+        if check(last_record(), heads56, parts56):
             print("PASS", "image.map_coordinates")
         else:
             failures += 1
@@ -1271,17 +1253,17 @@ def main() raises:
         failures += 1
         print("FAIL", "image.map_coordinates", String(e))
     # image.spline_filter
-    var keys58: List[String] = ["order"]
-    var values58 = List[SchemaValue]()
-    values58.append(named_int(2))
-    var akeys58: List[String] = ["input"]
-    var arrays58 = List[FunctionArray]()
-    arrays58.append(typed_array(1, 0.0))
-    var heads58: List[String] = ["function image.spline_filter", "array input", "value order"]
-    var parts58: List[String] = ["", "rank=1|shape=3|sum=6", "kind=INT|integer=2"]
+    var keys57: List[String] = ["order"]
+    var values57 = List[SchemaValue]()
+    values57.append(named_int(2))
+    var akeys57: List[String] = ["input"]
+    var arrays57 = List[FunctionArray]()
+    arrays57.append(typed_array(1, 0.0))
+    var heads57: List[String] = ["function image.spline_filter", "array input", "value order"]
+    var parts57: List[String] = ["", "rank=1|shape=3|sum=6", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_IMAGE_SPLINE_FILTER), keys58, values58, akeys58, arrays58)
-        if check(last_record(), heads58, parts58):
+        _ = function_call(function_id(FN_IMAGE_SPLINE_FILTER), keys57, values57, akeys57, arrays57)
+        if check(last_record(), heads57, parts57):
             print("PASS", "image.spline_filter")
         else:
             failures += 1
@@ -1290,15 +1272,15 @@ def main() raises:
         failures += 1
         print("FAIL", "image.spline_filter", String(e))
     # linalg.numeric_mode
-    var keys59: List[String] = []
-    var values59 = List[SchemaValue]()
-    var akeys59: List[String] = []
-    var arrays59 = List[FunctionArray]()
-    var heads59: List[String] = ["function linalg.numeric_mode"]
-    var parts59: List[String] = [""]
+    var keys58: List[String] = []
+    var values58 = List[SchemaValue]()
+    var akeys58: List[String] = []
+    var arrays58 = List[FunctionArray]()
+    var heads58: List[String] = ["function linalg.numeric_mode"]
+    var parts58: List[String] = [""]
     try:
-        _ = function_call(function_id(FN_LINALG_NUMERIC_MODE), keys59, values59, akeys59, arrays59)
-        if check(last_record(), heads59, parts59):
+        _ = function_call(function_id(FN_LINALG_NUMERIC_MODE), keys58, values58, akeys58, arrays58)
+        if check(last_record(), heads58, parts58):
             print("PASS", "linalg.numeric_mode")
         else:
             failures += 1
@@ -1307,15 +1289,15 @@ def main() raises:
         failures += 1
         print("FAIL", "linalg.numeric_mode", String(e))
     # linalg.profile
-    var keys60: List[String] = []
-    var values60 = List[SchemaValue]()
-    var akeys60: List[String] = []
-    var arrays60 = List[FunctionArray]()
-    var heads60: List[String] = ["function linalg.profile"]
-    var parts60: List[String] = [""]
+    var keys59: List[String] = []
+    var values59 = List[SchemaValue]()
+    var akeys59: List[String] = []
+    var arrays59 = List[FunctionArray]()
+    var heads59: List[String] = ["function linalg.profile"]
+    var parts59: List[String] = [""]
     try:
-        _ = function_call(function_id(FN_LINALG_PROFILE), keys60, values60, akeys60, arrays60)
-        if check(last_record(), heads60, parts60):
+        _ = function_call(function_id(FN_LINALG_PROFILE), keys59, values59, akeys59, arrays59)
+        if check(last_record(), heads59, parts59):
             print("PASS", "linalg.profile")
         else:
             failures += 1
@@ -1324,18 +1306,18 @@ def main() raises:
         failures += 1
         print("FAIL", "linalg.profile", String(e))
     # linalg.dequantize_int15
-    var keys61: List[String] = []
-    var values61 = List[SchemaValue]()
-    var akeys61: List[String] = ["hi", "lo", "exponents"]
-    var arrays61 = List[FunctionArray]()
-    arrays61.append(typed_array(2, 0.0))
-    arrays61.append(typed_array(2, 10.0))
-    arrays61.append(typed_array(1, 20.0))
-    var heads61: List[String] = ["function linalg.dequantize_int15", "array hi", "array lo", "array exponents"]
-    var parts61: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=1|shape=3|sum=66"]
+    var keys60: List[String] = []
+    var values60 = List[SchemaValue]()
+    var akeys60: List[String] = ["hi", "lo", "exponents"]
+    var arrays60 = List[FunctionArray]()
+    arrays60.append(typed_array(2, 0.0))
+    arrays60.append(typed_array(2, 10.0))
+    arrays60.append(typed_array(1, 20.0))
+    var heads60: List[String] = ["function linalg.dequantize_int15", "array hi", "array lo", "array exponents"]
+    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=1|shape=3|sum=66"]
     try:
-        _ = function_call(function_id(FN_LINALG_DEQUANTIZE_INT15), keys61, values61, akeys61, arrays61)
-        if check(last_record(), heads61, parts61):
+        _ = function_call(function_id(FN_LINALG_DEQUANTIZE_INT15), keys60, values60, akeys60, arrays60)
+        if check(last_record(), heads60, parts60):
             print("PASS", "linalg.dequantize_int15")
         else:
             failures += 1
@@ -1344,17 +1326,17 @@ def main() raises:
         failures += 1
         print("FAIL", "linalg.dequantize_int15", String(e))
     # linalg.svd
-    var keys62: List[String] = ["full_matrices"]
-    var values62 = List[SchemaValue]()
-    values62.append(named_bool(False))
-    var akeys62: List[String] = ["a"]
-    var arrays62 = List[FunctionArray]()
-    arrays62.append(typed_array(2, 0.0))
-    var heads62: List[String] = ["function linalg.svd", "array a", "value full_matrices"]
-    var parts62: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=0"]
+    var keys61: List[String] = ["full_matrices"]
+    var values61 = List[SchemaValue]()
+    values61.append(named_bool(False))
+    var akeys61: List[String] = ["a"]
+    var arrays61 = List[FunctionArray]()
+    arrays61.append(typed_array(2, 0.0))
+    var heads61: List[String] = ["function linalg.svd", "array a", "value full_matrices"]
+    var parts61: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_LINALG_SVD), keys62, values62, akeys62, arrays62)
-        if check(last_record(), heads62, parts62):
+        _ = function_call(function_id(FN_LINALG_SVD), keys61, values61, akeys61, arrays61)
+        if check(last_record(), heads61, parts61):
             print("PASS", "linalg.svd")
         else:
             failures += 1
@@ -1362,6 +1344,29 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "linalg.svd", String(e))
+    # linalg.expm_multiply
+    var keys62: List[String] = ["start", "num", "endpoint"]
+    var values62 = List[SchemaValue]()
+    values62.append(named_float(0.5))
+    values62.append(named_int(2))
+    values62.append(named_bool(True))
+    var akeys62: List[String] = ["A", "B", "u"]
+    var arrays62 = List[FunctionArray]()
+    arrays62.append(typed_array(1, 0.0))
+    arrays62.append(typed_array(1, 10.0))
+    arrays62.append(typed_array(1, 20.0))
+    var heads62: List[String] = ["function linalg.expm_multiply", "array A", "array B", "array u", "value start", "value num", "value endpoint"]
+    var parts62: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=BOOL|number=1"]
+    try:
+        _ = function_call(function_id(FN_LINALG_EXPM_MULTIPLY), keys62, values62, akeys62, arrays62)
+        if check(last_record(), heads62, parts62):
+            print("PASS", "linalg.expm_multiply")
+        else:
+            failures += 1
+            print("FAIL", "linalg.expm_multiply")
+    except e:
+        failures += 1
+        print("FAIL", "linalg.expm_multiply", String(e))
     # IVFPQIndex
     var eheads0: List[String] = ["construct IVFPQIndex", "value n_lists", "value n_probes", "value pq_dim"]
     var eparts0: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2"]

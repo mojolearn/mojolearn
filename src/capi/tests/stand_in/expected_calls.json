@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 467527544695678062,
+ "schema_hash": 349039788970192323,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -6609,55 +6609,6 @@
    ]
   },
   {
-   "path": "host_model",
-   "module": "",
-   "name": "host_model",
-   "shape": [
-    0,
-    false,
-    [
-     "str"
-    ],
-    [],
-    false,
-    false,
-    false,
-    false,
-    true
-   ],
-   "arrays": [],
-   "values": [
-    {
-     "name": "path",
-     "kind": "str",
-     "value": "a",
-     "required": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "model",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function host_model",
-     []
-    ],
-    [
-     "value path",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ]
-   ]
-  },
-  {
    "path": "host_predict",
    "module": "",
    "name": "host_predict",
@@ -7288,6 +7239,147 @@
      [
       "kind=BOOL",
       "number=0"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "linalg.expm_multiply",
+   "module": "linalg",
+   "name": "expm_multiply",
+   "shape": [
+    2,
+    true,
+    [],
+    [
+     "bool",
+     "float",
+     "int"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "A",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "B",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "u",
+     "send": "keyword",
+     "rank": 1,
+     "data": [
+      21.0,
+      22.0,
+      23.0
+     ],
+     "offset": 20,
+     "optional": true,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "start",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "num",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "endpoint",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "values",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function linalg.expm_multiply",
+     []
+    ],
+    [
+     "array A",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "array B",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "array u",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=66"
+     ]
+    ],
+    [
+     "value start",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value num",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value endpoint",
+     [
+      "kind=BOOL",
+      "number=1"
      ]
     ]
    ]
@@ -12922,19 +13014,6 @@
    ]
   },
   {
-   "path": "host_model",
-   "arrays": [],
-   "outputs": [
-    {
-     "name": "model",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "host_predict",
    "arrays": [
     {
@@ -14390,6 +14469,10 @@
     {
      "name": "labels",
      "optional": false
+    },
+    {
+     "name": "like",
+     "optional": false
     }
    ],
    "outputs": [
@@ -14408,6 +14491,10 @@
     {
      "name": "labels",
      "optional": false
+    },
+    {
+     "name": "like",
+     "optional": false
     }
    ],
    "outputs": [
@@ -14425,6 +14512,10 @@
    "arrays": [
     {
      "name": "labels",
+     "optional": false
+    },
+    {
+     "name": "like",
      "optional": false
     }
    ],

@@ -309,11 +309,6 @@ test_that("co_occurrence", {
   check(last_record(), list(list("function co_occurrence", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("array clusters", c("rank=1", "shape=3", "sum=36")), list("value n_splits", c("kind=INT", "integer=2")), list("value backend", c("kind=TEXT", "text=a")), list("value show_progress_bar", c("kind=BOOL", "number=0"))))
 })
 
-test_that("host_model", {
-  mojolearn:::host_model(path = "a")
-  check(last_record(), list(list("function host_model", character(0)), list("value path", c("kind=TEXT", "text=a"))))
-})
-
 test_that("host_predict", {
   mojolearn:::host_predict(X = typed_array(2, 0), path = "a")
   check(last_record(), list(list("function host_predict", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value path", c("kind=TEXT", "text=a"))))
@@ -347,6 +342,11 @@ test_that("linalg.dequantize_int15", {
 test_that("linalg.svd", {
   mojolearn:::linalg$svd(a = typed_array(2, 0), full_matrices = FALSE)
   check(last_record(), list(list("function linalg.svd", character(0)), list("array a", c("rank=2", "shape=2x2", "sum=10")), list("value full_matrices", c("kind=BOOL", "number=0"))))
+})
+
+test_that("linalg.expm_multiply", {
+  mojolearn:::linalg$expm_multiply(A = typed_array(1, 0), B = typed_array(1, 10), u = typed_array(1, 20), start = 0.5, num = 2L, endpoint = TRUE)
+  check(last_record(), list(list("function linalg.expm_multiply", character(0)), list("array A", c("rank=1", "shape=3", "sum=6")), list("array B", c("rank=1", "shape=3", "sum=36")), list("array u", c("rank=1", "shape=3", "sum=66")), list("value start", c("kind=FLOAT", "number=0.5")), list("value num", c("kind=INT", "integer=2")), list("value endpoint", c("kind=BOOL", "number=1"))))
 })
 
 test_that("IVFPQIndex", {

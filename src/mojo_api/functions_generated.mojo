@@ -230,7 +230,7 @@ comptime FN_CROSS_VENDOR_FOLD_PAIR = "cross_vendor.fold_pair"
 comptime FN_CROSS_VENDOR_STATE_HASH = "cross_vendor.state_hash"
 #: SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
 comptime FN_CROSS_VENDOR_TRAINER_STATE_HASH = "cross_vendor.trainer_state_hash"
-#: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+#: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 comptime FN_LU_FACTOR = "lu_factor"
 #: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
 comptime FN_LU_SOLVE = "lu_solve"
@@ -316,6 +316,8 @@ comptime FN_ADAPTERS_H5AD_READ_H5AD = "adapters.h5ad.read_h5ad"
 comptime FN_ADAPTERS_H5AD_READ_H5AD_BY_KEY = "elements"
 #: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
 comptime FN_HOST_MODEL = "host_model"
+#: host_model's model_family is the core's sizes of a cut output: not offered (the core leaves it out).
+#: host_model's model holds new states (Python's fitted estimators): FunctionOutputs.take_state("model", item), item below FunctionOutputs.state_count("model").
 #: Predict on the CPU with a saved model: host_model(path).predict(X).
 comptime FN_HOST_PREDICT = "host_predict"
 #: Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).

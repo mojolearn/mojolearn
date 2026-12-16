@@ -3,7 +3,7 @@ function varargout = write_mask(varargin)
 %   [written] = mojolearn.adapters.medimage.write_mask(labels, like, destination, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     labels: an array (I32/I64/U8/F32/F64).
-%     like: The image the labels were predicted from (read_image's RESULT handle) (int, required).
+%     like: an array (U8).
 %     destination: A file for a NIfTI image, a directory for a DICOM series (str, required).
 %     dtype: write_nifti's dtype (None: its default, 'uint8') (str|None, default null).
 %     series_description: write_dicom's series_description (None: its default) (str|None, default null).

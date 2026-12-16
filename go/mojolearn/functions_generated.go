@@ -2448,7 +2448,7 @@ func CrossVendorTrainerStateHashTrainer(v Estimator) Option { return With("train
 
 var fnLuFactor = &function{path: "lu_factor"}
 
-// LuFactor is lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+// LuFactor is lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 // Its arrays: a (F32).
 // Its options: LuFactorNumericMode, LuFactorDevice.
 // It returns the function's outputs by name: lu (data), piv (data), singular (data), pair (data), a (data).
@@ -2471,11 +2471,11 @@ func LuFactorDeviceNone() Option { return With("device", None()) }
 var fnLuSolve = &function{path: "lu_solve"}
 
 // LuSolve is lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-// Its arrays: b (F32); lu (F32, nil: not given); piv (I32, nil: not given).
-// Its options: LuSolveLuAndPiv, LuSolveTrans, LuSolveNumericMode, LuSolveDevice.
+// Its arrays: b (F32); lu (F32, nil: not given); piv (I32, nil: not given); a (F32, nil: not given).
+// Its options: LuSolveLuAndPiv, LuSolvePair, LuSolveTrans, LuSolveNumericMode, LuSolveDevice.
 // It returns the function's outputs by name: x (data).
-func LuSolve(b Array, lu Array, piv Array, opts ...Option) (Outputs, error) {
-	return fnLuSolve.call([]fnArray{{"b", b, rank1or2}, {"lu", lu, 2}, {"piv", piv, 1}}, opts)
+func LuSolve(b Array, lu Array, piv Array, a Array, opts ...Option) (Outputs, error) {
+	return fnLuSolve.call([]fnArray{{"b", b, rank1or2}, {"lu", lu, 2}, {"piv", piv, 1}, {"a", a, 2}}, opts)
 }
 
 // LuSolveLuAndPiv sets lu_and_piv: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words. Default: None.
@@ -2483,6 +2483,9 @@ func LuSolveLuAndPiv(v int64) Option { return With("lu_and_piv", Int(v)) }
 
 // LuSolveLuAndPivNone sets lu_and_piv to None.
 func LuSolveLuAndPivNone() Option { return With("lu_and_piv", None()) }
+
+// LuSolvePair sets pair: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own. Default: 0.
+func LuSolvePair(v int64) Option { return With("pair", Int(v)) }
 
 // LuSolveTrans sets trans (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair. Default: 0.
 func LuSolveTrans(v Value) Option { return With("trans", v) }
@@ -3837,11 +3840,11 @@ func AdaptersH5adReadH5adKeys(v ...float64) Option { return With("keys", Numbers
 // AdaptersH5adReadH5adKeysNone sets keys to None.
 func AdaptersH5adReadH5adKeysNone() Option { return With("keys", None()) }
 
-var fnHostModel = &function{path: "host_model"}
+var fnHostModel = &function{path: "host_model", forms: []outputForm{{name: "model", stateRows: true}, {name: "model_family", sizes: true}}}
 
 // HostModel is host_model: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
 // Its options: HostModelPath.
-// It returns the function's outputs by name: model (scalar).
+// It returns the function's outputs by name: model (data), model_family (data).
 func HostModel(opts ...Option) (Outputs, error) {
 	return fnHostModel.call(nil, opts)
 }
@@ -5862,7 +5865,7 @@ var fnAdaptersMedimageReadImage = &function{path: "adapters.medimage.read_image"
 
 // AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 // Its options: AdaptersMedimageReadImageSource, AdaptersMedimageReadImageSliceAxis.
-// It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
+// It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data), geometry (data).
 func AdaptersMedimageReadImage(opts ...Option) (Outputs, error) {
 	return fnAdaptersMedimageReadImage.call(nil, opts)
 }
@@ -5877,7 +5880,7 @@ var fnAdaptersMedimageReadMask = &function{path: "adapters.medimage.read_mask"}
 
 // AdaptersMedimageReadMask is adapters.medimage.read_mask: Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
 // Its options: AdaptersMedimageReadMaskSource, AdaptersMedimageReadMaskSliceAxis.
-// It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
+// It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data), geometry (data).
 func AdaptersMedimageReadMask(opts ...Option) (Outputs, error) {
 	return fnAdaptersMedimageReadMask.call(nil, opts)
 }
@@ -5937,15 +5940,12 @@ func AdaptersMedimageReadPairsDeviceNone() Option { return With("device", None()
 var fnAdaptersMedimageWriteNifti = &function{path: "adapters.medimage.write_nifti"}
 
 // AdaptersMedimageWriteNifti is adapters.medimage.write_nifti: Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
-// Its arrays: labels (I32/I64/U8/F32/F64).
-// Its options: AdaptersMedimageWriteNiftiLike, AdaptersMedimageWriteNiftiPath, AdaptersMedimageWriteNiftiDtype.
+// Its arrays: labels (I32/I64/U8/F32/F64); like (U8).
+// Its options: AdaptersMedimageWriteNiftiPath, AdaptersMedimageWriteNiftiDtype.
 // It returns the function's outputs by name: path (data).
-func AdaptersMedimageWriteNifti(labels Array, opts ...Option) (Outputs, error) {
-	return fnAdaptersMedimageWriteNifti.call([]fnArray{{"labels", labels, rankAsGiven}}, opts)
+func AdaptersMedimageWriteNifti(labels Array, like Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageWriteNifti.call([]fnArray{{"labels", labels, rankAsGiven}, {"like", like, 1}}, opts)
 }
-
-// AdaptersMedimageWriteNiftiLike sets like: The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file). Required.
-func AdaptersMedimageWriteNiftiLike(v int64) Option { return With("like", Int(v)) }
 
 // AdaptersMedimageWriteNiftiPath sets path: The file to write (.nii or .nii.gz). Required.
 func AdaptersMedimageWriteNiftiPath(v string) Option { return With("path", Str(v)) }
@@ -5959,15 +5959,12 @@ func AdaptersMedimageWriteNiftiDtypeNone() Option { return With("dtype", None())
 var fnAdaptersMedimageWriteDicom = &function{path: "adapters.medimage.write_dicom"}
 
 // AdaptersMedimageWriteDicom is adapters.medimage.write_dicom: Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
-// Its arrays: labels (I32/I64/U8/F32/F64).
-// Its options: AdaptersMedimageWriteDicomLike, AdaptersMedimageWriteDicomDirectory, AdaptersMedimageWriteDicomSeriesDescription.
+// Its arrays: labels (I32/I64/U8/F32/F64); like (U8).
+// Its options: AdaptersMedimageWriteDicomDirectory, AdaptersMedimageWriteDicomSeriesDescription.
 // It returns the function's outputs by name: files (data).
-func AdaptersMedimageWriteDicom(labels Array, opts ...Option) (Outputs, error) {
-	return fnAdaptersMedimageWriteDicom.call([]fnArray{{"labels", labels, rankAsGiven}}, opts)
+func AdaptersMedimageWriteDicom(labels Array, like Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageWriteDicom.call([]fnArray{{"labels", labels, rankAsGiven}, {"like", like, 1}}, opts)
 }
-
-// AdaptersMedimageWriteDicomLike sets like: The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM). Required.
-func AdaptersMedimageWriteDicomLike(v int64) Option { return With("like", Int(v)) }
 
 // AdaptersMedimageWriteDicomDirectory sets directory: Directory for the new files (created when missing). Required.
 func AdaptersMedimageWriteDicomDirectory(v string) Option { return With("directory", Str(v)) }
@@ -5980,15 +5977,12 @@ func AdaptersMedimageWriteDicomSeriesDescription(v string) Option {
 var fnAdaptersMedimageWriteMask = &function{path: "adapters.medimage.write_mask"}
 
 // AdaptersMedimageWriteMask is adapters.medimage.write_mask: Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
-// Its arrays: labels (I32/I64/U8/F32/F64).
-// Its options: AdaptersMedimageWriteMaskLike, AdaptersMedimageWriteMaskDestination, AdaptersMedimageWriteMaskDtype, AdaptersMedimageWriteMaskSeriesDescription.
+// Its arrays: labels (I32/I64/U8/F32/F64); like (U8).
+// Its options: AdaptersMedimageWriteMaskDestination, AdaptersMedimageWriteMaskDtype, AdaptersMedimageWriteMaskSeriesDescription.
 // It returns the function's outputs by name: written (data).
-func AdaptersMedimageWriteMask(labels Array, opts ...Option) (Outputs, error) {
-	return fnAdaptersMedimageWriteMask.call([]fnArray{{"labels", labels, rankAsGiven}}, opts)
+func AdaptersMedimageWriteMask(labels Array, like Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageWriteMask.call([]fnArray{{"labels", labels, rankAsGiven}, {"like", like, 1}}, opts)
 }
-
-// AdaptersMedimageWriteMaskLike sets like: The image the labels were predicted from (read_image's RESULT handle). Required.
-func AdaptersMedimageWriteMaskLike(v int64) Option { return With("like", Int(v)) }
 
 // AdaptersMedimageWriteMaskDestination sets destination: A file for a NIfTI image, a directory for a DICOM series. Required.
 func AdaptersMedimageWriteMaskDestination(v string) Option { return With("destination", Str(v)) }
