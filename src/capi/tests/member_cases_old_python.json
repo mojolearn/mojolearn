@@ -1182,6 +1182,13 @@
     {"function": "optimize.solve_qp",
      "arrays": [{"key": "P", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "q", "dtype": "TEXT", "shape": [2], "data": ["a", "b"]}],
      "refusal": {"any": true}}
+   ]},
+  {"name": "py_a_negative_ridge_alpha_is_refused_at_its_fit_as_a_value_error",
+   "fixture": "test_boundary_exceptions_sessions.py (git history) test_a_core_refusal_is_its_class_with_the_cores_text (the library half): Ridge(alpha=-1.0).fit(ones((4, 2)) float32, ones(4) float32) is refused as a ValueError (alpha's stage is fit_xy: the fit refuses it); its Python half, the class word and the core's text, is test_stub_forms.py test_every_error_class_word / test_error_kinds_keep_the_core_text",
+   "estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
+   "calls": [
+    {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [1, 1, 1, 1, 1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1, 1, 1, 1]}],
+     "refusal": {"prefix": "ValueError"}}
    ]}
  ]
 }
