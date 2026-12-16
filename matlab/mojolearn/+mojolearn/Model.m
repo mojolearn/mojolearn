@@ -1,6 +1,6 @@
 % SPDX-License-Identifier: Apache-2.0
 %
-% Model.m: THE MATLAB ADAPTER'S RUNTIME (hand-written, generic; lane matlab-adapter, 2026-12-06). Mojolearn is beta.
+% Model.m: THE MATLAB ADAPTER'S RUNTIME (hand-written, generic; lane matlab-adapter, 2026-12-06).
 % Every estimator class mojolearn.<Estimator> is a subclass GENERATED from capi/mojolearn_api.json
 % (tools/ops/adapter_templates/matlab_template.py), and so are the data this class reads about each estimator
 % (+mojolearn/+internal/ml_schema_data.m) and the core's words (+mojolearn/+internal/ml_generated.m). This file

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # runtime.jl: THE JULIA ADAPTER'S RUNTIME over libmojolearn_core (capi/mojolearn_core.h, the interface version of the
-# manifest it was generated from, ABI 11; lanes A-JULIA, A2-JULIA, A3-JULIA, W2-GEN, 2026-12-06). Mojolearn is beta. The
+# manifest it was generated from, ABI 11; lanes A-JULIA, A2-JULIA, A3-JULIA, W2-GEN, 2026-12-06). The
 # only hand-written Julia of the package besides src/Mojolearn.jl and the optional
 # SparseArrays and CategoricalArrays extensions (ext/MojolearnSparseArraysExt.jl, ext/MojolearnCategoricalArraysExt.jl). Nothing here names an
 # estimator, a parameter, a default, a choice or an attribute's storage: estimators are made BY NAME from named

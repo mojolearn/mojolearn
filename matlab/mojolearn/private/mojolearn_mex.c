@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * mojolearn_mex.c: THE MATLAB ADAPTER'S ONE MEX GATEWAY over the core's flat C API (capi/mojolearn_core.h, ABI 11; lane
- * matlab-adapter, 2026-12-06). Mojolearn is beta. Written against the C Matrix API only (mex.h, matrix.h: no C++ MEX
+ * matlab-adapter, 2026-12-06). Written against the C Matrix API only (mex.h, matrix.h: no C++ MEX
  * API), so the same file builds with MATLAB's `mex` and with GNU Octave's `mkoctfile --mex` (build_mojolearn.m passes
  * -DML_OCTAVE there). Nothing here names an estimator, a parameter, a default, a choice, a word position or where an
  * attribute is stored: estimators are made BY NAME from named values (mojolearn_estimator_new_with_handles: the core's

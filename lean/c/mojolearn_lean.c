@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * mojolearn_lean.c: THE LEAN 4 ADAPTER'S ONE C FILE over the core's flat C API (capi/mojolearn_core.h, interface
- * version 14; lane lean4, 2026-12-07). Mojolearn is beta. The Lean side (lean/Mojolearn/Runtime.lean) declares every
+ * version 14; lane lean4, 2026-12-07). The Lean side (lean/Mojolearn/Runtime.lean) declares every
  * function below with @[extern]; the wrappers in lean/Mojolearn/Generated/ are written from capi/mojolearn_api.json by
  * tools/ops/adapter_templates/lean_template.py. Nothing here names an estimator, a parameter, a default, a choice or
  * where an attribute is stored: an estimator is made BY NAME from named values (mojolearn_estimator_new_with_block: the
