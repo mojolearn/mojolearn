@@ -601,7 +601,7 @@ def check_tokenizer_devices() raises:
         var vocab = (String(", \"th\": 256, \"he\": 257, \"the\": 258, \"") + sp + "t\": 259, \"" + sp
                      + "the\": 260, \"in\": 261, \"ing\": 262, \"ll\": 263, \"'s\": 264, \"<|endoftext|>\": 300")
         lm_write_tokenizer_json(directory, merges, vocab, String("[{\"content\": \"<|endoftext|>\", \"id\": 300}]"),
-                                String("null"), String(LM_BYTE_LEVEL_CUT))
+                                String("null"), String(LM_BYTE_LEVEL_CUT), String("null"))
         var kc = kw_text("path", directory)
         kc.put_text("device", "cpu")
         var kg = kw_text("path", directory)
@@ -661,7 +661,7 @@ def check_tokenizer_json_forms() raises:
         var merges = String("[\"h e\", \"t he\"]")
         var individual = String("{\"type\": \"Sequence\", \"pretokenizers\": [{\"type\": \"Digits\", \"individual_digits\": ")
         individual += "true}, {\"type\": \"ByteLevel\", \"add_prefix_space\": false, \"use_regex\": true}]}"
-        lm_write_tokenizer_json(directory, merges, vocab, added, String("null"), individual)
+        lm_write_tokenizer_json(directory, merges, vocab, added, String("null"), individual, String("null"))
         var tok = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
         try:
             var text = String("the 12a   5 x  y") + chr(0x663) + "4"
@@ -690,7 +690,7 @@ def check_tokenizer_json_forms() raises:
         # run U+0663 '4' one pre-token)
         var runs = String("{\"type\": \"Sequence\", \"pretokenizers\": [{\"type\": \"Digits\", \"individual_digits\": ")
         runs += "false}, {\"type\": \"ByteLevel\", \"add_prefix_space\": false, \"use_regex\": true}]}"
-        lm_write_tokenizer_json(directory, merges, vocab, added, String("null"), runs)
+        lm_write_tokenizer_json(directory, merges, vocab, added, String("null"), runs, String("null"))
         var tok2 = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
         try:
             var text2 = String("the 12a ") + chr(0x663) + "4"
@@ -699,6 +699,31 @@ def check_tokenizer_json_forms() raises:
             _require_ids(_ids_of(_encode(tok2, text2, False)), want2, "Digits keeping runs")
         finally:
             pb_free(tok2)
+        # post_processor Sequence[ByteLevel, TemplateProcessing] (Llama 3's form): add_special_tokens puts the
+        # template's <|endoftext|> (256) before the text; RobertaProcessing puts cls before and sep after
+        var template = String("{\"type\": \"Sequence\", \"processors\": [{\"type\": \"ByteLevel\", \"trim_offsets\": false}, ")
+        template += "{\"type\": \"TemplateProcessing\", \"single\": [{\"SpecialToken\": {\"id\": \"<|endoftext|>\", "
+        template += "\"type_id\": 0}}, {\"Sequence\": {\"id\": \"A\", \"type_id\": 0}}], \"pair\": [], "
+        template += "\"special_tokens\": {\"<|endoftext|>\": {\"id\": \"<|endoftext|>\", \"ids\": [256], "
+        template += "\"tokens\": [\"<|endoftext|>\"]}}}]}"
+        var roberta = String("{\"type\": \"RobertaProcessing\", \"sep\": [\"he\", 257], \"cls\": [\"<|endoftext|>\", 256], ")
+        roberta += "\"trim_offsets\": true, \"add_prefix_space\": false}"
+        for which in range(2):  # small-loop(the two post_processor forms)
+            lm_write_tokenizer_json(directory, merges, vocab, added, String("null"), String(LM_BYTE_LEVEL_CUT),
+                                    template if which == 0 else roberta)
+            var tok3 = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
+            try:
+                var kw = kw_text("text", "the")
+                kw.put_bool("add_special_tokens", True)
+                var fields = call0(tok3, String("encode"), kw)
+                var at = field_at(fields, String("ids"))
+                require(at >= 0, "encode answered no ids")
+                var want3: List[Int] = [256, 259]
+                if which == 1:
+                    want3.append(257)
+                _require_ids(_ids_of(fields[at].data), want3, "post_processor form " + String(which))
+            finally:
+                pb_free(tok3)
     finally:
         drop_dir(directory)
 

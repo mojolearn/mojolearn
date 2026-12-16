@@ -318,11 +318,9 @@ def _config_pattern(doc: JsonDoc, pre: Int, mut s: HfTokSettings) raises:
         if use < 0 or _truthy(doc, use):
             s.pattern = String("gpt2")
             return
-        raise Error("tokenizer: ByteLevel use_regex false is not a known cut")
-    if kind == "Metaspace":
-        raise Error("tokenizer: pre_tokenizer Metaspace is a SentencePiece family")
+        raise Error("tokenizer: pre_tokenizer ByteLevel with use_regex false alone (no cut) is not supported yet")
     if kind != "Sequence":
-        raise Error("tokenizer: pre_tokenizer type " + kind + " is not a known cut")
+        raise Error("tokenizer: pre_tokenizer step " + kind + " is not supported yet")
     var found = String()
     var mapped = False  # a ByteLevel step without its regex came already
     var steps = _get(doc, pre, "pretokenizers")
@@ -340,13 +338,15 @@ def _config_pattern(doc: JsonDoc, pre: Int, mut s: HfTokSettings) raises:
             var pat = _get(doc, step, "pattern")
             var regex = _get(doc, pat, "Regex")
             if pat < 0 or doc.kind[pat] != JSON_OBJECT or regex < 0 or doc.kind[regex] == JSON_NULL:
-                raise Error("tokenizer: Split pattern requires a Regex")
+                raise Error("tokenizer: pre_tokenizer Split with a String pattern is not supported yet (a Regex of "
+                            + "the known patterns is)")
             var behavior = _get(doc, step, "behavior")
             if (behavior >= 0 and doc.kind[behavior] != JSON_NULL and _kind_text(doc, behavior) != "Isolated") or _truthy(doc, _get(doc, step, "invert")):
-                raise Error("tokenizer: Split requires Isolated behavior without invert")
+                raise Error("tokenizer: pre_tokenizer Split with behavior " + _kind_text(doc, behavior)
+                            + " or invert true is not supported yet (Isolated is)")
             var row = import_tokenizer_spelling_row(doc.text[regex]) if doc.kind[regex] == JSON_STRING else -1
             if row < 0:
-                raise Error("tokenizer: pre_tokenizer regex " + doc.text[regex] + " is not one of the known patterns; refused by name")
+                raise Error("tokenizer: pre_tokenizer Split regex " + doc.text[regex] + " is not supported yet")
             var name = import_tokenizer_pattern(row)
             if found.byte_length() > 0 and found != name:
                 raise Error("tokenizer: two Split steps with different patterns")
@@ -359,8 +359,6 @@ def _config_pattern(doc: JsonDoc, pre: Int, mut s: HfTokSettings) raises:
                     raise Error("tokenizer: Split followed by ByteLevel use_regex true cuts twice")
                 found = String("gpt2")
             mapped = True
-        elif t == "Metaspace":
-            raise Error("tokenizer: pre_tokenizer Metaspace is a SentencePiece family")
         else:
             raise Error("tokenizer: pre_tokenizer step " + t + " is not supported yet")
     if found.byte_length() == 0:
@@ -475,6 +473,58 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
     return VocabTokenizer(table^, builtin_unicode_classes(), 0)
 
 
+def _post_step(doc: JsonDoc, step: Int, mut s: HfTokSettings, mut templated: Bool) raises:
+    """One post_processor step. The ids it puts around a text (`add_special_tokens`) go to `s.bos_ids` / `s.eos_ids`:
+    TemplateProcessing's `single` template (its SpecialToken items before the Sequence are BOS, after it EOS);
+    RobertaProcessing's `cls` before and `sep` after. ByteLevel changes only offsets (`trim_offsets`), never ids.
+    Two steps that both add ids are refused (the reader keeps one template)."""
+    var kind = _kind_text(doc, _get(doc, step, "type"))
+    if kind == "ByteLevel":
+        return
+    if kind == "TemplateProcessing":
+        if templated:
+            raise Error("tokenizer: post_processor with two templates is not supported yet")
+        templated = True
+        var single = _get(doc, step, "single")
+        var specials = _get(doc, step, "special_tokens")
+        var seen = False
+        for i in range(json_count(doc, single) if single >= 0 else 0):  # driver-loop: over post_processor template items
+            var item = json_item(doc, single, i)
+            if _get(doc, item, "Sequence") >= 0:
+                seen = True
+            elif _get(doc, item, "SpecialToken") >= 0:
+                var name = _get(doc, _get(doc, item, "SpecialToken"), "id")
+                var entry = _get(doc, specials, doc.text[name]) if name >= 0 and doc.kind[name] == JSON_STRING else -1
+                var ids = _get(doc, entry, "ids")
+                if ids < 0 or doc.kind[ids] == JSON_NULL or json_count(doc, ids) == 0:
+                    raise Error("tokenizer: post_processor special token has no ids")
+                for j in range(json_count(doc, ids)):  # driver-loop: over special token ids: configuration words
+                    var v = json_number_int(doc, json_item(doc, ids, j))
+                    if seen:
+                        s.eos_ids.append(v)
+                    else:
+                        s.bos_ids.append(v)
+            else:
+                raise Error("tokenizer: post_processor template must contain Sequence or SpecialToken")
+        return
+    if kind == "RobertaProcessing":
+        if templated:
+            raise Error("tokenizer: post_processor with two templates is not supported yet")
+        templated = True
+        # "cls": ["<s>", 0], "sep": ["</s>", 2]: the single text is cls + A + sep
+        for which in range(2):  # small-loop(cls, sep)
+            var pair = _get(doc, step, String("cls") if which == 0 else String("sep"))
+            if pair < 0 or doc.kind[pair] != JSON_ARRAY or json_count(doc, pair) != 2:
+                raise Error("tokenizer: post_processor RobertaProcessing lacks its cls / sep [token, id] pair")
+            var v = json_number_int(doc, json_item(doc, pair, 1))
+            if which == 0:
+                s.bos_ids.append(v)
+            else:
+                s.eos_ids.append(v)
+        return
+    raise Error("tokenizer: post_processor step " + kind + " is not supported yet")
+
+
 def _read_json(path: String, mut doc: JsonDoc) raises -> Int:
     var data = List[UInt8]()
     with open(path, "r") as fh:
@@ -489,14 +539,17 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
         raise Error("tokenizer: not a JSON object")
     var model = _get(doc, root, "model")
     if _kind_text(doc, _get(doc, model, "type")) != "BPE":
-        raise Error("tokenizer: model.type must be BPE; SentencePiece Unigram is unsupported")
+        raise Error("tokenizer: model.type " + _kind_text(doc, _get(doc, model, "type"))
+                    + " is not supported (BPE is; WordPiece and Unigram are other algorithms)")
     if _truthy(doc, _get(doc, model, "byte_fallback")):
-        raise Error("tokenizer: model.byte_fallback identifies SentencePiece-style BPE")
+        raise Error("tokenizer: model.byte_fallback true (SentencePiece-style BPE: Llama 2, Mistral, Gemma) is not "
+                    + "supported yet")
     if _truthy(doc, _get(doc, model, "continuing_subword_prefix")) or _truthy(doc, _get(doc, model, "end_of_word_suffix")):
-        raise Error("tokenizer: continuing_subword_prefix / end_of_word_suffix is not byte-level BPE")
+        raise Error("tokenizer: model.continuing_subword_prefix / end_of_word_suffix is not supported yet")
     var dec = _get(doc, root, "decoder")
     if dec >= 0 and doc.kind[dec] != JSON_NULL and _kind_text(doc, _get(doc, dec, "type")) != "ByteLevel":
-        raise Error("tokenizer: decoder must be ByteLevel")
+        raise Error("tokenizer: decoder " + _kind_text(doc, _get(doc, dec, "type"))
+                    + " is not supported yet (ByteLevel is)")
     var s = HfTokSettings()
     var norm = _get(doc, root, "normalizer")
     if norm >= 0 and doc.kind[norm] != JSON_NULL:
@@ -508,12 +561,13 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
             var count = json_count(doc, steps) if steps >= 0 else 0
             # an empty Sequence normalizes nothing (Hugging Face runs no step): the same as null
             for i in range(count):  # small-loop(normalizer steps: configuration structure)
-                if _kind_text(doc, _get(doc, json_item(doc, steps, i), "type")) != "NFC":
-                    raise Error("tokenizer: normalizer must be null or NFC")
+                var step = _kind_text(doc, _get(doc, json_item(doc, steps, i), "type"))
+                if step != "NFC":
+                    raise Error("tokenizer: normalizer step " + step + " is not supported yet (NFC is)")
             if count > 0:
                 s.normalizer = String("NFC")
         else:
-            raise Error("tokenizer: normalizer '" + kind + "' must be null or NFC")
+            raise Error("tokenizer: normalizer step " + kind + " is not supported yet (NFC is)")
     _config_pattern(doc, _get(doc, root, "pre_tokenizer"), s)
     var entries = _get(doc, root, "added_tokens")
     if entries >= 0 and doc.kind[entries] != JSON_NULL:
@@ -557,30 +611,14 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
     var post = _get(doc, root, "post_processor")
     if post >= 0 and doc.kind[post] != JSON_NULL:
         var kind = _kind_text(doc, _get(doc, post, "type"))
-        if kind == "TemplateProcessing":
-            var single = _get(doc, post, "single")
-            var specials = _get(doc, post, "special_tokens")
-            var seen = False
-            for i in range(json_count(doc, single) if single >= 0 else 0):  # driver-loop: over post_processor template items
-                var item = json_item(doc, single, i)
-                if _get(doc, item, "Sequence") >= 0:
-                    seen = True
-                elif _get(doc, item, "SpecialToken") >= 0:
-                    var name = _get(doc, _get(doc, item, "SpecialToken"), "id")
-                    var entry = _get(doc, specials, doc.text[name]) if name >= 0 and doc.kind[name] == JSON_STRING else -1
-                    var ids = _get(doc, entry, "ids")
-                    if ids < 0 or doc.kind[ids] == JSON_NULL or json_count(doc, ids) == 0:
-                        raise Error("tokenizer: post_processor special token has no ids")
-                    for j in range(json_count(doc, ids)):  # driver-loop: over special token ids: configuration words
-                        var v = json_number_int(doc, json_item(doc, ids, j))
-                        if seen:
-                            s.eos_ids.append(v)
-                        else:
-                            s.bos_ids.append(v)
-                else:
-                    raise Error("tokenizer: post_processor template must contain Sequence or SpecialToken")
-        elif kind != "ByteLevel":
-            raise Error("tokenizer: post_processor type " + kind + " is not honored")
+        var templated = False
+        if kind == "Sequence":
+            # Llama 3: Sequence[ByteLevel, TemplateProcessing]; each step in the file's order
+            var steps = _get(doc, post, "processors")
+            for i in range(json_count(doc, steps) if steps >= 0 else 0):  # small-loop(post_processor steps)
+                _post_step(doc, json_item(doc, steps, i), s, templated)
+        else:
+            _post_step(doc, post, s, templated)
     if cfg >= 0 and cfg_doc.kind[cfg] == JSON_OBJECT:
         var flag = json_member(cfg_doc, cfg, "add_bos_token")
         if flag >= 0 and cfg_doc.kind[flag] == JSON_FALSE:
