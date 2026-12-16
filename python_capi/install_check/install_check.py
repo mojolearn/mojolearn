@@ -214,6 +214,10 @@ def _two_threads_on_one_gpu_give_one_calls_answers(pair):
                 return
 
 
+# the installed library is the package's own release (old python_capi/tests/test_runtime.py, in git history,
+# test_core_version_is_the_packages: only an installed wheel pairs the two)
+if ml.core_version() != ml.__version__:
+    failures.append("version: the library says %r, the package %r" % (ml.core_version(), ml.__version__))
 for _call in CALLS:
     _repeated_calls_give_the_first_calls_scores(_call)
     _concurrent_calls_give_one_calls_scores(_call)
@@ -222,7 +226,7 @@ if ml.column()["device"] != "cpu":
     for _pair in [(_ridge, _kmeans), (_logistic, _ridge), (_ridge, _ridge), (_kmeans, _logistic)]:
         _two_threads_on_one_gpu_give_one_calls_answers(_pair)
 for _failure in failures:
-    print("INSTALL_CHECK error: threads: " + _failure)
+    print("INSTALL_CHECK error: " + _failure)
 if not failures:
     print("INSTALL_CHECK threads: 4 calls repeated 12 times and run by 4 threads at once, overlapping partial_fit")
 sys.exit(0 if labels.shape == (6,) and not failures else 1)
