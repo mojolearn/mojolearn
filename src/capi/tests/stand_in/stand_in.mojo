@@ -1868,6 +1868,10 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
         words[8] = Int64(m.rank)
         words[9] = Int64(n)
         words[10] = Int64(width if m.rank == 2 else 0)
+        if (flags & H_CALL_KEEP_FORM) != 0 and x != 0:
+            # a plain call's form may be kept (MOJOLEARN_CALL_KEEP_FORM): word 16 negative, its negation the flag the
+            # kept call passes, here the dst check (a kept dst is checked against the call, `mojolearn_member_call_named`)
+            words[16] = Int64(-H_CALL_CHECK_DST)
         return CAPI_OK
     except error:
         return _fail(CAPI_REFUSED, String(error))
@@ -1916,6 +1920,12 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
     try:
         if not _live(state):
             return _dead_state(state)
+        if ((flags & H_CALL_CHECK_DST) != 0 and x != 0 and n_dst >= 1 and dst_ranks != 0 and dst_shapes != 0
+                and _word(dst_ranks, 0) >= 1 and _word(dst_shapes, 0) != 0 and _word(_word(dst_shapes, 0), 0) != rows):
+            # the core's check of a dst it did not size in this call (MOJOLEARN_CALL_CHECK_DST): rows compared, refused
+            # before anything is written with the status that asks for a fresh sizing (MOJOLEARN_FORM_STALE)
+            return _fail(H_FORM_STALE, "ValueError: mojolearn core C API: mojolearn_member_call: dst has "
+                + String(_word(_word(dst_shapes, 0), 0)) + " rows, the call answers " + String(rows))
         if (n_dst >= 1 and dsts != 0 and _word(dsts, 0) != 0 and dst_ranks != 0 and dst_shapes != 0 and dst_dtypes != 0
                 and (_word(dst_dtypes, 0) & H_LAYOUT_STRIDED) == 0):
             var count = 1

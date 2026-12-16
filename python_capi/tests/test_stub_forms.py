@@ -2315,6 +2315,48 @@ def test_array_keyword_sized_and_passed_to_a_result(monkeypatch):
     assert called == [True]
 
 
+def test_cached_call_retries_only_a_prewrite_stale_form(monkeypatch):
+    # (old test_predict_dispatch.py, over the stand-in: its sizing answers word 16 for a plain call, so the form is kept,
+    # and it refuses a kept dst of other rows with MOJOLEARN_FORM_STALE before writing, as the core does)
+    x = np.ascontiguousarray(_RX[:, :2])
+    model = ml.LinearRegression().fit(x, _FY)
+    expected = np.asarray(model.predict(x))
+    calls = []
+    size, call_named = rt._member_call_form, rt._member_call_named
+
+    def sized(*args):
+        calls.append("size")
+        return size(*args)
+
+    def called(*args):
+        calls.append("call")
+        return call_named(*args)
+
+    monkeypatch.setattr(rt, "_member_call_form", sized)
+    monkeypatch.setattr(rt, "_member_call_named", called)
+    np.testing.assert_array_equal(model.predict(x), expected)
+    assert calls == ["call"]  # the kept form: no sizing ask
+    # a larger stale destination: the core refuses it before writing, the package sizes again and retries once
+    calls.clear()
+    _, form = next(iter(model.__dict__["_forms"].values()))
+    form[0] += 1
+    form[4] += 1
+    form[9] += 1
+    np.testing.assert_array_equal(model.predict(x), expected)
+    assert calls == ["call", "size", "call"]
+
+    def refused(*args):
+        calls.append("call")
+        return 1
+
+    monkeypatch.setattr(rt, "_member_call_named", refused)
+    monkeypatch.setattr(rt, "_text_of_error", lambda *args: rt._python_words("ValueError: input refused"))
+    calls.clear()
+    with pytest.raises(ValueError, match="input refused"):
+        model.predict(x)
+    assert calls == ["call"]  # any other refusal is raised, never retried
+
+
 def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
     # a str where a list of str is taken, is no array: refused in Python's words before any C call; the descriptors'
