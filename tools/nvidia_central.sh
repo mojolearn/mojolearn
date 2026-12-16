@@ -426,6 +426,27 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         printf '%s\n' "$pf" | grep '^PREFLIGHT' | head -n 60 >&2 || true
         [ "$prc" -eq 0 ] || die "the preflight refused $script (rc $prc); nothing was queued (fix the inputs above, or --no-preflight)"
     fi
+    # THE RELEASE CHECKS' FILES ON THE BOX (job cpc1-0011, 2026-12-16: release_pretrained_check failed on six absent
+    # models/custom_models/*.onnx): a job that runs the release checks (tests/native/release_*_check.mojo, marked
+    # `release`) gets every file they read staged from the dataset store first (tools/dataset_store.sh stage-release:
+    # the keys from the checks' own tables, fetched in parallel by the box from presigned URLs minted here, so no
+    # credential reaches the box, each checked by its pinned SHA-256 and kept on the box between jobs). Those jobs: the
+    # CPU box's release tier and its recording run (cpu_box_checks_job.sh with CPU_CHECK_TIER=release or
+    # MOJOLEARN_RELEASE_RECORD=1), every device job (native_checks_gpu_job.sh: device jobs run at the release) and the
+    # release's GPU gate (release_core_columns.py, whose fast checks may be release checks). A failed staging refuses
+    # the submit: the checks would only fail on the absent files.
+    stage_rel=0
+    case "$(basename "$script")" in
+        cpu_box_checks_job.sh) case " $jobenv " in *" CPU_CHECK_TIER=release "*|*" MOJOLEARN_RELEASE_RECORD=1 "*) stage_rel=1 ;; esac ;;
+        native_checks_gpu_job.sh|release_core_columns.py) stage_rel=1 ;;
+    esac
+    if [ "$stage_rel" = 1 ]; then
+        mkdir -p "$TMPD"
+        sh "$ROOT/tools/dataset_store.sh" stage-release "$SSH_OPTS $SSH_TARGET" > "$TMPD/stage-release.log" 2>&1 \
+            || { grep -m 8 -i 'fail\|no pin\|no catalog\|could not' "$TMPD/stage-release.log" >&2 || true
+                 die "the release checks' files could not be staged on $lane (tools/dataset_store.sh stage-release); nothing was queued"; }
+        say "$(tail -n 1 "$TMPD/stage-release.log") (the release checks' files)" >&2
+    fi
     if [ "$persist" = 1 ]; then
         # the queued script is a job.sh that runs <script> under tools/box_persist_run.sh (results to R2 from the pod)
         bp_prepare "nvc-$lane" nvidia_central "$TMPD/persist.sh" --slots "$NVC_PERSIST_SLOTS" \

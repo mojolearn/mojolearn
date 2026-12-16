@@ -386,6 +386,14 @@ run)
     tag="${1:?run [--no-persist] <tag> <results-dir> <command>}"; res="${2:?run <tag> <results-dir> <command>}"; shift 2
     [ $# -gt 0 ] || die "run needs a command"
     cmd="$*"
+    # THE RELEASE CHECKS' FILES (as tools/nvidia_central.sh central_submit stages them for the same jobs): a device job
+    # or the release's GPU gate runs the release checks, which read files kept outside the repository
+    case " $cmd " in
+        *native_checks_gpu_job.sh*|*release_core_columns.py*)
+            sh "$ROOT/tools/dataset_store.sh" stage-release "$SSH_OPTS root@$IP" > "$TMPD/stage-release.log" 2>&1 \
+                || { grep -m 8 -i 'fail\|no pin\|no catalog\|could not' "$TMPD/stage-release.log" >&2 || true
+                     die "the release checks' files could not be staged on the droplet (tools/dataset_store.sh stage-release); nothing ran"; } ;;
+    esac
     if [ "$persist" = 1 ]; then
         bp_prepare "$tag" do_amd_steward "$TMPD/persist.sh" --slots 2 --every-min 30 --days 3 || die "$BP_MINT_FAILED"
         staged=$(bx 120 'bash -s' < "$TMPD/persist.sh") || true
