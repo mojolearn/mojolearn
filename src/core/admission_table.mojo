@@ -15,7 +15,8 @@ several pieces of one feature, in row order). Each piece is one of:
   FIXED_TEXT  a fixed-width text column (numpy U: native UCS4 cells, TABLE_FIXED_UCS4; numpy S: bytes): the address
               of row 0's cell, the cell's bytes and the byte step between rows
   ARROW       one Arrow C data interface array (struct ArrowArray *, struct ArrowSchema *): string ('u'), large_string
-              ('U') or a dictionary of those (any integer index)
+              ('U') or a dictionary of those (any integer index): text keys; a boolean, integer or floating column
+              or a dictionary of those: numbers, as a NUMBERS piece (a dictionary's row is its value[index])
   CODES       a categorical (pandas Categorical): a `mojolearn_strided` of its signed integer codes (-1 missing) and
               its categories as `count` pieces of their own (NUMBERS, CELLS or ARROW), k rows in all
 
@@ -65,6 +66,7 @@ from core.category_map import (
     category_fixed_text,
     category_keys_from_arrow_text,
     category_keys_from_arrow_indices,
+    category_values_from_arrow_indices,
     CATEGORY_TEXT_INVALID,
     CATEGORY_TEXT_NOT_A_NUMBER,
 )
@@ -492,17 +494,32 @@ comptime _ARROW_BOOL = 6
 
 
 def _arrow_number_kind(schema: Int, mut width: Int) -> Int:
-    """The number kind of an ArrowSchema's one-character primitive format (`width` its bytes; a bool's 0: bit
-    packed), 0 for any other (text, a dictionary, a nested type). One look at the format per piece."""
+    """The number kind of the VALUES of an Arrow column (`width` their bytes; a bool's 0: bit packed), 0 for any
+    other (text, a nested type): a plain column's own one-character primitive format, and for a DICTIONARY array (a
+    pandas / pyarrow / Polars dictionary-encoded column) the format of its dictionary's values. A dictionary's own
+    format is its INDICES' integer type ("c" int8 ...) and is never the column's values: a dictionary of numbers is
+    the number column it encodes (`_arrow_numbers` reads value[index]), a dictionary of text is keyed (`_arrow`), a
+    dictionary of anything else is 0 and refused in words there. (A dictionary was once read as a number column of
+    its indices: wrong numbers, and the column was never keyed.) One look at the schema per piece: one word for a
+    plain column, the dictionary's format too for a dictionary."""
     if schema == 0:
         return 0
-    if Int(_I64P(unsafe_from_address=schema)[_SCHEMA_DICTIONARY]) != 0:
-        # a DICTIONARY array (a pandas / pyarrow dictionary-encoded column): its format is the INDICES' integer type
-        # ("c" int8 ...), but its values are the dictionary's, text keys (`_arrow`); was read as a number column of
-        # its indices, so the column was never keyed (interchange_check.mojo
-        # test_a_category_is_one_key_whatever_piece_carries_it, the old test_arrow_dictionary_column). One word read
+    var s = _I64P(unsafe_from_address=schema)
+    var dictionary = Int(s[_SCHEMA_DICTIONARY])
+    if dictionary == 0:
+        return _format_number_kind(Int(s[_SCHEMA_FORMAT]), width)
+    var index_signed = False
+    if _format_index(Int(s[_SCHEMA_FORMAT]), index_signed) == 0:
         return 0
-    var address = Int(_I64P(unsafe_from_address=schema)[_SCHEMA_FORMAT])
+    var ds = _I64P(unsafe_from_address=dictionary)
+    if Int(ds[_SCHEMA_DICTIONARY]) != 0:
+        return 0  # a dictionary whose values are a dictionary again: refused in words (`_arrow`)
+    return _format_number_kind(Int(ds[_SCHEMA_FORMAT]), width)
+
+
+def _format_number_kind(address: Int, mut width: Int) -> Int:
+    """The number kind of a one-character primitive Arrow format string (`width` its bytes; a bool's 0: bit packed),
+    0 for any other format."""
     if address == 0:
         return 0
     var p = _U8P(unsafe_from_address=address)
@@ -533,7 +550,13 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
                    keys: Int) raises:
     """A numeric ARROW piece (audit doors-data K: the old door read an Arrow-backed pandas number column): its values
     to `dst[r * stride]` as float32 (an integer through float64 first, as a NUMBERS piece), a null (validity bit 0) as
-    NaN, and, when `keys` != 0, each value's key (`category_key_f32`, as `_numbers`). Rows across the workers."""
+    NaN, and, when `keys` != 0, each value's key (`category_key_f32`, as `_numbers`). Rows across the workers.
+
+    A DICTIONARY of numbers (`_arrow_number_kind`) is the number column it encodes: row r is dictionary value
+    [index r]. Its k dictionary values are converted ONCE by the same conversion as a plain column's
+    (`_arrow_number_values`: one cast rule per input dtype, a null dictionary value NaN), then every row's index is
+    mapped across the workers (`category_values_from_arrow_indices`: a null index NaN, an index outside 0 .. k-1
+    refused in its words). So the column's numbers and keys are those of the plain (decoded) column."""
     var what = name + " column " + String(feature)
     if array == 0:
         raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece needs its ArrowArray (data) and its "
@@ -549,16 +572,65 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
     if rows != n:
         raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(rows)
                     + " rows where its piece says " + String(n))
+    var width = 0
+    var kind = _arrow_number_kind(schema, width)
+    if Int(s[_SCHEMA_DICTIONARY]) != 0:
+        # (one word of the schema, once per piece; a plain column goes on below as before)
+        var index_signed = False
+        var index_size = _format_index(Int(s[_SCHEMA_FORMAT]), index_signed)
+        var dict_array = Int(a[_ARRAY_DICTIONARY])
+        if dict_array == 0:
+            raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without its dictionary")
+        if Int(a[_ARRAY_N_BUFFERS]) != 2:
+            raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
+                        + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+        var index_buffers = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
+        var index_validity = Int(index_buffers[0])
+        var indices = Int(index_buffers[1])
+        if indices == 0 and n > 0:
+            raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without indices")
+        var da = _I64P(unsafe_from_address=dict_array)
+        var dict_rows = Int(da[_ARRAY_LENGTH])
+        var dict_offset = Int(da[_ARRAY_OFFSET])
+        if dict_rows < 0 or dict_offset < 0:
+            raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
+        if Int(da[_ARRAY_N_BUFFERS]) != 2:
+            raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array with "
+                        + String(Int(da[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+        var dict_buffers = _I64P(unsafe_from_address=Int(da[_ARRAY_BUFFERS]))
+        var dict_validity = Int(dict_buffers[0])
+        var dict_values = Int(dict_buffers[1])
+        if dict_values == 0 and dict_rows > 0:
+            raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array without its values "
+                        + "buffer")
+        if n <= 0:
+            return
+        # the k dictionary values converted once (k items, on every worker), then every row's index mapped
+        var table = List[Float32](length=max(dict_rows, 1), fill=_f32_nan())
+        var table_at = Int(table.unsafe_ptr())
+        _arrow_number_values(dict_validity, dict_values, dict_offset, kind, width, dict_rows, table_at, 1, 0)
+        category_values_from_arrow_indices(index_validity, indices, index_size, index_signed, offset, n,
+                                           CategoryF32Ptr(unsafe_from_address=table_at), dict_rows, dst, stride,
+                                           keys)
+        _ = len(table)  # read through `table_at` up to here
+        return
     if Int(a[_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow number array with "
                     + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-    var width = 0
-    var kind = _arrow_number_kind(schema, width)
     var buffers = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
     var validity = Int(buffers[0])
     var values = Int(buffers[1])
     if values == 0 and n > 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow number array without its values buffer")
+    _arrow_number_values(validity, values, offset, kind, width, n, dst, stride, keys)
+
+
+def _arrow_number_values(validity: Int, values: Int, offset: Int, kind: Int, width: Int, n: Int, dst: Int,
+                         stride: Int, keys: Int):
+    """THE ONE CONVERSION of Arrow number values (`kind` _ARROW_*, `width` bytes): elements `offset` .. `offset + n`
+    of the values buffer to `dst[r * stride]` as float32, a null (validity bit 0) NaN, and, when `keys` != 0, each
+    value's key. A plain number column's rows and a dictionary's k values both go through here (one cast rule per
+    input dtype, whatever carries it). Rows across the workers."""
     if n <= 0:
         return
     var units = max(1, host_predict_task_count_work(n, n * 2))
@@ -657,15 +729,19 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
         var name = _arrow_type_name(format)
         if name.byte_length() > 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow column of " + name + " (format '" + format
-                        + "'); an Arrow column is admitted as string, large_string or a dictionary of those")
+                        + "'); an Arrow column is admitted as numbers, string, large_string or a dictionary of those")
         raise Error("TypeError: mojolearn: " + what + " is an Arrow array of format '" + format + "'; an Arrow "
-                    + "column is admitted as string ('u'), large_string ('U') or a dictionary of those")
+                    + "column is admitted as numbers, string ('u'), large_string ('U') or a dictionary of those")
     var ds = _I64P(unsafe_from_address=dict_schema)
     var dict_wide = False
+    if Int(ds[_SCHEMA_DICTIONARY]) != 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary whose values are a dictionary again; "
+                    + "its values are admitted as string ('u'), large_string ('U') or numbers")
     if not _format_text_kind(Int(ds[_SCHEMA_FORMAT]), dict_wide):
+        # (a dictionary of numbers never comes here: `_arrow_number_kind` sends it to `_arrow_numbers`)
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of format '"
-                    + _byte_text(Int(ds[_SCHEMA_FORMAT])) + "' values; its values are admitted as string ('u') or "
-                    + "large_string ('U')")
+                    + _byte_text(Int(ds[_SCHEMA_FORMAT])) + "' values; its values are admitted as string ('u'), "
+                    + "large_string ('U') or numbers (boolean, integer, floating)")
     if Int(a[_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
                     + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
@@ -816,10 +892,17 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
                 out.key_why = got.key_why
                 out.key_row = got.key_row + at
         elif kind == TABLE_COLUMN_ARROW:
-            _arrow(name, Int(cp[4]), Int(cp[5]), rows, feature, key_at)
-            if out.num_why == 0:
-                out.num_why = TABLE_WHY_CODES_ARROW
-                out.num_row = -1
+            var category_width = 0
+            if _arrow_number_kind(Int(cp[5]), category_width) != 0:
+                # categories that are Arrow numbers (a plain number array or a dictionary of numbers) are numbers, as
+                # a NUMBERS piece of categories above; was refused by `_arrow` ("admitted as string ... "), whose
+                # words for a dictionary now name numbers. One look at the schema per categories piece
+                _arrow_numbers(name, Int(cp[4]), Int(cp[5]), rows, feature, value_at, 1, key_at)
+            else:
+                _arrow(name, Int(cp[4]), Int(cp[5]), rows, feature, key_at)
+                if out.num_why == 0:
+                    out.num_why = TABLE_WHY_CODES_ARROW
+                    out.num_row = -1
         else:
             raise Error("TypeError: mojolearn: " + what + " is a Categorical whose categories are not numbers or "
                         + "text; categories are admitted as numbers or text")
