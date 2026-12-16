@@ -944,7 +944,9 @@ def _heavy_label_bootstrap(name: String, targets: Int) raises:
 
 def _weight_drawn_large_label() raises:
     """RandomForestRegressor with sample_weight and a bootstrap draws its rows BY WEIGHT: with row 0 weighing 10^12
-    against 1, all 8 draws of each of 16 trees are row 0 (another row appears with probability below 10^-9 in all),
+    against 1, all 8 draws of each of 16 trees are row 0 (the draw is by the weights' quanta: row 0's is
+    1,953,124,992, every other row's the floor 1, so another row appears with probability 7 x 128 / 1.95e9, below
+    5 10^-7, over the 128 draws),
     whose y is 2,000,000 (the others' 0). Every tree is one leaf and predicts exactly 2,000,000. At the scale of the
     rows' sum, 512, the eight draws wrap int32 for every seed; the drawn total's is 64 (checks/fixed_point.mojo
     `choose_scale_weight_drawn`)."""
@@ -963,7 +965,44 @@ def _weight_drawn_large_label() raises:
         pb_free(model)
 
 
+def _light_rows_quanta() raises:
+    """A DRAW BY WEIGHT TAKES LIGHT ROWS AS OFTEN AS THEIR QUANTA SAY: RandomForestRegressor, 2^19 = 524,288 rows, row
+    0 weighing 1 with y = 0, every other row weighing 1e-12 with y = 1,000,000; two trees of one leaf (min_samples_leaf
+    the row count). The draw's quanta (ensemble/weighted_bootstrap_device.mojo `weight_quantum`) give row 0 2^30 and
+    each light row the floor 1, so a draw is a light row with chance 524,287 / (2^30 + 524,287) = 4.9e-4 and a tree's
+    524,288 draws take k of them, k about 256 (below 135 with chance under 10^-13). By the weights alone (sum w |y| =
+    0.52) the scale was 16, at which 135 light draws already pass int32 (135 x 1.6e7 = 2.16e9); with the quanta it is
+    1 (checks/fixed_point.mojo `choose_scale_weight_drawn`).
+
+    BY HAND. A tree's leaf is k 1,000,000 / 524,288 = k 1.9073486328125, exact in float32 for any k up to 1,000; a
+    wrapped sum gives k - m 268.435456 draws, no whole number."""
+    var n = 524288
+    var x = _gx(n, 2, 5)
+    var y = List[Float32](length=n, fill=Float32(1000000.0))
+    var w = List[Float32](length=n, fill=Float32(1.0e-12))
+    y[0] = Float32(0.0)
+    w[0] = Float32(1.0)
+    var kw = Kw()
+    kw.put_int(String("n_estimators"), 2)
+    kw.put_int(String("min_samples_leaf"), n)
+    kw.put_int(String("random_state"), 0)
+    kw.put_bool(String("bootstrap"), True)
+    var model = pb_new(String("RandomForestRegressor"), kw^)
+    try:
+        pb_fit_weighted(model, x, n, 2, y, w)
+        var leaves = pb_attr(model, String("_leaves"))
+        require(len(leaves) == 2, "the light-rows forest has " + String(len(leaves)) + " leaf values for 2 leaves")
+        for t in range(2):  # small-loop(the trees)
+            var draws = Int(leaves[t] / 1.9073486328125 + 0.5)
+            require(leaves[t] == 1.9073486328125 * Float64(draws), "a tree of light draws predicts "
+                    + String(leaves[t]) + ", no whole number of draws")
+            require(draws >= 135, "a tree drew " + String(draws) + " light rows; the quanta give about 256")
+    finally:
+        pb_free(model)
+
+
 def check_large_label_bootstrap() raises:
+    _light_rows_quanta()
     _heavy_label_bootstrap(String("RandomForestRegressor"), 1)
     _heavy_label_bootstrap(String("RandomForestRegressor"), 2)
     _heavy_label_bootstrap(String("ExtraTreesRegressor"), 1)
