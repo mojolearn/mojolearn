@@ -47,6 +47,16 @@
 # table/: verdicts.tsv and the logs of each row's last real run; a new box seeds it from the commit's committed
 # docs/tests/latest/); a copy goes into the results (verdict-table/: keys.tsv, the plan, table/; not evidence/, which
 # is the staged verification evidence's, tools/verification_evidence.py), which tools/box_persist_run.sh takes to R2.
+# THE SECOND PLAN, BY THE BUILT LIBRARY'S BYTES (2026-12-16; tools/ops/verdict_table.py CARRIED BY BUILT BYTES; job
+# cpc1-0020 ran 451 of 946 rows again after a `fast`-only edit of two files the `identical` units import, the
+# libraries' code unchanged). The first plan is by the rows' keys, which are over sources and known before any build.
+# When unit lib-cpu has built the library, the plan runs once more with the record of the built bytes
+# (check_tiers.py lib: build/capi/built-bytes.json): a passed row whose key moved and whose library bytes are the ones
+# it last passed against leaves the run lists (the linked checks are not linked, the checks beside the units, the
+# adapters and the verify units are not run; lines `EVIDENCE built bytes` and `CARRIED ... by the built library's
+# bytes`). A check that opens the built units is dealt only after this plan (lib_ready). The update stores each
+# really-run row's bytes key. Not with CPU_CHECK_ALL=1 (it carries nothing). A check program already being compiled
+# for a row this plan carries is still compiled (build-cpu runs beside lib-cpu) and not run.
 # The sha and suite also come from CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh check passes them as --env);
 # NC_FILTER (comma separated globs over check names, `%` reads as `*`) and NC_TIMEOUT (seconds per check, default 900).
 #
@@ -283,6 +293,8 @@ export NC_TS_FORM=${NC_TS_FORM:-front}
 case "$NC_TS_FORM" in front|core) ;; *) say "NC_TS_FORM=$NC_TS_FORM is neither front nor core"; exit 2 ;; esac
 say "check programs: form $NC_TS_FORM (decided once, before the evidence keys; the build uses the same)"
 TABLE=$TIERS/table; EV=$RES/verdict-table; PLAN_UNITS=""
+PLAN_OK=0; PLAN_ADAPTERS=""   # the first evidence plan succeeded; the adapters it considered
+BUILT_BYTES=""                # the built library's record, once lib-cpu is done (THE SECOND PLAN)
 [ ! -f "$RES/plan/planned.txt" ] || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
 if [ "$TIER" != suite ]; then
     mkdir -p "$EV" "$RES/native/results"
@@ -308,10 +320,13 @@ if [ "$TIER" != suite ]; then
         SMOKE_UNIT=$(awk -F'\t' '$1 == "verify-smoke" && $2 == "cpu" && $4 ~ /^smoke unit / {split($4, w, " "); print w[3]}' \
             "$EV/keys.tsv" 2> /dev/null)
         [ "$TIER" = release ] || PLAN_UNITS=${SMOKE_UNIT:-none}
+        # (the adapters this tier considers: the second plan, bytes_replan, asks with the same list)
+        PLAN_ADAPTERS=$([ "$TIER" = affected ] && echo "$ADAPTERS_SEL" || echo all)
         if python3 tools/ops/verdict_table.py plan --keys "$EV/keys.tsv" --table "$TABLE" --out "$EV" --cores "$CORES" \
-                --native "$RES/plan/planned.txt" --adapters "$([ "$TIER" = affected ] && echo "$ADAPTERS_SEL" || echo all)" \
+                --native "$RES/plan/planned.txt" --adapters "$PLAN_ADAPTERS" \
                 $([ "$TIER" = affected ] || echo --units all) $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all) \
                 --results "$RES/native/results" > "$RES/logs/evidence-plan.log" 2>&1; then
+            PLAN_OK=1
             cp "$EV/run-native.txt" "$RES/plan/run.txt"
             ADAPTERS_SEL=$(tr -d ' \n' < "$EV/run-adapters.txt")
             # the verify units that really run: the release's stale or missing units, or the verify smoke's unit
@@ -530,6 +545,34 @@ run_unit() {
 # not fit WAITS for memory, it never ends the job unrun) ----
 . "$TOOLS/tools/ops/box_mem_sched.sh"
 SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
+bytes_replan() {  # THE SECOND PLAN, BY THE BUILT LIBRARY'S BYTES (header): called once, when lib-cpu passed
+    local before after
+    [ -s "$LINK_LIB_DIR/built-bytes.json" ] || { say "no record of the built library's bytes ($LINK_LIB_DIR/built-bytes.json; logs/lib-cpu.log): every row is decided by its key"; return 0; }
+    BUILT_BYTES="$LINK_LIB_DIR/built-bytes.json"   # (the update stores each really-run row's bytes key from it)
+    cp "$BUILT_BYTES" "$EV/built-bytes.json" 2> /dev/null
+    # nothing to decide: the first plan failed (every considered row runs), it carried nothing by order (--all), or it
+    # left nothing to run
+    [ "$PLAN_OK" = 1 ] && [ "${CPU_CHECK_ALL:-0}" != 1 ] || return 0
+    before=$(( $(grep -c . "$EV/run-native.txt") + $(tr ',' '\n' < "$EV/run-adapters.txt" | grep -c .) + $(tr ',' '\n' < "$EV/run-units.txt" | grep -c -v -x -e none -e '') ))
+    [ "$before" -gt 0 ] || return 0
+    cp "$EV/plan.txt" "$EV/plan-by-keys.txt" 2> /dev/null; cp "$EV/carried.txt" "$EV/carried-by-keys.txt" 2> /dev/null
+    if python3 tools/ops/verdict_table.py plan --keys "$EV/keys.tsv" --table "$TABLE" --out "$EV" --cores "$CORES" \
+            --native "$RES/plan/planned.txt" --adapters "$PLAN_ADAPTERS" $([ "$TIER" = affected ] || echo --units all) \
+            --results "$RES/native/results" --built-bytes "$BUILT_BYTES" > "$RES/logs/evidence-plan-bytes.log" 2>&1; then
+        # a check leaves the run list only when both plans agree it does not run (the second can only carry more)
+        grep -x -F -f "$EV/run-native.txt" "$RES/plan/run.txt" > "$RES/plan/run.txt.bytes"
+        mv -f "$RES/plan/run.txt.bytes" "$RES/plan/run.txt"
+        ADAPTERS_SEL=$(tr -d ' \n' < "$EV/run-adapters.txt")
+        PLAN_UNITS=$(tr -d ' \n' < "$EV/run-units.txt")
+        after=$(( $(grep -c . "$RES/plan/run.txt") + $(tr ',' '\n' <<< "$ADAPTERS_SEL" | grep -c .) + $(tr ',' '\n' <<< "$PLAN_UNITS" | grep -c -v -x -e none -e '') ))
+        say "second plan, by the built library's bytes: $(( before - after )) of $before rows left the run lists ($(grep -m 1 '^EVIDENCE built bytes' "$RES/logs/evidence-plan-bytes.log" | cut -c1-200))"
+        # a run list with no check left needs no link unit (an empty filter file is no filter)
+        [ -s "$RES/plan/run.txt" ] || LINK_UNIT=""
+    else
+        cp "$EV/plan-by-keys.txt" "$EV/plan.txt" 2> /dev/null; cp "$EV/carried-by-keys.txt" "$EV/carried.txt" 2> /dev/null
+        say "the second plan failed (logs/evidence-plan-bytes.log): the rows of the first plan run"
+    fi
+}
 sched_on_done() {  # <name> <rc>: the check slices are queued first once the build passes and the link unit is done
     local name=$1 rc=$2 n s est i lines
     if [ "$name" = lib-cpu ]; then
@@ -543,6 +586,9 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
             > "$RES/logs/compile-board.log" 2>&1 || say "the compilation board was not written (logs/compile-board.log)"
         # THE TIERS' LIBRARY is ready (or failed): the linked checks and the adapters follow it
         if [ "$rc" = 0 ]; then
+            # THE SECOND PLAN (header): before the verify scope, the link unit and the adapters are decided below
+            bytes_replan
+            : > "$RES/plan/lib-planned"   # lib_ready: the checks that open the built units may be dealt from here on
             # the C runner's case scope (affected: the rebuilt units and the units reaching them; check_tiers.py cases)
             CASE_UNITS=$(tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null)
             # the verify lanes: affected and main the verify smoke's unit when its row runs (VERIFICATION IS RECORDED
@@ -623,7 +669,8 @@ READY_LIB="$RES/native/logs/testsuite-ready-lib-cpu.txt"; READY_LIB_SEEN=0
 lib_ready() {
     # lib-cpu passed; or libcore-cpu ended AND left the library (its link step ends rc 0 with red rows when the library
     # build failed: audit w46-build); or the library was there before the job
-    if [ "$LIB_QUEUED" = 1 ]; then [ "$(cat "$RES/rc/lib-cpu" 2> /dev/null)" = 0 ]; return; fi
+    # (and THE SECOND PLAN has run, sched_on_done: a check it carries by the built bytes must not be dealt before it)
+    if [ "$LIB_QUEUED" = 1 ]; then [ "$(cat "$RES/rc/lib-cpu" 2> /dev/null)" = 0 ] && [ -f "$RES/plan/lib-planned" ]; return; fi
     [ "$LINK_UNIT" != libcore-cpu ] || [ -f "$RES/rc/libcore-cpu" ] || return 1
     [ -f "$LINK_LIB_DIR/libmojolearn_core.so" ] || [ -f "$LINK_LIB_DIR/libmojolearn_core.dylib" ]
 }
@@ -702,8 +749,10 @@ done > "$RES/peaks.tsv"
 if [ "$TIER" != suite ]; then
     if [ -s "$EV/keys.tsv" ]; then
         # one job at a time updates the box's table; the job's copy (verdict-table/table/) goes to R2 with the results
+        # (--built-bytes: each really-run row's built-bytes key, and the key of every row the built bytes keep brought
+        # to this commit's; THE SECOND PLAN in the header)
         ( flock 9; python3 tools/ops/verdict_table.py update --table "$TABLE" --keys "$EV/keys.tsv" --run "$RES" \
-              --sha "$SHA" --job "$TAG" --units "${VERIFY_UNITS:-none}"
+              --sha "$SHA" --job "$TAG" --units "${VERIFY_UNITS:-none}" ${BUILT_BYTES:+--built-bytes "$EV/built-bytes.json"}
           rm -rf "$EV/table"; cp -R "$TABLE" "$EV/table" ) 9> "$TIERS/table.lock" > "$RES/logs/evidence-update.log" 2>&1
         say "$(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" || echo 'the evidence table was not updated (logs/evidence-update.log)')"
     fi
@@ -881,7 +930,7 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     for l in "${PARTS[@]}"; do echo "- $l"; done
     if [ "$TIER" != suite ]; then
         echo "- tier $TIER${SINCE:+ since ${SINCE:0:10}}: $(grep -m 1 '^native: ' "$RES/tiers/selection.txt" 2> /dev/null)"
-        if [ -s "$EV/plan.txt" ]; then grep -h -E '^EVIDENCE (PLAN|tree-hash)' "$EV/plan.txt" | sed 's/^/- /'
+        if [ -s "$EV/plan.txt" ]; then grep -h -E '^EVIDENCE (PLAN|tree-hash|built bytes)' "$EV/plan.txt" | sed 's/^/- /'
         else echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"; fi
         echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" 2> /dev/null || echo 'the evidence table was not updated')"
         echo "- library: the C runner's case scope (the units rebuilt and the units reaching them)" \

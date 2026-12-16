@@ -204,8 +204,10 @@ def directory_record(directory, front_file: str, names, target: str = "", mode: 
         doc = json.loads((directory / "units.json").read_text())
     except (OSError, ValueError):
         doc = {}
-    rows = {r.get("unit"): r for r in doc.get("units", []) if isinstance(r, dict) and r.get("front") == front_file}
+    doc = doc if isinstance(doc, dict) else {}
+    rows = {r.get("unit"): r for r in doc.get("units") or [] if isinstance(r, dict) and r.get("front") == front_file}
     front = (doc.get("fronts") or {}).get(front_file) or {}
+    front = front if isinstance(front, dict) else {}
     want = {"front": (front_file, front.get("sha256"), front.get("code_sha256"))}
     for name in names:
         if name == "front":
