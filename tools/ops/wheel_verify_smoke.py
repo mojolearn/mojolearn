@@ -1220,12 +1220,64 @@ def _adapter_skip_check(log, imports):
     return None
 
 
+def framework_artifacts(core_wheel, plugin_wheel):
+    """THE FRAMEWORK ROWS' artifacts word: the sha256 of the core wheel's and the GPU plugin wheel's sha256 (each read
+    once, in 1 MiB pieces), so a row is of exactly these wheels' bytes."""
+    import hashlib
+    outer = hashlib.sha256()
+    for path in (core_wheel, plugin_wheel):
+        if not path:
+            continue
+        inner = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for piece in iter(lambda: fh.read(1 << 20), b""):  # small-loop(the pieces of one wheel file)
+                inner.update(piece)
+        outer.update(f"{Path(path).name} {inner.hexdigest()}\n".encode())
+    return outer.hexdigest()
+
+
+def framework_run(out, group_of, artifacts):
+    """<out>/framework/ for `verdict_table.py framework --run`: per `<extra>@<side>` its rc (0 when every unit of it is
+    `ok`; a unit `env`, every test skipped, is not a pass), its seconds and its units' logs one after the other; the
+    artifacts word and the tooling checkout's commit."""
+    res = Path(out) / "adapters-tests"
+    rows = {}
+    if (res / "results.tsv").is_file():
+        for line in (res / "results.tsv").read_text().splitlines()[1:]:
+            cells = line.split("\t")
+            if len(cells) >= 7:
+                rows[cells[0]] = cells
+    fw = Path(out) / "framework"
+    for sub in ("rc", "seconds", "logs"):
+        (fw / sub).mkdir(parents=True, exist_ok=True)
+    for name in sorted(set(group_of.values())):
+        mine = [u for u, g in group_of.items() if g == name]
+        green = all(u in rows and rows[u][2] == "ok" for u in mine)
+        seconds = sum(float(rows[u][3]) for u in mine if u in rows)
+        (fw / "rc" / name).write_text("0\n" if green else "1\n")
+        (fw / "seconds" / name).write_text(f"{seconds:.0f}\n")
+        with open(fw / "logs" / f"{name}.log", "w") as fh:
+            for u in mine:
+                log = res / (rows[u][6] if u in rows else f"logs/{safe_name(u)}.log")
+                status = rows[u][2] if u in rows else "not run"
+                fh.write(f"==== {u}: {status}\n")
+                fh.write(log.read_text(errors="replace") if log.is_file() else "(no log)\n")
+    (fw / "artifacts.sha256").write_text(artifacts + "\n")
+    try:
+        commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                timeout=60).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        commit = ""
+    (fw / "commit").write_text(commit + "\n")
+
+
 def cmd_adapters(args):
     """ADAPTERS (module docstring): per extra its own venv (adapters-install, run here when the background one left
     no record), the import units, the test packages, then the adapter's own tests and checkers on every side, then
     the framework round trips (GPU side). Every pool is parallel (run_pool: cores, memory, GPU memory). One verdict
     line `adapters rc=...`; an extra that did not install is a failure, never environment."""
     import adapter_gate as AG
+    import verdict_table as VT
     from run_python_tests import INSTALLED_BOOTSTRAP, serial_files
     vendor = adapter_vendor(args.plugin_wheel)
     extras = [e for e in args.extras.split(",") if e]
@@ -1292,13 +1344,24 @@ def cmd_adapters(args):
                 if rc != 0:
                     problems.append(f"{extra}: test packages did not install (rc={rc}, "
                                     f"adapters/install/{extra}-test-deps.log)")
-    # (3) the adapter's own tests and checkers, every side; the run_torch round trip on every side
-    units, serial, envs, imports_of = [], [], {}, {}
+    # (3) the adapter's own tests and checkers, every side; the run_torch round trip on every side. An extra and side
+    # whose framework row passed at the key these wheels and the checkout give now is CARRIED: none of its units runs
+    # (verdict_table.py THE FRAMEWORK ROWS; --no-carry runs every one)
+    artifacts = framework_artifacts(args.core_wheel, args.plugin_wheel)
+    names = [f"{e}@{s}" for e in ok for s, _ in sides]
+    carried = {} if getattr(args, "no_carry", False) else VT.framework_carried(ROOT, names, artifacts)
+    if carried:
+        summary(args.out, "  adapters carried (framework rows passed at this key: "
+                + "; ".join(f"{n} at {r['ran_sha'][:12]}" for n, r in sorted(carried.items())) + ")")
+    units, serial, envs, imports_of, group_of = [], [], {}, {}, {}
     serial_set = set(serial_files([root / t for e in ok for t in ADAPTER_EXTRAS[e]["tests"]
                                    if (root / t).is_file()]))
     for extra in ok:
         spec, vpy = ADAPTER_EXTRAS[extra], recs[extra]["python"]
         for side, side_env in sides:
+            if f"{extra}@{side}" in carried:
+                continue
+            first = len(units), len(serial)
             for t in spec["tests"]:
                 path = root / t
                 if not path.is_file():
@@ -1320,19 +1383,23 @@ def cmd_adapters(args):
                 u = f"{extra}:{cname}@{side}"
                 units.append((u, [vpy, str(ROOT / "tools" / tool), "--out", str(base / extra / f"{cname}@{side}")]))
                 envs[u] = env_of(extra, side_env)
-        if extra == "torch":
-            for side, side_env in sides:
+            if extra == "torch":
                 u = f"torch:run-torch@{side}"
                 device = "cpu" if side == "cpu" else AG.DEVICE[vendor]
                 units.append((u, [vpy, str(ROOT / "tools" / "check_native_adapters.py"), "--device", device,
                                   "--out", str(base / "torch" / f"run-torch@{side}")]))
                 envs[u] = env_of(extra, side_env)
+            # every unit of this extra and side is its framework row's (THE FRAMEWORK ROWS)
+            for u, _argv in units[first[0]:] + serial[first[1]:]:
+                group_of[u] = f"{extra}@{side}"
     logs = Path(args.out) / "adapters-tests" / "logs"
 
     def check(u):
         return _adapter_skip_check(logs / f"{safe_name(u)}.log", imports_of[u]) if u in imports_of else None
     rc_tests = (pool("adapters-tests", units, args.timeout, envs, check=check, serial=serial, pytest_files=True)
                 if units else 0)
+    if group_of:
+        framework_run(args.out, group_of, artifacts)
     # (4) the MAX format converter (max-converter-1, 2026-11-30; the MAX operations' round trip stays removed): MAX has
     # no extra, so it runs in the smoke's own venv when MAX is installed there, every side; SKIPPED by name otherwise
     rc_max, max_state = 0, "skipped"
@@ -1446,6 +1513,8 @@ def main(argv=None):
                        "<pool>/results.tsv")
         if name == "adapters":
             p.add_argument("--tests-root", required=True)
+            p.add_argument("--no-carry", action="store_true",
+                           help="run every extra and side, even one whose framework row passed at this key")
     for name, fn, timeout in (("imports", cmd_imports, 300), ("fast", cmd_fast, 900), ("tests", cmd_tests, 1800),
                               ("step", cmd_step, 1800)):
         p = sub.add_parser(name)

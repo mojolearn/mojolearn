@@ -406,7 +406,8 @@ def install_program(path: str) -> bool:
 def forms_reads(adapter: str, path: str) -> bool:
     """A file whose change can change ADAPTER's forms test (THE FORMS ROWS)."""
     name = Path(path).name
-    if path in FORMS_MACHINERY or install_program(path):
+    if path in FORMS_MACHINERY or install_program(path) or CT._under(path, (FRAMEWORK_TESTS_DIR,)):
+        # (the framework adapters' tests: no forms test nor install program reads them; THE FRAMEWORK ROWS' input)
         return False
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
@@ -613,6 +614,74 @@ def _install_run(repo: Path, run: Path) -> tuple[str, str]:
         return "", (f"REFUSED: {run} ran at {ran[:12] or 'no named commit (commit)'}, not the checkout's {head[:12]}: "
                     "an install row is of the commit whose sources were installed")
     return artifacts, ""
+
+
+# THE FRAMEWORK ROWS (2026-12-16; Andrew: "they get rerun but only when those adapters change?"). The Python package's
+# framework adapters (AnnData, MuData, PyTorch program admission) are tested by their own test files
+# (python_capi/tests/framework/) and installed-wheel checkers, which the wheel verify smoke's adapters step runs with
+# each extra in its own venv (tools/ops/wheel_verify_smoke.py ADAPTER_EXTRAS). One row per extra and side
+# (`anndata@cpu`, `torch@gpu`), kind `framework`, in docs/tests/latest/verdicts-framework.tsv with its log in
+# logs/framework/ (`framework --run <smoke OUT>/framework`, written as the install rows are: every row green, the
+# checkout clean at the commit the smoke's tooling ran). Its KEY holds what decides its answer: THE ARTIFACTS (the
+# sha256 of the core wheel's and the GPU plugin wheel's bytes the step installed: the package and its adapters as
+# shipped), the framework tests and their conftests, the package's pytest settings, the adapters' sources and the
+# checkers the step runs (FRAMEWORK_FILES); never what runs them (wheel_verify_smoke.py, its shell). The adapters step
+# reads this table first and CARRIES an extra and side whose row passed at the key it computes now: nothing of it
+# runs again (wheel_verify_smoke.py `framework_carried`).
+FRAMEWORK_KIND = "framework"
+FRAMEWORK_TABLE = "verdicts-framework.tsv"
+FRAMEWORK_LOGS = "logs/framework/"
+FRAMEWORK_TESTS_DIR = "python_capi/tests/framework/"
+FRAMEWORK_FILES = (FRAMEWORK_TESTS_DIR, "python_capi/tests/conftest.py", "python_capi/pyproject.toml",
+                   "python_capi/mojolearn_capi/adapters/", "tools/check_anndata_adapter.py",
+                   "tools/check_mudata_adapter.py", "tools/check_native_adapters.py", "tools/adapter_gate.py",
+                   "tools/run_python_tests.py")
+
+
+def framework_key(blobs: dict, name: str, artifacts: str) -> str:
+    """THE FRAMEWORK ROWS' key of NAME (`<extra>@<side>`) for the wheels whose bytes' digest is ARTIFACTS."""
+    files = {p: b for p, b in blobs.items() if CT._under(p, FRAMEWORK_FILES)}
+    return key_of({"schema": KEY_SCHEMA, "kind": FRAMEWORK_KIND, "name": name, "files": files,
+                   "artifacts": artifacts})
+
+
+def write_framework(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]:
+    """docs/tests/latest/verdicts-framework.tsv and logs/framework/ from the smoke's RUN (<smoke OUT>/framework: rc/,
+    seconds/, logs/ per `<extra>@<side>`, artifacts.sha256, commit); refused as write_install is. The rows of the other
+    sides (a CPU smoke's write keeps the GPU smoke's rows, and the other way) are kept."""
+    artifacts, why = _install_run(repo, run)
+    if why:
+        return 1, why
+    names = tuple(sorted(p.name for p in (Path(run) / "rc").iterdir())) if (Path(run) / "rc").is_dir() else ()
+    if not names:
+        return 1, f"REFUSED: {run} holds no framework unit (rc/<extra>@<side>)"
+    _head, old = read_table(Path(repo).resolve() / LATEST, FRAMEWORK_TABLE)
+    keep = tuple(n for k, n in old if k == FRAMEWORK_KIND and n not in names)
+    return write_language_rows(repo, run, FRAMEWORK_KIND, FRAMEWORK_TABLE, FRAMEWORK_LOGS,
+                               lambda blobs, a: framework_key(blobs, a, artifacts),
+                               "the framework adapter's tests and checkers over the installed wheels, with its extra",
+                               job=job, names=names, keep=keep)
+
+
+def framework_carried(repo: Path, names, artifacts: str) -> dict:
+    """{name: the row} of NAMES whose framework row passed at the key the checkout's HEAD and ARTIFACTS give now: the
+    adapters step runs nothing of them. None carried when the checkout differs from HEAD in a key file (the key is of
+    HEAD's files), when git cannot be read, or with no table."""
+    repo = Path(repo).resolve()
+    try:
+        dirty = CT.git(repo, "status", "--porcelain", "--untracked-files=all", "--", *FRAMEWORK_FILES).strip()
+        blobs = tree_blobs(repo, "HEAD")
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if dirty:
+        return {}
+    _head, rows = read_table(repo / LATEST, FRAMEWORK_TABLE)
+    out = {}
+    for n in names:
+        row = rows.get((FRAMEWORK_KIND, n))
+        if row and row.get("verdict") == "passed" and row.get("key") == framework_key(blobs, n, artifacts):
+            out[n] = row
+    return out
 
 
 def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str, key_fn, detail: str,
@@ -2303,10 +2372,25 @@ def main(argv=None) -> int:
     s = sub.add_parser("brew")
     s.add_argument("--run", required=True, help="the Mac's `install_checks.sh brew` directory (rc/, seconds/, logs/)")
     s.add_argument("--job", default="laptop", help="the machine that ran it (the row's job field)")
+    s = sub.add_parser("framework")
+    s.add_argument("--run", required=True, help="the wheel verify smoke's <OUT>/framework (rc/, seconds/, logs/)")
+    s.add_argument("--job", default="laptop", help="the run that executed it (the rows' job field)")
     a = p.parse_args(argv)
     return {"keys": cmd_keys, "plan": cmd_plan, "update": cmd_update, "last": cmd_last, "write": cmd_write,
             "add-columns": cmd_add_columns, "gate": cmd_gate, "merge": cmd_merge, "import": cmd_import,
-            "blobs": cmd_blobs, "forms": cmd_forms, "install": cmd_install, "brew": cmd_brew}[a.cmd](a)
+            "blobs": cmd_blobs, "forms": cmd_forms, "install": cmd_install, "brew": cmd_brew,
+            "framework": cmd_framework}[a.cmd](a)
+
+
+def cmd_framework(a) -> int:
+    """`framework --run DIR` (THE FRAMEWORK ROWS): the wheel verify smoke's framework units into
+    docs/tests/latest/verdicts-framework.tsv."""
+    run = Path(a.run)
+    if not run.is_absolute():
+        run = Path(a.repo) / run
+    rc, line = write_framework(Path(a.repo), run, job=a.job)
+    print(f"verdict_table framework: {line}")
+    return rc
 
 
 def cmd_install(a) -> int:
