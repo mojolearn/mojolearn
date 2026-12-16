@@ -50,8 +50,6 @@ linalg_fast	Apple GPU kernels of the fast mode: to_bf16, from_bf16 and matmul_bf
 
 # Unfinished.
 ExperimentalTwoLevelFeatureFreq	its name says experimental: to be finished under a final name or retired
-Array.real	no test of the Python adapter reads it
-Array.imag	no test of the Python adapter reads it
 
 # Internal.
 Session.profile_reset	internal: development diagnostic of kernel launches
