@@ -1594,3 +1594,26 @@ def test_the_tamper_line_is_read_in_both_wordings():
     assert VT._C_TAMPER.search(new).groups() == ("differs", "matched")
     assert VT._C_TAMPER.search(stale).groups() == ("differs", "differs")
     assert VT._C_TAMPER.search("capi_smoke: verify units nnscvi: exit 0, 5 matched") is None
+
+
+def test_the_framework_rows_move_with_the_wheels_the_framework_tests_and_adapters_only():
+    """THE FRAMEWORK ROWS (2026-12-16): an extra and side's row moves with the wheels' bytes (artifacts), the framework
+    tests, the package's pytest settings, the adapters' sources and the checkers the adapters step runs; never with
+    the smoke's own runner, the forms test or another language. The framework tests move no forms or install key."""
+    blobs = {"python_capi/tests/framework/test_anndata_adapter.py": "1" * 40,
+             "python_capi/tests/framework/conftest.py": "2" * 40, "python_capi/tests/conftest.py": "3" * 40,
+             "python_capi/mojolearn_capi/adapters/anndata.py": "4" * 40, "tools/check_anndata_adapter.py": "5" * 40,
+             "python_capi/pyproject.toml": "6" * 40, "tools/ops/wheel_verify_smoke.py": "7" * 40,
+             "python_capi/tests/test_stub_forms.py": "8" * 40, "go/mojolearn/x.go": "9" * 40}
+    base = VT.framework_key(blobs, "anndata@cpu", ARTIFACTS)
+    for path in ("python_capi/tests/framework/test_anndata_adapter.py", "python_capi/tests/framework/conftest.py",
+                 "python_capi/tests/conftest.py", "python_capi/mojolearn_capi/adapters/anndata.py",
+                 "tools/check_anndata_adapter.py", "python_capi/pyproject.toml"):
+        assert VT.framework_key(dict(blobs, **{path: "0" * 40}), "anndata@cpu", ARTIFACTS) != base, path
+    for path in ("tools/ops/wheel_verify_smoke.py", "python_capi/tests/test_stub_forms.py", "go/mojolearn/x.go"):
+        assert VT.framework_key(dict(blobs, **{path: "0" * 40}), "anndata@cpu", ARTIFACTS) == base, path
+    assert VT.framework_key(blobs, "anndata@cpu", "b" * 64) != base
+    assert VT.framework_key(blobs, "anndata@gpu", ARTIFACTS) != base
+    moved = dict(blobs, **{"python_capi/tests/framework/test_anndata_adapter.py": "0" * 40})
+    assert VT.forms_key(moved, "python") == VT.forms_key(blobs, "python")
+    assert VT.install_key(moved, "python", ARTIFACTS) == VT.install_key(blobs, "python", ARTIFACTS)

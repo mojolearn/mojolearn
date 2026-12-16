@@ -1056,6 +1056,56 @@ static int mc_every_field_arrays(mc_case *c, int64_t e, const char *ref, mc_arra
     return 0;
 }
 
+/* the generic input form "strides" (conformance_cases.py `_strides`): array `a`'s elements, given in C order, laid
+   at the record's ELEMENT strides (one per axis; 0 a broadcast axis, whose later indices write the elements its first
+   gives again) in a buffer of their own, kept by the case, and passed as a mojolearn_strided descriptor (its dtype the
+   element dtype, its byte strides the element strides times the element size) with MOJOLEARN_LAYOUT_STRIDED or-ed
+   into its dtype word, as an adapter passes a caller's strided view. Layout only. 0, or -1 printed */
+static int mc_strided_word(mc_case *c, int64_t e, mc_array *a) {
+    const cr_record *r = c->r;
+    int64_t list = cr_get(r, e, "strides");
+    if (list < 0) return 0;
+    int64_t size = mc_element_bytes(a->dtype);
+    if (a->dtype < 0 || a->dtype == MOJOLEARN_DTYPE_TEXT || size == 0 || a->rank < 1 || a->rank > 8 ||
+        cr_len(r, list) != a->rank) {
+        mc_fail(c, "array %s: strides are one element stride per axis of a numeric array", a->key);
+        return -1;
+    }
+    int64_t step[8] = {0}, index[8] = {0}, span = 1;
+    for (int64_t k = 0; k < a->rank; k++) {  /* the axes (at most 8) */
+        step[k] = cr_integer(r, cr_at(r, list, k));
+        if (step[k] < 0) {
+            mc_fail(c, "array %s: a negative stride", a->key);
+            return -1;
+        }
+        if (a->shape[k] > 0) span += step[k] * (a->shape[k] - 1);
+    }
+    unsigned char *buf = (unsigned char *)mc_kept(&c->keep, cr_alloc((size_t)span, (size_t)size));
+    memset(buf, 0, (size_t)span * (size_t)size);
+    for (int64_t i = 0; i < a->count; i++) {  /* the elements in C order */
+        int64_t at = 0;
+        for (int64_t k = 0; k < a->rank; k++) at += index[k] * step[k];
+        memcpy(buf + at * size, (const unsigned char *)a->data + i * size, (size_t)size);
+        for (int64_t k = a->rank - 1; k >= 0; k--) {  /* the next C-order index */
+            if (++index[k] < a->shape[k]) break;
+            index[k] = 0;
+        }
+    }
+    mojolearn_strided *d = (mojolearn_strided *)mc_kept(&c->keep, cr_alloc(1, sizeof(mojolearn_strided)));
+    memset(d, 0, sizeof *d);
+    d->data = buf;
+    d->dtype = a->dtype;
+    d->rank = a->rank;
+    int64_t *words = (int64_t *)(void *)d;  /* words 6 .. 13 the extents, 14 .. 21 the byte strides (the header) */
+    for (int64_t k = 0; k < a->rank; k++) {
+        words[6 + k] = a->shape[k];
+        words[14 + k] = step[k] * size;
+    }
+    a->data = d;
+    a->dtype = MOJOLEARN_LAYOUT_STRIDED | d->dtype;  /* (the header: or-ed into the dtype word) */
+    return 0;
+}
+
 /* the record's arrays (normalized: key, to, dtype, shape, data, ref) into *out_p, an array kept by the case and sized
    from the record (2026-12-15: no fixed count: fn__neuralops__mpnn passes 17; an every_field ref adds one array per
    field of the answer it names); -1 on a problem (printed) */
@@ -1081,6 +1131,15 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array **out_p, int64_t *n_out)
         memset(a, 0, sizeof *a);
         a->key = cr_str(r, cr_get(r, e, "key"));
         a->to = cr_str(r, cr_get(r, e, "to"));
+        if (cr_kind(r, cr_get(r, e, "none")) == 't') {
+            /* the generic input form "none" (conformance_cases.py): an entry with NULL data, rank 0, as an adapter
+               passes a None item of an ARRAY LIST; the core refuses it in the list's words */
+            a->data = NULL;
+            a->dtype = MOJOLEARN_DTYPE_F64;
+            a->rank = 0;
+            a->count = 0;
+            continue;
+        }
         int64_t sparse = cr_get(r, e, "sparse");
         if (sparse >= 0 && cr_kind(r, sparse) == 'o') {
             /* a sparse array: its descriptor where the dense array would go (x, or the block), dtype
@@ -1165,6 +1224,7 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array **out_p, int64_t *n_out)
                 return -1;
             }
             a->data = b;
+            if (mc_strided_word(c, e, a) != 0) return -1;
             continue;
         }
         if (a->dtype == MOJOLEARN_DTYPE_TEXT) {
@@ -1191,6 +1251,7 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array **out_p, int64_t *n_out)
         for (int64_t x = cr_first(r, data); x >= 0; x = cr_after(r, data, x), i++)
             mc_store(b, a->dtype, i, cr_number(r, x), cr_integer(r, x)); /* BF16: its bits */
         a->data = b;
+        if (mc_strided_word(c, e, a) != 0) return -1;
     }
     *n_out = n;
     return 0;
@@ -2513,6 +2574,9 @@ static int mc_word_known(const char *word) {
         "sparse", "tree", "dsts",
         /* an output answered at all: mc_expect's read of the field by name is the whole check */
         "answered",
+        /* the generic input forms of a strided, column-major or zero-stride array (mc_strided_word) and of a None
+           array item (NULL data, mc_arrays) */
+        "strides", "none",
         /* every field of an earlier answer: as a call's named arrays (mc_every_field_arrays), and a round trip's
            comparison (mc_expect_every_field) */
         "every_field",

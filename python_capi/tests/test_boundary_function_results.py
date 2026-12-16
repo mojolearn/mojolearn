@@ -44,11 +44,12 @@ def test_a_complex_fft_answer_behaves_as_a_numpy_complex64_array():
     assert out.real.dtype == np.float32 and out.imag.dtype == np.float32
 
 
-def test_a_strided_complex64_view_is_read_as_its_logical_values():
-    whole = (np.arange(16, dtype=np.float32) - 1j * np.arange(16, dtype=np.float32)).astype(np.complex64)
-    view = whole[::2]
-    assert not view.flags["C_CONTIGUOUS"]
-    assert ml.fft.fft(view).tobytes() == ml.fft.fft(np.ascontiguousarray(view)).tobytes()
+# (Moved, 2026-12-16: test_a_strided_complex64_view_is_read_as_its_logical_values,
+# test_a_none_item_of_an_array_list_is_refused_by_the_core_in_its_words and test_solve_qp_refuses_a_list_of_text are the
+# C program's member cases py_fft_of_a_strided_complex64_view_is_the_fft_of_its_values,
+# py_waverec_refuses_a_none_item_of_its_coefficients and py_solve_qp_refuses_texts_for_q
+# (member_cases_old_python.json; the case runner's strides and none words); their Python halves, a strided view
+# described, a list of str sent as TEXT, are test_stub_forms.py's.)
 
 
 # ---- optimize (checks-fn 244, 247, 253, 254, 258)
@@ -63,19 +64,9 @@ def test_linprog_answers_an_optimize_result_dict_with_attribute_access():
     assert isinstance(res.message, str)
 
 
-def test_solve_qp_answers_its_result_objects_and_leaves_the_inputs():
-    P = np.array([[4.0, 1.0], [1.0, 2.0]], dtype=np.float32)
-    q = np.array([1.0, 1.0], dtype=np.float32)
-    A = np.array([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]], dtype=np.float32)
-    l = np.array([1.0, 0.0, 0.0], dtype=np.float32)
-    u = np.array([1.0, 0.7, 0.7], dtype=np.float32)
-    keep = [a.tobytes() for a in (P, q, A, l, u)]
-    res = ml.optimize.solve_qp(P, q, A, l, u)
-    assert type(res).__name__ == "QPResult" and type(res.info).__name__ == "QPInfo"
-    assert np.asarray(res.x).dtype == np.float32 and np.asarray(res.x).shape == (2,)
-    assert np.asarray(res.y).shape == (3,)
-    assert isinstance(res.info.status, str)
-    assert [a.tobytes() for a in (P, q, A, l, u)] == keep
+# (Moved, 2026-12-16: test_solve_qp_answers_its_result_objects_and_leaves_the_inputs is test_stub_forms.py
+# test_a_result_class_answer_is_its_object_of_the_answered_fields; the values, extents and status text are verify's
+# optimize.solve_qp lane.)
 
 
 def _is_digest(text):
@@ -92,18 +83,6 @@ def test_optimize_results_carry_the_core_s_digests():
                               np.array([1.0, 0.7, 0.7], np.float32))
     assert _is_digest(qp.digest_) and _is_digest(qp.training_digest_)
     assert _is_digest(qp.info.digest_) and _is_digest(qp.info.training_digest_)
-
-
-def test_a_none_item_of_an_array_list_is_refused_by_the_core_in_its_words():
-    # lane core11 R7: the None item travels as no array (NULL data); the core refuses it in the list's words
-    with pytest.raises(ValueError, match="detail coefficient of None"):
-        ml.signal.waverec([np.ones(4), None], "haar")
-
-
-def test_solve_qp_refuses_a_list_of_text():
-    P = np.eye(2, dtype=np.float32)
-    with pytest.raises((TypeError, ValueError)):
-        ml.optimize.solve_qp(P, ["a", "b"])
 
 
 def test_minimize_refuses_a_python_callable_without_calling_it():
@@ -128,11 +107,9 @@ def test_a_user_objective_of_a_callable_is_refused_without_calling_it():
 _COV = np.array([[0.04, 0.006], [0.006, 0.09]], dtype=np.float32)
 
 
-def test_a_portfolio_answer_is_a_result_object():
-    res = ml.portfolio.min_variance(_COV)
-    assert type(res).__name__ == "PortfolioResult"
-    weights = np.asarray(res.weights)
-    assert weights.shape == (2,) and weights.dtype == np.float32
+# (Moved, 2026-12-16: test_a_portfolio_answer_is_a_result_object is test_stub_forms.py
+# test_a_result_class_answer_is_its_object_of_the_answered_fields over the stand-in, which now answers result-class
+# functions; the weights' values and extent are verify's portfolio.min_variance lane.)
 
 
 def test_a_callable_budget_is_refused_without_calling_it():

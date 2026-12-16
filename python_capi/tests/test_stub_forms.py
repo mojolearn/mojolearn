@@ -1354,14 +1354,45 @@ def test_pickle_copy_and_deepcopy_make_a_new_state_of_the_class(name, kw, fit):
     restored.close()
 
 
+def _every_value_sent(params):
+    """A value for each parameter that the adapter SENDS at construction (it sends only a value that is not its
+    default object, `_Estimator._make`): None stays None (absent on both sides), every other value one of the same kind
+    that differs. The stand-in holds and returns what it was given and knows no default (the core answers a default
+    where none was given: member_cases_old_python.json py_an_unfitted_state_blob_answers_every_parameter), so a
+    comparison of every parameter over it needs every parameter given."""
+    out = {}
+    for k, v in params.items():
+        if v is None:
+            out[k] = None
+        elif type(v) is bool:
+            out[k] = not v
+        elif type(v) is int:
+            out[k] = np.int64(v + 1)
+        elif type(v) is float:
+            out[k] = v + 0.5
+        elif type(v) is str:
+            out[k] = v + "_given"
+        else:
+            raise AssertionError("no sent value written for %s=%r" % (k, v))
+    return out
+
+
 def test_an_unfitted_estimator_pickles_unfitted():
     model = ml.RandomForestClassifier(n_estimators=np.int64(3), max_depth=None)
     restored = pickle.loads(pickle.dumps(model))
     assert type(restored) is ml.RandomForestClassifier and not restored.__sklearn_is_fitted__()
     assert restored.get_params(deep=False).keys() == model.get_params(deep=False).keys()
+    # what the construction gave comes back from the loaded state
+    assert restored.get_params(deep=False)["n_estimators"] == 3
     # (old test_boundary_pickle_clone.py test_an_unfitted_estimator_pickles_with_its_params: the values too, read from
-    # the loaded state, whose blob carries the values the construction gave)
-    assert restored.get_params(deep=False) == model.get_params(deep=False)
+    # the loaded state, whose blob carries the values the construction gave: here every parameter is given)
+    given = _every_value_sent(model.get_params(deep=False))
+    model = ml.RandomForestClassifier(**given)
+    restored = pickle.loads(pickle.dumps(model))
+    assert not restored.__sklearn_is_fitted__()
+    assert restored.get_params(deep=False) == model.get_params(deep=False) == given
+    # and a clone of the loaded state holds the same values
+    assert restored.__sklearn_clone__().get_params(deep=False) == given
 
 
 @pytest.mark.parametrize("name, kw, fit", _FAMILIES, ids=[f[0] for f in _FAMILIES])
@@ -2428,12 +2459,40 @@ def test_a_test_result_unpacks_and_reads_by_name(name):
         assert list(res._asdict())[:2] == ["statistic", "pvalue"]
 
 
+def test_a_result_class_answer_is_its_object_of_the_answered_fields():
+    # (old test_boundary_function_results.py test_a_portfolio_answer_is_a_result_object: the stand-in answers a function
+    # whose result is a result class, tools/ops/gen_expected_calls.py `answer_of`; the adapter builds the class from the
+    # RESULT's fields, each in its declared dtype. The weights' values and extent are the library's: verify)
+    res = ml.portfolio.min_variance(np.array([[0.04, 0.006], [0.006, 0.09]], dtype=np.float32))
+    assert type(res).__name__ == "PortfolioResult"
+    weights = np.asarray(res.weights)
+    assert weights.dtype == np.float32 and weights.ndim == 1
+    # (old test_boundary_function_results.py test_solve_qp_answers_its_result_objects_and_leaves_the_inputs: the result
+    # class with a part, QPResult.info a QPInfo, and the caller's arrays left as they were)
+    arrays = [np.array([[4.0, 1.0], [1.0, 2.0]], np.float32), np.ones(2, np.float32),
+              np.array([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]], np.float32), np.array([1.0, 0.0, 0.0], np.float32),
+              np.array([1.0, 0.7, 0.7], np.float32)]
+    keep = [a.tobytes() for a in arrays]
+    qp = ml.optimize.solve_qp(*arrays)
+    assert type(qp).__name__ == "QPResult" and type(qp.info).__name__ == "QPInfo"
+    assert np.asarray(qp.x).dtype == np.float32 and np.asarray(qp.y).dtype == np.float32
+    assert [a.tobytes() for a in arrays] == keep
+
+
 def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
-    # a str where a list of str is taken, is no array: refused in Python's words before any C call; the descriptors'
-    # values are the C program's, member_cases_old_python.json py_chem_fingerprint_counts_and_descriptors)
-    with pytest.raises(TypeError):
-        ml.chem.molecular_descriptors(["CC"], names="TPSA")
+    # a str where a list of str is taken, is no array: refused in Python's words before any C call, never sent as its
+    # characters, as scikit-learn refuses a bare str where it takes a list; the descriptors' values are the C
+    # program's, member_cases_old_python.json py_chem_fingerprint_counts_and_descriptors). Every function array goes
+    # through the one packing, `_function_array` (the generated molecular_descriptors hands names to it,
+    # _generated_functions.py); the stand-in does not answer chem.molecular_descriptors (its molecules have parts,
+    # tools/ops/gen_expected_calls.py `function_case`), so the packing is read through stub.echo, which records every
+    # call it is given: a TypeError here is the adapter's, before the call.
+    with pytest.raises(TypeError, match=r"a takes an array or a list of texts, not one str: give a list, \['TPSA'\]"):
+        call("stub.echo", (("a", "TPSA"),))
+    # the one text as a list is one TEXT value, not four
+    got = line(call("stub.echo", (("a", ["TPSA"]),)), "array a")
+    assert "dtype=TEXT" in got and "texts=TPSA" in got and "texts=T|" not in got, got
 
 
 # ---- J. THE TABLE X (old test_gbdt_categorical_inputs.py): which piece each column of a numpy, pandas, Arrow or Polars

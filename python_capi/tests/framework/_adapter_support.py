@@ -2,7 +2,8 @@
 """What the framework adapter tests share (lane parity-tests, 2026-12-09): the package under test, its adapter
 modules, the byte comparisons and the child process of a test that needs a fresh interpreter.
 
-Not a test file (no `test_` prefix): the tests import it by name (conftest.py puts this directory on sys.path).
+Not a test file (no `test_` prefix): the tests import it by name (this directory's conftest.py puts it on sys.path;
+python_capi/tests/conftest.py, which pytest loads first, chooses the package under test).
 
 THE PACKAGE UNDER TEST. The installed wheel's `mojolearn` when it is installed (the wheel verify smoke's adapters step
 runs these files with `python -I` against the installed package, tools/ops/wheel_verify_smoke.py ADAPTER_EXTRAS); in a

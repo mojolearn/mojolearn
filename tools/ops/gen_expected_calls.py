@@ -191,10 +191,13 @@ def output_form(o):
     return {"name": o.get("name", ""), "kind": kind, "dtype": dtype, "rank": rank, "sparse": bool(o.get("sparse"))}
 
 
-def function_case(f):
-    """Function `f` of the schema as a case, or None (module note)."""
+def function_case(f, answering=False):
+    """Function `f` of the schema as a case, or None (module note). ANSWERING (`answer_of`): a function whose answer
+    is a result class (a mapping or object of its plain outputs, built by each adapter from the fields) is answered by
+    the stand-in like any other; it is still no typed case."""
     path = f.get("path") or ""
-    if path.startswith("stub.") or any(f.get(m) for m in FUNCTION_MARKS) or isinstance(f.get("result_class"), dict):
+    if path.startswith("stub.") or any(f.get(m) for m in FUNCTION_MARKS) or (
+            isinstance(f.get("result_class"), dict) and not answering):
         return None
     if any(p.get("tree") for p in f.get("params") or []):
         return None
@@ -293,7 +296,7 @@ def answer_of(f):
     first of its shape: the typed cases and the hand-written forms tests' calls of the schema's own functions), or
     None."""
     path = f.get("path") or ""
-    if function_case(f) is None:
+    if function_case(f, answering=True) is None:
         # (only a function a case could be made of: one in another form, e.g. array_reduce's JSON text answer, is
         # left to its refusal, which a forms test reads as "the call reached the core")
         return None

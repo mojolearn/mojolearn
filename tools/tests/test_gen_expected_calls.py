@@ -48,6 +48,16 @@ def test_one_case_per_shape_and_every_value_away_from_its_default():
     assert {c["path"] for c in data["functions"]} <= paths
 
 
+def test_a_result_class_function_is_answered_and_never_a_typed_case():
+    # (2026-12-16: the stand-in answers a function whose result is a result class, portfolio.min_variance's
+    # PortfolioResult, so a forms test reads the class built from its fields; it is still no typed case)
+    data = gen_expected_calls.build(_manifest())
+    classed = {f["path"] for f in _manifest().get("functions") or [] if isinstance(f.get("result_class"), dict)}
+    assert "portfolio.min_variance" in classed
+    assert "portfolio.min_variance" in {a["path"] for a in data["answers"]}
+    assert not classed & {c["path"] for c in data["functions"]}
+
+
 def test_a_number_is_written_as_the_stand_in_writes_it():
     assert gen_expected_calls.number(6.0) == "6" and gen_expected_calls.number(-0.0) == "-0"
     assert gen_expected_calls.number(0.25) == "0.25" and gen_expected_calls.number(1e20) == "1e+20"
