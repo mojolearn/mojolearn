@@ -1511,8 +1511,9 @@ classdef Model < handle
                 % its keys decoded BY THE CORE (the gateway's 'keys': int64, double, logical, char; [] None) and held
                 % under ONE key type chosen from every key. (Was the first key's type, the gateway decoding digits and
                 % "%i" alone: a later text key "7" became the number 7, any other text or None NaN, a number key in a
-                % text table a key type error.)
-                [texts, keys] = mojolearn.internal.mojolearn_mex('keys', names);
+                % text table a key type error.) Decoded once per session per table (+internal/ml_keys.m; was one MEX
+                % call on every read).
+                [texts, keys] = mojolearn.internal.ml_keys(strjoin(names(:)', '.'), names);
                 numeric = cellfun(@(x) isnumeric(x) || islogical(x), keys) & ~cellfun(@isempty, keys);
                 keyType = 'char';
                 if ~isempty(keys) && all(cellfun(@(x) isa(x, 'int64'), keys))
@@ -1583,14 +1584,15 @@ classdef Model < handle
 
         function parts = path_parts(p)
             % A dotted path's segments, each decoded BY THE CORE (THE KEY SEGMENTS: capi/mojolearn_core.h
-            % mojolearn_result_key, through the gateway's 'keys', one MEX call per path): a key's text, an int key's
-            % digits (an int key, or a list item), a float key's repr; a bool key 'true' / 'false' (MATLAB's words, by
-            % the key's logical value) and None 'None'.
+            % mojolearn_result_key, through the gateway's 'keys', one MEX call per path and session: +internal/ml_keys.m
+            % keeps it; was one MEX call on every read): a key's text, an int key's digits (an int key, or a list
+            % item), a float key's repr; a bool key 'true' / 'false' (MATLAB's words, by the key's logical value) and
+            % None 'None'.
             if isempty(p)
                 parts = {};
                 return;
             end
-            [parts, keys] = mojolearn.internal.mojolearn_mex('keys', strsplit(p, '.'));
+            [parts, keys] = mojolearn.internal.ml_keys(p);
             logical_key = cellfun(@islogical, keys);
             parts(logical_key) = lower(parts(logical_key));
         end

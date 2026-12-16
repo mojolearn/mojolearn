@@ -899,6 +899,16 @@ def _hw_forecast(slot: _SlotP, call: _CallP) raises:
     _hw_answer(slot, call, slot[].n, slot[].n + h, index, "ExponentialSmoothing.forecast")
 
 
+def _hw_index(k: Int, n: Int) -> Int:
+    """A predict index as statsmodels counts it on its RangeIndex (`get_index_loc`): -k with k <= n is n - k (from the
+    end of the sample), any other value as given (below -n the call refuses it). One compare per index, per call.
+    This class is cuML's `ExponentialSmoothing`, which has no predict; predict(start, end) is Mojolearn's own
+    (2026-09-15, the old door's docstring: "One-step-ahead predictions at times start to end - 1") and its end is
+    the index it stops before, as cuML's ARIMA.predict ("end ... excluded"), where statsmodels' HoltWintersResults
+    and ETSResults include end. Only the counting of a negative index follows statsmodels."""
+    return n + k if k < 0 and -k <= n else k
+
+
 def _hw_predict(slot: _SlotP, call: _CallP) raises:
     """predict(start=0, end=None, index=None) (`hw_predict`): start (option 0), end (option 1, given flag 2; None:
     n), index (option 3, given flag 4)."""
@@ -912,6 +922,14 @@ def _hw_predict(slot: _SlotP, call: _CallP) raises:
         end = Int(_option(call, 1))
     var given = _given(call, 4)
     var index = Int(_option(call, 3)) if given else -1
+    if start < -n:
+        raise Error("KeyError: The `start` argument could not be matched to a location related to the index of the "
+            + "data.")
+    if end < -n:
+        raise Error("KeyError: The `end` argument could not be matched to a location related to the index of the "
+            + "data.")
+    start = _hw_index(start, n)
+    end = _hw_index(end, n)
     if start < 0 or end <= start:
         raise Error("ValueError: " + _HW + "need 0 <= start < end (start=" + String(start) + ", end=" + String(end)
             + ")")
@@ -1367,8 +1385,9 @@ def _outputs_named(slot: _SlotP, call: _CallP):
         rows = Int(_option(call, 0))
         cols = b
     elif kind == FX_KIND_HW and query == 0:
-        var start = _option_int(call, 0, 0)
-        var end = Int(_option(call, 1)) if _given(call, 2) else slot[].n
+        # the same resolution of a negative index as `_hw_predict` (from the end of the sample)
+        var start = _hw_index(_option_int(call, 0, 0), slot[].n)
+        var end = _hw_index(Int(_option(call, 1)) if _given(call, 2) else slot[].n, slot[].n)
         rows = end - start
         cols = 1 if _given(call, 4) else b
     elif kind == FX_KIND_HW and query == FX_QUERY_HW_FORECAST:

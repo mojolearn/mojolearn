@@ -180,6 +180,26 @@ test_that("nested, sparse, byte strings, label forms", {
   expect_equal(l$objects, c("cat", "dog"))
 })
 
+test_that("a dotted key is decoded by the core once per process, then read from memory", {
+  # (AGENTS.md "No refactor adds cost on a hot path": a key read repeated in a user's loop makes no core call for a
+  # path already decoded; as Python's `_segment`)
+  mojolearn:::.ml_key_forget()
+  first <- mojolearn:::.ml_segments("d.a%2Eb")
+  expect_identical(first, c("d", "a.b"))
+  memo <- mojolearn:::.ml_key_memo
+  expect_identical(get("d.a%2Eb", envir = memo$keys), first)
+  expect_identical(memo$count, 1L)
+  # a second read answers from memory, with no .Call: a planted answer is what comes back
+  assign("d.a%2Eb", "planted", envir = memo$keys)
+  expect_identical(mojolearn:::.ml_segments("d.a%2Eb"), "planted")
+  # a nested read through the one reader takes the same path
+  mojolearn:::.ml_key_forget()
+  fields <- structure(list("d.a%2Eb" = 1, "d.c" = 2), ml_form = c(1L, 0L))
+  for (i in 1:3) expect_identical(mojolearn:::.ml_result_read(fields), list(d = list(a.b = 1, c = 2)))
+  expect_identical(mojolearn:::.ml_key_memo$count, 2L)
+  mojolearn:::.ml_key_forget()
+})
+
 test_that("a state handle, warnings, every error class word", {
   # the core's form of a function's NEW state (lane w22-tools): a scalar int64 handle word, which the generated function
   # adopts by its handle_family (the dynamic call answers the word; this test frees nothing: R exposes no free by word)

@@ -62,7 +62,8 @@
 # EXPECTED WALL TIME (the slowest unit decides; units run side by side): the stand-in's one Mojo build first (its wall time is in logs/stub.log); python, go, cpp, r ~10-60 s each
 # (go and cpp compile the adapter, r installs the package without byte-compiling); rust ~1-3 min cold, seconds warm (its
 # target directory is kept here); julia ~2-5 min cold (the package's precompile; kept in the depot after), lean the
-# longest cold (lake builds the generated modules once, kept in lean/.lake after), mojo ~1 min where present. Warm runs:
+# longest cold (lake builds the generated modules once, kept in lean/.lake after), mojo ~1 min where present (plus
+# the whole package's `mojo precompile` before it, not yet timed here: the release's archive step runs the same command). Warm runs:
 # under a minute or two.
 #
 # PARALLEL PLAN (AGENTS.md hard rules): the units are the adapters, independent processes started at once, each with its
@@ -239,15 +240,27 @@ unit_cmd() {
             # The compile now goes through pixi as src/mojo_api/LINKING.md's build (`pixi run mojo build -j 1 -I src
             # ...`), a bare mojo only where there is no pixi. The run puts
             # the REAL Mojo runtime ($CONDA_PREFIX/lib inside pixi) before this run's stand-in directory on the loader
-            # path (the stand-in links the same runtime, step 1); the core it links is the stand-in's (the only one there)
+            # path (the stand-in links the same runtime, step 1); the core it links is the stand-in's (the only one there).
+            # FIRST the whole package (2026-12-15, AGENTS.md part 6: `mojo build` of a program type-checks only what the
+            # program uses; the generated Mojo adapter held two functions that did not compile until `mojo precompile`
+            # of the whole package ran in the release's archive step): the release's own precompile of src/mojo_api
+            # (tools/ops/native_archive.py mojo, the one command; its package into $W, never shipped from here), so a
+            # function no program calls fails here, per change, not at the release. Each of the three compiles (the
+            # precompile and the two program builds) holds a compile slot (tools/compile_slot.sh: the laptop's slot
+            # count and its one compiler thread, like every Mojo compile there; on a box the same lock costs nothing,
+            # this unit being its only Mojo compile). Nothing is written into the checkout's tracked files: the package,
+            # its stage and the programs go under $W (ADAPTER_FORMS_DIR, build/adapter_forms by default, ignored), and
+            # the precompile's pixi run is --frozen (pixi.lock is not rewritten).
             if have pixi && [ -f pixi.toml ] && pixi run mojo --version > /dev/null 2>&1; then
-                echo "pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo" \
+                echo "bash tools/compile_slot.sh python3 -B tools/ops/native_archive.py mojo --out '$W/mojo_api_package'" \
+                     "&& bash tools/compile_slot.sh pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo" \
                      "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms'" \
-                     "&& pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms_typed' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms_typed.mojo" \
+                     "&& bash tools/compile_slot.sh pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms_typed' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms_typed.mojo" \
                      "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms_typed'"
             elif have mojo; then
-                echo "mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'" \
-                     "&& mojo build -j 1 -I src -o '$W/mojo_stub_forms_typed' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms_typed.mojo && '$W/mojo_stub_forms_typed'"
+                echo "bash tools/compile_slot.sh python3 -B tools/ops/native_archive.py mojo --out '$W/mojo_api_package' --mojo mojo" \
+                     "&& bash tools/compile_slot.sh mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'" \
+                     "&& bash tools/compile_slot.sh mojo build -j 1 -I src -o '$W/mojo_stub_forms_typed' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms_typed.mojo && '$W/mojo_stub_forms_typed'"
             else
                 echo "SKIP no Mojo toolchain (the light tier needs none; this one unit does)"
             fi ;;

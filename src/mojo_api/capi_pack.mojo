@@ -648,10 +648,15 @@ def result_names(result: Int) raises -> List[String]:
 
 def result_key_name(name: String) raises -> String:
     """A RESULT field's dotted name with each segment's KEY decoded by the core (mojolearn_result_key, capi/mojolearn_core.h
-    THE KEY SEGMENTS), joined with '.' again: "npde_tests.a%2Eb" answers "npde_tests.a.b", the key as every adapter
-    answers it. One call per segment, each into the one buffer of the name's length + 4 bytes (a segment's text never
-    exceeds its length + 3 bytes and its NUL); the segment is read in place. A name with no encoded segment answers
-    itself. Once per field a call lists by its key (FunctionOutputs' trailing fields), never per element."""
+    THE KEY SEGMENTS), joined with '.' again, the segment boundary kept: a '.' or '%' INSIDE a decoded key is written
+    "%2E" / "%25", so the name splits at every '.' into exactly its keys. "t.%s7.%T" answers "t.7.True" (a text key "7",
+    a bool key's text); "npde_tests.a%2Eb" (the text key "a.b") answers "npde_tests.a%2Eb", never "npde_tests.a.b",
+    which would read as two levels; a float key 1.5 is "1%2E5". The Mojo API has no nested mapping form (a mapping's
+    fields follow flat, FunctionOutputs), so the boundary is kept in the flat name: a key is recovered by splitting at
+    '.' and writing "%2E" back as '.' and "%25" as '%'. One call per segment, each into the one buffer of the name's
+    length + 4 bytes (a segment's text never exceeds its length + 3 bytes and its NUL); the segment is read in place. A
+    name with no encoded segment answers itself. Once per field a call lists by its key (FunctionOutputs' trailing
+    fields), never per element."""
     var view = name.as_bytes()
     var n = len(view)
     if n == 0:
@@ -669,7 +674,26 @@ def result_key_name(name: String) raises -> String:
         if i > start:
             capi_check(mojolearn_result_key(base + start, i - start, 0, 0, Int(buf.unsafe_ptr()), len(buf),
                                             Int(length.unsafe_ptr())))
-            decoded += text_of(buf, Int(length[0]))
+            var got = Int(length[0])
+            var plain = True
+            for j in range(got):  # small-loop(the decoded key's bytes)
+                if Int(buf[j]) == 46 or Int(buf[j]) == 37:  # (46 '.', 37 '%')
+                    plain = False
+                    break
+            if plain:
+                decoded += text_of(buf, got)
+            else:
+                # the key's own '.' and '%' written "%2E" / "%25": the boundary between keys stays the bare '.'
+                var esc = List[UInt8](capacity=3 * got)
+                for j in range(got):  # small-loop(the decoded key's bytes)
+                    var b = Int(buf[j])
+                    if b == 46 or b == 37:
+                        esc.append(UInt8(37))
+                        esc.append(UInt8(50))
+                        esc.append(UInt8(69) if b == 46 else UInt8(53))
+                    else:
+                        esc.append(buf[j])
+                decoded += text_of(esc, len(esc))
         start = i + 1
     _ = name.byte_length()  # (its bytes were read through their address: named again, AGENTS.md part 6)
     return decoded^

@@ -232,6 +232,53 @@ def test_a_by_value_argument_must_be_int64():
     assert any("is not a C declaration" in p for p in problems(mojo=MOJO.replace("int64_t n_params,", "n_params,")))
 
 
+def test_a_mojo_define_is_written_from_its_constant_and_a_typed_one_is_refused():
+    # (2026-12-15: a constant is typed once, in Mojo; check_capi_header.py `mirror` says which constant a define mirrors)
+    constants = {"MOJOLEARN_OP_FIT": 3, "MOJOLEARN_DTYPE_BOOL": 16, "MOJOLEARN_MODE_DEFAULT": -1,
+                 "MOJOLEARN_OP_GONE": "MOJOLEARN_OP_GONE mirrors MEMBER_OP_GONE, which core/member_abi.mojo does not "
+                                      "define as `comptime MEMBER_OP_GONE = <n>`"}
+
+    def resolve(define):
+        return constants.get(define)
+
+    template = TEMPLATE.replace("@abi\n", "@abi\n#define MOJOLEARN_OP_FIT @mojo\n#define MOJOLEARN_DTYPE_BOOL @mojo"
+                                          "          /* one byte */\n#define MOJOLEARN_MODE_DEFAULT @mojo\n"
+                                          "#define MOJOLEARN_SHAPE_MAX 8\n")
+    data, found = gch.build(MOJO, template, ABI, INTERNAL, resolve)
+    assert found == []
+    assert ("\n#define MOJOLEARN_CORE_ABI_VERSION 15\n#define MOJOLEARN_OP_FIT 3\n#define MOJOLEARN_DTYPE_BOOL 16"
+            "          /* one byte */\n#define MOJOLEARN_MODE_DEFAULT -1\n#define MOJOLEARN_SHAPE_MAX 8\n") in gch.render(data)
+    # the model the adapter generators read carries the value, never the mark
+    assert not any("@mojo" in line for item in data["items"] for line in item.get("text", []))
+    # a number typed where its constant gives it; a mark with no constant; a constant Mojo does not define; no sources
+    _, found = gch.build(MOJO, template.replace("MOJOLEARN_OP_FIT @mojo", "MOJOLEARN_OP_FIT 3"), ABI, INTERNAL, resolve)
+    assert any("MOJOLEARN_OP_FIT types its number" in p for p in found)
+    _, found = gch.build(MOJO, template.replace("MOJOLEARN_SHAPE_MAX 8", "MOJOLEARN_SHAPE_MAX @mojo"), ABI, INTERNAL,
+                         resolve)
+    assert any("MOJOLEARN_SHAPE_MAX holds `@mojo` but mirrors no Mojo constant" in p for p in found)
+    _, found = gch.build(MOJO, template.replace("MOJOLEARN_OP_FIT @mojo", "MOJOLEARN_OP_GONE @mojo"), ABI, INTERNAL,
+                         resolve)
+    assert any("which core/member_abi.mojo does not define" in p for p in found)
+    _, found = gch.build(MOJO, template, ABI, INTERNAL)
+    assert any("no Mojo constants were read" in p for p in found)
+
+
+def test_a_mojo_constant_is_read_only_as_one_decimal():
+    # (the header's values are written from this reader: a constant in another spelling is not read, so a define that
+    # mirrors it is refused by name, never written from the digits before an operator)
+    text = ("comptime A = 3\ncomptime B = -1  # a comment\ncomptime C = 2 + A\ncomptime D = 1 << 44\n"
+            "comptime E = 0x10\ncomptime F: Int = 5\ncomptime G = Int64(7)\ncomptime H = A\n    comptime I = 9\n"
+            "comptime J = 1.5\n")
+    assert gch._check_module().comptimes(text) == {"A": 3, "B": -1}
+
+
+def test_the_real_mirror_resolves_a_define_by_its_mojo_constant():
+    resolve = gch.mojo_constants(ROOT / "src")
+    assert isinstance(resolve("MOJOLEARN_OP_FIT"), int) and isinstance(resolve("MOJOLEARN_DTYPE_BOOL"), int)
+    assert resolve("MOJOLEARN_RESULT_FIELD_WORDS") == 15 and resolve("MOJOLEARN_FEATURES_VECTOR") == -1
+    assert resolve("MOJOLEARN_SHAPE_MAX") is None and resolve("MOJOLEARN_CORE_H") is None
+
+
 def _checkout(tmp_path, mojo=MOJO, template=TEMPLATE):
     capi = tmp_path / "src" / "capi"
     capi.mkdir(parents=True)
