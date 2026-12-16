@@ -1267,6 +1267,36 @@
      "expect": [{"of": "losses", "same_as": "$r2.losses"}, {"of": "completed_steps", "same_as": "$r2.completed_steps"}]},
     {"method": "state_dict", "on": "$ref", "as": "$s2"},
     {"method": "state_dict", "on": "$own", "expect": [{"of": "parameters", "same_as": "$s2.parameters"}, {"of": "m", "same_as": "$s2.m"}, {"of": "v", "same_as": "$s2.v"}, {"of": "flags", "same_as": "$s2.flags"}]}
+   ]},
+  {"name": "py_mcmc_samples_by_site_grouped_by_chain_and_its_last_state",
+   "fixture": "test_boundary_returned_objects.py test_mcmc_run_returns_none_and_samples_by_site (the library half; the old test's literals): MCMC(NUTS(MultivariateNormalModel([1, -1], [[1, 0.5], [0.5, 2]])), num_warmup=50, num_samples=40, num_chains=3) run with rng_key 0: get_samples answers the one site the model has, x, float32 (120, 2) and finite, every other site absent; group_by_chain=True x (3, 40, 2) holding the same chain-major values; get_extra_fields the one field diverging (120,), the other fields absent; last_state's three items z (3, 2), step_size (3,), inverse_mass_matrix (3, 2). (run answering None and the dicts by site: the Python half, test_stub_forms.py test_mcmc_run_is_none_and_its_samples_extra_fields_and_last_state_are_dicts_by_name)",
+   "calls": [
+    {"make": {"estimator": "MultivariateNormalModel", "construct": [{"param": "loc", "kind": "numbers", "value": [1.0, -1.0]}, {"param": "covariance_matrix", "kind": "array", "cols": 2, "value": [[1.0, 0.5], [0.5, 2.0]]}]}, "as": "$model"},
+    {"make": {"estimator": "NUTS", "construct": [{"param": "model", "ref": "$model"}]}, "as": "$nuts"},
+    {"make": {"estimator": "MCMC", "construct": [{"param": "sampler", "ref": "$nuts"}, {"param": "num_warmup", "kind": "int", "value": 50}, {"param": "num_samples", "kind": "int", "value": 40}, {"param": "num_chains", "kind": "int", "value": 3}]}, "as": "$m"},
+    {"method": "fit", "on": "$m", "values": [{"key": "rng_key", "kind": "int", "integer": 0}]},
+    {"method": "get_samples", "on": "$m", "as": "$flat",
+     "expect": [{"of": "x", "dtype": "F32", "shape": [120, 2], "finite": true},
+                {"of": "coef", "absent": true}, {"of": "intercept", "absent": true}, {"of": "sigma", "absent": true}, {"of": "mu", "absent": true},
+                {"of": "tau", "absent": true}, {"of": "theta", "absent": true}, {"of": "eta", "absent": true}, {"of": "theta_0", "absent": true},
+                {"of": "theta_1", "absent": true}, {"of": "theta_2", "absent": true}, {"of": "theta_3", "absent": true}]},
+    {"method": "get_samples", "on": "$m", "values": [{"key": "group_by_chain", "kind": "bool", "integer": 1}],
+     "expect": [{"of": "x", "dtype": "F32", "shape": [3, 40, 2]}, {"of": "x", "same_as": "$flat.x"}]},
+    {"method": "get_extra_fields", "on": "$m",
+     "expect": [{"of": "diverging", "shape": [120]}, {"of": "accept_prob", "absent": true}, {"of": "potential_energy", "absent": true},
+                {"of": "num_steps", "absent": true}, {"of": "tree_depth", "absent": true}]},
+    {"result": "last_state", "on": "$m",
+     "expect": [{"of": "z", "shape": [3, 2]}, {"of": "step_size", "shape": [3]}, {"of": "inverse_mass_matrix", "shape": [3, 2]}]}
+   ]},
+  {"name": "py_fit_loop_is_an_int_and_a_float_kmeans_and_minibatch",
+   "fixture": "test_boundary_returned_objects.py test_fit_loop_is_a_tuple_of_a_python_int_and_float [KMeans, MiniBatchKMeans] (the library half; the old test's settings and rows): KMeans(n_clusters=2, init='random', n_init=2, max_iter=3, tol=1e30, random_state=7) and MiniBatchKMeans(n_clusters=2, max_iter=3, batch_size=6, tol=0.0, max_no_improvement=None, random_state=7) fitted on [[-1, 0], [0, 0], [1, 0], [9, 0], [10, 0], [11, 0]]: fit_loop_ is the core's tuple (its RESULT fields 0 and 1, the root a TUPLE: core/member_container_result.mojo) of an integer, at least 1 iteration, and a float, at least 0 milliseconds",
+   "calls": [
+    {"make": {"estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "str", "value": "random"}, {"param": "n_init", "kind": "int", "value": 2}, {"param": "max_iter", "kind": "int", "value": 3}, {"param": "tol", "kind": "float", "value": 1e30}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$k"},
+    {"method": "fit", "on": "$k", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [-1, 0, 0, 0, 1, 0, 9, 0, 10, 0, 11, 0]}]},
+    {"result": "fit_loop_", "on": "$k", "expect": [{"of": "0", "dtype": "I64", "count": 1, "range": [1, "inf"]}, {"of": "1", "dtype": "F64", "count": 1, "range": [0, "inf"]}]},
+    {"make": {"estimator": "MiniBatchKMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "max_iter", "kind": "int", "value": 3}, {"param": "batch_size", "kind": "int", "value": 6}, {"param": "tol", "kind": "float", "value": 0.0}, {"param": "max_no_improvement", "kind": "None", "value": null}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$b"},
+    {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [-1, 0, 0, 0, 1, 0, 9, 0, 10, 0, 11, 0]}]},
+    {"result": "fit_loop_", "on": "$b", "expect": [{"of": "0", "dtype": "I64", "count": 1, "range": [1, "inf"]}, {"of": "1", "dtype": "F64", "count": 1, "range": [0, "inf"]}]}
    ]}
  ]
 }
