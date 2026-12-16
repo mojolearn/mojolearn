@@ -1161,6 +1161,27 @@
        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}]},
     {"method": "train_step", "on": "$t", "arrays": [{"key": "shards", "dtype": "I32", "shape": [2, 1, 5], "data": [0, 1, 2, 3, 4, 4, 3, 2, 1, 0]}],
      "expect": [{"of": "completed_steps", "values": [1]}]}
+   ]},
+  {"name": "py_fft_of_a_strided_complex64_view_is_the_fft_of_its_values",
+   "fixture": "test_boundary_function_results.py test_a_strided_complex64_view_is_read_as_its_logical_values (the library half): fft.fft of the complex64 values 2k - 2k i (k = 0 .. 7) given as every other element of a 16-element buffer (element stride 2, numpy's whole[::2]) answers the same bits as of the same values given contiguous",
+   "calls": [
+    {"function": "fft.fft", "as": "$c", "arrays": [{"key": "a", "dtype": "C64", "shape": [8], "data": [0, 0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14]}]},
+    {"function": "fft.fft", "arrays": [{"key": "a", "dtype": "C64", "shape": [8], "data": [0, 0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14], "strides": [2]}],
+     "expect": [{"of": "result", "same_as": "$c.result"}]}
+   ]},
+  {"name": "py_waverec_refuses_a_none_item_of_its_coefficients",
+   "fixture": "test_boundary_function_results.py test_a_none_item_of_an_array_list_is_refused_by_the_core_in_its_words (the library half): signal.waverec([ones(4), None], 'haar'): the None item is an entry with NULL data (the runner's none word, as the Python adapter passes it), refused in the list's words",
+   "calls": [
+    {"function": "signal.waverec", "values": [{"key": "wavelet", "kind": "str", "text": "haar"}],
+     "arrays": [{"key": "coeffs", "dtype": "F64", "shape": [4], "data": [1, 1, 1, 1]}, {"key": "coeffs", "none": true}],
+     "refusal": {"contains": "detail coefficient of None"}}
+   ]},
+  {"name": "py_solve_qp_refuses_texts_for_q",
+   "fixture": "test_boundary_function_results.py test_solve_qp_refuses_a_list_of_text (the library half): optimize.solve_qp(eye(2) float32, ['a', 'b']): q given as TEXT (the Python adapter sends a list of str so) is refused (the old test took a TypeError or a ValueError: any refusal)",
+   "calls": [
+    {"function": "optimize.solve_qp",
+     "arrays": [{"key": "P", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "q", "dtype": "TEXT", "shape": [2], "data": ["a", "b"]}],
+     "refusal": {"any": true}}
    ]}
  ]
 }

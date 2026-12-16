@@ -354,7 +354,10 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # ELEMENT stride per axis (0: a broadcast axis), is its elements laid at those strides in a buffer of their
             # own and passed as a mojolearn_strided descriptor, dtype word MOJOLEARN_LAYOUT_STRIDED (`_strides`;
             # member_cases_run.h mc_strided_word): a caller's strided view, column-major or zero-stride array
-            "strides")
+            "strides",
+            # A NONE ARRAY (generic input form): an array {"key": K, "none": true} is an entry with NULL data, as an
+            # adapter passes a None item of an ARRAY LIST (the core refuses it in the list's words)
+            "none")
 #: the field word of EVERY_FIELD ("$k.*")
 EVERY_FIELD = "*"
 EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
@@ -427,7 +430,8 @@ REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column", "
 REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
               "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes", "flags"}
-ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse", "table", "strides"}
+ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse", "table", "strides",
+              "none"}
 #: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
 #: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
 CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys", "nodes"}
@@ -1008,6 +1012,12 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             case.fail("array %s is neither an array the method declares (%s) nor one of its inputs X / y / "
                       "sample_weight (%s)" % (key, ", ".join(sorted(declared)) or "none",
                                               ", ".join(sorted(inputs & set(DIRECT))) or "none"), call)
+        if "none" in a:
+            if set(a) - {"key", "none"} or a["none"] is not True:
+                case.fail("none array %s is {key, none: true}" % key, call)
+            case.words.add("none")
+            out.append({"key": key, "to": to, "dtype": "", "shape": [], "data": [], "ref": "", "none": True})
+            continue
         if "sparse" in a:
             if set(a) - {"key", "sparse"}:
                 case.fail("sparse array %s is {key, sparse}" % key, call)

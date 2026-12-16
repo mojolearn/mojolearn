@@ -1131,6 +1131,15 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array **out_p, int64_t *n_out)
         memset(a, 0, sizeof *a);
         a->key = cr_str(r, cr_get(r, e, "key"));
         a->to = cr_str(r, cr_get(r, e, "to"));
+        if (cr_kind(r, cr_get(r, e, "none")) == 't') {
+            /* the generic input form "none" (conformance_cases.py): an entry with NULL data, rank 0, as an adapter
+               passes a None item of an ARRAY LIST; the core refuses it in the list's words */
+            a->data = NULL;
+            a->dtype = MOJOLEARN_DTYPE_F64;
+            a->rank = 0;
+            a->count = 0;
+            continue;
+        }
         int64_t sparse = cr_get(r, e, "sparse");
         if (sparse >= 0 && cr_kind(r, sparse) == 'o') {
             /* a sparse array: its descriptor where the dense array would go (x, or the block), dtype
@@ -2565,8 +2574,9 @@ static int mc_word_known(const char *word) {
         "sparse", "tree", "dsts",
         /* an output answered at all: mc_expect's read of the field by name is the whole check */
         "answered",
-        /* the generic input form of a strided, column-major or zero-stride array (mc_strided_word) */
-        "strides",
+        /* the generic input forms of a strided, column-major or zero-stride array (mc_strided_word) and of a None
+           array item (NULL data, mc_arrays) */
+        "strides", "none",
         /* every field of an earlier answer: as a call's named arrays (mc_every_field_arrays), and a round trip's
            comparison (mc_expect_every_field) */
         "every_field",

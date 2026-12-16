@@ -554,6 +554,19 @@ def test_a_strided_array_names_its_word_and_keeps_its_strides():
     assert rec["calls"][1]["arrays"][0]["strides"] == [0, 1]
 
 
+def test_a_none_array_is_its_word_alone():
+    # (a None item of an array list: NULL data, member_cases_run.h mc_arrays)
+    case = {"name": "c", "fixture": "f", "estimator": "Net",
+            "calls": [{"method": "forward", "arrays": [{"key": "ids", "none": True}]}]}
+    rec = cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)[0]
+    assert "none" in rec["words"] and rec["calls"][0]["arrays"][0]["none"] is True
+    for bad in ({"key": "ids", "none": False}, {"key": "ids", "none": True, "dtype": "F32"}):
+        case = {"name": "c", "fixture": "f", "estimator": "Net", "calls": [{"method": "forward", "arrays": [bad]}]}
+        with pytest.raises(cc.MemberCaseError) as err:
+            cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)
+        assert "none array ids" in str(err.value)
+
+
 @pytest.mark.parametrize("strides", [[1], [1, -1], [1, 1.5], "1"])
 def test_a_strided_array_is_refused_unless_one_whole_stride_per_axis(strides):
     case = {"name": "c", "fixture": "f", "estimator": "Net",
