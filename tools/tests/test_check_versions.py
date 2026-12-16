@@ -75,9 +75,8 @@ def test_write_sets_the_hand_places_only(tmp_path):
 def test_the_cargo_manifests_state_the_version_in_cargos_semver(tmp_path):
     assert CV.cargo_version("0.9.1") == "0.9.1"
     assert CV.cargo_version("0.9.2rc1") == "0.9.2-rc.1"
-    assert CV.cargo_version("1.0.0a12") == "1.0.0-a.12"
-    assert CV.cargo_version("1.0.0b3") == "1.0.0-b.3"
-    for bad in ("0.9.2.dev1", "0.9", "0.9.2-rc.1"):
+    # no version names a maturity stage (AGENTS.md part 7): the alpha and beta forms are refused
+    for bad in ("0.9.2.dev1", "0.9", "0.9.2-rc.1", "1.0.0a12", "1.0.0b3"):
         try:
             CV.cargo_version(bad)
         except ValueError:
@@ -99,6 +98,9 @@ def test_the_cargo_manifests_state_the_version_in_cargos_semver(tmp_path):
     root = tree(tmp_path / "dev", version="0.9.2.dev1")
     assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(CV.CARGO)
     assert CV.write(root) == []
+    # nor a beta version in capi/VERSION.txt (no version names a maturity stage)
+    root = tree(tmp_path / "beta", version="0.9.2b1")
+    assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(CV.CARGO)
 
 
 def test_the_repository_agrees():

@@ -265,14 +265,14 @@ unit_go() {
     need go cc git tar || return 1
     local mod=mojolearn.org/go/mojolearn proxy="$W/go/proxy" app="$W/go/app" ver gv brewed rc
     local mark="$GO_DEFAULT_DIR/.mojolearn-install-check"
-    # the module's version of the release's (tools/release_capi.py go_module_tag: X.Y.Z; a pre-release dotted, 0.9.2rc1
-    # -> v0.9.2-rc.1), from the archive's VERSION
+    # the module's version of the release's (tools/release_capi.py go_module_tag: X.Y.Z; a candidate dotted, 0.9.2rc1
+    # -> v0.9.2-rc.1; no alpha or beta form), from the archive's VERSION
     ver=$(cat "$(dirname "$LIB")/VERSION" 2> /dev/null)
-    if [[ $ver =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)((a|b|rc)([0-9]+))?$ ]]; then
+    if [[ $ver =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)((rc)([0-9]+))?$ ]]; then
         gv="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
         [ -z "${BASH_REMATCH[5]}" ] || gv="$gv-${BASH_REMATCH[5]}.${BASH_REMATCH[6]}"
     else
-        echo "INSTALL_CHECK error: the archive's VERSION '$ver' is no Go module version (X.Y.Z or X.Y.Z(a|b|rc)N)"
+        echo "INSTALL_CHECK error: the archive's VERSION '$ver' is no Go module version (X.Y.Z or X.Y.ZrcN)"
         return 1
     fi
     # THE MODULE PROXY DIRECTORY (the GOPROXY protocol's files: @v/list, .info, .mod, .zip) of the commit, as the Go
@@ -337,7 +337,7 @@ unit_rust() {
         || { echo "INSTALL_CHECK error: cargo publish --dry-run --workspace failed: the crates do not pack and build"; return 1; }
     # 2. THE TWO .crate FILES: one each, each under crates.io's 10 MiB limit, versions the library's (the archive's
     # VERSION in Cargo's semver form: 0.9.2rc1 -> 0.9.2-rc.1, tools/ops/check_versions.py cargo_version)
-    want=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)(a|b|rc)([0-9]+)$/\1-\2.\3/' "$LIB/../VERSION")
+    want=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)(rc)([0-9]+)$/\1-\2.\3/' "$LIB/../VERSION")
     sys=$(ls "$pkg"/mojolearn-sys-[0-9]*.crate 2> /dev/null); crate=$(ls "$pkg"/mojolearn-[0-9]*.crate 2> /dev/null)
     [ "$(printf '%s\n' "$sys" | grep -c .)" = 1 ] && [ "$(printf '%s\n' "$crate" | grep -c .)" = 1 ] \
         || { echo "INSTALL_CHECK error: not one mojolearn-sys and one mojolearn .crate in $pkg: ${sys:-none} ${crate:-none}"; return 1; }

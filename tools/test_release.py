@@ -1016,12 +1016,12 @@ def test_a_measurement_build_runs_build_linux_only():
 
 
 @pytest.mark.parametrize("version, tag", [("0.9.1", "go/mojolearn/v0.9.1"), ("0.9.2rc1", "go/mojolearn/v0.9.2-rc.1"),
-                                          ("0.10.0a2", "go/mojolearn/v0.10.0-a.2"), ("1.0.0b10", "go/mojolearn/v1.0.0-b.10")])
+                                          ("0.10.0rc12", "go/mojolearn/v0.10.0-rc.12")])
 def test_the_go_module_tag_is_the_subdirectory_and_the_semver_of_the_release(version, tag):
     assert RC.go_module_tag(version) == tag
 
 
-@pytest.mark.parametrize("version", ["2.0.0", "0.9", "0.9.1.dev3", "0.9.1+local"])
+@pytest.mark.parametrize("version", ["2.0.0", "0.9", "0.9.1.dev3", "0.9.1+local", "0.10.0a2", "1.0.0b10"])
 def test_the_go_module_tag_refuses_a_version_it_cannot_carry(version):
     with pytest.raises(RC.Failed):
         RC.go_module_tag(version)

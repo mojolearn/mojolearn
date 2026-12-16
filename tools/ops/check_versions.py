@@ -63,12 +63,14 @@ CARGO = ("rust/Cargo.toml", "rust/mojolearn/Cargo.toml")
 
 
 def cargo_version(version):
-    """VERSION (capi/VERSION.txt's form, X.Y.Z or X.Y.Z(a|b|rc)N) as Cargo's semver: 0.9.1 -> 0.9.1, 0.9.2rc1 ->
-    0.9.2-rc.1 (a1 -> -a.1, b1 -> -b.1: dotted, so rc.10 sorts after rc.2; the Go module's tag maps it the same way,
-    tools/release_capi.py go_module_tag). Cargo refuses 0.9.2rc1 in a manifest. ValueError for any other form."""
-    m = re.match(r"^(\d+\.\d+\.\d+)(?:(a|b|rc)(\d+))?$", version)
+    """VERSION (capi/VERSION.txt's form, X.Y.Z or X.Y.ZrcN) as Cargo's semver: 0.9.1 -> 0.9.1, 0.9.2rc1 ->
+    0.9.2-rc.1 (dotted, so rc.10 sorts after rc.2; the Go module's tag maps it the same way, tools/release_capi.py
+    go_module_tag). Cargo refuses 0.9.2rc1 in a manifest. ValueError for any other form, the alpha and beta forms
+    (X.Y.ZaN, X.Y.ZbN) included: no version names a maturity stage (AGENTS.md part 7), so the check below refuses one
+    in capi/VERSION.txt."""
+    m = re.match(r"^(\d+\.\d+\.\d+)(?:(rc)(\d+))?$", version)
     if not m:
-        raise ValueError("%s is not a version Cargo can carry (X.Y.Z or X.Y.Z(a|b|rc)N)" % version)
+        raise ValueError("%s is not a version Cargo can carry (X.Y.Z or X.Y.ZrcN)" % version)
     return m.group(1) + ("-%s.%d" % (m.group(2), int(m.group(3))) if m.group(2) else "")
 
 

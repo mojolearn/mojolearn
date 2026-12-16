@@ -227,12 +227,13 @@ GO_MODULE_DIR = "go/mojolearn"
 
 def go_module_tag(version):
     """THE GO MODULE's tag of a release version (docs/release/GO.md): GO_MODULE_DIR/v<semver>, the form the go command
-    reads for a module in a subdirectory. 0.9.1 -> go/mojolearn/v0.9.1; a pre-release 0.9.2rc1 -> go/mojolearn/v0.9.2-rc.1
-    (a1 -> -a.1, b1 -> -b.1: dotted, so rc.10 sorts after rc.2; `go get` takes a pre-release only when it is named).
+    reads for a module in a subdirectory. 0.9.1 -> go/mojolearn/v0.9.1; a candidate 0.9.2rc1 -> go/mojolearn/v0.9.2-rc.1
+    (dotted, so rc.10 sorts after rc.2; `go get` takes it only when it is named). No alpha or beta form: no version names
+    a maturity stage (AGENTS.md part 7; tools/ops/check_versions.py cargo_version refuses them the same way).
     Below v2 the module path needs no /vN suffix; a v2 release would need module mojolearn.org/go/mojolearn/v2."""
-    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$", version)
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:(rc)(\d+))?$", version)
     if not m:
-        raise Failed("%s is not a release version the Go module can carry (X.Y.Z or X.Y.Z(a|b|rc)N)" % version)
+        raise Failed("%s is not a release version the Go module can carry (X.Y.Z or X.Y.ZrcN)" % version)
     major = int(m.group(1))
     if major >= 2:
         raise Failed("version %s needs the Go module path mojolearn.org/go/mojolearn/v%d (go.mod), which is not set"
