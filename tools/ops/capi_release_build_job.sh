@@ -33,14 +33,30 @@
 #
 # 1. one worktree of the sha, `pixi install`, the generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
-# 2. every column x mode (host identical; sm_80, sm_89, gfx942 in each mode) built by tools/ops/capi_build.sh --split
+# 2. every column x mode (host identical; sm_80, sm_89, gfx942 in each mode) built as the split library
 #    (CAPI_FORM=split, the default): each library's front and family units are separate compiles of one thread each
-#    (AGENTS.md "Compiles", -j 1), side by side up to the box's memory inside tools/ops/capi_split.py (its MemoryGate);
-#    the LIBRARIES run one after another (the next is queued when the last is done: they share build/capi's units.json
-#    and peaks.tsv), each with a ledger entry of its largest compile that its MemoryGate grows to what it runs, within
-#    the box's budget less every other job's entries (split_est below; until lane w8-boxlock each reserved the whole
-#    budget, which shut every other job out and deadlocked cpc1 on 2026-12-12). CAPI_FORM=single: one unit per library, one
-#    compiler thread each, several at once as MEMORY admits them (the form of before);
+#    (AGENTS.md "Compiles", -j 1), side by side up to the box's memory inside tools/ops/capi_split.py (its MemoryGate).
+#    THE LIBRARIES SIDE BY SIDE (2026-12-16; release build cpc1-0019 built its seven libraries one after another: mean
+#    9.5 busy cores of 32, 9,902 s, each library peaking at 11-12 GiB of 238). They ran one after another because they
+#    shared one directory, build/capi: its units.json (read, changed and written whole by each build), its peaks.tsv
+#    and its per-unit logs (the same names in every column). Each library now has its OWN directory
+#    (build/capi-<target>-<mode>: `lib_dir`), all are queued at once, and what the wheels' pack reads as one
+#    (units.json) is merged after the builds (tools/ops/built_bytes.py merge-units). Each has a ledger entry of its
+#    largest compile that its MemoryGate grows to what it runs, within the box's budget less every other entry (the
+#    other libraries' and every other job's: split_est below; until lane w8-boxlock each reserved the whole budget,
+#    which shut every other job out and deadlocked cpc1 on 2026-12-12), and the compiles of all the libraries together
+#    stay under the box's cores (capi_split.py BoxLedger THE CORES ACROSS LIBRARY BUILDS).
+#    BUILT LIBRARIES REUSED ACROSS JOBS (2026-12-16): each library is assembled by tools/ops/unit_store.py build from
+#    the box's unit store ($CPU_CHECKS_HOME/unit-store unless MOJOLEARN_UNIT_STORE names another, or is set empty for
+#    none; and R2 through MOJOLEARN_UNIT_STORE_URLS): a front or unit whose store key (its staged source closure, its
+#    seam, the compiler pin, the flags, the target and mode, the build steps and environment, the box's linker and C
+#    library) is the key of one an earlier job built is COPIED, not compiled; only the rest is compiled, and put. A
+#    copied library passes the build's audits again on the copied bytes before it may ship (--audit-fetched: the PTX,
+#    native-cubin, AMD and owned-host-math audits, the architecture read-back and the x86-64-v3 baseline; an audit
+#    verdict is reused only by the same bytes, and a copy's runtime directory is repointed). SUMMARY.md states per
+#    library how many units were reused and how many compiled.
+#    CAPI_FORM=single: one unit per library, one compiler thread each, several at once as MEMORY admits them (the form
+#    of before, into build/capi, no store);
 # 3. each library copied into the results at once (it leaves the box with them: tools/box_persist_run.sh uploads the
 #    results dir to R2);
 # 4. tools/ops/capi_wheel.py pack --platform linux (mojolearn-core, mojolearn-nvidia, mojolearn-amd, the file-free
@@ -52,8 +68,11 @@
 # units (26 for the CPU column at round 8, peaks up to 14.5 GiB), separate compiles of one thread each, run side by side
 # by tools/ops/capi_split.py as many as the box's memory and the shared ledger admit (its MemoryGate re-reads both at
 # every admission; the CPU column's 26 units built in 1,928 s on 32 cores where the single library took 5,503 s on one); the
-# libraries one after another (step 2 says why), so the busy cores fall only in each library's tail. CAPI_FORM=single:
-# the units are the libraries (up to 7: one host, three GPU targets x two modes),
+# libraries side by side too (step 2: up to 7 x 27 one-thread compiles wait on one ledger and one count of running
+# compiles, so the workers are the box's cores while the memory admits them: at 11-12 GiB a compile's peak, 202 GiB
+# of budget holds about 17 of the largest at once, more of the smaller ones, never more than the cores). A unit an
+# earlier job built is copied, not compiled (step 2), so a build after a narrow change compiles few units.
+# CAPI_FORM=single: the units are the libraries (up to 7: one host, three GPU targets x two modes),
 # independent compiles of one root each. A unit is serial inside by the 2026-12-06 rule (-j 1: the default thread count
 # produced wrong constants), so the cores are filled by running units side by side, as many as the memory admits: a
 # full library peaked at 93 GiB (2026-12-08, handoff BEFORE_FIRST_COMPILE: host 93, gfx942 90+ when killed) against a
@@ -187,8 +206,12 @@ split_est() {  # <target> <mode>: kB
     peak_of "capi-split-$1" $(( 24 * GIB ))
 }
 QUEUE=()
-SPLIT_LINES=()
 UNITS=()
+# BUILT LIBRARIES REUSED ACROSS JOBS (header, step 2): the box's unit store, unless the caller named one (or none)
+[ "$FORM" != split ] || export MOJOLEARN_UNIT_STORE="${MOJOLEARN_UNIT_STORE-$BASE/unit-store}"
+lib_dir() {  # <target> <mode>: that library's own build directory (THE LIBRARIES SIDE BY SIDE; single: the one of before)
+    [ "$FORM" = split ] && echo "build/capi-$1-$2" || echo "build/capi"
+}
 IFS=, read -ra TS <<< "$TARGETS"
 IFS=, read -ra MS <<< "$MODES"
 for t in "${TS[@]}"; do
@@ -199,30 +222,24 @@ for t in "${TS[@]}"; do
         u="capi-$t-$m"
         UNITS+=("$u")
         # every library compiles the core: a `lock` unit (tools/ops/box_mem_sched.sh THE BUILD LOCK)
+        # (split: every library queued at once, THE LIBRARIES SIDE BY SIDE; each with the estimate of its largest compile)
         if [ "$FORM" = split ]; then
-            SPLIT_LINES+=("$u	capi-split-$t	$(split_est "$t" "$m")	lock")
+            QUEUE+=("$u	capi-split-$t	$(split_est "$t" "$m")	lock")
         else
             QUEUE+=("$u	capi-$t	$(peak_of "capi-$t" $(( 100 * GIB )))	lock")
         fi
     done
 done
-# THE SPLIT LIBRARIES ONE AFTER ANOTHER (header, step 2): they share build/capi (units.json, peaks.tsv), so the next is
-# queued when the last is done (sched_on_done), never by an estimate of the whole budget
-[ "$FORM" = split ] && [ ${#SPLIT_LINES[@]} -gt 0 ] && { QUEUE+=("${SPLIT_LINES[0]}"); SPLIT_LINES=("${SPLIT_LINES[@]:1}"); }
 libname() {  # <target> <mode>
     [ "$1" = host ] && echo "libmojolearn_core.so" || echo "libmojolearn_core_$1_$2.so"
 }
-split_flags() {  # <target> <mode>: capi_build.sh's split arguments for that library
-    [ "$FORM" = split ] || return 0
-    printf '%s\n' --split
-    [ -s "$SPLIT_PEAKS/$1_$2.tsv" ] && printf '%s\n' --split-args "--peaks $SPLIT_PEAKS/$1_$2.tsv"
-}
-unit_files() {  # <target> <mode>: the family units of that column's front in build/capi (CAPI_FORM=split)
+unit_files() {  # <target> <mode>: the family units of that column's front in its build directory (CAPI_FORM=split)
     # libmojolearn_unit_<unit><suffix>, <suffix> the front's name after libmojolearn_core (".so" for the CPU column,
     # "_<target>_<mode>.so" for a GPU one); a unit's own name has no '_' (tools/ops/capi_split.py refuses one)
-    local suffix f b
+    local suffix f b d
     [ "$1" = host ] && suffix=".so" || suffix="_$1_$2.so"
-    for f in build/capi/libmojolearn_unit_*"$suffix"; do
+    d=$(lib_dir "$1" "$2")
+    for f in "$d"/libmojolearn_unit_*"$suffix"; do
         [ -f "$f" ] || continue
         b=$(basename "$f")
         [[ "$b" =~ ^libmojolearn_unit_[a-z]+${suffix//./\\.}$ ]] && echo "$f"
@@ -234,31 +251,41 @@ run_unit() {
     rm -f "$RES/rc/$name"
     (
         ulimit -s unlimited 2> /dev/null   # the GPU targets' compile needs it (2026-12-08 handoff)
-        sflags=(); mapfile -t sflags < <(split_flags "$t" "$m")
-        # (the previous library's peaks in the shared directory plan no unit of this one, and are never filed as its)
-        [ "$FORM" = split ] && rm -f build/capi/peaks.tsv
-        if [ -x /usr/bin/time ]; then
-            /usr/bin/time -v -o "$RES/time/$name.txt" env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$t" --mode "$m" --no-generate ${sflags[@]+"${sflags[@]}"}
+        d=$(lib_dir "$t" "$m")
+        if [ "$FORM" = split ]; then
+            mkdir -p "$d"
+            # this library's own measured unit peaks of its last build on the box plan this build (capi_split.py reads
+            # its out directory's peaks.tsv first; a build of chosen units keeps the other units' rows of it)
+            [ -s "$SPLIT_PEAKS/${t}_$m.tsv" ] && [ ! -s "$d/peaks.tsv" ] && cp -p "$SPLIT_PEAKS/${t}_$m.tsv" "$d/peaks.tsv"
+            # BUILT LIBRARIES REUSED ACROSS JOBS (header): fetched by store key, the rest compiled (capi_build.sh
+            # --split --out-dir, chosen units) and put; the fetched ones audited again on the placed bytes
+            build=(python3 tools/ops/unit_store.py build --target "$t" --mode "$m" --out-dir "$d" --no-generate --audit-fetched)
         else
-            env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$t" --mode "$m" --no-generate ${sflags[@]+"${sflags[@]}"}
+            build=(bash tools/ops/capi_build.sh --target "$t" --mode "$m" --no-generate)
+        fi
+        if [ -x /usr/bin/time ]; then
+            /usr/bin/time -v -o "$RES/time/$name.txt" env MOJOLEARN_COMPILE_JOBS=1 "${build[@]}"
+        else
+            env MOJOLEARN_COMPILE_JOBS=1 "${build[@]}"
         fi
         rc=$?
         # a split library's measured unit peaks: kept per target and mode for the next job, and with the results
-        if [ "$FORM" = split ] && [ -s build/capi/peaks.tsv ]; then
-            cp -p build/capi/peaks.tsv "$RES/logs/split-peaks-${t}_$m.tsv"
-            [ "$rc" = 0 ] && cp -p build/capi/peaks.tsv "$SPLIT_PEAKS/${t}_$m.tsv"
+        if [ "$FORM" = split ] && [ -s "$d/peaks.tsv" ]; then
+            cp -p "$d/peaks.tsv" "$RES/logs/split-peaks-${t}_$m.tsv"
+            [ "$rc" = 0 ] && cp -p "$d/peaks.tsv" "$SPLIT_PEAKS/${t}_$m.tsv"
         fi
         # the library leaves the box with the results, at once: the front and (split) its units
-        [ "$rc" = 0 ] && { cp -p "build/capi/$(libname "$t" "$m")" "$RES/libs/" || rc=3; }
+        [ "$rc" = 0 ] && { cp -p "$d/$(libname "$t" "$m")" "$RES/libs/" || rc=3; }
         if [ "$rc" = 0 ] && [ "$FORM" = split ]; then
             n=0
             while IFS= read -r f; do cp -p "$f" "$RES/libs/" || rc=3; n=$(( n + 1 )); done < <(unit_files "$t" "$m")
-            [ "$n" -gt 0 ] || { echo "capi_release_build_job: no family unit of $(libname "$t" "$m") in build/capi"; rc=3; }
+            [ "$n" -gt 0 ] || { echo "capi_release_build_job: no family unit of $(libname "$t" "$m") in $d"; rc=3; }
         fi
-        # its verify reuse keys travel with it (audit cicd-eval: capi_build.sh writes them; core_verify_column.sh
-        # --reuse-unchanged takes a verdict only through them); a missing file only makes the library not reusable
-        [ "$rc" = 0 ] && [ -f "build/capi/$(libname "$t" "$m" | sed 's/\.so$//').unit-keys.json" ] \
-            && cp -p "build/capi/$(libname "$t" "$m" | sed 's/\.so$//').unit-keys.json" "$RES/libs/"
+        # its verify reuse keys travel with it (audit cicd-eval: capi_build.sh writes them, unit_store.py for a library
+        # assembled from the store; core_verify_column.sh --reuse-unchanged takes a verdict only through them); a
+        # missing file only makes the library not reusable
+        [ "$rc" = 0 ] && [ -f "$d/$(libname "$t" "$m" | sed 's/\.so$//').unit-keys.json" ] \
+            && cp -p "$d/$(libname "$t" "$m" | sed 's/\.so$//').unit-keys.json" "$RES/libs/"
         echo $rc > "$RES/rc/$name"
     ) > "$RES/logs/$name.log" 2>&1 < /dev/null 7>&- 8>&- 9>&- &
     UNIT_PID=$!
@@ -267,8 +294,10 @@ run_unit() {
 SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
 SAMPLER=$(busy_sampler "$BUSY_FILE" 60)
 if [ "$FORM" = split ]; then
-    say "PARALLEL PLAN: ${#QUEUE[@]} split libraries one after another, each one's front and units side by side on the" \
-        "$CORES cores as memory admits (tools/ops/capi_split.py MemoryGate), one compiler thread each; then pack, audit, smoke"
+    say "PARALLEL PLAN: ${#QUEUE[@]} split libraries side by side, each in its own directory; every front and unit a" \
+        "one-thread compile, as many at once over all the libraries as the $CORES cores and the memory admit (one ledger," \
+        "budget $(( BUDGET_KB / GIB )) GiB; tools/ops/capi_split.py MemoryGate, BoxLedger); units an earlier job built are" \
+        "copied from ${MOJOLEARN_UNIT_STORE:-no directory store}$([ -n "${MOJOLEARN_UNIT_STORE_URLS:-}" ] && echo ' and R2'), not compiled; then pack, audit, smoke"
 else
     say "PARALLEL PLAN: ${#QUEUE[@]} libraries, one compiler thread each, side by side as memory admits (estimates per unit" \
         "from this box's peaks.tsv, else 100 GiB) within $(( BUDGET_KB / GIB )) GiB; $CORES cores; then pack, audit, smoke"
@@ -276,56 +305,47 @@ fi
 # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval, 2026-12-10): `mojo build` segfaulted (rc=139) on different units
 # in two builds that ran beside other build jobs on cpc1 and not in a build alone (WAITING_ON 0e). Every library is a
 # `lock` unit: the scheduler starts it only while this job holds $BASE/build.lock, taken in the same decision as its
-# memory, and releases the lock when this job's last library ends (single form: libraries side by side under the one
-# lock, as memory admits). This job no longer takes the lock before the scheduler: it held it while its library waited
+# memory, and releases the lock when this job's last library ends (the libraries side by side under the one lock, as
+# memory admits). This job no longer takes the lock before the scheduler: it held it while its library waited
 # for memory another job's waiting compiles had reserved, and those waited for the lock (cpc1, 2026-12-12, 1 h 40 min
 # idle; lane w8-boxlock, tools/ops/build_lock_lib.sh THE ORDER). A library that waited BUILD_LOCK_WAIT seconds for the
 # lock, or that the scheduler ended on a DEADLOCK, is red with the reason (rc 75 / 76).
 BUILD_LOCK_WHO="capi_release_build_job $TAG"
-sched_on_done() {  # the next split library once the last is done (QUEUE note: they share build/capi)
-    [ "$FORM" = split ] && [ ${#SPLIT_LINES[@]} -gt 0 ] || return 0
-    sched_front "${SPLIT_LINES[0]}"; SPLIT_LINES=("${SPLIT_LINES[@]:1}")
-}
-sched_pending_note() { [ ${#SPLIT_LINES[@]} -eq 0 ] || echo "${#SPLIT_LINES[@]} split libraries wait for the one building"; }
 sched_loop
-# a split library never queued (the loop ended on a deadlock first) is not run, with the reason
-for line in ${SPLIT_LINES[@]+"${SPLIT_LINES[@]}"}; do
-    u=${line%%	*}; mkdir -p "$RES/notrun"
-    echo "not started: the split library before it did not finish in this job" > "$RES/notrun/$u"
-done
 kill "$SAMPLER" 2> /dev/null
 
-# THE UNIT STORE (tools/ops/unit_store.py put; lane w101-unit-store, 2026-12-14): every split library this job built
-# green is put into the shared store by its store key (R2 through MOJOLEARN_UNIT_STORE_URLS, the map
-# tools/ops/unit_store_mint.sh mints at submit for this job; MOJOLEARN_UNIT_STORE, a directory), so a GPU pod submitted
-# after this job's results are fetched (tools/box_persist.py fetch promotes the uploads) fetches its units instead of
-# compiling them. It changes nothing this job builds, ships, packs or records (every library is still built fresh here,
-# above) and never changes its result: a refusal is its log's line. The put runs in the build's environment
-# (MOJOLEARN_COMPILE_JOBS=1, as run_unit built), so its key-record guard (check_overlay.py library_keys_problem) reads
-# the keys capi_build.sh wrote. The columns side by side (each one staging and import walk, then its uploads on a thread
-# pool sized from the cores).
-if [ "$FORM" = split ] && { [ -n "${MOJOLEARN_UNIT_STORE_URLS:-}" ] || [ -n "${MOJOLEARN_UNIT_STORE:-}" ]; }; then
-    STORE_PIDS=()
+# THE UNIT STORE (tools/ops/unit_store.py; lane w101-unit-store, 2026-12-14): each library's own build step (run_unit,
+# unit_store.py build) fetched what the stores held and PUT what it compiled, by store key: into the box's directory
+# store, and into R2 through MOJOLEARN_UNIT_STORE_URLS (the map tools/ops/unit_store_mint.sh mints at submit for this
+# job), so a GPU pod submitted after this job's results are fetched (tools/box_persist.py fetch promotes the uploads)
+# fetches its units instead of compiling them. A red library's units that built and passed are put too (unit_store.py
+# A RED BUILD KEEPS WHAT BUILT). One line per library here; each library's reuse is in SUMMARY.md.
+# (Removed 2026-12-16: the separate `unit_store.py put` of every green library after the builds; the build step puts.)
+reuse_of() {  # <unit>: "R reused from the store, C compiled of N" of that library's build, from its log
+    local line
+    line=$(grep -a '^unit_store: .*: libraries [0-9]*: fetched ' "$RES/logs/$1.log" 2> /dev/null | tail -n 1)
+    if [ -n "$line" ]; then
+        sed -E 's/^unit_store: [^:]*: libraries ([0-9]+): fetched ([0-9]+) .*, built ([0-9]+) .*/\2 reused from the store, \3 compiled of \1/' <<< "$line"
+        return
+    fi
+    line=$(grep -a '^unit_store: .*: fetched [0-9]*, the build of ' "$RES/logs/$1.log" 2> /dev/null | tail -n 1)
+    if [ -n "$line" ]; then sed -E 's/^unit_store: [^:]*: fetched ([0-9]+), (the build of .* failed) .*/\1 reused from the store, \2/' <<< "$line" | cut -c1-200
+    else echo "no store used: every unit compiled here"; fi
+}
+if [ "$FORM" = split ]; then
     for u in "${UNITS[@]}"; do
-        [ "$(cat "$RES/rc/$u" 2> /dev/null)" = 0 ] || continue
-        rest=${u#capi-}
-        env MOJOLEARN_COMPILE_JOBS=1 python3 tools/ops/unit_store.py put --target "${rest%-*}" --mode "${rest##*-}" \
-            --out-dir build/capi > "$RES/logs/unit-store-$u.log" 2>&1 < /dev/null &
-        STORE_PIDS+=($!)
-    done
-    for p in ${STORE_PIDS[@]+"${STORE_PIDS[@]}"}; do wait "$p" || true; done
-    for f in "$RES"/logs/unit-store-capi-*.log; do
-        [ -f "$f" ] && say "unit store: ${f##*/}: $(grep -m 1 -E '^unit_store: .*(: put [0-9]+ libraries|REFUSED|no store)' "$f" || tail -n 1 "$f")"
+        [ -s "$RES/logs/$u.log" ] && say "unit store: $u: $(reuse_of "$u")"
     done
 fi
 
 # THE COMPILATION BOARD of this job's split libraries (tools/ops/compile_board.py, lane w57-board): one build per
-# column, read from each library's own log; stored with the results (compile-board/compile_board.tsv and .md). A
-# record of the builds, never a gate: it fails soft. Under a second, nothing compiled
+# column, read from each library's own log (its unit lines carry each library's bytes; no --build directory: each
+# library has its own); stored with the results (compile-board/compile_board.tsv and .md). A record of the builds,
+# never a gate: it fails soft. Under a second, nothing compiled
 if [ "$FORM" = split ]; then
     board_logs=()
     for f in "$RES"/logs/capi-*.log; do [ -s "$f" ] && board_logs+=(--log "$f"); done
-    [ ${#board_logs[@]} -eq 0 ] || python3 "$TOOLS/tools/ops/compile_board.py" board "${board_logs[@]}" --build build/capi \
+    [ ${#board_logs[@]} -eq 0 ] || python3 "$TOOLS/tools/ops/compile_board.py" board "${board_logs[@]}" \
         --reach tools/ops/core_reach_budget.tsv --sha "$SHA" --host "$(hostname), $CORES cores, $(( TOTAL_KB / GIB )) GiB" --out "$RES/compile-board" \
         > "$RES/logs/compile-board.log" 2>&1 || say "the compilation board was not written (logs/compile-board.log)"
 fi
@@ -344,35 +364,52 @@ BUILT=0; FAILED=0; NOTRUN=0; LINES=()
 for u in "${UNITS[@]}"; do
     rc=$(cat "$RES/rc/$u" 2> /dev/null || echo none)
     case "$rc" in
-        0) BUILT=$(( BUILT + 1 )); LINES+=("- $u: built ($(awk -F': *' '/Maximum resident set size/ {printf "%.0f GiB peak", $2 / 1048576}' "$RES/time/$u.txt" 2> /dev/null))") ;;
+        # (split: how many of its front and units an earlier job had built, and how many were compiled here; reuse_of)
+        0) BUILT=$(( BUILT + 1 )); LINES+=("- $u: built ($(awk -F': *' '/Maximum resident set size/ {printf "%.0f GiB peak", $2 / 1048576}' "$RES/time/$u.txt" 2> /dev/null)$([ "$FORM" = split ] && echo "; units: $(reuse_of "$u")"))") ;;
         none) NOTRUN=$(( NOTRUN + 1 )); LINES+=("- $u: not run ($(cat "$RES/notrun/$u" 2> /dev/null || echo 'the job ended first'))") ;;
         # (rc 75 / 76: the scheduler ended it unstarted, no build lock or a DEADLOCK; its reason is in notrun/)
-        *) FAILED=$(( FAILED + 1 )); LINES+=("- $u (rc $rc): $({ [ -s "$RES/notrun/$u" ] && head -c 400 "$RES/notrun/$u"; } || grep -m 1 -a ' error: ' "$RES/logs/$u.log" | cut -c1-220)") ;;
+        # (rc 6: a library placed from the unit store did not pass the build's audits, unit_store.py --audit-fetched)
+        *) FAILED=$(( FAILED + 1 )); LINES+=("- $u (rc $rc): $({ [ -s "$RES/notrun/$u" ] && head -c 400 "$RES/notrun/$u"; } || grep -m 1 -a -E ' error: |REFUSING: ' "$RES/logs/$u.log" | cut -c1-220)$([ "$FORM" = split ] && echo "; units: $(reuse_of "$u")")") ;;
     esac
 done
 
-# the library choice, built once here into the results (each capi_build.sh also builds it into build/capi; the units
-# ran side by side, so the copy the wheels take is this one, made after all of them)
+# the library choice, built once here into the results (each library's build also builds it into its own directory; the
+# units ran side by side, so the copy the wheels take is this one, made after all of them)
 cc -O2 -shared -fPIC -o "$RES/libs/libmojolearn_select.so" adapters/select/mojolearn_select.c -ldl \
     > "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- libmojolearn_select: $(head -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
 # and its program form from the same file (tools/ops/capi_wheel.py SELECT_PROGRAM: the core wheel and the native archive
 # carry it for the adapters that link the core when they are built, which run it to choose the library)
 cc -O2 -DMOJOLEARN_SELECT_MAIN -o "$RES/libs/mojolearn_select" adapters/select/mojolearn_select.c -ldl \
     >> "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- mojolearn_select: $(tail -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
-# the owned host math the identical libraries were staged against (each capi_build.sh built it into build/capi, written
-# by an atomic rename, so the copy made after all units is whole): it ships beside them (tools/ops/capi_wheel.py pack)
-if [ -f build/capi/libMojolearnMath.so ]; then
-    cp -p build/capi/libMojolearnMath.so "$RES/libs/" 2> "$RES/logs/host-math-helper.log" \
+# the owned host math the identical libraries were staged against (each identical library's build built it into its own
+# directory from the one source, tools/ops/portable_math/, written by an atomic rename): it ships beside them
+# (tools/ops/capi_wheel.py pack). Taken from the first library's directory that holds it, the CPU column's first (before,
+# the copy the last build to finish left in the one directory). Another directory's copy of other bytes is named in
+# SUMMARY.md (one C source, one compiler, one box: they are expected equal; pack audits the one that ships)
+MATH_FROM=""; MATH_DIFFER=""
+for u in "${UNITS[@]}"; do
+    rest=${u#capi-}; d=$(lib_dir "${rest%-*}" "${rest##*-}")
+    [ -f "$d/libMojolearnMath.so" ] || continue
+    if [ -z "$MATH_FROM" ]; then MATH_FROM="$d/libMojolearnMath.so"
+    elif ! cmp -s "$MATH_FROM" "$d/libMojolearnMath.so"; then MATH_DIFFER="$MATH_DIFFER $d"; fi
+done
+[ -z "$MATH_DIFFER" ] || LINES+=("- libMojolearnMath.so: NOTE: the copies in$MATH_DIFFER are not the bytes of $MATH_FROM, which ships (one source, one compiler: tools/ops/host_math.py helper)")
+if [ -n "$MATH_FROM" ]; then
+    cp -p "$MATH_FROM" "$RES/libs/" 2> "$RES/logs/host-math-helper.log" \
         || { FAILED=$(( FAILED + 1 )); LINES+=("- libMojolearnMath.so: copy failed (logs/host-math-helper.log)"); }
 elif [ "$PACK" = 1 ]; then
-    FAILED=$(( FAILED + 1 )); LINES+=("- libMojolearnMath.so: not in build/capi (no identical library staged it; tools/ops/host_math.py)")
+    FAILED=$(( FAILED + 1 )); LINES+=("- libMojolearnMath.so: in no library's build directory (no identical library staged it; tools/ops/host_math.py)")
 fi
-# THE SPLIT BUILD's units.json (CAPI_FORM=split): every front's unit rows (tools/ops/capi_split.py keeps the other
-# fronts' rows of build/capi, and the libraries were built one after another), copied after all of them; pack keeps
-# its rows' fields and writes the shipped bytes' digests (tools/ops/capi_wheel.py pack)
+# THE SPLIT BUILD's units.json (CAPI_FORM=split): every front's unit rows and record, MERGED from the libraries' own
+# directories after all of them (tools/ops/built_bytes.py merge-units; before, the one build/capi/units.json every
+# build read and wrote whole, which is why the libraries ran one after another); pack keeps its rows' fields and
+# writes the shipped bytes' digests (tools/ops/capi_wheel.py pack)
 if [ "$FORM" = split ] && [ "$FAILED" = 0 ] && [ "$NOTRUN" = 0 ]; then
-    cp -p build/capi/units.json "$RES/libs/" 2> "$RES/logs/units-json.log" \
-        || { FAILED=$(( FAILED + 1 )); LINES+=("- units.json: not in build/capi after the split builds (logs/units-json.log)"); }
+    unit_dirs=()
+    for u in "${UNITS[@]}"; do rest=${u#capi-}; unit_dirs+=("$(lib_dir "${rest%-*}" "${rest##*-}")"); done
+    python3 tools/ops/built_bytes.py merge-units --out "$RES/libs/units.json" "${unit_dirs[@]}" > "$RES/logs/units-json.log" 2>&1 \
+        && ! grep -q 'left out' "$RES/logs/units-json.log" \
+        || { FAILED=$(( FAILED + 1 )); LINES+=("- units.json: not merged from every library's directory (logs/units-json.log: $(tail -n 1 "$RES/logs/units-json.log" | cut -c1-160))"); }
 fi
 PACK_RESULT="not run (CAPI_PACK=0)"
 if [ "$PACK" = 1 ]; then
@@ -453,7 +490,9 @@ ADAPTER_RESULT="not run (CAPI_ADAPTER_TESTS=0)"
 if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ]; then
     if [ "$(cat "$RES/rc/capi-host-identical" 2> /dev/null)" = 0 ]; then
         # (the Mojo adapter's unit links this library and runs its smoke, beside the other adapters)
-        MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_LIB_DIR="$PWD/build/capi" AT_RUNTIME_LIB_DIR="$ENV_DIR/lib" \
+        # (over the CPU library's own build directory: the front, its units, the helper, the library choice and
+        # columns.json of that one column, which is the one a CPU box chooses)
+        MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_LIB_DIR="$PWD/$(lib_dir host identical)" AT_RUNTIME_LIB_DIR="$ENV_DIR/lib" \
             AT_BLOCKING="${CAPI_ADAPTER_BLOCKING:-0}" bash tools/ops/adapter_tests_job.sh > "$RES/logs/adapter-tests.log" 2>&1
         arc=$?
         ADAPTER_RESULT="$(sed -n 3p "$RES/adapters/SUMMARY.md" 2> /dev/null); $(sed -n 4p "$RES/adapters/SUMMARY.md" 2> /dev/null) (rc $arc; adapters/SUMMARY.md)"
@@ -532,7 +571,7 @@ case "$NATIVE_RESULT" in red:*) [ "$RESULT" = green ] && RESULT="red: native arc
     [ -f "$RES/dist/SHA256SUMS" ] && { echo "## SHA256SUMS"; cat "$RES/dist/SHA256SUMS"; echo; }
     echo "- library form: $FORM$([ "$FORM" = single ] && echo ' (CAPI_FORM=single: for comparison only, never released)')"
     if [ "$FORM" = split ]; then
-        echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (split: each library's units side by side, the libraries one after another)"
+        echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (split: the libraries side by side, each one's units side by side, one ledger and one count of running compiles; units an earlier job built are copied from the unit store, ${MOJOLEARN_UNIT_STORE:-no directory store})"
     else
         echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (memory-bound: one library per ~100 GiB)"
     fi

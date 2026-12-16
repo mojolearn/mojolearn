@@ -506,7 +506,11 @@ def test_the_callers_use_the_store_and_the_directory_steps_stay_in_step_with_cap
     assert 'put_all=by_build or plan == "all"' in tiers and "stores_from_env(env) if by_build else []" in tiers
     assert 'by_build = built is not None and "build" in kept' in tiers
     job = (ROOT / "tools/ops/capi_release_build_job.sh").read_text()
-    assert "env MOJOLEARN_COMPILE_JOBS=1 python3 tools/ops/unit_store.py put" in job
+    # 2026-12-16: the release build assembles each library from the store (fetched by key, the rest compiled and put by
+    # the same step, the fetched ones audited again); the separate put of every green library after the builds went
+    assert ('build=(python3 tools/ops/unit_store.py build --target "$t" --mode "$m" --out-dir "$d" --no-generate '
+            '--audit-fetched)' in job and "unit_store.py put --target" not in job)
+    assert 'export MOJOLEARN_UNIT_STORE="${MOJOLEARN_UNIT_STORE-$BASE/unit-store}"' in job
     central = (ROOT / "tools/nvidia_central.sh").read_text()
     assert '. "$ROOT/tools/ops/unit_store_mint.sh"' in central and 'unit_store_stage "$TMPD"' in central
     assert "MOJOLEARN_UNIT_STORE_URLS=$LSMAP" in central

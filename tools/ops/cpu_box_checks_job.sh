@@ -410,6 +410,10 @@ LINK_UNIT=""
 # rebuilt (none: no compile at all), then the library is copied into this job's tree; the linked checks (link-cpu) and
 # the adapters (unit adapters) are queued when it is ready. Needed when this job runs a check or an adapter.
 LIB_STORE=$BASE/lib/host-identical
+# BUILT LIBRARIES REUSED ACROSS JOBS (2026-12-16; tools/ops/unit_store.py THE STORES, level 1): the box's unit store,
+# the directory the release build (tools/ops/capi_release_build_job.sh) reads and fills too, so a front or unit either
+# job built is copied by the other by its store key, not compiled; unless the caller named a store, or none (empty)
+export MOJOLEARN_UNIT_STORE="${MOJOLEARN_UNIT_STORE-$BASE/unit-store}"
 LIB_QUEUED=0
 if [ "$TIER" != suite ]; then
     if { [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ]; } || [ -n "$ADAPTERS_SEL" ]; then
