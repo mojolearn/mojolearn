@@ -1,6 +1,6 @@
 # The Rust adapter
 
-Mojolearn is in beta. Two crates over the C library `libmojolearn_core` (`src/capi/mojolearn_core.h`). The
+Two Rust crates provide access to the C library `libmojolearn_core` (`src/capi/mojolearn_core.h`). The
 adapter computes nothing: every default, check, refusal text, algorithm and route is the core's.
 
 | crate | what | written how |

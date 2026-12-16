@@ -4,7 +4,7 @@ Mojolearn's estimators and functions from MATLAB (and GNU Octave), over the Mojo
 (`libmojolearn_core`). The MATLAB classes are generated from the core's manifest (`src/capi/mojolearn_api.json`), so
 every estimator and every public function the library serves is reachable, with the core's defaults, checks and error
 texts. Nothing is computed in MATLAB: the core fits, predicts and transforms, on the CPU or on the GPU column it was
-built for. Mojolearn is beta.
+built for.
 
 ## Install the toolbox
 

@@ -1,6 +1,6 @@
 # Mojolearn for R
 
-Mojolearn is beta. `r/mojolearn/` is an R source package that uses the Mojolearn core through its flat C API
+`r/mojolearn/` is an R source package that uses the Mojolearn core through its flat C API
 (`src/capi/mojolearn_core.h`, the interface version the wrappers were generated for: `.onLoad` refuses any other;
 library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
 no `Rcpp`, nothing from the Python adapter (`bindings/`). It is built the way every non-Python adapter is

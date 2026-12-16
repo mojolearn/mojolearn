@@ -1,6 +1,6 @@
 # Mojolearn.jl
 
-Mojolearn for Julia (beta): the estimators and functions of the Mojolearn core, called through its C library
+Mojolearn for Julia calls the core's estimators and functions through its C library
 (`libmojolearn_core`). In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 ```julia

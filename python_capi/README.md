@@ -1,7 +1,5 @@
 # mojolearn (the Python adapter over the C library)
 
-Mojolearn is in beta.
-
 Mojolearn for Python through the core's C library (`libmojolearn_core`), the same way the R, Julia, Rust, Go and C++
 packages reach it. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 

@@ -1,6 +1,6 @@
 # Mojolearn for Go
 
-Beta. The Go package `mojolearn` gives Go programs the estimators and functions of the Mojolearn core library
+The Go package `mojolearn` gives Go programs the estimators and functions of the Mojolearn core library
 (`libmojolearn_core`) through its C interface, with cgo and the standard library only.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
