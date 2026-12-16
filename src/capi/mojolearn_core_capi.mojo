@@ -269,6 +269,12 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SchemaParam  # lane core11: a method's keyword params (positions from a base)
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
+# a RandomStream given as a seed (core/seed_stream.mojo)
+from core.member_state_ops import SeedRun, member_seed_call, member_seed_end, member_seed_function, member_seed_keep
+from core.seed_stream import (
+    SeedTaken, seed_given_draw, seed_class_draws, seed_is_stream, seed_param_name, seed_value_of, seed_stream_value,
+    seed_marks_copy,
+)
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld, member_fit_value_arrays
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set
@@ -617,6 +623,8 @@ def _nested_column(n: Int, kinds: Int, integers: Int, handles: Int) -> Int:
             var h = held[k]
             if h <= 0 or h == Int64(SCHEMA_HANDLE_DROP) or h == Int64(SCHEMA_HANDLE_PASSTHROUGH):
                 continue
+            if seed_is_stream(Int(h)):
+                continue  # (a RandomStream seeds an estimator of any library: it says nothing of where that one runs)
             try:
                 var word = member_state_find(Int(h))[].library
                 if not column_forward_owned(word):
@@ -2856,6 +2864,27 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                      dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, flags: Int, value: Int,
                      result: Int, mut minted: List[Int], mut folds_made: List[Int],
                      mut lock: ProcessLockHold, classes_word: Int = MEMBER_CLASSES_GIVEN) -> Int:
+    """`_call_named_steps`, then what a call that drew seeds from a RandomStream leaves to do
+    (core/member_state_ops.mojo `member_seed_end`: nothing for every other call): a refused call gives its seeds back."""
+    var seeds = SeedRun()
+    var rc = _call_named_steps(family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
+                               weights_len, weights_dtype, n_keywords, keywords, kinds, numbers, integers, texts,
+                               tuples, handles, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, n_dst, dsts,
+                               dst_ranks, dst_shapes, dst_dtypes, flags, value, result, minted, folds_made, seeds, lock,
+                               classes_word)
+    if not seeds.idle():
+        member_seed_end(seeds, rc != CAPI_OK and rc != CAPI_NOTICED)
+    return rc
+
+
+def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
+                      y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
+                      weights_dtype: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int,
+                      integers: Int, texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int,
+                      arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, n_dst: Int, dsts: Int,
+                      dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, flags: Int, value: Int,
+                      result: Int, mut minted: List[Int], mut folds_made: List[Int], mut seeds: SeedRun,
+                      mut lock: ProcessLockHold, classes_word: Int) -> Int:
     """(audit of lane behind-c-a: `classes_word`, a fit's y role when no "__classes__" count is given: the named call's
     MOJOLEARN_CLASSES_GIVEN, or mojolearn_member_fit's own `classes`, whose entry forwards here.)
     ABI 9 (docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6, docs/plans/C_LIBRARY_NN_SURFACE.md 6.3): `mojolearn_member_call`
@@ -3105,6 +3134,13 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # core-params W7 (c), row 12: torch's param groups (a TREE) lifted into ParamGroup states, freed by the
                 # caller after the call (`minted`)
                 member_host_lift_groups(fmm.params, named.keys, named.values, minted)
+        # a RandomStream given as a seed (core/seed_stream.mojo): the call's own argument drawn here, the state's by a
+        # method that draws (a splitter's split, a mixture's sample; a fit draws in its own body). One length test and
+        # one compare for every other call
+        if n_keywords > 0:
+            seed_given_draw(named.keys, named.values, seeds.taken)
+        if entry[].record.seeds != 0 and not fitting:
+            member_seed_call(entry, op, method_query, seeds)
         var call = MemberCall(plan.route, entry[].state)
         # audit doors-data F: MOJOLEARN_ARRAY_INOUT on x_dtype: X is writable (copy=False's write-back), taken out once
         var x_inout = (x_dtype & CAPI_ARRAY_INOUT) != 0
@@ -5603,6 +5639,12 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             return _Named.refused(what + ": " + named[i] + " has kind 17, the deleted MOJOLEARN_VALUE_FOLD_PAIRS: give "
                 + "explicit folds as a TREE (a list of (train, test) lists of INT nodes)")
         if kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == CAPI_VALUE_TENSORS:
+            if (kind == SCHEMA_VALUE_ESTIMATOR and integers != 0 and seed_param_name(named[i])
+                    and seed_is_stream(Int(integer_words[i]))):
+                # a RandomStream of any library of the process given for random_state / seed / rng: a seed
+                # (core/seed_stream.mojo), which every call that takes named values takes
+                values.append(seed_value_of(Int(integer_words[i])))
+                continue
             if not takes_handles:
                 return _Named.refused(what + ": " + named[i] + " is an estimator (or tensor) value, which this call "
                     + "does not take: pass it through a call that takes `handles` (mojolearn_estimator_new_with_handles,"
@@ -6086,8 +6128,8 @@ def _remade_in(library: Int, handle: Int, mut temps: List[Int], mut temp_familie
         owner = member_state_find(handle)[].library
     except:
         return handle  # a freed or made-up handle: the target library's reader refuses it in its words
-    if owner != MEMBER_STATE_LIBRARY:
-        return handle
+    if owner != MEMBER_STATE_LIBRARY or seed_is_stream(handle):
+        return handle  # (a RandomStream is never copied: the other library draws from the caller's own)
     var entry = member_state_find(handle)
     var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, CAPI_ABI_VERSION)
     var device = DEVICE_CPU if library == COLUMN_FORWARD_CPU_LIBRARY else MEMBER_ROUTE_DEVICE_DEFAULT
@@ -6120,7 +6162,19 @@ def _remade_in(library: Int, handle: Int, mut temps: List[Int], mut temp_familie
     temp_families.append(Int(words[0]))
     var made = Int(words[1])
     _ = len(words)
+    _seeds_moved(entry, made)
     return made
+
+
+def _seeds_moved(entry: MemberStatePtr, made: Int) raises:
+    """State `made`, restored from the state blob of `entry` in another library of the process: the blob holds its seeds
+    as integers, so it is given the same RandomStreams again (core/seed_stream.mojo). One compare for a state given
+    none."""
+    if entry[].record.seeds == 0:
+        return
+    var restored = member_state_find(made)
+    seed_marks_copy(entry[].record, restored[].record)
+    member_seed_keep(restored)
 
 
 def _nested_moved(library: Int, n: Int, kinds: Int, integers: Int, handles: Int, mut ints: List[Int64],
@@ -8045,6 +8099,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                     return _refused(String(error))
             return _refused(_both_columns("this estimator (set_params)"))
         return _named_refusal(given)
+    var seeds = SeedTaken()  # the seeds drawn from a RandomStream given to a class that reads its seed when made
     try:
         var entry = _entry_here(state, "mojolearn_estimator_set_params")
         if column_forward_owned(entry[].library):
@@ -8072,11 +8127,16 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         # nested `a__b` words, the merge, the remake (a META by its admission), the fit carried, the old member state
         # freed, the record swapped with the given grid and folds kept); the entry's plan, state and record are handed
         # over in place, so the caller's handle and its holders stay
+        if entry[].record.named() and not seed_class_draws(schema_estimator_ref(entry[].record.index)[]):
+            # (a class that reads its seed when it is made: a RandomStream given now is drawn from now, as at its
+            # construction; nothing for a set_params given none)
+            seed_given_draw(given.keys, given.values, seeds)
         member_host_set_params(entry[].plan, entry[].state, entry[].record, given.keys, given.values)
         # lane wire6: a conformal class / explainer holds the caller's estimators its new values name (two compares
         # for every other family)
         member_state_hold_callers(entry)
     except error:
+        seeds.give_back()  # (none drawn: one length test)
         _free_made_all(given)  # (lane wiring-core) a refused set_params: nothing names its folds splitter
         var text = String(error)
         var to = _marked_library(text)
@@ -8155,6 +8215,7 @@ def _set_params_moved(state: Int, library: Int, n: Int, keys: Int, kinds: Int, n
             if rc != CAPI_OK:
                 _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", library), made_family, made)
                 return rc
+        _seeds_moved(entry, made)
         rc = column_call9(_fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params", library), made, n, keys, kinds,
                           numbers, integers, texts, tuples, handles)
         if rc != CAPI_OK:
@@ -8214,6 +8275,7 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
         # them (was: the fresh state's 0: a 1-based caller's positions read one off)
         var base = member_state_find(state)[].index_base
         member_state_find(made)[].index_base = base
+        _seeds_moved(member_state_find(state), made)
         # set_params on the restored state: the entry's own steps, inline (never a call back into
         # mojolearn_estimator_set_params: no recursion between C entries, AGENTS.md part 6)
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
@@ -8232,6 +8294,10 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
             # mojolearn_estimator_set_params takes it; this path reached the body with none held)
             with ProcessLockScope(made_entry[].process_lock,
                                   0 if made_entry[].family == MEMBER_FAMILY_ENSEMBLE else made_entry[].record.mask):
+                if made_entry[].record.named() and not seed_class_draws(
+                        schema_estimator_ref(made_entry[].record.index)[]):
+                    var drawn = SeedTaken()  # (as mojolearn_estimator_set_params)
+                    seed_given_draw(given.keys, given.values, drawn)
                 member_host_set_params(made_entry[].plan, made_entry[].state, made_entry[].record, given.keys,
                                        given.values)
                 member_state_hold_callers(made_entry)
@@ -8545,7 +8611,7 @@ def _param_value(entry: MemberStatePtr, key: Int) raises -> SchemaValue:
 def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaValue:
     """`_param_value`'s body for a key already decoded (lane core-forms, B4: get_params reads every key through it, so
     the index base and the record's lookup are the one rule of every get_param read). Once per key read."""
-    var value = member_host_param_value(entry[].record, wanted)
+    var value = seed_stream_value(member_host_param_value(entry[].record, wanted))  # (a stream given as a seed)
     # (thin-core audit: the untyped double's resolve here is deleted; the record keeps it resolved, nested states'
     # too: core/member_host_door.mojo `_made_record` -> core/member_untyped.mojo `untyped_resolve_given`)
     if entry[].index_base != 0 and entry[].record.named():
@@ -8946,6 +9012,7 @@ def _estimator_grid_locked(state: Int, grid: Int, key: Int, n: Int, kinds: Int, 
                     _nested_positions_from_base(se, entry[].record.keys, entry[].record.values, given,
                                                 entry[].index_base, String("estimator__"))
             member_host_grid(entry[].record, grid, wanted, given.values)
+            member_seed_keep(entry)  # (a RandomStream among the candidate seeds is held)
         except error:
             _free_made_all(given)  # (lane wiring-core) a refused entry: nothing names its folds splitters
             raise error^
@@ -9779,7 +9846,15 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
             return _named_refusal(named)
         var handle = 0
         var base = _take_index_base(named)  # lane wiring-core: the reserved "__index_base__" value (0 none given)
+        var seeds = SeedRun()
         try:
+            if n > 0:
+                # the RandomStreams given as seeds, and the splitters and estimators given that hold one
+                # (core/member_state_ops.mojo `member_seed_function`): drawn once, here, before anything runs. One kind
+                # compare per value for a call without
+                var fplan = function_plan_at(function)
+                member_seed_function(fplan[].layout.name, fplan[].params.params, _answered_params(function), named.keys,
+                                     named.values, seeds)
             if base != 0:
                 # lane core10 (thin8-g2 FOR core): the function's POSITION params (the schema's "positions" mark on a
                 # param, as a construction's) taken from the caller's base, as a construction given "__index_base__"
@@ -9802,8 +9877,10 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
             if result != 0:
                 handle = _function_present(function, handle, present^)
         except error:
+            member_seed_end(seeds, True)  # (a refused call gives its seeds back: another library that runs it draws them)
             _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
             raise error^
+        member_seed_end(seeds, False)
         if len(named.made) > 0 and n_values > 0:
             # lane wiring-core: a folds splitter the call ANSWERS as one of its values (check_cv's cv given as folds:
             # its result word is the splitter) is the caller's, as every state such a call makes ("freed by the
@@ -9834,6 +9911,17 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
                                      array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
                                      dst_dtypes, values, n_values, result, COLUMN_FORWARD_IDENTICAL_LIBRARY)
         return _refused(text^)
+
+
+def _answered_params(function: Int) raises -> List[String]:
+    """The parameters whose given state the function may answer back (check_cv's cv): never replaced by a copy. Empty for
+    almost every function; a scan of its few outputs, once per call given named values."""
+    var answered = List[String]()
+    ref outputs = function_plan_at(function)[].layout.outputs
+    for k in range(len(outputs)):  # small-loop(the function's outputs)
+        if outputs[k].given_param.byte_length() > 0:
+            answered.append(outputs[k].given_param.copy())
+    return answered^
 
 
 def _function_host_only(function: Int) -> Bool:

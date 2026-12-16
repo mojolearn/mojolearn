@@ -350,6 +350,7 @@ def _seed_want(entry: MemberStatePtr, mut want: List[Int]):
         try:
             var waiting = member_state_find(entry[].record.pending)
             waiting[].record.seeds = seed_handles(waiting[].record, want)
+            entry[].record.seeds |= waiting[].record.seeds  # (the next fit runs with the waiting values)
         except:
             pass
 
@@ -723,8 +724,10 @@ struct SeedRun(Movable):
     var seeds: Int                 # its record's `seeds` word
     var keys: List[String]         # its parameters a copy stands in, and what the caller gave them
     var values: List[SchemaValue]
+    var fits: Bool                 # the call fits the state again (False: it reads the fit, which must be carried)
 
     def __init__(out self):
+        self.fits = True
         self.taken = SeedTaken()
         self.temps = List[Int]()
         self.held = List[Int]()
@@ -909,6 +912,11 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
         return
     _set_plain(entry[].plan, entry[].state, entry[].record, keys, values)
     if entry[].record.pending != 0:
+        if not run.fits:
+            # the call reads the fit (a mixture's sample), so a state without it must not take its place
+            var words = entry[].record.pending_text.copy()
+            member_host_pending_drop(entry[].record)
+            raise Error(words)
         member_host_apply_pending(entry[].plan, entry[].state, entry[].record, False)
     member_state_hold_callers(entry)
 
@@ -916,14 +924,27 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
 def member_seed_begin(entry: MemberStatePtr, nested: Bool, mut run: SeedRun) raises:
     """Before a call that draws (core/seed_stream.mojo THE CALLS THAT DRAW): the state at `entry` made again with the
     seeds this call runs with. The caller reads the entry's plan and state word after it, and ends with `member_seed_end`
-    on every path. A refusal here leaves the state as it was and the streams where they were."""
+    on every path. A refusal here leaves the state as it was and the streams where they were. A replacement WAITING for
+    the next fit goes on waiting through a call that is no fit: that call reads the fit the old values made."""
     run.entry = Int(entry)
     run.seeds = entry[].record.seeds
+    var waiting = 0
+    var waiting_text = String("")
+    if not run.fits:
+        waiting = entry[].record.pending
+        waiting_text = entry[].record.pending_text.copy()
+        entry[].record.pending = 0
     try:
         _seed_into(entry, nested, True, True, run)
     except error:
+        if waiting != 0:
+            entry[].record.pending = waiting
+            entry[].record.pending_text = waiting_text^
         member_seed_end(run, True)
         raise error^
+    if waiting != 0:
+        entry[].record.pending = waiting
+        entry[].record.pending_text = waiting_text^
     entry[].record.seeds = 0  # (a fit this call makes of the same state draws no second seed)
 
 
@@ -965,25 +986,34 @@ def member_seed_call(entry: MemberStatePtr, operation: Int, query: Int, mut run:
             continue
         var draws = seed_method_draws(e.family, operation, e.methods[m].name, entry[].record.fitted)
         if draws != SEED_DRAWS_NONE:
+            run.fits = False
             member_seed_begin(entry, draws == SEED_DRAWS_ALL, run)
         return
 
 
-def member_seed_function(name: String, params: List[SchemaParam], keys: List[String], mut values: List[SchemaValue],
-                         mut run: SeedRun) raises:
+def member_seed_function(name: String, params: List[SchemaParam], answered: List[String], keys: List[String],
+                         mut values: List[SchemaValue], mut run: SeedRun) raises:
     """Before a FUNCTION runs: the streams among its arguments made the seeds they draw (`seed_given_draw`'s order),
     then, in the order of its parameters, what it is given that HOLDS a stream: a splitter or a resampling method, and an
     estimator it clones and fits (a function with a `cv`, or an unfitted one), replaced by a copy with its seeds drawn;
     the estimator of a `fit_*` function, fitted in place, with them drawn on it. A fitted estimator given to be read is
-    left as it is. One seed per parameter: every fold and candidate of one cross_validate fits with the same one. Once
-    per call; one kind compare per value for a call without."""
+    left as it is, and so is a state the function may answer back (`answered`: check_cv's cv). One seed per parameter:
+    every fold and candidate of one cross_validate fits with the same one. Once per call; one kind compare per value for
+    a call without."""
     seed_given_draw(keys, values, run.taken)
+    var any_state = False
+    for k in range(len(values)):  # small-loop(the call's named values)
+        any_state = (any_state or values[k].kind == SCHEMA_VALUE_ESTIMATOR
+                     or values[k].kind == SCHEMA_VALUE_ESTIMATOR_LIST)
+    if not any_state:
+        return
     var takes_cv = False
     for j in range(len(params)):  # small-loop(the function's parameters)
         takes_cv = takes_cv or params[j].reads == SCHEMA_CV
     for j in range(len(params)):  # small-loop(the function's parameters)
         var k = _seed_at(keys, params[j].name)
-        if k < 0 or (values[k].kind != SCHEMA_VALUE_ESTIMATOR and values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST):
+        if k < 0 or (values[k].kind != SCHEMA_VALUE_ESTIMATOR and values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST) or (
+                _seed_at(answered, params[j].name) >= 0):
             continue
         for i in range(len(values[k].handles)):  # small-loop(one value's states)
             if values[k].handles[i] <= 0:
