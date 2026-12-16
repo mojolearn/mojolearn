@@ -3165,6 +3165,132 @@ def test_kernel_pca_fit_transform_sends_its_fit_params_as_one_value():
     assert with_params.tobytes() == plain.tobytes()
 
 
+# ---- the runtime's last rows (old test_runtime.py): what the package sends and how it lays out the core's answers;
+# the library halves are member_cases_old_python.json's py_* cases named in each test
+
+def test_a_refit_is_sized_from_its_own_input():
+    # (old test of the same name: each fit_transform asks the form of THIS call, its own X; the stand-in sizes it by
+    # the X it is given, so a wider refit answers its own width. Library: py_standard_scaler_refits_from_its_own_input_
+    # and_keeps_its_fit_through_set_params)
+    s = ml.StandardScaler()
+    assert s.fit_transform(_RX).shape == _RX.shape
+    wide = np.hstack([_RX, _RX])
+    assert s.fit_transform(wide).shape == wide.shape
+    assert last_call().startswith("member op=%d" % rt.OP_FIT) and "shape=6x8" in line(last_call(), "array X")
+
+
+def test_a_shared_table_answer_is_one_table_under_every_decoded_key():
+    # (old test_scores_keys_share_one_table: the core answers scores_ as RESULT_SHARED_TABLE, one table under every
+    # label's key segment; the package decodes the segments ("%s@form" is "@form", "a%2Eb" is "a.b") and hands the ONE
+    # table under each key. Library: py_scores_keys_are_the_labels_and_share_one_table)
+    m = gen.LogisticRegressionCV(cv=2).fit(_FX, np.array(["a.b", "@form", "notices", "a.b", "@form", "notices"]))
+    scores = m.scores_
+    assert set(scores) == {"@form", "a.b", "notices"}
+    table = next(iter(scores.values()))
+    assert np.asarray(table).ndim == 2 and all(a is table for a in scores.values())
+
+
+def test_an_attribute_of_rank_3_is_read_in_its_shape():
+    # (old test_an_attribute_shaped_by_a_setting: the attribute laid out in the rank and extents the core presents;
+    # the shape of each covariance type: py_a_gaussian_mixtures_covariances_are_shaped_by_their_type)
+    g = ml.GaussianMixture(n_components=2, covariance_type="full", random_state=0).fit(_FX)
+    assert np.asarray(g.covariances_).shape == (2, 2, 2)
+
+
+def test_names_folds_and_a_grids_candidates_are_pythons_forms():
+    # (old test_get_feature_names_out_is_text, test_a_splitter_yields_train_and_test_rows,
+    # test_parameter_grid_is_a_sequence_of_dicts: names a sequence of str; split a generator of (train, test) pairs;
+    # len() an int; iteration dicts of Python values; an item by its index, a negative one as given. The library's
+    # names, folds and candidates: py_pca_names_kfold_folds_and_naive_bayes_partial_classes,
+    # src/capi/tests/smoke_p3split.h p3s_param_grid, core_forms_check.mojo B3)
+    names = ml.PCA(n_components=2).fit(_FX).get_feature_names_out()
+    assert len(names) == 2 and all(isinstance(n, str) for n in names)
+    cv = ml.KFold(n_splits=2)
+    folds = cv.split(_FX)
+    assert iter(folds) is folds  # a generator, as scikit-learn's
+    folds = list(folds)
+    assert len(folds) == 2 == cv.get_n_splits() and all(type(f) is tuple and len(f) == 2 for f in folds)
+    seen = []
+    for train, test in folds:
+        assert not set(np.asarray(train).tolist()) & set(np.asarray(test).tolist())
+        seen += np.asarray(test).tolist()
+    assert sorted(seen) == list(range(8))
+    g = ml.ParameterGrid({"b": ["x", "y", "z"], "a": [1, 2]})
+    assert len(g) == 6 and type(len(g)) is int
+    every = list(g)
+    assert every == [{"a": 1, "b": "x"}, {"a": 1, "b": "y"}]
+    assert [type(c) for c in every] == [dict, dict] and type(every[0]["a"]) is int and type(every[0]["b"]) is str
+    assert g[-1] == {"a": 2, "b": "z"} and "integer=-1" in line(last_call(), "value ind")
+    assert g[0] == {"a": 2, "b": "z"} and "integer=0" in line(last_call(), "value ind")
+
+
+def test_a_grid_candidate_estimator_is_read_back_as_the_callers_object():
+    # (old test_parameter_grid_answers_an_estimator_candidate_as_the_callers_object: the construction notes each
+    # estimator the grid passes by its handle, and an ESTIMATOR field the core answers (the handle given: core_forms_check
+    # .mojo B3) is read back as that object)
+    a, b = ml.Ridge(alpha=1.0), ml.Ridge(alpha=2.0)
+    g = ml.ParameterGrid({"estimator": [a, b]})
+    nested = g.__dict__["_nested"]
+    ha, hb = a.__dict__["_handle"], b.__dict__["_handle"]
+    assert nested[ha] is a and nested[hb] is b
+    cells = (ctypes.c_int64 * 2)(ha, hb)
+    got = rt._field_of((rt.DTYPE_ESTIMATOR, 1, (2,), 16, ctypes.addressof(cells), -1), nested)
+    assert got[0] is a and got[1] is b
+    one = (ctypes.c_int64 * 1)(hb)
+    assert rt._field_of((rt.DTYPE_ESTIMATOR, 0, (), 8, ctypes.addressof(one), -1), nested) is b
+
+
+def test_partial_fit_sends_its_classes_as_given():
+    # (old test_partial_fit_takes_classes: classes= goes as a named value, integers or texts as given; a text y as one
+    # TEXT buffer. Library: py_pca_names_kfold_folds_and_naive_bayes_partial_classes)
+    nb = ml.GaussianNB()
+    assert nb.partial_fit(_FX, np.array([0, 1, 0, 1, 0, 1]), classes=[0, 1]) is nb
+    rec = last_call()
+    assert rec.startswith("member op=%d" % rt.OP_PARTIAL_FIT) and "value classes" in rec, rec
+    t = ml.GaussianNB().partial_fit(_FX, np.array(["no", "yes"] * 3), classes=["no", "yes"])
+    rec = last_call()
+    assert "kind=TEXTS" in line(rec, "value classes") and "no|yes" in line(rec, "value classes"), rec
+    assert "dtype=TEXT" in line(rec, "array y"), rec
+    assert type(t).__name__ == "GaussianNB"
+
+
+def test_train_test_split_answers_each_arrays_train_then_test():
+    # (old test_train_test_split_takes_its_arrays_positionally: *arrays go as the one array list, each item as given;
+    # the core's per-item train and test lists come back as scikit-learn's list X_train, X_test, y_train, y_test. The
+    # library's rows: py_a_conditional_output_a_label_encoder_and_a_split_of_two_arrays)
+    from mojolearn_capi.model_selection import train_test_split
+    Xs = np.arange(20, dtype=np.float64).reshape(10, 2)
+    ys = np.arange(10, dtype=np.float64)
+    parts = train_test_split(Xs, ys, test_size=0.2, shuffle=False)
+    rec = last_call()
+    assert rec.startswith("function model_selection.train_test_split"), rec
+    items = [text for text in rec.splitlines() if text.startswith("array arrays")]
+    assert len(items) == 2 and "shape=10x2" in items[0] and "shape=10" in items[1], rec
+    assert "number=0.2" in line(rec, "value test_size") and "kind=BOOL" in line(rec, "value shuffle")
+    assert isinstance(parts, list) and len(parts) == 4
+    assert [np.asarray(p).shape for p in parts] == [(3, 2), (1, 2), (3,), (1,)]
+
+
+def test_a_method_spelled_as_a_module_function_is_the_same_call():
+    # (old test_a_method_spelled_as_a_module_function: hdbscan.approximate_predict(model, X) is model.
+    # approximate_predict(X), the same C call and the same answer)
+    pts = np.array([[0.1 * (i % 5), 0.1 * (i % 3)] for i in range(10)], dtype=np.float32)
+    model = ml.HDBSCAN(min_cluster_size=5, prediction_data=True).fit(pts)
+    via_function = ml.hdbscan.approximate_predict(model, pts[:4])
+    by_function = last_call()
+    via_method = model.approximate_predict(pts[:4])
+    assert last_call() == by_function
+    assert np.array_equal(np.asarray(via_function[0]), np.asarray(via_method[0]))
+    assert np.array_equal(np.asarray(via_function[1]), np.asarray(via_method[1]))
+
+
+def test_a_kmeans_default_is_the_signatures():
+    # (old test_parameters_after_a_fit: get_params of a KMeans given nothing answers the signature's default, 8, which
+    # the core's schema default is too: py_kmeans_parameters_after_a_fit_and_its_model_file)
+    assert inspect.signature(gen.KMeans).parameters["n_clusters"].default == 8
+    assert gen.KMeans().get_params()["n_clusters"] == 8
+
+
 # ---- feature names and warnings (old test_boundary_threads_warnings.py; its Python threads over the real library are
 # python_capi/install_check/install_check.py's, its library halves member_cases_old_python.json
 # py_a_query_without_the_fits_feature_names_answers_the_same_values, py_partial_fit_keeps_the_first_feature_names and
