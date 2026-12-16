@@ -17,10 +17,11 @@ from tokenizer.encoding import BpeTokenizer, string_bytes
 from tokenizer.impl.ranks import parse_rank_table
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.impl.tokenizer_host_shell_impl import (
-    BpeHandle, BpeTrainedHandle, bpe_encode_corpus_into, bpe_train_corpus_fill,
+    BpeHandle, BpeTrainedHandle, _cut_documents, bpe_encode_corpus_into, bpe_train_corpus_fill,
 )
 from tokenizer.train.bpe_train import trained_vocab_from_pairs
 from tokenizer.train.emit import render_ranks
+from tokenizer.gpu.bpe_train_gpu import PART_BYTES
 from tokenizer.gpu.corpus_gpu import corpus_gpu_encode, corpus_gpu_train
 
 
@@ -47,7 +48,7 @@ def _points(n: Int) -> List[Int]:
     return points^
 
 
-def _check(data: List[UInt8], document_bytes: Int, vocab_size: Int) raises:
+def _check(data: List[UInt8], document_bytes: Int, vocab_size: Int, part_bytes: Int = PART_BYTES) raises:
     var n = len(data)
     var points = _points(n)
     var lo = points[1]
@@ -66,8 +67,12 @@ def _check(data: List[UInt8], document_bytes: Int, vocab_size: Int) raises:
     var pairs = List[Int32](length=cap, fill=Int32(0))
     var words = List[Int64](length=3, fill=Int64(0))
     var n_docs = corpus_gpu_train(Int(data.unsafe_ptr()) + lo, hi - lo, cuts, width, vocab_size, 1,
-                                  Int(pairs.unsafe_ptr()), cap, Int(words.unsafe_ptr()))
-    assert_true(n_docs >= 1, "the device cut found no document")
+                                  Int(pairs.unsafe_ptr()), cap, Int(words.unsafe_ptr()), part_bytes)
+    var starts = List[Int]()
+    var stops = List[Int]()
+    _cut_documents(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())), points, lo, hi,
+                   width, starts, stops)
+    assert_equal(n_docs, len(starts), "documents, width " + String(width) + ", parts of " + String(part_bytes))
     var device = trained_vocab_from_pairs(
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(pairs.unsafe_ptr())), Int(words[0]),
         Int(words[1]), Int(words[2]))
@@ -75,6 +80,7 @@ def _check(data: List[UInt8], document_bytes: Int, vocab_size: Int) raises:
     ref expected = host.vocab.value()
     assert_equal(device.n_merges(), expected.n_merges(), "merge count, width " + String(width))
     assert_equal(device.n_ties_broken, expected.n_ties_broken, "tie count, width " + String(width))
+    assert_equal(device.n_groups, expected.n_groups, "distinct pre-tokens, width " + String(width))
     var text = render_ranks(expected)
     assert_equal(render_ranks(device), text, "rank text, width " + String(width))
     # Encoding the whole corpus with that vocabulary.
@@ -115,6 +121,16 @@ def test_short_documents_match_the_host_column() raises:
 
 def test_a_limit_beyond_the_corpus_matches_the_host_column() raises:
     _check(_corpus(3), 1 << 40, 290)
+
+
+def test_a_span_read_in_parts_matches_the_host_column() raises:
+    """Documents shorter than half a part (windows cut on the device), then documents a part need not hold (cut again
+    where the text allows), then one document as long as each piece of the span."""
+    var data = _corpus(6)
+    _check(data, 23, 300, 64)
+    _check(data, 7, 300, 101)
+    _check(data, 64, 300, 100)
+    _check(data, 1 << 40, 300, 50)
 
 
 def test_only_single_bytes_match_the_host_column() raises:

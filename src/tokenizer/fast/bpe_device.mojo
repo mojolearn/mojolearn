@@ -46,8 +46,6 @@ comptime BPE_TPB = 128
 #: threadgroup of BPE_RT threads
 comptime BPE_RB = 256
 comptime BPE_RT = 256
-#: the largest vocabulary whose pair key `left * V + right` (+1) fits an int32
-comptime BPE_MAX_VOCAB = 46340
 
 # state words
 comptime S_DONE = 0
