@@ -1452,6 +1452,11 @@ def test_a_query_leaves_the_estimators_public_namespace():
     model.predict(_FX[:2])
     assert before.keys() == vars(model).keys()
     assert all(vars(model)[name] is value for name, value in before.items())
+    # (old test_boundary_lifetime.py: a second query of another shape, whose form the package keeps beside the first,
+    # rebinds nothing either)
+    model.predict(_FX[2:5])
+    assert before.keys() == vars(model).keys()
+    assert all(vars(model)[name] is value for name, value in before.items())
 
 
 def test_fit_returns_the_model_predict_an_ndarray_and_score_a_python_float():
