@@ -791,6 +791,22 @@ def check_tokenizer_json_forms() raises:
                 _require_ids(_ids_of(_encode(tok6, String("axxb"), True)), u, "the unk id, fuse_unk " + String(fuse))
             finally:
                 pb_free(tok6)
+        # TRUNCATION (state-spaces/mamba-130m-hf names max_length 1024; Hugging Face's encode applies it): max_length 3
+        # on 'a b c d e' (ids 97 32 98 32 99 32 100 32 101: no merge applies): Right keeps 97 32 98, Left 100 32 101.
+        # The root key is written after the normalizer (the fixture writer puts the normalizer JSON there).
+        for left in range(2):  # small-loop(Right, Left)
+            var nj = String("null, \"truncation\": {\"direction\": \"") + (String("Left") if left == 1 else String("Right"))
+            nj += "\", \"max_length\": 3, \"strategy\": \"LongestFirst\", \"stride\": 0}"
+            lm_write_tokenizer_json(directory, String("[\"a b\"]"), String(", \"ab\": 300"), String("[]"), nj,
+                                    String(LM_BYTE_LEVEL_CUT), String("null"))
+            var tok8 = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
+            try:
+                var tw: List[Int] = [97, 32, 98]
+                if left == 1:
+                    tw = [100, 32, 101]
+                _require_ids(_ids_of(_encode(tok8, String("a b c d e"), True)), tw, "truncation " + String(left))
+            finally:
+                pb_free(tok8)
         # TWO MERGES MAKE ONE TOKEN (Llama 3.2's 'ĠĠ ĠĠ' and 'Ġ ĠĠĠ'): merges ['b c', 'a b', 'ab c', 'a bc'] make
         # bc 300, ab 301 and abc 302 twice. Each pair merges at its own place: 'abc' -> (b c) first (position 0) ->
         # [a, bc] -> (a bc) (position 3) -> 302; 'abd' -> (a b) -> 301, 100.
