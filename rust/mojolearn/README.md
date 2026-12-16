@@ -56,11 +56,7 @@ the build runs the library choice program the archive and the formula keep besid
 machine when that library is installed, else the CPU library. So for a GPU on Linux, unpack the release's NVIDIA
 archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`: `mojolearn_core_sm_89_<mode>` for compute capability 8.9,
 `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into the same
-directory as the core one, with the same `--strip-components=1`, and build: nothing else is set for NVIDIA. AMD is
-linked only when you name it: a program that links the core must be started with
-`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD (the languages that open the core at run time set it
-for you), so with no name the build links the CPU library and says so in a cargo warning; build with
-`MOJOLEARN_LIB_NAME=mojolearn_core_gfx942_identical` and run the program with that variable set. On a Mac the archive
+directory as the core one, with the same `--strip-components=1`, and build: nothing else is set. On a Mac the archive
 and the formula hold the Metal libraries, so the build links `mojolearn_core_metal_identical`. A crate built on a
 machine with no GPU links the CPU library. After unpacking a GPU archive into a directory an earlier build used, run
 `cargo clean -p mojolearn-sys` so that the choice is made again.

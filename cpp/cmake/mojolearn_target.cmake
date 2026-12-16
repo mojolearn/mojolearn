@@ -22,24 +22,45 @@
 # CPU library, and it runs on that column wherever it is copied. An explicit name goes to the selector too, which
 # refuses a name that is no installed library (naming the installed ones): CMake has no name pattern of its own.
 # Without the selector (a hand-made directory): the name as given, else the CPU library.
+#
+# THE EXPLICIT NAME, in this order:
+#   1. -DMOJOLEARN_LIB_NAME=<library> on the CMake command line (or MOJOLEARN_LIB_NAME set before this file is
+#      included). As every -D, it stays in the build directory's cache until another is given or it is removed
+#      (-UMOJOLEARN_LIB_NAME), and it wins over the environment at every configure.
+#   2. the environment's MOJOLEARN_LIB_NAME, read at EVERY configure: with no -D, a newly exported name takes effect at
+#      the next configure of the same build directory, and an unset one gives the choice back to the selector.
+# This file never writes MOJOLEARN_LIB_NAME, so the cache holds it only when the user gave it: a library chosen at an
+# earlier configure is never read back as a given name. The library taken, and why, is said at every configure (the
+# STATUS line) and kept in the cache as MOJOLEARN_LIB_CHOSEN, for reading only.
+set(_mojolearn_lib_asked "${MOJOLEARN_LIB_NAME}")
+set(_mojolearn_lib_why "named by -DMOJOLEARN_LIB_NAME")
+if("${_mojolearn_lib_asked}" STREQUAL "")
+  set(_mojolearn_lib_asked "$ENV{MOJOLEARN_LIB_NAME}")
+  set(_mojolearn_lib_why "named by the environment's MOJOLEARN_LIB_NAME")
+endif()
 if(NOT "${MOJOLEARN_LIB_DIR}" STREQUAL "" AND EXISTS "${MOJOLEARN_LIB_DIR}/mojolearn_select")
-  execute_process(COMMAND "${MOJOLEARN_LIB_DIR}/mojolearn_select" "${MOJOLEARN_LIB_DIR}" "$ENV{MOJOLEARN_LIB_NAME}"
+  execute_process(COMMAND "${MOJOLEARN_LIB_DIR}/mojolearn_select" "${MOJOLEARN_LIB_DIR}" "${_mojolearn_lib_asked}"
                   OUTPUT_VARIABLE _mojolearn_lib_name ERROR_VARIABLE _mojolearn_select_error
                   RESULT_VARIABLE _mojolearn_select_rc OUTPUT_STRIP_TRAILING_WHITESPACE)
   if(NOT _mojolearn_select_rc EQUAL 0)
     message(FATAL_ERROR "mojolearn C++: ${_mojolearn_select_error}")
-  elseif(NOT _mojolearn_select_error STREQUAL "")
-    # what the program says beside its answer (an AMD library present but not named: the CPU library is linked; the
-    # program form's AMD rule, adapters/select/mojolearn_select.c)
+  elseif(NOT "${_mojolearn_select_error}" STREQUAL "")
+    # what the program says beside its answer (adapters/select/mojolearn_select.c: a test variable in use; with
+    # SEL_LINKED_AMD 0, the CPU library linked where an AMD library is present)
     message(WARNING "mojolearn C++: ${_mojolearn_select_error}")
   endif()
-elseif(NOT "$ENV{MOJOLEARN_LIB_NAME}" STREQUAL "")
-  set(_mojolearn_lib_name "$ENV{MOJOLEARN_LIB_NAME}")
+  if("${_mojolearn_lib_asked}" STREQUAL "")
+    set(_mojolearn_lib_why "chosen by ${MOJOLEARN_LIB_DIR}/mojolearn_select for this machine")
+  endif()
+elseif(NOT "${_mojolearn_lib_asked}" STREQUAL "")
+  set(_mojolearn_lib_name "${_mojolearn_lib_asked}")
 else()
   set(_mojolearn_lib_name "mojolearn_core")
+  set(_mojolearn_lib_why "no name given and no mojolearn_select in the library directory")
 endif()
-set(MOJOLEARN_LIB_NAME "${_mojolearn_lib_name}" CACHE STRING
-    "the core library: mojolearn_core or mojolearn_core_<target>_<identical|fast>")
+set(MOJOLEARN_LIB_CHOSEN "${_mojolearn_lib_name}" CACHE INTERNAL
+    "the core library this build directory links (written at every configure; MOJOLEARN_LIB_NAME names another)")
+message(STATUS "mojolearn C++: core library ${_mojolearn_lib_name} (${_mojolearn_lib_why})")
 
 function(_mojolearn_fail what)
   message(FATAL_ERROR "mojolearn C++: ${what}\n  ${_mojolearn_how}")
@@ -57,12 +78,12 @@ endif()
 if(NOT EXISTS "${MOJOLEARN_CAPI_DIR}/mojolearn_core.h")
   _mojolearn_fail("no mojolearn_core.h in ${MOJOLEARN_CAPI_DIR}")
 endif()
-if(EXISTS "${MOJOLEARN_LIB_DIR}/lib${MOJOLEARN_LIB_NAME}.dylib")
-  set(MOJOLEARN_CORE_LIBRARY "${MOJOLEARN_LIB_DIR}/lib${MOJOLEARN_LIB_NAME}.dylib")
-elseif(EXISTS "${MOJOLEARN_LIB_DIR}/lib${MOJOLEARN_LIB_NAME}.so")
-  set(MOJOLEARN_CORE_LIBRARY "${MOJOLEARN_LIB_DIR}/lib${MOJOLEARN_LIB_NAME}.so")
+if(EXISTS "${MOJOLEARN_LIB_DIR}/lib${_mojolearn_lib_name}.dylib")
+  set(MOJOLEARN_CORE_LIBRARY "${MOJOLEARN_LIB_DIR}/lib${_mojolearn_lib_name}.dylib")
+elseif(EXISTS "${MOJOLEARN_LIB_DIR}/lib${_mojolearn_lib_name}.so")
+  set(MOJOLEARN_CORE_LIBRARY "${MOJOLEARN_LIB_DIR}/lib${_mojolearn_lib_name}.so")
 else()
-  _mojolearn_fail("no lib${MOJOLEARN_LIB_NAME}.so or .dylib in ${MOJOLEARN_LIB_DIR}")
+  _mojolearn_fail("no lib${_mojolearn_lib_name}.so or .dylib in ${MOJOLEARN_LIB_DIR}")
 endif()
 foreach(_rt libKGENCompilerRTShared libAsyncRTMojoBindings)
   if(NOT EXISTS "${MOJOLEARN_RUNTIME_LIB_DIR}/${_rt}.dylib" AND NOT EXISTS "${MOJOLEARN_RUNTIME_LIB_DIR}/${_rt}.so")

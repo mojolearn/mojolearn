@@ -1319,10 +1319,10 @@ def _x_checked_cols(cols: Int, x_dtype: Int) -> Int:
 
 
 #| /* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. This first call is
-#|  * also where the core does its once-per-process check before any device context (core/process_setup.mojo): on the AMD
-#|  * GPU library, MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE must be set BEFORE the library is opened (the selector,
-#|  * adapters/select/mojolearn_select.c, sets it to 1 GiB for the adapters that open the core at run time, unless the
-#|  * caller set it); when it is still unset here the core sets it and says so on stderr. Calling it again costs one
+#|  * also where the core does its once-per-process setup before any device context (core/process_setup.mojo): the AMD
+#|  * GPU library bounds MAX's device memory manager to 1 GiB per process there (it sets
+#|  * MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE unless the caller set it), in a program that links the library and in
+#|  * one that opens it at run time alike. Calling it again costs one
 #|  * process-wide slot lookup. An adapter calls it at load, before anything else. */
 #| int64_t mojolearn_core_abi_version(void);
 @export
@@ -10041,6 +10041,9 @@ def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
     the run itself is refused (return 1) for a fast library, a table of another schema, an unknown lane or flag."""
     if result == 0:
         return _arguments("mojolearn_verify_run: result must not be NULL")
+    # the once-per-process setup before any device context (core/process_setup.mojo), for a caller that made no
+    # handshake: once per verify run (one slot lookup and one load after the first; nothing off the AMD library)
+    process_setup()
     try:
         # the process lock (lane lock-core's rule): the whole run on the calling thread (its function lanes re-take it
         # there, one level each; its GIL_FREE pool lanes take nothing)
@@ -10082,6 +10085,9 @@ def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, 
     mojolearn_core_last_error). Only the release check tests/native/release_multi_gpu.mojo calls it."""
     if out_path == 0:
         return _arguments("mojolearn_verify_multi_gpu: out_path must not be NULL")
+    # as mojolearn_verify_run: its one caller (tests/native/release_multi_gpu.mojo) makes no handshake, and each role
+    # of the OS-process form is a process of its own; once per call of this entry
+    process_setup()
     try:
         _publish_verify_commands()  # as mojolearn_verify_run: the verify table's late-bound rows
         var words = _c_text(mode)  # "" for NULL
