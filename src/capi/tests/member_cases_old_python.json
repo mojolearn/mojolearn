@@ -1010,6 +1010,19 @@
      "expect": [{"of": "", "shape": [5, 3]}]},
     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 1], "data": ["nan", -2, 0, 1.5, 4]}],
      "expect": [{"of": "", "shape": [5, 3]}, {"of": "", "row": 0, "apply": "sum", "values": [1], "tolerance": 2e-6}, {"of": "", "row": 1, "apply": "sum", "values": [1], "tolerance": 2e-6}, {"of": "", "row": 2, "apply": "sum", "values": [1], "tolerance": 2e-6}, {"of": "", "row": 3, "apply": "sum", "values": [1], "tolerance": 2e-6}, {"of": "", "row": 4, "apply": "sum", "values": [1], "tolerance": 2e-6}]}
+   ]},
+  {"name": "py_an_unfitted_state_blob_answers_every_parameter", "fixture": "test_boundary_pickle_clone.py test_an_unfitted_estimator_pickles_with_its_params (the library half): an UNFITTED RandomForestClassifier(n_estimators=3) saved and loaded answers every parameter, the given one and the schema's default of each other (src/core/schema: min_samples_leaf 1, bootstrap true, n_streams 4, min_impurity_decrease 0.0, ccp_alpha 0.0, warm_start false); a clone of the loaded state the same. The adapter sends only the values that are not their defaults, so a pickle's get_params rests on this (its Python half: test_stub_forms.py test_an_unfitted_estimator_pickles_unfitted)",
+   "estimator": "RandomForestClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}],
+   "calls": [
+    {"state_save": true, "as": "$blob", "expect": [{"of": "class", "text": "RandomForestClassifier"}]},
+    {"state_load": "$blob", "as": "$back"},
+    {"get_params": true, "on": "$back", "expect": [{"of": "n_estimators", "values": [3]}, {"of": "min_samples_leaf", "values": [1]},
+                                                   {"of": "bootstrap", "values": [1]}, {"of": "n_streams", "values": [4]},
+                                                   {"of": "min_impurity_decrease", "values": [0.0]}, {"of": "ccp_alpha", "values": [0.0]},
+                                                   {"of": "warm_start", "values": [0]}]},
+    {"clone": true, "on": "$back", "as": "$c"},
+    {"get_params": true, "on": "$c", "expect": [{"of": "n_estimators", "values": [3]}, {"of": "min_samples_leaf", "values": [1]},
+                                                {"of": "bootstrap", "values": [1]}, {"of": "n_streams", "values": [4]}]}
    ]}
  ]
 }

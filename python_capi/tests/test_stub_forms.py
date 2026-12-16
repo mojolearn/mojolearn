@@ -1354,14 +1354,45 @@ def test_pickle_copy_and_deepcopy_make_a_new_state_of_the_class(name, kw, fit):
     restored.close()
 
 
+def _every_value_sent(params):
+    """A value for each parameter that the adapter SENDS at construction (it sends only a value that is not its
+    default object, `_Estimator._make`): None stays None (absent on both sides), every other value one of the same kind
+    that differs. The stand-in holds and returns what it was given and knows no default (the core answers a default
+    where none was given: member_cases_old_python.json py_an_unfitted_state_blob_answers_every_parameter), so a
+    comparison of every parameter over it needs every parameter given."""
+    out = {}
+    for k, v in params.items():
+        if v is None:
+            out[k] = None
+        elif type(v) is bool:
+            out[k] = not v
+        elif type(v) is int:
+            out[k] = np.int64(v + 1)
+        elif type(v) is float:
+            out[k] = v + 0.5
+        elif type(v) is str:
+            out[k] = v + "_given"
+        else:
+            raise AssertionError("no sent value written for %s=%r" % (k, v))
+    return out
+
+
 def test_an_unfitted_estimator_pickles_unfitted():
     model = ml.RandomForestClassifier(n_estimators=np.int64(3), max_depth=None)
     restored = pickle.loads(pickle.dumps(model))
     assert type(restored) is ml.RandomForestClassifier and not restored.__sklearn_is_fitted__()
     assert restored.get_params(deep=False).keys() == model.get_params(deep=False).keys()
+    # what the construction gave comes back from the loaded state
+    assert restored.get_params(deep=False)["n_estimators"] == 3
     # (old test_boundary_pickle_clone.py test_an_unfitted_estimator_pickles_with_its_params: the values too, read from
-    # the loaded state, whose blob carries the values the construction gave)
-    assert restored.get_params(deep=False) == model.get_params(deep=False)
+    # the loaded state, whose blob carries the values the construction gave: here every parameter is given)
+    given = _every_value_sent(model.get_params(deep=False))
+    model = ml.RandomForestClassifier(**given)
+    restored = pickle.loads(pickle.dumps(model))
+    assert not restored.__sklearn_is_fitted__()
+    assert restored.get_params(deep=False) == model.get_params(deep=False) == given
+    # and a clone of the loaded state holds the same values
+    assert restored.__sklearn_clone__().get_params(deep=False) == given
 
 
 @pytest.mark.parametrize("name, kw, fit", _FAMILIES, ids=[f[0] for f in _FAMILIES])
