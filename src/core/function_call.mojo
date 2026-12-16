@@ -2363,13 +2363,13 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         # lane thin5-core (D3; was python_capi `_per_key`): a DICT of arrays, one call per key (one compare for every
         # other function). `_per_key_call` calls `_function_call_one`, never this function (AGENTS.md part 6: no
         # mutual recursion)
-        return _per_key_call(plan, keys, values, array_keys, arrays, dsts, present)
-    return _function_call_one(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+        return _per_key_call(plan, keys, values, array_keys, arrays, dsts, present, base)
+    return _function_call_one(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base)
 
 
 def _function_call_one(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                        arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
-                       n_values: Int, present: Int) raises -> Int:
+                       n_values: Int, present: Int, base: Int) raises -> Int:
     """`function_call_body` for one array per argument (the body before lane thin5-core, unchanged)."""
     if plan.params.tree_params and _tree_structure_given(plan.params, keys, values):
         # lane adapters-thin (row 6): digest(value)'s value given as ONE TREE (every adapter's tree packer) made the
@@ -2380,7 +2380,7 @@ def _function_call_one(plan: FunctionPlan, keys: List[String], values: List[Sche
             if structured[k].kind == SCHEMA_VALUE_TREE and _param_tree_structure(plan.params, keys[k]):
                 var text = tree_digest_structure(structured[k])
                 structured[k] = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
-        return _function_call_one(plan, keys, structured, array_keys, arrays, dsts, values_out, n_values, present)
+        return _function_call_one(plan, keys, structured, array_keys, arrays, dsts, values_out, n_values, present, base)
     if plan.params.tree_params and _json_given(plan.params, keys):
         # lane core-params W8 (row 11): a value given to a "json_text" param made its JSON text by the core's one writer
         # (core/member_param_tree.mojo `member_param_json_texts`, the estimators' too). Lane care-spine: the values
@@ -2403,7 +2403,7 @@ def function_per_key_given(plan: FunctionPlan, array_keys: List[String]) -> Bool
 
 
 def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-                  arrays: List[FunctionView], dsts: List[FunctionView], present: Int) raises -> Int:
+                  arrays: List[FunctionView], dsts: List[FunctionView], present: Int, base: Int) raises -> Int:
     """THE DICT OF ARRAYS (lane thin5-core, D3; was python_capi `_per_key`, origin/main's bayes diagnostics): the
     `per_key` array given as named items "<array>.<key>" is ONE CALL PER KEY of this same body, each with that item as
     the array; `per_key_names` (var_names: one name or a list of names; None or absent: every key in the given order)
@@ -2482,7 +2482,7 @@ def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaVal
                 inner_arrays.append(arrays[i])
         var no_dsts = List[FunctionView]()
         var handle = _function_call_one(plan, inner_keys, inner_values, inner_akeys, inner_arrays, no_dsts, 0, 0,
-                                        present)
+                                        present, base)
         if handle == 0:
             continue
         var fields = List[ResultArray]()
