@@ -724,6 +724,38 @@ def check_tokenizer_json_forms() raises:
                 _require_ids(_ids_of(fields[at].data), want3, "post_processor form " + String(which))
             finally:
                 pb_free(tok3)
+        # THE PAIR RULE (2026-12-16; FacebookAI/roberta-base's form): merges ["h e", "t h", "th e"] make he 258,
+        # th 257, the 256 (ids NOT rising with the list) and 'ab' 270 is a token no merge makes. Hugging Face merges a
+        # listed pair by list position: 'the' -> (h e) first -> [t, he], and (t, he) is no listed merge, so 116 258
+        # (merging by id would give 'the' 256); 'th' -> 257; 'ab' -> 97 98 (no whole lookup without ignore_merges).
+        # Added tokens: <m> (300, special, lstrip) and <r> (301, not special, rstrip). 'x  <m> y<r>  z' with the
+        # default allow_special: <m> takes the two spaces before it, <r> the two after it: x | <m> | ' y' | <r> | z =
+        # 120, 300, 32 121, 301, 122. With allow_special False <m> is text: 'x', ' ', ' <', 'm', '>', ' y' = 120, 32,
+        # 32 60, 109, 62, 32 121, then <r> 301 and z 122.
+        var pv = String(", \"the\": 256, \"th\": 257, \"he\": 258, \"ab\": 270")
+        var pm = String("[\"h e\", \"t h\", \"th e\"]")
+        var pa = String("[{\"id\": 300, \"content\": \"<m>\", \"special\": true, \"lstrip\": true}, ")
+        pa += "{\"id\": 301, \"content\": \"<r>\", \"special\": false, \"rstrip\": true}]"
+        lm_write_tokenizer_json(directory, pm, pv, pa, String("null"), String(LM_BYTE_LEVEL_CUT), String("null"))
+        var kc4 = kw_text("path", directory)
+        kc4.put_text("device", "cpu")
+        var tok4 = pb_new(String("Tokenizer.from_pretrained"), kc4)
+        try:
+            var w1: List[Int] = [116, 258, 32, 97, 98]
+            _require_ids(_ids_of(_encode(tok4, String("the ab"), True)), w1, "the pair rule")
+            var w2: List[Int] = [257]
+            _require_ids(_ids_of(_encode(tok4, String("th"), True)), w2, "the pair rule, a listed pair")
+            var w3: List[Int] = [120, 300, 32, 121, 301, 122]
+            _require_ids(_ids_of(_encode(tok4, String("x  <m> y<r>  z"), True)), w3, "lstrip / rstrip")
+            var w4: List[Int] = [120, 32, 32, 60, 109, 62, 32, 121, 301, 122]
+            _require_ids(_ids_of(_encode(tok4, String("x  <m> y<r>  z"), False)), w4, "lstrip / rstrip, literal")
+            # the default (no allow_special given) matches the special token, as Hugging Face's encode does
+            var fields = call0(tok4, String("encode"), kw_text("text", "x  <m> y<r>  z"))
+            var at = field_at(fields, String("ids"))
+            require(at >= 0, "encode answered no ids")
+            _require_ids(_ids_of(fields[at].data), w3, "allow_special's default")
+        finally:
+            pb_free(tok4)
     finally:
         drop_dir(directory)
 

@@ -162,6 +162,32 @@ def test_a_long_text_matches_the_host_column() raises:
         vocab_gpu_free(handle)
 
 
+def test_the_pair_rule_matches_the_host_column() raises:
+    """THE PAIR RULE (tokenizer/impl/ranks.mojo `RankTable.prio`, a tokenizer.json whose ids do not follow its merges:
+    FacebookAI/roberta-base): the merged tokens' merge positions REVERSED against their ids (the later id merges
+    first) and each one's left part, with and without the whole lookup first; the GPU's ids equal the host's."""
+    # the left part's byte length of each merged token of `_tokenizer`, in its order ("the" = "t" + "he", " the" =
+    # " t" + "he", "ing" = "in" + "g", " cat" = " c" + "at", "é" = C3 + A9, "日本" = 日 + 本)
+    var lefts: List[Int] = [1, 1, 1, 1, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 3]
+    var texts = _texts()
+    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_QWEN2]
+    for p in range(len(patterns)):
+        for whole in range(2):
+            var tok = _tokenizer(patterns[p], DIGITS_NONE)
+            var n = tok.ranks.n_tokens()
+            tok.ranks.prio = List[Int](length=n, fill=-1)
+            tok.ranks.left = List[Int](length=n, fill=0)
+            for i in range(len(lefts)):
+                tok.ranks.prio[256 + i] = len(lefts) - 1 - i
+                tok.ranks.left[256 + i] = lefts[i]
+            tok.ranks.whole_first = whole == 1
+            var handle = _load(tok)
+            for t in range(len(texts)):
+                _check(tok, handle, texts[t], False)
+                _check(tok, handle, texts[t], True)
+            vocab_gpu_free(handle)
+
+
 def test_decode_refuses_the_first_bad_id() raises:
     var tok = _tokenizer(PATTERN_GPT2)
     var handle = _load(tok)
