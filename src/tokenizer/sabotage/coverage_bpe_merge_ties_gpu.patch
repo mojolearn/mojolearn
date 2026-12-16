@@ -10,10 +10,10 @@ index ed19406249..e618543a47 100644
  from max.gpu import block_dim, block_idx, thread_idx
  from max.gpu.host import DeviceBuffer, DeviceContext
  
-@@ -478,7 +479,10 @@ def gpu_merge_kernel(
-         for k in range(nb - 2):
-             var lo = Int(bnd[bo + k])
+@@ -485,7 +486,10 @@ def gpu_merge_kernel(
              var r = _rank(text, lo, Int(bnd[bo + k + 2]) - lo, arena, toff, tlen, buckets, tm)
+             if pairs != 0 and r >= 0:
+                 r = pair_priority(r, Int(bnd[bo + k + 1]) - lo, Int(left[r]), Int(prio[r]))
 -            if r >= 0 and (best_at < 0 or r < best_rank):
 +            var better = r < best_rank
 +            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the HIGHEST-rank adjacent pair merges first (every merged piece is still a token), the GPU bindings only
@@ -22,7 +22,7 @@ index ed19406249..e618543a47 100644
                  best_rank = r
                  best_at = k
          if best_at < 0:
-@@ -898,8 +902,12 @@ def gpu_train_select_kernel(pc: I32P, pk: I64P, st: I32P, sel: I32P, mrg: I32P,
+@@ -905,8 +909,12 @@ def gpu_train_select_kernel(pc: I32P, pk: I64P, st: I32P, sel: I32P, mrg: I32P,
          st.unsafe_store(S_DONE, Int32(1))
          st.unsafe_store(S_NSEL, Int32(0))
          return
