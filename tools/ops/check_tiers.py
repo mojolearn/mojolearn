@@ -1271,9 +1271,27 @@ def _lib(a, claim) -> int:
                 print(f"check_tiers lib: the store's libraries into the shared store: {unit_store.put_summary(said)}")
             except (OSError, ValueError, subprocess.SubprocessError) as exc:  # the library stands; only the put is lost
                 print(f"check_tiers lib: WARNING: nothing put into the shared store ({exc})")
-    if out.resolve() != store.resolve():
+    copied = out.resolve() != store.resolve()
+    if copied:
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(store, out, symlinks=True)
+    # THE BUILT BYTES of the library this job's checks run in (tools/ops/built_bytes.py; tools/ops/verdict_table.py
+    # CARRIED BY BUILT BYTES): each library's digest as its build recorded it, taken only for a file of this directory
+    # that still has its row's bytes, so read here, BEFORE the copy's runtime directory is repointed (other bytes).
+    # A library without a digest leaves the rows that run in it to their keys; a failure here does the same for all
+    try:
+        import built_bytes
+        record = built_bytes.directory_record(out, unit_store.library_file("front", a.target, a.mode), names,
+                                              a.target, a.mode)
+        built_bytes.write_record(out, record)
+        without = sorted(n for n, d in record["libraries"].items() if not built_bytes.usable(d))
+        print(f"check_tiers lib: built bytes of {len(record['libraries']) - len(without)} of "
+              f"{len(record['libraries'])} libraries recorded ({out / built_bytes.RECORD_NAME})"
+              + (f"; no digest: {','.join(without)}" if without else ""))
+    except (OSError, ValueError) as exc:
+        (out / "built-bytes.json").unlink(missing_ok=True)
+        print(f"check_tiers lib: WARNING: no built-bytes record ({exc}): no row is carried by built bytes")
+    if copied:
         repoint_runtime(out, repo)
     scope = changed_scope(plan, reach)
     (out / "changed-units.txt").write_text(scope + "\n")
