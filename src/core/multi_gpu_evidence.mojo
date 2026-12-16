@@ -82,7 +82,7 @@ from core.device_work_lock import device_work_entry  # audit-driver: the joined 
 from std.sys.info import num_logical_cores  # audit-driver: the joined part's P + 1 tasks
 from core.native_json_value import (
     JsonDoc, json_add_object, json_add_array, json_add_string, json_add_int, json_add_bool, json_put, json_push,
-    json_parse, json_member, json_string, json_number_int,
+    json_parse, json_member, json_string, json_number_int, json_count, json_item,
 )
 
 comptime MGPU_FORMAT = "mojolearn-multi-gpu-composed-evidence/1"
@@ -864,8 +864,19 @@ def multi_gpu_evidence_role(out_path: String, mode: String) raises -> Bool:
 
 
 def _optimizer_part(mut doc: JsonDoc, cases: Int, max_devices: Int) raises -> Bool:
-    """Part 4 (module note); True when the case did not fail."""
-    var resident = _variant(verify_lane_find(String(_OPTIMIZER_RESIDENT)), 1, 1)
+    """Part 4 (module note); True when the case did not fail. The resident lane is gpu_only: on the CPU column the case
+    is SKIPPED in the words the devices part uses (its kernels exist on a GPU column only), as the verify's own column
+    gate (core/verify_run.mojo `_outcome_run`) does; before 2026-12-16 it was run and REFUSED there (params_to_device is
+    the CPU library's refusal), which failed the release check on the CPU column."""
+    var resident_at = verify_lane_find(String(_OPTIMIZER_RESIDENT))
+    if _is_gpu_only_here(verify_lane(resident_at)):
+        var skipped = _case(doc, String("optimizer"), String(_OPTIMIZER_RESIDENT), String("SKIPPED"),
+                            String("its kernels exist on a GPU column only (device-resident parameters), and this "
+                                   + "library is the CPU column"))
+        json_put(doc, skipped, String("optimizer_devices"), json_add_int(doc, max_devices))
+        json_push(doc, cases, skipped)
+        return True
+    var resident = _variant(resident_at, 1, 1)
     var host = _variant(verify_lane_find(String(_OPTIMIZER_HOST)), 1, 1)
     var node = json_add_object(doc)
     json_put(doc, node, String("part"), json_add_string(doc, String("optimizer")))
@@ -891,6 +902,29 @@ def _optimizer_part(mut doc: JsonDoc, cases: Int, max_devices: Int) raises -> Bo
 # ---------------------------------------------------------------- part 8: PROFILES (e)
 
 
+def _profile_words(answer: String) -> Tuple[String, String]:
+    """From a program profile's answer ({"lines", "exit", "report"}): (the report's failure message, the names of its
+    cases NOT_ON_COLUMN joined by ", "); "" each when absent or when the answer cannot be read."""
+    var failure = String("")
+    var absent = String("")
+    try:
+        var d = JsonDoc()
+        var root = json_parse(d, _text_list(answer))
+        var report = json_member(d, root, String("report"))
+        var f = json_member(d, report, String("failure"))
+        failure = json_string(d, json_member(d, f, String("message")))
+        var listed = json_member(d, report, String("cases"))
+        for i in range(json_count(d, listed)):  # small-loop(the profile's cases: a few dozen)
+            var c = json_item(d, listed, i)
+            if json_string(d, json_member(d, c, String("status"))) == "NOT_ON_COLUMN":
+                if absent.byte_length() > 0:
+                    absent += ", "
+                absent += json_string(d, json_member(d, c, String("name")))
+    except:
+        pass  # an unreadable answer: the verdict above still stands, its words are only missing
+    return (failure^, absent^)
+
+
 def _profiles_part(mut doc: JsonDoc, cases: Int, out_path: String) raises -> Bool:
     """Part 8 (module note): the old commands' profile bodies, their reports beside the record; True when both passed."""
     var ok = True
@@ -899,16 +933,23 @@ def _profiles_part(mut doc: JsonDoc, cases: Int, out_path: String) raises -> Boo
         var report = out_path + "." + which[w] + "-profile.json"
         var verdict = String("MATCH")
         var why = String("")
+        var absent = String("")
         try:
             var answer = verify_program_profile(which[w], String(""), report)
+            var words = _profile_words(answer)
+            absent = words[1].copy()
             if answer.find('"exit": 0,') < 0:
                 verdict = String("DIFFER")
-                why = String("the profile's report says FAIL: ") + report
+                # the report's own failure words (its first failing case and why), so the check's log names it
+                why = String("the profile's report says FAIL (") + report + "): " + words[0]
         except error:
             verdict = String("REFUSED")
             why = String(error)
         var node = _case(doc, String("profiles"), which[w] + "_program", verdict, why)
         json_put(doc, node, String("report"), json_add_string(doc, report))
+        if absent.byte_length() > 0:
+            # the profile's cases this library's column cannot run (NOT_ON_COLUMN): not asserted here, said in words
+            json_put(doc, node, String("not_on_column"), json_add_string(doc, absent))
         json_push(doc, cases, node)
         if _failing(verdict):
             ok = False
