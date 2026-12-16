@@ -582,6 +582,12 @@ def write_shipped_keys(libs, out, per_project, projects):
     front did not ship, or whose built files no longer have the keyed bytes (then the column only records every unit).
     Returns the count written. Serial by nature: a few keys files; the libraries' bytes are already in memory."""
     shipped, runtime_of = {}, {}
+    # THE BUILT BYTES OF WHAT SHIPS (2026-12-16; tools/ops/built_bytes.py, tools/release_changed.py invariant 3): the
+    # digest of each SHIPPED front and unit (its build id and this checkout's and toolchain's paths read as fixed
+    # words), written over the build's `code_sha256` / `front_code_sha256` (kept as "built_..."): the relocation
+    # rewrites every library, so the digest a column compares must be of the relocated bytes, never the built ones
+    import built_bytes
+    shipped_code, pack_paths = {}, built_bytes.build_paths(None, ROOT)
     base = projects[0][0]
     for project, (role, files) in per_project.items():
         names = []
@@ -590,6 +596,8 @@ def write_shipped_keys(libs, out, per_project, projects):
                 continue
             name = arc[len(LIBDIR) + 1:]
             shipped[name] = sha256_bytes(data)
+            if LIB_RE.match(name) or UNIT_RE.match(name):
+                shipped_code[name] = built_bytes.code_digest(bytes(data), pack_paths)
             if not (LIB_RE.match(name) or UNIT_RE.match(name) or name.startswith(SELECT_LIB)
                     or name.startswith("libMojolearnMath.") or name.endswith(".json")):
                 names.append(name)
@@ -627,8 +635,12 @@ def write_shipped_keys(libs, out, per_project, projects):
             if isinstance(row, dict) and row.get("file"):
                 row["built_library_sha256"] = row.get("library_sha256")
                 row["library_sha256"] = shipped[row["file"]]
+                row["built_code_sha256"] = row.get("code_sha256", "-")
+                row["code_sha256"] = shipped_code.get(row["file"], "-")
             new_units[u] = row
         out_doc["units"] = new_units
+        out_doc["built_front_code_sha256"] = doc.get("front_code_sha256", "-")
+        out_doc["front_code_sha256"] = shipped_code.get(front, "-")
         mine = sorted(set(runtime_of.get(base, [])) | set(runtime_of.get(project_of.get(front, base), [])))
         out_doc["runtime"] = {name: shipped[name] for name in mine}
         out_doc["shipped_by"] = "tools/ops/capi_wheel.py pack"
@@ -742,6 +754,9 @@ def pack(args):
                     # a split front's unit: beside its front, listed in units.json with its shipped bytes' digest
                     row = dict(built_units.get(p.name, {"unit": UNIT_RE.match(p.name).group(1), "file": p.name}))
                     row["sha256"] = sha256_bytes(files[LIBDIR + "/" + p.name])
+                    # (the build's `code_sha256` is of the built bytes, which the relocation rewrote: it does not ship
+                    # beside the shipped bytes' sha256; the shipped digest is in the shipped keys, write_shipped_keys)
+                    row.pop("code_sha256", None)
                     row["project"] = project
                     unit_rows.append(row)
                     continue

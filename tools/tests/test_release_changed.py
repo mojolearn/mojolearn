@@ -137,9 +137,26 @@ def test_one_byte_in_one_kernels_unit_changes_exactly_its_lanes_and_those_that_r
 def test_one_byte_of_the_shared_core_changes_every_lane(tree, tmp_path):
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
     tree["core/front_only.mojo"] += "#"     # the front's own code: every unit's lanes run through it
-    plan = decide(build(tmp_path / "lib1", keys_of(), BYTES), [prior])
+    plan = decide(build(tmp_path / "lib1", keys_of(), BYTES, front=b"front library, another compile"), [prior])
     assert plan["changed"] == UNITS and plan["unchanged"] == []
     assert plan["lanes_changed"] == sum(len(v) for v in LANES.values())
+    assert "the front is not the prior's bytes" in " ".join(plan["units"]["c"]["why"])
+
+
+def test_a_source_edit_that_compiles_to_the_same_bytes_changes_no_lane(tree, tmp_path):
+    """THE BUILT BYTES DECIDE WHEN THE KEY MOVED (2026-12-16): every unit's key moved with the front's source, and the
+    front, every unit and the helper are the prior's bytes (the edit compiled to the same code: a `fast`-only edit of a
+    file the identical libraries import): every unit is taken. One library of other bytes and its unit runs again."""
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
+    before = keys_of()
+    tree["core/front_only.mojo"] += "#"
+    assert all(keys_of()[u]["key"] != before[u]["key"] for u in UNITS)
+    plan = decide(build(tmp_path / "lib1", keys_of(), BYTES), [prior])
+    assert plan["changed"] == [] and plan["unchanged"] == UNITS
+    plan = decide(build(tmp_path / "lib2", keys_of(), dict(BYTES, c=BYTES["c"] + b"!")), [prior])
+    assert plan["changed"] == ["c"] and "its key moved" in " ".join(plan["units"]["c"]["why"])
+    plan = decide(build(tmp_path / "lib3", keys_of(), BYTES, helper=b"other owned math"), [prior])
+    assert plan["changed"] == UNITS
 
 
 def test_a_removed_recorded_key_is_changed(tree, tmp_path):
