@@ -31,6 +31,7 @@ from formats.hdf5_file import H5File, H5_UNDEF, h5_open, h5_lookup3
 from formats.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h5_links, h5_root, H5I_FIXED_ARRAY
 from formats.hdf5_data import H5Data, h5_read_data, h5_numbers_into, h5_text_bytes, h5_attr_data, h5_f64_values, h5_texts
 from formats.h5ad_read import H5adRead, h5ad_element
+from formats.h5ad_entry import _keys as h5ad_entry_keys  # read_h5ad's keys reader (one str is a list of one)
 from core.result_store import ResultArray
 
 comptime _UNDEF = -1
@@ -1562,6 +1563,21 @@ def test_superblock2_checksum() raises:
         refused = String(error).find("the superblock's metadata checksum does not match") >= 0
     _require(refused, "a changed superblock is refused by its checksum")
     _drop(path)
+
+
+def test_h5ad_keys_one_str() raises:
+    """read_h5ad(keys="X"): one key given as a plain str (a TEXT value: its bytes, no item count) is the list of that
+    one key; a list of two keeps both; an empty list is no keys. (Was: one str read as no keys at all.)"""
+    var one: List[UInt8] = [UInt8(ord("X"))]
+    var got = h5ad_entry_keys(Int(one.unsafe_ptr()), 1, 0)
+    _require(len(got) == 1 and got[0] == "X", "one str key is a list of one: got " + String(len(got)))
+    var two: List[UInt8] = [UInt8(ord("X")), UInt8(31), UInt8(ord("o")), UInt8(ord("b")), UInt8(ord("s"))]
+    var both = h5ad_entry_keys(Int(two.unsafe_ptr()), 5, 2)
+    _require(len(both) == 2 and both[0] == "X" and both[1] == "obs", "two keys")
+    var none = h5ad_entry_keys(Int(one.unsafe_ptr()), 0, 0)
+    _require(len(none) == 0, "an empty list is no keys")
+    _ = one^
+    _ = two^
 
 
 def main() raises:

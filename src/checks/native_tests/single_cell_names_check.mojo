@@ -107,8 +107,17 @@ def test_names_keys_count() raises:
     var empty = _texts(one)
     var keys = names_keys(Int(empty.unsafe_ptr()), 0, 1)
     require(len(keys) == 1 and keys[0].count == 0, "one empty name")
+    # one name given as a plain str (names="g3": a TEXT value, its bytes and no item count) is the list of that name;
+    # was refused "a TEXTS value lent 2 bytes and no items"
+    var g3: List[String] = [String("g3")]
+    var single = _texts(g3)
+    var named = names_keys(Int(single.unsafe_ptr()), 2, 0)
+    require(len(named) == 1 and named[0].count == 2, "one str name is a list of one name")
+    var nothing = names_keys(Int(single.unsafe_ptr()), 0, 0)
+    require(len(nothing) == 0, "an empty list is no names")
     _ = bytes^
     _ = empty^
+    _ = single^
 
 
 def test_intersect_names() raises:
