@@ -2550,8 +2550,8 @@ comptime _LEND_HEAD = 3
 #: a DLPack lend: a versioned tensor's 80 bytes (10 words), 8 shape and 8 stride words
 comptime _DL_WORDS = 26
 #: an Arrow lend: child schema 9, child array 10, buffers 3, child buffers 2, two children pointers, the two format
-#: texts 24 bytes each
-comptime _ARROW_WORDS = 32
+#: texts 24 bytes each, the child's name "item" in one word
+comptime _ARROW_WORDS = 33
 
 
 def _callback_of(code: Int) -> _Callback:
@@ -2914,7 +2914,9 @@ def _arrow_format(dtype: Int) -> String:
 def _raising_mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, array: Int, schema: Int) raises -> Int:
     """The caller's array into its ArrowArray / ArrowSchema over its own bytes: rank 0 / 1 a primitive array, rank 2
     a fixed-size list "+w:<cols>" of the rows; each struct's release drops the lend (`_lend_drop`). Refused in the
-    core's words before anything is written: rank above 2, a strided array, a dtype Arrow has no zero-copy form of."""
+    core's words before anything is written: rank above 2, a strided array, a dtype Arrow has no zero-copy form of.
+    The structs' words are the ones core/interchange_out.mojo `export_arrow` writes, field for field (the stand-in cannot import that module: it pulls in the admission code); the interchange native check
+    (`test_a_lent_matrix_is_a_fixed_size_list_arrow_imports`) holds the core's rank-2 words to the same list."""
     if descriptor == 0 or array == 0 or schema == 0:
         return _fail(CAPI_ARGUMENTS, "ValueError: the ArrowArray and ArrowSchema to fill must not be NULL")
     var ext = List[Int](length=8, fill=0)
@@ -2947,8 +2949,10 @@ def _raising_mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, a
     var array_children = schema_children + 8
     var top_text = array_children + 8
     var child_text = top_text + 24
+    var name_text = child_text + 24
     _put_c_text(top_text, ("+w:" + String(cols)) if listed else format)
     _put_c_text(child_text, format)
+    _put_c_text(name_text, String("item"))
     var array_release: _Callback = _lend_arrow_array_release
     var schema_release: _Callback = _lend_arrow_schema_release
     var array_word = Int64(_callback_word(array_release))
@@ -2972,6 +2976,8 @@ def _raising_mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, a
         var cs = _W64(unsafe_from_address=child_schema)
         var ca = _W64(unsafe_from_address=child_array)
         cs[0] = Int64(child_text)
+        cs[1] = Int64(name_text)  # Arrow's list child "item" (Arrow C++'s import refuses a child with a NULL name)
+        cs[3] = Int64(2)  # ARROW_FLAG_NULLABLE, as Arrow's own list child
         cs[7] = schema_word
         cs[8] = Int64(block)
         ca[0] = Int64(rows * cols)
