@@ -4,7 +4,8 @@
 
   mojolearn.single_cell.plan.v1         formats/single_cell_entry.mojo: single_cell_plan, every single-cell front-end's
                                         decisions, any container (formats/single_cell_plan.mojo)
-  mojolearn.single_cell.functions.v1    formats/single_cell_entry.mojo: name_positions, intersect_names, long_frame
+  mojolearn.single_cell.functions.v1    formats/single_cell_entry.mojo: name_positions, intersect_names, long_frame,
+                                        category_codes
                                         (formats/single_cell_names.mojo)
 
 Host work only: the same entry on every column and mode, no companion. No state; once per function per process, at its

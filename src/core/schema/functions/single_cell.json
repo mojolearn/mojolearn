@@ -1,7 +1,7 @@
 {
   "module": "adapters.single_cell",
   "source": "lane extras-into-core (2026-12-09; Andrew: \"The [torch] and [anndata] extras: these need to be put into core ... aren't there other extras that we may have had: put these in core\"): every decision the single-cell front-ends made themselves (the old mojolearn.adapters.anndata driver `_run`, its `_SOURCES`, `_KEYWORD_SOURCES`, rules and packers, mudata's `_joint_input`, `intersect_obs`, the gene / category name lookups and the long frames of `_ripley_frames`) moved into the core, so every language's front-end of a single-cell container (AnnData, MuData, Bioconductor's SingleCellExperiment) only reads and writes its slots; made container-neutral by the lane's audit (2026-12-09, section H): ONE plan over roles, each container's slot names, key names and refusal words the data of core/schema/adapters/single_cell_containers.json. Entries formats/single_cell_entry.mojo over formats/single_cell_plan.mojo (the planner, from the embedded tables formats/framework_tables_data.mojo, written by tools/ops/embed_framework_tables.py from core/schema/adapters/*.json) and formats/single_cell_names.mojo; route rows formats/function_rows_single_cell.mojo.",
-  "note": "THE C FORM. A TEXT is lent by address and byte length; a TEXTS value (index, names) is its items' UTF-8 bytes joined by chr(31), with its item count. single_cell_plan's arguments and contents are JSON texts, its container a word (an adapter writes its language's dict as JSON: translation, no computation); its answer is the plan's JSON text. The other three answer a RESULT minted by the entry.",
+  "note": "THE C FORM. A TEXT is lent by address and byte length; a TEXTS value (index, names) is its items' UTF-8 bytes joined by chr(31), with its item count. single_cell_plan's arguments and contents are JSON texts, its container a word (an adapter writes its language's dict as JSON: translation, no computation); its answer is the plan's JSON text. The other four answer a RESULT minted by the entry.",
   "functions": [
     {
       "name": "single_cell_plan",
@@ -56,9 +56,33 @@
          "kind_texts": ["TypeError: name_positions: missing_text must be a str or None, got {repr}", "TypeError: name_positions: missing_text must be a str or None, got {repr}", "TypeError: name_positions: missing_text must be a str or None, got {repr}", "", ""],
          "stage": "construct", "value": "str|None", "doc": "The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}')."}
       ],
-      "outputs": [{"name": "positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The positions, int64, in the order of the names (or of the index)."}],
+      "outputs": [{"name": "positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The positions, int64, in the order of the names (or of the index), in the caller's index base."}],
       "conformance": {"refusal": {"param": "index", "kind": "int", "value": 3, "text": "TypeError: name_positions: index must be a list of str, got 3"},
-                      "note": "Its lanes are identity.extras-name-positions.* of core/schema/verify_lanes.d/G23.json; checks/native_tests/single_cell_names_check.mojo holds the lookups, the mask and the refusal."}
+                      "note": "Its lanes are identity.extras-name-positions.* of core/schema/verify_lanes.d/G23.json; checks/native_tests/single_cell_names_check.mojo holds the lookups, the mask and the refusal. (2026-12-16) Its answer is positions (a feature's column: spatial_autocorr's genes), so a 1-based language (R, Julia, MATLAB) receives them from 1; the codes of categories, which are values, are category_codes'."}
+    },
+    {
+      "name": "category_codes",
+      "doc": "The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.",
+      "signature": ["index", "*", "names", "missing_text"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 3, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 27, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "texts": [{"param": "index", "address": 0, "length": {"int": 0}, "count": {"int": 1}}, {"param": "names", "address": 1, "length": {"int": 2}, "count": {"int": 3}}, {"param": "missing_text", "address": 2, "length": {"int": 5}}],
+      "arrays": [],
+      "params": [
+        {"name": "index", "type": "ignored", "required": true, "default": null,
+         "kind_texts": ["TypeError: category_codes: index must be a list of str, got {repr}", "TypeError: category_codes: index must be a list of str, got {repr}", "TypeError: category_codes: index must be a list of str, got {repr}", "", "TypeError: category_codes: index must be a list of str, got None"],
+         "stage": "construct", "value": "list", "doc": "The categories' names, in order (a categorical column's categories, or a factor's levels)."},
+        {"name": "names", "type": "ignored", "default": null, "none_flag_word": 4,
+         "kind_texts": ["TypeError: category_codes: names must be a list of str or None, got {repr}", "TypeError: category_codes: names must be a list of str or None, got {repr}", "TypeError: category_codes: names must be a list of str or None, got {repr}", "", ""],
+         "stage": "construct", "value": "list|None", "doc": "The category names to find (None: every category)."},
+        {"name": "missing_text", "type": "ignored", "default": null, "none_flag_word": 6,
+         "kind_texts": ["TypeError: category_codes: missing_text must be a str or None, got {repr}", "TypeError: category_codes: missing_text must be a str or None, got {repr}", "TypeError: category_codes: missing_text must be a str or None, got {repr}", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "The words of the refusal of a name that is not a category: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}')."}
+      ],
+      "outputs": [{"name": "codes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The codes, int64, in the order of the names (or of the categories); the first category's code is 0 in every language."}],
+      "conformance": {"refusal": {"param": "index", "kind": "int", "value": 3, "text": "TypeError: category_codes: index must be a list of str, got 3"},
+                      "note": "(2026-12-16) The category reads of the single-cell plan (rank_genes_groups' groups and reference, which take codes) were name_positions', whose answer is positions in the caller's index base; codes are values, so they have this function of their own: the same lookup (formats/single_cell_names.mojo name_positions), unmarked. Its lane is identity.extras-category-codes.names of core/schema/verify_lanes.d/G23.json."}
     },
     {
       "name": "intersect_names",
