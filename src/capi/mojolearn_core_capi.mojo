@@ -3110,8 +3110,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core
             member_call_ids_x(entry[].record.name, call, ids_held)
         var names_held = List[UInt64]()
-        if len(feature_names) > 0 and op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT:
-            _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name
+        if len(feature_names) > 0 and op != MEMBER_OP_FIT:
+            # row 32: X by name. A partial step too: a step of a state whose first step kept names matches them
+            # (scikit-learn's validate_data(reset=False): names in another order refused, "The feature names should
+            # match those that were passed during fit."); nothing for a state with no names (one length test)
+            _feature_names_x(entry, call, feature_names, op, method_query, names_held)
         if forms:
             ref fma = schema_estimator_ref(entry[].record.index)[].methods[fm]
             if len(fma.alias_names) > 0:
@@ -3208,8 +3211,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             call.dst_dtypes = dst_dtypes
         if op == MEMBER_OP_PARTIAL_FIT:
             # lane core8 (mojo-audit FOR capi-root2 1): ONE PARTIAL STEP with its keywords (handle-valued ones
-            # included), the step mojolearn_member_fit takes with MOJOLEARN_OP_PARTIAL_FIT (`member_state_fit`, no
-            # feature names kept after a step); y as held, routed by the core. A step of a fitted state warns about
+            # included), the step mojolearn_member_fit takes with MOJOLEARN_OP_PARTIAL_FIT (`member_state_fit`; the
+            # first step's feature names kept, a later step's matched to them); y as held, routed by the core. A step of a fitted state warns about
             # its feature names first, as that call does
             # (audit of lane behind-c-a: every fit branch below routes a y SUPPLIED at all, an empty y=[] included, as
             # mojolearn_member_fit's MOJOLEARN_CLASSES_GIVEN did: `member_state_fit` routes by `call.y.supplied()`; was
@@ -3228,7 +3231,15 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(exog_held)  # read by the member through call.x / call.y during the step
             _ = len(x_cols_held)
             _ = len(y_cols_held)
+            _ = len(names_held)  # a step's X gathered into the fitted order by name, read during the step
             _keep_label_source(entry, strided)
+            if not step_of_fitted:
+                # the FIRST step keeps the names it was given (scikit-learn's partial_fit: validate_data(reset=True) on
+                # the first call), which feature_names_in_ answers and the later steps are matched to; a later step
+                # keeps them (its own names are matched above, none given: the notice below). Was: no names kept after
+                # any step, so feature_names_in_ was absent and a reordered step was not refused (replay
+                # py_partial_fit_keeps_the_first_feature_names). One Bool read
+                _feature_names_after_fit(entry, feature_names, names_mode)
             if step_of_fitted:
                 var fit_texts = List[String]()
                 var fit_categories = List[Int]()
