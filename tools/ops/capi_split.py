@@ -708,14 +708,19 @@ class BoxLedger:
         return (self.budget_kb - self.others_kb()) / float(self.GIB_KB)
 
     def others_compiles(self):
-        """The compiles every OTHER live library build on the box runs now (THE CORES ACROSS LIBRARY BUILDS)."""
+        """The compiles every OTHER live library build on the box runs now (THE CORES ACROSS LIBRARY BUILDS). A count
+        is read only while the build's LEDGER ENTRY of the same name is there for the same live process: the scheduler
+        removes that entry when the build ends (tools/ops/box_mem_sched.sh), while nothing removes a count file, so a
+        build that was killed with compiles running leaves its count behind; read by the process number alone, a
+        number the system gave to another process later would hold those cores against every later build."""
         d = self.home / "compiles"
         total = 0
         for path in (d.iterdir() if d.is_dir() else ()):
             if path.name == self.entry.name or path.name.endswith(".tmp"):
                 continue
             got = self._live(path)
-            if got:
+            held = self._live(self.entry.parent / path.name) if got else None
+            if got and held and held[0] == got[0]:
                 total += got[1]
         return total
 
@@ -897,6 +902,37 @@ def library_target_problems(path, target):
     return out
 
 
+def export_problems(path, target, mode, header_text=None, symbols=None, links=None):
+    """Why a library placed from a store may not ship by its dynamic tables, or [] (`audit_library`): it links Python;
+    a unit (libmojolearn_unit_<unit><suffix>) does not export its entry mjunit_<unit>_v1 or exports a mojolearn_*
+    symbol; the front (libmojolearn_core<suffix>) lacks a function of the header. The same three checks `build` runs
+    on what it compiled. `header_text`, `symbols` and `links`: the header's text, `exported(path)` and `linked(path)`
+    when the caller has them (the tests)."""
+    path = Path(path)
+    suffix = library_suffix(target, mode)
+    out = []
+    links = linked(path) if links is None else links
+    if "python" in links.lower():
+        out.append("%s links Python" % path.name)
+    symbols = exported(path) if symbols is None else symbols
+    if path.name == "libmojolearn_core" + suffix:
+        text = (SRC / HEADER).read_text() if header_text is None else header_text
+        missing = [fn for fn in HEADER_FN.findall(text) if fn not in symbols]
+        if missing:
+            out.append("%s: %d functions of %s are not exported (%s)" % (path.name, len(missing), HEADER,
+                                                                        " ".join(missing[:6])))
+    elif path.name.startswith("libmojolearn_unit_") and path.name.endswith(suffix):
+        unit = path.name[len("libmojolearn_unit_"):len(path.name) - len(suffix)]
+        if "mjunit_%s_v1" % unit not in symbols:
+            out.append("%s does not export mjunit_%s_v1" % (path.name, unit))
+        leaked = sorted(s for s in symbols if s.startswith("mojolearn_"))
+        if leaked:
+            out.append("%s exports mojolearn_* symbols: %s" % (path.name, " ".join(leaked[:8])))
+    else:
+        out.append("%s is neither the front nor a unit of %s %s" % (path.name, target, mode))
+    return out
+
+
 def audit_library(path, target, mode, flags):
     """THE AUDITS OF A LIBRARY THIS BUILD DID NOT COMPILE (2026-12-16: a library placed from the unit store into a
     directory that ships, tools/ops/unit_store.py --audit-fetched; the release build job asks for it). Every gate
@@ -907,9 +943,15 @@ def audit_library(path, target, mode, flags):
     (no libm import left). A stored library passed them when it was built, and the store's sha256 says the stored bytes
     are those; its runtime directory is then repointed (other bytes), so its verdict is not reused: the audits run
     again on the bytes that ship. Returns the refusal lines ([]: it passes). A unit with no device code passes the
-    device audits, as in `build`; an audit that cannot run (no disassembler) is a refusal, never a pass."""
+    device audits, as in `build`; an audit that cannot run (no disassembler) is a refusal, never a pass.
+    AUDIT of 2026-12-16: `build` also refuses a library that links Python, a unit that does not export its entry or
+    exports a mojolearn_* symbol, and a front that lacks a function of the header; the repointing rewrites the
+    library's dynamic tables, where those are read, so they are read again here on the placed bytes
+    (`export_problems`). When a build ran beside the placed libraries it checked them too; when every library came
+    from a store, nothing else does."""
     path, text, problems = Path(path), " ".join(flags), []
     try:
+        problems += export_problems(path, target, mode)
         if ptx_contract.pinned(target, mode):
             _row, errors = ptx_contract.pin_file(path, text, require_ptx=False, rewrite=False)
             problems += errors
