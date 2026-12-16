@@ -1904,7 +1904,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             if seq and len(seq_block.ptrs) > _SEQ_FA_LENGTHS and seq_block.ptrs[_SEQ_FA_LENGTHS] != 0:
                 lengths_at = seq_block.ptrs[_SEQ_FA_LENGTHS]
                 lengths_n = _seq_extent(seq_block, _SEQ_FA_LENGTHS, 0)
-            var n_seq = (call.y.rows * call.y.cols) // seq_steps
+            var n_seq = (call.y.rows * max(call.y.cols, 1)) // seq_steps
             var step_labels = sequence_step_labels(call.y, n_seq, seq_steps, lengths_at, lengths_n, String("fit"),
                                                    seq_starts, seq_labels_held)
             if partial:

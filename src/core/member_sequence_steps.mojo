@@ -83,9 +83,10 @@ def sequence_step_labels(y: MemberMatrix, n: Int, steps: Int, lengths: Int, leng
     read. Answers a view of the caller's words (no copy) when every step is valid and y is row-major and contiguous;
     otherwise the labels are gathered once into `held` (numbers: each sequence's words across the host's cores; TEXT:
     one walk of the packed values, serial by nature, as the text encoder that reads them is). Once per call."""
-    var count = y.rows * y.cols
-    var matrix = y.cols == steps and y.rows == n and y.cols > 1 and y.rows > 1
-    var vector = y.cols == 1 or y.rows == 1
+    var cols = max(y.cols, 1)  # (a vector may come as cols 0, a C caller's rank-1 form)
+    var count = y.rows * cols
+    var matrix = cols == steps and y.rows == n and cols > 1 and y.rows > 1
+    var vector = cols == 1 or y.rows == 1
     if steps < 1 or count != n * steps or not (matrix or vector):
         raise Error(SEQUENCE_STEP_SHAPE_WORDS)
     if lengths != 0 and lengths_count != n:
@@ -117,7 +118,7 @@ def sequence_step_labels(y: MemberMatrix, n: Int, steps: Int, lengths: Int, leng
         row_jump = y.stride * b
         step_jump = b
     elif y.cols == 1 and y.rows > 1:
-        step_jump = y.stride * b
+        step_jump = max(y.stride, 1) * b
         row_jump = steps * step_jump
     else:
         step_jump = b
