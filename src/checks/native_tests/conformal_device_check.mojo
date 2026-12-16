@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# native-check: cpu gpu
 """The TestSuite entry of conformal/checks/conformal_device_suite.mojo (lane cov-nf-c-gpu-conformal, 2026-12-01):
 device versus host words in the device column, the host side as a smoke in the host column.
 

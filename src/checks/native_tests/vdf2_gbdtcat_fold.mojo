@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# native-check: cpu gpu
 """THE FOLD X WORD in gbdt fits with one_hot_features and with an eval set (lane vdf2-gbdtcat, 2026-11-24;
 core/gbdt_member.mojo `_fold_op`, gbdt/train.mojo `_rows_to_device_columns`), in a process with no Python.
 

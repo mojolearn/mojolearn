@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# native-check: cpu
 """The Mamba-2 and Mamba-3 block backward on the host column, hashed (lane neural-blocks-3, 2026-11-22).
 
 The host column's Mamba-2 and Mamba-3 training backward is the device kernels' own source compiled for the
