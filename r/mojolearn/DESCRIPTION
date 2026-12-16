@@ -4,19 +4,19 @@ Title: Bitwise-Identical Machine Learning Across GPU and CPU Vendors
 Version: 0.9.1
 Authors@R: person("Andrew", "Hendel", email = "ajhendel@mojolearn.org",
     role = c("aut", "cre", "cph"))
-Description: 'Mojolearn' natively supports R. Fit and apply models with
-    parameter names and defaults familiar to users of 'scikit-learn'. The package
-    supports clustering, linear and tree models, gradient boosting, decompositions,
-    preprocessing and statistics. In "identical" mode, training and inference
-    produce the same bits on Apple M-series, NVIDIA and AMD GPUs
-    and on Arm and x86-64 CPUs. The library is compiled 'Mojo' code and is
-    installed apart from this package: install_mojolearn() downloads the
-    release archive of the matching version over a secure connection and
-    verifies its checksum, or an existing installation is used. Without it
-    the package loads and every model function says how to install it.
-    Optional helpers take and return a Bioconductor 'SingleCellExperiment'
-    or 'SummarizedExperiment', and a 'parsnip' engine is registered when
-    'parsnip' is loaded.
+Description: 'Mojolearn' natively supports R. In identical mode, training and
+    inference produce the same bits on Apple M-series, NVIDIA and AMD GPUs and
+    on Arm and x86-64 CPUs. 'Mojolearn' offers neural networks, classification,
+    regression, clustering, gradient boosting, time series analysis and
+    statistical methods through a 'scikit-learn'-style API. The R package calls
+    the compiled 'Mojo' library through its C interface. No Python installation
+    is required.
+    Install the library separately with install_mojolearn(), which downloads the
+    matching release over HTTPS and verifies its checksum, or use an existing
+    installation. Without it, the package loads and model functions explain
+    how to install it. Optional helpers take and return a Bioconductor
+    'SingleCellExperiment' or 'SummarizedExperiment', and a 'parsnip' engine
+    is registered when 'parsnip' is loaded.
 License: Apache License (== 2.0)
 URL: https://mojolearn.org, https://github.com/mojolearn/mojolearn
 BugReports: https://github.com/mojolearn/mojolearn/issues

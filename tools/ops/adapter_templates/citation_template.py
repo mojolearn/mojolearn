@@ -8,10 +8,10 @@ software's concept DOI. This template writes every copy of it:
   julia/Mojolearn.jl/CITATION.bib  whole file; the Julia convention for "how to cite this package"
   core/citation_words.mojo         whole file; the text the core answers for `cite` (the version filled by the core)
   CITATION.cff                     the block between "# generated citation" and "# end generated citation"
-  README.md, docs-site/community/citing.md, matlab/README.md, capi/README.md
+  README.md, docs-site/community/citing.md and all language guides in descriptions.GUIDES
                                    the block between <!-- generated citation --> and <!-- end generated citation -->
 
-A marked block is the only generated part of a hand-written file: the text around it is kept byte for byte, and a
+Only the marked citation blocks are updated here: the text around it is kept byte for byte, and a
 file that lost its markers is refused (CitationError) rather than overwritten. Package metadata links (Cargo.toml,
 pyproject.toml, CMakeLists.txt, DESCRIPTION URL) name the homepage and repository, which do not change with a new
 paper version, and stay hand-written.
@@ -20,6 +20,7 @@ Called by tools/ops/gen_adapters.py like a language template (`--lang citation`)
 the marked files, not the manifest. Serial by nature: seven small text files.
 """
 import json
+from .descriptions import GUIDES
 from pathlib import Path
 
 LANG = "citation"
@@ -36,7 +37,7 @@ CFF_END = "# end generated citation"
 #: the README's DOI badge line: its own marked block (the paper's concept DOI, from capi/citation.json like every copy)
 BADGE_BEGIN = "<!-- generated DOI badge (%s; do not edit) -->" % GENERATOR
 BADGE_END = "<!-- end generated DOI badge -->"
-MARKED_MD = ("README.md", "docs-site/community/citing.md", "matlab/README.md", "src/capi/README.md", "lean/README.md")
+MARKED_MD = ("README.md", "docs-site/community/citing.md", *GUIDES)
 
 
 class CitationError(ValueError):
@@ -133,15 +134,8 @@ def md_blocks(c):
             "> %s ([PDF](%s))" % (paper_md(c), c["pdf"]), "",
             "**Software** (concept DOI, resolves to the newest release):", "",
             "> Mojolearn, %s" % software],
-        "matlab/README.md": [
-            "Homepage: <%s>. To cite Mojolearn, cite the paper: %s. `CITATION.cff` at the top of the repository has "
-            "the same in machine-readable form." % (c["homepage"], paper_md(c))],
-        "lean/README.md": [
-            "Homepage: <%s>. To cite Mojolearn, cite the paper: %s. `CITATION.cff` at the top of the repository has "
-            "the same in machine-readable form." % (c["homepage"], paper_md(c))],
-        "src/capi/README.md": [
-            "Homepage: <%s>. To cite Mojolearn, cite the paper: %s. `CITATION.cff` at the top of the repository has "
-            "the same in machine-readable form." % (c["homepage"], paper_md(c))],
+        **{path: [f"To cite Mojolearn, cite the paper {paper_md(c)}. "
+                  f"[Project website]({c['homepage']})"] for path in GUIDES},
     }
 
 
