@@ -11,16 +11,14 @@
  *              is the host backward's dW. (Its model file round trip and its session=None refusals are the member
  *              cases embedding_model_file and embedding_device_without_session of member_cases_proof.json.)
  *   MoEBlock   forward_tensor(x=to_device(X), session=S) equals the host forward bit for bit, and the routing
- *              weights read after it sum to one per token. (set_weights of a wrong router shape and the two CPU
- *              to_device refusals are member cases of capi/tests/member_cases_csmoke_c.json; lane csmoke2-c.)
+ *              weights read after it sum to one per token. (set_weights of a wrong router shape and the to_device
+ *              round trips are member cases of capi/tests/member_cases_csmoke_c.json; lane csmoke2-c.)
  *   Conv2d     forward_tensor / backward_tensor of Session tensors equal the host forward / backward bit for bit
  *              (the same entries; on a GPU column with the input and output resident), and grad_weight_ agrees.
  *   (SAGEConv's sub-layer attribute by Python's dotted name lin_l.grad_bias_: part p3nngraph.)
  *
- * Columns: the Embedding and MoEBlock device cases run on a GPU column. On the CPU library they are REFUSED in the
- * words of Python's CPU build (leftovers, audit-nn W1): Embedding forward(device=True), backward of a device dy and
- * to_device "no device I/O entries"; MoEBlock to_device / backward_tensor "no device tensors", forward_tensor "no
- * device forward". Conv2d's tensor calls run on both columns (a CPU session's tensors are host words).
+ * Columns: every case runs on every column (a CPU session's tensors are host words, and the CPU library runs the
+ * host bodies on them; 2026-12-16, the CPU refusals of Embedding's and MoEBlock's session tensors are gone).
  * One small part, serial by nature (its cases share one library load).
  */
 #ifndef MOJOLEARN_SMOKE_P3NNGRAPH2_H
@@ -125,18 +123,6 @@ static int64_t ng2_to_device(int64_t f, int64_t s, int64_t q, int64_t ss, const 
     return o.id;
 }
 
-/* the last refusal's text CONTAINS `part` (EXPECT_TEXT compares the whole text) */
-#define NG2_EXPECT_HAS(part)                                                                \
-    CHECK(strstr(last_error(), (part)) != NULL, "refusal text\n  got:  %s\n  want a text containing: %s", \
-          last_error(), (part))
-
-/* 1 on the CPU library (no device tensors for Embedding / MoEBlock, as Python's CPU build) */
-static int ng2_on_cpu(void) {
-    int64_t device = 0;
-    OK(mojolearn_core_column(&device, NULL, NULL));
-    return device == MOJOLEARN_DEVICE_CPU;
-}
-
 static int64_t ng2_embedding(int64_t *f) {
     static const double table[4 * 3] = {0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75};
     const char *k[4] = {"num_embeddings", "embedding_dim", "padding_idx", "weight"};
@@ -169,7 +155,6 @@ static void ng2_emb_forward_host(int64_t f, int64_t s, const int64_t *ids, float
 }
 
 static void ng2_embedding_case(void) {
-    int cpu = ng2_on_cpu();
     int64_t sf = -1, f = -1;
     int64_t ss = ng2_session(&sf);
     int64_t s = ng2_embedding(&f);
@@ -188,16 +173,13 @@ static void ng2_embedding_case(void) {
         int64_t vi[2] = {1, ss};
         ng2_id_out o;
         ng2_id_at(&o, 1);
-        /* (device=True with session=None, refused per column in other words: the member case
-           embedding_device_without_session of capi/tests/member_cases_proof.json; lane cases-m. With a session, refused on
-           the CPU library: member case csmoke_c.p3nngraph2_embedding_case_device_cpu) */
-        if (!cpu) {
-            OK(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_FORWARD, 2, vk, vn, vi, 1, NULL, arrays, ranks, shapes, dtypes,
-                        2, o.dsts, o.ranks, NULL, o.dtypes));
-            CHECK(o.id != 0, "Embedding.forward(device=True) answered no tensor");
-            ng2_numpy(sf, ss, o.id, y_dev, 15);
-            CHECK(!memcmp(y_host, y_dev, sizeof y_host), "Embedding.forward(device=True) differs from the host forward");
-        }
+        /* (device=True with session=None, refused on every column: the member case embedding_device_without_session
+           of capi/tests/member_cases_proof.json; lane cases-m) */
+        OK(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_FORWARD, 2, vk, vn, vi, 1, NULL, arrays, ranks, shapes, dtypes,
+                    2, o.dsts, o.ranks, NULL, o.dtypes));
+        CHECK(o.id != 0, "Embedding.forward(device=True) answered no tensor");
+        ng2_numpy(sf, ss, o.id, y_dev, 15);
+        CHECK(!memcmp(y_host, y_dev, sizeof y_host), "Embedding.forward(device=True) differs from the host forward");
     }
     /* backward: host dW, then the device dW of a to_device dy */
     float ones[15], dw_host[12], dw_dev[12];
@@ -217,25 +199,7 @@ static void ng2_embedding_case(void) {
         OK(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_BACKWARD, 0, NULL, NULL, NULL, 2, NULL, arrays, ranks, shapes,
                     dtypes, 1, dsts, dst_ranks, dst_shapes, dst_dtypes));
     }
-    if (cpu) {
-        int64_t ys[2] = {5, 3};
-        /* (to_device refused on the CPU library: member case csmoke_c.p3nngraph2_embedding_case_to_device_cpu) */
-        /* a Session tensor as dy: refused in the to_device refusal's words */
-        int64_t dy = ng2_tensor(sf, ss, ones, 2, ys);
-        const void *arrays[1] = {ids};
-        int64_t ranks[1] = {1};
-        int64_t is[1] = {5};
-        const int64_t *shapes[1] = {is};
-        int64_t dtypes[1] = {MOJOLEARN_DTYPE_I64};
-        int64_t vk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_ESTIMATOR};
-        double vn[3] = {(double)dy, 0, 0};
-        int64_t vi[3] = {dy, 0, ss};
-        ng2_id_out o;
-        ng2_id_at(&o, 1);
-        REFUSED(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_BACKWARD, 3, vk, vn, vi, 1, NULL, arrays, ranks, shapes,
-                         dtypes, 2, o.dsts, o.ranks, NULL, o.dtypes), "Embedding.backward of a device dy on the CPU library");
-        NG2_EXPECT_HAS("RuntimeError: mojolearn Embedding: this binding has no device I/O entries");
-    } else {
+    {
         int64_t ys[2] = {5, 3};
         int64_t dy = ng2_to_device(f, s, NG2_E_TO_DEVICE, ss, ones, 2, ys);
         CHECK(dy != 0, "Embedding.to_device answered no tensor");
@@ -283,19 +247,7 @@ static void ng2_moe_case(void) {
     float xs[R * C];
     for (int i = 0; i < R * C; i++) xs[i] = (float)MOJOLEARN_CONFORMANCE_X[i];
     int64_t xe[2] = {R, C};
-    if (ng2_on_cpu()) {
-        /* (to_device refused on the CPU library: member case csmoke_c.p3nngraph2_moe_case_to_device_cpu) */
-        /* a Session tensor as x: forward_tensor refused as Python's CPU build */
-        int64_t xt = ng2_tensor(sf, ss, xs, 2, xe);
-        int64_t vk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_ESTIMATOR};
-        double vn[2] = {(double)xt, 0};
-        int64_t vi[2] = {xt, ss};
-        ng2_id_out o;
-        ng2_id_at(&o, 0);
-        REFUSED(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_M_FORWARD_TENSOR, 2, vk, vn, vi, 0, NULL, NULL, NULL, NULL,
-                         NULL, 1, o.dsts, o.ranks, NULL, o.dtypes), "MoEBlock.forward_tensor on the CPU library");
-        NG2_EXPECT_HAS("RuntimeError: MoEBlock: this binding has no device forward; pass a host input");
-    } else {
+    {
         int64_t x = ng2_to_device(f, s, NG2_M_TO_DEVICE, ss, xs, 2, xe);
         int64_t vk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_ESTIMATOR};
         double vn[2] = {(double)x, 0};
@@ -307,7 +259,7 @@ static void ng2_moe_case(void) {
         ng2_numpy(sf, ss, o.id, y_dev, R * C);
         CHECK(!memcmp(y_host, y_dev, sizeof y_host), "MoEBlock forward of a device x differs from the host forward");
     }
-    /* the routing weights of the last forward (the device one on a GPU column, the host one on the CPU library) */
+    /* the routing weights of the last forward (the session-tensor one, read back from the session on every column) */
     float w[R * 2];
     int64_t r = 0, c = 0, t = -1;
     OK(mojolearn_estimator_attribute("MoEBlock", s, "routing_weights_", w, (int64_t)sizeof w, MOJOLEARN_DTYPE_F32, &r,
