@@ -119,7 +119,6 @@ from autograd.session_tensor_io import (
     session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new,
     session_tensor_upload,
 )
-from max.gpu.host import DeviceContext
 from embedding.embedding_words_run import embedding_forward_words_dev_released, embedding_backward_words_dev_released
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -307,11 +306,13 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var gu_dims: List[Int]
     var dn_dims: List[Int]
     var m_shape_ok: Bool
-    # lane nn-graph2: a device forward's routing outputs stay session tensors (Python keeps them as device
-    # tensors): the session's address and the ids of logits, picks and weights; read back on an attribute read only
+    # lane nn-graph2: the routing outputs of a forward of a session tensor stay on the session's executor (Python
+    # keeps them as device tensors): the session's C handle and the addresses of the three buffers (logits, picks,
+    # weights) the layer allocated on that executor; read back on an attribute read only. They are the layer's own
+    # buffers, never tensors of the session (`_moe_routing_drop` says why)
     var routing_dev: Bool
     var m_dev_session: Int
-    var m_dev_ids: List[Int]
+    var m_dev_bufs: List[Int]
     # ---- Embedding
     var e_v: Int
     var e_d: Int
@@ -411,7 +412,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.m_shape_ok = True
         self.routing_dev = False
         self.m_dev_session = 0
-        self.m_dev_ids = List[Int]()
+        self.m_dev_bufs = List[Int]()
         self.e_v = 0
         self.e_d = 0
         self.e_pad = EMB_NO_PADDING_IDX
@@ -1610,7 +1611,7 @@ def _moe_routing_sized(slot: _SlotP, t: Int):
         slot[].routing = List[Float32](length=max(t * k, 1), fill=0)
     slot[].m_t = t
     slot[].has_sel_i64 = False
-    _moe_routing_drop(slot)  # a host forward after a device one: the device routing tensors go (lane nn-graph2)
+    _moe_routing_drop(slot)  # a host forward after a device one: the device routing buffers go (lane nn-graph2)
 
 
 def _moe_forward(slot: _SlotP, call: _CallP) raises:
@@ -2273,32 +2274,59 @@ def _embedding_backward_tensor(slot: _SlotP, call: _CallP, sess: Int, ids: Int, 
 
 
 def _moe_routing_drop(slot: _SlotP):
-    """The previous forward of a session tensor's routing tensors freed in their session (best effort: a closed or
-    reset session freed them already)."""
+    """The routing buffers of the previous forward of a session tensor returned to their session's executor.
+
+    THEY ARE EXECUTOR BUFFERS, NOT SESSION TENSORS. A tensor of a session is a leaf on the session's tape, and
+    `OpsSession.free` only retires its storage until `Session.reset()` or `close()` (autograd/ops_api.mojo
+    `_retire`): the tape's node names the storage until the tape resets (a recorded graph may read it, and
+    autograd/tape.mojo `_refuse_overlap` compares every later destination with it), so it cannot go back earlier.
+    The routing outputs were three such tensors a forward, and a loop of forwards in one session kept three more
+    buffers every call until the caller reset it. Nothing outside this layer ever names them (no id is answered, no
+    operation of the session reads them), so they are allocated on the session's executor directly
+    (`_moe_forward_tensor_on`) and freed here with the executor's own `free`: at once on the CPU library (the host
+    executor has run every launch), and on a GPU column at the executor's next wait, after every queued kernel
+    (sequence/exec_device.mojo `free`, `sync`): no wait is added to any call.
+
+    NO OTHER SESSION'S STORAGE CAN BE FREED. `m_dev_session` is the session's C handle, resolved again here: a state
+    handle carries its slot's generation, which every mint of the slot raises (core/member_state_table.mojo), so the
+    handle of a released session never names a later one, and a closed session stays closed for its handle's life
+    (autograd/session_member.mojo sets its address to 0 and nothing sets it again): both are refused here and
+    nothing is freed (the executor's end returned its buffers). While the session is open its executor still holds
+    these three buffers: only this function frees them (`_moe_scratch_free` frees only what a body allocated after
+    its mark, and `Session.reset()` frees only the session's own retired tensors)."""
     if not slot[].routing_dev:
         return
     slot[].routing_dev = False
     try:
         var sess = session_address_of(slot[].m_dev_session, "MoEBlock")
-        for j in range(len(slot[].m_dev_ids)):  # small-loop(the three routing tensors)
+        for j in range(len(slot[].m_dev_bufs)):  # small-loop(the three routing buffers)
             try:
                 # the column's executor (routing_dev is set only by `_moe_forward_tensor_on` of that executor)
                 comptime if MEMBER_ROUTE_COLUMN_HOST:
-                    session_at[HostExec](sess)[].free(slot[].m_dev_ids[j])
+                    session_at[HostExec](sess)[].ex.free(FP(unsafe_from_address=slot[].m_dev_bufs[j]))
                 else:
-                    session_at[DeviceExec](sess)[].free(slot[].m_dev_ids[j])
+                    session_at[DeviceExec](sess)[].ex.free(FP(unsafe_from_address=slot[].m_dev_bufs[j]))
             except:
                 pass
     except:
         pass
-    slot[].m_dev_ids = List[Int]()
+    slot[].m_dev_bufs = List[Int]()
     slot[].m_dev_session = 0
 
 
+def _moe_routing_read(sess: Int, src: Int, dst: Int, n: Int) raises:
+    """`n` words of one routing buffer of the session's executor (`src`) into the host words at `dst`: one download
+    on a GPU column (as the Python door downloads a routing attribute), one copy on the CPU library."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        session_at[HostExec](sess)[].ex.download(FP(unsafe_from_address=dst), FP(unsafe_from_address=src), n)
+    else:
+        session_at[DeviceExec](sess)[].ex.download(FP(unsafe_from_address=dst), FP(unsafe_from_address=src), n)
+
+
 def _moe_routing_fetch(slot: _SlotP) raises:
-    """A routing attribute read after a device forward: the three routing tensors read back into the state's lists
-    once (Python's attribute answers the device tensor; its host words are read here only when asked), then
-    dropped from the session."""
+    """A routing attribute read after a forward of a session tensor: the three routing buffers read back into the
+    state's lists once (Python's attribute answers the device tensor; its host words are read here only when
+    asked), then returned to the session's executor."""
     if not slot[].routing_dev:
         return
     var t = slot[].m_t
@@ -2308,9 +2336,9 @@ def _moe_routing_fetch(slot: _SlotP) raises:
     _sized(slot[].sel, t * k)
     _sized(slot[].routing, t * k)
     var sess = session_address_of(slot[].m_dev_session, "MoEBlock routing attributes")
-    _session_read(sess, slot[].m_dev_ids[0], [t, e], Int(slot[].logits.unsafe_ptr()), "MoEBlock: routing logits")
-    _session_read(sess, slot[].m_dev_ids[1], [t, k], Int(slot[].sel.unsafe_ptr()), "MoEBlock: routing picks")
-    _session_read(sess, slot[].m_dev_ids[2], [t, k], Int(slot[].routing.unsafe_ptr()), "MoEBlock: routing weights")
+    _moe_routing_read(sess, slot[].m_dev_bufs[0], Int(slot[].logits.unsafe_ptr()), t * e)
+    _moe_routing_read(sess, slot[].m_dev_bufs[1], Int(slot[].sel.unsafe_ptr()), t * k)
+    _moe_routing_read(sess, slot[].m_dev_bufs[2], Int(slot[].routing.unsafe_ptr()), t * k)
     slot[].has_sel_i64 = False
     _moe_routing_drop(slot)
 
@@ -2339,8 +2367,8 @@ def _moe_scratch_free(sess: Int, mark: Int):
     removes one entry without moving the ones before it. The body frees only what it allocated itself (its own
     `ex.free` calls and its local tape's `release`, which leaves caller-owned storage alone), all of it after the
     mark, so the entries below `mark` are the ones that were there, in place: the session's tensors (this call's x,
-    dy, outputs and routing tensors among them) are never freed here. A body that raised midway leaves only its own
-    unfreed buffers above the mark. `mark` < 0: the body did not start. The MoE bodies keep no buffer on the
+    dy and outputs among them) and this call's routing buffers are never freed here. A body that raised midway
+    leaves only its own unfreed buffers above the mark. `mark` < 0: the body did not start. The MoE bodies keep no buffer on the
     executor for a later call (no `kept` table).
 
     NOTHING STILL READS THEM. The host executor runs every launch before it returns. The device executor's `free`
@@ -2387,32 +2415,39 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
         dn = dev_w[2]
     var held_tensors = slot[].routing_dev
     _moe_routing_drop(slot)
-    var made = List[Int]()
+    var y_id = 0
+    # the routing buffers: the layer's own, on the session's executor (zero-filled by `alloc`, as a new tensor's
+    # storage is), not tensors of the session (`_moe_routing_drop`)
+    var bufs = List[Int]()
     var mark = -1
     try:
         var y = session_tensor_new[E](s, dims)
-        made.append(y[0])
-        var logits = session_tensor_new[E](s, [t, e])
-        made.append(logits[0])
-        var sel = session_tensor_new[E](s, [t, k])
-        made.append(sel[0])
-        var rw = session_tensor_new[E](s, [t, k])
-        made.append(rw[0])
+        y_id = y[0]
+        var logits = s[].ex.alloc(t * e)
+        bufs.append(Int(logits))
+        var sel = s[].ex.alloc(t * k)
+        bufs.append(Int(sel))
+        var rw = s[].ex.alloc(t * k)
+        bufs.append(Int(rw))
         mark = _moe_scratch_mark(sess)
         # the session's own executor: one queue with the tensors it made, no drain (session_tensor_io ORDER)
-        moe_forward_core(s[].ex, FP(unsafe_from_address=x), FP(unsafe_from_address=y[1]),
-                         FP(unsafe_from_address=logits[1]), FP(unsafe_from_address=sel[1]),
-                         FP(unsafe_from_address=rw[1]), t, slot[].m_d, slot[].m_f, e, k, slot[].m_norm, wg, gu, dn)
+        moe_forward_core(s[].ex, FP(unsafe_from_address=x), FP(unsafe_from_address=y[1]), logits, sel, rw, t,
+                         slot[].m_d, slot[].m_f, e, k, slot[].m_norm, wg, gu, dn)
     except error:
         _moe_scratch_free(sess, mark)
-        for j in range(len(made)):  # small-loop(the four new tensors)
+        for j in range(len(bufs)):  # small-loop(the three routing buffers)
             try:
-                s[].free(made[j])
+                s[].ex.free(FP(unsafe_from_address=bufs[j]))
+            except:
+                pass
+        if y_id != 0:
+            try:
+                s[].free(y_id)
             except:
                 pass
         if held_tensors:
-            # the previous forward's routing was three session tensors, dropped above, and this forward answered
-            # none: the state's routing lists were not sized or written for those tokens (only a routing read or a
+            # the previous forward's routing was three buffers on its session, dropped above, and this forward
+            # answered none: the state's routing lists were not sized or written for those tokens (only a routing read or a
             # host-array call sizes them), so a routing attribute now refuses ("call forward first") and does not
             # read `m_t` rows out of them
             slot[].has_routing = False
@@ -2426,15 +2461,16 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
     slot[].has_sel_i64 = False
     slot[].routing_dev = True
     slot[].m_dev_session = handle
-    slot[].m_dev_ids = [made[1], made[2], made[3]]
-    return made[0]
+    slot[].m_dev_bufs = bufs^
+    return y_id
 
 
 def _moe_forward_tensor(slot: _SlotP, call: _CallP) raises:
-    """forward(x) of a device x (`_run`'s resident branch, the door's SEQ_MOE_FORWARD_DEV_ALLOC): y and the routing
-    outputs are new tensors of the session, run on the session's executor by the entry's own launches
-    (sequence/ops_impl.mojo `moe_forward_core`, the body sequence/moe_dev.mojo runs): y's id is output 0, the
-    routing outputs stay tensors of the session until an attribute is read. On the CPU library the session's
+    """forward(x) of a device x (`_run`'s resident branch, the door's SEQ_MOE_FORWARD_DEV_ALLOC): y is a new tensor
+    of the session and the routing outputs three buffers of the layer on the session's executor, run on that
+    executor by the entry's own launches (sequence/ops_impl.mojo `moe_forward_core`, the body sequence/moe_dev.mojo
+    runs): y's id is output 0, the routing outputs stay on the executor until an attribute is read or the next
+    forward replaces them (`_moe_routing_drop`). On the CPU library the session's
     executor is the host one and its tensors are host words: `moe_forward_core` is the body the host-array forward
     runs there too (`moe_forward_impl` -> `moe_forward_run_impl`), on the same words, so the numbers are the array
     forward's."""
@@ -2569,7 +2605,7 @@ def _free(slot: _SlotP, call: _CallP):
         elif kind == NN_GRAPH_KIND_MOE:
             _moe_release(slot, XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word))
     if kind == NN_GRAPH_KIND_MOE:
-        _moe_routing_drop(slot)  # lane nn-graph2: a device forward's routing tensors, freed in their session
+        _moe_routing_drop(slot)  # lane nn-graph2: a device forward's routing buffers, freed on their session's executor
     if kind == NN_GRAPH_KIND_EMBEDDING:
         _embedding_drop(slot)
 
