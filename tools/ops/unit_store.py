@@ -17,10 +17,6 @@ cpc1-0012: 1,028 s). Pods are deleted after 60 idle minutes, so nothing built on
         --no-generate: the caller wrote the build's generated sources already. --audit-fetched (a directory that
         ships, tools/ops/capi_release_build_job.sh): every library placed from a store passes the build's audits again
         on the placed bytes (`assemble`), or the assembly is red.
-    unit_store.py put --target T --mode M --out-dir DIR
-        put every library of the column a GREEN build left in DIR (tools/ops/capi_release_build_job.sh after its
-        builds); refused whole unless DIR's key record is this checkout's (check_overlay.py library_keys_problem: the
-        same guard the checks run, so a directory built from other sources is never stored under this checkout's keys)
     unit_store.py keys --target T --mode M [--json FILE]
         print each library's store key and fields (diagnostics: why a pod missed)
 
@@ -53,7 +49,8 @@ file prove what a fetched file is.
 THE STORES (`stores_from_env`), tried in this order; a hit from a later one also fills an earlier one:
   1. a directory, MOJOLEARN_UNIT_STORE=<dir>: <dir>/<target>/<mode>/<library>/<key>/{<library file>, record.json,
      meta.json} (the laptop's metal libraries stay local through this one; a box may set it too). Never pruned (AGENTS.md
-     "Keep caches").
+     "Keep caches"; the check job's disk report states its size, tools/ops/cpu_box_checks_job.sh FREE DISK). The one
+     thing removed from it is an entry found damaged at a fetch (`DirStore._remove`): it could never be fetched.
   2. R2, the bucket and credentials path of the native-check program cache (tools/ops/native_testsuite_cache.py,
      tools/bincache.py namespace "lib", objects libstore/v1/split/linux-x86_64/<key>.tar.gz): the Mac lists the objects
      and mints short-lived presigned URLs at submit (tools/ops/unit_store_mint.sh, called by tools/nvidia_central.sh
@@ -80,7 +77,7 @@ and the build steps, and a unit's key holds its SEAM with the front; a set is co
 front's, which is checked wherever units meet a front (`record_problem` at a fetch: the row's seam must be this tree's;
 capi_split.py judge_kept_rows and its per-unit seam refusal at every build), never assumed from the store. A unit whose
 file is not the bytes its row recorded is not stored. Same key
-with other bytes: the directory store refuses and keeps what it has (CONFLICT line, exit 3 from `put`); in R2 a key the
+with other bytes: the directory store refuses and keeps what it has (a UNIT STORE CONFLICT line); in R2 a key the
 map lists is not uploaded again (as the program cache), and two jobs that built one key at the same time meet at the Mac's
 promote, which refuses the second. (A unit names the runtime directory of the worktree that built it, DT_RUNPATH, so
 two builders' bytes differ there: see the report's open doubt.)
@@ -249,18 +246,43 @@ class DirStore:
             raise ValueError("not a key: %r" % key)
         return self.root / fields["target"] / fields["mode"] / fields["library"] / key
 
+    def _remove(self, home: Path, why: str) -> str:
+        """AN ENTRY THAT IS NOT WHAT ITS RECORD SAYS IS REMOVED WHERE IT IS FOUND (audit of 2026-12-16). An entry is
+        written whole (`put`: a temporary directory renamed into place) and never changed, so one whose file is
+        missing, whose bytes are not its meta.json's sha256, or whose meta.json does not read is a damaged one (a pod
+        killed before its writes reached the disk, a failing disk). It was refused at every fetch and never replaced:
+        the library was compiled again by every job, and the new bytes were refused by `put` as a CONFLICT with the
+        damaged entry's record (or read as the same, and the damaged bytes kept). The entry is moved aside under one
+        rename and deleted; the caller builds the library and `put` stores it afresh. This is no pruning of a cache:
+        the entry could never be fetched again. Returns the refusal text."""
+        aside = home.with_name(".damaged.%s.%d" % (home.name[:16], os.getpid()))
+        try:
+            os.rename(home, aside)
+        except OSError:
+            return "refused: %s" % why  # (another fetch removed it first, or it cannot be moved: still a miss)
+        shutil.rmtree(aside, ignore_errors=True)
+        return "refused: %s (the stored entry is removed: the library is built and stored again)" % why
+
     def get(self, key: str, fields: dict, dest: Path) -> tuple[str, int]:
-        """('hit', bytes) with the entry's files in `dest`; ('miss', 0); ('refused: why', 0)."""
+        """('hit', bytes) with the entry's files in `dest`; ('miss', 0); ('refused: why', 0). A damaged entry is
+        refused and removed (`_remove`)."""
         home = self.home(key, fields)
+        if not home.is_dir():
+            return "miss", 0
         try:
             meta = json.loads((home / "meta.json").read_text())
         except (OSError, ValueError):
-            return "miss", 0
+            return self._remove(home, "its meta.json is absent or does not read"), 0
+        if not isinstance(meta, dict):
+            return self._remove(home, "its meta.json is not a record"), 0
         if meta.get("key") != key or bincache.canonical(meta.get("fields")) != bincache.canonical(fields):
-            return "refused: its meta.json names another key or other fields", 0
+            return self._remove(home, "its meta.json names another key or other fields"), 0
         files = meta.get("files") or {}
         if set(files) != set(entry_files(fields)):
-            return "refused: its meta.json lists other files", 0
+            return self._remove(home, "its meta.json lists other files"), 0
+        missing = sorted(rel for rel in files if not (home / rel).is_file())
+        if missing:
+            return self._remove(home, "no %s in the entry" % missing[0]), 0
         dest.mkdir(parents=True, exist_ok=True)
         total = 0
         for rel, sha in sorted(files.items()):
@@ -268,7 +290,7 @@ class DirStore:
             if bincache.sha256_file(dest / rel) != sha:
                 for r in files:
                     (dest / r).unlink(missing_ok=True)
-                return "refused: sha256 mismatch " + rel, 0
+                return self._remove(home, "sha256 mismatch " + rel), 0
         return "hit", total
 
     def put(self, key: str, fields: dict, entry: Path, extra: dict) -> str:
@@ -896,35 +918,19 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
 
 # ---------------------------------------------------------------- the commands
 
-def cmd_put(a) -> int:
-    """A green build's directory into the stores; refused whole unless its key record is this checkout's."""
-    import check_overlay
-    stores = stores_from_env(os.environ)
-    if not stores:
-        say("put: no store configured (%s, %s) or a fault build: nothing put" % (DIR_VAR, URLS_VAR))
-        return 0
-    out_dir = Path(a.out_dir).resolve()
-    problem = check_overlay.library_keys_problem(out_dir, front_file(a.target, a.mode), a.target, a.mode)
-    if problem:
-        say("put REFUSED: %s" % problem)
-        return 2
-    keys = checkout_keys(a.target, a.mode)
-    t0 = time.time()
-    said = put(stores, keys, out_dir, keys.names)
-    say("%s %s: put %d libraries: %s (%.0f s)" % (a.target, a.mode, len(said), put_summary(said), time.time() - t0))
-    return 3 if any(" conflict: " in v for vs in said.values() for v in vs) else 0
-
+# (Removed 2026-12-16: the `put` command, a green directory put into the stores as one step. Its one caller was
+# tools/ops/capi_release_build_job.sh after its builds; every build step now puts what it compiled itself (`assemble`),
+# and tools/ops/check_tiers.py lib calls `put` the function. No job and no document named the command any more.)
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("build", "put", "keys"):
+    for name in ("build", "keys"):
         s = sub.add_parser(name)
         s.add_argument("--target", default="host")
         s.add_argument("--mode", default="identical")
-        if name != "keys":
-            s.add_argument("--out-dir", required=True)
         if name == "build":
+            s.add_argument("--out-dir", required=True)
             s.add_argument("--split-args", default="", help="more capi_split.py build arguments (capi_build.sh's)")
             s.add_argument("--no-generate", action="store_true",
                            help="the caller wrote the build's generated sources for this checkout already")
@@ -936,8 +942,6 @@ def main(argv=None) -> int:
     if a.cmd == "build":
         return assemble(a.target, a.mode, a.out_dir, split_args=a.split_args, generated=a.no_generate,
                         audit_fetched=a.audit_fetched)
-    if a.cmd == "put":
-        return cmd_put(a)
     keys = checkout_keys(a.target, a.mode)
     doc = {n: {"key": keys.key[n], "fields": keys.fields[n]} for n in keys.names}
     if a.json:
