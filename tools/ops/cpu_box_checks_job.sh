@@ -532,10 +532,11 @@ run_unit() {
             # unit front without its library (NC_TS_LIB_LATER=1: the GPU gate runs these programs beside the candidate's
             # fast library, this box has none), so nothing but the checks' programs is compiled. Its own program
             # directory (a check has the same name on every column); the program cache is the box's. The generated
-            # sources and fixtures are in the tree already (the keys step, the job's start): NC_TS_PREPARED
+            # sources and fixtures are in the tree already (the keys step, the job's start): NC_TS_PREPARED. No program
+            # goes to R2 (NC_TS_URLS empty): its row is what a later job carries, and the upload slots are the CPU programs'
             cmd=(env NC_MODE=fast NC_LIB_TARGET="${name#fast-}" NC_TS_PREPARED=1 NC_TS_LIB_LATER=1 NC_LINK_BUILD_LIB=0
                  NC_LINK_IN_BUILD=0 IN_FILTER='*' IN_FILTER_FILE="$RES/plan/$name.txt" NC_TS_CACHE="$TSC"
-                 NC_TS_UPLOADS="$RES/ts-uploads" NC_TS_LIB_PEAKS="$LIB_STORE/peaks.tsv"
+                 NC_TS_URLS= NC_TS_LIB_PEAKS="$LIB_STORE/peaks.tsv"
                  MOJOLEARN_LIB_DIR="$WT/build/capi-$name"
                  bash tools/ops/native_testsuite.sh build gpu "$WT/bin-$name" "$RES/$name") ;;
         link-cpu)
