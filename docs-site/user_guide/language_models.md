@@ -130,7 +130,7 @@ from mojolearn.models import CausalLM, Tokenizer
 
 lm = CausalLM.load("path/to/model", weight_format="bfloat16")
 tok = Tokenizer.from_pretrained("path/to/model")
-out = lm.generate(Array.from_list([tok.encode("The capital of France is")], "<i4"), 8)
+out = lm.generate(Array.from_list([list(tok.encode("The capital of France is"))], "<i4"), 8)
 ```
 
 `generate` is greedy and produces exactly `max_new_tokens` per row. `forward`, `allocate_state` and `step`

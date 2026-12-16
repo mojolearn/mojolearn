@@ -59,7 +59,7 @@ In the serving application, load the file once. Mojolearn detects CatBoost and X
 inside the JSON document. You can also select `format="catboost"` explicitly.
 
 ```python
-import mojolearn_capi as ml
+import mojolearn as ml
 
 model = ml.ImportedTreeModel(model_file="ensemble.json")
 scores = model.predict(rows)

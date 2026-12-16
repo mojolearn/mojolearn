@@ -197,8 +197,23 @@ def _unlink_prose_types(app, doctree):
             ref.replace_self(nodes.Text(ref.astext()))
 
 
+def _plain_prose(app, what, name, obj, options, lines):
+    # Docstrings are prose first: `offset_` is a fitted attribute, not a link to "offset" (written as code), |x| is a
+    # norm, not a substitution, and a lone * is a product or an argument, not emphasis. Text in backticks is kept.
+    import re
+    for i, line in enumerate(lines):
+        lead, line = re.match(r"(\s*(?::[^:]+:\s*)?(?:\* )?)(.*)", line, re.S).groups()   # a field or bullet stays
+        parts = re.split(r"(``.*?``|`[^`]*`_{0,2})", line)
+        parts[::2] = [re.sub(r"(?<![\w`:.*<|])([A-Za-z]\w*_)(?![\w`*|>])", r"``\1``", p) for p in parts[::2]]
+        if not line.lstrip().startswith(("|", "+")):
+            lone = sum(p.count("*") for p in parts[::2]) % 2
+            parts[::2] = [p.replace("|", r"\|").replace("*", r"\*" if lone else "*") for p in parts[::2]]
+        lines[i] = lead + "".join(parts)
+
+
 def setup(app):
     app.connect("source-read", _fill_facts)
+    app.connect("autodoc-process-docstring", _plain_prose, priority=900)
     app.connect("autodoc-skip-member", _skip_member)
     app.connect("doctree-read", _unlink_prose_types)
 
