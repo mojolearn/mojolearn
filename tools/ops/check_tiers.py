@@ -58,8 +58,8 @@ kept in every scope where any unit changed (a miss would skip a case the change 
   an adapter    the records of the forms its changed files read: an estimators file (its name says estimator) the
                 estimator forms (S, M), a functions file the function form (X), a file named after one estimator or
                 function (MATLAB's classdefs and function files) the records naming it; any other own file, its
-                template or a shared input: all. F, V and E (the construct and refusal entries the adapters' runtime
-                tests read: python_capi/tests/test_runtime.py) are always kept
+                template or a shared input: all. F, V and E (the construct and refusal entries the adapters' tests
+                read) are always kept
 
     select --sha S [--since S] [--tier affected|main|release] --out DIR [--column cpu]
         DIR/native.txt (check names), DIR/adapters.txt (one comma line),
