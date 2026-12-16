@@ -401,11 +401,6 @@ int main() {
         p.show_progress_bar = Value(false);
         (void)mojolearn::co_occurrence(array_of(2, 0), array_of(1, 1), p);
     }, {{"function co_occurrence", {}}, {"array coords", {"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", {"rank=1", "shape=3", "sum=36"}}, {"value n_splits", {"kind=INT", "integer=2"}}, {"value backend", {"kind=TEXT", "text=a"}}, {"value show_progress_bar", {"kind=BOOL", "number=0"}}});
-    run("host_model", [&]() {
-        mojolearn::host_model_params p;
-        p.path = Value(std::string("a"));
-        (void)mojolearn::host_model(p);
-    }, {{"function host_model", {}}, {"value path", {"kind=TEXT", "text=a"}}});
     run("host_predict", [&]() {
         mojolearn::host_predict_params p;
         p.path = Value(std::string("a"));
@@ -438,6 +433,13 @@ int main() {
         p.full_matrices = Value(false);
         (void)mojolearn::linalg::svd(array_of(2, 0), p);
     }, {{"function linalg.svd", {}}, {"array a", {"rank=2", "shape=2x2", "sum=10"}}, {"value full_matrices", {"kind=BOOL", "number=0"}}});
+    run("linalg.expm_multiply", [&]() {
+        mojolearn::linalg::expm_multiply_params p;
+        p.start = Value(0.5);
+        p.num = Value(std::int64_t{2});
+        p.endpoint = Value(true);
+        (void)mojolearn::linalg::expm_multiply(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
+    }, {{"function linalg.expm_multiply", {}}, {"array A", {"rank=1", "shape=3", "sum=6"}}, {"array B", {"rank=1", "shape=3", "sum=36"}}, {"array u", {"rank=1", "shape=3", "sum=66"}}, {"value start", {"kind=FLOAT", "number=0.5"}}, {"value num", {"kind=INT", "integer=2"}}, {"value endpoint", {"kind=BOOL", "number=1"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

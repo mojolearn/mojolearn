@@ -2579,8 +2579,9 @@ _FD_F_lu_factor = (None, None)
 def lu_factor(a, *, numeric_mode=_FD_F_lu_factor[0], device=_FD_F_lu_factor[1]):
     """LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit
     lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its
-    diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve
-    as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+    diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as
+    lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass
+    its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 
     Parameters
     ----------
@@ -2597,10 +2598,10 @@ def lu_factor(a, *, numeric_mode=_FD_F_lu_factor[0], device=_FD_F_lu_factor[1]):
     return _function_call(_F_lu_factor, (('a', a),), (('numeric_mode', numeric_mode, _FD_F_lu_factor[0]), ('device', device, _FD_F_lu_factor[1])))
 
 _F_lu_solve = _Function('lu_solve', {}, fn_forms={'python_unpack': {'param': 'lu_and_piv', 'arrays': ['lu', 'piv']}})
-_FD_F_lu_solve = (0, None, None)
+_FD_F_lu_solve = (0, 0, None, None)
 
 
-def lu_solve(lu_and_piv, b, *, lu=None, piv=None, trans=_FD_F_lu_solve[0], numeric_mode=_FD_F_lu_solve[1], device=_FD_F_lu_solve[2]):
+def lu_solve(lu_and_piv, b, *, lu=None, piv=None, a=None, pair=_FD_F_lu_solve[0], trans=_FD_F_lu_solve[1], numeric_mode=_FD_F_lu_solve[2], device=_FD_F_lu_solve[3]):
     """Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is
     lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain
     (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in
@@ -2610,10 +2611,15 @@ def lu_solve(lu_and_piv, b, *, lu=None, piv=None, trans=_FD_F_lu_solve[0], numer
     ----------
     lu : array (F32), optional
     piv : array (I32), optional
+    a : array (F32), optional
     b : array (F32)
     lu_and_piv : int or None, default=None
         lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither
         is refused with Python's missing-argument words.
+    pair : int, default=0
+        With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays
+        solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which
+        carries its own.
     trans : int or float or bool, default=0
         0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's
         `in`), first, as Python checks it before unpacking the pair.
@@ -2628,7 +2634,7 @@ def lu_solve(lu_and_piv, b, *, lu=None, piv=None, trans=_FD_F_lu_solve[0], numer
     """
     if type(lu_and_piv) is tuple or type(lu_and_piv) is list:
         (lu, piv), lu_and_piv = lu_and_piv, None
-    return _function_call(_F_lu_solve, (('b', b), ('lu', lu), ('piv', piv)), (('lu_and_piv', lu_and_piv, _REQUIRED), ('trans', trans, _FD_F_lu_solve[0]), ('numeric_mode', numeric_mode, _FD_F_lu_solve[1]), ('device', device, _FD_F_lu_solve[2])))
+    return _function_call(_F_lu_solve, (('b', b), ('lu', lu), ('piv', piv), ('a', a)), (('lu_and_piv', lu_and_piv, _REQUIRED), ('pair', pair, _FD_F_lu_solve[0]), ('trans', trans, _FD_F_lu_solve[1]), ('numeric_mode', numeric_mode, _FD_F_lu_solve[2]), ('device', device, _FD_F_lu_solve[3])))
 
 _F_solve = _Function('solve', {}, forms={'singular': {'python_hidden': True}})
 _FD_F_solve = (None, None)
@@ -3797,7 +3803,7 @@ def read_h5ad(path, *, keys=_FD_F_adapters_h5ad_read_h5ad[0]):
     """
     return _function_call(_F_adapters_h5ad_read_h5ad, (), (('path', path, _REQUIRED), ('keys', keys, _FD_F_adapters_h5ad_read_h5ad[0])))
 
-_F_host_model = _Function('host_model', {})
+_F_host_model = _Function('host_model', {}, sizes_outputs=('model_family',), forms={'model': {'state_family': 'model_family', 'python_one': True}})
 
 
 def host_model(path):
@@ -3810,7 +3816,7 @@ def host_model(path):
 
     Returns
     -------
-    its output
+    a tuple of its outputs (model, model_family); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_host_model, (), (('path', path, _REQUIRED),))
 
@@ -5768,7 +5774,7 @@ def stress_test(positions, scenarios, *, numeric_mode=_FD_F_mcrisk_stress_test[0
     """
     return _function_call(_F_mcrisk_stress_test, (('positions', positions), ('scenarios', scenarios)), (('numeric_mode', numeric_mode, _FD_F_mcrisk_stress_test[0]), ('device', device, _FD_F_mcrisk_stress_test[1])))
 
-_F_adapters_medimage_read_image = _Function('adapters.medimage.read_image', {}, result_class=('MedicalImage', ('array', 'affine', 'spacing', 'orientation', 'slice_axis', 'format', 'header', 'datasets', 'dtype'), ()), texts={'header': 'uint8'})
+_F_adapters_medimage_read_image = _Function('adapters.medimage.read_image', {}, result_class=('MedicalImage', ('array', 'affine', 'spacing', 'orientation', 'slice_axis', 'format', 'header', ('datasets', 'files'), 'dtype', 'geometry'), ()), texts={'header': 'uint8', 'geometry': 'uint8'})
 _FD_F_adapters_medimage_read_image = (2,)
 
 
@@ -5794,11 +5800,11 @@ def read_image(source, *, slice_axis=_FD_F_adapters_medimage_read_image[0]):
 
     Returns
     -------
-    a MedicalImage object with the attributes array, affine, spacing, orientation, slice_axis, format, header, datasets, dtype
+    a MedicalImage object with the attributes array, affine, spacing, orientation, slice_axis, format, header, datasets, dtype, geometry
     """
     return _function_call(_F_adapters_medimage_read_image, (), (('source', source, _REQUIRED), ('slice_axis', slice_axis, _FD_F_adapters_medimage_read_image[0])))
 
-_F_adapters_medimage_read_mask = _Function('adapters.medimage.read_mask', {}, result_class=('MedicalImage', ('array', 'affine', 'spacing', 'orientation', 'slice_axis', 'format', 'header', 'datasets', 'dtype'), ()), texts={'header': 'uint8'})
+_F_adapters_medimage_read_mask = _Function('adapters.medimage.read_mask', {}, result_class=('MedicalImage', ('array', 'affine', 'spacing', 'orientation', 'slice_axis', 'format', 'header', ('datasets', 'files'), 'dtype', 'geometry'), ()), texts={'header': 'uint8', 'geometry': 'uint8'})
 _FD_F_adapters_medimage_read_mask = (2,)
 
 
@@ -5815,7 +5821,7 @@ def read_mask(source, *, slice_axis=_FD_F_adapters_medimage_read_mask[0]):
 
     Returns
     -------
-    a MedicalImage object with the attributes array, affine, spacing, orientation, slice_axis, format, header, datasets, dtype
+    a MedicalImage object with the attributes array, affine, spacing, orientation, slice_axis, format, header, datasets, dtype, geometry
     """
     return _function_call(_F_adapters_medimage_read_mask, (), (('source', source, _REQUIRED), ('slice_axis', slice_axis, _FD_F_adapters_medimage_read_mask[0])))
 
@@ -5871,7 +5877,7 @@ def read_pairs(images, masks, classes, *, slice_axis=_FD_F_adapters_medimage_rea
     """
     return _function_call(_F_adapters_medimage_read_pairs, (), (('images', images, _REQUIRED), ('masks', masks, _REQUIRED), ('classes', classes, _REQUIRED), ('slice_axis', slice_axis, _FD_F_adapters_medimage_read_pairs[0]), ('device', device, _FD_F_adapters_medimage_read_pairs[1])))
 
-_F_adapters_medimage_write_nifti = _Function('adapters.medimage.write_nifti', {})
+_F_adapters_medimage_write_nifti = _Function('adapters.medimage.write_nifti', {}, fn_forms={'from_result': {'like': 'geometry'}})
 _FD_F_adapters_medimage_write_nifti = ('uint8',)
 
 
@@ -5884,8 +5890,7 @@ def write_nifti(labels, like, path, *, dtype=_FD_F_adapters_medimage_write_nifti
     Parameters
     ----------
     labels : array (I32/I64/U8/F32/F64)
-    like : int
-        The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file).
+    like : array (U8)
     path : str
         The file to write (.nii or .nii.gz).
     dtype : str or None, default='uint8'
@@ -5895,9 +5900,9 @@ def write_nifti(labels, like, path, *, dtype=_FD_F_adapters_medimage_write_nifti
     -------
     its output
     """
-    return _function_call(_F_adapters_medimage_write_nifti, (('labels', labels),), (('like', like, _REQUIRED), ('path', path, _REQUIRED), ('dtype', dtype, _FD_F_adapters_medimage_write_nifti[0])))
+    return _function_call(_F_adapters_medimage_write_nifti, (('labels', labels), ('like', like)), (('path', path, _REQUIRED), ('dtype', dtype, _FD_F_adapters_medimage_write_nifti[0])))
 
-_F_adapters_medimage_write_dicom = _Function('adapters.medimage.write_dicom', {})
+_F_adapters_medimage_write_dicom = _Function('adapters.medimage.write_dicom', {}, fn_forms={'from_result': {'like': 'geometry'}})
 _FD_F_adapters_medimage_write_dicom = ('Mojolearn segmentation',)
 
 
@@ -5911,8 +5916,7 @@ def write_dicom(labels, like, directory, *, series_description=_FD_F_adapters_me
     Parameters
     ----------
     labels : array (I32/I64/U8/F32/F64)
-    like : int
-        The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM).
+    like : array (U8)
     directory : str
         Directory for the new files (created when missing).
     series_description : str, default='Mojolearn segmentation'
@@ -5922,9 +5926,9 @@ def write_dicom(labels, like, directory, *, series_description=_FD_F_adapters_me
     -------
     its output
     """
-    return _function_call(_F_adapters_medimage_write_dicom, (('labels', labels),), (('like', like, _REQUIRED), ('directory', directory, _REQUIRED), ('series_description', series_description, _FD_F_adapters_medimage_write_dicom[0])))
+    return _function_call(_F_adapters_medimage_write_dicom, (('labels', labels), ('like', like)), (('directory', directory, _REQUIRED), ('series_description', series_description, _FD_F_adapters_medimage_write_dicom[0])))
 
-_F_adapters_medimage_write_mask = _Function('adapters.medimage.write_mask', {})
+_F_adapters_medimage_write_mask = _Function('adapters.medimage.write_mask', {}, fn_forms={'from_result': {'like': 'geometry'}})
 _FD_F_adapters_medimage_write_mask = (None, None)
 
 
@@ -5936,8 +5940,7 @@ def write_mask(labels, like, destination, *, dtype=_FD_F_adapters_medimage_write
     Parameters
     ----------
     labels : array (I32/I64/U8/F32/F64)
-    like : int
-        The image the labels were predicted from (read_image's RESULT handle).
+    like : array (U8)
     destination : str
         A file for a NIfTI image, a directory for a DICOM series.
     dtype : str or None, default=None
@@ -5949,7 +5952,7 @@ def write_mask(labels, like, destination, *, dtype=_FD_F_adapters_medimage_write
     -------
     its output
     """
-    return _function_call(_F_adapters_medimage_write_mask, (('labels', labels),), (('like', like, _REQUIRED), ('destination', destination, _REQUIRED), ('dtype', dtype, _FD_F_adapters_medimage_write_mask[0]), ('series_description', series_description, _FD_F_adapters_medimage_write_mask[1])))
+    return _function_call(_F_adapters_medimage_write_mask, (('labels', labels), ('like', like)), (('destination', destination, _REQUIRED), ('dtype', dtype, _FD_F_adapters_medimage_write_mask[0]), ('series_description', series_description, _FD_F_adapters_medimage_write_mask[1])))
 
 _F_medimg_compute_dice = _Function('medimg.compute_dice', {})
 _FD_F_medimg_compute_dice = (True, True, None, None, None)

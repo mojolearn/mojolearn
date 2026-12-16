@@ -25,7 +25,7 @@ directory the check removes. Expected arrays are the written values in another a
        bytes are refused in their words
     8  oR432 like = read_image([two DICOM files]); write_mask(labels, like, directory, series_description=...) answers
        two files whose labels read_mask reads back; write_mask(dtype=) of a series and write_nifti of it are refused
-The writers' `like` is the read's `_like` output given back as a uint8 array (formats/formats_entry.mojo THE LIKE
+The writers' `like` is the read's `geometry` output given back as a uint8 array (formats/formats_entry.mojo THE LIKE
 FIELD); was the read's RESULT handle, which the Mojo API's function call had already released, so no write was ever
 made from the public name (the file bodies stay checked by checks/native_tests/medimage_formats_check.mojo).
 The NIfTI and DICOM bytes are written with this program's own byte words and gzip (checks/native_tests/parity_a_files.mojo
@@ -410,13 +410,13 @@ def _read_pairs(d: String) raises:
     expect_words(_pairs_refusal(one_i, small_m), "slices of shape", "a mask of other slices")
 
 
-# ---- write_mask, write_nifti and write_dicom, given the image a read returned (its `_like` output)
+# ---- write_mask, write_nifti and write_dicom, given the image a read returned (its `geometry` output)
 
 
-def _like(image: FunctionOutputs) raises -> FunctionArray:
-    """The read's `_like` output as the uint8 array a writer takes as `like` (what every language gives back; Python
+def geometry(image: FunctionOutputs) raises -> FunctionArray:
+    """The read's `geometry` output as the uint8 array a writer takes as `like` (what every language gives back; Python
     gives the MedicalImage itself, read at that field)."""
-    var words = image.get(String("_like"))
+    var words = image.get(String("geometry"))
     var data = List[UInt8](capacity=len(words))
     for i in range(len(words)):  # small-loop(the field's few hundred bytes)
         data.append(UInt8(Int(words[i])))
@@ -449,7 +449,7 @@ def _nifti_write(d: String) raises:
     var image = d + "/image.nii"
     write_bytes(image, _nifti([2, 3, 4], NII_INT16, _c_volume(2, 3, 4), False))
     var read = _read(String("read_image"), image, -1)
-    var like = _like(read)
+    var like = geometry(read)
     # labels (4, 2, 3): slice z, row x, column y, as read_image(slice_axis=2) answered the image
     var labels = List[Int32]()
     for z in range(4):  # small-loop(slices)
@@ -504,7 +504,7 @@ def _dicom_write(d: String) raises:
     var paths: List[String] = [d + "/s0.dcm", d + "/s1.dcm"]
     var read = call(String("adapters.medimage.read_image"), one_key(String("source")), one_value(named_texts(paths)),
                     List[String](), List[FunctionArray]())
-    var like = _like(read)
+    var like = geometry(read)
     var labels: List[Int32] = [0, 1, 2, 3, 3, 2, 1, 0]
     var shape: List[Int] = [2, 2, 2]
     var keys: List[String] = ["destination", "series_description"]

@@ -263,10 +263,6 @@ end
         ML.co_occurrence(typed_array(2, 0), typed_array(1, 10); n_splits = 2, backend = "a", show_progress_bar = false)
         check(last_call(), [("function co_occurrence", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=36"]), ("value n_splits", String["kind=INT", "integer=2"]), ("value backend", String["kind=TEXT", "text=a"]), ("value show_progress_bar", String["kind=BOOL", "number=0"])])
     end
-    @testset "host_model" begin
-        ML.host_model(; path = "a")
-        check(last_call(), [("function host_model", String[]), ("value path", String["kind=TEXT", "text=a"])])
-    end
     @testset "host_predict" begin
         ML.host_predict(typed_array(2, 0); path = "a")
         check(last_call(), [("function host_predict", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value path", String["kind=TEXT", "text=a"])])
@@ -294,6 +290,10 @@ end
     @testset "linalg.svd" begin
         ML.Linalg.svd(typed_array(2, 0); full_matrices = false)
         check(last_call(), [("function linalg.svd", String[]), ("array a", String["rank=2", "shape=2x2", "sum=10"]), ("value full_matrices", String["kind=BOOL", "number=0"])])
+    end
+    @testset "linalg.expm_multiply" begin
+        ML.Linalg.expm_multiply(typed_array(1, 0), typed_array(1, 10); u = typed_array(1, 20), start = 0.5, num = 2, endpoint = true)
+        check(last_call(), [("function linalg.expm_multiply", String[]), ("array A", String["rank=1", "shape=3", "sum=6"]), ("array B", String["rank=1", "shape=3", "sum=36"]), ("array u", String["rank=1", "shape=3", "sum=66"]), ("value start", String["kind=FLOAT", "number=0.5"]), ("value num", String["kind=INT", "integer=2"]), ("value endpoint", String["kind=BOOL", "number=1"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

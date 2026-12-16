@@ -953,7 +953,7 @@ impl<'a> VerifyCheckModel<'a> {
 
 static F_VERIFY_CHECK_MODEL: FunctionCell = FunctionCell::new(c"verify_check_model");
 
-/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 ///
 /// Its outputs: `lu` (data), `piv` (data), `singular` (data), `pair` (data), `a` (data). Optional arguments through [`LuFactor`].
 pub fn lu_factor<'a>(a: impl Into<ArrayRef<'a>>) -> LuFactor<'a> {
@@ -1031,6 +1031,20 @@ impl<'a> LuSolve<'a> {
     pub fn piv(mut self, piv: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"piv", piv.into());
+        self
+    }
+
+    /// the array `a` (F32).
+    pub fn a(mut self, a: impl Into<ArrayRef<'a>>) -> Self {
+        let call = &mut self.call;
+        call.array(c"a", a.into());
+        self
+    }
+
+    /// With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own (default `0`).
+    pub fn pair(mut self, pair: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"pair", Value::Int(pair));
         self
     }
 
@@ -2622,7 +2636,7 @@ static F_CO_OCCURRENCE: FunctionCell = FunctionCell::new(c"co_occurrence");
 
 /// Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
 ///
-/// Its outputs: `model` (scalar). Optional arguments through [`HostModel`].
+/// Its outputs: `model` (data), `model_family` (data). Optional arguments through [`HostModel`].
 pub fn host_model<'a>(path: &str) -> HostModel<'a> {
     let mut call = FunctionCall::new();
     call.value(c"path", Value::Text(path.to_owned()));
@@ -2648,7 +2662,7 @@ impl<'a> HostModel<'a> {
     }
 }
 
-static F_HOST_MODEL: FunctionCell = FunctionCell::new(c"host_model");
+static F_HOST_MODEL: FunctionCell = FunctionCell::formed(c"host_model", &[], &[OutputForm { name: "model", state_rows: true, ..OutputForm::BASE }, OutputForm { name: "model_family", sizes: true, ..OutputForm::BASE }]);
 
 /// Predict on the CPU with a saved model: host_model(path).predict(X).
 ///
@@ -13391,7 +13405,7 @@ pub mod adapters {
 
         /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
         ///
-        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadImage`].
+        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data), `geometry` (data). Optional arguments through [`ReadImage`].
         pub fn read_image<'a>(source: impl Into<Value>) -> ReadImage<'a> {
             let mut call = FunctionCall::new();
             call.value(c"source", source.into());
@@ -13428,7 +13442,7 @@ pub mod adapters {
 
         /// Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
         ///
-        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadMask`].
+        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data), `geometry` (data). Optional arguments through [`ReadMask`].
         pub fn read_mask<'a>(source: impl Into<Value>) -> ReadMask<'a> {
             let mut call = FunctionCall::new();
             call.value(c"source", source.into());
@@ -13550,10 +13564,10 @@ pub mod adapters {
         /// Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
         ///
         /// Its outputs: `path` (data). Optional arguments through [`WriteNifti`].
-        pub fn write_nifti<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, path: &str) -> WriteNifti<'a> {
+        pub fn write_nifti<'a>(labels: impl Into<ArrayRef<'a>>, like: impl Into<ArrayRef<'a>>, path: &str) -> WriteNifti<'a> {
             let mut call = FunctionCall::new();
             call.array(c"labels", labels.into());
-            call.value(c"like", Value::Int(like));
+            call.array(c"like", like.into());
             call.value(c"path", Value::Text(path.to_owned()));
             WriteNifti { call }
         }
@@ -13589,10 +13603,10 @@ pub mod adapters {
         /// Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
         ///
         /// Its outputs: `files` (data). Optional arguments through [`WriteDicom`].
-        pub fn write_dicom<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, directory: &str) -> WriteDicom<'a> {
+        pub fn write_dicom<'a>(labels: impl Into<ArrayRef<'a>>, like: impl Into<ArrayRef<'a>>, directory: &str) -> WriteDicom<'a> {
             let mut call = FunctionCall::new();
             call.array(c"labels", labels.into());
-            call.value(c"like", Value::Int(like));
+            call.array(c"like", like.into());
             call.value(c"directory", Value::Text(directory.to_owned()));
             WriteDicom { call }
         }
@@ -13628,10 +13642,10 @@ pub mod adapters {
         /// Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
         ///
         /// Its outputs: `written` (data). Optional arguments through [`WriteMask`].
-        pub fn write_mask<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, destination: &str) -> WriteMask<'a> {
+        pub fn write_mask<'a>(labels: impl Into<ArrayRef<'a>>, like: impl Into<ArrayRef<'a>>, destination: &str) -> WriteMask<'a> {
             let mut call = FunctionCall::new();
             call.array(c"labels", labels.into());
-            call.value(c"like", Value::Int(like));
+            call.array(c"like", like.into());
             call.value(c"destination", Value::Text(destination.to_owned()));
             WriteMask { call }
         }

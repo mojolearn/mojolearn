@@ -713,7 +713,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "467527544695678062"
+.ml_schema_hash <- "349039788970192323"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -7483,7 +7483,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "cross_vendor.state_hash" = list(arrays = c("state"), outputs = c(sha256 = "data"), lists = c("state"), named = c("state")),
   "cross_vendor.trainer_state_hash" = list(arrays = c(), outputs = c(sha256 = "data")),
   "lu_factor" = list(arrays = c("a"), outputs = c(lu = "data", piv = "data", singular = "data", pair = "data", a = "data")),
-  "lu_solve" = list(arrays = c("lu", "piv", "b"), outputs = c(x = "data")),
+  "lu_solve" = list(arrays = c("lu", "piv", "a", "b"), outputs = c(x = "data")),
   "solve" = list(arrays = c("a", "b"), outputs = c(x = "data", singular = "data")),
   "lstsq" = list(arrays = c("a", "b"), outputs = c(x = "data", residuals = "data", rank = "data", s = "data")),
   "randomized_svd" = list(arrays = c("M"), outputs = c(u = "data", s = "data", vt = "data")),
@@ -7523,7 +7523,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "nhood_enrichment" = list(arrays = c("clusters", "connectivities", "libraries"), outputs = c(zscore = "data", count = "data")),
   "co_occurrence" = list(arrays = c("coords", "clusters"), outputs = c(occ = "data", interval = "data")),
   "adapters.h5ad.read_h5ad" = list(arrays = c(), outputs = c(keys = "data", kinds = "data", elements = "data"), by_key = c("elements")),
-  "host_model" = list(arrays = c(), outputs = c(model = "scalar")),
+  "host_model" = list(arrays = c(), outputs = c(model = "data", model_family = "data"), state_rows = c("model"), sizes = c("model_family")),
   "host_predict" = list(arrays = c("X"), outputs = c(value = "data")),
   "host_predict_proba" = list(arrays = c("X"), outputs = c(value = "data")),
   "image.resize" = list(arrays = c("image"), outputs = c(out = "data")),
@@ -7599,13 +7599,13 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "mcrisk.expected_shortfall" = list(arrays = c("pnl"), outputs = c(expected_shortfall = "data")),
   "mcrisk.monte_carlo_var" = list(arrays = c("weights", "mean", "cov"), outputs = c(value_at_risk = "data", expected_shortfall = "data", k = "data", pnl = "data")),
   "mcrisk.stress_test" = list(arrays = c("positions", "scenarios"), outputs = c(pnl = "data")),
-  "adapters.medimage.read_image" = list(arrays = c(), outputs = c(array = "data", affine = "data", spacing = "data", orientation = "data", slice_axis = "data", format = "data", header = "data", files = "data", dtype = "data"), result_class = list(r_class = "mojolearn_medical_image", parts = list()), texts = list("header" = "uint8")),
-  "adapters.medimage.read_mask" = list(arrays = c(), outputs = c(array = "data", affine = "data", spacing = "data", orientation = "data", slice_axis = "data", format = "data", header = "data", files = "data", dtype = "data"), result_class = list(r_class = "mojolearn_medical_image", parts = list()), texts = list("header" = "uint8")),
+  "adapters.medimage.read_image" = list(arrays = c(), outputs = c(array = "data", affine = "data", spacing = "data", orientation = "data", slice_axis = "data", format = "data", header = "data", files = "data", dtype = "data", geometry = "data"), result_class = list(r_class = "mojolearn_medical_image", parts = list()), texts = list("header" = "uint8", "geometry" = "uint8")),
+  "adapters.medimage.read_mask" = list(arrays = c(), outputs = c(array = "data", affine = "data", spacing = "data", orientation = "data", slice_axis = "data", format = "data", header = "data", files = "data", dtype = "data", geometry = "data"), result_class = list(r_class = "mojolearn_medical_image", parts = list()), texts = list("header" = "uint8", "geometry" = "uint8")),
   "adapters.medimage.one_hot" = list(arrays = c("labels"), outputs = c(out = "data")),
   "adapters.medimage.read_pairs" = list(arrays = c(), outputs = c(X = "data", masks = "data")),
-  "adapters.medimage.write_nifti" = list(arrays = c("labels"), outputs = c(path = "data")),
-  "adapters.medimage.write_dicom" = list(arrays = c("labels"), outputs = c(files = "data")),
-  "adapters.medimage.write_mask" = list(arrays = c("labels"), outputs = c(written = "data")),
+  "adapters.medimage.write_nifti" = list(arrays = c("labels", "like"), outputs = c(path = "data")),
+  "adapters.medimage.write_dicom" = list(arrays = c("labels", "like"), outputs = c(files = "data")),
+  "adapters.medimage.write_mask" = list(arrays = c("labels", "like"), outputs = c(written = "data")),
   "medimg.compute_dice" = list(arrays = c("y_pred", "y"), outputs = c(out = "data")),
   "medimg.compute_iou" = list(arrays = c("y_pred", "y"), outputs = c(out = "data")),
   "medimg.get_confusion_matrix" = list(arrays = c("y_pred", "y"), outputs = c(out = "data")),
@@ -8286,11 +8286,11 @@ cross_vendor$state_hash <- function(state, ...) .ml_function_call("cross_vendor.
 # SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
 cross_vendor$trainer_state_hash <- function(trainer, ...) .ml_function_call("cross_vendor.trainer_state_hash", list(), list(trainer = trainer)[c(!missing(trainer))], list(...))
 
-# LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+# LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 lu_factor <- function(a, ..., numeric_mode = NULL, device = NULL) .ml_function_call("lu_factor", list(a = a), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
 
 # Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-lu_solve <- function(lu_and_piv, b, ..., lu = NULL, piv = NULL, trans = 0, numeric_mode = NULL, device = NULL) .ml_function_call("lu_solve", list(lu = lu, piv = piv, b = b), list(lu_and_piv = lu_and_piv, trans = trans, numeric_mode = numeric_mode, device = device)[c(!missing(lu_and_piv), !missing(trans), !missing(numeric_mode), !missing(device))], list(...))
+lu_solve <- function(lu_and_piv, b, ..., lu = NULL, piv = NULL, a = NULL, pair = 0, trans = 0, numeric_mode = NULL, device = NULL) .ml_function_call("lu_solve", list(lu = lu, piv = piv, a = a, b = b), list(lu_and_piv = lu_and_piv, pair = pair, trans = trans, numeric_mode = numeric_mode, device = device)[c(!missing(lu_and_piv), !missing(pair), !missing(trans), !missing(numeric_mode), !missing(device))], list(...))
 
 # Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal. Its core name is `solve`.
 solve_ <- function(a, b, ..., numeric_mode = NULL, device = NULL) .ml_function_call("solve", list(a = a, b = b), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
@@ -8650,13 +8650,13 @@ adapters_medimage$one_hot <- function(labels, classes, ..., device = NULL) .ml_f
 adapters_medimage$read_pairs <- function(images, masks, classes, ..., slice_axis = 2, device = NULL) .ml_function_call("adapters.medimage.read_pairs", list(), list(images = images, masks = masks, classes = classes, slice_axis = slice_axis, device = device)[c(!missing(images), !missing(masks), !missing(classes), !missing(slice_axis), !missing(device))], list(...))
 
 # Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
-adapters_medimage$write_nifti <- function(labels, like, path, ..., dtype = "uint8") .ml_function_call("adapters.medimage.write_nifti", list(labels = labels), list(like = like, path = path, dtype = dtype)[c(!missing(like), !missing(path), !missing(dtype))], list(...))
+adapters_medimage$write_nifti <- function(labels, like, path, ..., dtype = "uint8") .ml_function_call("adapters.medimage.write_nifti", list(labels = labels, like = like), list(path = path, dtype = dtype)[c(!missing(path), !missing(dtype))], list(...))
 
 # Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
-adapters_medimage$write_dicom <- function(labels, like, directory, ..., series_description = "Mojolearn segmentation") .ml_function_call("adapters.medimage.write_dicom", list(labels = labels), list(like = like, directory = directory, series_description = series_description)[c(!missing(like), !missing(directory), !missing(series_description))], list(...))
+adapters_medimage$write_dicom <- function(labels, like, directory, ..., series_description = "Mojolearn segmentation") .ml_function_call("adapters.medimage.write_dicom", list(labels = labels, like = like), list(directory = directory, series_description = series_description)[c(!missing(directory), !missing(series_description))], list(...))
 
 # Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
-adapters_medimage$write_mask <- function(labels, like, destination, ..., dtype = NULL, series_description = NULL) .ml_function_call("adapters.medimage.write_mask", list(labels = labels), list(like = like, destination = destination, dtype = dtype, series_description = series_description)[c(!missing(like), !missing(destination), !missing(dtype), !missing(series_description))], list(...))
+adapters_medimage$write_mask <- function(labels, like, destination, ..., dtype = NULL, series_description = NULL) .ml_function_call("adapters.medimage.write_mask", list(labels = labels, like = like), list(destination = destination, dtype = dtype, series_description = series_description)[c(!missing(destination), !missing(dtype), !missing(series_description))], list(...))
 
 # Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
 medimg$compute_dice <- function(y_pred, y, include_background = TRUE, ignore_empty = TRUE, num_classes = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("medimg.compute_dice", list(y_pred = y_pred, y = y), list(include_background = include_background, ignore_empty = ignore_empty, num_classes = num_classes, numeric_mode = numeric_mode, device = device)[c(!missing(include_background), !missing(ignore_empty), !missing(num_classes), !missing(numeric_mode), !missing(device))], list(...))

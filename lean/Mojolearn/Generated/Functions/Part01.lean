@@ -78,13 +78,13 @@ end Mojolearn.CrossVendor
 
 namespace Mojolearn
 
-/-- LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve). Arrays: `a` (F32). Python's `lu_factor`; returns its output (several: `Value.fields` by name: lu, piv, singular, pair, a). -/
+/-- LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way. Arrays: `a` (F32). Python's `lu_factor`; returns its output (several: `Value.fields` by name: lu, piv, singular, pair, a). -/
 def luFactor (a : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 95 "lu_factor" (#[("a", (Option.some a))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x. Arrays: `b` (F32), `lu` (F32, optional), `piv` (I32, optional). Python's `lu_solve`; returns its output. -/
-def luSolve (luAndPiv : Arg) (b : NDArray) (lu : Option NDArray := Option.none) (piv : Option NDArray := Option.none) (trans : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 96 "lu_solve" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("b", (Option.some b))]) "lu" lu) "piv" piv) (Runtime.given #[("lu_and_piv", luAndPiv), ("trans", trans), ("numeric_mode", numericMode), ("device", device)] kwargs)
+/-- Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x. Arrays: `b` (F32), `lu` (F32, optional), `piv` (I32, optional), `a` (F32, optional). Python's `lu_solve`; returns its output. -/
+def luSolve (luAndPiv : Arg) (b : NDArray) (lu : Option NDArray := Option.none) (piv : Option NDArray := Option.none) (a : Option NDArray := Option.none) (pair : Arg := .unset) (trans : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 96 "lu_solve" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("b", (Option.some b))]) "lu" lu) "piv" piv) "a" a) (Runtime.given #[("lu_and_piv", luAndPiv), ("pair", pair), ("trans", trans), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal. Arrays: `a` (F32), `b` (F32). Python's `solve`; returns its output (several: `Value.fields` by name: x, singular). -/
 def solve (a : NDArray) (b : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -264,7 +264,7 @@ namespace Mojolearn
 
 /-- Load a saved model for prediction on the CPU: the CPU model chosen from the file's format. Python's `host_model`; returns its output. -/
 def hostModel (path : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 136 "host_model" (#[]) (Runtime.given #[("path", path)] kwargs)
+  (Runtime.functionStates (#["model"] : Array String) (#[] : Array (String × Int64 × String)) #[] =<< Runtime.function 136 "host_model" (#[]) (Runtime.given #[("path", path)] kwargs))
 
 /-- Predict on the CPU with a saved model: host_model(path).predict(X). Arrays: `X` (F32). Python's `host_predict`; returns its output. -/
 def hostPredict (path : Arg) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=

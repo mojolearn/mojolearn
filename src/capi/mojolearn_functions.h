@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 467527544695678062LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 349039788970192323LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1323,7 +1323,7 @@
  */
 
 #define MOJOLEARN_FN_LU_FACTOR "lu_factor"
-/* lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+/* lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32 [n,m]
  *   value  numeric_mode         mode                   construct default null
@@ -1340,9 +1340,11 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  lu                   data       F32 [n,m] (optional)
  *   array  piv                  labels     I32 [p] (optional)
+ *   array  a                    data       F32 [n,m] (optional)
  *   array  b                    data       F32 [r] or [r,k]
  *   value  trans                number                 construct default 0
  *   value  lu_and_piv           number                 construct default null
+ *   value  pair                 number                 construct default 0
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output x                    data   F32 [...]
@@ -1911,7 +1913,8 @@
 /* host_model: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
  *   devices cpu, modes identical, fast
  *   value  path                 ignored                construct default null
- *   output model                scalar I64 
+ *   output model                data   I64 [...]
+ *   output model_family         data   I64 [...]
  */
 
 #define MOJOLEARN_FN_HOST_PREDICT "host_predict"
@@ -2837,6 +2840,7 @@
  *   output header               data   U8 [...]
  *   output files                data   TEXT [...]
  *   output dtype                data   TEXT [...]
+ *   output geometry             data   U8 [...]
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_READ_MASK "adapters.medimage.read_mask"
@@ -2853,6 +2857,7 @@
  *   output header               data   U8 [...]
  *   output files                data   TEXT [...]
  *   output dtype                data   TEXT [...]
+ *   output geometry             data   U8 [...]
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_ONE_HOT "adapters.medimage.one_hot"
@@ -2880,7 +2885,7 @@
 /* adapters.medimage.write_nifti: Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
  *   devices cpu, gpu, modes identical, fast
  *   array  labels               data       I32/I64/U8/F32/F64 [...]
- *   value  like                 number                 construct default null
+ *   array  like                 data       U8 [w]
  *   value  path                 ignored                construct default null
  *   value  dtype                ignored                construct default "uint8"
  *   output path                 data   TEXT [...]
@@ -2890,7 +2895,7 @@
 /* adapters.medimage.write_dicom: Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
  *   devices cpu, gpu, modes identical, fast
  *   array  labels               data       I32/I64/U8/F32/F64 [...]
- *   value  like                 number                 construct default null
+ *   array  like                 data       U8 [w]
  *   value  directory            ignored                construct default null
  *   value  series_description   ignored                construct default "Mojolearn segmentation"
  *   output files                data   TEXT [...]
@@ -2900,7 +2905,7 @@
 /* adapters.medimage.write_mask: Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
  *   devices cpu, gpu, modes identical, fast
  *   array  labels               data       I32/I64/U8/F32/F64 [...]
- *   value  like                 number                 construct default null
+ *   array  like                 data       U8 [w]
  *   value  destination          ignored                construct default null
  *   value  dtype                ignored                construct default null
  *   value  series_description   ignored                construct default null

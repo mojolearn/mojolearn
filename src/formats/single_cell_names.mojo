@@ -56,17 +56,17 @@ def _tasks(count: Int, work: Int) -> Int:
     return host_predict_task_count_work(max(1, count), max(1, work))
 
 
-def names_keys(address: Int, length: Int, count: Int) raises -> List[ScoreLabelKey]:
+def names_keys(address: Int, length: Int, var count: Int) raises -> List[ScoreLabelKey]:
     """The `count` items of a TEXTS value (`length` bytes at `address`, items joined by chr(31)) as UTF-8 keys over the
     caller's bytes. Two parallel passes: each task counts the separators of its byte range, then (after a prefix over
     the tasks) writes the start of every item its range begins. Refused when the separators do not make `count`
-    items."""
+    items. ONE NAME given as a plain str (a TEXT value: its bytes and no item count, `names="g3"`) is the list of that
+    one name, as scikit-learn / AnnData read a single key; an empty list lends no bytes and no items."""
     var keys = List[ScoreLabelKey]()
     if count == 0:
-        if length != 0:
-            raise Error("RuntimeError: mojolearn core: a TEXTS value lent " + String(length)
-                + " bytes and no items")
-        return keys^
+        if length == 0:
+            return keys^
+        count = 1  # one name (a str): was refused "a TEXTS value lent 2 bytes and no items"
     var src = _U8P(unsafe_from_address=address)
     var units = _tasks(length, length)
     var chunk = host_predict_chunk(max(1, length), units)

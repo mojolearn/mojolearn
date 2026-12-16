@@ -387,51 +387,51 @@ typed_check(last_record(), {{'function co_occurrence', {}}, {'array coords', {'r
 end
 
 function t_typed_function_57()
-% host_model
-mojolearn.host_model('path', 'a');
-typed_check(last_record(), {{'function host_model', {}}, {'value path', {'kind=TEXT', 'text=a'}}});
-end
-
-function t_typed_function_58()
 % host_predict
 mojolearn.host_predict('X', typed_array(2, 0), 'path', 'a');
 typed_check(last_record(), {{'function host_predict', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value path', {'kind=TEXT', 'text=a'}}});
 end
 
-function t_typed_function_59()
+function t_typed_function_58()
 % image.map_coordinates
 mojolearn.image.map_coordinates(typed_array(1, 0), typed_array(1, 10), 'order', int64(2), 'cval', 0.5, 'prefilter', false);
 typed_check(last_record(), {{'function image.map_coordinates', {}}, {'array input', {'sum=6'}}, {'array coordinates', {'sum=36'}}, {'value order', {'kind=INT', 'integer=2'}}, {'value cval', {'kind=FLOAT', 'number=0.5'}}, {'value prefilter', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_60()
+function t_typed_function_59()
 % image.spline_filter
 mojolearn.image.spline_filter(typed_array(1, 0), int64(2));
 typed_check(last_record(), {{'function image.spline_filter', {}}, {'array input', {'sum=6'}}, {'value order', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_61()
+function t_typed_function_60()
 % linalg.numeric_mode
 mojolearn.linalg.numeric_mode();
 typed_check(last_record(), {{'function linalg.numeric_mode', {}}});
 end
 
-function t_typed_function_62()
+function t_typed_function_61()
 % linalg.profile
 mojolearn.linalg.profile();
 typed_check(last_record(), {{'function linalg.profile', {}}});
 end
 
-function t_typed_function_63()
+function t_typed_function_62()
 % linalg.dequantize_int15
 mojolearn.linalg.dequantize_int15(typed_array(2, 0), typed_array(2, 10), typed_array(1, 20));
 typed_check(last_record(), {{'function linalg.dequantize_int15', {}}, {'array hi', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array lo', {'rank=2', 'shape=2x2', 'sum=50'}}, {'array exponents', {'sum=66'}}});
 end
 
-function t_typed_function_64()
+function t_typed_function_63()
 % linalg.svd
 mojolearn.linalg.svd(typed_array(2, 0), false);
 typed_check(last_record(), {{'function linalg.svd', {}}, {'array a', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value full_matrices', {'kind=BOOL', 'number=0'}}});
+end
+
+function t_typed_function_64()
+% linalg.expm_multiply
+mojolearn.linalg.expm_multiply(typed_array(1, 0), typed_array(1, 10), 0.5, 'u', typed_array(1, 20), 'num', int64(2), 'endpoint', true);
+typed_check(last_record(), {{'function linalg.expm_multiply', {}}, {'array A', {'sum=6'}}, {'array B', {'sum=36'}}, {'array u', {'sum=66'}}, {'value start', {'kind=FLOAT', 'number=0.5'}}, {'value num', {'kind=INT', 'integer=2'}}, {'value endpoint', {'kind=BOOL', 'number=1'}}});
 end
 
 function t_typed_construction_1()

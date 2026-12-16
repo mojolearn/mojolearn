@@ -1913,6 +1913,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             else:
                 classes.append(member_labels_encode(step_labels, est, codes))
             sequence_step_codes(codes, n_seq, seq_steps, seq_starts, String(""))
+            # the gathered labels are read through `step_labels`' address above (2026-12-16: freed at the call that
+            # filled them, so with lengths classes_ held words of freed memory and the fit was coded against them)
+            _ = len(seq_labels_held)
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
@@ -4387,6 +4390,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         _ = len(predicted)
     _ = sp_held.form  # its CSR, dense copy and record are read through the predict's views (lane sparse)
     _ = len(x_held)  # read through the views above: keep them alive past the metric
+    _ = len(seq_held)  # a per-step y's gathered labels, read through call.y
     _ = len(xg_held)
     _ = len(y_held)
     _ = len(w_held)

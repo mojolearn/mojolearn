@@ -290,10 +290,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := CoOccurrence(typedArray(2, 0), typedArray(1, 10), CoOccurrenceNSplits(2), CoOccurrenceBackend("a"), CoOccurrenceShowProgressBar(false))
 			return err
 		}, []typedLine{{"function co_occurrence", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_splits", []string{"kind=INT", "integer=2"}}, {"value backend", []string{"kind=TEXT", "text=a"}}, {"value show_progress_bar", []string{"kind=BOOL", "number=0"}}}},
-		{"host_model", func() error {
-			_, err := HostModel(HostModelPath("a"))
-			return err
-		}, []typedLine{{"function host_model", nil}, {"value path", []string{"kind=TEXT", "text=a"}}}},
 		{"host_predict", func() error {
 			_, err := HostPredict(typedArray(2, 0), HostPredictPath("a"))
 			return err
@@ -322,6 +318,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := LinalgSvd(typedArray(2, 0), LinalgSvdFullMatrices(false))
 			return err
 		}, []typedLine{{"function linalg.svd", nil}, {"array a", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value full_matrices", []string{"kind=BOOL", "number=0"}}}},
+		{"linalg.expm_multiply", func() error {
+			_, err := LinalgExpmMultiply(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), LinalgExpmMultiplyStart(0.5), LinalgExpmMultiplyNum(2), LinalgExpmMultiplyEndpoint(true))
+			return err
+		}, []typedLine{{"function linalg.expm_multiply", nil}, {"array A", []string{"rank=1", "shape=3", "sum=6"}}, {"array B", []string{"rank=1", "shape=3", "sum=36"}}, {"array u", []string{"rank=1", "shape=3", "sum=66"}}, {"value start", []string{"kind=FLOAT", "number=0.5"}}, {"value num", []string{"kind=INT", "integer=2"}}, {"value endpoint", []string{"kind=BOOL", "number=1"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {
