@@ -16,8 +16,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"  # the Mojo import root (2026-12-09): ROOT_MODULE and the closure are relative to it
-sys.path.insert(0, str(REPO / "packaging" / "native"))
 sys.path.insert(0, str(REPO / "tools"))
+sys.path.insert(0, str(REPO / "tools" / "ops"))
 import stage  # noqa: E402
 
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"

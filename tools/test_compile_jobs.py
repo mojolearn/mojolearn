@@ -65,7 +65,7 @@ def tooling_lines():
 def test_the_scan_reaches_beyond_tools_and_bindings():
     rels = {rel for rel, _ in tooling_files()}
     for rel in ("tools/native_only_smoke.py", "bench/ensemble/quiet_window.py",
-                "packaging/native/validate.sh", ".github/workflows/native-only-smoke.yml", "pixi.toml"):
+                "docs-site/tools/build.sh", ".github/workflows/native-only-smoke.yml", "pixi.toml"):
         assert rel in rels, rel
     assert not any(TOOLING_SKIP.search(rel) for rel in rels)
 

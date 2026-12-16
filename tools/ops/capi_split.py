@@ -34,7 +34,7 @@ tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh withou
                                              tools/ops/core_verify_column.sh --reuse-unchanged
 
 STAGING. The closure of the C root and of every unit's rows is staged from the checkout exactly as capi_build.sh
-stages the single library (packaging/native/stage.py `sources`: no adapter, no Python), then the split files are
+stages the single library (tools/ops/stage.py `sources`: no adapter, no Python), then the split files are
 added: core/split_unit.mojo, the unit roots (capi/split/unit_<unit>.mojo), the front overlay (capi/split/front/...)
 OVER the originals it names, and core/split_unit_names.mojo, core/split_unit_map_families.mojo and
 core/split_unit_map_tables.mojo GENERATED from the map (never committed; `STAGE_GENERATED`). Every root of
@@ -91,8 +91,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 #: the Mojo import root (2026-12-09, the move under src/): every module path of the map and below is relative to it
 SRC = REPO / "src"
-sys.path.insert(0, str(REPO / "tools" / "ops"))
-sys.path.insert(0, str(REPO / "packaging" / "native"))
+sys.path.insert(0, str(REPO / "tools" / "ops"))  # (stage.py lives here too)
 if str(REPO / "tools") not in sys.path:  # bincache (`closure`, as `stage`); last, so tools/ops and stage win a name
     sys.path.append(str(REPO / "tools"))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the host's cores and memory: reused)
@@ -427,7 +426,7 @@ def stage(m, dest, unbuilt=()):
     `unbuilt`: further import names the staging walk does not follow and does not require (tools/ops/core_reach.py
     THE BUDGET passes the modules a build writes and git never holds, so that the tracked source is staged the same
     with or without them; a build passes none: it stages what it compiles)."""
-    import stage as native_stage  # packaging/native/stage.py
+    import stage as native_stage  # tools/ops/stage.py
     entries = [ROOT_MODULE]
     for u in m["units"]:
         entries += u["member_rows"] + u["function_rows"]
@@ -492,7 +491,7 @@ def stage(m, dest, unbuilt=()):
 
 
 def closure(tree, rel):
-    """The staged modules `rel` reaches, read as `stage` stages them (packaging/native/stage.py `sources`: tools/bincache.py
+    """The staged modules `rel` reaches, read as `stage` stages them (tools/ops/stage.py `sources`: tools/bincache.py
     parse_imports and resolve, and every package initializer above each file), and every import it could not find
     (`(file, module)`).
     AUDIT w53-core-reach (2026-12-13): this walk was capi_fanout_check.imports_of, which reads only imports at the start
@@ -501,7 +500,7 @@ def closure(tree, rel):
     (`from a.b import c` compiles a/__init__.mojo and a/b/__init__.mojo). The compiler reads both, so the verify key and
     THE SEAMS digested less than a library compiles: an edit of such a file moved no key, the one defect a reuse key must
     not have. One directory listing per directory per walk (`listings`)."""
-    import bincache  # tools/ (on the path through packaging/native/stage.py's own insert, and below)
+    import bincache  # tools/ (on the path through tools/ops/stage.py's own insert, and below)
     tree = Path(tree)
     listings = {}
     seen, order, missing = {tree / rel}, [tree / rel], []
@@ -1360,7 +1359,7 @@ KEY_TOOLCHAIN = ("pixi.toml", "pixi.lock")
 #: compile flags are keyed apart, `target_flags`) or to the OWNED HOST MATH stage (host_math.py renames the libm
 #: imports of every identical library and links libMojolearnMath built from portable_math.c) moves the bits of every
 #: lane and kept every key, so a reuse would have taken a stale verdict. The staging (`stage` here,
-#: packaging/native/stage.py) is not listed: the key reads the staged tree itself, so a staging change that moves a
+#: tools/ops/stage.py) is not listed: the key reads the staged tree itself, so a staging change that moves a
 #: compiled byte moves the key and one that does not, does not. Repo-relative; a missing file hashes as "-".
 #: AUDIT cicd-eval (2026-12-10): the list held capi_build.sh and the host math stage only; the split build's own
 #: per-unit passes (capi_split.py `build`: the PTX .rn pin, the native-cubin fatbin with the pinned ptxas, the host

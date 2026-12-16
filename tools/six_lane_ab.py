@@ -376,8 +376,8 @@ def compile_jobs(args):
             hardware['requested_native_accelerator']=accelerator
     target_track=('nvidia-'+args.nvidia_target if args.vendor=='nvidia' else 'amd-'+args.accelerator if args.vendor=='amd' else args.vendor or 'apple-host')
     manifest=dict(target_track=target_track,schema='mojolearn.six-lane-build-campaign/1',source_sha=source,compiler=str(compiler),compiler_sha256=digest(compiler),compiler_version=version,hardware=hardware,build_plan_sha256=digest(args.plan),records=[],qualification='No runtime, identity, quality or performance execution')
-    # the core library's source closure (packaging/native/stage.py sources: what capi_build.sh stages and compiles)
-    sys.path.insert(0,str(ROOT/'packaging'/'native'))
+    # the core library's source closure (tools/ops/stage.py sources: what capi_build.sh stages and compiles)
+    sys.path.insert(0,str(ROOT/'tools'/'ops'))
     import stage
     # staged from src/, the Mojo import root (2026-12-09): the closure's names are import-root-relative
     closure=sorted(str(p.relative_to(ROOT/'src')) for p in stage.sources(ROOT/'src',[CORE_ROOT],adapter_tops=set(stage.ADAPTER_TOPS)-{'capi'}))

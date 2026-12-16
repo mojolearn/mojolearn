@@ -4,7 +4,7 @@
 
 from std.sys.compile import is_defined
 from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
-from core.package_profile import NATIVE_PACKAGE, identical_mode_enabled
+from core.package_profile import identical_mode_enabled
 # The numeric seams below read the rows of the mode policy table, never the
 # mode as a whole: `not ROW_X` is the constant `GLOBAL_NUMERIC_MODE ==
 # NUMERIC_IDENTICAL` in an identical build and in the legacy fast build, so
@@ -49,7 +49,9 @@ struct NumericMode(Copyable, Movable):
     @staticmethod
     def default() -> Self:
         """Return the distribution's default numeric mode."""
-        return Self(GLOBAL_NUMERIC_MODE if NATIVE_PACKAGE else NUMERIC_FAST)
+        # (was `GLOBAL_NUMERIC_MODE if NATIVE_PACKAGE else NUMERIC_FAST`; NATIVE_PACKAGE was always False outside the
+        # deleted native Mojo package, so every build answered NUMERIC_FAST here, as it still does)
+        return Self(NUMERIC_FAST)
 
     def deterministic_flush(self) -> Bool:
         """NUMERIC ROW."""

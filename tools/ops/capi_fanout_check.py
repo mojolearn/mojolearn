@@ -225,8 +225,8 @@ def main():
     # the AnnData / MuData tables the planner embeds (gitignored; lane extras-into-core, audit 2026-12-09)
     subprocess.run([sys.executable, "tools/ops/embed_framework_tables.py"], check=True, stdout=subprocess.DEVNULL)
 
-    sys.path.insert(0, str(repo / "packaging" / "native"))
-    import stage  # noqa: E402  (the same staging as capi_build.sh)
+    sys.path.insert(0, str(repo / "tools" / "ops"))
+    import stage  # noqa: E402  (the same staging as capi_build.sh: tools/ops/stage.py)
 
     tree = Path(tempfile.mkdtemp(prefix="capi_fanout_"))
     try:

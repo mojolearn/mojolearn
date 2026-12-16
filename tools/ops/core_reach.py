@@ -21,7 +21,7 @@ Reads the split build itself, never an approximation of it: the tree is tools/op
 and every unit's closure, the front overlay over the originals, the generated unit map and schema-hook forms, the unit
 roots), the roots are the ones `stage` returns (the front and every unit whose root is written), and the import graph
 is tools/ops/check_sources.py SourceGraph over that tree (tools/bincache.py parse_imports / resolve: the parser and
-resolver packaging/native/stage.py stages by, so a function-scope import and every package initializer the compiler
+resolver tools/ops/stage.py stages by, so a function-scope import and every package initializer the compiler
 reads are followed) plus each file's parent package initializers (stage.sources adds them).
 
 Writes into DIR (nothing printed but the summary):
@@ -100,7 +100,7 @@ BUDGET_MARGIN_PERCENT = 2.0
 def import_graph(tree: Path, roots: list[str], workers: int) -> dict[str, tuple[str, ...]]:
     """{file: the files it imports} (tree-relative, posix) of every file reachable from `roots` in `tree`: SourceGraph's
     parse (bincache.parse_imports / resolve, worker processes) plus each file's parent package initializers, as
-    packaging/native/stage.py stages them."""
+    tools/ops/stage.py stages them."""
     tree = Path(tree).resolve()
     g = check_sources.SourceGraph(tree, workers=workers)
     adj: dict[str, tuple[str, ...]] = {}

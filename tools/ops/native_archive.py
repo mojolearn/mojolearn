@@ -73,7 +73,7 @@ CPP_CMAKE_FILES = ("mojolearnConfig.cmake", "mojolearn_target.cmake")
 CPP_CMAKE_VERSION = "mojolearnConfigVersion.cmake"
 CPP_CMAKE_PLACE = "lib/cmake/mojolearn"
 #: THE MOJO API WITHOUT A CHECKOUT (2026-12-15): src/mojo_api precompiled (`mojo precompile`, Mojo 1.2.0: the form
-#: packaging/native/build.sh and pixi's build-pkg task use; non-elaborated code, so the program that imports it is
+#: pixi's build-pkg task uses; non-elaborated code, so the program that imports it is
 #: compiled for its own target, by the same Mojo version) into the core archive at lib/mojo/<MOJO_PACKAGE>; a program
 #: imports it as from the checkout (`from mojo_api.estimators_generated import KMeans`) with `-I <prefix>/lib/mojo`
 MOJO_API = ROOT / "src" / "mojo_api"

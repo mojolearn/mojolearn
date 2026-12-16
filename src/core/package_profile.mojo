@@ -2,11 +2,6 @@
 """Compile-time defaults for the distribution being built."""
 
 from std.sys.compile import is_defined
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-
-# The native package builder changes only this distribution setting to True.
-# Existing wheel and measurement builds keep their explicit mode flags.
-comptime NATIVE_PACKAGE = False
 
 # THE FAST-ROWS SET (lanes fx-mode-policy-core, fx-fast-selector, fx-fast-set-build).
 # `fast` is `identical` with named relaxations switched on, so a fast set off
@@ -44,15 +39,7 @@ comptime MODE_FAST_ROWS = is_defined["MOJOLEARN_MODE_FAST_ROWS"]()
 
 
 def identical_mode_enabled() -> Bool:
-    comptime if NATIVE_PACKAGE:
-        comptime assert not (
-            is_defined["MOJOLEARN_NUMERIC_FAST"]()
-            and is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()
-        ), "select only one numeric mode"
-        comptime assert not (MODE_FAST_ROWS and is_defined["MOJOLEARN_NUMERIC_FAST"]()), "MOJOLEARN_MODE_FAST_ROWS is the identical kernels with the contract off; it is not combined with MOJOLEARN_NUMERIC_FAST"
-        comptime if is_defined["MOJOLEARN_NUMERIC_FAST"]():
-            comptime assert TARGET_HAS_APPLE_GPU, "fast mode requires an Apple GPU target"
-            return False
-        return True
+    # (NATIVE_PACKAGE and its branch, the native Mojo package's own mode rules, went with packaging/native/: that
+    # builder was the only one that set it True, so every build took the line below already.)
     comptime assert not MODE_FAST_ROWS or is_defined["MOJOLEARN_NUMERIC_IDENTICAL"](), "MOJOLEARN_MODE_FAST_ROWS is the identical kernels with the contract off: build it as the identical tier (-D MOJOLEARN_NUMERIC_IDENTICAL=1), not as a legacy fast build"
     return is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()

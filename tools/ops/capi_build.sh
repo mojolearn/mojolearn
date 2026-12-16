@@ -18,7 +18,7 @@
 #   MODE").
 #
 #   1. stages capi/mojolearn_core_capi.mojo's import closure, and nothing else, into a fresh directory
-#      (packaging/native/stage.py `sources`, which REFUSES a closure file importing Python or bindings/), so the
+#      (tools/ops/stage.py `sources`, which REFUSES a closure file importing Python or bindings/), so the
 #      compile physically sees no bindings/ and no python/;
 #   2. builds it there: mojo build --emit shared-lib with the column's and the mode's defines;
 #   3. lists the exported mojolearn_* symbols (nm -gU / nm -D --defined-only) and fails when one function
@@ -227,7 +227,7 @@ python3 - "$stage_dir" "$root" <<'PY'
 import shutil
 import sys
 from pathlib import Path
-sys.path.insert(0, "packaging/native")
+sys.path.insert(0, "tools/ops")
 import stage  # noqa: E402
 
 # the Mojo import root (2026-12-09, the move under src/): the closure is staged import-root-relative, so the stage's
