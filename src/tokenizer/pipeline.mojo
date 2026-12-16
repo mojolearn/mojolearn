@@ -22,6 +22,7 @@ properties (transformer/hf_tokenizer_core.mojo `_byte_level_form`).
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
+from core.sha256 import sha256_hex
 from tokenizer.added_tokens import AddedTokens
 from tokenizer.bpe_model import bpe_model_append, BpeScratch
 from tokenizer.decode_steps import (
@@ -224,6 +225,11 @@ def pipeline_pieces(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special
                 at_start = False
             section = rewritten^
         p.added.split(Span(section), False, not at_start, allow_special, p.tables, pieces)
+    return _pre_run(p, pieces^)
+
+
+def _pre_run(p: Pipeline, var pieces: Pieces) raises -> Pieces:
+    """The pre-tokenizer's steps over the pieces, each step over what the one before it left."""
     for s in range(len(p.pre)):  # small-loop(the pre-tokenizer's steps)
         var cut = Pieces()
         cut.text.reserve(len(pieces.text))
@@ -298,6 +304,29 @@ def pipeline_ids(m: TokenModel, pieces: Pieces) raises -> List[Int]:
     return ids^
 
 
+def pipeline_pretokenize(p: Pipeline, data: List[UInt8], mut offsets: List[Int]) raises -> List[UInt8]:
+    """The pre-tokenizer alone over `data` (no normalizer, no added token): its
+    pieces back to back and their m + 1 offsets. When its last step is the byte
+    alphabet the pieces are read back as the bytes they spell."""
+    var whole = Pieces()
+    whole.add(Span(data), True)
+    var pieces = _pre_run(p, whole^)
+    var n = len(p.pre)
+    var spelled = n > 0 and p.pre[n - 1].kind == PRE_BYTE_LEVEL
+    var text = List[UInt8](capacity=len(pieces.text))
+    offsets.append(0)
+    for k in range(pieces.count()):  # small-loop(the pieces of one text)
+        var one = TokenTexts()
+        one.add(Span(pieces.text)[pieces.starts[k] : pieces.end(k)])
+        if spelled:
+            var bytes = decode_byte_level_bytes(one)
+            text.extend(Span(bytes))
+        else:
+            text.extend(Span(one.text))
+        offsets.append(len(text))
+    return text^
+
+
 def pipeline_encode(p: Pipeline, text: List[UInt8], is_text: Bool, allow_special: Bool) raises -> List[Int]:
     """The text's ids, without the post-processor's special tokens."""
     return pipeline_ids(p.model, pipeline_pieces(p, text, is_text, allow_special))
@@ -346,3 +375,33 @@ def pipeline_decode(p: Pipeline, ids: List[Int], skip_special: Bool = False) rai
         decoder_apply(p.decoder[s], tokens, rewritten)
         tokens = rewritten^
     return tokens.text.copy()
+
+
+def pipeline_fingerprint(p: Pipeline, tail: Span[UInt8, _]) -> String:
+    """SHA-256 hex of what decides the ids and the text: the file's steps and
+    model options, every vocabulary entry with its id (and a Unigram's score),
+    the merges in order, then `tail` (the ids the post-processor puts around a
+    text, the Unicode version)."""
+    var stream = p.settings.copy()
+    for e in range(p.model.vocab.count()):  # driver-loop: over vocabulary entries, once per fingerprint
+        var at = p.model.vocab.offset[e]
+        var n = p.model.vocab.length[e]
+        var head = String(p.model.vocab.ids[e]) + ":" + String(n) + ":"
+        stream.extend(head.as_bytes())
+        stream.extend(Span(p.model.vocab.arena)[at : at + n])
+    if p.model.unigram:
+        ref scores = p.model.unigram.value().score
+        for e in range(len(scores)):  # driver-loop: over vocabulary entries, once per fingerprint
+            var word = String(scores[e]) + ";"
+            stream.extend(word.as_bytes())
+    # the merge of each position, whatever place the hash gave it
+    var listed = List[Int](length=len(p.model.merge_key), fill=-1)
+    for slot in range(len(p.model.merge_key)):  # driver-loop: over the merge table, once per fingerprint
+        if p.model.merge_key[slot] >= 0:
+            listed[p.model.merge_value[slot] >> 31] = slot
+    for rank in range(len(listed)):  # driver-loop: over the merges, once per fingerprint
+        if listed[rank] >= 0:
+            var word = String(p.model.merge_key[listed[rank]]) + "," + String(p.model.merge_value[listed[rank]]) + ";"
+            stream.extend(word.as_bytes())
+    stream.extend(tail)
+    return sha256_hex(stream)
