@@ -13,8 +13,9 @@ gives the same ids. NFC normalization stays in the door's UNPACK on both sides.
 THE TABLE (`VocabGpuTable`) is uploaded ONCE, when a Tokenizer is built with device='gpu': the rank
 table (arena, offsets, lengths, hash buckets), the pinned Unicode class tables, the added tokens
 (content arena, offsets, lengths, ids, in the host's order: longest first, then by bytes) and the
-id -> added-token map. It lives in this image (`alloc`), addressed by the handle word the door
-keeps on its `VocabHandle`, and is freed through the entry when that handle goes.
+id -> added-token map. It lives in this image (`alloc`), addressed by the handle word the
+Tokenizer keeps (transformer/hf_tokenizer_core.mojo `HfTokenizer.gpu_table`), and is freed when the
+Tokenizer is released (`vocab_gpu_free`).
 
 ENCODE (`vocab_gpu_encode_device`):
 
@@ -581,7 +582,7 @@ def _table(handle: Int) raises -> VocabGpuPtr:
 
 
 def vocab_gpu_load(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
-    """TOK_GPU_OP_VOCAB_LOAD: the tables uploaded once; the handle word (this image's heap address
+    """The tables uploaded once; the handle word (this image's heap address
     of the `VocabGpuTable`) is the result."""
     var ctx = bpe_gpu_ctx()
     var table = VocabGpuTable(ctx, a[0], p[0], a[1], a[2], p[1], a[3], p[2], p[3], a[4], p[4], a[5], a[6],
@@ -592,7 +593,7 @@ def vocab_gpu_load(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
 
 
 def vocab_gpu_load_tokenizer(tok: VocabTokenizer) raises -> Int:
-    """A host `VocabTokenizer`'s tables uploaded once (TOK_GPU_OP_VOCAB_LOAD's words built from it): the one
+    """A host `VocabTokenizer`'s tables uploaded once (the load words built from it): the one
     place the words are laid out, for the Tokenizer's construction (transformer/hf_tokenizer_core.mojo) and the
     GPU identity check."""
     ref ranks = tok.ranks
@@ -620,14 +621,14 @@ def vocab_gpu_load_tokenizer(tok: VocabTokenizer) raises -> Int:
 
 
 def vocab_gpu_free(handle: Int) raises:
-    """TOK_GPU_OP_VOCAB_FREE: the device buffers and the table released."""
+    """The device buffers and the table released."""
     var table = _table(handle)
     table.unsafe_deinit_pointee()
     table.free()
 
 
 def vocab_gpu_encode(handle: Int, text_addr: Int, n: Int, allow: Bool, ids_addr: Int) raises -> Int:
-    """TOK_GPU_OP_VOCAB_ENCODE on host text: uploaded once, `vocab_gpu_encode_device`, the ids
+    """Encode on host text: uploaded once, `vocab_gpu_encode_device`, the ids
     (int32, room for max(n, 1) at `ids_addr`) and the state words read back once. Returns the id
     count; a missing rank is refused in the host's words."""
     var table = _table(handle)
@@ -656,7 +657,7 @@ def vocab_gpu_encode(handle: Int, text_addr: Int, n: Int, allow: Bool, ids_addr:
 
 
 def vocab_gpu_decode(handle: Int, ids_addr: Int, nids: Int, out_addr: Int, cap: Int) raises -> Int:
-    """TOK_GPU_OP_VOCAB_DECODE: the ids (int64) uploaded once, the gather on the device, the bytes
+    """Decode: the ids (int64) uploaded once, the gather on the device, the bytes
     (room `cap` at `out_addr`) read back once. Returns the byte count, or -1 - p for the first id at
     position p that is neither an added token nor a rank (nothing is written then)."""
     var table = _table(handle)

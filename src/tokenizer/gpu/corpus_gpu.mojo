@@ -45,12 +45,10 @@ from core.entry_table import entry_op_plain
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from tokenizer.tokenizer_gpu_entry_table import (
-    TOK_GPU_OP_CORPUS_ENCODE, TOK_GPU_OP_CORPUS_TRAIN, TOK_GPU_OP_VOCAB_CUT, TOK_GPU_OP_VOCAB_DECODE,
-    TOK_GPU_OP_VOCAB_ENCODE, TOK_GPU_OP_VOCAB_FREE, TOK_GPU_OP_VOCAB_LOAD,
+    TOK_GPU_OP_CORPUS_ENCODE, TOK_GPU_OP_CORPUS_TRAIN, TOK_GPU_OP_VOCAB_CUT,
     TOK_GPU_OP_BPE_LOAD, TOK_GPU_OP_BPE_ENCODE, TOK_GPU_OP_BPE_DECODE, TOK_GPU_OP_BPE_FREE, TOK_GPU_OP_BPE_TRAIN,
     TOK_GPU_OP_BPE_TRAINED_SIZES, TOK_GPU_OP_BPE_TRAINED_COPY, TOK_GPU_OP_BPE_TRAINED_FREE,
 )
-from tokenizer.gpu.vocab_gpu import vocab_gpu_decode, vocab_gpu_encode, vocab_gpu_free, vocab_gpu_load
 from tokenizer.gpu.bpe_gpu_entry import (
     bpe_gpu_handle_load, bpe_gpu_handle_encode, bpe_gpu_handle_decode, bpe_gpu_handle_free, bpe_gpu_trained_train,
     bpe_gpu_trained_sizes, bpe_gpu_trained_copy, bpe_gpu_trained_free,
@@ -383,22 +381,6 @@ def _corpus_gpu_entry_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if na != 6 or np != 4 or p[1] < 0:
                 raise Error("tokenizer gpu entry: corpus encode takes 6 addresses and 4 words")
             value = corpus_gpu_encode(a[0], p[0], _words(a[1], p[1]), p[2], a[2], p[3], a[3], a[4], a[5])
-        elif op == TOK_GPU_OP_VOCAB_LOAD:
-            if na != 12 or np != 10:
-                raise Error("tokenizer gpu entry: vocab load takes 12 addresses and 10 words")
-            value = vocab_gpu_load(a, p)
-        elif op == TOK_GPU_OP_VOCAB_ENCODE:
-            if na != 3 or np != 2 or p[0] < 0:
-                raise Error("tokenizer gpu entry: vocab encode takes 3 addresses and 2 words")
-            value = vocab_gpu_encode(a[0], a[1], p[0], p[1] != 0, a[2])
-        elif op == TOK_GPU_OP_VOCAB_DECODE:
-            if na != 3 or np != 2 or p[0] < 0 or p[1] < 0:
-                raise Error("tokenizer gpu entry: vocab decode takes 3 addresses and 2 words")
-            value = vocab_gpu_decode(a[0], a[1], p[0], a[2], p[1])
-        elif op == TOK_GPU_OP_VOCAB_FREE:
-            if na != 1:
-                raise Error("tokenizer gpu entry: vocab free takes 1 address")
-            vocab_gpu_free(a[0])
         elif op == TOK_GPU_OP_VOCAB_CUT:
             # `models.tokenizer.pretokenize(device="gpu")` (lane vdl-pretok): the pattern code is
             # admitted here for every n (the device cut only reads it when there are bytes).
