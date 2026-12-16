@@ -374,10 +374,9 @@ def host_point_estimate(
             raise Error(
                 "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
                 " column of the sample is constant, so the correlation is"
-                " undefined. SciPy returns NaN and warns; this lane refuses,"
-                " because resample.point is a recorded card stage and a"
-                " computed NaN carries the vendor's payload (IDENTITY_PATHS"
-                " row 39 FACT 2)."
+                " undefined. In identical mode this is refused (in fast"
+                " mode the estimate is NaN, as SciPy returns): a computed"
+                " NaN is not the same bits on every device."
             )
         return ftz(
             identical_div(
@@ -496,7 +495,7 @@ def host_bootstrap(
         )
     if statistic == STAT_STD and n < 2:
         raise Error(
-            "bootstrap: statistic 'std' is ddof=1 (DEVIATION 1697) and needs"
+            "bootstrap: statistic 'std' is the sample standard deviation (ddof=1) and needs"
             " at least 2 observations; got n=" + String(n)
         )
     if len(x) < n * n_features:
@@ -512,11 +511,7 @@ def host_bootstrap(
             raise Error(
                 "bootstrap: the sample contains NaN or infinity at position "
                 + String(i)
-                + ". Every stage of this lane is a recorded card stage and a"
-                " computed NaN carries the vendor's payload (IDENTITY_PATHS"
-                " row 39 FACT 2), so non-finite input is refused before any"
-                " launch -- the same rule kde/ applies in DEVIATION 604 and"
-                " sklearn's validate_data applies as 'contains NaN'."
+                + "; every value of the sample must be finite."
             )
     if confidence_level <= Float32(0.0) or confidence_level >= Float32(1.0):
         raise Error(
@@ -534,10 +529,8 @@ def host_bootstrap(
                 + String(n_resamples * n)
                 + " exceeds RESAMPLE_MAX_SORT_CELLS = "
                 + String(RESAMPLE_MAX_SORT_CELLS)
-                + ". Batch the run with r_first (the answers are"
-                " bit-identical to the unbatched ones, which is DEVIATION"
-                " 1690(b)), or close this refusal by streaming the"
-                " materialised segments through the sort in tiles."
+                + ". Run the resamples in batches with r_first (the"
+                " answers have the same bits as one run)."
             )
         if statistic == STAT_QUANTILE:
             if q_or_prop < Float32(0.0) or q_or_prop > Float32(1.0):
@@ -642,8 +635,8 @@ def _host_unpaired_validate(
             if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
                 raise Error(
                     "bootstrap: sample " + String(k) + " contains NaN or"
-                    " infinity at position " + String(i) + " (refused before"
-                    " any launch, IDENTITY_PATHS row 39 FACT 2)"
+                    " infinity at position " + String(i) + "; every value must"
+                    " be finite"
                 )
     if confidence_level <= Float32(0.0) or confidence_level >= Float32(1.0):
         raise Error(
@@ -753,8 +746,8 @@ def _host_perm_samples_validate(
             if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
                 raise Error(
                     "permutation_test: sample " + String(k) + " contains NaN"
-                    " or infinity at position " + String(i) + " (refused"
-                    " before any launch, IDENTITY_PATHS row 39 FACT 2)"
+                    " or infinity at position " + String(i) + "; every value"
+                    " must be finite"
                 )
 
 

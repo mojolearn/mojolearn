@@ -188,8 +188,7 @@ def method_from_name(name: String) raises -> Int:
     raise Error(
         "bootstrap: unknown method '"
         + name
-        + "'. SciPy's three are 'percentile', 'basic' and 'BCa' (DEVIATION"
-        " 1699, intervals.mojo)."
+        + "'; it is one of 'percentile', 'basic' and 'BCa', as in SciPy."
     )
 
 
@@ -635,10 +634,9 @@ def bca_accel_of(num: Float32, den: Float32) raises -> Float32:
         raise Error(
             "bootstrap: the BCa acceleration is 0/0 -- every leave-one-out"
             " statistic is identical, so the sample is constant under this"
-            " statistic. SciPy returns NaN and raises DegenerateDataWarning;"
-            " this lane refuses, because resample.bca.ahat is a recorded card"
-            " stage and a computed NaN carries the vendor's payload"
-            " (IDENTITY_PATHS row 39 FACT 2)."
+            " statistic. In identical mode this is refused (in fast mode the"
+            " interval is NaN, as SciPy returns): a computed NaN is not the"
+            " same bits on every device. Use method='percentile'."
         )
     var den32 = ftz(identical_mul(den, ftz(identical_sqrt(den))))
     return ftz(identical_div(ftz(identical_div(num, den32)), Float32(6.0)))
@@ -708,8 +706,8 @@ def bca_interval(
             "bootstrap: the BCa interval cannot be calculated: the bias"
             " percentile is " + String(z0p) + " (every bootstrap replicate"
             " lies on one side of the point estimate), so z0 = ndtri(z0p) is"
-            " infinite. SciPy returns NaN endpoints with a"
-            " DegenerateDataWarning here; this lane refuses. Use"
+            " infinite. In identical mode this is refused (in fast mode the"
+            " endpoints are NaN, as SciPy returns). Use"
             " method='percentile' or more resamples."
         )
     var z0 = identical_ndtri(z0p)
@@ -730,7 +728,8 @@ def bca_interval(
         raise Error(
             "bootstrap: the BCa interval cannot be calculated: an adjusted"
             " level is NaN (z0 = " + String(z0) + ", a_hat = " + String(a_hat)
-            + "). SciPy returns NaN endpoints here; this lane refuses."
+            + "). In identical mode this is refused (in fast mode the"
+            " endpoints are NaN, as SciPy returns). Use method='percentile'."
         )
     var lo = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha_1)
     var hi = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha_2)
