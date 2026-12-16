@@ -32,6 +32,17 @@ tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh withou
                                              staged closure, the front's less the verify index, the unit's
                                              references, the flags, the toolchain pin): read by
                                              tools/ops/core_verify_column.sh --reuse-unchanged
+    capi_split.py audit --target T --mode M --out-dir DIR [--files a.so,b.so]
+                                             the audits `build` runs on a library after its compile, rewriting
+                                             nothing, for libraries this build did not compile (`audit_library`: a
+                                             library placed from the unit store into a directory that ships)
+
+THE BUILT BYTES (2026-12-16; tools/ops/built_bytes.py). Each library `build` records in units.json also carries
+`code_sha256` (a unit's row; the front's record beside its seams and sha256): the digest of its bytes with its build id
+and this build's own paths (the staging directory, the checkout, the toolchain's environment) read as fixed words, so
+two builds of the same code on one box have the same digest where their raw sha256 never do (each job's worktree is
+in every library's runtime search path). The evidence rows that run only the built library are carried by it
+(tools/ops/verdict_table.py CARRIED BY BUILT BYTES; tools/release_changed.py), and `keys` writes it into the keys file.
 
 STAGING. The closure of the C root and of every unit's rows is staged from the checkout exactly as capi_build.sh
 stages the single library (tools/ops/stage.py `sources`: no adapter, no Python), then the split files are
@@ -103,6 +114,7 @@ import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no appro
 import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
 import host_math  # noqa: E402  (identical host code: libm imports renamed to the owned host math, then audited)
 import compile_sched  # noqa: E402  (the compiles' start order, admission turn, timing wrapper and log lines: THE ORDER)
+import built_bytes  # noqa: E402  (each built library's digest for the evidence rows: THE BUILT BYTES)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -592,8 +604,9 @@ class MemoryGate:
         fresh = self.available()
         if self.gib + need > min(max(self.base, fresh), fresh + self.gib):
             return False
-        # beside our running units, also within the box's budget less every other job's entries (BoxLedger)
-        return self.ledger is None or self.gib + need <= self.ledger.room_gib()
+        # beside our running units, also within the box's budget less every other job's entries, and while the
+        # compiles of every library build on the box leave a core (BoxLedger)
+        return self.ledger is None or (self.gib + need <= self.ledger.room_gib() and self.ledger.core_free(self.n))
 
     def admit(self, need):
         """`fits` then `start`, as one decision under the box ledger's lock (the other jobs' schedulers decide under it)."""
@@ -607,14 +620,14 @@ class MemoryGate:
         self.n += 1
         self.gib += need
         if self.ledger is not None:
-            self.ledger.publish(self.gib)
+            self.ledger.publish(self.gib, self.n)
 
     def finish(self, need):
         self.n -= 1
         self.gib -= need
         if self.ledger is not None:
             with self.ledger.locked():
-                self.ledger.publish(self.gib)
+                self.ledger.publish(self.gib, self.n)
 
 
 class BoxLedger:
@@ -626,15 +639,23 @@ class BoxLedger:
     rewrites this build's own entry to what its compiles reserve now, never below the estimate it was admitted with, so
     the other jobs see it. Before: a split library reserved the whole budget to run alone (212.5 GB on cpc1, which
     deadlocked against another job's waiting compiles), or a smaller entry while its gate filled the free memory
-    unaccounted. Reads a few small files per admission, never per unit of work."""
+    unaccounted. Reads a few small files per admission, never per unit of work.
+    THE CORES ACROSS LIBRARY BUILDS (2026-12-16: the release build's libraries run side by side,
+    tools/ops/capi_release_build_job.sh). Each build's worker count is the box's cores, so seven builds beside each
+    other could start seven times the cores where memory allowed. `publish` also writes how many compiles this build
+    runs ($SCHED_HOME/compiles/<its entry's name>, "<unit pid> <count>", beside the ledger and under the same lock) and
+    `core_free` admits one more only while the compiles of every OTHER live build plus this build's own stay under the
+    cores (`cores`: the allocation's, fanout.cores_allowed). A build that runs nothing always starts one compile, so
+    none starves. Only library builds write and read the counts; the schedulers do not."""
 
     GIB_KB = 1048576
 
-    def __init__(self, entry, budget_kb):
+    def __init__(self, entry, budget_kb, cores=None):
         self.entry = Path(entry)
         self.home = self.entry.parent.parent
         self.budget_kb = int(budget_kb)
         self.floor_kb = None  # the scheduler's estimate, read from the entry the first time it is there
+        self.cores = cores    # None: the allocation's cores, read when first asked
 
     @classmethod
     def from_env(cls, env=None):
@@ -686,7 +707,28 @@ class BoxLedger:
     def room_gib(self):
         return (self.budget_kb - self.others_kb()) / float(self.GIB_KB)
 
-    def publish(self, gib):
+    def others_compiles(self):
+        """The compiles every OTHER live library build on the box runs now (THE CORES ACROSS LIBRARY BUILDS)."""
+        d = self.home / "compiles"
+        total = 0
+        for path in (d.iterdir() if d.is_dir() else ()):
+            if path.name == self.entry.name or path.name.endswith(".tmp"):
+                continue
+            got = self._live(path)
+            if got:
+                total += got[1]
+        return total
+
+    def core_free(self, mine):
+        """Whether this build, running `mine` compiles, may start one more: always when it runs none, else while every
+        library build's compiles on the box stay under the cores."""
+        if mine <= 0:
+            return True
+        if self.cores is None:
+            self.cores = fanout.cores_allowed()
+        return mine + self.others_compiles() < max(1, int(self.cores))
+
+    def publish(self, gib, compiles=None):
         own = self._live(self.entry)
         if own is None:  # the scheduler writes the entry once the unit has started: nothing to keep up yet
             return
@@ -696,6 +738,16 @@ class BoxLedger:
         tmp = self.entry.with_name(self.entry.name + ".tmp")
         tmp.write_text("%d %d\n" % (own[0], kb))
         os.replace(tmp, self.entry)
+        if compiles is None:
+            return
+        count = self.home / "compiles" / self.entry.name
+        try:
+            count.parent.mkdir(exist_ok=True)
+            tmp = count.with_name(count.name + ".tmp")
+            tmp.write_text("%d %d\n" % (own[0], max(0, int(compiles))))
+            os.replace(tmp, count)
+        except OSError:
+            pass  # the count is the cores' gate only: without it the memory gate still holds
 
 
 def kept_peak_lines(text, rebuilt):
@@ -845,6 +897,73 @@ def library_target_problems(path, target):
     return out
 
 
+def audit_library(path, target, mode, flags):
+    """THE AUDITS OF A LIBRARY THIS BUILD DID NOT COMPILE (2026-12-16: a library placed from the unit store into a
+    directory that ships, tools/ops/unit_store.py --audit-fetched; the release build job asks for it). Every gate
+    `build` runs on a library after its compile, in the form that REWRITES NOTHING: the identical NVIDIA PTX audit (no
+    contractable or approximate op left: the .rn pin was applied when the library was built), the architecture
+    read-back and the host baseline (x86-64-v3 on Linux, the M1 baseline on macOS), the native-cubin audit (nothing left
+    for the driver to compile), the Metal AIR audit, the AMD approximate-instruction audit and the OWNED HOST MATH audit
+    (no libm import left). A stored library passed them when it was built, and the store's sha256 says the stored bytes
+    are those; its runtime directory is then repointed (other bytes), so its verdict is not reused: the audits run
+    again on the bytes that ship. Returns the refusal lines ([]: it passes). A unit with no device code passes the
+    device audits, as in `build`; an audit that cannot run (no disassembler) is a refusal, never a pass."""
+    path, text, problems = Path(path), " ".join(flags), []
+    try:
+        if ptx_contract.pinned(target, mode):
+            _row, errors = ptx_contract.pin_file(path, text, require_ptx=False, rewrite=False)
+            problems += errors
+        problems += library_target_problems(path, target)
+        if cubin_contract.pinned(target, mode):
+            report = cubin_contract.audit_file(path, target, allow_empty=True)
+            problems += ["%s: %s" % (path.name, e) for e in report["errors"]]
+        if air_contract.pinned(target, mode) and air_contract.modules(path.read_bytes()):
+            dis = air_contract.find_llvm_dis()
+            if not dis:
+                problems.append("%s: no llvm-dis for the Metal identical AIR audit (set MOJOLEARN_LLVM_DIS)" % path.name)
+            else:
+                problems += air_contract.errors_of(air_contract.audit_file(path, dis, None, text))
+        if hip_contract.pinned(target, mode):
+            objdump = hip_contract.find_disassembler()
+            if not objdump:
+                problems.append("%s: no llvm-objdump with the amdgcn target for the AMD identical audit (set "
+                                "MOJOLEARN_LLVM_OBJDUMP)" % path.name)
+            else:
+                report = hip_contract.audit_file(path, objdump, target, None, text)
+                if report["code_objects"] == 0 and report["errors"] == ["no AMDGPU code object embedded"]:
+                    report["errors"] = []  # a unit with no kernel
+                problems += hip_contract.errors_of(report)
+        if host_math.staged(target, mode):
+            _row, errors = host_math.audit_file(path)
+            problems += errors
+    except (OSError, ValueError, RuntimeError, AssertionError, subprocess.SubprocessError) as exc:
+        problems.append("%s: its audits could not be read to the end: %r" % (path.name, exc))
+    return problems
+
+
+def audit_directory(out_dir, target, mode, flags, files=None, workers=None):
+    """`audit_library` over the libraries of the column in `out_dir` (`files`: these file names; None: the front and
+    every unit row of this front in units.json), side by side on a thread pool sized from the cores (each is reads and
+    a disassembler's subprocess). Returns (files audited, refusal lines); a named file that is not there is a refusal."""
+    out_dir = Path(out_dir)
+    if files is None:
+        front = "libmojolearn_core" + library_suffix(target, mode)
+        try:
+            rows = json.loads((out_dir / UNITS_MANIFEST).read_text()).get("units", [])
+        except (OSError, ValueError):
+            rows = []
+        files = [front] + sorted(r["file"] for r in rows if isinstance(r, dict) and r.get("front") == front
+                                 and r.get("file"))
+    files = list(files)
+    problems = ["%s: not in %s" % (f, out_dir) for f in files if not (out_dir / f).is_file()]
+    present = [f for f in files if (out_dir / f).is_file()]
+    workers = max(1, min(len(present) or 1, workers or fanout.cores_allowed()))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        for found in pool.map(lambda f: audit_library(out_dir / f, target, mode, flags), present):
+            problems += found
+    return len(present), problems
+
+
 def target_flags(target, mode):
     """The column's flags: capi_build.sh --print-flags, the one source of a column's flags."""
     return subprocess.run(["bash", str(REPO / "tools" / "ops" / "capi_build.sh"), "--target", target, "--mode", mode,
@@ -903,6 +1022,9 @@ def build(m, args):
     (out_dir / "logs").mkdir(parents=True, exist_ok=True)
     tree = Path(args.keep_stage).resolve() if args.keep_stage else Path(tempfile.mkdtemp(prefix="capi_split_"))
     tree.mkdir(parents=True, exist_ok=True)
+    # THE BUILT BYTES (tools/ops/built_bytes.py): the paths this build can write into its libraries (this staging
+    # directory, the checkout, the toolchain's environment), read as fixed words by each library's `code_sha256` below
+    digest_paths = built_bytes.build_paths(tree, REPO)
     try:
         roots = stage(m, tree)
         all_roots = list(roots)  # every staged root: the seams of the whole library are read from them (THE SEAMS)
@@ -1240,6 +1362,9 @@ def build(m, args):
         built_rows.append({
             "unit": u["unit"], "file": got[0].name, "front": front_name,
             "sha256": hashlib.sha256(got[0].read_bytes()).hexdigest(),
+            # THE BUILT BYTES: the digest the evidence rows are carried by (equal for two builds of the same code on
+            # this box; tools/ops/built_bytes.py says what is read as a fixed word and why)
+            "code_sha256": built_bytes.file_code_digest(got[0], digest_paths),
             "families": u["families"], "family_names": [names.get(f, "?") for f in u["families"]],
             "tables": [t for rel in u["function_rows"] for t in rows_tables(rel)],
             "other_exports": len([s for s in syms if s != entry]),
@@ -1282,10 +1407,11 @@ def build(m, args):
         fronts[front_name] = {"seams": seams_now}
         if front_ok:
             fronts[front_name]["sha256"] = hashlib.sha256(front[0].read_bytes()).hexdigest()
+            fronts[front_name]["code_sha256"] = built_bytes.file_code_digest(front[0], digest_paths)  # THE BUILT BYTES
     elif front is not None and front_name in fronts:
         # the front was compiled here and failed: an older passing front's sha256 no longer stands (its bytes may be the
         # ones this failing build left); the seams stay, the record of what the units beside it were judged against
-        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k != "sha256"}
+        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k not in ("sha256", "code_sha256")}
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
     manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
                         % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
@@ -1836,20 +1962,29 @@ def keys_document(units, target, mode, library_paths):
     if manifest is None:
         return doc
     try:
-        rows = json.loads(manifest.read_text()).get("units", []) if manifest.is_file() else []
+        built = json.loads(manifest.read_text()) if manifest.is_file() else {}
     except ValueError:
-        rows = []
+        built = {}
+    built = built if isinstance(built, dict) else {}
+    rows = built.get("units", [])
     mine = [r for r in rows if isinstance(r, dict) and r.get("front") == doc["library"] and r.get("unit") in units]
+    # THE BUILT BYTES (tools/ops/built_bytes.py; tools/release_changed.py reads them): each library's `code_sha256` as
+    # its build recorded it, taken only for a file that still has the bytes of its record ("-" otherwise: never equal)
+    front_rec = (built.get("fronts") or {}).get(doc["library"]) or {}
+    front_same = bool(front_rec.get("sha256")) and front_rec.get("sha256") == doc["libraries"].get(doc["library"])
+    doc["front_code_sha256"] = (front_rec.get("code_sha256") or "-") if front_same else "-"
 
     def bound(r):
         f = manifest.parent / str(r.get("file", ""))
         sha = _file_sha(f) if f.is_file() else "-"
-        return r["unit"], str(r.get("file", "")), (sha if sha == r.get("sha256") else "-")
+        same = sha == r.get("sha256")
+        return r["unit"], str(r.get("file", "")), (sha if same else "-"), ((r.get("code_sha256") or "-") if same else "-")
     workers = max(1, min(len(mine) or 1, fanout.cores_allowed()))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        for unit, fname, sha in pool.map(bound, mine):
+        for unit, fname, sha, code in pool.map(bound, mine):
             units[unit]["file"] = fname
             units[unit]["library_sha256"] = sha
+            units[unit]["code_sha256"] = code
     return doc
 
 
@@ -1882,7 +2017,23 @@ def main(argv=None):
     # describe (a key computed from the verifier's checkout said nothing about the library in --lib-dir)
     k.add_argument("--flags", default=None, help="the compile flags the build passed (default: capi_build.sh --print-flags)")
     k.add_argument("--library", action="append", default=[], help="a built file the keys describe (its sha256 recorded)")
+    au = sub.add_parser("audit", help="the audits of libraries this build did not compile (audit_library; rewrites nothing)")
+    au.add_argument("--target", default="host")
+    au.add_argument("--mode", default="identical")
+    au.add_argument("--out-dir", required=True)
+    au.add_argument("--flags", default=None, help="the column's compile flags (default: capi_build.sh --print-flags)")
+    au.add_argument("--files", default="", help="comma list of library file names (default: the front and every unit)")
     args = ap.parse_args(argv)
+    if args.cmd == "audit":
+        flags = target_flags(args.target, args.mode) if args.flags is None else args.flags.split()
+        n, problems = audit_directory(args.out_dir, args.target, args.mode, flags,
+                                      [f for f in args.files.split(",") if f] or None)
+        for p in problems:
+            print("capi_split: REFUSING: " + p, flush=True)
+        print("capi_split: audit %s: %d libraries of %s %s in %s%s" % (
+            "FAIL" if problems else "PASS", n, args.target, args.mode, args.out_dir,
+            " (%d refusals)" % len(problems) if problems else ""))
+        return 1 if problems else 0
     m = load_map()
     if args.cmd == "keys":
         units = verify_keys(m, args.target, args.mode, None if args.flags is None else args.flags.split())
