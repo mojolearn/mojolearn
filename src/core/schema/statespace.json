@@ -346,7 +346,7 @@
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["start_params", "method", "maxiter", "disp", "callback"],
+        {"name": "fit", "doc": "Estimate the model's variances by maximum likelihood over the series given at construction, with Nelder-Mead on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model.", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["start_params", "method", "maxiter", "disp", "callback"],
          "note": "No X and no y (the series is endog, lent by the core). The keywords pack into the fit's option words: maxiter at option 0, start_params' matrix header at options 1-3 and its float32 data after them (statespace_member.mojo `_uc_fit`).",
          "params": [
            {"name": "start_params", "type": "array", "default": null, "pack": {"matrix_words": 1},
@@ -368,7 +368,7 @@
             "kind_texts": ["", "", "", "", "", "", "", ""],
             "stage": "fit", "value": "None", "doc": "A Python callable is not supported; anything but None raises TypeError."}
          ]},
-        {"name": "predict", "op": "PREDICT", "squeeze_series": true, "python_positional": ["start", "end", "dynamic", "information_set", "signal_only"], "inputs": [],
+        {"name": "predict", "doc": "In-sample predictions and out-of-sample forecasts of the fitted model for the indices `start` to `end` (both included; negative values count from the end of the sample), as statsmodels' predict: one-step-ahead predictions inside the sample, forecasts past it. Returns float32 of shape (end - start + 1,) for one series, (n_series, end - start + 1) for several. Raises before fit.", "op": "PREDICT", "squeeze_series": true, "python_positional": ["start", "end", "dynamic", "information_set", "signal_only"], "inputs": [],
          "note": "statsmodels' UnobservedComponentsResults.predict (2026-12-15): the one-step-ahead predictions of indices start .. end INCLUSIVE; the in-sample part is the block the fit body wrote (statespace/structural.mojo `uc_fit_one`), the part past nobs runs the forecast body on the state's route (`uc_forecast_one`). Keywords: start option 0 (None 0), end option 1 with its given flag in option 2 (None: nobs - 1). dst series x (end - start + 1), sized by the member's OUTPUTS from the keywords (statespace/statespace_member.mojo `_uc_outputs`).",
          "params": [
            {"name": "start", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0},

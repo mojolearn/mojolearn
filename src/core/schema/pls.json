@@ -160,7 +160,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self", "input_names": {"y": "Y"}},
+        {"name": "fit", "doc": "Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator.", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self", "input_names": {"y": "Y"}},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "python_positional": ["copy"],
          "note": "lane P3-M-XDEC: Python's predict(X, copy=True) (old mojolearn._decomp_pls): copy accepted, not read",
          "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; the input is never modified."}]},
@@ -250,7 +250,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self", "input_names": {"y": "Y"}},
+        {"name": "fit", "doc": "Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator.", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self", "input_names": {"y": "Y"}},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "python_positional": ["copy"],
          "note": "lane P3-M-XDEC: Python's predict(X, copy=True) (old mojolearn._decomp_pls): copy accepted, not read",
          "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; the input is never modified."}]},

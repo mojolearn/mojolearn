@@ -1244,8 +1244,8 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "self", "input_names": {"y": "batch"}, "note": "audit-p3-m-xcl X3 (applied by W1C-GEN): the batch as the caller gave it (SCHEMA_INPUT_Y_RAW: no cast, no label encoding)"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "F32[n,d]", "input_names": {"y": "batch"}}
+        {"name": "fit", "doc": "Integrate the embedding X (one row per cell, such as principal components) across the batches in `batch` (one batch label per cell, or several label columns): alternately soft-clusters the cells with a penalty for clusters dominated by one batch and moves each cell by its clusters' batch corrections, until the objective settles or the iteration limit. Sets embedding_ (the corrected embedding), R_, cluster_centers_, objective_ and n_iter_, and returns the estimator.", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "self", "input_names": {"y": "batch"}, "note": "audit-p3-m-xcl X3 (applied by W1C-GEN): the batch as the caller gave it (SCHEMA_INPUT_Y_RAW: no cast, no label encoding)"},
+        {"name": "fit_transform", "doc": "Fit as `fit` does and return the batch-corrected embedding, float32 of the same shape as X.", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "F32[n,d]", "input_names": {"y": "batch"}}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+50", "shape": "[n,d]", "dtype": "F32", "doc": "The batch-corrected embedding."},
