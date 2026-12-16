@@ -376,7 +376,7 @@
             "stage": "call", "value": "int|None", "doc": "The first index to predict; a negative start counts from the end of the sample (-k is nobs - k) and below -nobs raises KeyError; from nobs on the predictions are forecasts. None is 0."},
            {"name": "end", "type": "number", "default": null, "none": 0.0, "pack": {"option": 1}, "none_flag_word": 2,
             "kind_texts": ["", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None"],
-            "stage": "call", "value": "int|None", "doc": "The last index to predict (included); a negative end counts from the end of the sample (-k is nobs - k) and below -nobs raises KeyError; past nobs - 1 the predictions are forecasts. None is nobs - 1."},
+            "stage": "call", "value": "int|None", "doc": "The last index to predict (included); a negative end counts from the end of the sample (-k is nobs - k) and below -nobs raises KeyError; past nobs - 1 the predictions are forecasts. None is the larger of start and nobs - 1 (a start past the sample alone asks its one forecast step)."},
            {"name": "dynamic", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
             "refuse_text": "NotImplementedError: UnobservedComponents.predict: dynamic prediction is not available; the predictions are one step ahead (dynamic=False)",
             "kind_texts": ["", "", "", "", "", "", "", ""],

@@ -1009,8 +1009,9 @@ def _uc_option(call: _CallPtr, at: Int, default: Float64) -> Float64:
 
 
 def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int]:
-    """(the first index, the count) of the predictions a call asks: predict(start=0, end=nobs - 1), forecast(steps=1)
-    as predict(nobs, nobs + steps - 1); statsmodels' refusals of a span in its words. A few word reads per call."""
+    """(the first index, the count) of the predictions a call asks: predict(start=0, end=max(start, nobs - 1)),
+    forecast(steps=1) as predict(nobs, nobs + steps - 1); statsmodels' refusals of a span in its words. A few word
+    reads per call."""
     var nt = Int(slot[].scalars[1])
     var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else SS_QUERY_UC_PREDICT
     if query == SS_QUERY_UC_FORECAST:
@@ -1023,16 +1024,18 @@ def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int]:
     # statsmodels answers any start from 0 on, past the sample included (predict(start=nobs + 2, end=nobs + 2) is the
     # third forecast step): `_uc_predict` forecasts from nobs to end and keeps the asked tail. A negative start or end
     # counts from the end of the sample as statsmodels' `get_index_loc` does on its RangeIndex (-k with k <= nobs is
-    # nobs - k); below -nobs it matches no index and is refused in statsmodels' words (`_get_prediction_index`).
+    # nobs - k); below -nobs it matches no index and is refused in statsmodels' words (`_get_prediction_index`). An end
+    # not given is statsmodels' `max(start, nobs - 1)`, taken after start is resolved: predict(start=nobs + 2) is the
+    # one forecast step at nobs + 2, not a refusal.
     var start = Int(_uc_option(call, 0, 0.0))
-    var end = nt - 1
-    if _uc_option(call, 2, 0.0) != 0.0:
-        end = Int(_uc_option(call, 1, 0.0))
     if start < 0:
         if -start > nt:
             raise Error("KeyError: The `start` argument could not be matched to a location related to the index of "
                 + "the data.")
         start += nt
+    var end = max(start, nt - 1)
+    if _uc_option(call, 2, 0.0) != 0.0:
+        end = Int(_uc_option(call, 1, 0.0))
     if end < 0:
         if -end > nt:
             raise Error("KeyError: The `end` argument could not be matched to a location related to the index of "
