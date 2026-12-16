@@ -29,9 +29,7 @@
 #                          mojolearn_core), or mojolearn_core where that program is absent (a hand-made directory). The
 #                          release's native archive and the Homebrew formula carry the program, so a GPU needs no
 #                          variable; the choice is made here, when the program is built, and a program built on a
-#                          machine with no GPU links the CPU library. AMD only when named: a linked program must be
-#                          started with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824 on AMD, so with no name
-#                          the program answers the CPU library there and says so on stderr
+#                          machine with no GPU links the CPU library
 #
 # The result is
 #     CGO_ENABLED=1

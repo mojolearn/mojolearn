@@ -28,9 +28,9 @@ cmake --install build --prefix /opt/tritonserver      # -> /opt/tritonserver/bac
 CMake fetches Triton's three repositories at `TRITON_REPO_TAG` (default `r24.12`); nothing of Triton is vendored.
 `MOJOLEARN_LIB_NAME` picks the core library (`mojolearn_core` for the CPU column, `mojolearn_core_<target>_<mode>`
 for a GPU one); unset, `mojolearn_select` in `MOJOLEARN_LIB_DIR` chooses as for every other adapter. Every model the
-server loads with this backend runs on that library's column. On an AMD GPU library set
-`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE` in the server's environment before it starts (the core says so on stderr
-when it has to set it).
+server loads with this backend runs on that library's column. The AMD GPU library bounds MAX's device memory manager
+to 1 GiB per process at its first use; `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE` in the server's environment sets
+another size.
 
 ## Model repository
 

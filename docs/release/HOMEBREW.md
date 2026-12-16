@@ -23,10 +23,9 @@ unpacks over the core one into the same `lib/`; the library choice (`adapters/se
 `lib/columns.json` and takes a listed GPU library only when its file is there. The adapters that open the core at run
 time (Python, Julia, MATLAB, Lean 4, R) call `libmojolearn_select` each time a program starts; the ones that link it
 when they are built (Go's `mojolearn_env.sh`, Rust's build script, the C++ package, a Mojo build) run `lib/mojolearn_select`
-then, on the building machine: so unpacking the NVIDIA archive beside the core one is all a GPU needs, and a
-program built where no GPU is present links the CPU library. AMD is linked only when `MOJOLEARN_LIB_NAME` names it
-(the program form's AMD rule in `mojolearn_select.c`: a linked program misses the selector's AMD process setup, so it
-is started with `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824`). The libraries load from wherever `lib/` is moved: Linux RUNPATH `$ORIGIN`; macOS LC_RPATH `@loader_path` and
+then, on the building machine: so unpacking the NVIDIA or AMD archive beside the core one is all a GPU needs, and a
+program built where no GPU is present links the CPU library (the AMD library bounds MAX's device memory manager
+itself at its first use, `src/core/process_setup.mojo`, so a linked program needs no variable). The libraries load from wherever `lib/` is moved: Linux RUNPATH `$ORIGIN`; macOS LC_RPATH `@loader_path` and
 install name `@rpath/<file>`, set by `tools/ops/capi_wheel.py pack` in the bytes the wheel ships too (then re-signed).
 
 `tools/ops/native_archive.py` is a file of its own because `tools/ops/capi_wheel.py` is an input of every verify key
