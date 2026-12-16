@@ -64,12 +64,29 @@ from sequence.ops import FP, Args, dummy_ptr
 from autograd.tape import Tape, Tensor
 from autograd.amp_ops import AMP_OFF, AMP_FLOAT16, AMP_BFLOAT16, OP_AMP_ROUND, amp_round_bits
 from gemm.fast_matrix_units import GEMM_FAST_MATRIX_UNITS
+from checks.kernel_matrix import COLUMN_AMD, TARGET_COLUMN
 
 comptime _AMP_HALF_OFF_DEFINED = is_defined["MOJOLEARN_NN_FAST_AMP_HALF_OFF"]()
 
 #: The half-precision kernels inside autocast: a GPU executor of a build with the matrix-units route (NVIDIA, AMD,
 #: `fast`), unless the B arm asks for the first lane's float32-word path. Read with `E.IS_DEVICE`.
 comptime AMP_HALF_KERNELS = GEMM_FAST_MATRIX_UNITS and not _AMP_HALF_OFF_DEFINED
+
+#: The bfloat16 half product is not built on the AMD column: MAX 26.7's `linalg.matmul` over bfloat16 operands
+#: instantiates a gemv whose dot (`llvm.amdgcn.fdot2.f32.bf16`) the gfx942 back end cannot select (the compiler
+#: aborts: "Cannot select: intrinsic %llvm.amdgcn.fdot2.f32.bf16", release build cpc1-0019, 2026-12-16). Until
+#: Modular's kernel builds there, autocast='bfloat16' on AMD takes the first lane's path (autograd/amp.mojo: the
+#: same rounded values in float32 words on the float32 kernels); float16 keeps the half kernels.
+comptime AMP_HALF_BF16 = TARGET_COLUMN != COLUMN_AMD
+
+
+@always_inline
+def amp_half_kind_here(kind: Int) -> Bool:
+    """True when autocast dtype `kind` runs on the half kernels of this build (AMP_HALF_BF16)."""
+    comptime if AMP_HALF_BF16:
+        return kind != AMP_OFF
+    else:
+        return kind != AMP_OFF and kind != AMP_BFLOAT16
 
 #: the custom tape tag of a half Linear (beside autograd/amp.mojo AMP_ROUND_TAG 0x414D50)
 comptime AMP_HALF_TAG = 0x414D51
@@ -226,10 +243,14 @@ def _amp_half_product_t[D: DType](ex: DeviceExec, c: FP, a: FP, b: FP, m: Int, n
 
 def _amp_half_product(ex: DeviceExec, kind: Int, c: FP, a: FP, b: FP, m: Int, n: Int, k: Int,
                       b_transposed: Bool) raises:
-    if kind == AMP_BFLOAT16:
-        _amp_half_product_t[DType.bfloat16](ex, c, a, b, m, n, k, b_transposed)
+    comptime if AMP_HALF_BF16:
+        if kind == AMP_BFLOAT16:
+            _amp_half_product_t[DType.bfloat16](ex, c, a, b, m, n, k, b_transposed)
+            return
     else:
-        _amp_half_product_t[DType.float16](ex, c, a, b, m, n, k, b_transposed)
+        if kind == AMP_BFLOAT16:
+            raise Error("autocast='bfloat16' has no half-precision product on this GPU column")
+    _amp_half_product_t[DType.float16](ex, c, a, b, m, n, k, b_transposed)
 
 
 # ---------------------------------------------------------------- the plan
@@ -430,7 +451,7 @@ def amp_half_open[E: Exec](
     device training session's AmpSession address, 0 for every fit) keeps the four buffers between steps (placed by
     its first step, borrowed after: amp_half_close frees nothing)."""
     comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
-        if kind == AMP_OFF:
+        if not amp_half_kind_here(kind):
             return
         var some = False
         for i in range(len(use)):  # driver-loop: over layers (the plan, once a fit)
@@ -492,7 +513,7 @@ def amp_half_open_kept[E: Exec](mut plan: AmpHalfPlan, mut ex: E, session: Int, 
     and no description walk runs (was eight lists and the O(layers^2) reader walk every train_step). False: nothing
     kept for this key, the caller builds the plan (amp_half_open, which keeps it at amp_half_close)."""
     comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
-        if session == 0 or kind == AMP_OFF:
+        if session == 0 or not amp_half_kind_here(kind):
             return False
         var s = AmpSessionRef(unsafe_from_address=session)
         if not s[].plan_ok or s[].plan_kind != kind or s[].plan_stop != stop or s[].plan_rows != rows:

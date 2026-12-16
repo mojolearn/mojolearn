@@ -117,7 +117,7 @@ from autograd.amp_words import AMP_PART_SCALER, AMP_PART_TAKEN  # amp-fix: the t
 # lane mixed-precision2: the half-precision Linear inside autocast (16-bit operands on the matrix unit)
 from autograd.amp_half import (
     AmpHalfPlan, amp_half_open, amp_half_close, amp_half_refresh, amp_half_takes, amp_half_fuses, amp_half_linear,
-    AMP_HALF_KERNELS, amp_half_open_kept, amp_half_plan_key,
+    AMP_HALF_KERNELS, amp_half_kind_here, amp_half_open_kept, amp_half_plan_key,
 )
 # amp-fix: the AMP part of a device training session (the fifth session word), grad_scaler with param_groups
 from autograd.amp_half import AmpSessionRef, amp_session_cell
@@ -1775,7 +1775,7 @@ def _amp_half_open_plan[E: Exec](mut plan: AmpHalfPlan, mut ex: E, spec: ModelSp
     without the half kernels (amp_half_open). amp-fix: `session` (a device training session's AmpSession, 0 for
     every fit) keeps the buffers between steps."""
     comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
-        if kind == AMP_OFF:
+        if not amp_half_kind_here(kind):
             return
         # care-neural (2026-12-08): a session step reuses the lists an earlier step of the session built for the same
         # kind, stop and rows (lent by swap; the description is fixed within a session): no build, no reader walk
