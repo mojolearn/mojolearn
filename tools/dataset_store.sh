@@ -530,22 +530,79 @@ EOF
 # Any leg can call this after renting. It deliberately does NOT edit the
 # per-lane body scripts under bench/results/, because those are the record of
 # what a given night actually ran.
+#
+# PARALLEL PLAN (HARD RULE, 2026-11-07): the keys are independent, so every key's presign and box fetch runs at once
+# (one ssh each; the box's downloads and hashes then use its cores and its link together), up to
+# MOJOLEARN_STAGE_JOBS at a time (default 8: a dozen concurrent sshd sessions is what a RunPod container's sshd accepts
+# without refusing). Every key is checked for its pin before any starts; a failure of any key fails the call after all
+# have finished, each failure named. A key already on the box at its pins is hashed and kept (cmd_box_cmd), so staging
+# again before every job costs the hashes only.
+stage_one() {  # <target> <key> <log>: one key's presign and verified fetch on the box
+    _url=$(cmd_presign "$2" 7200) || { echo "presign FAILED: $2" > "$3"; return 1; }
+    # shellcheck disable=SC2086
+    { printf "URL='%s'\n" "$_url"; cmd_box_cmd "$2"; } | ssh -o StrictHostKeyChecking=no \
+        -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $1 "${MOJOLEARN_STAGE_REMOTE_SH:-sh -s}" > "$3" 2>&1
+}
+
 cmd_stage() {
     target="${1:?usage: stage \"<ssh flags+target>\" <key> [key...]}"; shift
     [ "$#" -gt 0 ] || { echo "no keys given" >&2; return 1; }
     [ -f "$MANIFEST" ] || { echo "no $MANIFEST; run 'manifest' first" >&2; return 1; }
-    _staged=0
-    for key in $(expand_keys "$@"); do
-        pinned "$key" > /dev/null || { echo "no pin for $key" >&2; return 1; }
-        echo "staging $key ..."
-        _staged=$((_staged + 1))
-        _url=$(cmd_presign "$key" 7200) || return 1
-        # shellcheck disable=SC2086
-        { printf "URL='%s'\n" "$_url"; cmd_box_cmd "$key"; } | ssh -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $target "${MOJOLEARN_STAGE_REMOTE_SH:-sh -s}" \
-            || { echo "staging FAILED: $key" >&2; return 1; }
+    _keys=$(expand_keys "$@")
+    for key in $_keys; do
+        [ -n "$(pinned "$key")" ] || { echo "no pin for $key in $MANIFEST" >&2; return 1; }
+        # no catalog row: the box path would fall back to /root/r2-stage/<key>, where no reader looks
+        local_path_for "$key" > /dev/null || { echo "no catalog row for $key (tools/dataset_store.sh catalog)" >&2; return 1; }
     done
+    _logs=$(mktemp -d "${TMPDIR:-/tmp}/dataset-stage.XXXXXX") || return 1
+    # POSIX sh has no `wait -n`: keys start in waves of _max, each writes its own exit code (<n>.rc) beside its log
+    _max=${MOJOLEARN_STAGE_JOBS:-8}; _run=0; _staged=0
+    for key in $_keys; do
+        _staged=$((_staged + 1))
+        echo "staging $key ..."
+        ( stage_one "$target" "$key" "$_logs/$_staged.log"; echo "$?" > "$_logs/$_staged.rc" ) &
+        _run=$((_run + 1))
+        if [ "$_run" -ge "$_max" ]; then wait; _run=0; fi
+    done
+    wait
+    _failed=0; _n=0
+    for key in $_keys; do
+        _n=$((_n + 1))
+        if [ "$(cat "$_logs/$_n.rc" 2> /dev/null)" = 0 ]; then
+            tail -n 1 "$_logs/$_n.log"
+        else
+            echo "staging FAILED: $key: $(tail -n 2 "$_logs/$_n.log" 2> /dev/null | tr '\n' ' ')" >&2; _failed=$((_failed + 1))
+        fi
+    done
+    rm -rf "$_logs"
+    [ "$_failed" = 0 ] || { echo "$_failed of $_staged key(s) FAILED" >&2; return 1; }
     echo "staged $_staged key(s); the box verified each against the pins"
+}
+
+# THE RELEASE CHECKS' FILES (job cpc1-0011, 2026-12-16: release_pretrained_check failed on six absent
+# models/custom_models/*.onnx on the CPU box; release_hf_tokenizers_check reads hf_tokenizers/*). The keys are read from
+# the two tables the checks themselves read, so the list exists once: tests/custom_models/cases.json (each
+# "pretrained" model's prepared "file") and tests/custom_models/hf_tokenizers.json (the reference answers' "file" and each model's "file"),
+# each as models/custom_models/<file>. A key with no pin or no catalog row is refused by `stage` before any fetch.
+# On the box they land under /root/.cache/mojolearn-evidence/custom_models/, the checks' default models directory
+# (tests/native/release_pretrained.mojo models_dir: $HOME/.cache/... with HOME=/root, tools/gpu_queue_box.sh), and stay
+# there between jobs. Called by tools/nvidia_central.sh central_submit for every job that runs the release checks.
+cmd_release_keys() {
+    python3 - "$ROOT/tests/custom_models/cases.json" "$ROOT/tests/custom_models/hf_tokenizers.json" <<'PY'
+import json, sys
+cases, hf = (json.load(open(p)) for p in sys.argv[1:3])
+files = [m["prepared"]["file"] for m in cases["pretrained"].values() if isinstance(m, dict) and "prepared" in m]
+files += [hf["reference"]["file"]] + [m["file"] for m in hf["models"].values()]
+for f in dict.fromkeys(files):
+    print("models/custom_models/" + f)
+PY
+}
+
+cmd_stage_release() {
+    target="${1:?usage: stage-release \"<ssh flags+target>\"}"
+    _rk=$(cmd_release_keys) || { echo "could not read the release checks' tables" >&2; return 1; }
+    # shellcheck disable=SC2086
+    cmd_stage "$target" $_rk
 }
 
 # put-file <local file> <key>: upload one file that is not a pinned dataset (box log archives, run records) to R2 under <key>.
@@ -563,6 +620,8 @@ cmd_put_file() {
 
 case "${1:-}" in
     stage)    shift; cmd_stage "$@" ;;
+    stage-release) shift; cmd_stage_release "$@" ;;
+    release-keys) shift; cmd_release_keys "$@" ;;
     manifest) shift; cmd_manifest "$@" ;;
     push)     shift; cmd_push "$@" ;;
     put-file) shift; cmd_put_file "$@" ;;
