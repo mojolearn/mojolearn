@@ -634,8 +634,8 @@ FRAMEWORK_LOGS = "logs/framework/"
 FRAMEWORK_TESTS_DIR = "python_capi/tests/framework/"
 FRAMEWORK_FILES = (FRAMEWORK_TESTS_DIR, "python_capi/tests/conftest.py", "python_capi/pyproject.toml",
                    "python_capi/mojolearn_capi/adapters/", "tools/check_anndata_adapter.py",
-                   "tools/check_mudata_adapter.py", "tools/check_native_adapters.py", "tools/adapter_gate.py",
-                   "tools/run_python_tests.py")
+                   "tools/check_mudata_adapter.py", "tools/check_native_adapters.py", "tools/check_max_adapter.py",
+                   "tools/adapter_gate.py", "tools/run_python_tests.py")
 
 
 def framework_key(blobs: dict, name: str, artifacts: str) -> str:

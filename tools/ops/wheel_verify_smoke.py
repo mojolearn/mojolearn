@@ -1103,6 +1103,9 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: README): the tests step's inventory (tools/python_test_inventory.py, the root's own test_*.py, not its folders)
 #: never runs them in the smoke's base venv, where their extras are absent; only this step runs them, with the extra.
 FRAMEWORK_TESTS = "framework"
+#: the MAX helper's (mojolearn.adapters.max) own test files, run as each extra's are; MAX has no extra, so they run in the
+#: smoke's own venv where MAX is installed (pool adapters-max, beside tools/check_max_adapter.py)
+MAX_TESTS = (f"{FRAMEWORK_TESTS}/test_max_adapter.py",)
 ADAPTER_EXTRAS = {
     # lane onnx-port (2026-12-10): the extra is torch alone (onnx and onnxscript left it: nothing in the package imports
     # them, and test_torch_program_module_admission.py writes its model's bytes itself); the run-torch check exports
@@ -1240,13 +1243,15 @@ def framework_run(out, group_of, artifacts):
     """<out>/framework/ for `verdict_table.py framework --run`: per `<extra>@<side>` its rc (0 when every unit of it is
     `ok`; a unit `env`, every test skipped, is not a pass), its seconds and its units' logs one after the other; the
     artifacts word and the tooling checkout's commit."""
-    res = Path(out) / "adapters-tests"
-    rows = {}
-    if (res / "results.tsv").is_file():
-        for line in (res / "results.tsv").read_text().splitlines()[1:]:
-            cells = line.split("\t")
-            if len(cells) >= 7:
-                rows[cells[0]] = cells
+    rows, home = {}, {}
+    for pool_name in ("adapters-tests", "adapters-max"):  # (the extras' units, and the MAX helper's)
+        res = Path(out) / pool_name
+        if (res / "results.tsv").is_file():
+            for line in (res / "results.tsv").read_text().splitlines()[1:]:
+                cells = line.split("\t")
+                if len(cells) >= 7:
+                    rows[cells[0]] = cells
+                    home[cells[0]] = res
     fw = Path(out) / "framework"
     for sub in ("rc", "seconds", "logs"):
         (fw / sub).mkdir(parents=True, exist_ok=True)
@@ -1258,7 +1263,7 @@ def framework_run(out, group_of, artifacts):
         (fw / "seconds" / name).write_text(f"{seconds:.0f}\n")
         with open(fw / "logs" / f"{name}.log", "w") as fh:
             for u in mine:
-                log = res / (rows[u][6] if u in rows else f"logs/{safe_name(u)}.log")
+                log = home[u] / rows[u][6] if u in rows else Path(out) / "adapters-tests" / "logs" / f"{safe_name(u)}.log"
                 status = rows[u][2] if u in rows else "not run"
                 fh.write(f"==== {u}: {status}\n")
                 fh.write(log.read_text(errors="replace") if log.is_file() else "(no log)\n")
@@ -1398,8 +1403,6 @@ def cmd_adapters(args):
         return _adapter_skip_check(logs / f"{safe_name(u)}.log", imports_of[u]) if u in imports_of else None
     rc_tests = (pool("adapters-tests", units, args.timeout, envs, check=check, serial=serial, pytest_files=True)
                 if units else 0)
-    if group_of:
-        framework_run(args.out, group_of, artifacts)
     # (4) the MAX format converter (max-converter-1, 2026-11-30; the MAX operations' round trip stays removed): MAX has
     # no extra, so it runs in the smoke's own venv when MAX is installed there, every side; SKIPPED by name otherwise
     rc_max, max_state = 0, "skipped"
@@ -1408,15 +1411,38 @@ def cmd_adapters(args):
                            capture_output=True, timeout=120, env=child_env())
     if found.returncode == 0:
         units, envs = [], {}
+        max_names = [f"max@{s}" for s, _ in sides]
+        max_carried = {} if getattr(args, "no_carry", False) else VT.framework_carried(ROOT, max_names, artifacts)
+        if max_carried:
+            summary(args.out, "  adapters carried (framework rows passed at this key: "
+                    + "; ".join(f"{n} at {r['ran_sha'][:12]}" for n, r in sorted(max_carried.items())) + ")")
         for side, side_env in sides:
+            if f"max@{side}" in max_carried:
+                continue
             u = f"max:check-max@{side}"
             units.append((u, [args.python, str(ROOT / "tools" / "check_max_adapter.py"),
                               "--out", str(base / "max" / f"check-max@{side}")]))
             envs[u] = child_env(side_env)
-        rc_max, max_state = pool("adapters-max", units, args.timeout, envs), "ran"
+            group_of[u] = f"max@{side}"
+            # the MAX helper's own test file (as each extra's: MAX_TESTS), against the smoke venv's installed package
+            for t in MAX_TESTS:
+                path = root / t
+                if not path.is_file():
+                    problems.append(f"max: test file {t} is not in {root}")
+                    continue
+                u = f"max:{t}@{side}"
+                units.append((u, [args.python, "-I", "-c", INSTALLED_BOOTSTRAP, str(root), "-q", "-rfEs",
+                                  "--import-mode=importlib", "-p", "no:cacheprovider", str(path)]))
+                envs[u] = child_env(side_env)
+                group_of[u] = f"max@{side}"
+        rc_max, max_state = (pool("adapters-max", units, args.timeout, envs, pytest_files=True), "ran") if units \
+            else (0, "carried")
     else:
         summary(args.out, "  adapters max: SKIPPED: MAX is not importable in the smoke venv (MAX is optional: "
-                          "never installed or required); the MAX converter check (tools/check_max_adapter.py) did not run")
+                          "never installed or required); the MAX converter check (tools/check_max_adapter.py) and "
+                          f"the MAX helper's tests ({', '.join(MAX_TESTS)}) did not run")
+    if group_of:
+        framework_run(args.out, group_of, artifacts)
     bad = [n for n, rc in (("adapters-imports", rc_imports), ("adapters-tests", rc_tests),
                            ("adapters-max", rc_max)) if rc != 0]
     rc = 1 if bad or problems else 0

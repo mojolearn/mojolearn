@@ -298,8 +298,9 @@ class AdaptersStep(unittest.TestCase):
         # inventory of the tests root (its own test_*.py) holds none of them, so the base venv never runs them
         from python_test_inventory import inventory
         tests = ROOT / "python_capi" / "tests"
-        named = [t for spec in smoke.ADAPTER_EXTRAS.values() for t in spec["tests"]]
-        self.assertEqual(len(named), 5)
+        named = [t for spec in smoke.ADAPTER_EXTRAS.values() for t in spec["tests"]] + list(smoke.MAX_TESTS)
+        # (the four helpers' tests: torch 1, anndata 3, mudata 1, max 1; MAX's run in the adapters-max pool)
+        self.assertEqual(len(named), 6)
         for t in named:
             self.assertTrue(t.startswith(smoke.FRAMEWORK_TESTS + "/"), t)
             self.assertTrue((tests / t).is_file(), t)
