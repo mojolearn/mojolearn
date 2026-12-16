@@ -80,7 +80,6 @@ def m2_q_eff() -> Int:
 # autograd/kernels/mamba2_ssd.mojo, 2026-11-22; that file's header documents IDN_M2_BWD_CELL / _FOLD_TILED)
 from autograd.neural_fast_nvamd import NF_M2_BWD_CELL  # lane fast-3-neural: the NVIDIA/AMD `fast` set takes this route too
 from autograd.neural_fast_nvamd import NF_FAST_EXP  # lane fast-4-neural: the NVIDIA/AMD `fast` set's hardware exp2
-from autograd.neural_fast_math import fast_exp
 comptime IDN_M2_BWD_CELL = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M2_BWD_CELL)
 # TOMBSTONE: MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF (old path beside the default; no A/B recorded in four weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF.purge-neural.patch
@@ -134,6 +133,8 @@ def m2_exp_step(x: Float32) -> Float32:
     """One flushed exponential `ftz(exp(x))` (S12's L, S15's decay, S17's scale, S18's exp(dA_cs))."""
     comptime if NF_FAST_EXP:
         # lane fast-4-neural: the NVIDIA/AMD `fast` set takes the hardware exp2 (core/neural_fast_math.mojo).
+        # fast-only module, named only in this branch
+        from autograd.neural_fast_math import fast_exp
         return ftz(fast_exp(x))
     return ftz(identical_exp(x))
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`fast` transcendentals for the neural kernels on NVIDIA and AMD: the hardware's approximate exp2 and reciprocal
 (lane fast-4-neural, 2026-12-03; Andrew 2026-12-03: "make it faster by using ... something else identical can't use";
