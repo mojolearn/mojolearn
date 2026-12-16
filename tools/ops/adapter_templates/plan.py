@@ -593,7 +593,8 @@ PYTHON_ONLY_KEYS = {
     "python_class": "the estimator object Python answers for a JSON answer (others construct it from the fields)",
     # lane owed-py (the old package's return forms)
     "python_kept": "Python's tuple of outputs that keeps the call's RESULT alive (lu_factor's pair); other languages "
-                   "hold the RESULT handle themselves and pass it to lu_solve",
+                   "free the RESULT when the call returns and pass lu_factor's outputs lu, piv, a and pair to "
+                   "lu_solve by name",
     "python_unpack": "Python's plain (lu, piv) tuple given as lu_solve's lu_and_piv; other languages pass the arrays "
                      "lu and piv by name",
     "core_unknown": "Python's **kwargs sent for the core to refuse in its words; a typed language has no unknown "

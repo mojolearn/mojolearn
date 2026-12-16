@@ -24,15 +24,17 @@ THE OPERATION WORD: DECOMP_FN_OP_* below.
 THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0 in0 (a, M, X, or lu: 0 when lu_solve is given lu_factor's RESULT), 1 in1 (b, piv or dictionary), 2 in2
             (lu_solve's b; sparse_encode's init: 0 when not given), 3 out0 (sparse_encode's code; the jl scalar's frame
-            word), 4 unused (lu_factor's piv went into its RESULT), 5 the x_decomp table entry (the address of a
+            word), 4 lu_solve's a (the pair's float32 A as an array: THE PAIR AS ARRAYS in `_lu_solve`; 0 when not
+            given), 5 the x_decomp table entry (the address of a
             `NativeDescriptorCall`)
   ints      0 the table's layout word (route), 1 the kit bits (route: bit 0 resident, DK_HAS_* << 8),
             2, 3 in0's rows and cols, 4, 5 in1's, 6, 7 in2's (the function's dims),
             8 the right-hand side's rank, 9 .. 16 its extents (rank_pack / extents_pack: SHARED NEED SN1),
             17 .. 23 the function's own words (per operation: lu_solve 17 lu_and_piv's RESULT handle, 18 its
-            absent-value flag; randomized_svd 17 n_components, 18 n_oversamples, 19 n_iter, 20 n_iter='auto''s flag,
-            21 transpose, 22 flip_sign, 23 random_state; sparse_encode 17 algorithm, 18 n_nonzero_coefs, 19 max_iter,
-            21 n_nonzero_coefs' absent-value flag, 22 alpha's; lstsq 17 rcond's form word). An absent
+            absent-value flag, 19 pair (the pair's kind given with the arrays lu, piv and a); randomized_svd 17
+            n_components, 18 n_oversamples, 19 n_iter, 20 n_iter='auto''s flag, 21 transpose, 22 flip_sign, 23
+            random_state; sparse_encode 17 algorithm, 18 n_nonzero_coefs, 19 max_iter, 21 n_nonzero_coefs' absent-value
+            flag, 22 alpha's; lstsq 17 rcond's form word). An absent
             value is told by its FLAG (the schema's `none_flag_word`, SHARED NEED SN5; a union form's word), never by
             an in-band value (audit P3-F3b: -2**62 stood for None / 'auto', so a caller giving exactly that number got
             None's meaning)
@@ -122,6 +124,7 @@ comptime _A_IN0 = 0
 comptime _A_IN1 = 1
 comptime _A_IN2 = 2
 comptime _A_OUT0 = 3
+comptime _A_PAIR_A = 4  # lu_solve's a: the pair's float32 A given as an array (THE PAIR AS ARRAYS, `_lu_solve`)
 comptime _A_TABLE = 5
 comptime _I_WORD = 0
 comptime _I_KIT = 1
@@ -381,10 +384,10 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise Error("trans must be 0, 1 or 2")
     var transposed = trans != 0.0
     var by_handle = q[_I_P1] != 0
-    var by_arrays = a[_A_IN0] != 0 or a[_A_IN1] != 0
+    var by_arrays = a[_A_IN0] != 0 or a[_A_IN1] != 0 or a[_A_PAIR_A] != 0 or q[_I_P2] != DECOMP_FN_PAIR_PLAIN
     if by_handle and by_arrays:
         raise Error("TypeError: mojolearn core C API: lu_solve(): give lu_and_piv (lu_factor's result) or the arrays"
-                    + " lu and piv, not both")
+                    + " lu and piv (with a and pair), not both")
     if not by_handle and not (a[_A_IN0] != 0 and a[_A_IN1] != 0):
         raise Error("TypeError: lu_solve() missing 1 required positional argument: 'lu_and_piv'")
     var lu_at = a[_A_IN0]
@@ -394,6 +397,21 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var lu_cols = q[_I_C0]
     var piv_count = q[_I_R1]
     var pair = DECOMP_FN_PAIR_PLAIN
+    var refactor = False  # a RESIDENT pair given as arrays: its device factor is made again from a (below)
+    if not by_handle:
+        # THE PAIR AS ARRAYS: lu_factor's outputs lu, piv, a and pair, given back by a language that holds the outputs
+        # and not the RESULT (every adapter but Python's frees the RESULT when the call returns), solve as the kept
+        # pair does: the QFIX refinement on a, or the RESIDENT device solve on a factor made on the device from a
+        # (the same device factor lu_factor made: the same bits). Was: lu_and_piv, a handle no such language could
+        # hold, so only the plain unrefined solve was reachable from it.
+        pair = q[_I_P2]
+        if pair != DECOMP_FN_PAIR_PLAIN and pair != DECOMP_FN_PAIR_QFIX and pair != DECOMP_FN_PAIR_RESIDENT:
+            raise Error("ValueError: lu_solve(): pair must be 0, 1 or 2 (lu_factor's pair), got " + String(pair))
+        if pair != DECOMP_FN_PAIR_PLAIN:
+            if a[_A_PAIR_A] == 0:
+                raise Error("TypeError: lu_solve(): pair " + String(pair) + " needs the array a lu_factor answered")
+            a_at = a[_A_PAIR_A]
+            refactor = pair == DECOMP_FN_PAIR_RESIDENT
     if by_handle:
         var words = _pair_words(q[_I_P0])
         lu_at = words[0]
@@ -411,13 +429,31 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         var da = -1
         var dlu = -1
         var dp = -1
-        if pair == DECOMP_FN_PAIR_RESIDENT:
+        if pair == DECOMP_FN_PAIR_RESIDENT and by_handle:
             # lane care-spine (care-classical WIRING W1): the pair's own device factor, owned by its RESULT
             # (`_lu_factor`); none on a result read by a library of another column (its host words then serve)
             var r = result_at(q[_I_P0])
             da = result_device(r, String("a"))
             dlu = result_device(r, String("lu"))
             dp = result_device(r, String("piv"))
+        elif refactor and not transposed and (sf & 12) != 0 and lu_cols == n:
+            # the pair given as arrays (above): the device factor lu_factor kept, made again from a into this call's
+            # buffers (on the kit's ledger: freed by its close). Paid only by a caller that gives pair 2 as arrays;
+            # a singular factor leaves the host words to serve, as lu_factor's plain pair
+            var buffers = ld_device_buffers(kit, n)
+            var lu_scratch = List[UInt8](unsafe_uninit_length=max(n * n * 4, 8))
+            var piv_scratch = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
+            var info = List[Float32](length=1, fill=Float32(0))
+            var rc = ld_dev_lu_factor_run(kit, a_at, Int(lu_scratch.unsafe_ptr()), Int(piv_scratch.unsafe_ptr()),
+                                          Int(info.unsafe_ptr()), buffers[0], buffers[1], buffers[2], n)
+            _ = len(lu_scratch)  # written through their addresses above (AGENTS.md part 6)
+            _ = len(piv_scratch)
+            if rc < 0:
+                raise Error("a: input must be finite; NaN/inf are unsupported")
+            if Int(info[0]) == 0:
+                da = buffers[0]
+                dlu = buffers[1]
+                dp = buffers[2]
         if pair == DECOMP_FN_PAIR_RESIDENT and not transposed and (sf & 12) != 0 and da >= 0 and dlu >= 0 and dp >= 0:
             # Python's `lu is dev[3] and piv is dev[4]` branch: `_resident_solve` on the pair's device factor, B up and
             # X down only (was A, LU and piv uploaded into this call's buffers on every solve: 2 n^2 + n words)
