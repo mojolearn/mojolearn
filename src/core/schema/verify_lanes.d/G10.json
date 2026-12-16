@@ -1328,9 +1328,10 @@
              {"on": "$p", "method": "run", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 12], "bits": [1056964608, 2139095040, 4286578688, 2143289345, 4290772994, 2139095041, 0, 2147483648, 1065353216, 3212836864, 1048576000, 3196059648]}], "digest": true}]},
 
   {"lane": "identity.optim-io-capability.round-trip", "old_case": "tools/identity_lanes/native_owners.py:optim-io-capability (params_to_host identity)", "profile": "identity",
-   "note": "On every column: AdamW's parameters moved into the optimizer's resident copy and back (params_to_device, params_to_host): the returned arrays (INOUT) equal what was bound. The CPU library keeps the resident copy in its host slot (training/host/optimizer_public_host.mojo) and serves the calls as a GPU column does.",
+   "note": "On every column: AdamW's parameters moved into the optimizer's resident copy and back (params_to_device, params_to_host): the returned arrays (INOUT) equal what was bound. The CPU library keeps the resident copy in its host slot (training/host/optimizer_public_host.mojo) and serves the calls as a GPU column does. params_resident_available answers True on every column and is digested (the fault arm coverage-native-optimizer-io-query flips it on both columns).",
    "estimator": "AdamW", "construct": {"lr": 0.5, "weight_decay": 0.25}, "fit": false,
    "calls": [{"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+             {"method": "params_resident_available", "digest": true},
              {"method": "params_to_device", "tamper": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
              {"method": "params_to_host", "inout": true, "digest": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]}]},
   {"lane": "identity.optim-io-capability.step-device", "old_case": "tools/identity_lanes/native_owners.py:optim-io-capability; nn_training.py:nn-tr-optim-resident", "profile": "identity",
@@ -1338,7 +1339,7 @@
    "estimator": "AdamW", "construct": {"lr": 0.5, "weight_decay": 0.25}, "fit": false,
    "calls": [{"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
              {"method": "params_to_device", "tamper": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-             {"method": "step_device", "arrays":[{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"key": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+             {"method": "step_device", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
              {"method": "params_to_host", "inout": true, "digest": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]}]},
 
   {"lane": "identity.classical-float64-admission.f64", "old_case": "tools/identity_lanes/coverage.py:classical-float64-admission", "profile": "identity",
