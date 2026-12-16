@@ -97,14 +97,22 @@
 #                        as tools/ops/capi_release_build_job.sh writes them); checked the same way
 #       INSTALL_JULIA_ARTIFACTS  generated (default) or committed: where the julia unit's Artifacts.toml comes from (its
 #                        unit, below)
-#       INSTALL_EXPECT_AUTO  ON A GPU MACHINE (the AMD gate: INSTALL_EXPECT_AUTO=mojolearn_core_gfx942_identical bash
-#                        tools/ops/install_checks.sh go,rust,cpp,mojo): the library the languages that link the core
-#                        when a program is built must take with NO name given. The vendor archive of INSTALL_NATIVE
-#                        that holds it is unpacked over the core archive (what a user with that GPU does); the go
-#                        unit sources go/mojolearn/mojolearn_env.sh (a plain `go build` runs no program and links the
-#                        CPU library); each of go, rust, cpp and mojo is green only when its program reports that
-#                        library's vendor. Their programs always run with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE
-#                        unset: the AMD library sets it itself at its first use (src/core/process_setup.mojo)
+#       INSTALL_EXPECT_AUTO  ON A GPU MACHINE (the GPU gates, tools/ops/capi_gpu_gate_job.sh: e.g.
+#                        INSTALL_EXPECT_AUTO=mojolearn_core_gfx942_identical bash tools/ops/install_checks.sh): the
+#                        library the languages that link the core when a program is built (go, rust, cpp, mojo: the
+#                        only languages of such a run, and its default) must take with NO name given. The vendor
+#                        archive of INSTALL_NATIVE that holds it is unpacked over the core archive (what a user with
+#                        that GPU does); the go unit sources go/mojolearn/mojolearn_env.sh (a plain `go build` runs no
+#                        program and links the CPU library); each language is green only when its program reports
+#                        that library's vendor. THE ROWS OF SUCH A RUN HAVE THEIR OWN NAMES, <language>-<vendor>
+#                        (go-hip, cpp-cuda: rc/, seconds/, logs/ and detail/ carry them), so they are never read as,
+#                        or written over, the Linux build's rows of the same languages. On AMD one more row,
+#                        bound-hip (THE BOUND ROW, below): the device memory a linked program holds when it is started
+#                        with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE unset, read from the kernel driver. The
+#                        linked programs always run with that variable unset: the AMD library sets it itself at its
+#                        first use (src/core/process_setup.mojo). With the switch of the linked default on AMD off
+#                        (adapters/select/mojolearn_select.c SEL_LINKED_AMD 0) the AMD rows require the CPU library
+#                        instead, and there is no bound row
 #       INSTALL_PYTHON   the Python of the venv (default python3; 3.10 or later)
 #       INSTALL_TIMEOUT  seconds per language (default 1800); the language's whole process group is stopped after it
 #       INSTALL_WORK     the fresh install directories (default: a new directory under ${TMPDIR:-/tmp}, never inside
@@ -143,7 +151,8 @@ deadline() {  # <seconds> <command...>: the command, stopped at the deadline
 RES=${MOJOLEARN_RESULTS_DIR:?install_checks.sh needs MOJOLEARN_RESULTS_DIR (the results directory)}
 DIST=${INSTALL_DIST:?install_checks.sh needs INSTALL_DIST (the release dist/ with the wheels and SHA256SUMS)}
 ALL=python,go,rust,cpp,julia,r,matlab,lean,mojo,brew
-LANGS=${1:-${INSTALL_LANGS:-$ALL}}
+LINKED=go,rust,cpp,mojo   # the languages that link the core when a program is built: the GPU machine's rows
+LANGS=${1:-${INSTALL_LANGS:-$([ -n "${INSTALL_EXPECT_AUTO:-}" ] && echo "$LINKED" || echo "$ALL")}}
 PY=${INSTALL_PYTHON:-python3}
 TIMEOUT=${INSTALL_TIMEOUT:-1800}
 LIB_NAME=mojolearn_core
@@ -213,13 +222,21 @@ INC=$(ls -d "$W"/native/mojolearn-*/include 2> /dev/null | head -n 1)
 # the library choice as a program (tools/ops/capi_wheel.py SELECT_PROGRAM), which the adapters that link when they are
 # built run (Go's mojolearn_env.sh, Rust's build.rs, the C++ package): it must come out of the archive runnable
 [ -x "$LIB/mojolearn_select" ] || setup_fail "no runnable lib/mojolearn_select in the core archive $(basename "$NATIVE_CORE")"
+# THE ONE SWITCH OF THE LINKED DEFAULT ON AMD (adapters/select/mojolearn_select.c, at main: `#define SEL_LINKED_AMD 1`,
+# the AMD library with no name given; 0, the CPU library and a note). The archive's program is built from this commit's
+# file, so the line read here is the rule the program has, and the checks below expect the answer it gives: turning
+# the default back is that one line, with no edit here.
+LINKED_AMD=$(sed -n 's/^#define SEL_LINKED_AMD \([01]\)$/\1/p' "$TREE/adapters/select/mojolearn_select.c" | head -n 1)
+[ -n "$LINKED_AMD" ] || setup_fail "no '#define SEL_LINKED_AMD <0|1>' line in adapters/select/mojolearn_select.c (the switch of the linked default on AMD)"
 # THE LIBRARY CHOICE ON AN AMD MACHINE, TESTED WITHOUT ONE (Linux, where the AMD probe is: it reads the kernel driver's
-# topology files, and MOJOLEARN_SELECT_KFD_ROOT names another directory of that layout, adapters/select/
-# mojolearn_select.c). A directory of this run holds the archive's columns.json with its CPU and AMD libraries as empty
+# topology files, and the program form's test variable MOJOLEARN_SELECT_KFD_ROOT names another directory of that
+# layout, adapters/select/mojolearn_select.c "A TEST VARIABLE"; the program says on stderr that it is set, which the
+# log keeps). A directory of this run holds the archive's columns.json with its CPU and AMD libraries as empty
 # files (the choice asks only whether a listed file exists; no NVIDIA file, so a GPU of the machine is not probed) and a
 # topology of one node of the AMD library's architecture (gfx942 is gfx_target_version 90402: major, minor, stepping
 # in hex). With no name given the program must answer the AMD `identical` library where the node is, as it answers
-# NVIDIA's, and the CPU library where there is no node. A release with no AMD library has nothing to test.
+# NVIDIA's (the CPU library with the switch off), and the CPU library where there is no node. A release with no AMD
+# library has nothing to test.
 if [ "$(uname -s)" = Linux ]; then
     SEL_AMD=$(grep '"vendor": "hip"' "$LIB/columns.json" | grep -m 1 '"numeric_mode": "identical"')
     SEL_AMD_LIB=$(printf '%s' "$SEL_AMD" | sed -n 's/.*"library": "\([^"]*\)".*/\1/p')
@@ -235,20 +252,33 @@ if [ "$(uname -s)" = Linux ]; then
         sel_clean=(env -u MOJOLEARN_LIB_NAME -u MOJOLEARN_VENDOR -u MOJOLEARN_NUMERIC_MODE)
         SEL_GOT=$("${sel_clean[@]}" MOJOLEARN_SELECT_KFD_ROOT="$W/select-amd/kfd" "$LIB/mojolearn_select" \
             "$W/select-amd/lib" 2> "$RES/logs/select-amd.log")
-        [ "$SEL_GOT" = "$SEL_AMD_LIB" ] || setup_fail "the library choice on an AMD machine (a $(cat "$W/select-amd/kfd/1/properties") node, no name given) answered '${SEL_GOT:-nothing}', not $SEL_AMD_LIB (logs/select-amd.log; adapters/select/mojolearn_select.c)"
+        SEL_WANT=$SEL_AMD_LIB; [ "$LINKED_AMD" = 1 ] || SEL_WANT=$LIB_NAME
+        [ "$SEL_GOT" = "$SEL_WANT" ] || setup_fail "the library choice on an AMD machine (a $(cat "$W/select-amd/kfd/1/properties") node, no name given, SEL_LINKED_AMD $LINKED_AMD) answered '${SEL_GOT:-nothing}', not $SEL_WANT (logs/select-amd.log; adapters/select/mojolearn_select.c)"
+        # a named library is answered as named, whatever the switch
+        SEL_GOT=$("${sel_clean[@]}" MOJOLEARN_SELECT_KFD_ROOT="$W/select-amd/kfd" "$LIB/mojolearn_select" \
+            "$W/select-amd/lib" "$SEL_AMD_LIB" 2>> "$RES/logs/select-amd.log")
+        [ "$SEL_GOT" = "$SEL_AMD_LIB" ] || setup_fail "the library choice with $SEL_AMD_LIB named answered '${SEL_GOT:-nothing}' (logs/select-amd.log)"
         SEL_GOT=$("${sel_clean[@]}" MOJOLEARN_SELECT_KFD_ROOT="$W/select-amd/no-nodes" "$LIB/mojolearn_select" \
             "$W/select-amd/lib" 2>> "$RES/logs/select-amd.log")
         [ "$SEL_GOT" = "$LIB_NAME" ] || setup_fail "the library choice with no AMD node answered '${SEL_GOT:-nothing}', not $LIB_NAME (logs/select-amd.log)"
-        say "the library choice: $SEL_AMD_LIB where the kernel driver reports gfx$SEL_AMD_ARCH, $LIB_NAME where it reports no node"
+        say "the library choice (SEL_LINKED_AMD $LINKED_AMD): $SEL_WANT where the kernel driver reports gfx$SEL_AMD_ARCH, $LIB_NAME where it reports no node"
     fi
 fi
 # THE GPU MACHINE'S ROWS (INSTALL_EXPECT_AUTO, the header): the vendor archive that holds the named library, unpacked
 # over the core archive as a user of that GPU unpacks it; EXPECT_VENDOR is that library's vendor word in columns.json
 # (cuda, hip), which the linked programs' reports must name
-EXPECT_VENDOR=""; NATIVE_VENDOR=""
+# (the machine's GPU). EXPECT_LINKED is the vendor the linked programs must report: that one, or cpu on AMD with the
+# switch of the linked default off (LINKED_AMD 0). SUF is the suffix of this run's row names, -<vendor> (the header:
+# never the Linux build's row names); empty in a run without INSTALL_EXPECT_AUTO
+EXPECT_VENDOR=""; EXPECT_LINKED=""; NATIVE_VENDOR=""; SUF=""
 if [ -n "${INSTALL_EXPECT_AUTO:-}" ]; then
     EXPECT_VENDOR=$(grep "\"library\": \"$INSTALL_EXPECT_AUTO\"" "$LIB/columns.json" | sed -n 's/.*"vendor": "\([^"]*\)".*/\1/p' | head -n 1)
     [ -n "$EXPECT_VENDOR" ] || setup_fail "INSTALL_EXPECT_AUTO=$INSTALL_EXPECT_AUTO is no library of the core archive's columns.json"
+    EXPECT_LINKED=$EXPECT_VENDOR; [ "$EXPECT_VENDOR" = hip ] && [ "$LINKED_AMD" = 0 ] && EXPECT_LINKED=cpu
+    SUF="-$EXPECT_VENDOR"
+    for u in ${LANGS//,/ }; do
+        case ",$LINKED," in *",$u,"*) ;; *) setup_fail "INSTALL_EXPECT_AUTO is for the languages that link the core when a program is built ($LINKED), not '$u'" ;; esac
+    done
     for a in "$NATIVE"/mojolearn-[a-z]*-[0-9]*-$NATIVE_TAG.tar.gz; do
         [ -f "$a" ] && tar -tzf "$a" 2> /dev/null | grep -q "/lib/lib$INSTALL_EXPECT_AUTO\.so\$" && { NATIVE_VENDOR=$a; break; }
     done
@@ -468,7 +498,7 @@ unit_cpp() {
     found=$(sed -n 's/^mojolearn_DIR:PATH=//p' "$W/cpp/build/CMakeCache.txt")
     [ -n "$found" ] && [ "$(cd "$found" 2> /dev/null && pwd -P)" = "$(cd "$prefix/lib/cmake/mojolearn" && pwd -P)" ] \
         || { echo "INSTALL_CHECK error: find_package took ${found:-no package}, not the archive's $prefix/lib/cmake/mojolearn"; return 1; }
-    echo "INSTALL_CHECK cpp package $found, library $(sed -n 's/^MOJOLEARN_LIB_NAME:STRING=//p' "$W/cpp/build/CMakeCache.txt")"
+    echo "INSTALL_CHECK cpp package $found, library $(sed -n 's/^MOJOLEARN_LIB_CHOSEN:INTERNAL=//p' "$W/cpp/build/CMakeCache.txt")"
     cd "$W/cpp" && "${clean[@]}" "$W/cpp/build/install_check"
 }
 unit_julia() {
@@ -688,9 +718,101 @@ unit_brew() {
     return "$rc"
 }
 
+# THE BOUND ROW (bound-hip): the measurement that decides the linked default on AMD (adapters/select/mojolearn_select.c
+# SEL_LINKED_AMD). MAX's device memory manager reserves 90 % of the device's FREE memory in every process unless
+# MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE bounds it (src/core/process_setup.mojo: a slow start, and a second process
+# on the GPU fails). A program that links the AMD library gets the bound only from the library itself, at its first
+# use, AFTER the Mojo runtime library is loaded; whether MAX still honours it then cannot be read from MAX's
+# documentation. So: the cpp unit's program of this run (linked against the AMD library with no name given: its row
+# is green) is started with the variable UNSET, and the device memory in use is read from the kernel driver
+# (/sys/class/drm/card*/device/mem_info_vram_used, the count rocm-smi --showmeminfo vram prints) before the start and
+# every 20 ms while it runs. Honoured: the program holds about the bound (BOUND_BYTES, the number of process_setup.mojo
+# AMD_MEMORY_MANAGER_BYTES and mojolearn_select.c SEL_AMD_MEMORY_MANAGER_BYTES). Ignored: about 90 % of the device
+# (170 GB on an MI300X). The row is
+#   red    when the program held more than BOUND_LIMIT (the bound, and three times as much again for what the HIP
+#          runtime, the code objects and the driver hold outside the manager);
+#   red    ("not decided", never green) when the reading cannot show a reservation at all: the CONTROL, the same
+#          program started with the variable exported as BOUND_CONTROL (set before the runtime is loaded, the order
+#          that is proven), must hold at least half of (BOUND_CONTROL - BOUND_BYTES) more than the unset run; when it
+#          does not, a small reading of the unset run proves nothing; also with no such file on the machine, fewer
+#          than three samples, or a program that did not exit 0;
+#   green  otherwise. Its detail carries both readings.
+# Serial by nature (one device, one reading at a time): it runs alone, after every language of this run has finished.
+# A red row: set SEL_LINKED_AMD to 0 (the one switch; these checks follow it).
+BOUND_ROW=bound-hip
+BOUND_BYTES=1073741824
+BOUND_LIMIT=$(( 4 * BOUND_BYTES ))
+BOUND_CONTROL=$(( 8 * BOUND_BYTES ))
+vram_used() {  # the bytes of device memory in use on the AMD GPUs of this machine, as the kernel driver counts them
+    local t=0 v f
+    for f in /sys/class/drm/card*/device/mem_info_vram_used; do
+        [ -r "$f" ] || continue
+        read -r v < "$f" || continue
+        case "$v" in ''|*[!0-9]*) continue ;; esac
+        t=$(( t + v ))
+    done
+    echo "$t"
+}
+vram_peak_of() {  # <log> <command...>: runs it; prints "<bytes in use before> <most in use while it ran> <samples> <rc>"
+    local log=$1 before peak n=0 v pid rc
+    shift
+    before=$(vram_used); peak=$before
+    "$@" >> "$log" 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2> /dev/null; do
+        v=$(vram_used); n=$(( n + 1 ))
+        [ "$v" -gt "$peak" ] && peak=$v
+        sleep 0.02
+    done
+    wait "$pid"; rc=$?
+    echo "$before $peak $n $rc"
+}
+bound_row() {  # writes rc/, seconds/, detail/ and logs/ of $BOUND_ROW; returns 0 green, 1 red
+    local log="$RES/logs/$BOUND_ROW.log" prog="$W/cpp/build/install_check" s why="" var=MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE
+    local ub=0 up=0 un=0 urc=none cb=0 cp=0 cn=0 crc=none held=0 control=0 mib=1048576
+    local clean=(env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME
+                 -u LD_LIBRARY_PATH)
+    s=$(date +%s)
+    : > "$log"
+    if [ "$(cat "$RES/rc/cpp$SUF" 2> /dev/null)" != 0 ] || [ ! -x "$prog" ]; then
+        why="not decided: the row runs the cpp row's program, and cpp$SUF is not green in this run"
+    elif ! ls /sys/class/drm/card*/device/mem_info_vram_used > /dev/null 2>&1; then
+        why="not decided: no /sys/class/drm/card*/device/mem_info_vram_used on this machine (the kernel driver's count of the device memory in use)"
+    else
+        echo "== $var unset" >> "$log"
+        read -r ub up un urc <<< "$(cd "$W/cpp" && vram_peak_of "$log" "${clean[@]}" -u "$var" "$prog")"
+        echo "== $var=$BOUND_CONTROL (the control)" >> "$log"
+        read -r cb cp cn crc <<< "$(cd "$W/cpp" && vram_peak_of "$log" "${clean[@]}" "$var=$BOUND_CONTROL" "$prog")"
+        held=$(( up - ub )); control=$(( cp - cb ))
+        echo "== unset: before $ub most $up samples $un rc $urc; control: before $cb most $cp samples $cn rc $crc" >> "$log"
+        if [ "$urc" != 0 ] || [ "$crc" != 0 ]; then
+            why="not decided: the program exited $urc with $var unset and $crc with it exported"
+        elif [ "$un" -lt 3 ] || [ "$cn" -lt 3 ]; then
+            why="not decided: $un and $cn readings while the program ran (three are needed)"
+        elif [ "$held" -gt "$BOUND_LIMIT" ]; then
+            why="THE BOUND IS NOT HONOURED: started with $var unset, the linked program held $(( held / mib )) MiB of device memory, more than the limit of $(( BOUND_LIMIT / mib )) MiB (the library's own setting of $BOUND_BYTES comes too late for MAX); set SEL_LINKED_AMD to 0 in adapters/select/mojolearn_select.c"
+        elif [ $(( control - held )) -lt $(( (BOUND_CONTROL - BOUND_BYTES) / 2 )) ]; then
+            why="not decided: the program held $(( held / mib )) MiB with $var unset and $(( control / mib )) MiB with it exported as $BOUND_CONTROL: the kernel driver's count does not show the manager's reservation, so the small reading proves nothing"
+        fi
+    fi
+    echo $(( $(date +%s) - s )) > "$RES/seconds/$BOUND_ROW"
+    if [ -z "$why" ]; then
+        echo "a program linked against $INSTALL_EXPECT_AUTO with no library named, started with $var unset, held" \
+            "$(( held / mib )) MiB of device memory at the most ($un readings; the limit $(( BOUND_LIMIT / mib )) MiB);" \
+            "the control, $var=$BOUND_CONTROL exported, held $(( control / mib )) MiB ($cn readings); the cpp row's" \
+            "program" > "$RES/detail/$BOUND_ROW"
+        echo 0 > "$RES/rc/$BOUND_ROW"
+        return 0
+    fi
+    echo "$why" > "$RES/detail/$BOUND_ROW"
+    echo 3 > "$RES/rc/$BOUND_ROW"
+    return 1
+}
+
 SAMPLER=""
 declare -F busy_sampler > /dev/null && SAMPLER=$(busy_sampler "$RES/busy_cores.txt" 30)
-for u in "${US[@]}"; do rm -f "$RES/rc/$u" "$RES/detail/$u"; done
+for u in "${US[@]}"; do rm -f "$RES/rc/$u$SUF" "$RES/detail/$u$SUF"; done
+rm -f "$RES/rc/$BOUND_ROW" "$RES/detail/$BOUND_ROW"
 JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || JOBS=1
 say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
 export -f need from homebrew_prefix_lock unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean \
@@ -717,9 +839,9 @@ for u in "${US[@]}"; do
         s=$(date +%s)
         # GNU timeout leads a new process group and stops the whole of it at the deadline (deadline above)
         deadline "$TIMEOUT" bash -c "unit_$u" < /dev/null
-        echo $? > "$RES/rc/$u"
-        echo $(( $(date +%s) - s )) > "$RES/seconds/$u"
-    ) > "$RES/logs/$u.log" 2>&1 &
+        echo $? > "$RES/rc/$u$SUF"
+        echo $(( $(date +%s) - s )) > "$RES/seconds/$u$SUF"
+    ) > "$RES/logs/$u$SUF.log" 2>&1 &
     pids+=($!)
 done
 for p in ${pids[@]+"${pids[@]}"}; do wait "$p"; done
@@ -728,7 +850,8 @@ for p in ${pids[@]+"${pids[@]}"}; do wait "$p"; done
 # ---- the verdict of each language: its exit 0 AND the three lines its program prints; the detail its row carries
 GREEN=0; RED=0; ELSEWHERE=0; LINES=()
 for u in "${US[@]}"; do
-    log="$RES/logs/$u.log"; rc=$(cat "$RES/rc/$u" 2> /dev/null || echo none); secs=$(cat "$RES/seconds/$u" 2> /dev/null || echo ?)
+    r=$u$SUF   # the row's name: the language, with the vendor's suffix in a GPU machine's run (INSTALL_EXPECT_AUTO)
+    log="$RES/logs/$r.log"; rc=$(cat "$RES/rc/$r" 2> /dev/null || echo none); secs=$(cat "$RES/seconds/$r" 2> /dev/null || echo ?)
     if [ "$rc" = elsewhere ]; then
         # not run here, by rule (the launch loop): neither green nor red; its row is written where it is run
         ELSEWHERE=$(( ELSEWHERE + 1 ))
@@ -757,12 +880,11 @@ for u in "${US[@]}"; do
     elif [ -z "$version" ] || [ -z "$schema" ]; then why="the program printed no library version and schema hash (runtime_report)"
     elif [ -z "$column" ]; then why="the program printed no column"
     elif [ "$rows" != 6 ]; then why="predicted ${rows:-no} labels for 6 rows"
-    elif [ -n "$EXPECT_VENDOR" ] && [ "$vendor" != "$EXPECT_VENDOR" ]; then
-        # THE GPU MACHINE'S ROWS (INSTALL_EXPECT_AUTO): a language that links the core when the program is built took
-        # another library than this machine's GPU library with no name given (adapters/select/mojolearn_select.c)
-        case "$u" in
-            go|rust|cpp|mojo) why="the program ran on the ${vendor:-unnamed} library, not $INSTALL_EXPECT_AUTO ($EXPECT_VENDOR), with no library named" ;;
-        esac
+    elif [ -n "$EXPECT_LINKED" ] && [ "$vendor" != "$EXPECT_LINKED" ]; then
+        # THE GPU MACHINE'S ROWS (INSTALL_EXPECT_AUTO; its languages all link the core when the program is built): the
+        # program took another library than the rule gives on this machine with no name given
+        # (adapters/select/mojolearn_select.c: the GPU's library; on AMD with SEL_LINKED_AMD 0, the CPU library)
+        why="the program ran on the ${vendor:-unnamed} library, not the $EXPECT_LINKED library, with no library named (this machine's GPU library: $INSTALL_EXPECT_AUTO; SEL_LINKED_AMD $LINKED_AMD)"
     fi
     if [ -z "$why" ] && [ "$u" = brew ]; then
         GREEN=$(( GREEN + 1 ))
@@ -773,12 +895,12 @@ for u in "${US[@]}"; do
     elif [ -z "$why" ]; then
         GREEN=$(( GREEN + 1 ))
         echo "version $version, schema hash $schema, vendor $vendor; column $column; 6 rows predicted (${secs}s);" \
-            "installed from ${installed:-?}" > "$RES/detail/$u"
-        LINES+=("- $u: green: $(cat "$RES/detail/$u")")
+            "installed from ${installed:-?}" > "$RES/detail/$r"
+        LINES+=("- $r: green: $(cat "$RES/detail/$r")")
     else
         RED=$(( RED + 1 ))
         # a program that exited 0 but did not print what it owes is red too: its rc word says so for the rows' writer
-        [ "$rc" = 0 ] && echo 3 > "$RES/rc/$u"
+        [ "$rc" = 0 ] && echo 3 > "$RES/rc/$r"
         # what this unit downloads (the NETWORK note above): a failed download in its log is the network's, not ours
         case "$u" in
             python) net="downloads numpy from PyPI" ;;
@@ -788,15 +910,25 @@ for u in "${US[@]}"; do
             brew) net="downloads nothing of ours (the archive is a local file; Homebrew may fetch its own Ruby)" ;;
             *) net="downloads nothing" ;;
         esac
-        LINES+=("- $u: red: $why (logs/$u.log; this unit $net)")
+        LINES+=("- $r: red: $why (logs/$r.log; this unit $net)")
     fi
 done
+# ---- THE BOUND ROW, after every language has finished (nothing else of this run holds the device while it measures)
+ROWS=${#US[@]}
+if [ "$EXPECT_VENDOR" = hip ] && [ "$LINKED_AMD" = 1 ]; then
+    ROWS=$(( ROWS + 1 ))
+    if bound_row; then
+        GREEN=$(( GREEN + 1 )); LINES+=("- $BOUND_ROW: green: $(cat "$RES/detail/$BOUND_ROW")")
+    else
+        RED=$(( RED + 1 )); LINES+=("- $BOUND_ROW: red: $(cat "$RES/detail/$BOUND_ROW") (logs/$BOUND_ROW.log)")
+    fi
+fi
 RESULT=green; [ "$RED" -gt 0 ] && RESULT="red: $RED language(s)"
 BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || echo "not sampled")
 {
     echo "# install checks $(cat "$RES/commit") wheels $(cat "$RES/artifacts.sha256")"
     echo
-    echo "languages: ${#US[@]} green: $GREEN red: $RED not on this machine: $ELSEWHERE"
+    echo "languages: $ROWS green: $GREEN red: $RED not on this machine: $ELSEWHERE"
     echo "result: $RESULT"
     echo
     printf '%s\n' "${LINES[@]}"
