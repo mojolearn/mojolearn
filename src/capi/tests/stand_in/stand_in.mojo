@@ -2915,7 +2915,8 @@ def _raising_mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, a
     """The caller's array into its ArrowArray / ArrowSchema over its own bytes: rank 0 / 1 a primitive array, rank 2
     a fixed-size list "+w:<cols>" of the rows; each struct's release drops the lend (`_lend_drop`). Refused in the
     core's words before anything is written: rank above 2, a strided array, a dtype Arrow has no zero-copy form of.
-    The structs' words are the ones core/interchange_out.mojo `export_arrow` writes, field for field (the stand-in cannot import that module: it pulls in the admission code); the interchange native check
+    The structs' words are the ones core/interchange_out.mojo `export_arrow` writes, field for field (the stand-in
+    cannot import that module: it pulls in the admission code); the interchange native check
     (`test_a_lent_matrix_is_a_fixed_size_list_arrow_imports`) holds the core's rank-2 words to the same list."""
     if descriptor == 0 or array == 0 or schema == 0:
         return _fail(CAPI_ARGUMENTS, "ValueError: the ArrowArray and ArrowSchema to fill must not be NULL")
