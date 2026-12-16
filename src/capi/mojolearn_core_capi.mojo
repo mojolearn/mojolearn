@@ -2606,6 +2606,16 @@ def _feature_names_x(entry: MemberStatePtr, mut call: MemberCall, names: List[St
         # lane capi-root2 (thin7-core FOR 6, g2 #2): inverse_transform's X is in the OUTPUT space, not the fitted
         # features (scikit-learn validates no feature names there): its names are not matched. One compare
         return
+    if op == MEMBER_OP_PARTIAL_FIT:
+        # A PARTIAL STEP (called in the caller's loop over batches): its X is always in the fitted feature space and
+        # partial_fit is never a positional method, so no method scan and no method name is built per step (the name
+        # is read only by `feature_names_positional`); one compare per column, no allocation when the names are in
+        # the fitted order (the step's names were taken out of its keywords by swap, `_take_feature_names`)
+        var order_p = feature_names_order(entry[].record.feature_names, names, entry[].record.name, String(""),
+                                          entry[].record.feature_names_mode)
+        if len(order_p) > 0:
+            _names_gather(call, order_p, held)  # R's convention only: the step's X gathered into the fitted order
+        return
     if entry[].record.named():
         # lane core8 (capi-root2 NOT DONE): a method whose X is not in the fitted feature space (Cholesky's solve: its
         # right-hand sides B; schema "x_not_features") matches no names. One method scan, only for a call given names
@@ -2621,6 +2631,12 @@ def _feature_names_x(entry: MemberStatePtr, mut call: MemberCall, names: List[St
                                     entry[].record.feature_names_mode)
     if len(order) == 0:
         return
+    _names_gather(call, order, held)
+
+
+def _names_gather(mut call: MemberCall, order: List[Int], mut held: List[UInt64]) raises:
+    """`_feature_names_x`'s gather: X's columns into the fitted `order` (R's convention), once into `held` (X's own
+    dtype and layout), and a table X's keyed columns with them. Once per call whose names are in another order."""
     var dtype = call.x.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
     var item = 8 if (dtype == MEMBER_F64 or dtype == MEMBER_I64) else (1 if dtype == MEMBER_U8 else 4)
     var column_major = (call.x.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
