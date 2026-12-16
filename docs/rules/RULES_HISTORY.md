@@ -1436,3 +1436,21 @@ Replaced in AGENTS.md part 7:
 > - We are beta (Andrew, 2026-12-06). The docs, mojolearn.org and the measurements are generated from the
 
 Why it changed: Andrew, 2026-12-16: "i want to remove mojolearn is in beta... no mention of beta or alpha".
+
+## 2026-12-16: the framework-adapter rule is withdrawn (replaced text, verbatim)
+
+Removed from AGENTS.md part 2:
+
+> #### Framework adapters are the same API in another format (Andrew, 2026-10-24)
+>
+> The Torch and MAX adapters are front-ends over the same compiled kernels and compute nothing of their own.
+>
+> - No identity lanes, verifier rows or sabotage arms for an adapter. If an adapter needs a value the kernels do not
+>   provide, add it to the Mojo kernel.
+> - An adapter is qualified by what is specific to it: its files build in every release leg, survive the wheel
+>   audits, and load and run from the INSTALLED wheel on each vendor. That smoke is part of the release gate.
+> - Adapter bugs are glue bugs; fix them in the adapter, never by changing kernel bits for one front-end.
+> - Whole-model only. The per-operation surfaces removed on 2026-10-24 (`docs/TOMBSTONES.md`) must not come back.
+
+Why it changed: Andrew, 2026-12-16, when the orchestrator used it to ask for a separate installed-wheel test for the MAX
+front-end: "max is just a normal adapter. what oct rule?" The rule is cancelled; these front-ends are ordinary adapters.

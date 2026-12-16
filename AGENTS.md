@@ -291,16 +291,13 @@ exceptions are:
   input/reference bytes, assertions, tolerances and kernel calls. Retain the original standalone reproducer and
   upstream report; it does not authorize other compiler workarounds or Python fallbacks.
 
-#### Framework adapters are the same API in another format (Andrew, 2026-10-24)
+#### MAX, Torch, AnnData and MuData are ordinary adapters (Andrew, 2026-12-16)
 
-The Torch and MAX adapters are front-ends over the same compiled kernels and compute nothing of their own.
-
-- No identity lanes, verifier rows or sabotage arms for an adapter. If an adapter needs a value the kernels do not
-  provide, add it to the Mojo kernel.
-- An adapter is qualified by what is specific to it: its files build in every release leg, survive the wheel
-  audits, and load and run from the INSTALLED wheel on each vendor. That smoke is part of the release gate.
-- Adapter bugs are glue bugs; fix them in the adapter, never by changing kernel bits for one front-end.
-- Whole-model only. The per-operation surfaces removed on 2026-10-24 (`docs/TOMBSTONES.md`) must not come back.
+Andrew, 2026-12-16: "max is just a normal adapter." The front-ends for MAX, Torch, AnnData and MuData are
+adapters like every other: they compute nothing of their own and are tested the way every adapter is (part 2,
+"All testing is in verify, at the C interface"). No rule gives them a separate qualification, smoke or gate. The
+2026-10-24 rule "Framework adapters are the same API in another format" is withdrawn; its text is in
+docs/rules/RULES_HISTORY.md.
 
 ### The verify command is protected (Andrew, 2026-11-11)
 
