@@ -94,7 +94,8 @@ from svm.checks.device_select import (
     upload_i32,
 )
 from svm.impl.kernelcache import BatchDescriptor, CACHE_READY, KernelCache
-from svm.impl.fast_update_f import fast_update_f
+# `fast_update_f` (svm/impl/fast_update_f.mojo, fast-only) is NOT imported at module scope: its import is
+# function-local, inside `comptime if SVM_FUSED_UPDATE_F` in `_fast_update_f_arm` below.
 from svm.impl.idn_update_f import idn_update_f
 from std.os import getenv
 from svm.impl.results import Results
@@ -226,6 +227,32 @@ def fold_order_rank_kernel(
 
 def _grid(n: Int) -> Int:
     return (n + SEL_TPB - 1) // SEL_TPB
+
+
+@always_inline
+def _fast_update_f_arm(
+    ctx: DeviceContext,
+    mut f: DeviceBuffer[DType.float32],
+    mut x: DeviceBuffer[DType.float32],
+    mut norm_x: DeviceBuffer[DType.float32],
+    mut xw: DeviceBuffer[DType.float32],
+    mut norm_w: DeviceBuffer[DType.float32],
+    mut da: DeviceBuffer[DType.float32],
+    nnz: Int,
+    n_rows: Int,
+    k: Int,
+    gain: Float32,
+    rbf: Bool,
+    svr: Bool,
+) raises -> Bool:
+    """`fast_update_f` with the same arguments, named only inside the fast branch: the import is function-local
+    so that no identical build reads svm/impl/fast_update_f.mojo. The solver calls it only under
+    SVM_FUSED_UPDATE_F."""
+    comptime if SVM_FUSED_UPDATE_F:
+        from svm.impl.fast_update_f import fast_update_f
+        return fast_update_f(ctx, f, x, norm_x, xw, norm_w, da, nnz, n_rows, k, gain, rbf, svr)
+    else:
+        return False
 
 
 def svc_init_kernel(
@@ -911,7 +938,7 @@ struct SmoSolver(Movable):
                 var fused_f = False
                 comptime if SVM_FUSED_UPDATE_F:
                     if one_device and (cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR):
-                        fused_f = fast_update_f(
+                        fused_f = _fast_update_f_arm(
                             ctx, self.f, x, cache.matrix_l2, cache.x_ws_dense,
                             cache.matrix_l2_ws, self.nz_da, nnz_da, n_rows,
                             n_cols, Float32(cache.kp.gamma),
