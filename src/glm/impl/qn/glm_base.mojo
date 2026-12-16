@@ -97,7 +97,9 @@ from max.gpu.sync import barrier
 # Restore: git apply experiments/removed/MOJOLEARN_QN_FAST_GRID_SUMS.patch; record in docs/TOMBSTONES.md.
 from core.device_plan import DevicePlan
 from glm.impl.qn.multi_gpu import glm_device_plan, gradient_columns
-from glm.impl.qn.fast_xtdz import fast_xtdz, fast_xtdz_applies, fast_xtdz_into, fast_xtdz_workspace_floats
+# `fast_xtdz_applies`, `fast_xtdz_into` and `fast_xtdz_workspace_floats` (glm/impl/qn/fast_xtdz.mojo, fast-only) are
+# NOT imported at module scope: each import is function-local, inside a `comptime if QN_FAST_XTDZ` branch (directly
+# where the branch is a function's own, through `_fast_xtdz_applies_arm` / `_fast_xtdz_into_arm` where it is nested).
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.classical_fast_nvamd import CF_QN_BLOCKS, CF_QN_LSVR, CF_QN_XTDZ
@@ -1606,6 +1608,36 @@ def qn_tiled_multi_applies(n_rows: Int, d: Int, c: Int) -> Bool:
 # glm/impl/qn/qn_tiled_multi.mojo unchanged (lane ne2-i-j, N453).
 
 
+@always_inline
+def _fast_xtdz_applies_arm(d: Int, c: Int) -> Bool:
+    """`fast_xtdz_applies` with the same arguments, named only inside the fast branch: the import is
+    function-local so that no identical build reads glm/impl/qn/fast_xtdz.mojo. Called only under
+    QN_FAST_XTDZ (`linear_bwd`, the C > 1 arm)."""
+    comptime if QN_FAST_XTDZ:
+        from glm.impl.qn.fast_xtdz import fast_xtdz_applies
+        return fast_xtdz_applies(d, c)
+    else:
+        return False
+
+
+@always_inline
+def _fast_xtdz_into_arm(
+    ctx: DeviceContext,
+    mut out_v: DeviceBuffer[DType.float32],
+    mut x: DeviceBuffer[DType.float32],
+    mut dz: DeviceBuffer[DType.float32],
+    mut partial: DeviceBuffer[DType.float32],
+    n_rows: Int,
+    d: Int,
+    c: Int,
+) raises:
+    """`fast_xtdz_into` with the same arguments, named only inside the fast branch (see
+    `_fast_xtdz_applies_arm`). Nothing is compiled here without QN_FAST_XTDZ."""
+    comptime if QN_FAST_XTDZ:
+        from glm.impl.qn.fast_xtdz import fast_xtdz_into
+        fast_xtdz_into(ctx, out_v, x, dz, partial, n_rows, d, c)
+
+
 def qn_grad_tiles_needed(d: Int, c: Int) -> Bool:
     """True when `linear_bwd` can reach `qntm_tiled_into` for this shape:
     every IDENTICAL gradient, and every FAST one that no FAST Apple form
@@ -1616,6 +1648,7 @@ def qn_grad_tiles_needed(d: Int, c: Int) -> Bool:
     if qn_coalesced_applies(d, c):
         return False
     comptime if QN_FAST_XTDZ:
+        from glm.impl.qn.fast_xtdz import fast_xtdz_applies
         if fast_xtdz_applies(d, c):
             return False
     return True
@@ -1710,8 +1743,8 @@ def linear_bwd(
             qntm_tiled_into(ctx, xtdz, x, dz, xtdz_ws, n_rows, d, dims.C)
             fast_done = True
         comptime if QN_FAST_XTDZ:
-            if not distributed and not fast_done and fast_xtdz_applies(d, dims.C) and not qn_coalesced_applies(d, dims.C):
-                fast_xtdz_into(ctx, xtdz, x, dz, xtdz_ws, n_rows, d, dims.C)
+            if not distributed and not fast_done and _fast_xtdz_applies_arm(d, dims.C) and not qn_coalesced_applies(d, dims.C):
+                _fast_xtdz_into_arm(ctx, xtdz, x, dz, xtdz_ws, n_rows, d, dims.C)
                 fast_done = True
         # FAST on Apple: the row-coalesced chains (`core/xtdz_coalesced.mojo`);
         # IDENTICAL took the tile order above.
@@ -1747,6 +1780,7 @@ def linear_bwd(
             qntm_tiled_into(ctx, xtdz, x, dz, xtdz_ws, n_rows, d, 1)
             fast_done1 = True
     comptime if QN_FAST_XTDZ:
+        from glm.impl.qn.fast_xtdz import fast_xtdz_applies, fast_xtdz_into
         if not distributed and not fast_done1 and fast_xtdz_applies(d, 1) and not qn_coalesced_applies(d, 1):
             fast_xtdz_into(ctx, xtdz, x, dz, xtdz_ws, n_rows, d, 1)
             fast_done1 = True
@@ -1888,6 +1922,7 @@ struct GLMWithData(Movable):
         # lane/linear-apple: FAST on Apple's fast_xtdz partials live here
         # too, so an evaluation allocates nothing.
         comptime if QN_FAST_XTDZ:
+            from glm.impl.qn.fast_xtdz import fast_xtdz_applies, fast_xtdz_workspace_floats
             if fast_xtdz_applies(dims.D, dims.C):
                 ws_floats = max(ws_floats, fast_xtdz_workspace_floats(n_rows, dims.D, dims.C))
         comptime if QN_FAST_BLOCKS:

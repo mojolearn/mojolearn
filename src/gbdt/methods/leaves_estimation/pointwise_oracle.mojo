@@ -108,7 +108,8 @@ from gbdt.methods.leaves_estimation.leaves_estimation import (
 )
 # lane fast-3-trees: the `fast` NVIDIA/AMD MultiClass Hessian (fast-only file; False in identical)
 from gbdt.fast_pass_switches import FAST_MC_HESSIAN_BATCH
-from gbdt.methods.leaves_estimation.mc_hessian_tri_fast import enqueue_mc_hessian_rows_from_tri
+# `enqueue_mc_hessian_rows_from_tri` (mc_hessian_tri_fast.mojo, fast-only) is NOT imported at module scope: its
+# import is function-local, inside `comptime if FAST_MC_HESSIAN_BATCH` in `enqueue_multiclass_one_step_inputs`.
 from gbdt.targets.kernel.multilogit import (
     launch_multilogit_second_der,
     launch_multilogit_second_der_all_rows,
@@ -1216,6 +1217,7 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
         comptime if FAST_MC_HESSIAN_BATCH:
             # fast NVIDIA/AMD (mc_hessian_tri_fast.mojo): every row in one launch and one reduce, scattered
             # to the layout below; the row loop then runs zero times (it serves when the scratch is row-wide)
+            from gbdt.methods.leaves_estimation.mc_hessian_tri_fast import enqueue_mc_hessian_rows_from_tri
             if enqueue_mc_hessian_rows_from_tri(
                 self.ctx, _oracle_tri_planes(self.objective, hbs, self.n_rows), hbs,
                 self.num_classes, self.n_rows, self.bin_count,

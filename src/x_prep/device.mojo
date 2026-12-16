@@ -39,10 +39,12 @@ from x_prep.dmi import mi_cd_device, mi_w_words, mi_scratch_words
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 from x_prep.fastnb import NB_CAT_ATOMIC, cat_hist_atomic_kernel, cat_hist_convert_kernel
 from x_prep.label_fast import LABEL_SCATTER, label_scatter_kernel
-from x_prep.select_fast import (
-    SELECT_FREG, SELECT_FCLS, OP_F_CLASSIF, OP_F_REGRESSION, program_has_op, select_scratch_words,
-    select_freg_device, select_fcls_device, select_cstats_device,
-)
+# The functions of x_prep/select_fast.mojo (fast-only: `program_has_op`, `select_scratch_words`,
+# `select_freg_device`, `select_fcls_device`, `select_cstats_device`) are NOT imported at module scope: each import
+# is function-local, inside a `comptime if SELECT_FREG` / `SELECT_FCLS` branch (directly where the branch is the
+# function's own, through the `_select_*_arm` functions below where it sits inside the stage loop). The switches
+# and the two op codes are read from their own module, which every build reads.
+from x_prep.select_fast_switch import SELECT_FREG, SELECT_FCLS, OP_F_CLASSIF, OP_F_REGRESSION
 from x_prep.fastprep2 import PREP2_FAST, Prep2Switches, prep2_scratch_words, prep2_fast_stage
 #: lane ml-prep-nb: te_global / te_enc / ii_gram in the lane-tree order on a threadgroup (IDENTICAL)
 from x_prep.idn_tree import IDN_TREE_ANY, idn_tree_scratch_words, idn_tree_stage
@@ -447,6 +449,56 @@ def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, t
             _launch_split[MID, HI](op, ctx, f, q, total)
 
 
+@always_inline
+def _select_has_op_arm(host_q: IP, stages: Int, op: Int) -> Bool:
+    """`program_has_op` (x_prep/select_fast.mojo) with the same arguments, named only inside the fast branch:
+    the import is function-local so that no identical build reads that module. Called only under SELECT_FCLS."""
+    comptime if SELECT_FCLS:
+        from x_prep.select_fast import program_has_op
+        return program_has_op(host_q, stages, op)
+    else:
+        return False
+
+
+@always_inline
+def _select_freg_device_arm(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.uint32],
+                            X: Int, n: Int, d: Int, Y: Int, center: Int, SC: Int, PV: Int, CO: Int,
+                            ff: Int) raises -> Bool:
+    """`select_freg_device` with the same arguments, named only inside the fast branch (see
+    `_select_has_op_arm`). Called only under SELECT_FREG."""
+    comptime if SELECT_FREG:
+        from x_prep.select_fast import select_freg_device
+        return select_freg_device(ctx, df, dw, X, n, d, Y, center, SC, PV, CO, ff)
+    else:
+        return False
+
+
+@always_inline
+def _select_fcls_device_arm(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.uint32],
+                            X: Int, n: Int, d: Int, Y: Int, K: Int, CNT: Int, MEAN: Int, SC: Int,
+                            PV: Int) raises -> Bool:
+    """`select_fcls_device` with the same arguments, named only inside the fast branch (see
+    `_select_has_op_arm`). Called only under SELECT_FCLS."""
+    comptime if SELECT_FCLS:
+        from x_prep.select_fast import select_fcls_device
+        return select_fcls_device(ctx, df, dw, X, n, d, Y, K, CNT, MEAN, SC, PV)
+    else:
+        return False
+
+
+@always_inline
+def _select_cstats_device_arm(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32],
+                              mut dw: DeviceBuffer[DType.uint32], X: Int, n: Int, d: Int, Y: Int, K: Int, CNT: Int,
+                              MEAN: Int, VAR: Int, SUM: Int, flag: Int) raises -> Bool:
+    """`select_cstats_device` with the same arguments, named only inside the fast branch (see
+    `_select_has_op_arm`). Called only under SELECT_FCLS."""
+    comptime if SELECT_FCLS:
+        from x_prep.select_fast import select_cstats_device
+        return select_cstats_device(ctx, df, dw, X, n, d, Y, K, CNT, MEAN, VAR, SUM, flag)
+    else:
+        return False
+
+
 def run_program_device(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int, scratch_len: Int = 0,
                        out_addr: Int = 0, out_len: Int = 0) raises:
     run_program_device_ptr(
@@ -526,6 +578,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     comptime if SELECT_FREG or SELECT_FCLS:
         # FAST on Apple (lane/apple-fast-select, -D MOJOLEARN_SELECT_FREG / _FCLS): the
         # f_regression / f_classif tiles' partials live in the sort scratch (x_prep/select_fast.mojo)
+        from x_prep.select_fast import program_has_op, select_scratch_words
         var sel_fcls = program_has_op(host_q, stages, OP_F_CLASSIF)
         for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
             var sq = host_q + (s * STAGE_INTS + 2)
@@ -713,21 +766,21 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             # FAST on Apple (lane/apple-fast-select): f_regression as row x feature tiles
             if op == OP_F_REGRESSION:
                 var hq = host_q + (s * STAGE_INTS + 2)
-                if select_freg_device(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
-                                      Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8])):
+                if _select_freg_device_arm(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
+                                           Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8])):
                     continue
         comptime if SELECT_FCLS:
             # FAST on Apple (lane/apple-fast-select): f_classif, and the class_stats ahead of
             # it in the same program, as row x feature tiles
             if op == OP_F_CLASSIF:
                 var hq = host_q + (s * STAGE_INTS + 2)
-                if select_fcls_device(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
-                                      Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8])):
+                if _select_fcls_device_arm(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
+                                           Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8])):
                     continue
-            if op == OP_CLASS_STATS and program_has_op(host_q, stages, OP_F_CLASSIF):
+            if op == OP_CLASS_STATS and _select_has_op_arm(host_q, stages, OP_F_CLASSIF):
                 var hq = host_q + (s * STAGE_INTS + 2)
-                if select_cstats_device(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
-                                        Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8]), Int(hq[9])):
+                if _select_cstats_device_arm(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
+                                             Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8]), Int(hq[9])):
                     continue
         comptime if PREP2_FAST:
             if prep2_fast_stage(ctx, df, dw, host_q, s, op, total, IP(unsafe_from_address=Int(qp)), p2):

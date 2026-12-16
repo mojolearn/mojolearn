@@ -476,31 +476,8 @@ def cg_mu_enqueue(ctx: DeviceContext, x: F32P, n: Int, d: Int, mut mu: DeviceBuf
                                          grid_dim=(d + 63) // 64, block_dim=64)
 
 
-def cg_ivfg_enqueue[
-    PROBES: Int
-](
-    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], n: Int, d: Int, k: Int,
-    mut dnd: DeviceBuffer[DType.float32], mut dni: DeviceBuffer[DType.int32],
-) raises -> Bool:
-    """IVFG: the approximate k-NN graph into dnd / dni. False (nothing
-    written) when n is under 2 * PROBES * IVFG_ROWS or a probe pool is too small: the
-    caller then builds the exact graph."""
-    # lane apple-fast-no-narrow-2 (2026-10-04): IVFG_MIN_N (65536) is
-    # removed as benchmark-tuned (a row count picked between board sizes),
-    # replacement UNMEASURED. The rule is now total work: IVFG scores about
-    # n * PROBES * IVFG_ROWS candidate pairs against the exact graph's n^2,
-    # so it is taken only when it scores at most half of them
-    # (n >= 2 * PROBES * IVFG_ROWS).
-    # TOMBSTONE: MOJOLEARN_LEGACY_NARROW_IVFG_MIN_N (old path, EXP:1335 A/B owed and never run) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 58964eb313.
-    # Restore: git apply experiments/removed/MOJOLEARN_LEGACY_NARROW_IVFG_MIN_N.patch; record in docs/TOMBSTONES.md.
-    if n < 2 * PROBES * IVFG_ROWS:
-        return False
-    var nlist = n // IVFG_ROWS
-    if nlist > IVFG_MAX_LISTS:
-        nlist = IVFG_MAX_LISTS
-    if nlist < PROBES:
-        return False
-    return ivf_graph_enqueue(ctx, dx, n, d, k, nlist, PROBES, 0, dnd, dni)
+# `cg_ivfg_enqueue` (CAGRA's FAST entry: the size rule, then `ivf_graph_enqueue` below) and its TOMBSTONE
+# (MOJOLEARN_LEGACY_NARROW_IVFG_MIN_N) live in x_ann/cagra_fast_knn_fast.mojo, a fast-only module.
 
 
 def ivf_graph_enqueue(

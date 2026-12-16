@@ -1,17 +1,17 @@
-2625948 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x396840000000, nodemask=2)
-2625948 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x133080000000, nodemask=1)
-2625948 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1330c0000000, nodemask=1)
+2516969 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3afb80000000, nodemask=2)
+2517102 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13bc40000000, nodemask=1)
+2516969 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3afbc0000000, nodemask=2)
 
 Running 9 tests for bin/tslink-inc/native/parity_c_blocks_check.mojo 
-    PASS [ 8.091 ] test_one_d_and_containers
-    PASS [ 2.845 ] test_batch_norm_lengths
-    PASS [ 0.285 ] test_selective_scan
-    PASS [ 4.851 ] test_attention_describe
-    PASS [ 2.019 ] test_attention_refusals
-    PASS [ 17.581 ] test_attention_state
-    PASS [ 521.135 ] test_block_kinds
-    PASS [ 58.764 ] test_moe
-    PASS [ 221.420 ] test_recurrent
+    PASS [ 8.177 ] test_one_d_and_containers
+    PASS [ 2.907 ] test_batch_norm_lengths
+    PASS [ 0.409 ] test_selective_scan
+    PASS [ 6.359 ] test_attention_describe
+    PASS [ 6.689 ] test_attention_refusals
+    PASS [ 18.485 ] test_attention_state
+    PASS [ 334.311 ] test_block_kinds
+    PASS [ 67.717 ] test_moe
+    PASS [ 214.967 ] test_recurrent
 --------
-Summary [ 836.994 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 660.024 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

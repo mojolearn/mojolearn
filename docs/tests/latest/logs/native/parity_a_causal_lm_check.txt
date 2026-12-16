@@ -7,10 +7,11 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-2373075 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78af00000000, nodemask=2)
+1896023 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x391840000000, nodemask=2)
+1896023 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70ab80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_causal_lm_check.mojo 
-    PASS [ 2.488 ] test_causal_lm_device
+    PASS [ 3.219 ] test_causal_lm_device
 --------
-Summary [ 2.488 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.219 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

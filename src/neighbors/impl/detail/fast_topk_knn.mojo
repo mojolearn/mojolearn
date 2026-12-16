@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST, Apple: brute-force L2 k-NN with the selection fused into the
 distance loop, so no distance matrix is ever written.
@@ -27,12 +28,12 @@ from max.gpu import block_idx, thread_idx
 from std.sys.compile import is_defined
 from std.math import sqrt, inf
 from std.memory import stack_allocation
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+# the gate lives in a leaf every build reads (the dispatch tests it before naming this module)
+from neighbors.impl.detail.fast_topk_knn_gate import FAST_TOPK_KNN_ENABLED
 from std.time import perf_counter_ns
 
 #: Stage timers: `-D MOJOLEARN_STAGE_TIMES` builds print stage walls; default
@@ -48,9 +49,7 @@ comptime FKT_T = 64
 comptime FKT_MAX_D = 32
 comptime FKT_MAX_K = 16
 
-# TOMBSTONE: MOJOLEARN_KNN_FAST_TOPK_OFF (old path beside the Apple FAST default, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 22513d08dc.
-# Restore: git apply experiments/removed/MOJOLEARN_KNN_FAST_TOPK_OFF.patch; record in docs/TOMBSTONES.md.
-comptime FAST_TOPK_KNN_ENABLED = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# FAST_TOPK_KNN_ENABLED and its TOMBSTONE (MOJOLEARN_KNN_FAST_TOPK_OFF) moved to fast_topk_knn_gate.mojo.
 
 
 def fast_topk_knn_applies(n_features: Int, k: Int) -> Bool:

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 """FAST-only `_arma_least_squares` with one threadgroup per series (Apple).
 
 `arma_least_squares_kernel` is one thread per series, serial in the series

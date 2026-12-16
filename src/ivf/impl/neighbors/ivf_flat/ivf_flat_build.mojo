@@ -136,7 +136,7 @@ from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list, t
 comptime _XFER_POOL = "MojolearnIvfFlatTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnIvfFlatTransferStagesFastV1"
 from x_ann.stage_timer import AnnStages
 from x_ann.switches import ANN3_HOST_PASSES
-from x_ann.kpp_seed_device import kpp_seed_device
+# x_ann/kpp_seed_device.mojo is fast-only: `kpp_seed_device` is imported inside `comptime if IVF_FAST_SEED`
 
 # TOMBSTONE: MOJOLEARN_IVF_FAST_STRIDED_COARSE (DROPPED-noise) deleted 2026-10-15 by 1a76955b5; code recoverable at 1a76955b5^.
 # Restore: git apply experiments/removed/MOJOLEARN_IVF_FAST_STRIDED_COARSE.patch
@@ -207,46 +207,9 @@ comptime IVF_FAST_DEVICE_VALIDATE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TAR
 one flag word read back); a refused dataset then runs the host scan, which
 raises its own message naming the first offender. The same words accepted
 and refused: no bit moves."""
-comptime IVF_VALIDATE_BLOCKS = 1024
-comptime IVF_VALIDATE_TPB = 256
-
-
-def ivf_refused_words_kernel(
-    x: MutPointer[Float32, MutAnyOrigin], count: Int32, flag: MutPointer[Int32, MutAnyOrigin]
-):
-    """`ivf_validate_data`'s test per word (`IVF_FAST_DEVICE_VALIDATE`): a word
-    whose low 31 bits are at or above 2^63's (NaN, an infinity, |v| >= 2^63)
-    sets the flag. A grid-stride loop over IVF_VALIDATE_BLOCKS blocks; every
-    writer stores the same 1."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var step = Int(block_dim.x) * IVF_VALIDATE_BLOCKS
-    var bound = bitcast[DType.uint32](IVF_MAGNITUDE_BOUND)
-    var bad = False
-    while i < Int(count):
-        if (bitcast[DType.uint32](x.unsafe_load(i)) & UInt32(0x7FFFFFFF)) >= bound:
-            bad = True
-        i += step
-    if bad:
-        flag.unsafe_store(0, Int32(1))
-
-
-comptime IVF_GATHER_TPB = 256
-
-
-def ivf_gather_rows_kernel(
-    src: MutPointer[Float32, MutAnyOrigin], rows: MutPointer[Int32, MutAnyOrigin], dim: Int32,
-    dst: MutPointer[Float32, MutAnyOrigin],
-):
-    """`IVF_FAST_RANDOM_INIT`'s start: row `rows[l]` of the row-major `src`
-    copied to row `l` of `dst`, one block per destination row, the threads
-    striding over the columns. A copy: the same words as the host gather."""
-    var l = Int(block_idx.x)
-    var d = Int(dim)
-    var r = Int(rows.unsafe_load(l))
-    var c = Int(thread_idx.x)
-    while c < d:
-        dst.unsafe_store(l * d + c, src.unsafe_load(r * d + c))
-        c += Int(block_dim.x)
+# `ivf_refused_words_kernel` (with IVF_VALIDATE_BLOCKS, IVF_VALIDATE_TPB) and `ivf_gather_rows_kernel` (with
+# IVF_GATHER_TPB) live in ivf_flat_build_fast.mojo, a fast-only module: `_ivf_flat_build_impl` imports them inside
+# `comptime if IVF_FAST_DEVICE_VALIDATE` and `comptime if IVF_FAST_RANDOM_INIT`.
 
 
 comptime IVF_STRIDE_BLOCKS = 1024
@@ -701,6 +664,7 @@ def _ivf_flat_build_impl[resident: Bool](
         else:
             ivf_validate_device(ctx, dx, x, n_rows, dim, "dataset")
     comptime if IVF_FAST_DEVICE_VALIDATE:
+        from ivf.impl.neighbors.ivf_flat.ivf_flat_build_fast import IVF_VALIDATE_BLOCKS, IVF_VALIDATE_TPB, ivf_refused_words_kernel
         var dflag = ctx.enqueue_create_buffer[DType.int32](1)
         dflag.enqueue_fill(Int32(0))
         ctx.enqueue_function[ivf_refused_words_kernel](
@@ -775,6 +739,7 @@ def _ivf_flat_build_impl[resident: Bool](
         kp.recluster_max_iter = params.kmeans_n_iters
 
     comptime if IVF_FAST_SEED:
+        from x_ann.kpp_seed_device import kpp_seed_device
         if not trace.enabled and n_train >= n_lists:
             if n_train < n_rows:
                 kpp_seed_device(ctx, dxt, n_train, dim, n_lists, params.seed, 8, centroids)
@@ -784,6 +749,7 @@ def _ivf_flat_build_impl[resident: Bool](
             st.host("seed")
 
     comptime if IVF_FAST_RANDOM_INIT:
+        from ivf.impl.neighbors.ivf_flat.ivf_flat_build_fast import IVF_GATHER_TPB, ivf_gather_rows_kernel
         # lane af-vsearch: FAISS's coarse start, n_lists distinct training rows
         # (a seeded draw) as INIT_ARRAY; the k-means|| rounds do not run. The
         # row ids come from the seeded generator (`ivf_trainset_rows`, the

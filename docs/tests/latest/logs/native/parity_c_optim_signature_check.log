@@ -1,7 +1,7 @@
-2382596 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x135780000000, nodemask=1)
+1906045 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x798e80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_c_optim_signature_check.mojo 
-    PASS [ 18.554 ] test_param_group_optimizer_signature
+    PASS [ 17.885 ] test_param_group_optimizer_signature
 --------
-Summary [ 18.554 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.885 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

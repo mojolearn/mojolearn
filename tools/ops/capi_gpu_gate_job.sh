@@ -11,9 +11,17 @@
 #       CAPI_VERIFY         full (default: every lane, the release's one verification) or quick
 #       CAPI_REPO           owner/name (default mojolearn/mojolearn)
 #       CAPI_EXPECT_AUTO    the library the installed package must choose with no MOJOLEARN_LIB_NAME on this box
+#       CAPI_INSTALL_LINKED 1 (tools/release_capi.py gate sets it): after a green smoke, the install checks of the
+#                           languages that link the core when a program is built, on this GPU
+#                           (INSTALL_EXPECT_AUTO=$CAPI_EXPECT_AUTO bash tools/ops/install_checks.sh: go, rust, cpp and
+#                           mojo over the candidate's Linux wheels and native archives, each required to take this
+#                           box's GPU library with no library named; on AMD also the row bound-hip, the device memory
+#                           a linked program holds with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE unset). Their rows
+#                           are named <language>-<vendor>; a red one makes this job red
 #
 # Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 3 "result: green | red: ..."), downloads.txt, smoke/smoke.json and
-# smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver).
+# smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver),
+# install-linked/ (CAPI_INSTALL_LINKED: the install checks' own results, its SUMMARY.md, rc/, seconds/, detail/, logs/).
 # What becomes the column's record is lane verify-in-core's (tools/release_capi.py admit reads these reports).
 #
 # PARALLEL PLAN: the columns of one GPU run one after another (tools/ops/capi_wheel.py smoke: they share the device);
@@ -54,6 +62,50 @@ if [ "$fail" = 0 ]; then
     "$PY" "$TREE/tools/ops/capi_wheel.py" smoke --python "$PY" --wheels "$RES/dist" --out "$RES/smoke" "${cols[@]}" \
         "${extra[@]}" > "$RES/smoke.log" 2>&1 || fail=1
 fi
+# THE LINKED LANGUAGES ON THIS GPU (CAPI_INSTALL_LINKED=1, the header): tools/ops/install_checks.sh with
+# INSTALL_EXPECT_AUTO over the candidate's own bytes: the Linux wheels downloaded and checked above (with the lines of
+# SHA256SUMS that name them) and the Linux native archives of the same GitHub release (NATIVE-SHA256SUMS's Linux
+# lines; the install checks check every archive against them before anything is unpacked). The downloads run at once;
+# the install checks run their languages side by side on the box's cores and the bound row alone after them (their
+# own PARALLEL PLAN). After the smoke, never beside it: both use the device.
+LINKED_RESULT="not run (CAPI_INSTALL_LINKED is not 1)"
+LINKED_RED=""
+if [ "${CAPI_INSTALL_LINKED:-0}" = 1 ] && [ -n "${CAPI_EXPECT_AUTO:-}" ]; then
+    if [ "$fail" != 0 ]; then
+        LINKED_RESULT="not run: the downloads or the smoke are not green"
+    else
+        mkdir -p "$RES/linked/dist" "$RES/linked/native"
+        grep manylinux "$RES/dist/SHA256SUMS" > "$RES/linked/dist/SHA256SUMS"
+        cp "$RES"/dist/*.whl "$RES/linked/dist/"
+        if curl -fsSL -o "$RES/linked/NATIVE-SHA256SUMS" "$URL/NATIVE-SHA256SUMS"; then
+            grep manylinux "$RES/linked/NATIVE-SHA256SUMS" > "$RES/linked/native/NATIVE-SHA256SUMS"
+            while read -r sum name; do
+                [ -n "$name" ] || continue
+                curl -fsSL -o "$RES/linked/native/$name" "$URL/$name" \
+                    || { echo "FAILED $name" >> "$RES/downloads.txt"; touch "$RES/linked/download-failed"; } &
+            done < "$RES/linked/native/NATIVE-SHA256SUMS"
+            wait
+        else
+            touch "$RES/linked/download-failed"
+        fi
+        if [ -f "$RES/linked/download-failed" ]; then
+            LINKED_RED="the candidate's native archives (NATIVE-SHA256SUMS and its Linux archives in $TAG) did not download ($RES/downloads.txt)"
+        else
+            ( cd "$TREE" && INSTALL_EXPECT_AUTO="$CAPI_EXPECT_AUTO" INSTALL_DIST="$RES/linked/dist" \
+                INSTALL_NATIVE="$RES/linked/native" MOJOLEARN_RESULTS_DIR="$RES/install-linked" INSTALL_PYTHON="$PY" \
+                bash tools/ops/install_checks.sh ) > "$RES/install-linked.log" 2>&1
+            lrc=$?
+            LINKED_RESULT="$(sed -n 3p "$RES/install-linked/SUMMARY.md" 2> /dev/null); $(sed -n 4p "$RES/install-linked/SUMMARY.md" 2> /dev/null) (rc $lrc; install-linked/SUMMARY.md)"
+            [ "$lrc" = 0 ] || LINKED_RED="$(grep -m 4 ': red: ' "$RES/install-linked/SUMMARY.md" 2> /dev/null | tr '\n' ' ' | cut -c1-600)"
+            [ "$lrc" = 0 ] || [ -n "$LINKED_RED" ] || LINKED_RED="tools/ops/install_checks.sh exited $lrc (install-linked.log)"
+        fi
+        [ -z "$LINKED_RED" ] || { LINKED_RESULT="red: $LINKED_RED"; fail=1; }
+        rm -rf "$RES/linked"   # the candidate's wheels and archives stay in its GitHub release; the results persist
+    fi
+fi
+printf '%s\n' 'install-linked.log' 'install-linked/SUMMARY.md' 'install-linked/commit' 'install-linked/toolchains.log' \
+    'install-linked/busy_cores.txt' 'install-linked/logs/*' 'install-linked/rc/*' 'install-linked/seconds/*' \
+    'install-linked/detail/*' >> "$RES/persist-keep.txt"
 # the wheels themselves stay on the box (they are the candidate's, held in its GitHub release); the reports persist
 rm -f "$RES"/dist/*.whl
 rm -rf "$RES/smoke/venv"
@@ -61,7 +113,12 @@ rm -rf "$RES/smoke/venv"
     echo "# CPU box checks $TAG suite capi-gpu-gate"
     echo
     echo "columns: $COLUMNS verify: $VERIFY"
-    [ "$fail" = 0 ] && echo "result: green" || echo "result: red: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | tr '\n' ' ' | cut -c1-200)"
+    if [ "$fail" = 0 ]; then echo "result: green"
+    elif [ -n "$LINKED_RED" ]; then echo "result: red: the linked languages on this GPU: $(printf '%s' "$LINKED_RED" | cut -c1-300)"
+    else echo "result: red: $(tail -n 3 "$RES/smoke.log" 2> /dev/null | tr '\n' ' ' | cut -c1-200)"
+    fi
+    echo
+    echo "linked languages: $LINKED_RESULT"
     echo
     cat "$RES/box.txt"
 } > "$RES/SUMMARY.md"

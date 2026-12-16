@@ -152,9 +152,8 @@ def archive_one(wheel, out, mojo_package=None):
     pack's `relocate`: RUNPATH $ORIGIN, LC_RPATH @loader_path and install name @rpath/<file> on macOS), so lib/ loads
     wherever it is moved; columns.json there lets the library choice (adapters/select/mojolearn_select.c) find the
     vendor libraries a vendor archive puts beside the core one, and skip the ones not unpacked: the adapters that link
-    when they are built run lib/mojolearn_select, so unpacking the NVIDIA archive into the same directory is all a GPU
-    needs (an AMD library is linked only when MOJOLEARN_LIB_NAME names it: the program form's AMD rule in
-    mojolearn_select.c)."""
+    when they are built run lib/mojolearn_select, so unpacking the NVIDIA or AMD archive into the same directory is all
+    a GPU needs."""
     m = CW.WHEEL_NAME.match(wheel.name)
     if not m or m.group("dist") not in ARCHIVE_PROJECT:
         raise SystemExit("native_archive archive: %s is not a wheel of %s"

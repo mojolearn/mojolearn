@@ -1,14 +1,14 @@
-2384845 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58bac0000000, nodemask=2)
+1910313 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x388400000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_core_params_check.mojo 
-    PASS [ 0.063 ] test_parsnip_logistic_c
-    PASS [ 0.015 ] test_parsnip_logistic_mixture
-    PASS [ 0.027 ] test_parsnip_linear_reg
-    PASS [ 0.034 ] test_parsnip_counts_and_both
-    PASS [ 0.104 ] test_tree_json_text
-    PASS [ 0.051 ] test_grid_entries
-    PASS [ 0.010 ] test_param_groups
-    PASS [ 0.009 ] test_block_keywords
+    PASS [ 0.057 ] test_parsnip_logistic_c
+    PASS [ 0.020 ] test_parsnip_logistic_mixture
+    PASS [ 0.026 ] test_parsnip_linear_reg
+    PASS [ 0.023 ] test_parsnip_counts_and_both
+    PASS [ 0.085 ] test_tree_json_text
+    PASS [ 0.048 ] test_grid_entries
+    PASS [ 0.009 ] test_param_groups
+    PASS [ 0.008 ] test_block_keywords
 --------
-Summary [ 0.317 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.280 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

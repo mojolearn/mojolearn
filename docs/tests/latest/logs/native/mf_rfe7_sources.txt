@@ -5,12 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-2392496 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bdb80000000, nodemask=2)
+1915544 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50f740000000, nodemask=1)
+1915717 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b6040000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_rfe7_sources.mojo 
-    PASS [ 3.887 ] test_mf_rfe7_sources
+    PASS [ 7.606 ] test_mf_rfe7_sources
 --------
-Summary [ 3.887 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.606 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

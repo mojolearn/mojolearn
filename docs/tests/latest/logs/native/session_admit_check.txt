@@ -1,18 +1,18 @@
 check: session_admit_check
 own_sha256: a08605a09d65976cc90dc612e2fef46128601c475878f3ecd510f294a528c5b1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24576
 --- first error ---
-2365978 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x739140000000, nodemask=1)
+1916237 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7be2c0000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_session_admit_check.mojo 
-    PASS [ 0.582 ] test_session_admit_linear
-    PASS [ 0.045 ] test_session_admit_refusals
-    PASS [ 0.007 ] test_session_sink_no_dst_output_beside_a_dst_block
+    PASS [ 0.423 ] test_session_admit_linear
+    PASS [ 0.031 ] test_session_admit_refusals
+    PASS [ 0.004 ] test_session_sink_no_dst_output_beside_a_dst_block
 --------
-Summary [ 0.634 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.460 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -17,7 +17,7 @@ from x_ann.device_ctx import x_ann_ctx
 from x_ann.stage_timer import AnnStages
 from x_ann.knn_device import knn_enqueue
 from x_ann.fast_env import CAGRA_FAST_IVFG, CAGRA_FAST_IVFG_PROBES
-from x_ann.cagra_fast_knn import cg_ivfg_enqueue
+# `cg_ivfg_enqueue` (x_ann/cagra_fast_knn_fast.mojo, fast-only) is imported inside `comptime if CAGRA_FAST_IVFG`
 from max.gpu.host import DeviceBuffer
 
 from x_ann.io import upload_f32, upload_i32, download_f32, download_i32, enqueue_query_status
@@ -375,6 +375,7 @@ def cagra_knn_enqueue(
     `knn_enqueue`. lane/apple-fast-w2-cagra (LOWD_SEEDS4, default with
     SEEDS4): IVFG for rows of 64 features or fewer as well (CAGRA taxi, d = 11)."""
     comptime if CAGRA_FAST_IVFG:
+        from x_ann.cagra_fast_knn_fast import cg_ivfg_enqueue
         # TOMBSTONE: MOJOLEARN_CAGRA_FAST_IVFG_LOWD_SEEDS4_OFF (old path: the exact graph for d <= 64) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at b26ab50a56.
         # Restore: git apply experiments/removed/MOJOLEARN_CAGRA_FAST_IVFG_LOWD_SEEDS4_OFF.patch; record in docs/TOMBSTONES.md.
         # TOMBSTONE: MOJOLEARN_CAGRA_FAST_IVFG_EXACTD_OFF (old path) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 71c8454b4f.

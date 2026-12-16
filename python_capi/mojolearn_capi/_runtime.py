@@ -6675,6 +6675,7 @@ class _Estimator:
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             notes = ()
             fields = {}
+            gone = ()  # the outputs whose condition failed for this call (the core's "@present"), read below
             try:
                 if text is not None:
                     raise _exception(text)
@@ -6682,9 +6683,20 @@ class _Estimator:
                     notes = _result_warnings(result.value)
                     read = _result_form(result.value)
                     present = _result_directory(result.value, read)  # (audit adopt-py: one call, names and fields)
+                    # the outputs the core marked absent for this call (the RESULT's "@present", one byte per output
+                    # in the method's output order): an output whose condition ("when") failed is left out of the
+                    # answer, as a rows method's is (lstm / gru / rnn(return_state=False) answer the output alone; was
+                    # (output, None)). An output the method always has but which is empty for this model (the
+                    # manifest's absent_when_empty, `slot.absent`: load_control's max_iterations) keeps its place as
+                    # None, so the answer's length does not depend on the file. One dict lookup per call
+                    marks = _present_of(read, len(specs))
+                    if marks is not None:
+                        gone = frozenset(k for k, s in enumerate(specs) if not marks[k] and s[0] not in slot.absent)
                     declared = {s[0] for s in specs}
                     tree = None
                     for k, s in enumerate(specs):
+                        if k in gone:
+                            continue  # absent for this call: nothing of it is read (it is left out of the answer below)
                         name, kind, per = s[0], s[1], s[4]
                         if not per and ((len(s) > 5 and s[5]) or (len(s) > 6 and s[6] in _NAMES_FORMS)):
                             # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
@@ -6719,6 +6731,8 @@ class _Estimator:
             name, kind, form, cls_name = s[0], s[1], s[2], s[3]
             if k in given_dst:
                 continue  # parity-par W-PAR3: written into the caller's buffer
+            if k in gone:
+                continue  # the core marked it absent for this call ("@present"): left out of the answer
             if kind == "self":
                 returns_self = True
                 continue

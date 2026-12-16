@@ -7,13 +7,13 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-2388325 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a0980000000, nodemask=2)
+1917673 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ada00000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_rankdata_check.mojo 
-    PASS [ 19.744 ] test_methods
-    PASS [ 28.846 ] test_axes
-    PASS [ 22.355 ] test_nan_policies
-    PASS [ 55.982 ] test_ties_across_chunks
+    PASS [ 6.213 ] test_methods
+    PASS [ 8.884 ] test_axes
+    PASS [ 7.016 ] test_nan_policies
+    PASS [ 25.153 ] test_ties_across_chunks
 --------
-Summary [ 126.929 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 47.267 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

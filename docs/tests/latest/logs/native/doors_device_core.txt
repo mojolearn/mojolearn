@@ -1,20 +1,21 @@
 check: doors_device_core
 own_sha256: 327a0f21ff81f4317e2da5b5e0fa50e4149a4a1dfd7c7accf9d5116383dd7def
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 34816
 --- first error ---
-2393906 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39c580000000, nodemask=2)
+1919085 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58e880000000, nodemask=2)
+1919085 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x120980000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_doors_device_core.mojo 
-    PASS [ 1.732 ] test_reduce_extremes
-    PASS [ 4.069 ] test_reduce_sums
-    PASS [ 26.483 ] test_stamp
-    PASS [ 0.718 ] test_sample_stamp
-    PASS [ 0.048 ] test_scope_thread
+    PASS [ 4.686 ] test_reduce_extremes
+    PASS [ 1.077 ] test_reduce_sums
+    PASS [ 15.077 ] test_stamp
+    PASS [ 0.633 ] test_sample_stamp
+    PASS [ 0.058 ] test_scope_thread
 --------
-Summary [ 33.051 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 21.533 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -128,9 +128,8 @@ fn main() {
     // the crate is built, on the building machine: a program built where no GPU is present links the CPU library.
     // Without the selector (a hand-made directory): the name as given, else the CPU library, with a cargo warning.
     // The selector failing or not running: a NAMED library is an error (the selector's text names the installed
-    // ones); the automatic choice falls back to the CPU library with a cargo warning, never an error. On AMD the
-    // program answers the CPU library unless the AMD one is named (a linked program misses the AMD process setup:
-    // adapters/select/mojolearn_select.c, THE PROGRAM FORM'S AMD RULE); what it says on stderr becomes a warning.
+    // ones); the automatic choice falls back to the CPU library with a cargo warning, never an error. Anything the
+    // program says on stderr beside its answer becomes a warning.
     let explicit = var("MOJOLEARN_LIB_NAME");
     let select = lib_dir.join("mojolearn_select");
     let warn = |text: &str| {

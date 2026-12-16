@@ -5,13 +5,13 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 32768
 --- first error ---
-2390546 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b6280000000, nodemask=2)
+1904595 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x338d00000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_pca_native.mojo 
-    PASS [ 1.965 ] test_pca_native
-    PASS [ 6.046 ] test_pca_randomized_options
+    PASS [ 4.904 ] test_pca_native
+    PASS [ 19.467 ] test_pca_randomized_options
 --------
-Summary [ 8.011 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 24.371 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

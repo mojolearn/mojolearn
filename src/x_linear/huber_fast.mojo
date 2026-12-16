@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """HuberRegressor with the L-BFGS line search batched on the device
 (lane/apple-fast-robust@cfdb95e48, 2026-10-02; recovered onto main
@@ -68,9 +69,8 @@ from x_linear.lbfgs import LBFGS_M
 # Restore: git apply experiments/removed/MOJOLEARN_HUBER_DEVICE_LBFGS_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_HUBER_FAST_BLOCK512 (force-on knob of the FAST Apple default, EXP:1423 KEEP; the default is unchanged) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7c79bbf05.
 # Restore: git apply experiments/removed/MOJOLEARN_HUBER_FAST_BLOCK512.patch; record in docs/TOMBSTONES.md.
-# lane fast-classical (2026-12-02): `or CF_HUBER_LBFGS` opens it on the NVIDIA and AMD fast set by default
-# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime HUBER_DEVICE_LBFGS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_HUBER_LBFGS
+# The switch itself (`HUBER_DEVICE_LBFGS`) is in x_linear/huber_fast_switch.mojo, which every build reads;
+# this module is read only inside the branch it selects.
 #: (FAST + Apple, default ON since 2026-10-05; needs HUBER_DEVICE_LBFGS) the partials of
 #: the fast fit over 512-row blocks instead of FOLD_BLOCK: eight times the
 #: threads in the partials launch (taxi: 21 tasks x 366 blocks under

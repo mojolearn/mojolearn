@@ -69,6 +69,7 @@ from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
 from xtrees.catboost_features import CatBoostFeatures, build_catboost_features, cb_column_combination
+from core.text_utf8 import text_of_file_replaced, text_holds_replacement  # the text rule: a model file's kept texts
 from xtrees.tree_import_json import (
     JsonDoc, J_OBJ, J_ARR, J_STR, J_NUM, J_NULL, json_parse, _substr, imp_parse_int, imp_parse_f64,
 )
@@ -1438,10 +1439,37 @@ def imported_forest_read(source: String, is_path: Bool, format: Int) raises -> I
     """`imported_forest_load` of the text `source`, or of the file it names."""
     if not is_path:
         return imported_forest_load(source, format)
-    var text = String("")
+    # THE TEXT RULE (core/text_utf8.mojo), once, here. A model file is never refused for a byte the reader discards
+    # (LightGBM's parameters section holds paths in the writer's own encoding; a JSON model holds members this reader
+    # never reads): `text_of_file_replaced` scans the file once and, only when it holds a byte that is not UTF-8,
+    # replaces it by U+FFFD so that every word a refusal quotes is valid text. The texts the forest KEEPS are then
+    # refused when one holds a replaced byte (`_kept_texts_check`), once per load and only for such a file
+    var bytes = List[UInt8]()
     with open(source, "r") as fh:
-        text = fh.read()
-    return imported_forest_load(text, format)
+        bytes = fh.read_bytes()
+    var first_bad = -1
+    var forest = imported_forest_load(text_of_file_replaced(bytes^, first_bad), format)
+    if first_bad >= 0:
+        _kept_texts_check(forest, source, first_bad)
+    return forest^
+
+
+def _kept_texts_check(forest: ImportedForest, path: String, first_bad: Int) raises:
+    """The texts a forest keeps and answers (its objective, feature names and class labels), read from a file whose
+    byte `first_bad` is not UTF-8 text: refused when one of them holds a replaced byte, never repaired (two different
+    labels or names must not become one). Once per load of such a file; a valid file never reaches this."""
+    var what = String("")
+    if text_holds_replacement(forest.objective_name):
+        what = String("objective")
+    for i in range(len(forest.feature_names)):  # driver-loop: over the model's feature names, once per load
+        if what.byte_length() == 0 and text_holds_replacement(forest.feature_names[i]):
+            what = String("feature name " + String(i))
+    for i in range(len(forest.class_label_texts)):  # driver-loop: over the model's class labels, once per load
+        if what.byte_length() == 0 and text_holds_replacement(forest.class_label_texts[i]):
+            what = String("class label " + String(i))
+    if what.byte_length() > 0:
+        raise Error("ValueError: " + path + ": the model file is not valid UTF-8 text (its byte " + String(first_bad)
+                    + ") and its " + what + " holds a byte that is not text")
 
 
 # ------------------------------------------------- GradientBoosting text --

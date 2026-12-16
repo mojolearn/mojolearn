@@ -1,22 +1,22 @@
 check: parity_b_nmtran_check
 own_sha256: d9d0a531bfb968fa35ddee927bf3932819ee5bd46bed687901985d6a971465dc
 rc: 0
-seconds: 0
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 34816
 --- first error ---
-2626436 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x390f40000000, nodemask=2)
-2626436 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10b200000000, nodemask=1)
+2519630 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x186dc0000000, nodemask=2)
+2519630 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31f880000000, nodemask=1)
 
 Running 6 tests for bin/tslink-inc/native/parity_b_nmtran_check.mojo 
-    PASS [ 4.922 ] test_from_nmtran_values
-    PASS [ 0.360 ] test_fixed_keyword_refused
-    PASS [ 1.320 ] test_read_from_a_file
-    PASS [ 0.150 ] test_lag_time_refused
-    PASS [ 318.173 ] test_same_fit_as_by_hand
-    PASS [ 1.379 ] test_to_nmtran_before_fit
+    PASS [ 5.013 ] test_from_nmtran_values
+    PASS [ 0.347 ] test_fixed_keyword_refused
+    PASS [ 1.191 ] test_read_from_a_file
+    PASS [ 0.146 ] test_lag_time_refused
+    PASS [ 155.527 ] test_same_fit_as_by_hand
+    PASS [ 1.241 ] test_to_nmtran_before_fit
 --------
-Summary [ 326.305 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 163.469 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

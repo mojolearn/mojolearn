@@ -1,24 +1,23 @@
 check: thin6_core_check
 own_sha256: 391e8f69ac5d8862192d88fb85966f9735389eabe6a595ae20b6fdae04a1f72b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 22528
 --- first error ---
-2371365 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x734ec0000000, nodemask=1)
-2371365 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5aa6c0000000, nodemask=2)
+1889825 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ab480000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_thin6_core_check.mojo 
-    PASS [ 0.650 ] test_fold_sizes_rows
-    PASS [ 0.042 ] test_fold_sizes_not_whole_rows_refused
-    PASS [ 0.312 ] test_band_tuple_leaf
+    PASS [ 1.070 ] test_fold_sizes_rows
+    PASS [ 0.060 ] test_fold_sizes_not_whole_rows_refused
+    PASS [ 0.361 ] test_band_tuple_leaf
     PASS [ 0.060 ] test_butina_parts_are_tuples
-    PASS [ 0.183 ] test_npde_tests_named
-    PASS [ 0.492 ] test_scalar_flag_is_bool
-    PASS [ 0.230 ] test_empty_and_one_containers
+    PASS [ 0.206 ] test_npde_tests_named
+    PASS [ 0.503 ] test_scalar_flag_is_bool
+    PASS [ 0.244 ] test_empty_and_one_containers
     PASS [ 0.005 ] test_index_base_none_stays
 --------
-Summary [ 1.978 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 2.512 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

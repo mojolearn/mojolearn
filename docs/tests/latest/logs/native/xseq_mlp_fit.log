@@ -1,7 +1,8 @@
-2374214 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b21c0000000, nodemask=2)
+1893304 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x330a00000000, nodemask=1)
+1893519 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x783ec0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xseq_mlp_fit.mojo 
-    PASS [ 9.452 ] test_host_against_sklearn
+    PASS [ 6.869 ] test_host_against_sklearn
 --------
-Summary [ 9.452 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.869 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

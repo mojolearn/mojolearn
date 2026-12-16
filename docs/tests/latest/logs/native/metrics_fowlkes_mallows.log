@@ -1,8 +1,8 @@
-2369027 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x137c80000000, nodemask=1)
-2369027 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b61c0000000, nodemask=2)
+1889356 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x712500000000, nodemask=1)
+1889356 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1876c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_metrics_fowlkes_mallows.mojo 
-    PASS [ 3.509 ] test_fowlkes_mallows
+    PASS [ 3.087 ] test_fowlkes_mallows
 --------
-Summary [ 3.509 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.087 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

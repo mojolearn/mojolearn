@@ -1,8 +1,7 @@
-2367178 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x510280000000, nodemask=1)
-2367178 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bc300000000, nodemask=2)
+1887191 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a2400000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_w28_compose.mojo 
-    PASS [ 29.183 ] test_compose_cases
+    PASS [ 17.775 ] test_compose_cases
 --------
-Summary [ 29.183 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.775 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

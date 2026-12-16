@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MiniBatchKMeans, FAST on Apple: the mini-batch steps resident on the
 device (lane/apple-fast-cluster, 2026-10-02). Switch: `MINIBATCH_FAST_DEV`
@@ -49,14 +50,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_di
 from x_cluster.bodies import FPtr, IPtr, SPLITMIX_GAMMA, SplitMix64, splitmix_at
 from core.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
 
-# Default in FAST on Apple since the M3 A/B (lane/apple-fast-cluster aaef7b261,
-# n=1, Istella): minibatch-kmeans 388 -> 352 ms, silhouette .1167 -> .1182.
-# TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 336732d51d.
-# Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_OFF.patch; record in docs/TOMBSTONES.md.
-# lane fast-classical (2026-12-02): `or CF_MINIBATCH_DEV` opens the resident step groups on the NVIDIA and AMD
-# fast set by default (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-# The zero-copy input (MBK_ZEROCOPY, x_cluster/minibatch_ptr.mojo) keeps its own Apple term: unified memory only.
-comptime MINIBATCH_FAST_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MINIBATCH_DEV
+# MINIBATCH_FAST_DEV, its A/B note and its TOMBSTONE (MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_OFF) moved to
+# x_cluster/minibatch_fast_gate.mojo, a leaf every build reads (the callers test it before naming this module).
+from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 # TOMBSTONE: MOJOLEARN_AFCL_G07 (never-run Apple FAST programme card: four SIMD groups per block, MBF_TPB 128) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 01c1811429.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G07.patch; record in docs/TOMBSTONES.md.
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G07: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch

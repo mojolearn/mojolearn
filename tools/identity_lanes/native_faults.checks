@@ -954,12 +954,15 @@ checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_moe_init
 # faults-nngraph-embedding-table-scale: sequence/nn_graph_layer_member.mojo:1780 nn_embedding_new doubles the table (both columns); Embedding (forward, weight)
 # C smoke: member case embedding_gather (member_cases_proof.json, was smoke_p3nngraph.h nngraph_embedding_case) catches it (forward gathers the given rows exactly)
 checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_embedding_table_scale.patch
-# faults-nngraph2-embedding-tensor-positions retired (lane patches, 2026-12-08): its flipped line was the CPU column's
-# host gather in _embedding_forward_tensor; audit-nn W1 (233b122446) replaced that arm with the CPU library's refusal
-# (_EMB_NO_DEVICE_FORWARD, never reached), so the code no longer exists on the column this cpu driver runs; the patch
-# file is deleted with the row (recoverable at e761175891).
-# faults-nngraph-embedding-tensor-gather-gpu (lane core-asks, 2026-12-08; the retired arm's successor on the column the
-# gather runs on): sequence/nn_graph_layer_member.mojo:2243 _embedding_forward_tensor's device gather reads ids one
+# faults-nngraph2-embedding-tensor-positions (restored 2026-12-16 with the CPU column's host gather: the CPU library
+# serves Embedding.forward(ids, device=True, session=) again; retired 2026-12-08 while it refused that call):
+# sequence/nn_graph_layer_member.mojo:2180 _embedding_forward_tensor gathers one position short into the session
+# tensor (CPU column only). Caught by the cpu driver's hand-derived gather (embedding_device_tensor_check: words 12 to
+# 14 stay 0, not r1's 1.5, 0, -0.5). C smoke: member case p3nngraph2_embedding_case_tensors (member_cases_csmoke_c.json)
+# and smoke_p3nngraph2.h ng2_embedding_case catch it (the session tensor equals the host forward).
+checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph2_embedding_tensor_positions.patch
+# faults-nngraph-embedding-tensor-gather-gpu (lane core-asks, 2026-12-08; the same gather on the GPU columns):
+# sequence/nn_graph_layer_member.mojo:2193 _embedding_forward_tensor's device gather reads ids one
 # position late (GPU column only); Embedding.forward(ids, device=True, session=). Caught by the gpu driver's
 # hand-derived gather (word 0 is r2's -0.75, not r0's 0.5). C smoke: member case embedding_gather gathers on the host
 # path only, so it would not catch it.

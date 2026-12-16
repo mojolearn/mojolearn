@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Sparse conflict-free Jacobi GPU optimizer for UMAP's NUMERIC_FAST lane."""
 
@@ -17,11 +18,9 @@ from umap.optimizer_identical_device import umap_dense_graph_to_device
 comptime FAST_OPT_TPB = 128
 
 
-def _mix(value: UInt64) -> UInt64:
-    var z = value + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+# `_mix` (the counter mixer the two epoch kernels call) lives in umap/optimizer_mix.mojo, a leaf every build may read:
+# the fixture-RNG gate imports it at module level, which it could not do from this fast-only module.
+from umap.optimizer_mix import _mix
 
 
 def _clip(value: Float32) -> Float32:

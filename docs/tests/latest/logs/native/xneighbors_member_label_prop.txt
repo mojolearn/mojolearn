@@ -1,20 +1,20 @@
 check: xneighbors_member_label_prop
 own_sha256: 46dacf495fa139c425a36492f4545397cb1d72925ea5087f01649eeb73c2ec75
 rc: 0
-seconds: 2
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22296
+maxrss_kb: 24392
 --- first error ---
-2384364 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x183a40000000, nodemask=2)
+1898227 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38f880000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_xneighbors_member_label_prop.mojo 
-    PASS [ 1.695 ] test_lp_knn_member_equals_run
-    PASS [ 4.576 ] test_ls_rbf_member_equals_run
-    PASS [ 0.267 ] test_lp_member_import_round_trip
-    PASS [ 0.043 ] test_lp_member_refuses_absent_class
-    PASS [ 0.456 ] test_lp_member_unlabeled_marker
+    PASS [ 1.393 ] test_lp_knn_member_equals_run
+    PASS [ 1.294 ] test_ls_rbf_member_equals_run
+    PASS [ 0.185 ] test_lp_member_import_round_trip
+    PASS [ 0.015 ] test_lp_member_refuses_absent_class
+    PASS [ 0.322 ] test_lp_member_unlabeled_marker
 --------
-Summary [ 7.038 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 3.211 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

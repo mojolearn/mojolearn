@@ -75,10 +75,7 @@ from neighbors.impl.detail.fast_mma_knn import (
     FAST_MMA_KNN_ENABLED,
     fast_mma_knn_applies,
 )
-from neighbors.impl.detail.fast_topk_knn import (
-    FAST_TOPK_KNN_ENABLED,
-    fast_topk_knn_applies,
-)
+from neighbors.impl.detail.fast_topk_knn_gate import FAST_TOPK_KNN_ENABLED
 from checks.native_tests.kit import download_host_into, upload_host_into
 
 
@@ -90,6 +87,7 @@ def _apple_fast_arm_takes(n_features: Int, k: Int) -> Bool:
         if fast_mma_knn_applies(n_features, k):
             return True
     comptime if FAST_TOPK_KNN_ENABLED:
+        from neighbors.impl.detail.fast_topk_knn import fast_topk_knn_applies
         if fast_topk_knn_applies(n_features, k):
             return True
     return False

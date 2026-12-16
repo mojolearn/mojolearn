@@ -5,13 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-2360006 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10fc40000000, nodemask=1)
-2360134 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39f600000000, nodemask=2)
+1883601 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a8b00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ann_cagra_filtered.mojo 
-    PASS [ 5.663 ] test_cagra_filtered
+    PASS [ 5.280 ] test_cagra_filtered
 --------
-Summary [ 5.663 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.280 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

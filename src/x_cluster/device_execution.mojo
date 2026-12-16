@@ -8,15 +8,18 @@ from core.hostptr import f32_ptr, read_f32
 from core.device_scan import device_first_nonfinite
 from x_cluster.device_ops import DeviceOps
 from x_cluster.bisect import IDN_BISECT_DEVICE_CENTER
-from x_cluster.bisect_fast import BISECT_FAST_ZEROCOPY, bisect_entry_ptr
+# x_cluster/bisect_fast.mojo is fast-only: only its gate is read here; `bisect_entry_ptr` is imported inside
+# `comptime if BISECT_FAST_ZEROCOPY` in cluster_device_execute
+from x_cluster.bisect_fast_gate import BISECT_FAST_ZEROCOPY
 from x_cluster.entries import (
     ENTRY_BISECT, ENTRY_MINIBATCH, ENTRY_MEANSHIFT, ENTRY_OPTICS, ENTRY_AFFINITY, bisect_entry, run_entry,
     meanshift_entry, optics_entry, affinity_entry, ENTRY_BGMM, ENTRY_BGMM_SCORE, bgmm_entry, bgmm_score_entry,
 )
 from x_cluster.minibatch_ptr import (
     MBK_DEVSCAN_ANY, MBK_IDN_RESIDENT, MBK_NONFINITE_MSG, MBK_ZEROCOPY,
-    minibatch_entry_ptr, minibatch_entry_ptr_idn,
+    minibatch_entry_ptr_idn,
 )
+# `minibatch_entry_ptr` (x_cluster/minibatch_ptr_fast.mojo, fast-only) is imported inside `comptime if MBK_ZEROCOPY`
 from x_cluster.out import ClusterOut
 
 
@@ -68,6 +71,7 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
     # the Apple zero-copy routes read host pointers, so a fold word skips them and takes the slot forms below
     # (lane vdf2-tail), which read X only as a device slot in every mode.
     comptime if MBK_ZEROCOPY:
+        from x_cluster.minibatch_ptr_fast import minibatch_entry_ptr
         if which == ENTRY_MINIBATCH and count > 0 and source >= 0:
             var a0 = read_f32(auxiliary, auxiliary_count) if auxiliary_count > 0 else List[Float32]()
             var xp = f32_ptr(source)
@@ -80,6 +84,7 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
             if took:
                 return res0^
     comptime if BISECT_FAST_ZEROCOPY:
+        from x_cluster.bisect_fast import bisect_entry_ptr
         if which == ENTRY_BISECT and count > 0 and source >= 0:
             var xp1 = f32_ptr(source)
             var res1 = ClusterOut()

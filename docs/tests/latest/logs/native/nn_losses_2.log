@@ -1,36 +1,36 @@
-2473655 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7be440000000, nodemask=2)
-2473805 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x110b40000000, nodemask=1)
-NN_LOSSES_2 log_softmax_dim1 digest 6896351068882282698
-NN_LOSSES_2 unit 1 seconds 0.0008391690000000001
-NN_LOSSES_2 ctc_impossible/zero_infinity/mean value 0.95023215 digest 1020590967200137105
-NN_LOSSES_2 unit 6 seconds 0.0035820030000000003
+1916607 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b6500000000, nodemask=2)
 NN_LOSSES_2 log_softmax_dim-1 digest 12862209264944791326
-NN_LOSSES_2 unit 0 seconds 0.00043904500000000005
-NN_LOSSES_2 ctc_impossible/inf/sum value inf digest 13903521152806153085
-NN_LOSSES_2 unit 7 seconds 0.014870961
-NN_LOSSES_2 ctc refusals 3
-NN_LOSSES_2 unit 10 seconds 0.017378307000000003
-NN_LOSSES_2 ctc_offset value 37548.324 digest 8110980548243948837
-NN_LOSSES_2 unit 11 seconds 0.020473493000000002
+NN_LOSSES_2 unit 0 seconds 0.001121741
+NN_LOSSES_2 log_softmax_dim1 digest 6896351068882282698
+NN_LOSSES_2 unit 1 seconds 0.000447516
 NN_LOSSES_2 log_softmax_dim2 digest 16541356692265908760
-NN_LOSSES_2 unit 2 seconds 0.020682390000000002
+NN_LOSSES_2 unit 2 seconds 0.00037319400000000003
+NN_LOSSES_2 ctc_impossible/zero_infinity/mean value 0.95023215 digest 1020590967200137105
+NN_LOSSES_2 unit 6 seconds 0.000307941
+NN_LOSSES_2 ctc_impossible/inf/sum value inf digest 13903521152806153085
+NN_LOSSES_2 unit 7 seconds 0.00029056000000000004
+NN_LOSSES_2 ctc refusals 3
+NN_LOSSES_2 unit 10 seconds 0.000311182
+NN_LOSSES_2 ctc_offset value 37548.324 digest 8110980548243948837
+NN_LOSSES_2 unit 11 seconds 0.000367154
 NN_LOSSES_2 nll_vs_cross_entropy accuracy 0.9479166666666666 0.9479166666666666 first loss words equal True curve max rel diff 1.3223574141671025e-07 param max abs diff 1.1920928955078125e-07 equal param words 7 of 15
 NN_LOSSES_2 Sequential kl_div loss 0.51469076 -> 0.00024917186
 NN_LOSSES_2 class_fits digest 3608326177392899963
-NN_LOSSES_2 unit 8 seconds 0.042592742
+NN_LOSSES_2 unit 8 seconds 0.042268396
 NN_LOSSES_2 ctc_blank0/mean value 2.1373177 digest 8586220040371983542
-NN_LOSSES_2 unit 3 seconds 0.059737259
-NN_LOSSES_2 ctc_blank0/sum value 13.80276 digest 17622665503136537058
-NN_LOSSES_2 unit 4 seconds 0.11835991100000001
+NN_LOSSES_2 unit 3 seconds 0.093790882
 NN_LOSSES_2 ctc_blank2/mean value 1.9620378 digest 14915804909883559250
-NN_LOSSES_2 unit 5 seconds 0.118395203
+NN_LOSSES_2 unit 5 seconds 0.095476954
+NN_LOSSES_2 ctc_blank0/sum value 13.80276 digest 17622665503136537058
+NN_LOSSES_2 unit 4 seconds 0.101935389
+1916684 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x103f00000000, nodemask=1)
 NN_LOSSES_2 ctc fit label accuracy 1.0 loss 1.9081916 -> 0.00074775517
 NN_LOSSES_2 ctc_fit digest 8225682339147901451
-NN_LOSSES_2 unit 9 seconds 0.671194982
+NN_LOSSES_2 unit 9 seconds 0.751319138
 PASS NN_LOSSES_2 units 12
 
 Running 1 tests for bin/tsgen/ts_nn_losses_2.mojo 
-    PASS [ 686.763 ] test_nn_losses_2
+    PASS [ 759.206 ] test_nn_losses_2
 --------
-Summary [ 686.763 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 759.206 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

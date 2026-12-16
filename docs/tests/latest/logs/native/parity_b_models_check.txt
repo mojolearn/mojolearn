@@ -1,22 +1,22 @@
 check: parity_b_models_check
 own_sha256: fea4f5295e999e959945de7bc6c0de9137a56861cdf457afc914cd6cb3e0f29d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 18432
+maxrss_kb: 20480
 --- first error ---
-2624999 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39a7c0000000, nodemask=2)
+2516559 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a63c0000000, nodemask=2)
 
 Running 7 tests for bin/tslink-inc/native/parity_b_models_check.mojo 
-    PASS [ 2.839 ] test_pca_refusals
-    PASS [ 0.329 ] test_truncated_svd_refusals
-    PASS [ 0.631 ] test_spectral_embedding_size
-    PASS [ 1.415 ] test_nmf_refusals
-    PASS [ 2.532 ] test_svc_refusals
-    PASS [ 0.816 ] test_svc_precomputed_is_linear
-    PASS [ 7.144 ] test_tree_nonfinite_refusals
+    PASS [ 2.969 ] test_pca_refusals
+    PASS [ 0.332 ] test_truncated_svd_refusals
+    PASS [ 0.759 ] test_spectral_embedding_size
+    PASS [ 0.519 ] test_nmf_refusals
+    PASS [ 2.594 ] test_svc_refusals
+    PASS [ 0.938 ] test_svc_precomputed_is_linear
+    PASS [ 6.554 ] test_tree_nonfinite_refusals
 --------
-Summary [ 15.709 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 14.668 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

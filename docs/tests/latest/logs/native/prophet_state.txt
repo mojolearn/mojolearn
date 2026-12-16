@@ -1,19 +1,19 @@
 check: prophet_state
 own_sha256: 538269c36b90995bda75b1abac31cde5ac58c5830501eaca176e206f47c6d010
 rc: 0
-seconds: 2
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-2395566 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x587ac0000000, nodemask=2)
-2395576 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53a9c0000000, nodemask=1)
+1918849 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x309f40000000, nodemask=1)
+1918852 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x583780000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_prophet_state.mojo 
-    PASS [ 451.559 ] test_recovers_structure
-    PASS [ 28.013 ] test_state
-    PASS [ 163.336 ] test_typed_entry_fit
+    PASS [ 413.364 ] test_recovers_structure
+    PASS [ 28.885 ] test_state
+    PASS [ 73.536 ] test_typed_entry_fit
 --------
-Summary [ 642.910 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 515.785 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

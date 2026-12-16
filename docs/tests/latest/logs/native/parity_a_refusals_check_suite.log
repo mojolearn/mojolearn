@@ -1,8 +1,8 @@
-2620391 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1821c0000000, nodemask=2)
-2620700 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x519400000000, nodemask=1)
+2513814 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x594d80000000, nodemask=2)
+2513814 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x710dc0000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_refusals_check_suite.mojo 
-    PASS [ 70.810 ] test_single_row_refusals
+    PASS [ 71.344 ] test_single_row_refusals
 --------
-Summary [ 70.810 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 71.344 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

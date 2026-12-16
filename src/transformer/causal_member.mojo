@@ -94,6 +94,7 @@ from core.member_store import MemberStore
 from std.os.path import isdir, isfile, getsize
 from transformer.hf_config_plan import hf_plan_for, causal_layer_weights
 from core.py_str_repr import py_str_repr
+from core.text_utf8 import text_of_file  # the text rule: config.json is checked once where it enters
 from transformer.safetensors_core import (
     StInfo, StFile, StTensor, StCheckpoint, st_file_open, st_file_read, st_read_info, st_checkpoint_open,
     st_checkpoint_direct, st_checkpoint_index, st_checkpoint_info, st_checkpoint_read, st_checkpoint_close,
@@ -668,7 +669,8 @@ def _read_text(path: String) raises -> String:
     var data = List[UInt8]()
     with open(path, "r") as fh:
         data = fh.read_bytes()
-    return String(StringSlice(unsafe_from_utf8=Span(data)))
+    # checked as text once, here (core/text_utf8.mojo `text_of_file`): the model keeps config.json's text and answers it
+    return text_of_file(data, path, "the configuration file")
 
 
 def _config_doc(text: String, mut doc: JsonDoc) raises -> Int:

@@ -1500,10 +1500,10 @@ typedef struct mojolearn_device_array {
 /* ---- info ------------------------------------------------------------------------------------- */
 
 /* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. This first call is
- * also where the core does its once-per-process check before any device context (core/process_setup.mojo): on the AMD
- * GPU library, MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE must be set BEFORE the library is opened (the selector,
- * adapters/select/mojolearn_select.c, sets it to 1 GiB for the adapters that open the core at run time, unless the
- * caller set it); when it is still unset here the core sets it and says so on stderr. Calling it again costs one
+ * also where the core does its once-per-process setup before any device context (core/process_setup.mojo): the AMD
+ * GPU library bounds MAX's device memory manager to 1 GiB per process there (it sets
+ * MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE unless the caller set it), in a program that links the library and in
+ * one that opens it at run time alike. Calling it again costs one
  * process-wide slot lookup. An adapter calls it at load, before anything else. */
 int64_t mojolearn_core_abi_version(void);
 
@@ -2689,7 +2689,8 @@ int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int6
  * dtype (a one-column X of float32, int32 or int64: by the strided X rule); a FIXED-SIZE LIST "+w:N" of integers or floats (a matrix in one
  * buffer, one chunk, no null) is the rows x N strided matrix it is, by pointer where its dtype is taken. Any other
  * Arrow input is written ONCE as before (several chunks, a null: NaN in a floating column, refused in an integer or
- * boolean one; booleans, which are bits; several columns, whose buffers are apart). Strings and dictionaries: X of
+ * boolean one; booleans, which are bits; several columns, whose buffers are apart). A DICTIONARY of numbers is the
+ * number column it encodes (value[index]; a null index or a null value is a null). Strings and dictionaries of strings: X of
  * GradientBoosting's cat_features (keys), refused in words elsewhere. Release: the core never calls `release` of a
  * table piece (borrowed for the call, as every descriptor); the caller releases each struct once after the call,
  * itself or through mojolearn_arrow_release.

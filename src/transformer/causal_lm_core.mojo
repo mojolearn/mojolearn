@@ -80,6 +80,7 @@ from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu
 from core.device_route import DEVICE_GPU_ABSENT_TEXT
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_text import schema_float_repr
+from core.text_utf8 import text_utf8_first_invalid  # the text rule: a generation checkpoint's texts
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
     json_parse, json_member, json_kind, json_count, json_item, json_string, json_number_int, json_write,
@@ -2853,6 +2854,10 @@ struct _CkFields:
             raise Error("TypeError: generation: checkpoint " + name + " must be a str (UTF-8 bytes)")
         var n = _count(a.shape) if len(a.shape) > 0 else 1
         var raw = _ck_bytes(a.address, n)
+        # THE TEXT RULE (core/text_utf8.mojo): a checkpoint's text (schema, model, options, tokenizer) is checked as
+        # UTF-8 once, here, where the checkpoint enters: once per text of one restore
+        if text_utf8_first_invalid(a.address, n) >= 0:
+            raise Error("ValueError: generation: checkpoint " + name + " is not valid UTF-8 text")
         return String(StringSlice(unsafe_from_utf8=Span(raw)))
 
     def integer(self, name: String) raises -> Int:

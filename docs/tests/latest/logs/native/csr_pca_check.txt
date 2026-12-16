@@ -1,16 +1,17 @@
 check: csr_pca_check
 own_sha256: 857dec381f572747421503ee976732223e0fe522fcc3a12698c3604a69c90749
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
-2370362 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x391440000000, nodemask=2)
+1888184 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x301b40000000, nodemask=1)
+1888664 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bc080000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_csr_pca_check.mojo 
-    PASS [ 36.291 ] test_csr_pca_check
+    PASS [ 39.000 ] test_csr_pca_check
 --------
-Summary [ 36.291 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 39.000 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

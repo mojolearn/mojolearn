@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-2373653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5978c0000000, nodemask=2)
+1915345 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3aae00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_numeric_profile_default_check.mojo 
-    PASS [ 2.101 ] test_default_selects_the_profile
+    PASS [ 2.009 ] test_default_selects_the_profile
 --------
-Summary [ 2.101 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.009 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

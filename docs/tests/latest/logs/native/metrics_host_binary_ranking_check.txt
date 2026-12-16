@@ -1,17 +1,17 @@
 check: metrics_host_binary_ranking_check
 own_sha256: 3a16d9ae8ec82d2de4b66d1fa62c868ae796669afbabfe422f7175c0528b6005
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-2389948 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x399dc0000000, nodemask=2)
+1906573 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38b280000000, nodemask=2)
 PASS host binary ranking: AUC, tie groups, curve and signed zero
 
 Running 1 tests for bin/tsgen/ts_metrics_host_binary_ranking_check.mojo 
-    PASS [ 0.094 ] test_run_checks
+    PASS [ 0.086 ] test_run_checks
 --------
-Summary [ 0.094 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.086 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

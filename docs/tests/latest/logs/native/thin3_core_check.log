@@ -1,12 +1,12 @@
-2394755 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5151c0000000, nodemask=1)
+1915447 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58c500000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_thin3_core_check.mojo 
-    PASS [ 0.049 ] test_ragged_items_are_joined_with_their_lengths
-    PASS [ 0.022 ] test_ragged_item_of_another_dtype_is_refused
-    PASS [ 0.009 ] test_list_dsts_checked_before_the_call
-    PASS [ 5.037 ] test_rank3_column_major_read_converts_in_one_pass
+    PASS [ 0.035 ] test_ragged_items_are_joined_with_their_lengths
+    PASS [ 0.016 ] test_ragged_item_of_another_dtype_is_refused
+    PASS [ 0.006 ] test_list_dsts_checked_before_the_call
+    PASS [ 0.136 ] test_rank3_column_major_read_converts_in_one_pass
     PASS [ 0.001 ] test_rank3_uint8_first_extent_one_reads_column_major
-    PASS [ 2.662 ] test_pairs_across_tasks_match_the_flat_rows
+    PASS [ 2.044 ] test_pairs_across_tasks_match_the_flat_rows
 --------
-Summary [ 7.782 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 2.241 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

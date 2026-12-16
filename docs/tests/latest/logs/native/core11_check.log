@@ -1,16 +1,17 @@
-2382192 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79c400000000, nodemask=2)
+1901233 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a0e40000000, nodemask=2)
+1901233 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73bc00000000, nodemask=1)
 
 Running 10 tests for bin/tsgen/ts_core11_check.mojo 
-    PASS [ 0.002 ] test_given_x_admits_rank_1
-    PASS [ 0.024 ] test_sizing_refusal_is_the_admissions_words
-    PASS [ 4.618 ] test_block_takes_a_described_entry_by_pointer
-    PASS [ 0.485 ] test_block_converts_a_described_int16_entry
-    PASS [ 0.020 ] test_block_refuses_a_described_rank_in_its_words
-    PASS [ 0.017 ] test_label_sets_take_described_samples
-    PASS [ 0.541 ] test_array_list_none_item_refused
-    PASS [ 2.228 ] test_digest_outputs
-    PASS [ 0.041 ] test_digest_of_a_flag_field
-    PASS [ 0.491 ] test_resample_one_item_is_itself
+    PASS [ 0.003 ] test_given_x_admits_rank_1
+    PASS [ 0.029 ] test_sizing_refusal_is_the_admissions_words
+    PASS [ 1.927 ] test_block_takes_a_described_entry_by_pointer
+    PASS [ 0.252 ] test_block_converts_a_described_int16_entry
+    PASS [ 0.021 ] test_block_refuses_a_described_rank_in_its_words
+    PASS [ 0.022 ] test_label_sets_take_described_samples
+    PASS [ 0.568 ] test_array_list_none_item_refused
+    PASS [ 1.752 ] test_digest_outputs
+    PASS [ 0.054 ] test_digest_of_a_flag_field
+    PASS [ 0.664 ] test_resample_one_item_is_itself
 --------
-Summary [ 8.471 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 5.298 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

@@ -5,19 +5,19 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 257812
+maxrss_kb: 196628
 --- first error ---
-2375988 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b8c80000000, nodemask=2)
-STREAM_FITS sequential validation best pass 3
-2376273 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10bd80000000, nodemask=1)
+1916037 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x724cc0000000, nodemask=1)
+1916114 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a7040000000, nodemask=2)
 STREAM_FITS sequential loss 0.30575228 -> 0.13925633
+STREAM_FITS sequential validation best pass 3
 STREAM_FITS recurrent loss 0.10387713 -> 0.07394892
 STREAM_FITS validation 1.1016348 -> 1.1796699
 STREAM_FITS records: early stop at 8 best pass 1.0
 PASS STREAM_FITS units 5
 
 Running 1 tests for bin/tsgen/ts_stream_fits.mojo 
-    PASS [ 172.793 ] test_stream_fits
+    PASS [ 335.279 ] test_stream_fits
 --------
-Summary [ 172.793 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 335.279 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

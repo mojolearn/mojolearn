@@ -92,10 +92,13 @@ from mixture.checks.mstep import (
 from mixture.nk_order import GMM_NK_CHUNK, gmm_nk_levels_floats
 from x_cluster.ops import ClusterOps
 from x_cluster.optics_xi_device import optics_xi_device
-from x_cluster.meanshift_fast import MEANSHIFT_FAST_GRID, meanshift_fast_grid
+# x_cluster/meanshift_fast.mojo and x_cluster/minibatch_fast.mojo are fast-only: only their gates are read here;
+# `meanshift_fast_grid` and `minibatch_fast_steps` are imported inside the gates' branches (DeviceOps.meanshift,
+# DeviceOps.minibatch_fast)
+from x_cluster.meanshift_fast_gate import MEANSHIFT_FAST_GRID
 from x_cluster.meanshift_idn import meanshift_idn_grid
 from x_cluster.bodies import IDN_MEANSHIFT_GRID
-from x_cluster.minibatch_fast import MINIBATCH_FAST_DEV, minibatch_fast_steps
+from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 from x_cluster.device_tree import (
     agc_edges_mode_kernel,
     count_ge_kernel,
@@ -1829,6 +1832,7 @@ struct DeviceOps(ClusterOps):
         # below, ONE block per seed walking all n rows (Istella 10k x 220 with
         # bin seeding: 18 blocks for the whole fit).
         comptime if MEANSHIFT_FAST_GRID:
+            from x_cluster.meanshift_fast import meanshift_fast_grid
             if meanshift_fast_grid(
                 self.ctx, self._fp(x), n, d, bw, stop, max_iter, self._fp(centers), ns,
                 self._ip(intensity), self._ip(iters),
@@ -2835,6 +2839,7 @@ struct DeviceOps(ClusterOps):
         # default (MINIBATCH_FAST_DEV); the driver (x_cluster/minibatch.mojo) asks
         # under the same flag
         comptime if MINIBATCH_FAST_DEV:
+            from x_cluster.minibatch_fast import minibatch_fast_steps
             self._ph0()
             var took = minibatch_fast_steps(
                 self.ctx, self._fp(xs), n, d, k, batch, n_steps, max_no_improvement, ratio, seed, rng, c, w,

@@ -1,17 +1,17 @@
-2364340 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x527900000000, nodemask=1)
-2364340 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b8880000000, nodemask=2)
+1897029 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1be240000000, nodemask=2)
+1897029 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x120180000000, nodemask=1)
 
 Running 10 tests for bin/tsgen/ts_seq_wide_check.mojo 
-    PASS [ 0.617 ] test_seq_wide_next_layers_by_hand
-    PASS [ 0.062 ] test_seq_wide_gru_by_hand
-    PASS [ 0.301 ] test_seq_wide_rmsprop_huber_descends
-    PASS [ 0.126 ] test_seq_wide_conv_fit_descends
-    PASS [ 0.028 ] test_seq_wide_predict_by_hand
-    PASS [ 0.002 ] test_seq_wide_tanh64
-    PASS [ 0.114 ] test_seq_wide_fit_descends
-    PASS [ 0.050 ] test_seq_wide_embedding_grads_by_hand
-    PASS [ 0.006 ] test_seq_wide_schedules64
-    PASS [ 0.081 ] test_seq_wide_session_same_words
+    PASS [ 9.725 ] test_seq_wide_next_layers_by_hand
+    PASS [ 0.067 ] test_seq_wide_gru_by_hand
+    PASS [ 0.332 ] test_seq_wide_rmsprop_huber_descends
+    PASS [ 0.135 ] test_seq_wide_conv_fit_descends
+    PASS [ 0.034 ] test_seq_wide_predict_by_hand
+    PASS [ 0.003 ] test_seq_wide_tanh64
+    PASS [ 0.137 ] test_seq_wide_fit_descends
+    PASS [ 0.057 ] test_seq_wide_embedding_grads_by_hand
+    PASS [ 0.007 ] test_seq_wide_schedules64
+    PASS [ 0.091 ] test_seq_wide_session_same_words
 --------
-Summary [ 1.392 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 10.593 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,21 @@
 check: nn_optim2
 own_sha256: ee78557e8cd7b5e47975dffe12ea312e48d5e9f6186b8c1e6fa11b7f50b27510
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-2374286 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b18c0000000, nodemask=2)
+1911174 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39b180000000, nodemask=2)
 PASS NN_OPTIM2 steps 6
 PASS NN_OPTIM2 accumulation and clip
 PASS NN_OPTIM2 schedules 101 values
 
 Running 3 tests for bin/tsgen/ts_nn_optim2.mojo 
-    PASS [ 1.577 ] test_nn_optim2_steps
-    PASS [ 0.076 ] test_nn_optim2_train_lane
-    PASS [ 0.116 ] test_nn_optim2_schedules
+    PASS [ 13.584 ] test_nn_optim2_steps
+    PASS [ 0.086 ] test_nn_optim2_train_lane
+    PASS [ 0.122 ] test_nn_optim2_schedules
 --------
-Summary [ 1.769 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 13.793 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

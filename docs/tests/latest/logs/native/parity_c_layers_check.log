@@ -1,22 +1,22 @@
-2629677 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x392280000000, nodemask=2)
+2519648 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13c280000000, nodemask=1)
 
 Running 16 tests for bin/tslink-inc/native/parity_c_layers_check.mojo 
-    PASS [ 7.589 ] test_activation_describe
-    PASS [ 0.213 ] test_activation_defaults
-    PASS [ 0.286 ] test_activation_refusals
-    PASS [ 6.516 ] test_prelu_fit
-    PASS [ 0.873 ] test_extra_names_describe
-    PASS [ 4.778 ] test_extra_defaults
-    PASS [ 0.937 ] test_extra_refusals
-    PASS [ 0.501 ] test_glu_halves
-    PASS [ 7.955 ] test_extra_round_trip
-    PASS [ 1.750 ] test_conv_describe
-    PASS [ 0.383 ] test_conv_refusals_add
-    PASS [ 1.753 ] test_conv_refusals_fit
-    PASS [ 13.171 ] test_conv_round_trip
-    PASS [ 1.934 ] test_norms
-    PASS [ 1.298 ] test_log_softmax
-    PASS [ 1.398 ] test_coverage
+    PASS [ 6.759 ] test_activation_describe
+    PASS [ 0.217 ] test_activation_defaults
+    PASS [ 0.373 ] test_activation_refusals
+    PASS [ 9.323 ] test_prelu_fit
+    PASS [ 0.741 ] test_extra_names_describe
+    PASS [ 3.832 ] test_extra_defaults
+    PASS [ 0.850 ] test_extra_refusals
+    PASS [ 0.427 ] test_glu_halves
+    PASS [ 5.798 ] test_extra_round_trip
+    PASS [ 0.823 ] test_conv_describe
+    PASS [ 0.271 ] test_conv_refusals_add
+    PASS [ 1.759 ] test_conv_refusals_fit
+    PASS [ 9.866 ] test_conv_round_trip
+    PASS [ 1.495 ] test_norms
+    PASS [ 0.722 ] test_log_softmax
+    PASS [ 1.261 ] test_coverage
 --------
-Summary [ 51.343 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 44.524 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

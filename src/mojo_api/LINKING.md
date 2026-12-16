@@ -70,10 +70,7 @@ mojo build -I "$prefix/lib/mojo" -o my_program \
   `lib/mojolearn_select <lib>` prints the one every adapter would choose: `MOJOLEARN_LIB_NAME` when set; else the
   `identical` library of the GPU present when that library is installed (unpack the release's NVIDIA or AMD archive
   into the same directory as the core one; on a Mac the archive holds the Metal libraries); else the CPU library
-  `mojolearn_core`. A program built on a machine with no GPU links the CPU library. An AMD library only when named
-  (`MOJOLEARN_LIB_NAME=mojolearn_core_gfx942_identical`): a program that links the core must be started with
-  `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD, so with no name the program answers the CPU library
-  there and says so on stderr.
+  `mojolearn_core`. A program built on a machine with no GPU links the CPU library.
 
 ## Binding cost
 

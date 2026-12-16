@@ -22,7 +22,7 @@ through with no list built (lane care-spine). No state; Python-free. The block's
 block (the caller keeps it alive past the member call, `_ = len(block.ptrs)`).
 """
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
-from core.text_utf8 import text_admitted  # the text rule at admission: a block array's name
+from core.text_utf8 import text_admitted, text_utf8_first_invalid  # the text rule at admission: a block array's name
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
 from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -364,6 +364,24 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                     raise Error("TypeError: " + _what(est, method.name) + ": array " + String(i) + " is a device "
                         + "array (MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host "
                         + "first")
+        # THE TEXT RULE (core/text_utf8.mojo): the names of a named block reach the member as the caller's own bytes
+        # (`block.keys` below), and the member keeps them as keys and quotes them in its refusals
+        # (autograd/session_weights_load.mojo `_array_name`, autograd/session_member.mojo's program inputs,
+        # transformer/causal_member.mojo `array_key`, sequence/sequential_member_args.mojo `seq_array_key`,
+        # training/optim_member.mojo `name`). Each name is checked as UTF-8 once, here, where it enters, and refused in
+        # this admission's words, never replaced (two different tensor names must not become one). One read of each
+        # name's few bytes per call given a named block; the members read the names as before
+        var name_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+        for i in range(n):  # small-loop(the arrays of one call: each name's bytes read once)
+            var name_at = name_words[i]
+            if name_at != 0:
+                var name_bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=name_at)
+                var name_length = 0
+                while name_bytes[name_length] != 0:  # small-loop(the bytes of one array name)
+                    name_length += 1
+                if text_utf8_first_invalid(name_at, name_length) >= 0:
+                    raise Error("TypeError: " + _what(est, method.name) + ": the name of array " + String(i)
+                        + " is not valid UTF-8 text")
         block.keys = keys
         # lane w64-r-misc-core (write-up C7; R box job cpc1-0006, the neural blocks' load_state_dict of R's doubles:
         # "norm.weight must be a C-contiguous float32 buffer"): an entry the caller names as one of the method's

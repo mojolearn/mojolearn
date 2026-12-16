@@ -1,24 +1,23 @@
 check: c_smoke_fixes_check
 own_sha256: 82000171a47434af0ba78596d686eaf93df19b4b45100ce81388039eeea596fc
 rc: 0
-seconds: 0
+seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-2361547 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5abcc0000000, nodemask=2)
-2361547 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x702c00000000, nodemask=1)
+1898671 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ab6c0000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_c_smoke_fixes_check.mojo 
-    PASS [ 3.455 ] test_set_params_held_nested
+    PASS [ 3.742 ] test_set_params_held_nested
     PASS [ 0.028 ] test_sparse_dst_values_only
     PASS [ 0.001 ] test_index_base_add_body
-    PASS [ 2.834 ] test_gp_kernel_handle
-    PASS [ 1.295 ] test_index_base_positions
-    PASS [ 1.129 ] test_causal_lm_generate_and_stream_ids
+    PASS [ 2.570 ] test_gp_kernel_handle
+    PASS [ 1.259 ] test_index_base_positions
+    PASS [ 1.862 ] test_causal_lm_generate_and_stream_ids
     PASS [ 0.001 ] test_index_base_add
-    PASS [ 0.764 ] test_streamed_class_weight_keys_reaching_no_class
+    PASS [ 0.816 ] test_streamed_class_weight_keys_reaching_no_class
 --------
-Summary [ 9.507 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 10.282 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

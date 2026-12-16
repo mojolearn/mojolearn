@@ -942,6 +942,58 @@ def test_the_cpp_and_mojo_install_checks_use_the_archive_alone():
     assert '[ -x "$LIB/mojolearn_select" ] || setup_fail' in script
 
 
+def _linked_run(dest, rows, result="green", lines=()):
+    """A fetched gate job's install-linked/ as tools/ops/install_checks.sh leaves it under INSTALL_EXPECT_AUTO: rc/ of
+    ROWS {row name: exit word} and SUMMARY.md with RESULT and its row LINES; beside it the job's own SUMMARY.md."""
+    run = dest / "box-out" / "install-linked"
+    (run / "rc").mkdir(parents=True)
+    for name, word in rows.items():
+        (run / "rc" / name).write_text("%s\n" % word)
+    (run / "SUMMARY.md").write_text("# install checks\n\nlanguages: %d green: 0 red: 0\nresult: %s\n\n%s\n" % (
+        len(rows), result, "\n".join(lines)))
+    (dest / "box-out" / "SUMMARY.md").write_text("# core verify columns\n\nresult: green\n")
+    return run
+
+
+def test_the_gpu_gates_run_and_read_the_linked_languages_install_checks(tmp_path):
+    """The gate steps ask the box job for the install checks of the languages that link the core when a program is
+    built (CAPI_INSTALL_LINKED=1 -> tools/ops/capi_gpu_gate_job.sh -> install_checks.sh with INSTALL_EXPECT_AUTO), whose
+    rows have their own names (<language>-<vendor>, and bound-hip on AMD) and never the Linux build's; the step reads
+    them: missing checks, a red result (its red rows named) or a language with no green row is what is wrong."""
+    import inspect
+    assert '"CAPI_INSTALL_LINKED=1"' in inspect.getsource(RC.Release.gate)
+    job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
+    assert 'INSTALL_EXPECT_AUTO="$CAPI_EXPECT_AUTO" INSTALL_DIST="$RES/linked/dist"' in job
+    assert 'MOJOLEARN_RESULTS_DIR="$RES/%s"' % RC.LINKED_DIR in job
+    assert 'bash tools/ops/install_checks.sh ) > "$RES/install-linked.log" 2>&1' in job
+    script = (RC.ROOT / "tools" / "ops" / "install_checks.sh").read_text()
+    assert "LINKED=%s " % ",".join(RC.LINKED_LANGUAGES) in script
+    assert 'SUF="-$EXPECT_VENDOR"' in script and 'echo $? > "$RES/rc/$u$SUF"' in script
+    assert "BOUND_ROW=bound-hip\n" in script and 'if [ "$EXPECT_VENDOR" = hip ] && [ "$LINKED_AMD" = 1 ]; then' in script
+    # the one switch of the linked default on AMD, read by the install checks from the selector's source
+    select = (RC.ROOT / "adapters" / "select" / "mojolearn_select.c").read_text()
+    assert select.count("\n#define SEL_LINKED_AMD 1\n") + select.count("\n#define SEL_LINKED_AMD 0\n") == 1
+    assert "s/^#define SEL_LINKED_AMD \\([01]\\)$/\\1/p" in script
+    # no install-linked/ in the job's results
+    (tmp_path / "none").mkdir()
+    assert "did not run" in RC.Release.linked_installs(tmp_path / "none")
+    # every row green: the four languages and the bound row
+    green = {"go-hip": 0, "rust-hip": 0, "cpp-hip": 0, "mojo-hip": 0, "bound-hip": 0}
+    _linked_run(tmp_path / "green", green)
+    assert RC.Release.linked_installs(tmp_path / "green") == ""
+    # the job's own SUMMARY.md is not the linked checks' (the step reads its result from the first)
+    own = sorted(p for p in (tmp_path / "green").rglob("SUMMARY.md") if p.parent.name != RC.LINKED_DIR)
+    assert [p.parent.name for p in own] == ["box-out"]
+    # the bound row red: the result and the row's line
+    _linked_run(tmp_path / "red", dict(green, **{"bound-hip": 3}), result="red: 1 language(s)",
+                lines=["- bound-hip: red: THE BOUND IS NOT HONOURED: held 170000 MiB (logs/bound-hip.log)"])
+    wrong = RC.Release.linked_installs(tmp_path / "red")
+    assert wrong.startswith("red: 1 language(s)") and "THE BOUND IS NOT HONOURED" in wrong
+    # a green result with a language's row missing (a run of fewer languages) is not accepted
+    _linked_run(tmp_path / "short", {"go-cuda": 0, "rust-cuda": 0, "cpp-cuda": 0})
+    assert "no green row of mojo" in RC.Release.linked_installs(tmp_path / "short")
+
+
 def test_a_deliberate_mistake_check_that_writes_no_rows_fails_the_freeze_by_name(tmp_path, monkeypatch):
     r, calls = _freezing(tmp_path, monkeypatch, [0], sabotage_rows=False)
     with pytest.raises(RC.Failed, match="deliberate-mistake rows of cccccccccccc after the check .*sabotage go: no "

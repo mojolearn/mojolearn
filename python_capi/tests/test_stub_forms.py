@@ -935,6 +935,21 @@ def test_optimizer_ids_arrays_and_state_are_python_objects(case):
         assert state["step"] == 1
 
 
+# ---- AN ADMIT METHOD'S CONDITIONAL OUTPUT (the schema's "when": lstm's / gru's `state` exists only under
+# return_state=True). The stub's lstm answers as the core does when the condition fails (the RESULT marks the state 0 in
+# "@present"): the adapter answers the output alone, as PyTorch's form; was (output, None). The stub's gru answers as the
+# core does when it holds (the state's ids, no "@present"): the pair
+
+def test_an_admit_output_marked_absent_is_left_out_and_a_present_one_is_kept():
+    with ml.ops.Session(record=True) as s:
+        w, x, y = _session_tensors(s)
+        alone = s.lstm(x, w, w, w, w)
+        assert type(alone) is int, alone  # the output's id alone: no tuple, no None in the state's place
+        pair = s.gru(x, w, w, w, w, return_state=True)
+        assert type(pair) is tuple and len(pair) == 2, pair
+        assert type(pair[0]) is int and pair[1] == [7] and type(pair[1][0]) is int, pair
+
+
 def test_an_exported_parameter_outlives_its_session():
     with ml.ops.Session(record=True) as s:
         w, x, y = _session_tensors(s)

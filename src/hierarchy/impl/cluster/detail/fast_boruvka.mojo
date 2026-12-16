@@ -1,3 +1,4 @@
+# fast-only: imported only inside a fast branch; no identical build reads this file
 """FAST-only Euclidean minimum spanning tree without the dense matrix (Apple).
 
 The PAIRWISE route materialises `m * m` distances and `m * m` indices

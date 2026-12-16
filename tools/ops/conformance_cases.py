@@ -357,7 +357,18 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             "strides",
             # A NONE ARRAY (generic input form): an array {"key": K, "none": true} is an entry with NULL data, as an
             # adapter passes a None item of an ARRAY LIST (the core refuses it in the list's words)
-            "none")
+            "none",
+            # TEXT GIVEN AS BYTES (generic input form): a TEXT array {"key": K, "dtype": "TEXT", "shape": [n],
+            # "text_hex": [n hex texts]} is its n values, each the bytes its hex text spells (no NUL among them), laid
+            # NUL-ended back to back as a caller's texts are: the only way a case holds bytes that are not UTF-8 (a
+            # record's own texts are UTF-8); member_cases_run.h mc_text_hex
+            "text_hex",
+            # MISSING VALUES INSIDE AN INTEGER ARRAY (generic input form): an I32 or I64 array of rank 1 .. 8 with
+            # "int_na": true is passed as a mojolearn_strided descriptor carrying MOJOLEARN_STRIDED_INT_NA, as R lends
+            # an integer or integer64 array: an element holding the dtype's lowest value (-2147483648,
+            # -9223372036854775808) is the missing value; with "strides" at those strides, else contiguous
+            # (`_int_na`; member_cases_run.h mc_strided_word)
+            "int_na")
 #: the field word of EVERY_FIELD ("$k.*")
 EVERY_FIELD = "*"
 EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
@@ -431,7 +442,7 @@ REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
               "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes", "flags"}
 ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse", "table", "strides",
-              "none"}
+              "none", "text_hex", "int_na"}
 #: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
 #: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
 CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys", "nodes"}
@@ -1050,6 +1061,22 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             out.append({"key": key, "to": to, "dtype": "", "shape": shape, "data": [], "ref": a["ref"]})
             continue
         dtype = a.get("dtype")
+        if "text_hex" in a:
+            # TEXT GIVEN AS BYTES (V2_WORDS "text_hex"): a method's TEXT vector, each value's bytes spelled in hex
+            hexes = a["text_hex"]
+            shape = a.get("shape")
+            if function is not None or dtype != "TEXT" or set(a) - {"key", "dtype", "shape", "text_hex"} or \
+                    not isinstance(hexes, list) or not isinstance(shape, list) or len(shape) != 1 or \
+                    shape[0] != len(hexes) or not all(
+                        isinstance(h, str) and h and len(h) % 2 == 0 and HEX_RE.match(h)
+                        and "00" not in [h[i:i + 2] for i in range(0, len(h), 2)] for h in hexes):
+                case.fail("array %s given by text_hex is {key, dtype TEXT, shape [n], text_hex: n texts of hex digit "
+                          "pairs, none of them 00}, an input of a method" % key, call)
+            case.words.add("text_hex")
+            case.elements += len(hexes)
+            out.append({"key": key, "to": to, "dtype": dtype, "shape": shape, "data": [], "ref": "",
+                        "text_hex": [h.lower() for h in hexes]})
+            continue
         if dtype not in DTYPES or sum(1 for k in ("data", "bits", "fill") if k in a) != 1 or (
                 "data" in a and not isinstance(a["data"], list)):
             case.fail("array %s is {key, dtype (%s), rows, cols | shape, and one of data / bits / fill}"
@@ -1074,6 +1101,8 @@ def _arrays(case, items, method, call, lenient=False, function=None):
                 n["fill"] = _fill(case, a["fill"], dtype, count, key, call)
             if "strides" in a:
                 n["strides"] = _strides(case, a["strides"], shape, dtype, key, call)
+            if "int_na" in a:
+                n["int_na"] = _int_na(case, a["int_na"], shape, dtype, key, call, function)
             out.append(n)
             continue
         if "shape" in a:
@@ -1103,8 +1132,20 @@ def _arrays(case, items, method, call, lenient=False, function=None):
         n = {"key": key, "to": to, "dtype": dtype, "shape": shape, "data": data, "ref": ""}
         if "strides" in a:
             n["strides"] = _strides(case, a["strides"], shape, dtype, key, call)
+        if "int_na" in a:
+            n["int_na"] = _int_na(case, a["int_na"], shape, dtype, key, call, function)
         out.append(n)
     return out
+
+
+def _int_na(case, given, shape, dtype, key, call, function):
+    """MISSING VALUES INSIDE AN INTEGER ARRAY (V2_WORDS "int_na"): true on an I32 or I64 array of rank 1 .. 8 that a
+    method takes. Layout only: the runner passes the array as a strided descriptor with MOJOLEARN_STRIDED_INT_NA
+    (member_cases_run.h mc_strided_word); what a missing value is to the call is the library's."""
+    if given is not True or dtype not in ("I32", "I64") or not 1 <= len(shape) <= 8 or function is not None:
+        case.fail("array %s's int_na is true, on an I32 or I64 array of rank 1 .. 8 that a method takes" % key, call)
+    case.words.add("int_na")
+    return True
 
 
 def _strides(case, given, shape, dtype, key, call):
@@ -4026,9 +4067,9 @@ def _tensor_operands(world, state, m, calls, op):
         return out, {"mark": mark, "x": x, "session": holder.name, "plain": m.get("python_name"), "forward": None}
     refused = world.refused.get("%s.%s" % (state.cls, forward.get("name")))
     if refused is not None:
-        # (2026-12-15 audit: a forward listed refused (MoEBlock.forward_tensor on the CPU column: "this binding has no
-        # device forward", sequence/nn_graph_layer_member.mojo `_moe_forward_tensor`) answers no tensor there, so the
-        # backward's gradient, the forward's output, cannot be stated; the case read `from $f.y` of a refused call)
+        # (2026-12-15 audit: a forward listed refused in capi/tests/default_cases_listed.json, on one column or every
+        # one, answers no tensor there, so the backward's gradient, the forward's output, cannot be stated; the case
+        # read `from $f.y` of a refused call. MoEBlock.forward_tensor is no such forward: it runs on every column)
         column = refused.get("column") if isinstance(refused, dict) else None
         raise _NoCase("gpu" if column == "cpu" else "state",
                       "%s's gradient is the output of %s on the same session, which is refused by design%s "
@@ -5339,8 +5380,8 @@ def _method_candidates(world, e, m, found):
             if pair is not None and "%s.%s" % (e["name"], m.get("name")) not in world.refused:
                 # (2026-12-15: a tensor method's answer read back and compared with its host form's on a twin of the
                 # state, `_tensor_pair_calls`. 2026-12-15 audit: not after a call listed refused, on one column or
-                # every one: there its answer does not exist and the pair's read of it broke the case;
-                # MoEBlock.forward_tensor, refused by design on the CPU column, failed the CPU replay so)
+                # every one: there its answer does not exist and the pair's read of it broke the case, as a listed
+                # CPU refusal of a tensor forward failed the CPU replay; MoEBlock's tensor methods run on every column)
                 call["as"] = call.get("as") or world.fresh("y")
                 pair_after = _tensor_pair_calls(world, state, m, call, calls, pair, base)
             for c in calls:

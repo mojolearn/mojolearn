@@ -5,13 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28100
 --- first error ---
-2364645 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a8540000000, nodemask=2)
-2364645 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x516940000000, nodemask=1)
+1912806 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19c880000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequential_step.mojo 
-    PASS [ 2.396 ] test_sequential_step
+    PASS [ 2.558 ] test_sequential_step
 --------
-Summary [ 2.396 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.558 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

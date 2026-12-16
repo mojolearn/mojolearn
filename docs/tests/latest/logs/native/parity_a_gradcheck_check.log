@@ -1,8 +1,7 @@
-2363219 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b6400000000, nodemask=2)
-2363219 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x501e00000000, nodemask=1)
+1896264 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bfc80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_gradcheck_check.mojo 
-    PASS [ 1.998 ] test_parity_gradcheck
+    PASS [ 1.883 ] test_parity_gradcheck
 --------
-Summary [ 1.998 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.883 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

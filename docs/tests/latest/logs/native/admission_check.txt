@@ -5,20 +5,20 @@ seconds: 1
 cases: 19
 failed_cases: 0
 skipped: 0
-maxrss_kb: 23608
+maxrss_kb: 26624
 --- first error ---
-    PASS [ 0.020 ] test_int_na_as_integers
-    PASS [ 0.011 ] test_datetime_units
-    PASS [ 0.006 ] test_datetime_rata_die_epoch
-    PASS [ 0.017 ] test_datetime_f64_seconds
-    PASS [ 0.002 ] test_kind_refusals
-    PASS [ 10.267 ] test_digest_record
-    PASS [ 0.007 ] test_device_word
-    PASS [ 0.019 ] test_result_object_check
-    PASS [ 0.028 ] test_names_order
-    PASS [ 0.004 ] test_names_exact
-    PASS [ 0.002 ] test_names_reorder
-    PASS [ 0.011 ] test_densify_limit_words
+    PASS [ 0.019 ] test_int_na_as_integers
+    PASS [ 0.015 ] test_datetime_units
+    PASS [ 0.005 ] test_datetime_rata_die_epoch
+    PASS [ 0.018 ] test_datetime_f64_seconds
+    PASS [ 0.003 ] test_kind_refusals
+    PASS [ 1.562 ] test_digest_record
+    PASS [ 0.005 ] test_device_word
+    PASS [ 0.018 ] test_result_object_check
+    PASS [ 0.024 ] test_names_order
+    PASS [ 0.003 ] test_names_exact
+    PASS [ 0.001 ] test_names_reorder
+    PASS [ 0.010 ] test_densify_limit_words
 --------
-Summary [ 10.668 ] 19 tests run: 19 passed , 0 failed , 0 skipped 
+Summary [ 1.962 ] 19 tests run: 19 passed , 0 failed , 0 skipped 
 

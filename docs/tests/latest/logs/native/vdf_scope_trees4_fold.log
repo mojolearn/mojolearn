@@ -1,8 +1,7 @@
-2362527 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7beec0000000, nodemask=2)
-2362650 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x527680000000, nodemask=1)
+2505889 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58af80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_trees4_fold.mojo 
-    PASS [ 2.849 ] test_host_fixtures
+    PASS [ 0.402 ] test_host_fixtures
 --------
-Summary [ 2.849 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.402 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -484,3 +484,18 @@ libraries that call no platform libm), so a library built with Mojo gives the sa
 **Meanwhile.** The build renames those imports to an owned library shipped beside the runtime (stage OWNED HOST MATH,
 switch `MOJOLEARN_HOST_MATH_OWNED`; tools/ops/host_math.py, docs/build/HOST_MATH.md), an authorized exception to
 "do not rewrite toolchain output", deleted when this ships.
+
+## `linalg.matmul` over bfloat16 operands does not build for gfx942 (2026-12-16, release build; NOT SENT)
+
+**What.** With MAX 26.7.0 / Mojo 1.2.0, `matmul[transpose_b=..., target="gpu"](c, a, b, ctx)` with float32 `c` and
+bfloat16 `a`, `b`, built with `--target-accelerator gfx942`, aborts the compiler:
+`LLVM ERROR: Cannot select: intrinsic %llvm.amdgcn.fdot2.f32.bf16`, in pass "AMDGPU DAG->DAG Pattern Instruction
+Selection" on `gemv_split_k_float32_bfloat16_bfloat16_64_...`. The same call with float16 operands builds for gfx942,
+and the bfloat16 call builds for sm_80 and sm_89. The dot instruction the gemv path emits is not one gfx942 has.
+
+**Ask.** Select the bfloat16 dot only on targets that have it, and give gfx942 the path float16 takes (or the
+float32-accumulating product without that instruction).
+
+**Meanwhile.** `autocast='bfloat16'` on the AMD column runs the float32-word path (`src/autograd/amp_half.mojo`
+`AMP_HALF_BF16`): the same rounded values, without the half-precision kernels' speed and memory; float16 keeps them.
+Removed when the kernel builds there.

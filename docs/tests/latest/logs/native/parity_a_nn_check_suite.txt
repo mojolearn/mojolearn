@@ -1,17 +1,17 @@
 check: parity_a_nn_check_suite
 own_sha256: 3b9ec43e35e0b21e2424538d8c577cbe1e1947343af6b6c48677ff4a70ded576
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
-2620805 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x109e40000000, nodemask=1)
-2620805 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x394640000000, nodemask=2)
+2518130 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x328200000000, nodemask=1)
+2518130 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x580b80000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_nn_check_suite.mojo 
-    PASS [ 38.650 ] test_embedding_and_nested_devices
+    PASS [ 16.794 ] test_embedding_and_nested_devices
 --------
-Summary [ 38.650 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.794 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

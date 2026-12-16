@@ -1,14 +1,15 @@
-2664185 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1834c0000000, nodemask=2)
+2520784 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50f3c0000000, nodemask=1)
+2520786 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ba480000000, nodemask=2)
 
 Running 8 tests for bin/tslink-inc/native/parity_c_training_check.mojo 
-    PASS [ 12.993 ] test_loss_fits_and_refusals
-    PASS [ 5.201 ] test_loss2
-    PASS [ 7.698 ] test_optim_defaults
-    PASS [ 2.155 ] test_optim_refusals
-    PASS [ 8.897 ] test_optim_fits
-    PASS [ 3.289 ] test_train_step
-    PASS [ 2.590 ] test_train_steps
-    PASS [ 22.011 ] test_ctc_round_trip
+    PASS [ 13.670 ] test_loss_fits_and_refusals
+    PASS [ 5.260 ] test_loss2
+    PASS [ 8.996 ] test_optim_defaults
+    PASS [ 2.165 ] test_optim_refusals
+    PASS [ 10.512 ] test_optim_fits
+    PASS [ 3.333 ] test_train_step
+    PASS [ 2.961 ] test_train_steps
+    PASS [ 23.439 ] test_ctc_round_trip
 --------
-Summary [ 64.839 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 70.340 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 
