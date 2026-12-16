@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE CORE'S ONCE-PER-PROCESS SETUP, before any device context (lane lost-mechanisms, 2026-12-09; audit 2026-12-09).
+"""THE CORE'S ONCE-PER-PROCESS SETUP, before any device context.
 
-What it guards:
+What it does:
 
 * AMD: bound MAX's device memory manager to 1 GiB per process (`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE`), unless
   the caller set it (their value wins). MAX's default reserves 90 % of FREE VRAM in every process (one 185 GB
@@ -11,28 +11,30 @@ What it guards:
   and segfaulted inside libamdhip64 (2026-10-16, amd-investigate). 1 GiB is the pool tools/gemm_remote_leg.sh
   qualified on AMD. NVIDIA and CPU keep MAX's defaults (pool-only overrides refused small CUDA allocations on NVIDIA).
 
-WHERE IT IS SET, AND WHY HERE IS ONLY THE CHECK (audit of lane lost-mechanisms). The old Python package set it in
-`_backend.py` `_bound_amd_memory_manager` (`os.environ.setdefault`, on Linux when /dev/kfd existed), called first in
-`select()`, BEFORE any binding was imported: so before the Mojo runtime libraries and the compiled code were loaded
-(e8b04101e1^:bindings/mojolearn/_backend.py:2196, 2319). MAX's documentation does not say whether the runtime reads
-the variable when its library loads or when a DeviceContext is made, so the old ordering is kept: the variable is set
-BEFORE the core library is opened, by the one place every run-time loader passes through, the selector
-(adapters/select/mojolearn_select.c `sel_process_setup`: Python, Julia, MATLAB and Lean call it before they open the
-Mojo runtime and the core library). The adapters that LINK the core (R, Rust, Go, C++) and the Mojo adapter (the core
-compiled into the program) load the runtime with the process, so only the user's environment can come first there.
+THIS IS THE ONE PLACE THAT SETS IT (2026-12-16). Until then the library choice (adapters/select/mojolearn_select.c)
+set the variable for the languages that open the core at run time, and a program that LINKS the core when it is built
+(Go, Rust, C++, Mojo) never passed through it: the linked AMD library started under MAX's default, so those languages
+were given the CPU library on an AMD machine. The setup belongs to the library that needs it: on the AMD GPU library
+only (`--target gfx942`, TARGET_HAS_AMD_GPU), once per process, at the library's first use, which is before the core
+makes any device context: the C handshake `mojolearn_core_abi_version` (every language calls it first; the Mojo
+language package at its first construction, call or verify) and the first function plan (core/function_route.mojo
+`_plan_build`). The same code serves a linked program and a library opened at run time, so the selector sets nothing
+and the linked languages take the AMD library by default, as they take NVIDIA's.
 
-This module is the core's half: on the AMD GPU library only (`--target gfx942`, TARGET_HAS_AMD_GPU), once per
-process, from the C handshake `mojolearn_core_abi_version` (every adapter calls it first) and from the Mojo adapter's
-first construction, call or verify: when the variable is still unset it sets it (effective if the runtime reads it at
-the first DeviceContext) and says in words on stderr that the library was loaded without it, so the user exports it.
+WHAT IS NOT KNOWN FROM READING: the old Python package set the variable before the Mojo runtime libraries were loaded
+(e8b04101e1^:bindings/mojolearn/_backend.py:2196, 2319), and MAX's documentation does not say whether the runtime
+reads it when its library loads or when the device memory manager is made (the runtime builds the variable's name from
+its setting `memory_manager_size`, read in the code that makes the manager). No code inside a library can run before
+the runtime library it depends on is loaded, so setting it here is the earliest a library can. The install checks on
+the AMD machine (tools/ops/install_checks.sh, INSTALL_EXPECT_AUTO) run the linked programs with the variable unset.
+The caller's own exported value always works and always wins.
 
-Cost: the first call takes a process-wide slot word (core/shared_slot.mojo) and, on AMD, one getenv; every later call
-is one slot lookup and one acquire load (audit2-core: was a failed compare-and-swap); the CPU, NVIDIA and Metal libraries compile it to nothing.
-Thread-safe: only the thread that wins the slot word reads or writes the environment.
+Cost: the first call takes a process-wide slot word (core/shared_slot.mojo) and, on AMD, one getenv and at most one
+setenv; every later call is one slot lookup and one acquire load; the CPU, NVIDIA and Metal libraries compile it to
+nothing. Thread-safe: only the thread that wins the slot word reads or writes the environment.
 """
 from std.atomic import Atomic, Ordering
 from std.os import getenv, setenv
-from std.sys import stderr
 
 from core.accelerator_target import TARGET_HAS_AMD_GPU
 from core.shared_slot import SharedSlot, shared_slot_try_lock
@@ -54,14 +56,9 @@ comptime _SETUP_SLOT = SharedSlot[_ProcessSetupWords, "MojolearnProcessSetupV1",
 
 
 def _bound_amd_memory_manager():
-    """The AMD bound: set when unset, and say so (the loader should have set it before the library was opened)."""
+    """The AMD bound: set when the caller has not set it (the caller's value wins)."""
     if String(getenv(AMD_MEMORY_MANAGER_ENV, "")).byte_length() == 0:
         _ = setenv(AMD_MEMORY_MANAGER_ENV, String(AMD_MEMORY_MANAGER_BYTES), False)
-        print("mojolearn: " + AMD_MEMORY_MANAGER_ENV + " was not set when the AMD library was loaded; it is set to "
-              + String(AMD_MEMORY_MANAGER_BYTES) + " now. Export " + AMD_MEMORY_MANAGER_ENV + "="
-              + String(AMD_MEMORY_MANAGER_BYTES) + " before starting the process (or load Mojolearn through an adapter "
-              + "that selects its library at run time): without it MAX may reserve 90 % of free GPU memory per process, "
-              + "which makes a new process slow to start and a second process on the same GPU fail.", file=stderr)
 
 
 def process_setup():
@@ -78,5 +75,5 @@ def process_setup():
             if not shared_slot_try_lock(word):
                 return  # an earlier call (any thread, any library of this process) did it; the word stays taken
         except:
-            return  # no slot (the runtime's table refused): the selector's setting stands; never a second writer
+            return  # no slot (the runtime's table refused): nothing is set here; never an unsynchronized writer
         _bound_amd_memory_manager()
