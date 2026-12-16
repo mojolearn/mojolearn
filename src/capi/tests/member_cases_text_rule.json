@@ -37,7 +37,7 @@
      "estimator": "ImportedTreeModel",
      "files": [{"name": "text_rule_tree_model.json", "hex": "7b226c6561726e6572223a22ff227d"}],
      "construct": [{"param": "model_file", "kind": "str", "value": "{case_dir}/text_rule_tree_model.json"}],
-     "refusal": {"contains": ["tree model JSON: learner has no 'learner_model_param'"]}},
+     "refusal": {"contains": "tree model JSON: learner has no 'learner_model_param'"}},
     {"name": "text_rule_safetensors_header_name_not_utf8",
      "fixture": "src/transformer/safetensors_core.mojo `st_file_open` (the header is JSON, read by src/core/native_json_value.mojo `_json_text`, which checks each string that holds a byte above 127): SafetensorsFile(path=<a file whose 54-byte header {\"<ff>\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]}} names its one tensor with the byte ff, then four data bytes>) is refused at the name: the string's closing quote is byte 3 of the header, so the reader stands at byte 4",
      "estimator": "SafetensorsFile",

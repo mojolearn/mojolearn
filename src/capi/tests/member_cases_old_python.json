@@ -806,7 +806,7 @@
    "column": "cpu",
    "calls": [
     {"function": "runtime_report", "expect": [{"of": "value", "contains": ["\"vendor\": \"cpu\"", "\"numeric_mode\": \"identical\"", "\"default_mode\": \"identical\"", "\"cpu_only\": true", "\"gpu_arch\": null", "\"fallbacks\": []", "\"gpu_arch_how\": \"no GPU binary set loaded (CPU-only install, DEVIATION 2615)\""]}]},
-    {"function": "gpu_arch_how", "expect": [{"of": "value", "contains": ["no GPU binary set loaded (CPU-only install, DEVIATION 2615)"]}]},
+    {"function": "gpu_arch_how", "expect": [{"of": "value", "contains": "no GPU binary set loaded (CPU-only install, DEVIATION 2615)"}]},
     {"function": "training.numeric_mode_used", "expect": [{"of": "value", "text": "identical"}]},
     {"function": "training.vendor_used", "expect": [{"of": "value", "text": "cpu"}]}
    ]},
@@ -819,13 +819,13 @@
   {"name": "py_gpu_arch_of_an_nvidia_library_is_an_sm_target", "fixture": "test_runtime_functions.py test_gpu_arch_names_the_target_of_a_gpu_library on an NVIDIA library: gpu_arch names a CUDA target ('sm_' and its compute capability, NVIDIA's own spelling) and the report names the same",
    "column": "gpu_cuda",
    "calls": [
-    {"function": "gpu_arch", "expect": [{"of": "value", "contains": ["sm_"]}]},
+    {"function": "gpu_arch", "expect": [{"of": "value", "contains": "sm_"}]},
     {"function": "runtime_report", "expect": [{"of": "value", "contains": ["\"gpu_arch\": \"sm_", "\"vendor\": \"cuda\""]}]}
    ]},
   {"name": "py_gpu_arch_of_an_amd_library_is_a_gfx_target", "fixture": "test_runtime_functions.py test_gpu_arch_names_the_target_of_a_gpu_library on an AMD library: gpu_arch names a ROCm target ('gfx' and its ISA number, AMD's own spelling) and the report names the same",
    "column": "gpu_hip",
    "calls": [
-    {"function": "gpu_arch", "expect": [{"of": "value", "contains": ["gfx"]}]},
+    {"function": "gpu_arch", "expect": [{"of": "value", "contains": "gfx"}]},
     {"function": "runtime_report", "expect": [{"of": "value", "contains": ["\"gpu_arch\": \"gfx", "\"vendor\": \"hip\""]}]}
    ]},
   {"name": "py_numeric_profiles_lists_the_registered_profiles", "fixture": "test_runtime_functions.py test_numeric_profiles_lists_the_registered_profiles: the registered profiles in order, the baseline fp32_v1 first (the training default), then fixed15_v1 (the inference default) (core/numeric_profile_table.mojo NP_BASELINE / NP_DEFAULT / NP_TRAINING_DEFAULT, the old test's literals)",
