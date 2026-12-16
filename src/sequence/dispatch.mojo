@@ -801,6 +801,12 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP == OP_PROPHET_LB_OUT and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         from sequence.prophet_fast import op_prophet_lb_out
         op_prophet_lb_out(t, a)
+    elif OP == OP_PROPHET_FG_PART or OP == OP_PROPHET_FG_SUM or OP == OP_PROPHET_LB_YMAX or OP == OP_PROPHET_LB_INIT or OP == OP_PROPHET_LB_YDIV or OP == OP_PROPHET_LB_STEP or OP == OP_PROPHET_LB_ACTIVE or OP == OP_PROPHET_LB_OUT:
+        # One of the eight ops above in a build whose kernel form is identical: the branch above was not taken, and
+        # without this one the op would compile to a kernel that writes nothing. Only the fast long-series fit
+        # launches them (sequence/ops_impl_fast.mojo `prophet_fit_long_fast`, under the same term), so this branch
+        # is never instantiated; a new launch site in an identical build fails here, at compile time.
+        comptime assert False, "sequence/dispatch.mojo apply: a fast long-series Prophet op (OP_PROPHET_FG_PART, OP_PROPHET_FG_SUM, OP_PROPHET_LB_*) was launched in a build with the identical kernel form; its body is in the fast-only sequence/prophet_fast.mojo"
     elif OP == OP_PROPHET_PREDICT:
         op_prophet_predict(t, a)
     elif OP == OP_MOE_ROUTE:
@@ -831,6 +837,13 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP == OP_STL_FINISH and TSA2_STL:
         from sequence.stl_grid import op_stl_finish
         op_stl_finish(t, a)
+    elif OP == OP_VAR_RESID or OP == OP_VAR_SIGMA or OP == OP_STL_SEAS or OP == OP_STL_MA or OP == OP_STL_LOESS or OP == OP_STL_DESEAS or OP == OP_STL_FINISH:
+        # One of the seven ops above where TSA2_VAR / TSA2_STL is False (every identical build, and a fast build off
+        # Apple): the branch above was not taken, and without this one the op would compile to a kernel that writes
+        # nothing. Only `_var_fit_queued` and `_stl_grid_impl` launch them (sequence/ops_impl_fast.mojo, under the
+        # same constants), so this branch is never instantiated; a new launch site elsewhere fails here, at compile
+        # time.
+        comptime assert False, "sequence/dispatch.mojo apply: an Apple fast VAR or STL op (OP_VAR_RESID, OP_VAR_SIGMA, OP_STL_SEAS, OP_STL_MA, OP_STL_LOESS, OP_STL_DESEAS, OP_STL_FINISH) was launched in a build where TSA2_VAR / TSA2_STL is False; its body is in the fast-only sequence/vecar_fast.mojo or sequence/stl_grid.mojo"
     elif OP == OP_ONE_HOT:
         op_one_hot(t, a)
     elif OP == OP_PROBA2:
