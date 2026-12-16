@@ -725,8 +725,8 @@ def _device_check(slot: _Slot, call: _Call, method: String, word: Float64) raise
     """The query's `device` (0 None, 1 'cpu', 2 'gpu') against the side the fitted state runs on (its route), in the
     door's words (bindings/hdbscan_public_lifecycle_pyapi_pack.mojo:226-235: `function_device_admit`, then
     core/function_device_fitted.mojo). One library is one column, so a state runs on the library's side and its
-    constructor's device is None or that side. 'gpu' on the CPU column: the door's admission (`function_device_decide`)
-    refuses it on a CPU-only installation with the absent-GPU words BEFORE the fitted rule, whatever the constructor
+    constructor's device is None or that side. 'gpu' on the CPU column is refused
+    with the absent-GPU words BEFORE the fitted rule, whatever the constructor
     said (audit lane AUDIT-P3-M-HDB: an explicit device='cpu' state got `function_device_member`'s words). 'cpu' on a
     GPU column (the door's `host_beside`): a constructor's explicit 'gpu' is `function_device_member`'s refusal, a
     constructor's None the fitted rule's. Once per query."""

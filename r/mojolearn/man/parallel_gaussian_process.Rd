@@ -10,7 +10,7 @@
 \item fit_gaussian_process_classifier(estimator, X, y, ..., devices = c(0.0)): Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
 \item predict_gaussian_process_classifier(estimator, X, ..., devices = c(0.0), method = "predict"): Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(parallel_gaussian_process)
 }

@@ -11,7 +11,7 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 222608987830716404
+SCHEMA_HASH = 581606989311056256
 ABI_VERSION = 15
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
@@ -76,10 +76,6 @@ CONSTANTS = {
         'PROFILE_INT15': 'mojolearn.identical.gemm.int15i64.v1',
         # The largest contracted extent the fifteen-bit profile accepts.
         'INT15_MAX_K': 65536,
-    },
-    'linalg_fast': {
-        # The fused GEMM epilogues and their codes (None: no epilogue).
-        'EPILOGUES': {None: 0, 'bias': 1, 'bias_residual': 2, 'bias_silu': 3, 'bias_gelu': 4},
     },
     'lowbit': {
         # The weight formats a low-bit weight is stored in.

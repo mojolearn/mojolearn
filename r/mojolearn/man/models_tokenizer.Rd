@@ -10,7 +10,7 @@
 \item pattern_name(regex, ...): The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text.
 \item pretokenize(data, pattern, ..., device = NULL): Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(models_tokenizer)
 }

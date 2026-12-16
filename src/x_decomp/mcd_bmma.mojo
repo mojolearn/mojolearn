@@ -49,7 +49,7 @@ from x_decomp.device import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
 # 2026-11-08 by 65b756872d; code recoverable at 41ffcec665.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_ORDERED_COV.patch
 
-#: AFN_TILE_SQUARE's shape (`afn_launch_tile_aux`'s default branch).
+#: AFN_TILE_SQUARE's shape (gemm/afn_apple_fast.mojo `_afn_launch_tile`: 2 x 2 simdgroups, 4 x 4 fragments).
 comptime MB_SGM = 2
 comptime MB_SGN = 2
 comptime MB_FM = 4

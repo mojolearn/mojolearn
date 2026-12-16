@@ -10,7 +10,7 @@
 \item spectral_embedding(A, ..., n_components = 8, affinity = "nearest_neighbors", random_state = NULL, n_neighbors = NULL, norm_laplacian = TRUE, drop_first = TRUE, device = NULL): Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
 \item diffusion_pseudotime(diffmap, root, ..., n_dcs = NULL, n_branchings = 0, device = NULL): Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(manifold)
 }

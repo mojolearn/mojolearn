@@ -28,7 +28,7 @@
 \item monte_carlo_var(weights, mean, cov, confidence = 0.99, ..., n_scenarios = 100000, distribution = "normal", df = NULL, random_state = NULL, return_pnl = FALSE, numeric_mode = NULL, device = NULL): Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.
 \item stress_test(positions, scenarios, ..., numeric_mode = NULL, device = NULL): The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(mcrisk)
 }

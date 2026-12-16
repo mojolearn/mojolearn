@@ -1,5 +1,5 @@
 function varargout = overlap_diagnostics(varargin)
-%OVERLAP_DIAGNOSTICS  Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+%OVERLAP_DIAGNOSTICS  Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 %   [propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted] = mojolearn.causal.overlap_diagnostics(X, treatment, propensity, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32), optional.

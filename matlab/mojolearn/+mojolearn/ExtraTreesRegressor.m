@@ -38,7 +38,7 @@ classdef ExtraTreesRegressor < mojolearn.Model
         n_quesval  % Each node's split threshold (float32). Its core name is `_quesval`.
         n_left_child  % Each node's left child (int32; a leaf has none). Its core name is `_left_child`.
         n_leaves  % Each node's leaf values, nodes x outputs (float32). Its core name is `_leaves`.
-        n_n_node_samples  % Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. Its core name is `_n_node_samples`.
+        n_n_node_samples  % Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units. Its core name is `_n_node_samples`.
         n_features_in_  % Number of features seen in `fit`.
         fit_loop_  % The number of trees the last fit's loop built and the time in milliseconds the loop took.
         inference_engine_  % The engine predict runs: 'sequential' or 'parallel_groves'.

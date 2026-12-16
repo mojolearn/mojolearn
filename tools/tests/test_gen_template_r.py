@@ -177,6 +177,34 @@ def test_function_lists_positions_out_and_part_of():
     assert "signal$stack <- function(arrays, ..., axis = 0)" in text
 
 
+def test_positions_are_r_integers_by_name_pairs_and_function_mark():
+    # (core/schema/int_ranges/int_ranges.json "r_int32", decided 2026-12-16: a position is R's integer; R only)
+    text = generated(manifest([estimator()]))
+    line = next(s for s in text.splitlines() if s.startswith(".ml_int32_names <- c("))
+    for name in r_template.R_POSITION_NAMES:
+        assert '"%s"' % name in line, name
+    assert '"indices"' in line and line.count('"indices"') == 1
+    # a splitter's split: both pair sides int64 positions -> `pairs`; a side not marked -> none
+    side = {"kind": "data", "dtype": "I64", "role": "values", "positions": True}
+    split = method("split", form="result", pairs=["train", "test"],
+                   outputs=[dict(side, name="train"), {"name": "train_ends", "kind": "data", "dtype": "I64"},
+                            dict(side, name="test"), {"name": "test_ends", "kind": "data", "dtype": "I64"}])
+    assert 'pairs = c("train", "test")' in r_template.method_data(split)
+    unmarked = method("split", form="result", pairs=["train", "test"],
+                      outputs=[{"name": "train", "kind": "data", "dtype": "I64"},
+                               {"name": "test", "kind": "data", "dtype": "I64"}])
+    assert "pairs = " not in r_template.method_data(unmarked)
+    # a function's int64 position outputs whose name is not on R's list -> `position_outputs`
+    f = {"path": "model_selection.default_folds", "module": "model_selection", "name": "default_folds", "doc": "Folds.",
+         "signature": [{"name": "y", "array": True, "keyword_only": False}],
+         "arrays": [{"name": "y", "dtypes": ["F64"], "optional": False}], "params": [],
+         "outputs": [{"name": "train", "kind": "data", "dtype": "I64", "positions": True},
+                     {"name": "indices", "kind": "data", "dtype": "I64", "positions": True},
+                     {"name": "train_ends", "kind": "data", "dtype": "I64"}]}
+    text = generated(manifest([estimator()], functions=[f]))
+    assert 'position_outputs = c("train")' in text
+
+
 def test_no_generated_conformance_helpers():
     # lane adapters-thin (Layer 3): no case helper is generated (2026-12-14: the R adapter replays no conformance case;
     # its test is the forms test over the stub library, tests/stub_forms.R)
@@ -593,7 +621,8 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # (mojolearn_verify(tamper, test) names one verify test: mojolearn_verify_find, 1afdd4cbad). 40 (2026-12-15, CRAN
     # preparation): ml_core_symbols, ml_bind and ml_select, which R/library.R calls to open the library at load
     # 41 (2026-12-15): ml_keys, the one key decoder of the core (mojolearn_result_key) that replaced R's own
-    assert len(found) == 41
+    # 42 (2026-12-16): ml_int64_read, the exact words of an int64 answer
+    assert len(found) == 42
     assert "ml_keys" in {n for n, _ in found}
     assert ("ml_verify_lane", 1) in found
     assert {("ml_core_symbols", 0), ("ml_bind", 2), ("ml_select", 3)} <= set(found)

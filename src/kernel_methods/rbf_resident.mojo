@@ -21,8 +21,8 @@ words still come down once, for `random_weights_` / `random_offset_`); X
 goes up from the caller's buffer into an exact-size pooled buffer
 (`core/device_pool`, so the board's repeated rounds allocate nothing);
 its finiteness partials are taken on the device; the GEMM takes main's
-dispatch (`afn_gemm_fp32_into` when compiled, else `_fast_vendor_gemm`,
-the route `identical_gemm_into` takes on FAST, so no workspace is made);
+dispatch (`_fast_vendor_gemm`, the route `identical_gemm_into` takes on
+FAST, so no workspace is made);
 main's epilogue kernel runs in place; W, b, the partials and the result are
 enqueued down in the same queue, and there is ONE wait. The same kernels in
 the same order on the same words: every output bit is main's. A NaN or
@@ -40,7 +40,6 @@ from core.device_scan import (
     nonfinite_partial_kernel,
     min_partials_kernel,
 )
-from gemm.afn_apple_gate import AFN_GEMM_FP32_MMA, afn_gemm_fp32_into
 from gemm.checks.gemm_identical import _fast_vendor_gemm, identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_NN
 from kernel_methods.checks.km_sabotage import KMSAB_NONE
@@ -230,13 +229,9 @@ def _rbf_gemm(
     k: Int,
 ) raises:
     """`identical_gemm_into(..., OP_NN)`'s FAST dispatch without the caller
-    workspace it never reads there: the Apple FAST simdgroup route when
-    compiled, then the vendor route (which serves every OP_NN shape). The
-    pinned-plan fallback (unreachable on FAST OP_NN) keeps main's form,
-    with its own workspace and a wait."""
-    comptime if AFN_GEMM_FP32_MMA:
-        if afn_gemm_fp32_into(ctx, c, a, b, m, n, k, OP_NN):
-            return
+    workspace it never reads there: the vendor route (which serves every
+    OP_NN shape). The pinned-plan fallback (unreachable on FAST OP_NN) keeps
+    main's form, with its own workspace and a wait."""
     if _fast_vendor_gemm(ctx, c, a, b, m, n, k, OP_NN):
         return
     var ws = ctx.enqueue_create_buffer[DType.float32](identical_gemm_workspace_max_floats(m, n, k))

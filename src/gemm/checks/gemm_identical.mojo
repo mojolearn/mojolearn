@@ -154,7 +154,6 @@ from std.sys.compile import is_defined
 from std.sys.defines import get_defined_int
 from std.sys.info import is_amd_gpu
 from core.apple_air import simdgroup_load_legacy_air
-from gemm.afn_apple_gate import AFN_GEMM_FP32_MMA, afn_gemm_fp32_into
 from gemm.afn_apple_entries import afn_gemm_fp32_ragged_k_ptr_into
 from std.ffi import external_call
 from std.time import perf_counter_ns
@@ -5797,9 +5796,8 @@ def _identical_gemm_into_device[allow_vendor: Bool = True](
         if m > 0 and n > 0 and k > 0:
             if vendor_matmul_gemm_into(ctx, c, a, b, ws, m, n, k, op):
                 return
-    comptime if AFN_GEMM_FP32_MMA:
-        if afn_gemm_fp32_into(ctx, c, a, b, m, n, k, op):
-            return
+    # (The deleted Apple fp32 arm's branch, AFN_GEMM_FP32_MMA = False in every build, was here until 2026-12-16;
+    # recoverable at 83a4028f3c.)
     comptime if allow_vendor and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         # TOMBSTONE: MOJOLEARN_APPLE_FAST_GEMM_PINNED (DROPPED-noise) deleted 2026-10-03 by 75c59ea26; code recoverable at 75c59ea26^.
         # Restore: git apply experiments/removed/MOJOLEARN_APPLE_FAST_GEMM_PINNED.patch; record in docs/TOMBSTONES.md.
@@ -10237,9 +10235,6 @@ def _identical_gemm_device[allow_vendor: Bool = True](
                 step_count_sync()
                 ctx.synchronize()
                 return
-    comptime if AFN_GEMM_FP32_MMA:
-        if afn_gemm_fp32_into(ctx, c, a, b, m, n, k, op):
-            return
     comptime if allow_vendor and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         if _fast_vendor_gemm(ctx, c, a, b, m, n, k, op):
             return

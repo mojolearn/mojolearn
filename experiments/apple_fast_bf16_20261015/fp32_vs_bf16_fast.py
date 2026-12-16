@@ -7,7 +7,6 @@ real rounding error against the FP64 oracle of the float32 inputs.
 
 Arms:
   fp32-fast       linalg.matmul(a, b, identical=False) on float32 inputs (FAST build: MAX matmul).
-  fp32-fused      linalg_fast.matmul_fused(a, b): the AFN FP32 kernel, no epilogue.
   bf16-ready      linalg.matmul_bf16 on BF16 bits prepared outside the clock.
   bf16-from-fp32  linalg.to_bf16 on both float32 inputs inside the clock, then
                   linalg.matmul_bf16 (to_bf16 round-trips through the host, so
@@ -57,16 +56,13 @@ def run(root, arm):
     # _linalg_impl loader are deleted); the fast library is chosen by MOJOLEARN_LIB_NAME (..._fast) and the loaded
     # library's column must say so, never a substitute.
     import mojolearn_capi
-    from mojolearn_capi import linalg, linalg_fast, _runtime
+    from mojolearn_capi import linalg, _runtime
     assert mojolearn_capi.column()['numeric_mode'] == 'fast', 'not the FAST library (%s)' % _runtime.LIBRARY_NAME
     library = Path(_runtime._LIB._name).resolve()
     if arm == 'fp32-fast':
         call = lambda d: linalg.matmul(d['a'], d['b'], identical=False)
-    elif arm == 'fp32-fused':
-        # gemm_fused with no epilogue: the AFN FP32 kernel FAST estimators call directly
-        # (needs a build with MOJOLEARN_AFN_GEMM_EPILOGUE).
-        assert linalg_fast.has_fused(), 'library has no gemm_fused'
-        call = lambda d: linalg_fast.matmul_fused(d['a'], d['b'])
+    # TOMBSTONE: MOJOLEARN_AFN_GEMM_EPILOGUE's arm `fp32-fused` (linalg_fast.matmul_fused, deleted 2026-12-16 with the
+    # public function; it refused in every build) removed; recoverable at 83a4028f3c.
     elif arm == 'bf16-ready':
         call = lambda d: linalg.matmul_bf16(d['a_bits'], d['b_bits'])
     elif arm == 'bf16-from-fp32':

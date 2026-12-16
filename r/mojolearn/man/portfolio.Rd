@@ -16,7 +16,7 @@
 \item cvar_efficient_risk(returns, mu, target_cvar, ..., beta = 0.95, weight_bounds = c(0.0, 1.0), budget = 1.0, market_neutral = FALSE, A_ub = NULL, b_ub = NULL, eps_abs = 0.0001, eps_rel = 0.0001, max_iter = 20000): The maximum expected return portfolio whose CVaR is at most a target (PyPortfolioOpt's EfficientCVaR.efficient_risk).
 \item cvar_efficient_frontier(returns, mu, target_returns, ..., beta = 0.95, weight_bounds = c(0.0, 1.0), budget = 1.0, market_neutral = FALSE, A_ub = NULL, b_ub = NULL, eps_abs = 0.0001, eps_rel = 0.0001, max_iter = 20000): The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(portfolio)
 }

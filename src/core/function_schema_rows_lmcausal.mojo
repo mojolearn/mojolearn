@@ -10,25 +10,33 @@ from core.packed_rows import PackedText, packed_text
 
 comptime _P0: StaticString = "s54:TypeError: model metadata requires an exact dictionaryi247;t0;t0;t0;t0;t0;t0;t0;s50:TypeError: model metadata requires an exact stringi247;t84;t84;t84;t84;t84;t84;t84;s61:TypeError: expected str, bytes or os.PathLike object, not ints63:TypeError: expected str, bytes or os.PathLike object, not floats62:TypeError: expected str, bytes or os.PathLike object, not bools63:TypeError: expected str, bytes or os.PathLike object, not tuples65:TypeError: expected str, bytes or os.PathLike object, not ndarrays62:TypeError: expected str, bytes or os.PathLike object, not dicti231;t171;t236;t303;t369;t436;t505;s7:GraphIRs48:ValueError: {@P} must be fast, identical or Nones82:TypeError: {estimator}: {@P} takes str or None, not a tuple of numbers; got {repr}s60:TypeError: {estimator}: {@P} takes str or None, not an arrays58:TypeError: {estimator}: {@P} takes str or None, not a dicti231;t616;t616;t616;t668;t754;t818;s56:ValueError: numeric_mode must be fast, identical or Nones57:ValueError: {@P} must be 'gpu', 'cpu' or None, got {repr}i231;t975;t975;t975;t668;t754;t818;s59:ValueError: device must be 'gpu', 'cpu' or None, got {repr}s8:featuress73:TypeError: catalog tensors require native float32, int32 or int64 bufferss47:TypeError: tokenizer {@P} requires an exact stri247;t1222;t1222;t1222;t1222;t1222;t1222;t1222;s43:ValueError: tokenizer unknown pattern {str}s57:TypeError: tokenizer text requires str or bytes-like data"
 # models.plan_for
-comptime _E177: StaticString = "i4077427721;s8:plan_fori-1;i0;i3;i1;s0:i18;i3;i19;i3;i12;s6:configi0;i0;i0;i2;i0;i4;d0;s0:i171;t58;i164;i1;i167;i64;i100;i1;i101;i1;.."
-comptime _L177: StaticString = "i3092466210;s8:plan_fors15:models.plan_fors22:mojolearn.models.hf.v1i2;i0;i2;i3;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i1048576;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:configi1;i1;.."
+comptime _E175: StaticString = "i4077427721;s8:plan_fori-1;i0;i3;i1;s0:i18;i3;i19;i3;i12;s6:configi0;i0;i0;i2;i0;i4;d0;s0:i171;t58;i164;i1;i167;i64;i100;i1;i101;i1;.."
+comptime _L175: StaticString = "i3092466210;s8:plan_fors15:models.plan_fors22:mojolearn.models.hf.v1i2;i0;i2;i3;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i1048576;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:configi1;i1;.."
 # models.catalog
-comptime _E178: StaticString = "i4077427721;s7:catalogi-1;i0;i3;i1;s0:i18;i3;i19;i3;i21;i0;."
-comptime _L178: StaticString = "i3092466210;s7:catalogs14:models.catalogs22:mojolearn.models.hf.v1i3;i0;i2;i3;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i262144;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;."
+comptime _E176: StaticString = "i4077427721;s7:catalogi-1;i0;i3;i1;s0:i18;i3;i19;i3;i21;i0;."
+comptime _L176: StaticString = "i3092466210;s7:catalogs14:models.catalogs22:mojolearn.models.hf.v1i3;i0;i2;i3;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i262144;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;."
 # models.verify_catalog_entry
-comptime _E179: StaticString = "i4077427721;s20:verify_catalog_entryi-1;i0;i4;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:namei0;i0;i0;i2;i0;i4;d0;s0:i171;t138;i167;i64;i100;i1;i101;i1;.i12;s6:sourcei16;i0;i0;i2;i0;i4;d0;s0:i171;t571;i4;i2;i5;i3;i167;i64;i153;i2;i161;i62;i162;t606;i154;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i171;t880;i167;i64;i23;t915;i58;i2;.i12;s5:cachei0;i0;i0;i2;i0;i4;d0;s0:i166;i0;i167;i64;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i171;t1036;i167;i64;i23;t1071;.."
-comptime _L179: StaticString = "i3092466210;s20:verify_catalog_entrys27:models.verify_catalog_entrys27:mojolearn.models.catalog.v1i0;i0;i4;i4;i0;i8;s1:mi9;i-1;i10;s6:inputsi13;i-1;i13;i3;i1;t1134;i5;i1;i11;t1145;i27;i1;i25;i1;.i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16384;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i18;i1;i21;s4:namei1;i1;.i21;s6:sourcei2;i2;.."
+comptime _E177: StaticString = "i4077427721;s20:verify_catalog_entryi-1;i0;i4;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:namei0;i0;i0;i2;i0;i4;d0;s0:i171;t138;i167;i64;i100;i1;i101;i1;.i12;s6:sourcei16;i0;i0;i2;i0;i4;d0;s0:i171;t571;i4;i2;i5;i3;i167;i64;i153;i2;i161;i62;i162;t606;i154;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i171;t880;i167;i64;i23;t915;i58;i2;.i12;s5:cachei0;i0;i0;i2;i0;i4;d0;s0:i166;i0;i167;i64;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i171;t1036;i167;i64;i23;t1071;.."
+comptime _L177: StaticString = "i3092466210;s20:verify_catalog_entrys27:models.verify_catalog_entrys27:mojolearn.models.catalog.v1i0;i0;i4;i4;i0;i8;s1:mi9;i-1;i10;s6:inputsi13;i-1;i13;i3;i1;t1134;i5;i1;i11;t1145;i27;i1;i25;i1;.i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16384;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i18;i1;i21;s4:namei1;i1;.i21;s6:sourcei2;i2;.."
 # models.tokenizer.pattern_name
-comptime _E180: StaticString = "i4077427721;s12:pattern_namei-1;i0;i3;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:regexi0;i0;i0;i2;i0;i4;d0;s0:i167;i1095;i100;i1;i101;i1;.."
-comptime _L180: StaticString = "i3092466210;s12:pattern_names29:models.tokenizer.pattern_names22:mojolearn.models.hf.v1i0;i0;i2;i3;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i4096;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:regexi1;i1;.."
+comptime _E178: StaticString = "i4077427721;s12:pattern_namei-1;i0;i3;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:regexi0;i0;i0;i2;i0;i4;d0;s0:i167;i1095;i100;i1;i101;i1;.."
+comptime _L178: StaticString = "i3092466210;s12:pattern_names29:models.tokenizer.pattern_names22:mojolearn.models.hf.v1i0;i0;i2;i3;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i4096;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:regexi1;i1;.."
 # models.tokenizer.pretokenize
-comptime _E181: StaticString = "i4077427721;s11:pretokenizei-1;i0;i3;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i171;t1036;i167;i64;i23;t1071;.i12;s7:patterni3;i0;i0;i2;i0;i4;d0;s0:i171;t1273;i4;i2;i5;i2;i167;i64;i100;i1;i101;i1;i17;s4:gpt2i18;d0;i17;s6:llama3i18;d1;i17;s5:qwen2i18;d2;i23;t1320;.."
-comptime _L181: StaticString = "i3092466210;s11:pretokenizes28:models.tokenizer.pretokenizes22:mojolearn.models.hf.v1i1;i0;i2;i3;i0;i8;s1:ni9;i1;i8;s1:mi9;i-1;i10;s4:datai16;i-1;i1;i1;i1;s1:xi6;i0;i11;t1367;.i11;s7:offsetsi2;i3;i1;i0;i6;i0;i7;i1;i10;i0;i12;i1;i13;i-1;.i14;i3;i15;i3;."
+comptime _E179: StaticString = "i4077427721;s11:pretokenizei-1;i0;i3;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i171;t1036;i167;i64;i23;t1071;.i12;s7:patterni3;i0;i0;i2;i0;i4;d0;s0:i171;t1273;i4;i2;i5;i2;i167;i64;i100;i1;i101;i1;i17;s4:gpt2i18;d0;i17;s6:llama3i18;d1;i17;s5:qwen2i18;d2;i23;t1320;.."
+comptime _L179: StaticString = "i3092466210;s11:pretokenizes28:models.tokenizer.pretokenizes22:mojolearn.models.hf.v1i1;i0;i2;i3;i0;i8;s1:ni9;i1;i8;s1:mi9;i-1;i10;s4:datai16;i-1;i1;i1;i1;s1:xi6;i0;i11;t1367;.i11;s7:offsetsi2;i3;i1;i0;i6;i0;i7;i1;i10;i0;i12;i1;i13;i-1;.i14;i3;i15;i3;."
 
 
 def function_schema_rows_lmcausal(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool; a function of another rows
     module is refused in words. Called twice per function per process per library (its plan's build)."""
+    if index == 175:
+        if params:
+            return packed_text(_E175, _P0)
+        return packed_text(_L175, _P0)
+    if index == 176:
+        if params:
+            return packed_text(_E176, _P0)
+        return packed_text(_L176, _P0)
     if index == 177:
         if params:
             return packed_text(_E177, _P0)
@@ -41,12 +49,4 @@ def function_schema_rows_lmcausal(index: Int, params: Bool) raises -> PackedText
         if params:
             return packed_text(_E179, _P0)
         return packed_text(_L179, _P0)
-    if index == 180:
-        if params:
-            return packed_text(_E180, _P0)
-        return packed_text(_L180, _P0)
-    if index == 181:
-        if params:
-            return packed_text(_E181, _P0)
-        return packed_text(_L181, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmcausal rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_function_schema.py)")

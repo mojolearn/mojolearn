@@ -176,14 +176,14 @@ from checks.numerics import (
     identical_mul,
 )
 from core.philox import launch_uniform_int
-from core.abs_sum_blocked import device_abs_sum_blocked
-from xtrees.common.weight_scan_device import device_max_abs, device_scan_weights
+from xtrees.common.label_bounds_host import weighted_label
+from xtrees.common.weight_scan_device import device_label_bounds, device_scan_weights, weighted_labels_kernel
 from xtrees.common.weight_compact_device import (
     device_gather_rows,
     device_gather_rows_colmajor,
     device_nonzero_weight_rows,
 )
-from extratrees.checks.fixed_point import choose_scale, choose_scale_drawn
+from extratrees.checks.fixed_point import choose_scale_drawn
 from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles, QuantileResult
 # lane fast-4-trees (2026-12-03): `fast` builds take their own fused quantile route (fast-only file). It is NOT
 # imported at module scope: the import is function-local, inside the fast branch where it is called.
@@ -3077,19 +3077,18 @@ struct DeviceDataset(Movable):
         `draws` (0 without a bootstrap): the rows a tree draws. A bootstrap
         sums a row's units as often as it drew it, so the scale is then
         `choose_scale_drawn`'s, from the largest weight as well (one more
-        launch and one word read back, once per such fit)."""
+        launch, its word in the total's drain, once per such fit)."""
         var n = Int(self.n_rows)
         if n <= 0:
             return False
-        var scan = device_scan_weights(ctx, dw, n)
+        var scan = device_scan_weights(ctx, dw, n, want_largest=draws > 0)
         if scan.bad:
             raise Error("sample weights must be finite and nonnegative")
         if not (scan.total > 0.0):
             raise Error("sample weights must have positive total")
         if scan.all_unit:
             return False
-        var heaviest = device_max_abs(ctx, dw, n) if draws > 0 else Float64(0)
-        var scale = choose_scale_drawn(scan.total, n, draws, heaviest)
+        var scale = choose_scale_drawn(scan.total, n, draws, scan.largest)
         if scale < Float64(1.1754943508222875e-38) or scale > Float64(1.7014118346046923e38):
             raise Error("sample weights exceed the Float32 fixed-point scale range")
         self.d_weights = ctx.enqueue_create_buffer[DType.int32](n)
@@ -3670,11 +3669,18 @@ def _labels_into(
 
 def label_scale_exponent(scale: Float64) raises -> Int:
     """`e` with `scale == 2^e`: `choose_scale` returns a power of two
-    (DEVIATION 135), read here from its binary64 exponent field."""
+    (DEVIATION 135), read here from its binary64 exponent field. Refused
+    outside [2^-126, 2^126]: the fit carries `1 / scale` as a Float32, which
+    must be a normal number (a subnormal or zero inverse would turn every
+    leaf into 0, or into different words on a device that flushes); that
+    is targets whose magnitudes sum below about 2^-96 or above about 2^156."""
     var b = bitcast[DType.uint64](scale)
     if (b & UInt64(0x000FFFFFFFFFFFFF)) != UInt64(0) or scale <= 0.0:
         raise Error("label scale " + String(scale) + " is not a power of two")
-    return Int((b >> UInt64(52)) & UInt64(0x7FF)) - 1023
+    var e = Int((b >> UInt64(52)) & UInt64(0x7FF)) - 1023
+    if e < -126 or e > 126:
+        raise Error("the targets exceed the Float32 fixed-point scale range")
+    return e
 
 
 def quantize_labels_device_kernel(
@@ -3730,7 +3736,7 @@ def et_targets_columns_kernel[WEIGHTED: Bool](
     t_in: Int32,
 ):
     """audit trees-multi2: a multi-output regressor's targets (`y` rows x t, row-major) as t contiguous columns
-    (`out_z[o * n + i]`), WEIGHTED each `et_weighted_label(w[i], y[i * t + o])` (the single-output weighted
+    (`out_z[o * n + i]`), WEIGHTED each `weighted_label(w[i], y[i * t + o])` (the single-output weighted
     regressor's one body); one thread a word. Each column is then one span for the blocked magnitude sum
     (`device_abs_sum_blocked`) the target's scale is chosen from, as a single-output fit's is."""
     var g = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -3742,7 +3748,7 @@ def et_targets_columns_kernel[WEIGHTED: Bool](
     var i = g - o * n
     var v = y[unsafe_offset=i * t + o]
     comptime if WEIGHTED:
-        v = et_weighted_label(w[unsafe_offset=i], v)
+        v = weighted_label(w[unsafe_offset=i], v)
     out_z[unsafe_offset=g] = v
 
 
@@ -3798,13 +3804,13 @@ def upload_dataset_targets_multi(
     target). X as `upload_dataset` puts it; `y_addr` the caller's host float32 targets, `n_rows` x `n_targets`
     row-major, borrowed through this call; `weights_addr` (0: none) the per-row weights. On the device: the
     zero-weight drop (`drop_zero_rows`, the caller passes `not bootstrap`), the weights' check and quantization
-    (`set_row_weights_device`, all 1.0 an unweighted fit), each target's `z` (`et_weighted_label`, or y itself) as
+    (`set_row_weights_device`, all 1.0 an unweighted fit), each target's `z` (`weighted_label`, or y itself) as
     one column, then per target its scale `choose_scale(sum |z_o|, n)` from the blocked device sum (one word back:
     the targets are a driver loop, a few per fit) and its labels quantized into the row-major rows x t plane. Every
     target keeps its own scale (a common one would truncate a small-valued target next to a large one). The scales go
     to `d_tscales`: `1 / s_o` for the candidate pass, then the leaf scale (`1 / s_o`, or weighted
     `1 / weighted_label_scale_ratio(s_o, weight scale)`), the single-output fit's `inv_scale` per target. `draws` (0
-    without a bootstrap): the rows a tree draws; a WEIGHTED bootstrap's weight and label scales are
+    without a bootstrap): the rows a tree draws; a bootstrap's label scales and weight scale are
     `choose_scale_drawn`'s (a row's units enter a sum as often as it was drawn)."""
     var t = Int(n_targets)
     if y_addr == 0:
@@ -3864,13 +3870,10 @@ def upload_dataset_targets_multi(
             )
     var scales = List[Float32](length=2 * t, fill=Float32(0))
     for o in range(t):  # driver-loop: over targets (each target's scale: one blocked sum, one word back)
-        var mag = Float64(0.0)
         if n > 0:
             var column = d_z.create_sub_buffer[DType.float32](o * n, n)
-            mag = device_abs_sum_blocked(ctx, column, n)
-            var label_draws = draws if weighted else 0
-            var largest = device_max_abs(ctx, column, n) if label_draws > 0 else Float64(0)
-            var s = choose_scale_drawn(mag, n, label_draws, largest)
+            var bounds = device_label_bounds(ctx, column, n, draws > 0)
+            var s = choose_scale_drawn(bounds.total, n, draws, bounds.largest)
             var e = label_scale_exponent(s)
             ctx.enqueue_function[quantize_target_column_kernel](
                 dataset.d_labels.unsafe_ptr(), column.unsafe_ptr(), Int32(n), Int32(t), Int32(o), Int32(e),
@@ -3909,6 +3912,7 @@ def upload_dataset_labels_quantized(
     x_row_major: Bool = False,
     x_dev_rows: Int = 0,
     y_dev: Int = 0,
+    draws: Int = 0,
 ) raises -> DeviceDataset:
     """`upload_dataset` for a regressor with the labels QUANTIZED ON THE
     DEVICE (cpu3-trees: the host `quantize_labels_host` row loops left the GPU
@@ -3921,7 +3925,11 @@ def upload_dataset_labels_quantized(
 
     A nonzero `y_dev` (lane vdf2-tail2, XF_FIT_ROWS) is the DEVICE address
     of the `n_rows` float32 labels on `ctx` (`y` then empty): one device copy
-    in place of the upload. No host labels; the same words."""
+    in place of the upload. No host labels; the same words.
+
+    `draws` (0 without a bootstrap): the rows a tree draws; the scale is then
+    `choose_scale_drawn`'s, so a node's label sum stays inside its slot
+    however often the bootstrap draws the row with the largest |y|."""
     if y_dev == 0 and len(y) != Int(n_rows):
         raise Error(
             "labels must be n_rows long; got "
@@ -3940,8 +3948,8 @@ def upload_dataset_labels_quantized(
     ctx.synchronize()
     _labels_into(ctx, d_y, h_y, y, y_dev, n)
     # reads back one word, so the upload above has landed after it
-    var mag = device_abs_sum_blocked(ctx, d_y, n)
-    var scale = choose_scale(mag, n)
+    var bounds = device_label_bounds(ctx, d_y, n, draws > 0)
+    var scale = choose_scale_drawn(bounds.total, n, draws, bounds.largest)
     var e = label_scale_exponent(scale)
     if n > 0:
         ctx.enqueue_function[quantize_labels_device_kernel](
@@ -3957,28 +3965,6 @@ def upload_dataset_labels_quantized(
     _ = h_y^
     scale_out = scale
     return dataset^
-
-
-@always_inline
-def et_weighted_label(w: Float32, y: Float32) -> Float32:
-    """`ftz(w * y)`: one IEEE float32 product (no addend, so nothing to contract), flushed. The one body of
-    `et_weighted_labels_kernel` and the host column."""
-    return ftz(w * y)
-
-
-def et_weighted_labels_kernel(
-    out_z: MutPointer[Float32, MutAnyOrigin],
-    y: MutPointer[Float32, MutAnyOrigin],
-    w: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """lane sk-final: `out_z[i] = ftz(w[i] * y[i])`, one thread per row.
-    One IEEE float32 product (no addend, so nothing to contract) with the
-    IDENTICAL denormal policy applied: the same word on every vendor and on
-    the host column (`et_weighted_label`, the one body)."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(n_in):
-        out_z[unsafe_offset=i] = et_weighted_label(w[unsafe_offset=i], y[unsafe_offset=i])
 
 
 def weighted_label_scale_ratio(label_scale: Float64, weight_scale: Float64) raises -> Float64:
@@ -4016,7 +4002,7 @@ def upload_dataset_labels_quantized_weighted(
     through this call). `DeviceDataset.set_row_weights` checks and quantizes
     the weights (all 1.0: the unweighted fit, with `scale_out` the label
     scale and nothing else changed). Otherwise the labels the score and leaf
-    passes read are `z = ftz(w * y)` (`et_weighted_labels_kernel`), whose
+    passes read are `z = ftz(w * y)` (`weighted_labels_kernel`), whose
     scale is chosen from `sum |z|` exactly as an unweighted fit's is from
     `sum |y|`, so every node's Z stays inside the 2^30 slot, and
     `scale_out` is `weighted_label_scale_ratio(label scale, weight scale)`:
@@ -4076,7 +4062,7 @@ def upload_dataset_labels_quantized_weighted(
         weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction, draws)
     var d_z = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     if weighted and n > 0:
-        ctx.enqueue_function[et_weighted_labels_kernel](
+        ctx.enqueue_function[weighted_labels_kernel](
             d_z.unsafe_ptr(),
             d_y.unsafe_ptr(),
             d_w.unsafe_ptr(),
@@ -4087,10 +4073,8 @@ def upload_dataset_labels_quantized_weighted(
     else:
         ctx.enqueue_copy(dst_buf=d_z, src_buf=d_y)
     # reads back one word, so the copies and the product have landed
-    var mag = device_abs_sum_blocked(ctx, d_z, n)
-    var label_draws = draws if weighted else 0
-    var largest = device_max_abs(ctx, d_z, n) if label_draws > 0 else Float64(0)
-    var scale = choose_scale_drawn(mag, n, label_draws, largest)
+    var bounds = device_label_bounds(ctx, d_z, n, draws > 0)
+    var scale = choose_scale_drawn(bounds.total, n, draws, bounds.largest)
     var e = label_scale_exponent(scale)
     if n > 0:
         ctx.enqueue_function[quantize_labels_device_kernel](

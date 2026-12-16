@@ -15,7 +15,7 @@
 \item spline_filter1d(input, order = 3, axis = -1, output = NULL, mode = "mirror", ..., numeric_mode = NULL, device = NULL): The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
 \item resample_to_spacing(data, current_spacing, new_spacing, ..., is_seg = FALSE, order = 3, order_z = 0, force_separate_z = NULL, separate_z_anisotropy_threshold = 3.0, channel_axis = NULL, numeric_mode = NULL, device = NULL): Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(image_fns)
 }

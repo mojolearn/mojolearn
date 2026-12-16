@@ -33,6 +33,7 @@ from extratrees.checks.fixed_point import (
     accumulator_bits_for,
     ceil_log2,
     choose_scale,
+    choose_scale_drawn,
     comparator_product_fits,
     compare_mse_proxy_exact,
     dequantize,
@@ -40,6 +41,7 @@ from extratrees.checks.fixed_point import (
     mse_proxy_exact,
     quantize,
 )
+from checks.fixed_point import choose_scale_drawn as forest_scale_drawn, choose_scale_weight_drawn
 
 
 def mix64(x: UInt64) -> UInt64:
@@ -432,6 +434,50 @@ def run_checks() raises:
         " quietly kept",
     )
     cells += 1
+
+    # --- the scale of a plane a BOOTSTRAP sums, by hand --------------------
+    # One row of 1,000,000 among 59 ones, 60 draws. Distinct rows: 1,000,059 s
+    # <= 2^30 - 1 - 60 gives 1024. Drawn: 60 x 1,000,000 s <= 2^30 - 1 gives 16,
+    # and 32 fails the probability bound too (32 max alone is 1.024e9).
+    assert_equal(choose_scale_drawn(1000059.0, 60, 0, 0.0), 1024.0, "no bootstrap: choose_scale's word")
+    assert_equal(choose_scale_drawn(1000059.0, 60, 60, 1000000.0), 16.0, "one dominant row")
+    # The random forests' rule on one value of 2,000,000 among 8 rows.
+    assert_equal(forest_scale_drawn(2000000.0, 8, 0, 0.0), 512.0, "no bootstrap")
+    assert_equal(forest_scale_drawn(2000000.0, 8, 8, 2000000.0), 64.0, "8 x 2,000,000 x 64 = 1.024e9")
+    # A million equal rows lose nothing: draws x max = 1,000,000 x 1024 =
+    # 1.024e9 <= 2^30 - 1 already.
+    assert_equal(forest_scale_drawn(1000000.0, 1000000, 1000000, 1.0), 1024.0, "equal rows keep the scale")
+    # One row as heavy as the other million together: (2 + 32 + sqrt(192))
+    # x 1,000,000 s <= 2^30 - 1 gives 16, not the 2^-10 of draws x max.
+    assert_equal(forest_scale_drawn(2000000.0, 1000000, 1000000, 1000000.0), 16.0, "a dominant row in a million")
+    # Rows drawn by weight: the one large value holds 1000 of 1007 of the
+    # weight, so nearly all 8 draws are it. Mean of a draw 2e9 (1 + 2^-20) /
+    # (1007 - 8 x 1000 x 2^-29) = 1,986,099 (the quanta's slack is 1.5e-5);
+    # 8 of them 1.589e7: start 64, and 8 x 2,000,000 x 64 = 1.024e9 fits.
+    assert_equal(choose_scale_weight_drawn(2000000000.0, 1007.0, 1000.0, 8, 8, 2000000.0), 64.0, "drawn by weight")
+    assert_equal(choose_scale_weight_drawn(0.0, 8.0, 1.0, 8, 8, 0.0), 1.0, "all-zero targets")
+    # THE QUANTA. Row 0 weighs 1 with y = 0; 1,000,000 rows weigh 1e-12 with
+    # |y| = 1,000,000 (sum w |y| = 1). Their quanta truncate to 0 and are
+    # raised to 1 against row 0's 2^30, so a draw takes one of them with
+    # chance 1e6 / (2^30 + 1e6) = 9.3e-4, not 1e-6: 931 of a tree's 1,000,001
+    # draws, 9.3e8 in |y|. By the weights alone the mean total is 1.0e6 and the
+    # scale 16 (9.3e8 x 16 wraps int32). With the quanta: mean of a draw
+    # (1 (1 + 2^-20) + 1,000,001 x 2^-29 x 1e6) / (1.000001 - 1,000,001 x
+    # 2^-29) = 1867.12, total 1.86713e9, start 0.5; at 0.5 the room
+    # 2^30 - 1 - 933,562,887 - 32 x 500,000 = 124,178,936 is short of
+    # sqrt(96 x 933,562,887 x 500,000) = 2.12e8; at 0.25 598,960,379 clears 1.06e8.
+    assert_equal(
+        choose_scale_weight_drawn(1.0, 1.000001, 1.0, 1000001, 1000001, 1000000.0), 0.25, "light rows' quanta"
+    )
+    # A NaN or an infinite magnitude is refused (Int of it differs by host processor).
+    var refused = False
+    var huge = Float64(1.0e308)
+    try:
+        _ = forest_scale_drawn(huge * 10.0, 8, 8, 1.0)
+    except:
+        refused = True
+    assert_true(refused, "an infinite sum of magnitudes is refused")
+    cells += 10
 
     print("fixed_point: ", cells, "cells")
     print("fixed_point_check: PASS")

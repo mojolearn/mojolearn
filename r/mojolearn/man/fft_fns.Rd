@@ -26,7 +26,7 @@
 \item fftshift(x, axes = NULL, ..., device = NULL): Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
 \item ifftshift(x, axes = NULL, ..., device = NULL): Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(fft_fns)
 }

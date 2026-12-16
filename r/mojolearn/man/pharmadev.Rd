@@ -12,7 +12,7 @@
 \item drm(dose, response, ..., curveid = NULL, fct = "LL.4", weights = NULL, start = NULL, max_it = 500, rel_tol = 1e-06, numeric_mode = NULL, device = NULL): Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models).
 \item pbpk_simulate(time, amt = NULL, ..., id = NULL, evid = NULL, cmt = NULL, rate = NULL, ii = NULL, ss = NULL, addl = NULL, volumes = NULL, flows = NULL, partition_coefficients = NULL, blood_to_plasma = NULL, fraction_unbound = NULL, hepatic_clint = NULL, renal_clearance = NULL, ka = NULL, vmax = NULL, km = NULL, bioavailability = NULL, lag = NULL, initial = NULL, method = "BDF", rtol = 0.001, atol = 1e-06, max_step = Inf, first_step = NULL, dense_output = TRUE, max_steps = 100000, ss_rtol = 1e-06, ss_atol = 1e-09, max_ss_iter = 1000, numeric_mode = NULL, device = NULL): Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(pharmadev)
 }

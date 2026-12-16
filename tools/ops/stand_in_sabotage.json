@@ -73,9 +73,9 @@
       "drop_value_key": {"anchor": ".ml_function_call(\"@PATH@\"", "key": "@KEY@ = "},
       "swap_array_keys": {"anchor": ".ml_function_call(\"@PATH@\"", "key": "@KEY@ = "},
       "swap_setting_keys": {"anchor": ".ml_model(\"@CLASS@\"", "key": "@KEY@ = "},
-      "read_a_handle_through_a_float": {"file": "r/mojolearn/src/mojolearn_glue.c",
-        "find": "(x >= 9007199254740992.0 || x <= -9007199254740992.0)) {",
-        "replace": "(x >= 9007199254740992.0 && 0)) {"},
+      "read_a_handle_through_a_float": {"file": "r/mojolearn/R/model.R",
+        "find": "if (is.double(bits)) return(.Call(C_ml_int64_read, bits[i], TRUE)[[1L]])",
+        "replace": "if (FALSE) return(.Call(C_ml_int64_read, bits[i], TRUE)[[1L]])"},
       "send_a_float_as_an_int": {"file": "r/mojolearn/R/model.R",
         "find": "kinds[i] <- bitwOr(as.integer(.ml_value_kinds[[\"float\"]]), 1024L)",
         "replace": "kinds[i] <- as.integer(.ml_value_kinds[[\"int\"]])"}

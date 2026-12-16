@@ -24,7 +24,7 @@ from ensemble.mojolearn_rf_host_impl import (
 )
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from ensemble.forest_multi_output import (
-    multi_output_row_ids_host, multi_output_codes_ok, multi_output_columns_host, rf_multi_reg_scales,
+    multi_output_row_ids_host, multi_output_codes_ok, multi_output_columns_host,
     MULTI_OUTPUT_PLANES_MAX,
 )
 from xtrees.common.weight_compact_host import (
@@ -34,8 +34,8 @@ from xtrees.common.weight_compact_host import (
     host_gather_i32,
     host_nonzero_weight_rows,
 )
-from checks.fixed_point import choose_scale
-from core.abs_sum_blocked_host import host_abs_sum_blocked
+from xtrees.common.label_bounds_host import host_label_bounds
+from ensemble.label_scale import TreeRows, rf_host_label_scale
 from checks.kernel_matrix import (
     COLUMN_CPU,
     TARGET_COLUMN,
@@ -242,6 +242,23 @@ def _host_drop_zero_weight_rows_reg(
     return len(rows)
 
 
+def _host_tree_rows(p: RfHostParams, n_rows: Int, weights: List[Float32], weight_max: Float64) -> TreeRows:
+    """`rf_tree_rows` (ensemble/mojolearn_rf_run.mojo) on the host: `weights` empty when every row weighs 1; when the
+    bootstrap draws by them, their sum in the device scan's blocked order and their largest word (the device scan's
+    `want_largest`) in place of the caller's `weight_max`."""
+    var weighted = len(weights) > 0
+    var total = Float64(0)
+    var largest = weight_max
+    if weighted and p.bootstrap:
+        var scan = host_label_bounds(Int(weights.unsafe_ptr()), n_rows, True)
+        total = scan.total
+        largest = scan.largest
+    return TreeRows(
+        n_sampled_rows_host(True, p.max_samples, n_rows) if p.bootstrap else 0,
+        weighted and p.bootstrap, total, weighted and not p.bootstrap, largest,
+    )
+
+
 def _rf_fit_colmajor[CLASSIFIER: Bool](
     var x: List[Float32],
     y_address: Int,
@@ -268,16 +285,13 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
         )
     else:
         var y = read_f32(y_address, n_rows)
-        # `bindings/_mojolearn_rf.mojo`: the label plane's fixed-point
-        # scale from the sum of label magnitudes, in the blocked binary64
-        # order the device uses (`core/abs_sum_blocked`, cpu2-l6-bindings).
-        var mag = host_abs_sum_blocked(Int(y.unsafe_ptr()), n_rows)
-        var scale = Float32(choose_scale(mag, n_rows))
-        if len(weights) > 0 and not p.bootstrap:
-            # the weighted objective (lane sk-last; `rf_regressor_fit_weighted`):
-            # `label_sum` holds label * weight, its scale sized by
-            # sum |y| * max w, as the device binding chooses it
-            scale = Float32(choose_scale(mag * max(weight_max, Float64(0)), n_rows))
+        # the label plane's fixed-point scale, the device fit's rule and
+        # words (`rf_device_label_scale`; ensemble/label_scale.mojo)
+        var scale = Float32(rf_host_label_scale(
+            Int(y.unsafe_ptr()), Int(weights.unsafe_ptr()), n_rows, _host_tree_rows(p, n_rows, weights, weight_max)
+        ))
+        _ = len(y)  # read through its address above
+        _ = len(weights)
         forest = rf_host_fit(
             x^, List[Int32](), y, n_rows, n_cols, 1, False, p, scale,
             tree_start, weights, retain_importance=retain_importance,
@@ -522,7 +536,7 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
     the GPU image's `rf_multi_regressor_fit_forest` (ensemble/mojolearn_rf_multi_run.mojo) restated: the targets
     (rows x n_outputs float32, row-major) read in place at `params.y`, each output's sum of magnitudes the blocked sum
     of its column (a column-major copy made across the host's cores, `host_abs_sum_blocked`: the device's chunks,
-    levels and words), its scale `rf_multi_reg_scales` (the device's rule, shared), the label word a row the row's
+    levels and words), its scale `rf_host_label_scale` (the device's rule), the label word a row the row's
     original index, the weights read and the zero-weight rows dropped as the single-output weighted regressor's, then
     `rf_host_fit[MREG=True]` over `n_outputs` planes; the OOB outputs (`rf_host_oob_multi`)."""
     var n_outputs = params.outputs
@@ -553,10 +567,16 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
     # each output's sum of magnitudes over its column (the device's `device_abs_sum_blocked` per column)
     var columns = List[Float32](length=n_rows * n_outputs, fill=Float32(0))
     multi_output_columns_host(params.y, Int(columns.unsafe_ptr()), n_rows, n_outputs)
-    var mag = List[Float64](capacity=n_outputs)
+    # its scale, the single-output regressor's rule per output over the `n_rows` original rows (before the zero-weight
+    # drop, which a fit with a bootstrap does not make)
+    var how = _host_tree_rows(p, n_rows, weights, params.weight_max)
+    var scales = List[Float32](capacity=n_outputs)
     for o in range(n_outputs):  # small-loop(the outputs: one blocked sum each, parallel inside over the chunks' order)
-        mag.append(host_abs_sum_blocked(Int(columns.unsafe_ptr()) + 4 * o * n_rows, n_rows))
+        scales.append(Float32(rf_host_label_scale(
+            Int(columns.unsafe_ptr()) + 4 * o * n_rows, Int(weights.unsafe_ptr()), n_rows, how
+        )))
     _ = len(columns)  # read through its address above
+    _ = len(weights)
     var ids = List[Int32](length=n_rows, fill=Int32(0))
     multi_output_row_ids_host(Int(ids.unsafe_ptr()), n_rows)
     var y_kept = List[Int32]()
@@ -567,8 +587,6 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
         labels = ids^
     else:
         labels = y_kept^  # the kept rows' original indices
-    var weighted_obj = len(weights) > 0 and not p.bootstrap
-    var scales = rf_multi_reg_scales(mag, n_rows, weighted_obj, params.weight_max)
     var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
     var forest = rf_host_fit[False, True](
         x^, labels, List[Float32](), n_fit, n_cols, n_outputs, False, p,

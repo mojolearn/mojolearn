@@ -8,7 +8,7 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- The hash of the estimator schema these files were generated from: the loaded library must have been built from the same (checked when it loads). -/
-def schemaHash : UInt64 := 222608987830716404
+def schemaHash : UInt64 := 581606989311056256
 
 /-- The C interface version these files were generated for. -/
 def abiVersion : Nat := 15
@@ -145,13 +145,6 @@ def PROFILE_INT15 : String := "mojolearn.identical.gemm.int15i64.v1"
 def INT15_MAX_K : Int64 := 65536
 
 end Mojolearn.Linalg
-
-namespace Mojolearn.LinalgFast
-
-/-- The fused GEMM epilogues and their codes (None: no epilogue). -/
-def EPILOGUES : Value := Value.list #[Value.list #[Value.none, Value.int 0], Value.list #[Value.text "bias", Value.int 1], Value.list #[Value.text "bias_residual", Value.int 2], Value.list #[Value.text "bias_silu", Value.int 3], Value.list #[Value.text "bias_gelu", Value.int 4]]
-
-end Mojolearn.LinalgFast
 
 namespace Mojolearn.Lowbit
 

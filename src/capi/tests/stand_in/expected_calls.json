@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 222608987830716404,
+ "schema_hash": 581606989311056256,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -14385,36 +14385,6 @@
      "kind": "data",
      "dtype": "F32",
      "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "linalg_fast.matmul_fused",
-   "arrays": [
-    {
-     "name": "a",
-     "optional": false
-    },
-    {
-     "name": "b",
-     "optional": false
-    },
-    {
-     "name": "bias",
-     "optional": true
-    },
-    {
-     "name": "residual",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "product",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 2,
      "sparse": false
     }
    ]

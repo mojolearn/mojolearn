@@ -105,7 +105,9 @@ PRICE, stated in units rather than adjectives:
   * RESOLUTION. `choose_scale` reserves three headroom bits, so a plane
     holds about 2^28 scaled units against a bound computed from the sum
     of magnitudes over ALL rows. Any node's rows are a subset of all
-    rows, so no partial sum at any depth can overflow. Against their
+    rows, so no partial sum at any depth can overflow; a BOOTSTRAP
+    repeats rows, so its label scale bounds the drawn total instead
+    (`ensemble/label_scale.mojo`). Against their
     float64 accumulator (53-bit mantissa, exact for integers to 2^53)
     this is a real precision reduction on regression label sums.
   * QUANTIZATION. `Int32(value * scale)` truncates toward zero, at most

@@ -54,9 +54,6 @@ const LinalgProfileInt15 = "mojolearn.identical.gemm.int15i64.v1"
 // LinalgInt15MaxK is linalg.INT15_MAX_K: The largest contracted extent the fifteen-bit profile accepts.
 const LinalgInt15MaxK = 65536
 
-// LinalgFastEpilogues is linalg_fast.EPILOGUES: The fused GEMM epilogues and their codes (None: no epilogue).
-var LinalgFastEpilogues = []ConstPair{{Key: nil, Value: int64(0)}, {Key: "bias", Value: int64(1)}, {Key: "bias_residual", Value: int64(2)}, {Key: "bias_silu", Value: int64(3)}, {Key: "bias_gelu", Value: int64(4)}}
-
 // LowbitFormats is lowbit.FORMATS: The weight formats a low-bit weight is stored in.
 var LowbitFormats = []string{"float32", "bfloat16", "int8"}
 

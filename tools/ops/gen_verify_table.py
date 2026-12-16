@@ -152,11 +152,10 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 RUNTIME_COMPUTES = {"check_verdict", "digest"}
 #: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
 #: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
-#: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_fused answers 0 on the
-#: CPU column and 1 where the fused GEMM is built (its conformance case's note); linalg_fast.has_bf16 answers whether this
+#: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_bf16 answers whether this
 #: column carries the fast BF16 GEMM. linalg.numeric_mode keeps its lane: an identical library answers 'identical' on
 #: every column.
-LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_fused", "linalg_fast.has_bf16"}
+LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_bf16"}
 
 #: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each
 #: has no verify lane

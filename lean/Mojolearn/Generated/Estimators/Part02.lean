@@ -109,7 +109,7 @@ def _leftChild (m : ExtraTreesClassifier) : IO Value := Runtime.attrDense m.mode
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : ExtraTreesClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
-/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : ExtraTreesClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
@@ -233,7 +233,7 @@ def _leftChild (m : ExtraTreesRegressor) : IO Value := Runtime.attrDense m.model
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : ExtraTreesRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
-/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : ExtraTreesRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
@@ -1685,7 +1685,7 @@ def _leftChild (m : RandomForestClassifier) : IO Value := Runtime.attrDense m.mo
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : RandomForestClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
-/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : RandomForestClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
@@ -1826,7 +1826,7 @@ def _leftChild (m : RandomForestRegressor) : IO Value := Runtime.attrDense m.mod
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : RandomForestRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
-/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
 def _nNodeSamples (m : RandomForestRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/

@@ -129,11 +129,11 @@ def test_npde_tests_named() raises:
 
 
 def test_scalar_flag_is_bool() raises:
-    """linalg_fast.has_fused's `available` ("text": "bool"): sized as MOJOLEARN_DTYPE_BOOL (was each adapter's map)."""
-    var path = String("linalg_fast.has_fused")
+    """linalg_fast.has_bf16's `available` ("text": "bool"): sized as MOJOLEARN_DTYPE_BOOL (was each adapter's map)."""
+    var path = String("linalg_fast.has_bf16")
     var plan = routed_plan(path, fn_f3a_route(function_table(path)))
     var sizes = plan_sizes(plan, List[String](), List[SchemaValue](), List[String](), List[FunctionView]())
-    require(sizes[1] == MEMBER_BOOL, "has_fused's flag is sized as dtype " + String(sizes[1]) + ", not BOOL")
+    require(sizes[1] == MEMBER_BOOL, "has_bf16's flag is sized as dtype " + String(sizes[1]) + ", not BOOL")
 
 
 def test_empty_and_one_containers() raises:

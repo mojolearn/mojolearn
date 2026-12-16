@@ -5,7 +5,7 @@ function varargout = zoom(varargin)
 %     input: an array (labels/U8/U32).
 %     zoom: The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it) (int|float|list|tuple, required).
 %     output: Only None: the result is a new float32 array (None|array, default null).
-%     order: Spline order 0 to 5 (checked by the entry in scipy's words) (int, default 3).
+%     order: Spline order 0 to 5; another value is refused with scipy's message (int, default 3).
 %     mode: The boundary mode (scipy.ndimage's names) (str, default "constant").
 %     cval: The value outside the input for the constant modes (int|float, default 0.0).
 %     prefilter: Apply the spline prefilter first (orders above 1) (bool, default true).

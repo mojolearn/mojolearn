@@ -5893,7 +5893,7 @@ private:
             Outputs::Entry &e = result.entries_[k];
             if (e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) continue;
             e.number = numbers[scalar++];
-            // thin6-core M3: a flag (has_fused's available) by the core's dtype word, BOOL (deleted, lane thin6-g1: the
+            // thin6-core M3: a flag (has_bf16's available) by the core's dtype word, BOOL (deleted, lane thin6-g1: the
             // generated `boolean` form from the manifest's bool_outputs)
             if (out_dtypes[k] == MOJOLEARN_DTYPE_BOOL) e.flag = e.number != 0.0;
         }

@@ -350,7 +350,7 @@ struct FunctionOutputs(Movable):
         return out^
 
     def flag(self, name: String) raises -> Bool:
-        """A scalar flag output (has_fused's `available`, is_packed's `packed`: the core answers it as
+        """A scalar flag output (has_bf16's `available`, is_packed's `packed`: the core answers it as
         MOJOLEARN_DTYPE_BOOL, its value word 0 / 1) as Python's bool."""
         var values = self.get(name)
         return len(values) > 0 and values[0] != 0.0

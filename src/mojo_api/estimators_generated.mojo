@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 222608987830716404
+comptime MOJO_API_SCHEMA_HASH = 581606989311056256
 
 
 trait MojolearnModel:
@@ -9032,7 +9032,7 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("_leaves"))
 
     def _n_node_samples(self) raises -> List[Float64]:
-        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def n_features_in_(self) raises -> Int:
@@ -9175,7 +9175,7 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("_leaves"))
 
     def _n_node_samples(self) raises -> List[Float64]:
-        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def n_features_in_(self) raises -> Int:
@@ -10950,7 +10950,7 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("_leaves"))
 
     def _n_node_samples(self) raises -> List[Float64]:
-        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
@@ -11117,7 +11117,7 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("_leaves"))
 
     def _n_node_samples(self) raises -> List[Float64]:
-        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
@@ -45662,7 +45662,7 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("_leaves"))
 
     def _n_node_samples(self) raises -> List[Float64]:
-        """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def n_features_in_(self) raises -> Int:
@@ -45824,7 +45824,7 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("_leaves"))
 
     def _n_node_samples(self) raises -> List[Float64]:
-        """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def n_features_in_(self) raises -> Int:
@@ -45983,8 +45983,8 @@ struct HostForest(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, estimator: Optional[Value] = None, offsets: List[Float64], offsets_cols: Int, colid: List[Float64], colid_cols: Int, quesval: List[Float64], quesval_cols: Int, left_child: List[Float64], left_child_cols: Int, leaves: List[Float64], leaves_cols: Int, n_features: Optional[Value] = None, n_trees: Optional[Value] = None, num_outputs: Optional[Value] = None, classes: Optional[List[Float64]] = None, classes_cols: Int = 0, device: Optional[String] = None, inference_engine: String = "sequential") raises:
-        """A saved random forest or extra-trees model that predicts on the CPU (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, n_features=None, n_trees=None, num_outputs=None, classes=None; `Value.none()` is Python's None)."""
+    def __init__(out self, *, estimator: Optional[Value] = None, offsets: List[Float64], offsets_cols: Int, colid: List[Float64], colid_cols: Int, quesval: List[Float64], quesval_cols: Int, left_child: List[Float64], left_child_cols: Int, leaves: List[Float64], leaves_cols: Int, n_features: Optional[Value] = None, n_trees: Optional[Value] = None, num_outputs: Optional[Value] = None, classes: Optional[List[Float64]] = None, classes_cols: Int = 0, device: Optional[String] = None, inference_engine: String = "sequential", n_node_samples: Optional[List[Float64]] = None, n_node_samples_cols: Int = 0) raises:
+        """A saved random forest or extra-trees model that predicts on the CPU (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, n_features=None, n_trees=None, num_outputs=None, classes=None, n_node_samples=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if estimator:
@@ -46004,6 +46004,8 @@ struct HostForest(MojolearnModel, Movable):
             put(keys, values, "classes", named_array(classes.value(), classes_cols))
         put(keys, values, "device", named_opt_text(device))
         put(keys, values, "inference_engine", named_text(inference_engine))
+        if n_node_samples:
+            put(keys, values, "n_node_samples", named_array(n_node_samples.value(), n_node_samples_cols))
         self.member = Member(String("HostForest"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):

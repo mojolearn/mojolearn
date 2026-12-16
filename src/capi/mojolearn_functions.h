@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 563
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 222608987830716404LL
+#define MOJOLEARN_FUNCTION_COUNT 561
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 581606989311056256LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -777,7 +777,7 @@
  */
 
 #define MOJOLEARN_FN_CAUSAL_OVERLAP_DIAGNOSTICS "causal.overlap_diagnostics"
-/* causal.overlap_diagnostics: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+/* causal.overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  X                    x          F32 [a,b] (optional)
  *   array  treatment            treatment  F64 [t] or [t,tc]
@@ -888,7 +888,7 @@
  */
 
 #define MOJOLEARN_FN_OVERLAP_DIAGNOSTICS "overlap_diagnostics"
-/* overlap_diagnostics: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+/* overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  X                    x          F32 [a,b] (optional)
  *   array  treatment            treatment  F64 [t] or [t,tc]
@@ -969,7 +969,7 @@
  */
 
 #define MOJOLEARN_FN_CHECK "check"
-/* check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+/* check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  X                    data       F32/F64/I32/I64 [n] or [n,d]
  *   array  fit                  data       F32/F64/I32/I64 [...] (optional)
@@ -2246,27 +2246,6 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output values               data   F32 
- */
-
-#define MOJOLEARN_FN_LINALG_FAST_MATMUL_FUSED "linalg_fast.matmul_fused"
-/* linalg_fast.matmul_fused: C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
- *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
- *   array  b                    x          F32/I32/I64/BF16/I8 [rb,cb]
- *   array  bias                 weights    F32/I32/I64/BF16/I8 [nb] (optional)
- *   array  residual             x          F32/I32/I64/BF16/I8 [rr,cr] (optional)
- *   value  activation           union                  fit_data  default null
- *   value  transpose_a          truthy                 construct default false
- *   value  transpose_b          truthy                 construct default false
- *   value  out                  refuse_unless_default  fit_data  default null
- *   value  device               device                 construct default null
- *   output product              array  F32 [m,n]
- */
-
-#define MOJOLEARN_FN_LINALG_FAST_HAS_FUSED "linalg_fast.has_fused"
-/* linalg_fast.has_fused: Whether this library carries the fused-epilogue GEMM (matmul_fused).
- *   devices cpu, gpu, modes identical, fast
- *   output available            scalar I64 
  */
 
 #define MOJOLEARN_FN_LINALG_FAST_HAS_BF16 "linalg_fast.has_bf16"

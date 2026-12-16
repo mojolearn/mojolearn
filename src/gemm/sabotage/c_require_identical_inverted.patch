@@ -1,7 +1,7 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -543,7 +543,7 @@
+@@ -551,7 +551,7 @@
  def linalg_fn_require_identical(lin: EntryRef) raises:
      """`lin_require_identical` (`require_identical()`), the door's words. The accepted path builds no text."""
      _profile_check()

@@ -9,7 +9,7 @@
 \itemize{
 \item compute_propensity_score(X, treatment, p_model = NULL, X_pred = NULL, treatment_pred = NULL, calibrate_p = FALSE, clip_bounds = c(0.001, 0.999), device = NULL, ...): Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 \item trim_propensity(propensity, ..., method = "crump", bounds = c(0.1, 0.9), device = NULL): Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
-\item overlap_diagnostics(X = NULL, treatment, propensity, ..., device = NULL): Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+\item overlap_diagnostics(X = NULL, treatment, propensity, ..., device = NULL): Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 \item uplift_curve(y_true, uplift, treatment, ..., device = NULL): The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
 \item qini_curve(y_true, uplift, treatment, ..., device = NULL): The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
 \item perfect_uplift_curve(y_true, treatment, ..., device = NULL): The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
@@ -17,7 +17,7 @@
 \item uplift_auc_score(y_true, uplift, treatment, ..., device = NULL): The area under the uplift curve, normalized by the perfect curve's.
 \item qini_auc_score(y_true, uplift, treatment, negative_effect = TRUE, ..., device = NULL): The area under the Qini curve, normalized by the perfect Qini curve's.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(causal)
 }

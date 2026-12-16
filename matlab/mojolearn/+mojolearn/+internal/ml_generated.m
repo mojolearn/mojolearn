@@ -30,11 +30,6 @@ function c = ml_generated()
 %   linalg.eigh.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.svdvals.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.svd.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
-%   linalg_fast.matmul_fused.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
-%   linalg_fast.matmul_fused.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
-%   linalg_fast.matmul_fused.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
-%   linalg_fast.matmul_fused.bias: BF16: MATLAB has no bfloat16 type; the other dtypes of bias are passed
-%   linalg_fast.matmul_fused.residual: BF16: MATLAB has no bfloat16 type; the other dtypes of residual are passed
 %   linalg_fast.to_bf16.x: BF16: MATLAB has no bfloat16 type; the other dtypes of x are passed
 %   linalg_fast.from_bf16.bits: BF16: MATLAB has no bfloat16 type; the other dtypes of bits are passed
 %   linalg_fast.matmul_bf16.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
@@ -61,7 +56,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '222608987830716404';
+c.schema_hash = '581606989311056256';
 c.abi_version = 15;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072);

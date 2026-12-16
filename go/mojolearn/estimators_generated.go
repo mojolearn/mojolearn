@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 222608987830716404
+const schemaHash int64 = 581606989311056256
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -6324,7 +6324,7 @@ type TreeExplainer struct {
 	nFeaturesInScalar[int64]
 }
 type TreeExplainerParams struct {
-	Data                Opt[*Matrix[float64]] `ml:"data"`                 // Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. A RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) needs data: its path-dependent covers are weighted counts, which the model does not keep, so None is refused for it. Default: None.
+	Data                Opt[*Matrix[float64]] `ml:"data"`                 // Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. For a RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) the covers are each node's summed sample weight. A HostForest made from arrays needs its n_node_samples argument to be explained without data. Default: None.
 	ModelOutput         Opt[string]           `ml:"model_output"`         // Only 'raw' (the raw model output is explained). One of 'raw'. Default: 'raw'.
 	FeaturePerturbation Opt[string]           `ml:"feature_perturbation"` // 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there). One of 'tree_path_dependent', 'auto'. Default: 'tree_path_dependent'.
 	FeatureNames        Opt[[]float64]        `ml:"feature_names"`        // Kept as the feature_names parameter. Default: None.
@@ -6708,7 +6708,7 @@ func (e *ExtraTreesClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units.
 func (e *ExtraTreesClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
@@ -6843,7 +6843,7 @@ func (e *ExtraTreesRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units.
 func (e *ExtraTreesRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
@@ -8708,7 +8708,7 @@ func (e *RandomForestClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units.
 func (e *RandomForestClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
@@ -8865,7 +8865,7 @@ func (e *RandomForestRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units.
 func (e *RandomForestRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
@@ -39887,7 +39887,7 @@ func (e *DecisionTreeClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight.
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units.
 func (e *DecisionTreeClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
@@ -40046,7 +40046,7 @@ func (e *DecisionTreeRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
-// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight.
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units.
 func (e *DecisionTreeRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
@@ -40215,6 +40215,7 @@ type HostForestParams struct {
 	Classes         Opt[*Matrix[float64]] `ml:"classes"`          // Class labels (classifiers only). Default: None.
 	Device          Opt[string]           `ml:"device"`           // The device recorded in the file. Default: None.
 	InferenceEngine Opt[string]           `ml:"inference_engine"` // 'sequential' or 'parallel_groves'. Default: 'sequential'.
+	NNodeSamples    Opt[*Matrix[float64]] `ml:"n_node_samples"`   // Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data. Default: None.
 }
 
 func (e *HostForest) bind(m *Model) {

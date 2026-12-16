@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 222608987830716404LL
+#define MOJOLEARN_SCHEMA_HASH 581606989311056256LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -11876,7 +11876,7 @@
 #define MOJOLEARN_EST_HOSTFOREST "HostForest"
 #define MOJOLEARN_EST_HOSTFOREST_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
 #define MOJOLEARN_EST_HOSTFOREST_KIND 2
-#define MOJOLEARN_EST_HOSTFOREST_PARAMS 12
+#define MOJOLEARN_EST_HOSTFOREST_PARAMS 13
 #define MOJOLEARN_EST_HOSTFOREST_DEVICES 3
 #define MOJOLEARN_EST_HOSTFOREST_MODES 3
 /* HostForest parameters:
@@ -11892,6 +11892,7 @@
  *   classes                    ignored                construct default null
  *   device                     ignored                construct default null
  *   inference_engine           ignored                construct default "sequential"
+ *   n_node_samples             ignored                construct default null
  * HostForest methods:
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]

@@ -14,7 +14,7 @@
 \item expm_multiply(A, B, start = NULL, stop = NULL, num = NULL, endpoint = NULL, traceA = NULL, ..., t = NULL, u = NULL, numeric_mode = NULL, device = NULL): The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
 \item read_nmtran(control_stream, ...): Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(pharmacometrics)
 }

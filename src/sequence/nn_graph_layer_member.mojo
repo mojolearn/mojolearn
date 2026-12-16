@@ -429,7 +429,7 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
 # _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
 # freed after the unlock). V2: the store became MemberStoreTable[NnGraphSlot] (generation / live moved from the slot
 # to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV2", 2, "layer", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV3", 3, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnGraphSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 

@@ -34,7 +34,7 @@ classdef DecisionTreeClassifier < mojolearn.Model
         n_quesval  % Each node's split threshold (float32). Its core name is `_quesval`.
         n_left_child  % Each node's left child (int32; a leaf has none). Its core name is `_left_child`.
         n_leaves  % Each node's leaf values, nodes x outputs (float32). Its core name is `_leaves`.
-        n_n_node_samples  % Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight. Its core name is `_n_node_samples`.
+        n_n_node_samples  % Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. Its core name is `_n_node_samples`.
         n_features_in_  % Number of features seen in `fit`.
         n_classes_  % Number of classes (a list, one count per output, for a fit on a 2-D `y`).
         classes_  % Class labels seen in `fit`.

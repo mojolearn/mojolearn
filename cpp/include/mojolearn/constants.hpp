@@ -58,40 +58,34 @@ struct Constant {
     bool is_none() const noexcept { return kind == Kind::none; }
 };
 
-inline constexpr Constant constant_1[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::integer(0LL)};
-inline constexpr Constant constant_2[] = {::mojolearn::detail::Constant::text("bias"), ::mojolearn::detail::Constant::integer(1LL)};
-inline constexpr Constant constant_3[] = {::mojolearn::detail::Constant::text("bias_residual"), ::mojolearn::detail::Constant::integer(2LL)};
-inline constexpr Constant constant_4[] = {::mojolearn::detail::Constant::text("bias_silu"), ::mojolearn::detail::Constant::integer(3LL)};
-inline constexpr Constant constant_5[] = {::mojolearn::detail::Constant::text("bias_gelu"), ::mojolearn::detail::Constant::integer(4LL)};
-inline constexpr Constant constant_6[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_1, 2), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_2, 2), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_3, 2), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_4, 2), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_5, 2)};
-inline constexpr Constant constant_7[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)"), ::mojolearn::detail::Constant::text("Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)")};
-inline constexpr Constant constant_8[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe"), ::mojolearn::detail::Constant::text("alias of llama; SmolLM ships model_type llama")};
-inline constexpr Constant constant_9[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("sentencepiece (refused) or bytelevel-bpe (v3 tekken)"), ::mojolearn::detail::Constant::text("sliding_window -> window")};
-inline constexpr Constant constant_10[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (Qwen 2 pattern)"), ::mojolearn::detail::Constant::text("qkv_bias True")};
-inline constexpr Constant constant_11[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (Qwen 2 pattern)"), ::mojolearn::detail::Constant::text("qk_norm True")};
-inline constexpr Constant constant_12[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("sentencepiece (refused)"), ::mojolearn::detail::Constant::text("REFUSED: GeGLU, (1+w) norm, embedding scale")};
-inline constexpr Constant constant_13[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("sentencepiece (refused)"), ::mojolearn::detail::Constant::text("REFUSED: softcapping and the rest of gemma")};
-inline constexpr Constant constant_14[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("sentencepiece (refused)"), ::mojolearn::detail::Constant::text("fused qkv_proj / gate_up_proj split by rows")};
-inline constexpr Constant constant_15[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)"), ::mojolearn::detail::Constant::text("profile constants checked")};
-inline constexpr Constant constant_16[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)"), ::mojolearn::detail::Constant::text("profile constants checked")};
-inline constexpr Constant constant_17[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_7, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_8, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_9, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_10, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_11, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_12, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_13, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_14, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_15, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_16, 3)};
-inline constexpr std::string_view constant_18[] = {"llama", "smollm", "mistral", "qwen2", "qwen3", "gemma", "gemma2", "phi3", "mamba", "mamba2"};
-inline constexpr Constant constant_19[] = {::mojolearn::detail::Constant::text("'(\?:[sdmt]|ll|ve|re)| \?\\p{L}++| \?\\p{N}++| \?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(\?!\\S)|\\s"), ::mojolearn::detail::Constant::text("'s|'t|'re|'ve|'m|'ll|'d| \?\\p{L}+| \?\\p{N}+| \?[^\\s\\p{L}\\p{N}]+|\\s+(\?!\\S)|\\s+")};
-inline constexpr Constant constant_20[] = {::mojolearn::detail::Constant::text("(\?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]\?\\p{L}+|\\p{N}{1,3}| \?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(\?!\\S)|\\s+")};
-inline constexpr Constant constant_21[] = {::mojolearn::detail::Constant::text("(\?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]\?\\p{L}+|\\p{N}| \?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(\?!\\S)|\\s+")};
-inline constexpr Constant constant_22[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_19, 2), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_20, 1), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_21, 1)};
-inline constexpr std::string_view constant_23[] = {"gpt2", "llama3", "qwen2"};
-inline constexpr Constant constant_24[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::integer(0LL), ::mojolearn::detail::Constant::number(10000.0), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::integer(8192LL), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::text("rmsnorm"), ::mojolearn::detail::Constant::number(1e-05), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::text("swiglu"), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::none()};
-inline constexpr std::string_view constant_25[] = {"n_kv_heads", "head_dim", "window", "rope_theta", "rope_scaling", "rope_dim", "max_positions", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias", "qk_norm", "attn_softcap"};
-inline constexpr Constant constant_26[] = {::mojolearn::detail::Constant::number(10000.0), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::integer(8192LL), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::text("rmsnorm"), ::mojolearn::detail::Constant::number(1e-06), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::text("swiglu"), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::none()};
-inline constexpr std::string_view constant_27[] = {"rope_theta", "rope_scaling", "rope_dim", "max_positions", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias", "qk_norm", "attn_softcap"};
-inline constexpr Constant constant_28[] = {::mojolearn::detail::Constant::text("<f4"), ::mojolearn::detail::Constant::text("f"), ::mojolearn::detail::Constant::integer(4LL)};
-inline constexpr Constant constant_29[] = {::mojolearn::detail::Constant::text("<f2"), ::mojolearn::detail::Constant::text("e"), ::mojolearn::detail::Constant::integer(2LL)};
-inline constexpr Constant constant_30[] = {::mojolearn::detail::Constant::text("<u2"), ::mojolearn::detail::Constant::text("H"), ::mojolearn::detail::Constant::integer(2LL)};
-inline constexpr Constant constant_31[] = {::mojolearn::detail::Constant::text("<i4"), ::mojolearn::detail::Constant::text("i"), ::mojolearn::detail::Constant::integer(4LL)};
-inline constexpr Constant constant_32[] = {::mojolearn::detail::Constant::text("<i8"), ::mojolearn::detail::Constant::text("q"), ::mojolearn::detail::Constant::integer(8LL)};
-inline constexpr Constant constant_33[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_28, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_29, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_30, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_31, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_32, 3)};
-inline constexpr std::string_view constant_34[] = {"F32", "F16", "BF16", "I32", "I64"};
+inline constexpr Constant constant_1[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)"), ::mojolearn::detail::Constant::text("Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)")};
+inline constexpr Constant constant_2[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe"), ::mojolearn::detail::Constant::text("alias of llama; SmolLM ships model_type llama")};
+inline constexpr Constant constant_3[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("sentencepiece (refused) or bytelevel-bpe (v3 tekken)"), ::mojolearn::detail::Constant::text("sliding_window -> window")};
+inline constexpr Constant constant_4[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (Qwen 2 pattern)"), ::mojolearn::detail::Constant::text("qkv_bias True")};
+inline constexpr Constant constant_5[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (Qwen 2 pattern)"), ::mojolearn::detail::Constant::text("qk_norm True")};
+inline constexpr Constant constant_6[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("sentencepiece (refused)"), ::mojolearn::detail::Constant::text("REFUSED: GeGLU, (1+w) norm, embedding scale")};
+inline constexpr Constant constant_7[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("sentencepiece (refused)"), ::mojolearn::detail::Constant::text("REFUSED: softcapping and the rest of gemma")};
+inline constexpr Constant constant_8[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("sentencepiece (refused)"), ::mojolearn::detail::Constant::text("fused qkv_proj / gate_up_proj split by rows")};
+inline constexpr Constant constant_9[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)"), ::mojolearn::detail::Constant::text("profile constants checked")};
+inline constexpr Constant constant_10[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::text("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)"), ::mojolearn::detail::Constant::text("profile constants checked")};
+inline constexpr Constant constant_11[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_1, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_2, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_3, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_4, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_5, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_6, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_7, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_8, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_9, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_10, 3)};
+inline constexpr std::string_view constant_12[] = {"llama", "smollm", "mistral", "qwen2", "qwen3", "gemma", "gemma2", "phi3", "mamba", "mamba2"};
+inline constexpr Constant constant_13[] = {::mojolearn::detail::Constant::text("'(\?:[sdmt]|ll|ve|re)| \?\\p{L}++| \?\\p{N}++| \?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(\?!\\S)|\\s"), ::mojolearn::detail::Constant::text("'s|'t|'re|'ve|'m|'ll|'d| \?\\p{L}+| \?\\p{N}+| \?[^\\s\\p{L}\\p{N}]+|\\s+(\?!\\S)|\\s+")};
+inline constexpr Constant constant_14[] = {::mojolearn::detail::Constant::text("(\?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]\?\\p{L}+|\\p{N}{1,3}| \?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(\?!\\S)|\\s+")};
+inline constexpr Constant constant_15[] = {::mojolearn::detail::Constant::text("(\?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]\?\\p{L}+|\\p{N}| \?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(\?!\\S)|\\s+")};
+inline constexpr Constant constant_16[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_13, 2), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_14, 1), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_15, 1)};
+inline constexpr std::string_view constant_17[] = {"gpt2", "llama3", "qwen2"};
+inline constexpr Constant constant_18[] = {::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::integer(0LL), ::mojolearn::detail::Constant::number(10000.0), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::integer(8192LL), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::text("rmsnorm"), ::mojolearn::detail::Constant::number(1e-05), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::text("swiglu"), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::none()};
+inline constexpr std::string_view constant_19[] = {"n_kv_heads", "head_dim", "window", "rope_theta", "rope_scaling", "rope_dim", "max_positions", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias", "qk_norm", "attn_softcap"};
+inline constexpr Constant constant_20[] = {::mojolearn::detail::Constant::number(10000.0), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::none(), ::mojolearn::detail::Constant::integer(8192LL), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::text("rmsnorm"), ::mojolearn::detail::Constant::number(1e-06), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::text("swiglu"), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::boolean(false), ::mojolearn::detail::Constant::none()};
+inline constexpr std::string_view constant_21[] = {"rope_theta", "rope_scaling", "rope_dim", "max_positions", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias", "qk_norm", "attn_softcap"};
+inline constexpr Constant constant_22[] = {::mojolearn::detail::Constant::text("<f4"), ::mojolearn::detail::Constant::text("f"), ::mojolearn::detail::Constant::integer(4LL)};
+inline constexpr Constant constant_23[] = {::mojolearn::detail::Constant::text("<f2"), ::mojolearn::detail::Constant::text("e"), ::mojolearn::detail::Constant::integer(2LL)};
+inline constexpr Constant constant_24[] = {::mojolearn::detail::Constant::text("<u2"), ::mojolearn::detail::Constant::text("H"), ::mojolearn::detail::Constant::integer(2LL)};
+inline constexpr Constant constant_25[] = {::mojolearn::detail::Constant::text("<i4"), ::mojolearn::detail::Constant::text("i"), ::mojolearn::detail::Constant::integer(4LL)};
+inline constexpr Constant constant_26[] = {::mojolearn::detail::Constant::text("<i8"), ::mojolearn::detail::Constant::text("q"), ::mojolearn::detail::Constant::integer(8LL)};
+inline constexpr Constant constant_27[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_22, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_23, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_24, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_25, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_26, 3)};
+inline constexpr std::string_view constant_28[] = {"F32", "F16", "BF16", "I32", "I64"};
 
 } // namespace detail
 
@@ -138,11 +132,6 @@ inline constexpr std::string_view PROFILE_INT15 = "mojolearn.identical.gemm.int1
 /// The largest contracted extent the fifteen-bit profile accepts.
 inline constexpr std::int64_t INT15_MAX_K = 65536LL;
 } // namespace linalg
-
-namespace linalg_fast {
-/// The fused GEMM epilogues and their codes (None: no epilogue).
-inline constexpr ::mojolearn::detail::Constant EPILOGUES = ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_6, 5);
-} // namespace linalg_fast
 
 namespace lowbit {
 /// The weight formats a low-bit weight is stored in.
@@ -196,9 +185,9 @@ inline constexpr std::array<std::string_view, 3> OD_TYPES = {{"None", "IncToDec"
 
 namespace models {
 /// model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).
-inline constexpr ::mojolearn::detail::Constant FAMILIES = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_17, ::mojolearn::detail::constant_18, 10);
+inline constexpr ::mojolearn::detail::Constant FAMILIES = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_11, ::mojolearn::detail::constant_12, 10);
 /// Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
-inline constexpr ::mojolearn::detail::Constant PATTERNS = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_22, ::mojolearn::detail::constant_23, 3);
+inline constexpr ::mojolearn::detail::Constant PATTERNS = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_16, ::mojolearn::detail::constant_17, 3);
 } // namespace models
 
 namespace models {
@@ -206,16 +195,16 @@ namespace config {
 /// The absolute-position ceiling; a longer request is refused.
 inline constexpr std::int64_t POSITION_CEILING = 8192LL;
 /// The transformer interface's defaults: a keyword is passed only when the plan's value differs from this.
-inline constexpr ::mojolearn::detail::Constant INTERFACE_DEFAULTS = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_24, ::mojolearn::detail::constant_25, 16);
+inline constexpr ::mojolearn::detail::Constant INTERFACE_DEFAULTS = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_18, ::mojolearn::detail::constant_19, 16);
 /// The value the transformer block fixes for an option it does not accept; an absent option is admitted only at this value.
-inline constexpr ::mojolearn::detail::Constant FIXED_TODAY = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_26, ::mojolearn::detail::constant_27, 13);
+inline constexpr ::mojolearn::detail::Constant FIXED_TODAY = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_20, ::mojolearn::detail::constant_21, 13);
 } // namespace config
 } // namespace models
 
 namespace models {
 namespace safetensors {
 /// safetensors dtype name -> (array typestr, memoryview cast code, itemsize).
-inline constexpr ::mojolearn::detail::Constant DTYPES = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_33, ::mojolearn::detail::constant_34, 5);
+inline constexpr ::mojolearn::detail::Constant DTYPES = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_27, ::mojolearn::detail::constant_28, 5);
 /// The file name of a sharded checkpoint's index.
 inline constexpr std::string_view INDEX_NAME = "model.safetensors.index.json";
 /// The file name of a single-file checkpoint.

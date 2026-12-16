@@ -15,7 +15,7 @@
 \item concordance_index_time_varying(start, stop, event, predicted_scores, ..., strata = NULL): Harrell's concordance of risk scores over the risk sets of (start, stop] data (R's concordance for counting-process data): each event row against every row at risk at its time.
 \item cox_elastic_net_path(X, durations, event_observed = NULL, ..., alphas = NULL, n_alphas = 100, alpha_min_ratio = NULL, l1_ratio = 0.5, penalty_factor = NULL, normalize = FALSE, tol = 1e-07, max_iter = 100000, weights = NULL, strata = NULL, entry = NULL, ties = "breslow"): Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model.
 }}
-\value{each function returns its outputs by name.}
+\value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 ls(survival)
 }

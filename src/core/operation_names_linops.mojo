@@ -26,7 +26,7 @@ comptime LINOPS_OPN_FAMILY_LIN_NUMERIC_MODE = 6
 comptime LINOPS_OPN_FAMILY_LIN_PROFILE = 7
 comptime LINOPS_OPN_FAMILY_LIN_REQUIRE_IDENTICAL = 8
 comptime LINOPS_OPN_FAMILY_LIN_MATMUL = 9
-comptime LINOPS_OPN_FAMILY_LIN_MATMUL_FUSED = 10
+# 10 is retired (family_lin_matmul_fused, the fused-epilogue GEMM, deleted 2026-12-16); the code is not reused.
 comptime LINOPS_OPN_FAMILY_LIN_MATMUL_BF16 = 11
 comptime LINOPS_OPN_FAMILY_LIN_TO_BF16 = 12
 comptime LINOPS_OPN_FAMILY_LIN_FROM_BF16 = 13
@@ -69,8 +69,6 @@ def operation_names_linops(mut names: List[String], mut leaves: List[Int]):
     leaves.append(LINOPS_OPN_FAMILY_LIN_REQUIRE_IDENTICAL)
     names.append("family_lin_matmul")
     leaves.append(LINOPS_OPN_FAMILY_LIN_MATMUL)
-    names.append("family_lin_matmul_fused")
-    leaves.append(LINOPS_OPN_FAMILY_LIN_MATMUL_FUSED)
     names.append("family_lin_matmul_bf16")
     leaves.append(LINOPS_OPN_FAMILY_LIN_MATMUL_BF16)
     names.append("family_lin_to_bf16")

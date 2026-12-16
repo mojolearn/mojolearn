@@ -324,8 +324,8 @@ struct MultiOutputRegressionObjective[
     (ensemble/mojolearn_rf_multi_run.mojo `rf_multi_reg_columns_kernel`: each output's column one contiguous span for
     the blocked device sum the single-output fit takes, core/abs_sum_blocked.mojo).
 
-    THE SCALES. Every output has its own fixed-point label scale (`checks/fixed_point.mojo choose_scale` over that
-    output's sum of magnitudes; DEVIATION 101b): a common scale would truncate a small-valued output to nothing next
+    THE SCALES. Every output has its own fixed-point label scale (`ensemble/label_scale.mojo` over that
+    output's magnitudes; DEVIATION 101b): a common scale would truncate a small-valued output to nothing next
     to a large one. The per-output gain and leaf therefore read their output's scale; the static `SetLeafVector`
     cannot (it is handed the builder's scales only), so this objective sets `leaf_reads_self` and the leaf kernel
     calls `SetLeafVectorOwn`.

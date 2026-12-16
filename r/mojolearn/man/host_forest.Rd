@@ -5,7 +5,8 @@
 \description{A saved random forest or extra-trees model that predicts on the CPU. The estimator HostForest of the mojolearn core.}
 \usage{
 host_forest(..., estimator, offsets, colid, quesval, left_child, leaves, n_features,
-    n_trees, num_outputs, classes = NULL, device = NULL, inference_engine = "sequential")
+    n_trees, num_outputs, classes = NULL, device = NULL, inference_engine = "sequential",
+    n_node_samples = NULL)
 }
 \arguments{
 \item{estimator}{Name of the estimator class that saved the model (required).}
@@ -20,6 +21,7 @@ host_forest(..., estimator, offsets, colid, quesval, left_child, leaves, n_featu
 \item{classes}{Class labels (classifiers only) (default NULL).}
 \item{device}{The device recorded in the file. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{inference_engine}{'sequential' or 'parallel_groves' (default "sequential").}
+\item{n_node_samples}{Training sample count (or summed sample weight) of each node, as whole numbers; a split node's value is the sum of its two children's. Optional; needed only to make a TreeExplainer over the model without background data (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
