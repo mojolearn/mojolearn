@@ -57,8 +57,8 @@ R, Julia, MATLAB, C++ and Lean take the stream where they take the integer. Go, 
 integer, so the stream is given by name:
 
 ```go
-folds, err := mojolearn.NewKFold(mojolearn.With("shuffle", mojolearn.Bool(true)),
-	mojolearn.With("random_state", mojolearn.Nested(rng)))
+folds, err := mojolearn.NewKFold(mojolearn.KFoldParams{Shuffle: mojolearn.Some(true)},
+	mojolearn.Set("random_state", mojolearn.Nested(rng)))
 ```
 
 ```rust
