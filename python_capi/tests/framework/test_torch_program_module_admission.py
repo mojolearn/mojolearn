@@ -11,7 +11,7 @@ PYTHONPATH, an empty working directory; _adapter_support.child), as the old file
 extra (torch). The one-node model (test input) is written here as protobuf bytes (`_onnx_add_model`, onnx.proto's field
 numbers: the model onnx.helper wrote before lane onnx-port, 2026-12-10, so the test no longer needs the onnx package,
 which left the extra); PyTorch's own `assert_close` compares at rtol 0, atol 0. The MAX adapter had no counterpart in
-the old tree (its device route is test_device_arrays.py's)."""
+the old tree (its device route is the DLPack forms tests of python_capi/tests/test_stub_forms.py)."""
 import struct
 
 import pytest
