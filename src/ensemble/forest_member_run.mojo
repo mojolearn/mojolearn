@@ -117,12 +117,12 @@ An import needs the first six (importances optional, before the last); the
 last one carries MEMBER_IMPORT_DONE.
 THE NODE COUNTS (2026-12-15): `FM_BLOCK_NODE_COUNTS` (`MEMBER_BLOCK_FAMILY + 28`,
 ensemble/forest_member_flags.mojo) int32 1 x nodes, each node's training row
-count, kept by every fit without row weights from the image's export and in
+count (a fit over a weighted objective: its summed row weights in the fit's
+fixed-point weight units), kept by every fit from the image's export and in
 the index walk (after the per-tree importances) when held; optional on import
-(block 0 clears it). A state without it (a fit with sample_weight or
-class_weight, whose shap covers are the weighted counts; an older model file;
-HostForest's arrays) answers AttributeError, and TreeExplainer made without
-data refuses it in words.
+(block 0 clears it). A state without it (an older model file; HostForest's
+arrays given without n_node_samples) answers AttributeError, and TreeExplainer
+made without data refuses it in words.
 OUT-OF-BAG OUTPUTS (word 11), by name, and (lane META-SAVE, sfix-restore doubt 2: a
 restore dropped them, Python's pickle keeps them) at the END of the index walk
 when the state holds them, then `FM_BLOCK_FIT_LOOP_MS` when the fit recorded
@@ -421,8 +421,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var quesval: List[Float32]
     var left: List[Int32]
     var leaves: List[Float32]
-    #: THE NODE COUNTS (FM_BLOCK_NODE_COUNTS): each node's training row count, int32 1 x nodes, from the fit's export
-    #: (or imported); empty: none (a model file written before they were kept, HostForest's arrays)
+    #: THE NODE COUNTS (FM_BLOCK_NODE_COUNTS): each node's training row count (a fit over a weighted objective: its
+    #: summed row weights in the fit's weight units), int32 1 x nodes, from the fit's export (or imported); empty:
+    #: none (a model file written before they were kept, HostForest's arrays given without n_node_samples)
     var counts: List[Int32]
     var scalars: List[Float64]
     #: the fitted (or imported) feature importances; empty: none
@@ -1421,15 +1422,14 @@ def _query_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
     return q^
 
 
-def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes: Int, verify: Bool,
-                  keep_counts: Bool) raises:
+def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes: Int, verify: Bool) raises:
     """The fit's export into the slot's five model arrays (XF_EXPORT_SIZES / XF_EXPORT_INTO; `verify`: the
     FM_FLAG_EXPORT_VERIFY comparison), its shape words, scalars and notices; the export handle released on every
     path. Moved unchanged out of `_fit` (lane M-TREES: RandomTreesEmbedding's fit, `_rte_fit`, stores its forest the
-    same way); once per fit. `keep_counts`: the node counts are asked for as the export's sixth array (THE NODE
-    COUNTS); False for a fit with row weights (sample_weight or class_weight), whose shap covers are the WEIGHTED
-    counts (scikit-learn's `weighted_n_node_samples`), which the split search does not hand to the export: such a
-    state keeps no counts, so TreeExplainer without data refuses it in words instead of answering from row counts."""
+    same way); once per fit. The node counts are asked for as the export's sixth array by every fit (THE NODE
+    COUNTS): the image writes each node's training row count, or, for a fit over its weighted objective, each node's
+    summed row weights in the fit's fixed-point weight units (was not asked for a fit with row weights, whose state
+    kept none; the `keep_counts` argument that said so is gone)."""
     try:
         var sizes = xf_export_sizes(key, handle)
         var counts = forest_export_counts(sizes)
@@ -1440,14 +1440,14 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
         slot[].left = List[Int32](length=counts[3], fill=0)
         slot[].leaves = List[Float32](length=counts[4], fill=0.0)
         # THE NODE COUNTS: the export's optional sixth array, written by the image in the node loop that writes colid
-        # (one Int32 a node, once per fit; nothing in the fit's split loop); a weighted fit asks for none
-        # (`keep_counts`) and its slot holds none
-        slot[].counts = List[Int32]()
+        # (one Int32 a node, once per fit; nothing in the fit's split loop). A fit over the image's weighted objective
+        # gets each node's cover in the fit's weight units there instead (the leaves' totals its leaf pass already
+        # sums, folded up each tree by the export: ensemble/forest_export_binding_impl.mojo
+        # `forest_export_tree_covers`).
+        slot[].counts = List[Int32](length=counts[1], fill=0)
         var dst: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
-            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
-        if keep_counts:
-            slot[].counts = List[Int32](length=counts[1], fill=0)
-            dst.append(Int(slot[].counts.unsafe_ptr()))
+            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr()),
+            Int(slot[].counts.unsafe_ptr())]
         xf_export_into(key, sizes, dst)
         if verify:
             forest_export_verdict_check(xf_export_verify(key, handle, dst))
@@ -1797,9 +1797,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     _ = len(t_fold)
     _ = len(w_fold)
     _ = len(fold.wide)
-    # THE NODE COUNTS only for a fit without row weights (`_store_export`'s `keep_counts`): `weighted` is final here
-    # (sample_weight, or the class_weight rows folded in above)
-    _store_export(slot, key, handle, cols, classes, (call[].flags & FM_FLAG_EXPORT_VERIFY) != 0, not weighted)
+    # THE NODE COUNTS for every fit (`_store_export`): row counts, or the weight units of a fit over the image's
+    # weighted objective (sample_weight, or the class_weight rows folded in above)
+    _store_export(slot, key, handle, cols, classes, (call[].flags & FM_FLAG_EXPORT_VERIFY) != 0)
     if mo.multi() and slot[].outputs != mo.planes():
         raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)
             + " leaf values a node for " + String(mo.planes()) + " class planes")
@@ -2277,11 +2277,11 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].tree_imp.unsafe_ptr()), len(slot[].tree_imp) // slot[].features,
                                   slot[].features, MEMBER_F32)
     elif block == FM_BLOCK_NODE_COUNTS:
-        # THE NODE COUNTS (by name, and in the index walk when held): each node's training row count
+        # THE NODE COUNTS (by name, and in the index walk when held): each node's training row count (a weighted
+        # fit's: its summed row weights in the fit's weight units)
         if len(slot[].counts) == 0:
-            raise Error("AttributeError: this " + estimator + " holds no training node counts (a fit with "
-                + "sample_weight or class_weight, a model file saved before they were kept, or a forest made from its "
-                + "arrays)")
+            raise Error("AttributeError: this " + estimator + " holds no training node counts (a model file saved "
+                + "before they were kept, or a forest made from its arrays without n_node_samples)")
         call[].dst = MemberMatrix(Int(slot[].counts.unsafe_ptr()), 1, len(slot[].counts), MEMBER_I32)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES and len(slot[].imp) > 0:
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1, len(slot[].imp), MEMBER_F32)
@@ -2693,7 +2693,7 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
     var row_major = rows > 1 and cols > 1
     var seed = slot[].ints[13]
     var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed)
-    _store_export(slot, key, handle, cols, 0, False, True)  # RandomTreesEmbedding's fit takes no row weights
+    _store_export(slot, key, handle, cols, 0, False)
     slot[].imp = List[Float32]()
     _clear_oob(slot)
     slot[].fit_loop = [-1.0, -1.0]

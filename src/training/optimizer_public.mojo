@@ -49,7 +49,8 @@ from training.optimizer_multi_gpu import parallel_optimizer_step_host
 from training.optimizer_public_common import (
     F32P, I32P, Flat, GRADS_DEVICE, GRADS_HOST, GRADS_RESIDENT, OPT_IO_VMAX_DOWN, OPT_IO_VMAX_UP, OptHyper,
     PublicStep, PublicStepOut,
-    gather, registry_check, resident_wanted_by_build, scatter, sizes_check, stack_microbatches, step_lr,
+    gather, registry_check, resident_entries_refusal, resident_wanted_by_build, scatter, sizes_check,
+    stack_microbatches, step_lr,
 )
 from core.shared_slot import SharedSlot
 from training.adam_amsgrad_fast import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for, amsgrad_scalars
@@ -427,11 +428,7 @@ def resident_param_copy_to(ctx: DeviceContext, handle: Int, off: Int, n: Int, ds
     are `public_io`'s: an open slot whose state is on the device, the parameter copy holding the range."""
     var h = opt_pool_handle(handle, 0)
     if not _on_device(h):
-        raise Error(
-            "RuntimeError: mojolearn optimizer: this build has no device-resident parameter "
-            "entries (IDENTICAL GPU builds only; MOJOLEARN_IDN_OPT_PARAMS_RESIDENT_OFF or a "
-            "resident-less optimizer turns them off)"
-        )
+        raise Error(resident_entries_refusal())
     var pool = OPT_POOL.get_or_create_ptr()
     if n < 1 or off < 0 or off + n > len(pool[].p[h]):
         raise Error("RuntimeError: optimizer.param_device: call params_to_device() first")
@@ -846,11 +843,7 @@ def public_io(
     if op_code == IO_QUERY:
         return (h, 1 if available else 0)
     if not available:
-        raise Error(
-            "RuntimeError: mojolearn optimizer: this build has no device-resident parameter "
-            "entries (IDENTICAL GPU builds only; MOJOLEARN_IDN_OPT_PARAMS_RESIDENT_OFF or a "
-            "resident-less optimizer turns them off)"
-        )
+        raise Error(resident_entries_refusal())
     if op_code == IO_PARAM_DEVICE:
         comptime if not IDN_TRAIN_DEV_TENSORS:
             raise Error("RuntimeError: mojolearn optimizer: this build has no training device arrays")

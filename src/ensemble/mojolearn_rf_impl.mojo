@@ -39,7 +39,10 @@ def rf_export_trees_into(
 ) raises:
     """Writes the owned trees into the caller's validated export buffers; `counts_addr` (nonzero: an int32 per node)
     each node's training row count, the kept tree's `InstanceCount` read in the same node loop (one store a node, no
-    pass over the data)."""
+    pass over the data). A fit over a weighted objective (its trees hold `leaf_units`): each node's cover in the
+    fit's fixed-point weight units in their place, the leaves' kept totals folded up each tree after the node loop
+    (`forest_export_tree_covers`); one length test an export for every other fit."""
+    from ensemble.forest_export_binding_impl import forest_export_tree_covers
     var total = 0
     op[0] = 0
     var with_counts = counts_addr != 0
@@ -57,3 +60,11 @@ def rf_export_trees_into(
                                   total * outputs)
         total += len(tree.sparsetree)
         op[t + 1] = Int32(total)
+    if with_counts and len(trees) > 0 and len(trees[0].leaf_units) > 0:
+        var base = 0
+        for t in range(len(trees)):  # driver-loop: over the fitted trees
+            ref tree = trees[t]
+            if len(tree.leaf_units) != len(tree.sparsetree):
+                raise Error("fitted RF leaf weight units differ from export dimensions")
+            forest_export_tree_covers(Int(tree.leaf_units.unsafe_ptr()), len(tree.leaf_units), lp, counts_addr, base)
+            base += len(tree.sparsetree)

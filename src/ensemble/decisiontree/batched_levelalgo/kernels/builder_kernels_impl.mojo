@@ -2083,6 +2083,7 @@ def leaf_kernel[
     sabotage: Int = 0,
     zero_fill: Bool = False,
     sampled_labels: Bool = False,
+    cover: Bool = False,
 ](
     argsp: MutPointer[LeafArgs[O], MutAnyOrigin],
     tree: MutPointer[SparseTreeNode[O.DataT], MutAnyOrigin],
@@ -2090,6 +2091,14 @@ def leaf_kernel[
     leaves: MutPointer[Scalar[O.DataT], MutAnyOrigin],
 ):
     """`leafKernel`, `:213-241`.
+
+    `cover` (NOT theirs; off for every launch but a weighted fit's, `builder.mojo` `set_leaf_predictions`): after
+    the leaf vector is written, tid 0 of a LEAF's block stores the leaf's weight units (the integer total of its
+    histogram's `WeightUnits`, over the planes of one output: the sum the leaf value was divided by) into its own
+    slot of `instance_ranges` as the range's `count`. The device copy of the ranges is this pass's scratch (the host
+    keeps its own list) and every thread of the block has finished reading the range by then (both `barrier()`s are
+    behind it), so the store races with nothing. One integer sum over at most `num_outputs` bins and one store a
+    leaf; no other instantiation changes (a comptime branch).
 
     One block per node of the batch. The shared histogram is
     `num_outputs` bins wide -- `IncrementHistogram(histogram, 1, 0,
@@ -2203,6 +2212,25 @@ def leaf_kernel[
                 leaves.unsafe_offset(out_off),
                 objective.Scales(),
             )
+        comptime if cover:
+            # The planes of ONE output: every plane of a single-output objective (its classes, or the one regression
+            # plane); a multi-output objective (`labels_are_planes` False) holds each row once per output, so the
+            # first output's planes: `stride` class planes (the stride travels in `label_scale`,
+            # multi_output_objective.mojo), or the first target's one regression plane.
+            var cover_planes = Int(dataset.num_outputs)
+            comptime if not O.labels_are_planes:
+                cover_planes = 1
+                comptime if O.BinT.is_classification:
+                    cover_planes = Int(objective.Scales().label_scale)
+                    if cover_planes < 1:
+                        cover_planes = 1
+            var cover_units = Int32(0)
+            var cover_at = 0
+            while cover_at < cover_planes:
+                cover_units += histogram[unsafe_offset=cover_at].WeightUnits()
+                cover_at += 1
+            var cover_range = InstanceRange(range.begin, Int(cover_units))
+            instance_ranges[unsafe_offset=node_id] = cover_range
 
 
 # DEVIATION 129a IS CLOSED. Until `objectives.mojo` declared
@@ -2221,6 +2249,7 @@ def launch_leaf_kernel[
     sabotage: Int = 0,
     zero_fill: Bool = False,
     sampled_labels: Bool = False,
+    cover: Bool = False,
 ](
     ctx: DeviceContext,
     tree: MutPointer[SparseTreeNode[O.DataT], MutUntrackedOrigin],
@@ -2231,6 +2260,8 @@ def launch_leaf_kernel[
     argsp: MutPointer[LeafArgs[O], MutUntrackedOrigin],
 ) raises:
     """`launchLeafKernel`, `:243-255`. `int num_blocks = batch_size;`
+
+    `cover`: `leaf_kernel`'s (each leaf's weight units left in its `instance_ranges` slot's `count`).
 
     DEVIATION 1893: `argsp` is the caller's already-uploaded `LeafArgs`
     blob (objective + dataset), staged once per tree in `builder.mojo`.
@@ -2250,7 +2281,7 @@ def launch_leaf_kernel[
             + " (DEVIATION 103c/1894)"
         )
     comptime k = leaf_kernel[
-        O, TPB, LEAF_SMEM_BIN_SLOTS, sabotage, zero_fill, sampled_labels
+        O, TPB, LEAF_SMEM_BIN_SLOTS, sabotage, zero_fill, sampled_labels, cover
     ]
     log_launch_ctx(ctx, "leaf")
     ctx.enqueue_function[k](

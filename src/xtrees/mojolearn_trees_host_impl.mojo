@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed model-array loops of the ExtraTrees host binding, moved word for word
 from bindings/_mojolearn_trees_host.mojo."""
-from ensemble.forest_export_binding_impl import copy_forest_export_leaves
+from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_tree_covers
 from extratrees.estimator import FitResult
 
 
@@ -56,3 +56,14 @@ def et_export_into(
         )
         total += tree.num_nodes()
         op[t + 1] = Int32(total)
+    # A fit with row weights (its trees hold `leaf_units`): each node's cover in the fit's fixed-point weight units in
+    # place of its row count, the leaves' kept totals folded up each tree; one length test an export for every other
+    # fit.
+    if with_counts and len(model.forest.trees) > 0 and len(model.forest.trees[0].leaf_units) > 0:
+        var base = 0
+        for t in range(len(model.forest.trees)):  # driver-loop: over the fitted trees
+            ref tree = model.forest.trees[t]
+            if len(tree.leaf_units) != tree.num_nodes():
+                raise Error("fitted ET leaf weight units differ from export dimensions")
+            forest_export_tree_covers(Int(tree.leaf_units.unsafe_ptr()), tree.num_nodes(), lp, counts_addr, base)
+            base += tree.num_nodes()

@@ -59,9 +59,18 @@ THE UNITS AND THEIR FIXED ORDERS:
 DEVIATIONS. The node cover is the background count or the given training
 count (above), int32. The given count equals scikit-learn's
 `weighted_n_node_samples` (shap's cover) for a fit without row weights (bootstrap
-draws counted with their multiplicity); a fit with sample_weight or class_weight
-keeps no counts (the weighted sum is not exported) and is refused without
-background data (xtrees/explain_member.mojo `_NO_COUNTS`); a node no
+draws counted with their multiplicity); for a fit over a weighted objective
+(sample_weight or class_weight without a weight-drawn bootstrap) it is each
+node's summed row weights in the fit's fixed-point weight units, that is
+`weighted_n_node_samples` times one constant (the weight scale, a power of
+two): every unit reads a cover only as its ratio to another node's of the
+same tree (child over parent, node over root), so the constant falls out;
+the weights are the fit's quantized ones (a weight is truncated to the
+scale's unit, as in the fit's own split and leaf sums). A forest whose
+weights steer its bootstrap draw fits the drawn rows by count: its covers
+are the draws' counts. A model that holds no counts (an older model file, a
+HostForest from arrays given none) is refused without background data
+(xtrees/explain_member.mojo `_NO_COUNTS`); a node no
 background row reaches gives both children a zero fraction where shap would
 divide 0 / 0; a leaf whose merged path holds an element with zero and one
 fractions both zero contributes exactly zero and is skipped (the recursion

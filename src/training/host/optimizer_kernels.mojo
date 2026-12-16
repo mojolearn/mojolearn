@@ -3,7 +3,8 @@
 from training.optimizer_kernels import OptKernels
 from training.optimizer_public_common import PublicStep, PublicStepOut
 from training.host.optimizer_public_host import (
-    public_step_host, public_clip_host, public_accumulate_host, host_download, host_upload, host_open, host_close,
+    public_step_host, public_io_host, public_clip_host, public_accumulate_host, host_download, host_upload,
+    host_open, host_close,
 )
 
 
@@ -46,10 +47,7 @@ struct HostOptKernels(OptKernels):
 
     @staticmethod
     def io(req: PublicStep, op_code: Int, tensor: Int) raises -> Tuple[Int, Int]:
-        if op_code != 0:
-            raise Error("RuntimeError: mojolearn optimizer: this build has no device-resident parameter "
-                        "entries (a CPU-only install)")
-        return (req.handle, 0)
+        return public_io_host(req, op_code, tensor)
 
     @staticmethod
     def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32) raises -> Tuple[Float32, Float32]:

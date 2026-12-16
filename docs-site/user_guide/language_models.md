@@ -139,7 +139,7 @@ are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` wei
 The `model_type` values the loader accepts, with their tokenizers, the safetensors storage types and the
 tokenizer patterns are listed in [What Mojolearn imports](import_formats.md).
 
-Transformer models (`CausalLM`, `ParallelCausalLM`) compute their matrix products under `fixed15_v1` by
+Transformer models (`CausalLM`) compute their matrix products under `fixed15_v1` by
 default: 15-bit integer codes with exact integer sums for the projections, the output head and the attention
 scores, while the attention context, norms, softmax and residuals stay float32. On SmolLM2-360M it changed
 held-out perplexity by +0.0006% (enwik8) and +0.0033% (pile_github) against FP32, and a 512-token prefill
