@@ -15,7 +15,10 @@
 #                                              its last job; the Mac watcher deletes it when the pod stops answering.
 #                                              Installs pixi and seeds the tools tree (/root/mojolearn) at CPC_TOOLS_REF
 #                                              (default: this checkout's HEAD; it must be pushed).
-#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]
+#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references]
+#                                              (--record-references: ORCHESTRATOR ONLY, with `native --filter`: the
+#                                              release checks' CPU-column recording run, MOJOLEARN_RELEASE_RECORD=1;
+#                                              each writes native/logs/<check>.kept/<name>.tsv and ends red, RECORDED)
 #                                              THE TIERS (lane w9-test-tiers; tools/ops/check_tiers.py), each over THE
 #                                              EVIDENCE TABLE (lane w26-evidence; tools/ops/verdict_table.py: a row whose
 #                                              key is unchanged is carried, never rerun; the job prints its plan first:
@@ -382,7 +385,7 @@ echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /p
     say "check a commit: tools/cpu_central.sh check <sha> [affected (default)|native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
     ;;
 check)
-    sha_in=${1:?check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
+    sha_in=${1:?check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references]}; shift
     suite=all; tier=affected
     case "${1:-}" in
         native|tools|all) suite=$1; tier=suite; shift ;;
@@ -390,7 +393,7 @@ check)
     esac
     [ "$tier" != release ] || [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] \
         || die "check <sha> release is the release's one strict run: MOJOLEARN_ORCHESTRATOR=1 (AGENTS.md RELEASE-ONLY WORK)"
-    jenv=(--env "CPU_CHECK_TIER=$tier"); cap=$NVC_CAP_MIN
+    jenv=(--env "CPU_CHECK_TIER=$tier"); cap=$NVC_CAP_MIN; recording=0; filtered=0
     while [ $# -gt 0 ]; do
         case "$1" in
             --since)
@@ -402,16 +405,26 @@ check)
                 # `select` reads it back). Checked here with the submit's own rule, before any box is touched.
                 f="${2:?--filter GLOBS}"; f="NC_FILTER=${f//\*/%}"
                 env_kv_ok "$f" || die "--filter ${2}: globs of letters, digits and _ . , : / @ + = - * only (no spaces or quotes)"
-                jenv+=(--env "$f"); shift 2 ;;
+                filtered=1; jenv+=(--env "$f"); shift 2 ;;
             --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--timeout S"; jenv+=(--env "NC_TIMEOUT=$2"); shift 2 ;;
+            --record-references)
+                # THE RECORDED REFERENCE of the release checks (tests/native/release_common.mojo): the CPU column's
+                # recording run, MOJOLEARN_RELEASE_RECORD=1 in the job's environment; each named check writes its
+                # reference into its results (native/logs/<check>.kept/<name>.tsv) and ends red, "RECORDED"
+                recording=1; jenv+=(--env "MOJOLEARN_RELEASE_RECORD=1"); shift ;;
             --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
             --all)
                 # the operator's word that the release carries nothing (every row really runs, every unit rebuilt)
                 [ "$tier" = release ] || die "--all is for the release tier"
                 jenv+=(--env "CPU_CHECK_ALL=1"); shift ;;
-            *) die "check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
+            *) die "check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references]: unexpected '$1'" ;;
         esac
     done
+    # a recording run is the orchestrator's, of the native suite, for the checks it names: never a tier's run (the
+    # release tier compares and records nothing; a tier would write its rows into the evidence table)
+    [ "$recording" = 0 ] || { [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] && [ "$tier" = suite ] && [ "$suite" = native ] \
+        && [ "$filtered" = 1 ]; } \
+        || die "--record-references: MOJOLEARN_ORCHESTRATOR=1 check <sha> native --filter <release checks> --record-references"
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
     choose_box
     need_box
