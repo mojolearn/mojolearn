@@ -61,7 +61,6 @@ from core.fn_entry_kit import (
 )
 from core.result_store import ResultArray
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_COLUMN_HOST
-from training.ce_weighted_fast import ce_weighted_fast
 from training.optimizer_config import optimizer_keyword_refusal
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_text import schema_float_repr
@@ -420,8 +419,11 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raise
     # door refused it with (training/optimizer_config.mojo). One address test per call; the unweighted path below
     # is unchanged.
     var weight = _arr(a, q, _A2)
-    if weight.address != 0:
-        comptime if MEMBER_ROUTE_MODE == 0 and not MEMBER_ROUTE_COLUMN_HOST:
+    # The fast body is in a fast-only module, imported directly under this branch (an import cannot sit inside the
+    # `if`); the address test is the same one test per call in either branch.
+    comptime if MEMBER_ROUTE_MODE == 0 and not MEMBER_ROUTE_COLUMN_HOST:
+        from training.ce_weighted_fast import ce_weighted_fast
+        if weight.address != 0:
             if len(weight.dims) != 1 or weight.dims[0] != vocab:
                 raise Error("ValueError: cross_entropy weight must be a 1-D float32 array of " + String(vocab)
                             + " class weights, got shape " + fn_shape_text(weight.dims))
@@ -441,7 +443,8 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raise
                 var w_at = r.alloc(0, List[Int]())
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=w_at)[] = Float64(w_loss)
             return
-        else:
+    else:
+        if weight.address != 0:
             optimizer_keyword_refusal("weight", "cross_entropy")
     # The loss scalar the table writes (the door's one-element array), and the gradient's buffer: dlogits with
     # return_grad, else the door's one-element scratch.
