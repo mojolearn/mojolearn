@@ -19,6 +19,9 @@ the members of core/schema/lm_causal.json and lm_tokenizer.json made by name.
   check_fingerprint        test_tokenizer_fingerprint (780, 779)
   check_tokenizer_devices  test_vdf2_tokmodel_device (938 941 940 939 937)
   check_bpe_devices        test_vdf_parallel_device (966 971 973)
+  check_tokenizer_json_forms  (2026-12-16, no old test) the tokenizer.json forms of SmolLM2 / StarCoder (a Digits
+                           step before the cut) and GPT-NeoX (added tokens inside the vocabulary, runs of spaces
+                           marked special false), ids worked by hand, on the linked column
 
 Sampled literal ids of the old fixture model are not carried over (another model); the rules they show are checked
 (an EOS row padded with pad_token_id after its EOS, lengths per row, ids among the top_k candidates of a uniform
@@ -36,7 +39,7 @@ from native.parity_c_common import (
 from native.parity_c_common2 import (
     scratch_dir, drop_dir, lm_write_model, lm_write_tokenizer_json, method_call, state_of, view_of, utf8_bytes,
     i64_bytes, i32_words, ids_block, text_of, text_field, attr_text, bytes_value, byte_tokens, JsonText, free_all,
-    write_text, same_bytes, dict_value, RESULT_DTYPE_TEXT,
+    write_text, same_bytes, dict_value, RESULT_DTYPE_TEXT, LM_BYTE_LEVEL_CUT,
 )
 from native.parity_a_files import sha256_hex  # the check's own SHA-256 (was core/sha256.mojo, the library's code)
 from mojo_api.values import MemberMatrix
@@ -598,7 +601,7 @@ def check_tokenizer_devices() raises:
         var vocab = (String(", \"th\": 256, \"he\": 257, \"the\": 258, \"") + sp + "t\": 259, \"" + sp
                      + "the\": 260, \"in\": 261, \"ing\": 262, \"ll\": 263, \"'s\": 264, \"<|endoftext|>\": 300")
         lm_write_tokenizer_json(directory, merges, vocab, String("[{\"content\": \"<|endoftext|>\", \"id\": 300}]"),
-                                String("null"))
+                                String("null"), String(LM_BYTE_LEVEL_CUT))
         var kc = kw_text("path", directory)
         kc.put_text("device", "cpu")
         var kg = kw_text("path", directory)
@@ -613,6 +616,89 @@ def check_tokenizer_devices() raises:
         finally:
             pb_free(cpu)
             pb_free(gpu)
+    finally:
+        drop_dir(directory)
+
+
+def _ids_of(raw: List[UInt8]) -> List[Int]:
+    """encode's I64 ids, little-endian words."""
+    var out = List[Int](capacity=len(raw) // 8)
+    for i in range(len(raw) // 8):  # small-loop(a few ids)
+        var v = 0
+        for b in range(8):  # small-loop(eight bytes)
+            v |= Int(raw[8 * i + b]) << (8 * b)
+        out.append(v)
+    return out^
+
+
+def _require_ids(got: List[Int], want: List[Int], what: String) raises:
+    var same = len(got) == len(want)
+    if same:
+        for i in range(len(want)):  # small-loop(a few ids)
+            if got[i] != want[i]:
+                same = False
+    if not same:
+        var g = String("")
+        for i in range(len(got)):  # small-loop(a few ids)
+            g += String(got[i]) + " "
+        raise Error(what + ": ids " + g + "differ from the ids worked by hand")
+
+
+def check_tokenizer_json_forms() raises:
+    """The tokenizer.json of the verify test identity.tokenizer-json.digits-added-holes
+    (core/schema/verify_lanes.d/tokenizer_json.json, whose note works the ids out): the 256 bytes at id = byte,
+    <|endoftext|> at 256 in the vocabulary and a special added token, 'he' 257 (merge 'h e'), NO id 258 (a hole),
+    'the' 259 (merge 't he'), three spaces at 261 and two at 262 added beyond the vocabulary, special false; the
+    pre_tokenizer Sequence[Digits(individual_digits true), ByteLevel]. Before 2026-12-16 the file was refused (the
+    Digits step; the ids after the added token not dense from 0). Asserted: the ids by hand with and without
+    allow_special, Digits keeping runs (individual_digits false) on the same text, decode rendering the added
+    tokens, the hole refused at decode, and the GPU column's ids equal to these (the check runs on every column)."""
+    var directory = scratch_dir(String("tokjson"))
+    try:
+        var added = String("[{\"id\": 256, \"content\": \"<|endoftext|>\", \"special\": true}, ")
+        added += "{\"id\": 261, \"content\": \"   \", \"special\": false}, {\"id\": 262, \"content\": \"  \", \"special\": false}]"
+        var vocab = String(", \"<|endoftext|>\": 256, \"he\": 257, \"the\": 259")
+        var merges = String("[\"h e\", \"t he\"]")
+        var individual = String("{\"type\": \"Sequence\", \"pretokenizers\": [{\"type\": \"Digits\", \"individual_digits\": ")
+        individual += "true}, {\"type\": \"ByteLevel\", \"add_prefix_space\": false, \"use_regex\": true}]}"
+        lm_write_tokenizer_json(directory, merges, vocab, added, String("null"), individual)
+        var tok = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
+        try:
+            var text = String("the 12a   5 x  y") + chr(0x663) + "4"
+            var want: List[Int] = [259, 32, 49, 50, 97, 261, 53, 32, 120, 262, 121, 217, 163, 52]
+            # not special: the space runs are matched without allow_special, as Hugging Face matches them always
+            _require_ids(_ids_of(_encode(tok, text, False)), want, "Digits + added tokens, allow_special False")
+            _require_ids(_ids_of(_encode(tok, text, True)), want, "Digits + added tokens, allow_special True")
+            var sp: List[Int] = [256, 257]
+            _require_ids(_ids_of(_encode(tok, String("<|endoftext|>he"), True)), sp, "the special token")
+            # " 5": a space before a digit is a piece of its own; "x1y22" each digit alone
+            var spaced: List[Int] = [32, 53, 120, 49, 121, 50, 50]
+            _require_ids(_ids_of(_encode(tok, String(" 5x1y22"), False)), spaced, "a space before a digit")
+            # decode renders the added tokens' contents and refuses the hole (id 258) by position
+            var back = _decode_fields(tok, String("decode_bytes"), i64_bytes(_ids3(256, 261, 257)))
+            require(len(back) > 0 and same_bytes(back[0].data, utf8_bytes(String("<|endoftext|>   he"))),
+                    "decode_bytes of 256 261 257 is not '<|endoftext|>   he'")
+            var refused = String("")
+            try:
+                _ = _decode_fields(tok, String("decode_bytes"), i64_bytes(_ids3(97, 258, 98)))
+            except error:
+                refused = String(error)
+            require(refused.find("at position 1") >= 0, "the hole 258 is not refused at position 1: " + refused)
+        finally:
+            pb_free(tok)
+        # individual_digits false: a run of numbers is one piece ("12" stays one pre-token: no merge, two ids; the
+        # run U+0663 '4' one pre-token)
+        var runs = String("{\"type\": \"Sequence\", \"pretokenizers\": [{\"type\": \"Digits\", \"individual_digits\": ")
+        runs += "false}, {\"type\": \"ByteLevel\", \"add_prefix_space\": false, \"use_regex\": true}]}"
+        lm_write_tokenizer_json(directory, merges, vocab, added, String("null"), runs)
+        var tok2 = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
+        try:
+            var text2 = String("the 12a ") + chr(0x663) + "4"
+            # pieces 'the ', '12', 'a ', U+0663 '4': 'the' ' ' '1' '2' 'a' ' ' D9 A3 '4'
+            var want2: List[Int] = [259, 32, 49, 50, 97, 32, 217, 163, 52]
+            _require_ids(_ids_of(_encode(tok2, text2, False)), want2, "Digits keeping runs")
+        finally:
+            pb_free(tok2)
     finally:
         drop_dir(directory)
 
@@ -760,8 +846,10 @@ def _run(mut failures: Failures, name: String, which: Int):
             check_fingerprint()
         elif which == 6:
             check_tokenizer_devices()
-        else:
+        elif which == 7:
             check_bpe_devices()
+        else:
+            check_tokenizer_json_forms()
     except error:
         failures.note(name, error)
 
@@ -769,7 +857,7 @@ def _run(mut failures: Failures, name: String, which: Int):
 def run_checks() raises:
     var failures = Failures()
     var names: List[String] = ["counts", "eos", "failed_read", "positions", "checkpoint_policy", "fingerprint",
-                               "tokenizer_devices", "bpe_devices"]
-    for k in range(len(names)):  # small-loop(8 checks)
+                               "tokenizer_devices", "bpe_devices", "tokenizer_json_forms"]
+    for k in range(len(names)):  # small-loop(9 checks)
         _run(failures, names[k], k)
     failures.raise_if_any(String("parity_c lm"))
