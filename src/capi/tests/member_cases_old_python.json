@@ -1785,7 +1785,7 @@
      "expect": [{"same_as": "$np"}]}
    ]},
   {"name": "py_numeric_label_dtypes_through_the_model_file",
-   "fixture": "test_runtime.py test_numeric_label_dtypes_round_trip, through the MODEL FILE (mojolearn_model_save / _load, which every adapter's pickle of a class with a model file takes): a LogisticRegression fitted on int32 labels 1 / 4 and a GaussianNB fitted on uint8 labels 3 / 7 / 9 answer classes_ and predict in the labels' dtype before the save, after the load and after a save and load of the loaded state (the file's classes_dtype member); a VotingClassifier over both fitted on the int32 labels answers predict in int32 after its mojolearn-meta-1 file is loaded (the format's version 3 label dtype word). Was int64 / uint8 lost after a load: the class table holds int64 words",
+   "fixture": "test_runtime.py test_numeric_label_dtypes_round_trip, through the MODEL FILE (mojolearn_model_save / _load, which every adapter's pickle of a class with a model file takes): a LogisticRegression fitted on int32 labels 1 / 4 and a DecisionTreeClassifier (model format mojolearn-randomforest-1; GaussianNB has no model file: capi/mojolearn_api.json model_format null) fitted on uint8 labels 3 / 7 / 9 answer classes_ and predict in the labels' dtype before the save, after the load and after a save and load of the loaded state (the file's classes_dtype member); a VotingClassifier over both fitted on the int32 labels answers predict in int32 after its mojolearn-meta-1 file is loaded (the format's version 3 label dtype word). Was int64 / uint8 lost after a load: the class table holds int64 words",
    "calls": [
     {"make": {"estimator": "LogisticRegression", "construct": [{"param": "max_iter", "kind": "int", "value": 100}]}, "as": "$n"},
     {"method": "fit", "on": "$n", "arrays": [{"key": "X", "dtype": "F64", "shape": [12, 3], "data": [0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0]}, {"key": "y", "dtype": "I32", "shape": [12], "data": [1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4]}]},
@@ -1801,7 +1801,7 @@
     {"load": "$nf2", "as": "$nl2"},
     {"method": "predict", "on": "$nl2", "arrays": [{"key": "X", "dtype": "F64", "shape": [12, 3], "data": [0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0]}],
      "expect": [{"dtype": "I32", "shape": [12]}, {"same_as": "$np"}]},
-    {"make": {"estimator": "GaussianNB"}, "as": "$u"},
+    {"make": {"estimator": "DecisionTreeClassifier", "construct": [{"param": "random_state", "kind": "int", "value": 0}]}, "as": "$u"},
     {"method": "fit", "on": "$u", "arrays": [{"key": "X", "dtype": "F64", "shape": [12, 3], "data": [0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0]}, {"key": "y", "dtype": "U8", "shape": [12], "data": [3, 7, 9, 3, 7, 9, 3, 7, 9, 3, 7, 9]}]},
     {"present": "classes_", "on": "$u", "expect": [{"of": "classes_", "dtype": "U8", "values": [3, 7, 9]}]},
     {"method": "predict", "on": "$u", "as": "$up", "arrays": [{"key": "X", "dtype": "F64", "shape": [12, 3], "data": [0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0]}],

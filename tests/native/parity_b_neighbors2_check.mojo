@@ -39,7 +39,7 @@ with no successor check (ids of checks-b-work/missing.tsv in brackets), driven b
   check_text_form_after_load     (w22-core) LogisticRegression on text labels given as objects / as a fixed-width
                                  array: classes_' form word and predict's texts kept after a model-file load and after
                                  the loaded state's state blob is loaded
-  check_label_dtype_after_load   LogisticRegression on int32 labels 1 / 4, GaussianNB on uint8 labels 3 / 7: predict
+  check_label_dtype_after_load   LogisticRegression on int32 labels 1 / 4, DecisionTreeClassifier on uint8 labels 3 / 7: predict
                                  answers the labels' dtype and values after a model-file load (the file's
                                  classes_dtype member) and after the loaded state's state blob is loaded; was int64
 
@@ -534,7 +534,8 @@ def check_label_dtype_after_load() raises:
         i32.append(UInt8(0))
     _label_dtype_round(String("LogisticRegression"), i32, MEMBER_I32, String("int32"))
     var u8: List[UInt8] = [UInt8(3), UInt8(3), UInt8(7), UInt8(7)]
-    _label_dtype_round(String("GaussianNB"), u8, MEMBER_U8, String("uint8"))
+    # DecisionTreeClassifier: a classifier with a model file (mojolearn-randomforest-1); GaussianNB has none
+    _label_dtype_round(String("DecisionTreeClassifier"), u8, MEMBER_U8, String("uint8"))
 
 
 def check_radius_fingerprint() raises:
