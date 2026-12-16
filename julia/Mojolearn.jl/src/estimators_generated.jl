@@ -5527,7 +5527,7 @@ const _KW_DOCS = String[
     "- `nonlinearity` (default `\"tanh\"`): Unused by this model; accepted for a common signature.",
     "- `predict_chunk` (default `4096`): Rows processed per chunk at prediction time.",
     "- `lr_schedule` (default `nothing`): A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.",
-    "- `output` (default `\"final\"`): 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of: \"final\", \"sequence\".",
+    "- `output` (default `\"final\"`): 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). One of: \"final\", \"sequence\".",
     "- `bidirectional` (default `false`): Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.",
     "- `dropout` (default `0.0`): Dropout on the output of every layer but the last, during fit only.",
     "- `bias` (default `true`): False: the recurrent layers have no biases (the head keeps its own).",

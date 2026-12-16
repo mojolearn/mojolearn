@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 63601473735294250
+const schemaHash int64 = 467527544695678062
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -35421,7 +35421,7 @@ type LSTMRegressorParams struct {
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
-	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of 'final', 'sequence'. Default: 'final'.
+	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). One of 'final', 'sequence'. Default: 'final'.
 	Bidirectional      Opt[bool]    `ml:"bidirectional"`       // Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Default: False.
 	Dropout            Opt[float64] `ml:"dropout"`             // Dropout on the output of every layer but the last, during fit only. Default: 0.0.
 	Bias               Opt[bool]    `ml:"bias"`                // False: the recurrent layers have no biases (the head keeps its own). Default: True.
@@ -35566,7 +35566,7 @@ type LSTMClassifierParams struct {
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
-	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of 'final', 'sequence'. Default: 'final'.
+	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). One of 'final', 'sequence'. Default: 'final'.
 	Bidirectional      Opt[bool]    `ml:"bidirectional"`       // Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Default: False.
 	Dropout            Opt[float64] `ml:"dropout"`             // Dropout on the output of every layer but the last, during fit only. Default: 0.0.
 	Bias               Opt[bool]    `ml:"bias"`                // False: the recurrent layers have no biases (the head keeps its own). Default: True.
@@ -35715,7 +35715,7 @@ type GRURegressorParams struct {
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
-	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of 'final', 'sequence'. Default: 'final'.
+	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). One of 'final', 'sequence'. Default: 'final'.
 	Bidirectional      Opt[bool]    `ml:"bidirectional"`       // Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Default: False.
 	Dropout            Opt[float64] `ml:"dropout"`             // Dropout on the output of every layer but the last, during fit only. Default: 0.0.
 	Bias               Opt[bool]    `ml:"bias"`                // False: the recurrent layers have no biases (the head keeps its own). Default: True.
@@ -35860,7 +35860,7 @@ type GRUClassifierParams struct {
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
-	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of 'final', 'sequence'. Default: 'final'.
+	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). One of 'final', 'sequence'. Default: 'final'.
 	Bidirectional      Opt[bool]    `ml:"bidirectional"`       // Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Default: False.
 	Dropout            Opt[float64] `ml:"dropout"`             // Dropout on the output of every layer but the last, during fit only. Default: 0.0.
 	Bias               Opt[bool]    `ml:"bias"`                // False: the recurrent layers have no biases (the head keeps its own). Default: True.
@@ -36009,7 +36009,7 @@ type RNNRegressorParams struct {
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
-	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of 'final', 'sequence'. Default: 'final'.
+	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). One of 'final', 'sequence'. Default: 'final'.
 	Bidirectional      Opt[bool]    `ml:"bidirectional"`       // Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Default: False.
 	Dropout            Opt[float64] `ml:"dropout"`             // Dropout on the output of every layer but the last, during fit only. Default: 0.0.
 	Bias               Opt[bool]    `ml:"bias"`                // False: the recurrent layers have no biases (the head keeps its own). Default: True.
@@ -36154,7 +36154,7 @@ type RNNClassifierParams struct {
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
-	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of 'final', 'sequence'. Default: 'final'.
+	Output             Opt[string]  `ml:"output"`              // 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). One of 'final', 'sequence'. Default: 'final'.
 	Bidirectional      Opt[bool]    `ml:"bidirectional"`       // Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Default: False.
 	Dropout            Opt[float64] `ml:"dropout"`             // Dropout on the output of every layer but the last, during fit only. Default: 0.0.
 	Bias               Opt[bool]    `ml:"bias"`                // False: the recurrent layers have no biases (the head keeps its own). Default: True.

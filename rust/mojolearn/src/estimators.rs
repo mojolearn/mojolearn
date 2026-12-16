@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 63601473735294250;
+pub const SCHEMA_HASH: i64 = 467527544695678062;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -22624,7 +22624,7 @@ impl LSTMRegressorBuilder {
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
+        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
         #[doc = " Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Python default: `False`."] bidirectional(bool) c"bidirectional" => |value| Value::Bool(value);
         #[doc = " Dropout on the output of every layer but the last, during fit only. Python default: `0.0`."] dropout(f64) c"dropout" => |value| Value::Float(value);
         #[doc = " False: the recurrent layers have no biases (the head keeps its own). Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);
@@ -22707,7 +22707,7 @@ impl LSTMClassifierBuilder {
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
+        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
         #[doc = " Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Python default: `False`."] bidirectional(bool) c"bidirectional" => |value| Value::Bool(value);
         #[doc = " Dropout on the output of every layer but the last, during fit only. Python default: `0.0`."] dropout(f64) c"dropout" => |value| Value::Float(value);
         #[doc = " False: the recurrent layers have no biases (the head keeps its own). Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);
@@ -22794,7 +22794,7 @@ impl GRURegressorBuilder {
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
+        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
         #[doc = " Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Python default: `False`."] bidirectional(bool) c"bidirectional" => |value| Value::Bool(value);
         #[doc = " Dropout on the output of every layer but the last, during fit only. Python default: `0.0`."] dropout(f64) c"dropout" => |value| Value::Float(value);
         #[doc = " False: the recurrent layers have no biases (the head keeps its own). Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);
@@ -22877,7 +22877,7 @@ impl GRUClassifierBuilder {
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
+        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
         #[doc = " Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Python default: `False`."] bidirectional(bool) c"bidirectional" => |value| Value::Bool(value);
         #[doc = " Dropout on the output of every layer but the last, during fit only. Python default: `0.0`."] dropout(f64) c"dropout" => |value| Value::Float(value);
         #[doc = " False: the recurrent layers have no biases (the head keeps its own). Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);
@@ -22964,7 +22964,7 @@ impl RNNRegressorBuilder {
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
+        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
         #[doc = " Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Python default: `False`."] bidirectional(bool) c"bidirectional" => |value| Value::Bool(value);
         #[doc = " Dropout on the output of every layer but the last, during fit only. Python default: `0.0`."] dropout(f64) c"dropout" => |value| Value::Float(value);
         #[doc = " False: the recurrent layers have no biases (the head keeps its own). Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);
@@ -23047,7 +23047,7 @@ impl RNNClassifierBuilder {
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
+        #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
         #[doc = " Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``. Python default: `False`."] bidirectional(bool) c"bidirectional" => |value| Value::Bool(value);
         #[doc = " Dropout on the output of every layer but the last, during fit only. Python default: `0.0`."] dropout(f64) c"dropout" => |value| Value::Float(value);
         #[doc = " False: the recurrent layers have no biases (the head keeps its own). Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);

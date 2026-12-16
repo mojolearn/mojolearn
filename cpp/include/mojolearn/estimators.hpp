@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 63601473735294250LL;
+inline constexpr std::int64_t schema_hash = 467527544695678062LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -14014,7 +14014,7 @@ public:
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> predict_chunk;  ///< int, default 4096: Rows processed per chunk at prediction time.
         std::optional<Value> lr_schedule;  ///< estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
-        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes).
         std::optional<Value> bidirectional;  ///< bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
         std::optional<Value> dropout;  ///< float, default 0.0: Dropout on the output of every layer but the last, during fit only.
         std::optional<Value> bias;  ///< bool, default True: False: the recurrent layers have no biases (the head keeps its own).
@@ -14091,7 +14091,7 @@ public:
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> predict_chunk;  ///< int, default 4096: Rows processed per chunk at prediction time.
         std::optional<Value> lr_schedule;  ///< estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
-        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes).
         std::optional<Value> bidirectional;  ///< bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
         std::optional<Value> dropout;  ///< float, default 0.0: Dropout on the output of every layer but the last, during fit only.
         std::optional<Value> bias;  ///< bool, default True: False: the recurrent layers have no biases (the head keeps its own).
@@ -14172,7 +14172,7 @@ public:
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> predict_chunk;  ///< int, default 4096: Rows processed per chunk at prediction time.
         std::optional<Value> lr_schedule;  ///< estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
-        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes).
         std::optional<Value> bidirectional;  ///< bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
         std::optional<Value> dropout;  ///< float, default 0.0: Dropout on the output of every layer but the last, during fit only.
         std::optional<Value> bias;  ///< bool, default True: False: the recurrent layers have no biases (the head keeps its own).
@@ -14249,7 +14249,7 @@ public:
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> predict_chunk;  ///< int, default 4096: Rows processed per chunk at prediction time.
         std::optional<Value> lr_schedule;  ///< estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
-        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes).
         std::optional<Value> bidirectional;  ///< bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
         std::optional<Value> dropout;  ///< float, default 0.0: Dropout on the output of every layer but the last, during fit only.
         std::optional<Value> bias;  ///< bool, default True: False: the recurrent layers have no biases (the head keeps its own).
@@ -14330,7 +14330,7 @@ public:
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> predict_chunk;  ///< int, default 4096: Rows processed per chunk at prediction time.
         std::optional<Value> lr_schedule;  ///< estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
-        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes).
         std::optional<Value> bidirectional;  ///< bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
         std::optional<Value> dropout;  ///< float, default 0.0: Dropout on the output of every layer but the last, during fit only.
         std::optional<Value> bias;  ///< bool, default True: False: the recurrent layers have no biases (the head keeps its own).
@@ -14407,7 +14407,7 @@ public:
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> predict_chunk;  ///< int, default 4096: Rows processed per chunk at prediction time.
         std::optional<Value> lr_schedule;  ///< estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
-        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;  ///< str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes).
         std::optional<Value> bidirectional;  ///< bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
         std::optional<Value> dropout;  ///< float, default 0.0: Dropout on the output of every layer but the last, during fit only.
         std::optional<Value> bias;  ///< bool, default True: False: the recurrent layers have no biases (the head keeps its own).

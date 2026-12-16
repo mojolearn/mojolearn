@@ -26,7 +26,7 @@ lstm_regressor(hidden_size = 16, num_layers = 1, optimizer = "adam",
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{predict_chunk}{Rows processed per chunk at prediction time (default 4096).}
 \item{lr_schedule}{A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step (default NULL).}
-\item{output}{'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step) (default "final").}
+\item{output}{'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). 'sequence': one prediction a step: y holds one target (a classifier: one label of any type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not read. predict then answers (n_samples, n_timesteps) and predict_proba (n_samples, n_timesteps, n_classes) (default "final").}
 \item{bidirectional}{Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)`` (default FALSE).}
 \item{dropout}{Dropout on the output of every layer but the last, during fit only (default 0.0).}
 \item{bias}{False: the recurrent layers have no biases (the head keeps its own) (default TRUE).}
