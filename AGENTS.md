@@ -1151,10 +1151,9 @@ Each of these compiled badly or hung during the pre-0.8.67 integration. Follow
 them when writing Mojo; lanes do not compile, so the compiler will not catch
 them for you.
 
-- Never name a parameter or a local variable `out`. It is a reserved word (an argument
-  convention): as a parameter the compiler reports "expected argument name"; a local `out` is refused by the name
-  lint (`tools/mojo_name_lint.py`) before any compile. Use `dst` or `y_out` (2026-12-15: `var out` in
-  `tests/native/release_*.mojo`, found by the name lint and renamed before the compile in 8ae94f7b4e).
+- Never name a parameter `out`. It is a reserved word (an argument
+  convention), and the compiler reports "expected argument name". Use `dst`
+  or `y_out`. (A local variable named `out` compiles: the tree has thousands.)
 - A String has no `len()`: the compiler refuses it ("Mojo strings are UTF-8 encoded, so a single length is
   ambiguous"). Use `.byte_length()` for its bytes (2026-12-15: `src/mojo_api/capi_pack.mojo`, found by the whole
   adapter's `mojo precompile`, fixed in 6714915945).
