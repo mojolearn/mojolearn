@@ -6,10 +6,10 @@ function varargout = add_covariate_to_timeline(varargin)
 %     cv_id: an array (F64).
 %     cv_time: an array (F64).
 %     cv_values: an array (F64).
-%     id_col: Position of the id column of long_form (int, required).
-%     event_col: Position of the event column of long_form (int, required).
-%     start_col: Position of the start column (lifelines' default name 'start') (int, required).
-%     stop_col: Position of the stop column (lifelines' default name 'stop') (int, required).
+%     id_col: Position of the id column of long_form (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     event_col: Position of the event column of long_form (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     start_col: Position of the start column (lifelines' default name 'start') (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     stop_col: Position of the stop column (lifelines' default name 'stop') (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     add_enum: Also return each interval's number within its subject (1, 2, ...) (bool, default false).
 %     overwrite: Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table given by position has not (bool, default true).
 %     cumulative_sum: The covariates are the running sums of the changes (0 before the first) (bool, default false).

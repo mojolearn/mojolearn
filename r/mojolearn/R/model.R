@@ -1077,13 +1077,13 @@ held_params <- function(model) {
         id <- .ml_tensor_id(r$dsts[[i]])
         if (identical(id, 0)) NULL else .ml_tensor(model, id)
       },
-      int = .ml_int_out(r$dsts[[i]], o$name),
+      int = .ml_int_out(r$dsts[[i]], o$name, o$name %in% meth$position_outputs),
       state = if (is.null(r$dsts[[i]])) NULL else .ml_new_state_model(r$dsts[[i]], o$cls),
       tensors = if (is.null(fields[[o$name]])) NULL
                 else lapply(.ml_tensor_id(fields[[o$name]]), function(id) .ml_tensor(model, id)),
-      data = .ml_text_value(.ml_int_outs(fields[[o$name]], o$name), o$text),
+      data = .ml_text_value(.ml_int_outs(fields[[o$name]], o$name, o$name %in% meth$position_outputs), o$text),
       scalar = r$value,
-      array = .ml_int_outs(fields[[o$name]], o$name),
+      array = .ml_int_outs(fields[[o$name]], o$name, o$name %in% meth$position_outputs),
       NULL)
     if (o$kind %in% c("self", "none")) next
     if (!is.null(val)) values[[o$name]] <- val
@@ -1538,7 +1538,7 @@ is_live <- function(model) {
   if (is.null(fields)) return(NULL)
   # (several outputs arrive in Python's tuple order: lane thin8-g2, core8 g2b J6, the core keeps a RESULT's fields in
   # the schema's output order, `_result_in_output_order`; deleted: the reorder by the manifest's outputs here)
-  .ml_result_read(fields, pairs = meth$pairs)
+  .ml_result_read(fields, pairs = meth$pairs, positions = meth$position_outputs)
 }
 
 # THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
@@ -1555,15 +1555,17 @@ is_live <- function(model) {
 # THE NAME AN int64 FIELD IS ANSWERED BY (`.ml_int_answer`): its key's last segment that is not an item's position (an
 # item "<output>.<i>" of a list output is its output's), "" where every segment is one; `pairs` (the method's, a
 # splitter's split: c("train", "test")) names a pair's sides "<j>.0" / "<j>.1" (core member_result.mojo
-# `member_result_pairs`), both positions by the schema: an R integer.
-.ml_result_read <- function(fields, answer = TRUE, pairs = NULL) {
+# `member_result_pairs`), both positions by the schema: an R integer; a field named in `positions` (the method's
+# `position_outputs`: RandomStream.permutation's "values") is a position too.
+.ml_result_read <- function(fields, answer = TRUE, pairs = NULL, positions = NULL) {
   form <- attr(fields, "ml_form")
   kind <- if (is.null(form)) 1L else form[[1L]]
   nested <- !is.null(form) && form[[2L]] != 0L
   take <- if (answer) .ml_int_answer else function(x, name, position) x
   if (kind == 0L && !nested) {
-    return(if (length(fields) == 0L) NULL
-           else take(fields[[1L]], if (is.null(names(fields))) "" else names(fields)[[1L]], FALSE))
+    if (length(fields) == 0L) return(NULL)
+    one <- if (is.null(names(fields))) "" else names(fields)[[1L]]
+    return(take(fields[[1L]], one, nzchar(one) && one %in% positions))
   }
   out <- list()
   for (k in names(fields)) {
@@ -1572,7 +1574,7 @@ is_live <- function(model) {
     side <- !is.null(pairs) && length(segments) == 2L && all(item)
     leaf <- if (side) pairs[[as.integer(segments[[2L]]) + 1L]]
             else if (any(!item)) as.character(segments[!item][[sum(!item)]]) else ""
-    out <- .ml_place(out, segments, take(fields[[k]], leaf, side))
+    out <- .ml_place(out, segments, take(fields[[k]], leaf, side || (nzchar(leaf) && leaf %in% positions)))
   }
   if (nested) out <- .ml_nesting(out, attr(fields, "ml_nesting"), attr(fields, "ml_nesting_forms"),
                                  attr(fields, "ml_nesting_counts"))
@@ -1915,7 +1917,8 @@ is_live <- function(model) {
     if (is.list(out)) return(out)
   }
   # (an int64 output, the core's words in the dst: answered by the output's name before `.ml_output` names it)
-  .ml_output(model, method, m[[6L]], .ml_int_out(out, if (outs$n >= 1L) outs$names[[1L]] else ""), X)
+  first <- if (outs$n >= 1L) outs$names[[1L]] else ""
+  .ml_output(model, method, m[[6L]], .ml_int_out(out, first, first %in% meth$position_outputs), X)
 }
 
 # thin3-g2 (manifest "iterated": LeavePOut.split over split_window; put back after thin2-core, whose split_window
@@ -2042,13 +2045,16 @@ is_live <- function(model) {
     # lane adapters-thin K2: THE LIST FORM, a list of one matrix per output, read by the one nested reader)
     # (an int64 output, the core's words in the dst: answered by the output's name, `.ml_int_out`, here and below)
     one <- if (length(r$outputs) == 0L && !is.null(r$fields)) .ml_form_answer(r$fields)
-           else .ml_int_out(r$outputs[[1L]], if (outs$n >= 1L) outs$names[[1L]] else "")
+           else .ml_int_out(r$outputs[[1L]], if (outs$n >= 1L) outs$names[[1L]] else "",
+                            outs$n >= 1L && outs$names[[1L]] %in% meth$position_outputs)
     if (is.list(one) && !is.data.frame(one)) return(one)
     return(.ml_output(model, method, m[[6L]], one, X))
   }
   out <- r$outputs
   names(out) <- outs$names[seq_len(n_dst)]
-  for (k in seq_along(out)) out[k] <- list(.ml_int_out(out[[k]], names(out)[[k]]))
+  for (k in seq_along(out)) {
+    out[k] <- list(.ml_int_out(out[[k]], names(out)[[k]], names(out)[[k]] %in% meth$position_outputs))
+  }
   out
 }
 

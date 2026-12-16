@@ -880,6 +880,48 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
     return heads[0].copy()
 
 
+def member_host_nested_param(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                             key: String) -> Tuple[Int, Int]:
+    """(2026-12-16) The (estimator index, param index) a nested key "a__b__leaf" names, the path walked through each
+    nested state's values as `_set_nested` walks it, so a caller of another index base has the leaf's "positions" mark
+    read where it is set (capi set_params and a search's grid). (-1, -1) for a key with no "__", a step that names no
+    state, a state made without a name, or a leaf the schema does not have: the set itself refuses those in its own
+    words. Once per nested key of a call given a base; nothing for a 0-based caller."""
+    var cut = _last_cut(key)
+    if cut < 0:
+        return (-1, -1)
+    var path = String(key[byte=0:cut])
+    var leaf = String(key[byte=cut + 2:])
+    try:
+        var heads = List[String]()
+        var rest = path.copy()
+        while True:  # small-loop(the depth of one path)
+            var at = rest.find("__")
+            if at < 0:
+                heads.append(rest.copy())
+                break
+            heads.append(String(rest[byte=0:at]))
+            var tail = String(rest[byte=at + 2:])
+            rest = tail^
+        var handle = _nested_handle(e, keys, values, heads[0], key)
+        for d in range(1, len(heads)):  # small-loop(the depth of one path)
+            var entry = _newest_entry(handle)
+            ref inner = schema_estimator_ref(entry[].record.index)[]
+            var inner_keys = entry[].record.keys.copy()
+            var inner_values = entry[].record.values.copy()
+            handle = _nested_handle(inner, inner_keys, inner_values, heads[d], key)
+        var deepest = _newest_entry(handle)
+        if not deepest[].record.named():
+            return (-1, -1)
+        ref de = schema_estimator_ref(deepest[].record.index)[]
+        for j in range(len(de.params)):  # small-loop(the nested estimator's params)
+            if de.params[j].name == leaf:
+                return (deepest[].record.index, j)
+    except:
+        pass
+    return (-1, -1)
+
+
 def _newest_entry(handle: Int) raises -> MemberStatePtr:
     """The table entry of `handle`, or of the replacement waiting on it (its newest values). Once per path step. Lane
     wire6: a nested state held by its holder after its C caller freed it (a conformal class's estimator) answers too."""

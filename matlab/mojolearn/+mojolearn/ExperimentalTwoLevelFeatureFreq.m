@@ -6,7 +6,7 @@ classdef ExperimentalTwoLevelFeatureFreq < mojolearn.Model
 %   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):
-%     sources: At least two distinct column indices holding dense category codes 0..k-1 (array|tuple, required).
+%     sources: At least two distinct column indices holding dense category codes 0..k-1 (array|tuple, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     learning_rate: The learning rate (float, default 0.03).
 %     l2_leaf_reg: The L2 leaf regularization (float, default 3.0).
 %     random_state: Random seed (int, default 0).

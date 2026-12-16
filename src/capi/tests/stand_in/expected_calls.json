@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 581606989311056256,
+ "schema_hash": 664710362400824049,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -2778,249 +2778,6 @@
     ],
     [
      "value fs",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "survival.add_covariate_to_timeline",
-   "module": "survival",
-   "name": "add_covariate_to_timeline",
-   "shape": [
-    3,
-    false,
-    [
-     "int",
-     "int",
-     "int",
-     "int"
-    ],
-    [
-     "bool",
-     "float",
-     "str"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "long_form",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "cv_id",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "cv_time",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      21.0,
-      22.0,
-      23.0
-     ],
-     "offset": 20,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "cv_values",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       31.0,
-       32.0
-      ],
-      [
-       33.0,
-       34.0
-      ]
-     ],
-     "offset": 30,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "id_col",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "event_col",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "start_col",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "stop_col",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "add_enum",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    },
-    {
-     "name": "cumulative_sum_prefix",
-     "kind": "str",
-     "value": "a",
-     "required": false
-    },
-    {
-     "name": "delay",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "long_form",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 2,
-     "sparse": false
-    },
-    {
-     "name": "covariates",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 2,
-     "sparse": false
-    },
-    {
-     "name": "enum",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function survival.add_covariate_to_timeline",
-     []
-    ],
-    [
-     "array long_form",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "array cv_id",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "array cv_time",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=66"
-     ]
-    ],
-    [
-     "array cv_values",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=130"
-     ]
-    ],
-    [
-     "value id_col",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value event_col",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value start_col",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value stop_col",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value add_enum",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ],
-    [
-     "value cumulative_sum_prefix",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ],
-    [
-     "value delay",
      [
       "kind=FLOAT",
       "number=0.5"
@@ -7756,6 +7513,77 @@
      ]
     ]
    ]
+  },
+  {
+   "path": "image.spline_filter",
+   "module": "image",
+   "name": "spline_filter",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "int"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "input",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "order",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "out",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function image.spline_filter",
+     []
+    ],
+    [
+     "array input",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "value order",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
   }
  ],
  "estimators": [
@@ -7902,65 +7730,6 @@
      [
       "kind=TEXT",
       "text=breslow"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "ComBat",
-   "shape": [
-    [
-     "int"
-    ],
-    [
-     "bool",
-     "float"
-    ]
-   ],
-   "values": [
-    {
-     "name": "batch_col",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "eb",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    },
-    {
-     "name": "ref_batch",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct ComBat",
-     []
-    ],
-    [
-     "value batch_col",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value eb",
-     [
-      "kind=BOOL",
-      "number=0"
-     ]
-    ],
-    [
-     "value ref_batch",
-     [
-      "kind=FLOAT",
-      "number=0.5"
      ]
     ]
    ]
@@ -9083,6 +8852,65 @@
      [
       "kind=INT",
       "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "BatchNorm2d",
+   "shape": [
+    [
+     "int"
+    ],
+    [
+     "bool",
+     "float"
+    ]
+   ],
+   "values": [
+    {
+     "name": "num_features",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "eps",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "affine",
+     "kind": "bool",
+     "value": false,
+     "required": false
+    }
+   ],
+   "expect": [
+    [
+     "construct BatchNorm2d",
+     []
+    ],
+    [
+     "value num_features",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value eps",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value affine",
+     [
+      "kind=BOOL",
+      "number=0"
      ]
     ]
    ]
@@ -11285,50 +11113,6 @@
     {
      "name": "stop",
      "kind": "array",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "survival.add_covariate_to_timeline",
-   "arrays": [
-    {
-     "name": "long_form",
-     "optional": false
-    },
-    {
-     "name": "cv_id",
-     "optional": false
-    },
-    {
-     "name": "cv_time",
-     "optional": false
-    },
-    {
-     "name": "cv_values",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "long_form",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 2,
-     "sparse": false
-    },
-    {
-     "name": "covariates",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 2,
-     "sparse": false
-    },
-    {
-     "name": "enum",
-     "kind": "data",
      "dtype": "F64",
      "rank": 1,
      "sparse": false
@@ -14665,19 +14449,6 @@
      "kind": "array",
      "dtype": "F32",
      "rank": 2,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "manifold.diffusion_pseudotime",
-   "arrays": [],
-   "outputs": [
-    {
-     "name": "pseudotime",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
      "sparse": false
     }
    ]

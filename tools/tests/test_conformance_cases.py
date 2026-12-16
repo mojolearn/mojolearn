@@ -234,7 +234,11 @@ def test_the_repository_proof_cases_pass_the_manifest():
     kinds = {r["match"] for rec in records for c in rec["calls"] for r in c["refusal"]}
     assert {"text", "prefix", "contains"} <= kinds
     assert any(rec["files"] for rec in records)
-    assert any(x["column"] != "any" for rec in records for c in rec["calls"] for x in c["refusal"])
+    # a refusal expected on one column only: the proof cases hold none since the CPU library serves every session
+    # tensor (2026-12-16); the cases ported from the old package's tests do
+    old = cc.member_records([(lane, doc) for lane, doc in cc.member_case_files(cc.TESTS_DIR) if lane == "old_python"],
+                            manifest)
+    assert any(x["column"] != "any" for rec in old for c in rec["calls"] for x in c["refusal"])
 
 
 def test_records_survive_a_deep_copy_of_their_input():

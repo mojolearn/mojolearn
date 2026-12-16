@@ -4031,9 +4031,9 @@ const _KW_DOCS = String[
     "- `ties` (default `\"efron\"`): Handling of tied event times (lifelines uses Efron's; R's coxph offers both). One of: \"efron\", \"breslow\".",
     "- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: \"fast\", \"identical\". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).",
     "- `device` (default `nothing`): Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. One of: \"gpu\", \"cpu\". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).",
-    "- `batch_col` (required): Position of the column holding each subject's site (batch) label.",
-    "- `categorical_cols` (default `nothing`): Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order).",
-    "- `continuous_cols` (default `nothing`): Positions of the continuous covariates to preserve (each enters the model linearly).",
+    "- `batch_col` (required): Position of the column holding each subject's site (batch) label. A position, counted from 1 as Julia counts (0 and negative values are refused).",
+    "- `categorical_cols` (default `nothing`): Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order). A position, counted from 1 as Julia counts (0 and negative values are refused).",
+    "- `continuous_cols` (default `nothing`): Positions of the continuous covariates to preserve (each enters the model linearly). A position, counted from 1 as Julia counts (0 and negative values are refused).",
     "- `eb` (default `true`): Empirical Bayes estimates of the site effects; False uses the least-squares estimates.",
     "- `parametric` (default `true`): Parametric priors (normal and inverse-gamma); False uses the non-parametric estimate over the other features.",
     "- `mean_only` (default `false`): Adjust the site means only, not the variances (set when a site has one subject).",
@@ -4556,8 +4556,8 @@ const _KW_DOCS = String[
     "- `bootstrap_type` (default `nothing`): None under SymmetricTree is 'Bayesian' (CatBoost's GPU default). One of: \"Bayesian\", \"Bernoulli\", \"Poisson\", \"No\".",
     "- `bagging_temperature` (default `1.0`): Read by bootstrap_type='Bayesian' only.",
     "- `subsample` (default `nothing`): Read by Bernoulli and Poisson only (default 0.66).",
-    "- `cat_features` (default `nothing`): Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table.",
-    "- `one_hot_features` (default `nothing`): Column indices to one-hot encode.",
+    "- `cat_features` (default `nothing`): Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table. A position, counted from 1 as Julia counts (0 and negative values are refused).",
+    "- `one_hot_features` (default `nothing`): Column indices to one-hot encode. A position, counted from 1 as Julia counts (0 and negative values are refused).",
     "- `od_type` (default `nothing`): The overfitting detector.",
     "- `od_pvalue` (default `nothing`): IncToDec's threshold.",
     "- `od_wait` (default `nothing`): Iterations without a new best before stopping, default 20.",
@@ -4637,7 +4637,7 @@ const _KW_DOCS = String[
     "- `l2_leaf_reg` (default `3.0`): The L2 leaf regularization.",
     "- `border_count` (default `128`): 1 to 255.",
     "- `numeric_mode` (default `nothing`): 'identical' or 'fast'; None uses the process default. One of: \"fast\", \"identical\". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).",
-    "- `sources` (required): At least two distinct column indices holding dense category codes 0..k-1.",
+    "- `sources` (required): At least two distinct column indices holding dense category codes 0..k-1. A position, counted from 1 as Julia counts (0 and negative values are refused).",
     "- `loss` (required): The loss the model was fitted with.",
     "- `text` (required): The model text (GradientBoosting.model_).",
     "- `n_features_in` (required): Number of input features; must agree with the model text.",
@@ -5395,7 +5395,7 @@ const _KW_DOCS = String[
     "- `device` (default `nothing`): Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of: \"gpu\", \"cpu\". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).",
     "- `cofactor` (default `5.0`): Every value is divided by ``cofactor`` before the arcsinh.",
     "- `target_sum` (default `nothing`): The total every row is scaled to.",
-    "- `columns` (default `nothing`): The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``.",
+    "- `columns` (default `nothing`): The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``. A position, counted from 1 as Julia counts (0 and negative values are refused).",
     "- `exclude_highly_expressed` (default `false`): Leave out of the totals every column that holds more than ``max_fraction`` of some row's total in the data seen in fit (Scanpy's rule; with ``columns``, the fraction is of the subset total).",
     "- `max_fraction` (default `0.05`): The fraction used by ``exclude_highly_expressed``.",
     "- `zero_center` (default `true`): Subtract each column's mean before scaling.",
@@ -6557,10 +6557,11 @@ _readings(::Type{Estimator{:HMC}}) = Dict{String,String}("model" => "estimator")
 _readings(::Type{Estimator{:NUTS}}) = Dict{String,String}("model" => "estimator")
 
 _answers(::Type{Estimator{:CoxTimeVaryingFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "hazard_ratios_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary_z_" => (:dense, _DTYPE_F64), "summary_p_" => (:dense, _DTYPE_F64), "summary_log2p_" => (:dense, _DTYPE_F64), "summary_exp_coef_lower_" => (:dense, _DTYPE_F64), "summary_exp_coef_upper_" => (:dense, _DTYPE_F64), "baseline_timeline_" => (:dense, _DTYPE_F64), "baseline_cumulative_hazard_" => (:dense, _DTYPE_F64), "baseline_survival_" => (:dense, _DTYPE_F64), "baseline_hazard_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64), "covariate_columns_" => (:dense, _DTYPE_I64), "strata_" => (:dense, _DTYPE_F64))
-const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none)
+const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none; position_params = String["event_col", "start_col", "stop_col", "id_col", "weights_col"])
 const _M_CoxTimeVaryingFitter_predict_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_partial_hazard", :one)
 const _M_CoxTimeVaryingFitter_predict_log_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_log_partial_hazard", :one)
 
+_position_params(::Type{Estimator{:ComBat}}) = ("batch_col", "categorical_cols", "continuous_cols",)
 _answers(::Type{Estimator{:ComBat}}) = Dict{String,Tuple}("batches_" => (:dense, _DTYPE_F64), "var_pooled_" => (:dense, _DTYPE_F64), "grand_mean_" => (:dense, _DTYPE_F64), "B_hat_" => (:dense, _DTYPE_F64), "gamma_star_" => (:dense, _DTYPE_F64), "delta_star_" => (:dense, _DTYPE_F64), "gamma_hat_" => (:dense, _DTYPE_F64), "delta_hat_" => (:dense, _DTYPE_F64), "gamma_bar_" => (:dense, _DTYPE_F64), "t2_" => (:dense, _DTYPE_F64), "a_prior_" => (:dense, _DTYPE_F64), "b_prior_" => (:dense, _DTYPE_F64), "feature_columns_" => (:dense, _DTYPE_I64), "categorical_levels_" => (:dense, _DTYPE_F64), "categorical_level_counts_" => (:dense, _DTYPE_I64), "mod_mean_" => (:dense, _DTYPE_F64))
 const _M_ComBat_fit = _Method("ComBat", "fit", :none)
 const _M_ComBat_fit_transform = _Method("ComBat", "fit_transform", :d)
@@ -7270,17 +7271,17 @@ fit!(model::STL, inner_iter = _UNSET, outer_iter = _UNSET; kwargs...) = _fit!(mo
 
 _answers(::Type{Estimator{:ExponentialSmoothing}}) = Dict{String,Tuple}("level_" => (:dense, _DTYPE_F32), "trend_" => (:dense, _DTYPE_F32), "season_" => (:dense, _DTYPE_F32), "sse_" => (:dense, _DTYPE_F32), "alpha_" => (:dense, _DTYPE_F32), "beta_" => (:dense, _DTYPE_F32), "gamma_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I32), "criterion_" => (:dense, _DTYPE_I32))
 const _M_ExponentialSmoothing_fit = _Method("ExponentialSmoothing", "fit", :none)
-const _M_ExponentialSmoothing_predict = _Method("ExponentialSmoothing", "predict", :k; call = :result)
+const _M_ExponentialSmoothing_predict = _Method("ExponentialSmoothing", "predict", :k; call = :result, position_params = String["index"])
 predict(model::ExponentialSmoothing, start = _UNSET, var"end" = _UNSET, index = _UNSET; kwargs...) = _apply(model, _M_ExponentialSmoothing_predict, nothing, nothing, nothing, _with_positional(kwargs, (start = start, var"end" = var"end", index = index,)))
-const _M_ExponentialSmoothing_forecast = _Method("ExponentialSmoothing", "forecast", :k; call = :result)
+const _M_ExponentialSmoothing_forecast = _Method("ExponentialSmoothing", "forecast", :k; call = :result, position_params = String["index"])
 forecast(model::ExponentialSmoothing, h = _UNSET, index = _UNSET; kwargs...) = _apply(model, _M_ExponentialSmoothing_forecast, nothing, nothing, nothing, _with_positional(kwargs, (h = h, index = index,)))
-const _M_ExponentialSmoothing_score = _Method("ExponentialSmoothing", "score", :one; call = :result)
+const _M_ExponentialSmoothing_score = _Method("ExponentialSmoothing", "score", :one; call = :result, position_params = String["index"])
 score(model::ExponentialSmoothing, index = _UNSET; kwargs...) = _apply(model, _M_ExponentialSmoothing_score, nothing, nothing, nothing, _with_positional(kwargs, (index = index,)))
-const _M_ExponentialSmoothing_get_level = _Method("ExponentialSmoothing", "get_level", :k; call = :result)
+const _M_ExponentialSmoothing_get_level = _Method("ExponentialSmoothing", "get_level", :k; call = :result, position_params = String["index"])
 get_level(model::ExponentialSmoothing, index = _UNSET; kwargs...) = _apply(model, _M_ExponentialSmoothing_get_level, nothing, nothing, nothing, _with_positional(kwargs, (index = index,)))
-const _M_ExponentialSmoothing_get_trend = _Method("ExponentialSmoothing", "get_trend", :k; call = :result)
+const _M_ExponentialSmoothing_get_trend = _Method("ExponentialSmoothing", "get_trend", :k; call = :result, position_params = String["index"])
 get_trend(model::ExponentialSmoothing, index = _UNSET; kwargs...) = _apply(model, _M_ExponentialSmoothing_get_trend, nothing, nothing, nothing, _with_positional(kwargs, (index = index,)))
-const _M_ExponentialSmoothing_get_season = _Method("ExponentialSmoothing", "get_season", :k; call = :result)
+const _M_ExponentialSmoothing_get_season = _Method("ExponentialSmoothing", "get_season", :k; call = :result, position_params = String["index"])
 get_season(model::ExponentialSmoothing, index = _UNSET; kwargs...) = _apply(model, _M_ExponentialSmoothing_get_season, nothing, nothing, nothing, _with_positional(kwargs, (index = index,)))
 
 _answers(::Type{Estimator{:AutoARIMA}}) = Dict{String,Tuple}("d_" => (:dense, _DTYPE_I64), "order_" => (:dense, _DTYPE_I64), "ic_" => (:dense, _DTYPE_F64), "models_state_" => (:dense, _DTYPE_F32), "models" => (:dense, _DTYPE_I64))
@@ -7349,7 +7350,7 @@ const _M_GradientBoostingRegressor_predict = _Method("GradientBoostingRegressor"
 const _M_GradientBoostingRegressor_score = _Method("GradientBoostingRegressor", "score", :none)
 
 _answers(::Type{Estimator{:OrderedRMSE}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64))
-const _M_OrderedRMSE_fit = _Method("OrderedRMSE", "fit", :none)
+const _M_OrderedRMSE_fit = _Method("OrderedRMSE", "fit", :none; position_params = String["permutation"])
 const _M_OrderedRMSE_predict = _Method("OrderedRMSE", "predict", :one)
 const _M_OrderedRMSE_predict_proba = _Method("OrderedRMSE", "predict_proba", :k)
 const _M_OrderedRMSE_predict_classes = _Method("OrderedRMSE", "predict_classes", :one)
@@ -11352,7 +11353,7 @@ const _M_SpectralEmbedding_fit_transform = _Method("SpectralEmbedding", "fit_tra
 _answers(::Type{Estimator{:DiffusionMap}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32), "eigenvalues_" => (:dense, _DTYPE_F32))
 const _M_DiffusionMap_fit = _Method("DiffusionMap", "fit", :none)
 const _M_DiffusionMap_fit_transform = _Method("DiffusionMap", "fit_transform", :k)
-const _M_DiffusionMap_pseudotime = _Method("DiffusionMap", "pseudotime", :one; call = :result)
+const _M_DiffusionMap_pseudotime = _Method("DiffusionMap", "pseudotime", :one; call = :result, position_params = String["root"])
 pseudotime(model::DiffusionMap, root = _UNSET; kwargs...) = _apply(model, _M_DiffusionMap_pseudotime, nothing, nothing, nothing, _with_positional(kwargs, (root = root,)))
 
 const _M_KFold_split = _Method("KFold", "split", :none; call = :result)

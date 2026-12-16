@@ -4,7 +4,7 @@ function varargout = mutual_info_regression(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
 %     y: an array (F32).
-%     discrete_features: 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries) (str|bool|array|list, default "auto").
+%     discrete_features: 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries) (str|bool|array|list, default "auto"). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     n_neighbors: Number of neighbors, 1 to 32 (int() of the value) (int|float|bool, default 3).
 %     copy: Accepted for scikit-learn compatibility (X is never modified) (bool, default true).
 %     random_state: Seed of the tie-breaking noise; None is seed 0 (int|float|bool|None, default null).

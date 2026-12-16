@@ -153,10 +153,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := EcgHrvTimeDomain(typedArray(2, 0), EcgHrvTimeDomainFs(Float(0.5)))
 			return err
 		}, []typedLine{{"function ecg.hrv_time_domain", nil}, {"array qrs_locs", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"survival.add_covariate_to_timeline", func() error {
-			_, err := SurvivalAddCovariateToTimeline(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), typedArray(2, 30), SurvivalAddCovariateToTimelineIdCol(2), SurvivalAddCovariateToTimelineEventCol(2), SurvivalAddCovariateToTimelineStartCol(2), SurvivalAddCovariateToTimelineStopCol(2), SurvivalAddCovariateToTimelineAddEnum(true), SurvivalAddCovariateToTimelineCumulativeSumPrefix("a"), SurvivalAddCovariateToTimelineDelay(0.5))
-			return err
-		}, []typedLine{{"function survival.add_covariate_to_timeline", nil}, {"array long_form", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array cv_id", []string{"rank=1", "shape=3", "sum=36"}}, {"array cv_time", []string{"rank=1", "shape=3", "sum=66"}}, {"array cv_values", []string{"rank=2", "shape=2x2", "sum=130"}}, {"value id_col", []string{"kind=INT", "integer=2"}}, {"value event_col", []string{"kind=INT", "integer=2"}}, {"value start_col", []string{"kind=INT", "integer=2"}}, {"value stop_col", []string{"kind=INT", "integer=2"}}, {"value add_enum", []string{"kind=BOOL", "number=1"}}, {"value cumulative_sum_prefix", []string{"kind=TEXT", "text=a"}}, {"value delay", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"survival.schoenfeld_residuals", func() error {
 			_, err := SurvivalSchoenfeldResiduals(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(2, 50), typedArray(1, 60), typedArray(1, 70), typedArray(1, 80), nil, SurvivalSchoenfeldResidualsTies("breslow"))
 			return err
@@ -322,6 +318,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := ImageMapCoordinates(typedArray(1, 0), typedArray(1, 10), ImageMapCoordinatesOrder(2), ImageMapCoordinatesCval(Float(0.5)), ImageMapCoordinatesPrefilter(false))
 			return err
 		}, []typedLine{{"function image.map_coordinates", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"array coordinates", []string{"rank=1", "shape=3", "sum=36"}}, {"value order", []string{"kind=INT", "integer=2"}}, {"value cval", []string{"kind=FLOAT", "number=0.5"}}, {"value prefilter", []string{"kind=BOOL", "number=0"}}}},
+		{"image.spline_filter", func() error {
+			_, err := ImageSplineFilter(typedArray(1, 0), ImageSplineFilterOrder(2))
+			return err
+		}, []typedLine{{"function image.spline_filter", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"value order", []string{"kind=INT", "integer=2"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {
@@ -343,13 +343,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct CoxTimeVaryingFitter", nil}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value strata", []string{"kind=INT", "integer=2"}}, {"value ties", []string{"kind=TEXT", "text=breslow"}}}},
-		{"ComBat", func() error {
-			m, err := NewComBat(2, ComBatParams{Eb: Some(false), RefBatch: Some(Float(0.5))})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct ComBat", nil}, {"value batch_col", []string{"kind=INT", "integer=2"}}, {"value eb", []string{"kind=BOOL", "number=0"}}, {"value ref_batch", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"LogisticRegressionPropensityModel", func() error {
 			m, err := NewLogisticRegressionPropensityModel(LogisticRegressionPropensityModelParams{C: Some(0.5), Penalty: Some("a"), MaxIter: Some(2), FitIntercept: Some(false)})
 			if err != nil {
@@ -497,6 +490,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct TokenBatches", nil}, {"value tokens_dir", []string{"kind=TEXT", "text=a"}}, {"value batch", []string{"kind=INT", "integer=2"}}, {"value length", []string{"kind=INT", "integer=2"}}}},
+		{"BatchNorm2d", func() error {
+			m, err := NewBatchNorm2d(2, BatchNorm2dParams{Eps: Some(0.5), Affine: Some(false)})
+			if err != nil {
+				return err
+			}
+			return m.Release()
+		}, []typedLine{{"construct BatchNorm2d", nil}, {"value num_features", []string{"kind=INT", "integer=2"}}, {"value eps", []string{"kind=FLOAT", "number=0.5"}}, {"value affine", []string{"kind=BOOL", "number=0"}}}},
 		{"BasicBlock", func() error {
 			m, err := NewBasicBlock(2, 2, BasicBlockParams{Stride: Some(2), Downsample: Some(true)})
 			if err != nil {

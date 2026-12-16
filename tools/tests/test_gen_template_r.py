@@ -112,6 +112,12 @@ def test_positions_params_and_keyword_inputs():
     assert 'exog = "array"' not in data
     assert 'position_params = c("node")' in data
     assert r_template.r_method_reason(m) is None
+    # (2026-12-16) a parameter or array marked positions says on its man page that R counts it from 1; others do not
+    e = {"devices": ["cpu"], "modes": ["identical"]}
+    root = {"name": "root", "doc": "The root.", "positions": True}
+    assert "counted from 1 as R counts" in r_template.param_doc(e, root)
+    assert "counted from 1" not in r_template.param_doc(e, {"name": "alpha", "doc": "The penalty."})
+    assert r_template.position_doc({"name": "permutation", "positions": True}) == r_template.POSITION_DOC
 
 
 def test_none_compose_model_file_and_public_names():
@@ -194,6 +200,10 @@ def test_positions_are_r_integers_by_name_pairs_and_function_mark():
                       outputs=[{"name": "train", "kind": "data", "dtype": "I64"},
                                {"name": "test", "kind": "data", "dtype": "I64"}])
     assert "pairs = " not in r_template.method_data(unmarked)
+    assert "position_outputs = " not in r_template.method_data(split)  # (the pair sides: `pairs` covers them)
+    # a method's int64 position output under a name that is not always one (RandomStream.permutation's "values")
+    perm = method("permutation", inputs=(), form="result", outputs=[dict(side, name="values")])
+    assert 'position_outputs = c("values")' in r_template.method_data(perm)
     # a function's int64 position outputs whose name is not on R's list -> `position_outputs`
     f = {"path": "model_selection.default_folds", "module": "model_selection", "name": "default_folds", "doc": "Folds.",
          "signature": [{"name": "y", "array": True, "keyword_only": False}],

@@ -1064,7 +1064,7 @@ def test_w2_case_kinds_shapes_texts(repo):
 def test_repository_function_schemas_load():
     # the repository's own core/schema/functions/*.json (none before the F lanes merge) and the lanes' cases
     estimators, functions, constants, digest = gen.load_all()
-    assert isinstance(functions, list) and len(constants) == 49 and isinstance(digest, int)
+    assert isinstance(functions, list) and len(constants) == 48 and isinstance(digest, int)
     assert fn.cli_problems(functions) == []
     outputs = fn.outputs_of(gen, functions, gen.abi_numbers(), digest, estimators)
     # lane cases-one (2026-12-10): the case file is written from the two conformance documents built in memory; no

@@ -3,7 +3,7 @@ function varargout = diffusion_pseudotime(varargin)
 %   [pseudotime] = mojolearn.manifold.diffusion_pseudotime(diffmap, root, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     diffmap: A fitted DiffusionMap, by its state handle (its class is checked by the entry) (estimator, required).
-%     root: Index of the root node (Scanpy's uns['iroot']) (int, required).
+%     root: Index of the root node (Scanpy's uns['iroot']) (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     n_dcs: Diffusion components used, 1 .. the map's; None: all of them (int|None, default null).
 %     n_branchings: Only 0 (a positive value: NotImplementedError) (int, default 0).
 %     device: The computation runs where the map was fitted (this library); an explicit value must name this library's column (str|None, default null).

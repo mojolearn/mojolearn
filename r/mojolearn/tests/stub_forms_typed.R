@@ -144,11 +144,6 @@ test_that("ecg.hrv_time_domain", {
   check(last_record(), list(list("function ecg.hrv_time_domain", character(0)), list("array qrs_locs", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5"))))
 })
 
-test_that("survival.add_covariate_to_timeline", {
-  mojolearn:::survival$add_covariate_to_timeline(long_form = typed_array(2, 0), cv_id = typed_array(1, 10), cv_time = typed_array(1, 20), cv_values = typed_array(2, 30), id_col = 2L, event_col = 2L, start_col = 2L, stop_col = 2L, add_enum = TRUE, cumulative_sum_prefix = "a", delay = 0.5)
-  check(last_record(), list(list("function survival.add_covariate_to_timeline", character(0)), list("array long_form", c("rank=2", "shape=2x2", "sum=10")), list("array cv_id", c("rank=1", "shape=3", "sum=36")), list("array cv_time", c("rank=1", "shape=3", "sum=66")), list("array cv_values", c("rank=2", "shape=2x2", "sum=130")), list("value id_col", c("kind=INT", "integer=2")), list("value event_col", c("kind=INT", "integer=2")), list("value start_col", c("kind=INT", "integer=2")), list("value stop_col", c("kind=INT", "integer=2")), list("value add_enum", c("kind=BOOL", "number=1")), list("value cumulative_sum_prefix", c("kind=TEXT", "text=a")), list("value delay", c("kind=FLOAT", "number=0.5"))))
-})
-
 test_that("survival.schoenfeld_residuals", {
   mojolearn:::survival$schoenfeld_residuals(X = typed_array(2, 0), start = typed_array(1, 10), stop = typed_array(1, 20), event = typed_array(1, 30), params = typed_array(1, 40), variance_matrix = typed_array(2, 50), norm_mean = typed_array(1, 60), norm_std = typed_array(1, 70), weights = typed_array(1, 80), ties = "breslow")
   check(last_record(), list(list("function survival.schoenfeld_residuals", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array start", c("rank=1", "shape=3", "sum=36")), list("array stop", c("rank=1", "shape=3", "sum=66")), list("array event", c("rank=1", "shape=3", "sum=96")), list("array params", c("rank=1", "shape=3", "sum=126")), list("array variance_matrix", c("rank=2", "shape=2x2", "sum=210")), list("array norm_mean", c("rank=1", "shape=3", "sum=186")), list("array norm_std", c("rank=1", "shape=3", "sum=216")), list("array weights", c("rank=1", "shape=3", "sum=246")), list("value ties", c("kind=TEXT", "text=breslow"))))
@@ -349,6 +344,11 @@ test_that("image.map_coordinates", {
   check(last_record(), list(list("function image.map_coordinates", character(0)), list("array input", c("rank=1", "shape=3", "sum=6")), list("array coordinates", c("rank=1", "shape=3", "sum=36")), list("value order", c("kind=INT", "integer=2")), list("value cval", c("kind=FLOAT", "number=0.5")), list("value prefilter", c("kind=BOOL", "number=0"))))
 })
 
+test_that("image.spline_filter", {
+  mojolearn:::image_fns$spline_filter(input = typed_array(1, 0), order = 2L)
+  check(last_record(), list(list("function image.spline_filter", character(0)), list("array input", c("rank=1", "shape=3", "sum=6")), list("value order", c("kind=INT", "integer=2"))))
+})
+
 test_that("IVFPQIndex", {
   m <- mojolearn:::ivfpq_index(n_lists = 2L, n_probes = 2L, pq_dim = 2L)
   check(last_record(), list(list("construct IVFPQIndex", character(0)), list("value n_lists", c("kind=INT", "integer=2")), list("value n_probes", c("kind=INT", "integer=2")), list("value pq_dim", c("kind=INT", "integer=2"))))
@@ -362,11 +362,6 @@ test_that("CagraIndex", {
 test_that("CoxTimeVaryingFitter", {
   m <- mojolearn:::cox_time_varying_fitter(alpha = 0.5, strata = 2L, ties = "breslow")
   check(last_record(), list(list("construct CoxTimeVaryingFitter", character(0)), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value strata", c("kind=INT", "integer=2")), list("value ties", c("kind=TEXT", "text=breslow"))))
-})
-
-test_that("ComBat", {
-  m <- mojolearn:::com_bat(batch_col = 2L, eb = FALSE, ref_batch = 0.5)
-  check(last_record(), list(list("construct ComBat", character(0)), list("value batch_col", c("kind=INT", "integer=2")), list("value eb", c("kind=BOOL", "number=0")), list("value ref_batch", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("LogisticRegressionPropensityModel", {
@@ -472,6 +467,11 @@ test_that("TokenizedCorpus", {
 test_that("TokenBatches", {
   m <- mojolearn:::token_batches(tokens_dir = "a", batch = 2L, length = 2L)
   check(last_record(), list(list("construct TokenBatches", character(0)), list("value tokens_dir", c("kind=TEXT", "text=a")), list("value batch", c("kind=INT", "integer=2")), list("value length", c("kind=INT", "integer=2"))))
+})
+
+test_that("BatchNorm2d", {
+  m <- mojolearn:::batch_norm2d(num_features = 2L, eps = 0.5, affine = FALSE)
+  check(last_record(), list(list("construct BatchNorm2d", character(0)), list("value num_features", c("kind=INT", "integer=2")), list("value eps", c("kind=FLOAT", "number=0.5")), list("value affine", c("kind=BOOL", "number=0"))))
 })
 
 test_that("BasicBlock", {

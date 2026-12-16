@@ -6,9 +6,9 @@ classdef ComBat < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     batch_col: Position of the column holding each subject's site (batch) label (int, required).
-%     categorical_cols: Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order) (int|list|tuple|None, default null).
-%     continuous_cols: Positions of the continuous covariates to preserve (each enters the model linearly) (int|list|tuple|None, default null).
+%     batch_col: Position of the column holding each subject's site (batch) label (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     categorical_cols: Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order) (int|list|tuple|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     continuous_cols: Positions of the continuous covariates to preserve (each enters the model linearly) (int|list|tuple|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     eb: Empirical Bayes estimates of the site effects; False uses the least-squares estimates (bool, default true).
 %     parametric: Parametric priors (normal and inverse-gamma); False uses the non-parametric estimate over the other features (bool, default true).
 %     mean_only: Adjust the site means only, not the variances (set when a site has one subject) (bool, default false).

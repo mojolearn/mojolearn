@@ -26,7 +26,7 @@ from decomposition.function_rows_f3a import fn_f3a_route
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray, RESULT_FORM_LIST, RESULT_FORM_TUPLE
 from checks.native_tests.result_fields_kit import i64_field, nested_of
-from core.index_base import index_base_add, index_base_position, INDEX_NONE
+from core.index_base import index_base_add, index_base_position, index_base_take, index_base_given_ok, INDEX_NONE
 
 
 def _f_field(name: String, dtype: Int, values: List[Float64]) -> ResultArray:
@@ -201,6 +201,50 @@ def test_index_base_none_stays() raises:
                 "float64 at base " + String(base))
         require(f32[0] == Float32(3 + base) and f32[1] == -1.0 and f32[2] == Float32(base),
                 "float32 at base " + String(base))
+
+
+def test_index_base_take_given_positions() raises:
+    # (2026-12-16: row positions a user GIVES follow the base of the ones they receive: a 1-based caller's permutation
+    # [3, 1, 2] is the core's [2, 0, 1], written to a second buffer, the given one untouched; -1 stays -1 where the value
+    # takes a none word; a 1-based caller's 0, a negative, or a -1 without a none word is refused (its place answered),
+    # never turned into -1 or the last row; base 0 copies as given)
+    var p64: List[Int64] = [3, 1, 2, -1]
+    var q64 = List[Int64](length=4, fill=Int64(7))
+    require(index_base_take(Int(p64.unsafe_ptr()), Int(q64.unsafe_ptr()), 4, MEMBER_I64, 1, True) == -1,
+            "int64 positions at base 1 refused")
+    require(q64[0] == 2 and q64[1] == 0 and q64[2] == 1 and q64[3] == -1, "int64 given at base 1")
+    require(p64[0] == 3 and p64[1] == 1 and p64[2] == 2 and p64[3] == -1, "the given buffer was written")
+    var p32: List[Int32] = [3, 1, 2, -1]
+    var q32 = List[Int32](length=4, fill=Int32(7))
+    require(index_base_take(Int(p32.unsafe_ptr()), Int(q32.unsafe_ptr()), 4, MEMBER_I32, 1, True) == -1,
+            "int32 positions at base 1 refused")
+    require(q32[0] == 2 and q32[1] == 0 and q32[2] == 1 and q32[3] == -1, "int32 given at base 1")
+    # refusals: the place of the first element with no position in base 1 (hand-derived: [2, 0, 5] -> place 1;
+    # [2, 3, -1] without a none word -> place 2; [-4] -> place 0)
+    var zero: List[Int64] = [2, 0, 5]
+    var out3 = List[Int64](length=3, fill=Int64(0))
+    require(index_base_take(Int(zero.unsafe_ptr()), Int(out3.unsafe_ptr()), 3, MEMBER_I64, 1, True) == 1,
+            "a 1-based caller's 0 was not refused")
+    var unmarked: List[Int32] = [2, 3, -1]
+    var outn = List[Int32](length=3, fill=Int32(0))
+    require(index_base_take(Int(unmarked.unsafe_ptr()), Int(outn.unsafe_ptr()), 3, MEMBER_I32, 1, False) == 2,
+            "a -1 with no none word was not refused")
+    var neg: List[Int64] = [-4]
+    require(index_base_take(Int(neg.unsafe_ptr()), Int(neg.unsafe_ptr()), 1, MEMBER_I64, 1, True) == 0,
+            "a negative position was not refused at base 1")
+    require(index_base_given_ok(Int64(1), 1, False) and not index_base_given_ok(Int64(0), 1, True)
+            and index_base_given_ok(Int64(-1), 1, True) and not index_base_given_ok(Int64(-1), 1, False)
+            and index_base_given_ok(Int64(-3), 0, False), "index_base_given_ok")
+    # base 0: the elements as given, negatives included (Python's), into the second buffer
+    var z: List[Int64] = [3, -2, 2]
+    var zo = List[Int64](length=3, fill=Int64(9))
+    require(index_base_take(Int(z.unsafe_ptr()), Int(zo.unsafe_ptr()), 3, MEMBER_I64, 0, False) == -1, "base 0 refused")
+    require(zo[0] == 3 and zo[1] == -2 and zo[2] == 2, "base 0 changed the given positions")
+    # the round trip: what the core answers a 1-based caller (index_base_add) is taken back to the core's own rows
+    var r: List[Int64] = [0, 4, -1, 2]
+    index_base_add(Int(r.unsafe_ptr()), 4, MEMBER_I64, 1)
+    require(index_base_take(Int(r.unsafe_ptr()), Int(r.unsafe_ptr()), 4, MEMBER_I64, 1, True) == -1, "round trip refused")
+    require(r[0] == 0 and r[1] == 4 and r[2] == -1 and r[3] == 2, "add then take is not the identity")
 
 
 def main() raises:

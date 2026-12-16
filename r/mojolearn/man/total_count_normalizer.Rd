@@ -9,7 +9,7 @@ total_count_normalizer(target_sum = NULL, ..., columns = NULL,
 }
 \arguments{
 \item{target_sum}{The total every row is scaled to (default NULL).}
-\item{columns}{The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features`` (default NULL).}
+\item{columns}{The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``. A position, counted from 1 as R counts (0 and negative values are refused) (default NULL).}
 \item{exclude_highly_expressed}{Leave out of the totals every column that holds more than ``max_fraction`` of some row's total in the data seen in fit (Scanpy's rule; with ``columns``, the fraction is of the subset total) (default FALSE).}
 \item{max_fraction}{The fraction used by ``exclude_highly_expressed`` (default 0.05).}
 \item{device}{Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

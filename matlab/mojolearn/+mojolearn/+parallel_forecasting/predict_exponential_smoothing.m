@@ -5,7 +5,7 @@ function varargout = predict_exponential_smoothing(varargin)
 %     estimator: A fitted ExponentialSmoothing (its state handle) (estimator, required).
 %     start: First time index to predict, at least the fitted length (out of sample) (int, required).
 %     end: Index to stop before; greater than start (int, required).
-%     index: Return only this series (an index of the fitted batch) (int|None, default null).
+%     index: Return only this series (an index of the fitted batch) (int|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     devices: Distinct device indices of this library's column (list|tuple, default [0]).
 %     series_per_shard: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices` (int, default 1).
 %   Outputs, in this order: value

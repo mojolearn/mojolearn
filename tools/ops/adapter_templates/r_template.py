@@ -388,8 +388,18 @@ def column_doc(e, p):
     return ""
 
 
+#: (2026-12-16) said on the man page of every parameter or array the manifest marks "positions": R gives them as R
+#: counts and the core takes the 1 (src/core/index_base.mojo `index_base_given_ok`)
+POSITION_DOC = " A position, counted from 1 as R counts (0 and negative values are refused)."
+
+
+def position_doc(p):
+    """POSITION_DOC for a parameter or array the manifest marks "positions", else nothing."""
+    return POSITION_DOC if p.get("positions") else ""
+
+
 def param_doc(e, p):
-    return "%s%s" % (doc_line(p["doc"]), column_doc(e, p))
+    return "%s%s%s" % (doc_line(p["doc"]), position_doc(p), column_doc(e, p))
 
 
 def default_doc(p):
@@ -556,6 +566,11 @@ def method_data(m):
         # (a splitter's split: the core answers its (train, test) pairs as the fields "<j>.0" / "<j>.1", whose keys
         # name no output; both sides are positions by the schema, an R integer: R/model.R `.ml_result_read`)
         text += ", pairs = c(%s)" % ", ".join(json.dumps(p) for p in pairs)
+    pos_outputs = [n for n in r_position_outputs(m.get("outputs")) if n not in pairs]
+    if pos_outputs and not m.get("grid_candidates"):  # (a grid candidate is answered as its values, core-forms B3)
+        # (2026-12-16: an int64 output the schema marks as positions under a name that is not always one,
+        # RandomStream.permutation's "values": an R integer, R/model.R `.ml_call_named` / `.ml_result_read`)
+        text += ", position_outputs = c(%s)" % ", ".join(json.dumps(n) for n in pos_outputs)
     rich = rich_data(m)
     if rich:
         text += ", rich = %s" % rich
@@ -1073,7 +1088,8 @@ def attribute_forms(e):
 
 def position_params(params):
     """The parameters whose integers are 0-based positions (the manifest's `"positions": true`: a GBDT's
-    categorical_features column indices, ...): R takes them from 1 and R/model.R `.ml_values` subtracts 1 once."""
+    categorical_features column indices, ...): R gives them from 1 and the core takes the 1 once (the construction's
+    "__index_base__", the state's base for set_params and a method's keywords); R shifts nothing."""
     return [p["name"] for p in params if p.get("positions")]
 
 
@@ -1399,10 +1415,11 @@ def function_pages(plans):
                                 "vector, NULL, a list of those, arrays inside it)." % kinds),
                     ("...", "the function's other parameters, by name.")]
         else:
-            args = [(a["name"], "an array (%s)%s." % ("/".join(a.get("dtypes") or []),
-                                                      ", or a list of them" if a.get("list") else ""))
+            args = [(a["name"], "an array (%s)%s.%s" % ("/".join(a.get("dtypes") or []),
+                                                        ", or a list of them" if a.get("list") else "", position_doc(a)))
                     for a in signature_arrays(f)]
-            args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
+            args += [(p["name"], "%s (%s).%s" % (doc_line(p["doc"]).rstrip("."), default_doc(p), position_doc(p)))
+                     for p in f["params"]]
             args.append(("...", "nothing positional: the parameters after it are given by name."))
         # (lane adapter-names: the page of a renamed function says its core name)
         rname = r_function_name(f["name"], f["module"])
