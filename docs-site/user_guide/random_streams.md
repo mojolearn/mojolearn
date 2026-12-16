@@ -53,6 +53,25 @@ shares its original's stream. A saved model holds the last seed as an integer, n
 Threads may share one stream: each call gets its own place in the sequence, in the order the calls arrive. For a result
 that does not depend on timing, give each thread its own stream id: `RandomStream(42, stream=i)`.
 
+R, Julia, MATLAB, C++ and Lean take the stream where they take the integer. Go, Rust and Mojo type `random_state` as an
+integer, so the stream is given by name:
+
+```go
+folds, err := mojolearn.NewKFold(mojolearn.With("shuffle", mojolearn.Bool(true)),
+	mojolearn.With("random_state", mojolearn.Nested(rng)))
+```
+
+```rust
+let folds = KFold::builder().shuffle(true).set("random_state", &rng).build()?;
+```
+
+```mojo
+var folds = KFold(n_splits=5, shuffle=True)
+var keys: List[String] = ["random_state"]
+var values: List[SchemaValue] = [rng.member.estimator_value()]
+folds.member.set_params(keys, values)
+```
+
 ## Sobol and Halton points
 
 ```python

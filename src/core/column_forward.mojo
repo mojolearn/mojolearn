@@ -519,7 +519,7 @@ def column_forward_set_seeds(library: Int, state: Int, names: List[String], seed
     var keys = List[Int](capacity=n)
     for k in range(n):  # small-loop(the seed parameters of one estimator: one to a few)
         var held = List[UInt8](capacity=names[k].byte_length() + 1)
-        for b in names[k].as_bytes():
+        for b in names[k].as_bytes():  # small-loop(one parameter name's bytes)
             held.append(b)
         held.append(UInt8(0))
         texts.append(held^)
