@@ -22,7 +22,10 @@ from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_works
 from gemm.checks.gemm_lowbit_check import _upload_f32, _upload_u16, _download_f32, _poisoned
 from std.sys.compile import is_defined
 # Apple fast BF16 (lane py2mojo-D, batch P): the RUN entries of bindings/apple_fast_bf16_public_door.mojo
-from gemm.afn_apple_fast import AFN_GEMM_BF16_MMA, afn_gemm_bf16_bits_into, afn_gemm_bf16_into
+# (the constant is in gemm/afn_apple_gate.mojo and the two entries in gemm/afn_apple_entries.mojo, both read by
+# every build; gemm/afn_apple_fast.mojo is fast-only and is not named here)
+from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
+from gemm.afn_apple_entries import afn_gemm_bf16_bits_into, afn_gemm_bf16_into
 from gemm.checks.gemm_lowbit import bf16_narrow
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 
