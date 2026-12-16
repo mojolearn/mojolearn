@@ -54,11 +54,11 @@ Array.real	its forms test is written and not yet run
 Array.imag	its forms test is written and not yet run
 
 # Unfinished.
-ExperimentalTwoLevelFeatureFreq	its name says experimental: to be finished under a final name or retired
+ExperimentalTwoLevelFeatureFreq	served and tested (7 verify tests recorded on the CPU column), but its name is Mojolearn's own (no reference library has the class) and says experimental: a final name or its retirement is Andrew's decision (docs/apple-fast/EXPERIMENTS.md: KEPT, GradientBoosting's tree-CTR route does not reproduce it)
 
 # Internal.
-Session.profile_reset	internal: development diagnostic of kernel launches
-Session.profile_report	internal: development diagnostic of kernel launches
+Session.profile_reset	internal: a development aid; it clears the process-wide kernel-launch counts behind profile_report
+Session.profile_report	internal: a development aid; it counts only when MOJOLEARN_AG_PROFILE is set before the session is built, its text names internal kernel codes and host-clock times that change with the build and the run (src/autograd/profile.mojo ag_profile_report); Session.execution_profile_begin / execution_profile_end are the documented counters
 
 # REMOVE AFTER THE NATIVE CHECK PASSES: the group below leaves when parity_c_stream_check's
 # test_recurrent_source_equals_arrays (tests/native/parity_c_stream.mojo) passes on the CPU column; it compares
