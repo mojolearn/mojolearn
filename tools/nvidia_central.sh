@@ -434,16 +434,14 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
     # CPU box's release tier and its recording run (cpu_box_checks_job.sh with CPU_CHECK_TIER=release or
     # MOJOLEARN_RELEASE_RECORD=1), every device job (native_checks_gpu_job.sh: device jobs run at the release) and the
     # release's GPU gate (release_core_columns.py, whose fast checks may be release checks). A failed staging refuses
-    # the submit: the checks would only fail on the absent files.
-    stage_rel=0
-    case "$(basename "$script")" in
-        cpu_box_checks_job.sh) case " $jobenv " in *" CPU_CHECK_TIER=release "*|*" MOJOLEARN_RELEASE_RECORD=1 "*) stage_rel=1 ;; esac ;;
-        native_checks_gpu_job.sh|release_core_columns.py) stage_rel=1 ;;
-    esac
-    if [ "$stage_rel" = 1 ]; then
+    # the submit: the checks would only fail on the absent files. Which jobs is the one rule of tools/dataset_store.sh
+    # release-job (also tools/do_amd_steward.sh run's): every other submit stages nothing (a job filtered to other
+    # checks, NC_FILTER, or one that only keys them, NC_KEYS_ONLY=1, included). --env words are plain (env_kv_ok).
+    # shellcheck disable=SC2086
+    if sh "$ROOT/tools/dataset_store.sh" release-job "$(basename "$script")" $jobenv; then
         mkdir -p "$TMPD"
         sh "$ROOT/tools/dataset_store.sh" stage-release "$SSH_OPTS $SSH_TARGET" > "$TMPD/stage-release.log" 2>&1 \
-            || { grep -m 8 -i 'fail\|no pin\|no catalog\|could not' "$TMPD/stage-release.log" >&2 || true
+            || { grep -m 8 -i 'fail\|no pin\|could not' "$TMPD/stage-release.log" >&2 || true
                  die "the release checks' files could not be staged on $lane (tools/dataset_store.sh stage-release); nothing was queued"; }
         say "$(tail -n 1 "$TMPD/stage-release.log") (the release checks' files)" >&2
     fi

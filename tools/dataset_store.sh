@@ -37,6 +37,11 @@
 #   sh tools/dataset_store.sh pull <key> [dest]     # fetch here, then verify
 #   sh tools/dataset_store.sh verify <key> [dest]   # size + sha256 against the pins
 #   sh tools/dataset_store.sh box-cmd <key>         # print the curl+verify a pod should run
+#   sh tools/dataset_store.sh release-keys          # the release checks' files (their two tables)
+#   sh tools/dataset_store.sh stage-release "<ssh flags+target>"
+#                                                   # stage every one of them
+#   sh tools/dataset_store.sh release-job <script|command> [K=V...]
+#                                                   # exit 0 when that job runs a check that reads them
 #
 # The keys, as pinned in bench/results/dataset_store/manifest.tsv:
 #   gbm-bench/taxi/taxi_speed.npz               419,757,252
@@ -75,6 +80,12 @@
 #                              prepared.sha256 the check requires); derived from third-party weights, so R2 only, never
 #                              committed or shipped; the check reads them from MOJOLEARN_PRETRAINED_DIR (default the
 #                              local path here)
+#   models/custom_models/hf_tokenizers/*   the Hugging Face tokenizer files and their reference answers of the release
+#                              check tests/native/release_hf_tokenizers.mojo (tests/custom_models/hf_tokenizers.json)
+#                              Every models/custom_models/<file> key has no catalog row: its local path is
+#                              HOME/.cache/mojolearn-evidence/custom_models/<file> by rule (local_path_for), and its keys
+#                              are the two tables' (`release-keys`), so a model added to a table needs only its pin
+#                              (`manifest` hashes it when the file is here) and its push.
 #
 #   repo-data/<repo dir>.tar   (2026-11-25, lane data-out): a repo directory that tools still read but that left
 #                              the checkout, as one deterministic tar; its per-file pins are tracked in
@@ -135,27 +146,19 @@ vocab/mojolearn-bpe-fineweb-edu-50257-v1/ranks.tsv	HOME/mojolearn-evidence/gpt3-
 vocab/mojolearn-bpe-fineweb-edu-50257-v1/tokenizer.json	HOME/mojolearn-evidence/gpt3-small-vocab-sep21/m4-shard000/vocab.tokenizer.json
 repo-data/experiments/six_lane_integration/measurements.tar	HOME/.cache/mojolearn/repo-data/experiments@six_lane_integration@measurements.tar
 repo-data/bench/results/cut-bench-cold-20261122.tar	HOME/mojolearn-evidence/repo-data-tars/bench@results@cut-bench-cold-20261122.tar
-models/custom_models/mnist_12.onnx	HOME/.cache/mojolearn-evidence/custom_models/mnist_12.onnx
-models/custom_models/mobilenet_v3_small.onnx	HOME/.cache/mojolearn-evidence/custom_models/mobilenet_v3_small.onnx
-models/custom_models/resnet18.onnx	HOME/.cache/mojolearn-evidence/custom_models/resnet18.onnx
-models/custom_models/resnet50.onnx	HOME/.cache/mojolearn-evidence/custom_models/resnet50.onnx
-models/custom_models/smollm2_135m.onnx	HOME/.cache/mojolearn-evidence/custom_models/smollm2_135m.onnx
-models/custom_models/squeezenet1_1.onnx	HOME/.cache/mojolearn-evidence/custom_models/squeezenet1_1.onnx
-models/custom_models/hf_tokenizers/expected.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/expected.json
-models/custom_models/hf_tokenizers/openai-community--gpt2.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/openai-community--gpt2.tokenizer.json
-models/custom_models/hf_tokenizers/FacebookAI--roberta-base.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/FacebookAI--roberta-base.tokenizer.json
-models/custom_models/hf_tokenizers/EleutherAI--pythia-70m.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/EleutherAI--pythia-70m.tokenizer.json
-models/custom_models/hf_tokenizers/state-spaces--mamba-130m-hf.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/state-spaces--mamba-130m-hf.tokenizer.json
-models/custom_models/hf_tokenizers/allenai--OLMo-1B-hf.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/allenai--OLMo-1B-hf.tokenizer.json
-models/custom_models/hf_tokenizers/microsoft--phi-2.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/microsoft--phi-2.tokenizer.json
-models/custom_models/hf_tokenizers/tiiuae--falcon-rw-1b.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/tiiuae--falcon-rw-1b.tokenizer.json
-models/custom_models/hf_tokenizers/HuggingFaceTB--SmolLM-135M.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/HuggingFaceTB--SmolLM-135M.tokenizer.json
-models/custom_models/hf_tokenizers/HuggingFaceTB--SmolLM2-135M.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/HuggingFaceTB--SmolLM2-135M.tokenizer.json
-models/custom_models/hf_tokenizers/bigcode--starcoder2-3b.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/bigcode--starcoder2-3b.tokenizer.json
-models/custom_models/hf_tokenizers/Qwen--Qwen2.5-0.5B.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/Qwen--Qwen2.5-0.5B.tokenizer.json
-models/custom_models/hf_tokenizers/Qwen--Qwen3-0.6B.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/Qwen--Qwen3-0.6B.tokenizer.json
-models/custom_models/hf_tokenizers/unsloth--Llama-3.2-1B.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/unsloth--Llama-3.2-1B.tokenizer.json
 EOF
+}
+
+# THE RELEASE CHECKS' FILES BY RULE: models/custom_models/<file> lives at HOME/.cache/mojolearn-evidence/custom_models/
+# <file> here and on a box (the checks' default models directory: tests/native/release_pretrained.mojo models_dir), so
+# no row per file is written above; `release-keys` lists them from the checks' own tables.
+CUSTOM_MODELS_KEY=models/custom_models/
+CUSTOM_MODELS_PATH=HOME/.cache/mojolearn-evidence/custom_models/
+
+# The keys this machine pins and pushes: the catalog's, then the release checks' (one key a line)
+local_keys() {
+    catalog | cut -f1
+    cmd_release_keys
 }
 
 # A MULTI-SHARD GROUP: one logical corpus held as many objects. The catalog
@@ -217,6 +220,10 @@ expand_keys() {
 
 local_path_for() {
     _p=$(catalog | awk -F'\t' -v k="$1" '$1==k {print $2}')
+    case "$1" in
+        */../*|*/..) ;;  # never a path outside the models directory by rule
+        "$CUSTOM_MODELS_KEY"?*) [ -n "$_p" ] || _p="$CUSTOM_MODELS_PATH${1#"$CUSTOM_MODELS_KEY"}" ;;
+    esac
     if [ -z "$_p" ]; then
         # maybe a shard of a group: <group key>/<shard file name>
         _gd=$(group_dir_for "$(dirname "$1")")
@@ -269,7 +276,10 @@ cmd_manifest() {
     # skipped all five files and this wrote an EMPTY manifest and exited 0.
     # An empty pin file is worse than no pin file, because `verify` then
     # reports "no pin" instead of a mismatch.
-    for key in $(catalog | cut -f1); do
+    # the catalog's keys and the release checks' (local_keys; tables that cannot be read add none, and their rows in
+    # the old manifest are then carried forward below, never dropped)
+    _lk=$(local_keys)
+    for key in $_lk; do
         _lp=$(local_path_for "$key") || { echo "unknown key in catalog: $key" >&2; _missing=1; continue; }
         if [ ! -f "$_lp" ]; then
             # A catalog key this checkout cannot hash keeps its existing pin.
@@ -328,7 +338,7 @@ cmd_manifest() {
     # catalog and in the groups above are recomputed.
     _carried=0
     if [ -f "$MANIFEST" ]; then
-        _localkeys="$(catalog | cut -f1)
+        _localkeys="$_lk
 $(printf '%s' "$_groupkeys" | tr ' ' '\n')"
         while IFS= read -r _row; do
             _k=$(printf '%s' "$_row" | cut -f1)
@@ -356,7 +366,7 @@ cmd_push() {
     need_aws || return 1
     load_creds || return 1
     [ -f "$MANIFEST" ] || { echo "run 'manifest' first so pushes are pinned" >&2; return 1; }
-    if [ "$#" -gt 0 ]; then _keys=$(expand_keys "$@"); else _keys=$(catalog | cut -f1); fi
+    if [ "$#" -gt 0 ]; then _keys=$(expand_keys "$@"); else _keys=$(local_keys); fi
     for key in $_keys; do
         _lp=$(local_path_for "$key") || { echo "unknown key: $key" >&2; return 1; }
         [ -f "$_lp" ] || { echo "missing locally: $_lp" >&2; return 1; }
@@ -473,8 +483,9 @@ cmd_pull() {
     cmd_verify "$key" "$dest"
 }
 
-# What a rented box should run. Takes the presigned URL as $2 so no secret
-# ever reaches the box; prints a self-verifying fetch.
+# What a rented box should run: a self-verifying fetch of the presigned URL its
+# caller sets as the shell variable URL ahead of it (`stage` pipes both), so no
+# secret ever reaches the box.
 cmd_box_cmd() {
     key="${1:?usage: box-cmd <key>}"
     _pin=$(pinned "$key")
@@ -496,22 +507,40 @@ cmd_box_cmd() {
     # absolute home, e.g. MOJOLEARN_STAGE_BOX_HOME=/Users/bench.
     _bh="${MOJOLEARN_STAGE_BOX_HOME:-/root}"
     case "$_lp" in "$HOME"/*) _rp="$_bh/${_lp#"$HOME"/}" ;; *) _rp="$_bh/r2-stage/$key" ;; esac
+    # THE BOX SCRIPT (audit w425a, 2026-12-16). The URL reaches curl as a config line on its standard input (-K -),
+    # never in its argument list: an argument is in the box's process table, which any user of the box reads (it was
+    # `curl ... "$URL"`). The transfer lands in <path>.part and is moved to <path> only when its size and SHA-256 are
+    # the pins', so a reader (the release checks, a measurement arm) never takes a partial or wrong file (it was
+    # written in place: an interrupted fetch left a short file where the reader looks). An interrupted transfer resumes
+    # from its .part (-C -); a .part already at the pinned size is only hashed; one longer than the pin, or one whose
+    # hash is wrong, is dropped. Every path is quoted (a home with a space).
     cat <<EOF
-# run ON THE BOX; \$URL is a presigned URL minted on the Mac (no credentials here)
-mkdir -p "\$(dirname $_rp)"
-# already there at the pinned size: hash it and stop (a restaged measurement box keeps its datasets)
-if [ -f "$_rp" ] && [ "\$(wc -c < "$_rp" | tr -d ' ')" = "$_wsz" ]; then
-    if command -v sha256sum > /dev/null 2>&1; then sh=\$(sha256sum "$_rp" | cut -d' ' -f1); else sh=\$(shasum -a 256 "$_rp" | cut -d' ' -f1); fi
-    [ "\$sh" = "$_wsh" ] && { echo "ok $_rp $_wsz \$sh (already staged)"; exit 0; }
-    rm -f "$_rp"
-fi
-curl -sS -C - --retry 8 --retry-delay 5 --retry-all-errors -o "$_rp" "\$URL"
-sz=\$(wc -c < "$_rp" | tr -d ' ')
-[ "\$sz" = "$_wsz" ] || { echo "size \$sz, pinned $_wsz" >&2; exit 1; }
+# run ON THE BOX; \$URL is a presigned URL minted on the Mac (no credentials here); it reaches curl on stdin only
+mkdir -p "\$(dirname "$_rp")" || exit 1
 # macOS ships shasum, not sha256sum (a remote Mac is a box too)
-if command -v sha256sum > /dev/null 2>&1; then sh=\$(sha256sum "$_rp" | cut -d' ' -f1); else sh=\$(shasum -a 256 "$_rp" | cut -d' ' -f1); fi
-[ "\$sh" = "$_wsh" ] || { echo "sha256 \$sh, pinned $_wsh" >&2; exit 1; }
-echo "ok $_rp \$sz \$sh"
+sha_of() { if command -v sha256sum > /dev/null 2>&1; then sha256sum "\$1" | cut -d' ' -f1; else shasum -a 256 "\$1" | cut -d' ' -f1; fi; }
+size_of() { wc -c < "\$1" | tr -d ' '; }
+# already there at the pinned size and hash: kept, nothing fetched (a restaged box keeps its files)
+if [ -f "$_rp" ] && [ "\$(size_of "$_rp")" = "$_wsz" ] && [ "\$(sha_of "$_rp")" = "$_wsh" ]; then
+    echo "ok $_rp $_wsz $_wsh (already staged)"; exit 0
+fi
+rm -f "$_rp"
+part="$_rp.part"
+if [ -f "\$part" ] && [ "\$(size_of "\$part")" -gt "$_wsz" ]; then rm -f "\$part"; fi
+if [ ! -f "\$part" ] || [ "\$(size_of "\$part")" != "$_wsz" ]; then
+    printf 'url = "%s"\n' "\$URL" | curl -sS -C - --retry 8 --retry-delay 5 --retry-all-errors -K - -o "\$part" \\
+        || { echo "fetch failed; the partial transfer stays in \$part and the next staging resumes it" >&2; exit 1; }
+fi
+got_size=\$(size_of "\$part")
+if [ "\$got_size" != "$_wsz" ]; then
+    echo "size \$got_size, pinned $_wsz" >&2
+    [ "\$got_size" -lt "$_wsz" ] || rm -f "\$part"
+    exit 1
+fi
+got_sha=\$(sha_of "\$part")
+[ "\$got_sha" = "$_wsh" ] || { echo "sha256 \$got_sha, pinned $_wsh" >&2; rm -f "\$part"; exit 1; }
+mv -f "\$part" "$_rp" || exit 1
+echo "ok $_rp \$got_size \$got_sha"
 EOF
 }
 
@@ -550,9 +579,9 @@ cmd_stage() {
     [ -f "$MANIFEST" ] || { echo "no $MANIFEST; run 'manifest' first" >&2; return 1; }
     _keys=$(expand_keys "$@")
     for key in $_keys; do
+        # (a key with no catalog row stages to <box home>/r2-stage/<key>, where the measurement arms look:
+        # tools/bench_board_algos.py; the release checks' keys have their path by rule, local_path_for)
         [ -n "$(pinned "$key")" ] || { echo "no pin for $key in $MANIFEST" >&2; return 1; }
-        # no catalog row: the box path would fall back to /root/r2-stage/<key>, where no reader looks
-        local_path_for "$key" > /dev/null || { echo "no catalog row for $key (tools/dataset_store.sh catalog)" >&2; return 1; }
     done
     _logs=$(mktemp -d "${TMPDIR:-/tmp}/dataset-stage.XXXXXX") || return 1
     # POSIX sh has no `wait -n`: keys start in waves of _max, each writes its own exit code (<n>.rc) beside its log
@@ -583,18 +612,24 @@ cmd_stage() {
 # models/custom_models/*.onnx on the CPU box; release_hf_tokenizers_check reads hf_tokenizers/*). The keys are read from
 # the two tables the checks themselves read, so the list exists once: tests/custom_models/cases.json (each
 # "pretrained" model's prepared "file") and tests/custom_models/hf_tokenizers.json (the reference answers' "file" and each model's "file"),
-# each as models/custom_models/<file>. A key with no pin or no catalog row is refused by `stage` before any fetch.
-# On the box they land under /root/.cache/mojolearn-evidence/custom_models/, the checks' default models directory
+# each as models/custom_models/<file> (a local path by rule: local_path_for, CUSTOM_MODELS_PATH). A key with no pin is
+# refused by `stage` before any fetch, by name. On the box they land under <box home>/.cache/mojolearn-evidence/
+# custom_models/ (box home /root, or MOJOLEARN_STAGE_BOX_HOME), the checks' default models directory
 # (tests/native/release_pretrained.mojo models_dir: $HOME/.cache/... with HOME=/root, tools/gpu_queue_box.sh), and stay
-# there between jobs. Called by tools/nvidia_central.sh central_submit for every job that runs the release checks.
+# there between jobs. Called by tools/nvidia_central.sh central_submit and tools/do_amd_steward.sh run for every job
+# `release-job` names.
 cmd_release_keys() {
-    python3 - "$ROOT/tests/custom_models/cases.json" "$ROOT/tests/custom_models/hf_tokenizers.json" <<'PY'
+    python3 - "$ROOT/tests/custom_models/cases.json" "$ROOT/tests/custom_models/hf_tokenizers.json" \
+        "$CUSTOM_MODELS_KEY" <<'PY'
 import json, sys
 cases, hf = (json.load(open(p)) for p in sys.argv[1:3])
 files = [m["prepared"]["file"] for m in cases["pretrained"].values() if isinstance(m, dict) and "prepared" in m]
 files += [hf["reference"]["file"]] + [m["file"] for m in hf["models"].values()]
 for f in dict.fromkeys(files):
-    print("models/custom_models/" + f)
+    # a table's file is a path inside the models directory: never absolute, never through ..
+    if not f or f.startswith("/") or ".." in f.split("/") or any(c.isspace() for c in f):
+        sys.exit("a release check's file is not a plain path inside the models directory: %r" % f)
+    print(sys.argv[3] + f)
 PY
 }
 
@@ -603,6 +638,54 @@ cmd_stage_release() {
     _rk=$(cmd_release_keys) || { echo "could not read the release checks' tables" >&2; return 1; }
     # shellcheck disable=SC2086
     cmd_stage "$target" $_rk
+}
+
+# THE CHECKS THAT READ THE RELEASE FILES (the two whose tables `release-keys` reads), by the names a job's NC_FILTER
+# globs match (tools/ops/native_checks_report.py select)
+RELEASE_FILE_CHECKS="release_pretrained_check release_hf_tokenizers_check"
+
+# release-job <script or command> [K=V ...]: exit 0 when a job of that script (or a command naming it), with those
+# environment words, runs a check that reads the release files, so its submit stages them first; 1 for every other
+# job, which stages nothing (audit w425a: the one rule tools/nvidia_central.sh central_submit and
+# tools/do_amd_steward.sh run both ask; they had two different copies). Those jobs:
+#   * the CPU box's checks (cpu_box_checks_job.sh) at the release tier or in a recording run (CPU_CHECK_TIER=release,
+#     MOJOLEARN_RELEASE_RECORD=1): the affected and main tiers hold the release checks back (check_tiers.py);
+#   * a device-column job (native_checks_gpu_job.sh), which runs every check of the gpu column, the release checks
+#     included, and the release's GPU gate (release_core_columns.py);
+# less a job that runs no check (NC_KEYS_ONLY=1: the keys, then stop) and a job whose NC_FILTER (comma-separated
+# globs, `%` for `*`) matches neither of RELEASE_FILE_CHECKS. The words are read with pathname expansion off, so a
+# glob in a word is only text here.
+cmd_release_job() {
+    set -f
+    release_job_words "$@"
+    _rj=$?
+    set +f
+    return "$_rj"
+}
+
+release_job_words() {
+    # shellcheck disable=SC2048
+    _w=" $(printf '%s ' $*)"
+    case "$_w" in
+        *native_checks_gpu_job.sh*|*release_core_columns.py*) ;;
+        *cpu_box_checks_job.sh*)
+            case "$_w" in *" CPU_CHECK_TIER=release "*|*" MOJOLEARN_RELEASE_RECORD=1 "*) ;; *) return 1 ;; esac ;;
+        *) return 1 ;;
+    esac
+    case "$_w" in *" NC_KEYS_ONLY=1 "*) return 1 ;; esac
+    _filter=""
+    # shellcheck disable=SC2048
+    for _a in $*; do
+        case "$_a" in NC_FILTER=*) _filter=${_a#NC_FILTER=} ;; esac
+    done
+    [ -n "$_filter" ] || return 0
+    for _g in $(printf '%s' "$_filter" | tr ',%' ' *'); do
+        for _c in $RELEASE_FILE_CHECKS; do
+            # shellcheck disable=SC2254
+            case "$_c" in $_g) return 0 ;; esac
+        done
+    done
+    return 1
 }
 
 # put-file <local file> <key>: upload one file that is not a pinned dataset (box log archives, run records) to R2 under <key>.
@@ -622,6 +705,7 @@ case "${1:-}" in
     stage)    shift; cmd_stage "$@" ;;
     stage-release) shift; cmd_stage_release "$@" ;;
     release-keys) shift; cmd_release_keys "$@" ;;
+    release-job) shift; cmd_release_job "$@" ;;
     manifest) shift; cmd_manifest "$@" ;;
     push)     shift; cmd_push "$@" ;;
     put-file) shift; cmd_put_file "$@" ;;
