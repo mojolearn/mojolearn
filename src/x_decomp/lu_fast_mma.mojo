@@ -58,11 +58,11 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, lib_smem_page_fits_for
 from checks.numerics import ftz, identical_mul_add
-from gemm.afn_apple_fast import AFN_GEMM_APPLE, AFN_GEMM_KB, _afn_gload, _afn_load_t, _afn_mma, _afn_stage
+from gemm.afn_apple_fast import AFN_GEMM_KB, _afn_gload, _afn_load_t, _afn_mma, _afn_stage
 from x_decomp.cells import F32Ptr, I32Ptr, lu_swap_elem
-from x_decomp.lu_fast import LFS_TPB, LU_FAST_MMA, LU_FAST_STEP1, lfs_blocks, lu_fast_panel
+from x_decomp.lu_fast import LFS_TPB, lfs_blocks, lu_fast_panel
 
-# (LU_FAST_MMA, with its measurements, is defined in the shared x_decomp/lu_fast.mojo; imported above.)
+# (LU_FAST_MMA, with its measurements, is defined in the shared x_decomp/lu_fast.mojo.)
 # TOMBSTONE: MOJOLEARN_LU_FAST_MMA_OFF (old path: main's per-32-column scalar trailing updates beside the FAST Apple default; EXP:1401 READY-AB, no A/B recorded) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 53eb025cc0.
 # Restore: git apply experiments/removed/MOJOLEARN_LU_FAST_MMA_OFF.patch; record in docs/TOMBSTONES.md.
 #: The outer block (the big GEMM's k). A multiple of the 32-column panel.

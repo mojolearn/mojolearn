@@ -30,14 +30,12 @@ norm_phi row lives in threadgroup memory; LFS_V_CAP is what the threadgroup
 page holds). Past them the entry returns 0 and
 Python keeps main's chain.
 """
-from core.classical_fast_nvamd import CF_LDA_FUSED_SS
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.host import DeviceContext
 from max.gpu.sync import barrier
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
+from checks.numerics import ftz, identical_mul_add
 from x_decomp.cells import F32Ptr, add, mul, sub, div0, exp_c, digamma
 from x_decomp.device import TPB, _blocks, xd_ctx
 from x_decomp.resident import _ptr, pool_alloc, pool_free

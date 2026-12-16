@@ -45,12 +45,11 @@ compile main's route unchanged (CHOL_FAST_TALL is False there).
 from max.gpu import block_idx, thread_idx
 from std.math import sqrt
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, lib_smem_page_fits_for
-from gemm.afn_apple_fast import AFN_GEMM_APPLE, AFN_GEMM_KB, _afn_gload, _afn_load_t, _afn_mma, _afn_stage
+from gemm.afn_apple_fast import AFN_GEMM_KB, _afn_gload, _afn_load_t, _afn_mma, _afn_stage
 
 # (CHOL_FAST_TALL and CTL_NB, with the measurement, are defined in the shared leaf
 # cholesky/checks/chol_fast_tall_gate.mojo, which every build reads; this module is fast-only.)

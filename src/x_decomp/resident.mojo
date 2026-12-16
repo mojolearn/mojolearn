@@ -21,15 +21,12 @@ from core.device_zero import enqueue_fill
 from core.admitted_finite_status import enqueue_finite_word
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
-from core.device_pool import pool_give, pool_take
 from core.device_scan import device_first_nonfinite
 from core.admitted_finite_status import enqueue_finite_word
 
-from x_decomp.cells import F32Ptr, I32Ptr, LARS_ROW_EXTRA, OP_SCALE, OP_SELECT, ew_cell, rand_cell
-from core.philox import philox4x32_10
+from x_decomp.cells import F32Ptr, I32Ptr, LARS_ROW_EXTRA
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import HostBuffer
-from core.device_scan import NONFINITE_NONE, SCAN_TPB, _scan_blocks, nonfinite_partial_kernel, min_partials_kernel
 from x_decomp.moves import MOVE_FILL0, MOVE_LAST, MOVE_TAKE_ROWS
 from x_decomp.moves_device import launch_move
 from x_decomp.device import (
@@ -74,7 +71,7 @@ from x_decomp.device import (
 from x_decomp.qr_bounded import QRB_CELLS
 from x_decomp.jacobi_par import PJ_TPB, sym_from_triangle_kernel
 from x_decomp.linalg_types import _validate_shape
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 # split-stack-linalg (2026-12-08): two LEAVES moved out of this module unchanged and imported back (every importer of
 # these names from x_decomp.resident reads the same values): the pool's layout, slot and reader, and the resident-route
 # switches

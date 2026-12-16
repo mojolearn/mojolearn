@@ -16,14 +16,12 @@ from core.classical_fast_nvamd import CF_IDN_LU_RESIDENT_PAIR
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.device_pool import pool_give, pool_take
 from core.device_scan import device_first_nonfinite
-from x_decomp.householder_qr import qr_factor, qr_slice_count
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import (
     LU_SCAL_LEN, TPB, XD_FAST_APPLE, _blocks, _down, _p, _up, _up_into, launch_lu, launch_lu_solve,
-    orth_guard_kernel, trsm_kernel, xd_ctx,
+    xd_ctx,
 )
 from x_decomp.qfix import LU_QFIX, QF_LAUNCH_CELLS, QF_RT, QF_TPB, lu_resid_ff_kernel
 from x_decomp.resident import pool_buffer, _ptr

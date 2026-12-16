@@ -29,10 +29,7 @@ the same order on the same words: every output bit is main's. A NaN or
 infinity in X raises main's transform message after that wait (the outputs
 are then never handed out).
 """
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.classical_fast_nvamd import CF_RBF_RESIDENT
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.device_pool import pool_give, pool_take
 from core.device_scan import (
     NONFINITE_NONE,
