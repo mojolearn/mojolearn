@@ -27,8 +27,9 @@ from tokenizer.encoding import BpeTokenizer
 from tokenizer.impl.ranks import parse_rank_table
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.gpu.bpe_gpu import (
-    BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_batch_into, bpe_gpu_decode_batch_into, bpe_gpu_train_into,
+    BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_batch_into, bpe_gpu_decode_batch_into,
 )
+from tokenizer.gpu.bpe_train_gpu import bpe_gpu_train_into
 from tokenizer.fast.bpe_fast_impl import fast_bpe_trained_copy_into
 from tokenizer.train.bpe_train import TrainedVocabulary
 
@@ -168,7 +169,7 @@ def bpe_gpu_handle_decode(handle: Int, ids_addr: Int, offsets_addr: Int, out_add
 def bpe_gpu_trained_train(text_addr: Int, lengths_addr: Int, n_docs: Int, n: Int, vocab_size: Int,
                           min_frequency: Int) raises -> Int:
     """TOK_GPU_OP_BPE_TRAIN: `bpe_gpu_train` (the binding's checks and words; every step on the GPU,
-    tokenizer/gpu/bpe_gpu.mojo `bpe_gpu_train_into`). The result is the trained handle word."""
+    tokenizer/gpu/bpe_train_gpu.mojo `bpe_gpu_train_into`). The result is the trained handle word."""
     if n_docs < 1:
         raise Error("bpe_train: n_docs must be >= 1, got " + String(n_docs))
     if n < 0:

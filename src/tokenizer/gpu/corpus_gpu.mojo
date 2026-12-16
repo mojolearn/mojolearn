@@ -24,15 +24,16 @@ as `tokenizer/gpu/pretokenize_gpu.mojo` computes the pre-tokenizer's:
   pack      the marked positions in order (`gpu_cut_pack_kernel`, reused): the document offsets,
             left on the device for the trainer or the encoder to read in place.
 
-TRAINING reads the cut documents in place (`tokenizer/gpu/bpe_gpu.mojo` `bpe_gpu_train_device`); the
-merges come back once. ENCODING is `bpe_gpu_encode_device` on the device offsets, then on the device
+TRAINING (`tokenizer/gpu/bpe_train_gpu.mojo`) reads the cut documents in place, window by window when the
+span is longer than one part, adds the windows' counts on the device and merges there; the merges come back
+once. ENCODING is `bpe_gpu_encode_device` on the device offsets, then on the device
 the token offset of every split point (a scan of the per-document counts and one binary search per
 point) and the two id statistics; the state words, the offsets and the statistics come back once,
 then the ids.
 
 TRANSFERS: the corpus bytes are uploaded once per operation, the class tables and the rank table once
-per operation; nothing is read back between kernels except the one sizing word of the cut (the
-document count, which sizes the launches after it).
+per operation; nothing is read back between kernels except the sizing words (the document count of a
+cut, the pre-token and group counts of a part), which size the launches after them.
 
 THE ENTRY (`corpus_gpu_entry_dispatch`, the body of `_mojolearn_x_tokenizer`'s `abi("C")` entry,
 ABI in core/tokenizer_gpu_entry_table.mojo): called by the host RUN with the GIL released; it never
@@ -58,9 +59,13 @@ from tokenizer.impl.ranks import parse_rank_table
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_LEN, S_TOTAL, BpeMerges
 from tokenizer.gpu.bpe_gpu import (
-    I32P, I64P, U8P, BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_device, bpe_gpu_train_device,
+    I32P, I64P, U8P, BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_device,
     _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, _scan,
 )
+from tokenizer.gpu.bpe_train_gpu import (
+    PART_BYTES, BpeGpuGroups, bpe_gpu_count_part, bpe_gpu_count_text, bpe_gpu_merge,
+)
+from tokenizer.impl.tokenizer_host_shell_impl import _cut_documents
 from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, gpu_cut_runpos_kernel, gpu_cut_pack_kernel, pretokenize_gpu_into
 from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2
 
@@ -209,13 +214,81 @@ def _check_span(m: Int, width: Int) raises:
         raise Error("ValueError: document_bytes must be >= 1")
 
 
+def _count_windows(
+    ctx: DeviceContext, classes: BpeGpuClasses, span_addr: Int, m: Int, cuts: List[Int64], width: Int, part_bytes: Int,
+    mut groups: BpeGpuGroups,
+) raises -> Int:
+    """The span read in windows of `part_bytes` (at least twice `width`, or the whole span): each uploaded once, its
+    documents cut on the device and counted in place. The last document of a window that stops before the span's end may
+    go on past it, so it is left out and starts the next window; every other document ends where it does in the whole
+    span. Returns the document count."""
+    var ndocs = 0
+    var at = 0
+    while at < m:  # driver-loop: over the windows of the span
+        var w = min(part_bytes, m - at)
+        var inside = List[Int64]()
+        inside.append(Int64(0))
+        for k in range(len(cuts)):  # small-loop(at most ten split points)
+            if Int(cuts[k]) > at and Int(cuts[k]) < at + w:
+                inside.append(cuts[k] - Int64(at))
+        inside.append(Int64(w))
+        var d_text = ctx.enqueue_create_buffer[DType.uint8](w)
+        var d_offs = ctx.enqueue_create_buffer[DType.int64](w + 1)
+        _up8(ctx, d_text, span_addr + at, w)
+        var docs = corpus_cut_device(ctx, _p8(d_text), w, inside, width, d_offs)
+        var used = w
+        if at + w < m:
+            docs -= 1
+            if docs < 1:
+                raise Error("RuntimeError: lm_corpus.prepare (gpu): a window of " + String(w)
+                            + " bytes holds no whole document of at most " + String(width))
+            var start = List[Int64](length=1, fill=Int64(0))
+            ctx.enqueue_copy(dst_ptr=I64P(unsafe_from_address=Int(start.unsafe_ptr())),
+                             src_buf=d_offs.create_sub_buffer[DType.int64](docs, 1))
+            ctx.synchronize()
+            used = Int(start[0])
+        bpe_gpu_count_part(ctx, classes, _p8(d_text), _p64(d_offs), docs, used, groups)
+        _ = d_text^
+        _ = d_offs^
+        _ = len(inside)
+        ndocs += docs
+        at += used
+    return ndocs
+
+
+def _count_long_documents(
+    ctx: DeviceContext, classes: BpeGpuClasses, span_addr: Int, m: Int, cuts: List[Int64], width: Int, part_bytes: Int,
+    mut groups: BpeGpuGroups,
+) raises -> Int:
+    """The span when a window of `part_bytes` need not hold a whole document. There are few documents then, so their ends
+    are found by the host's own walk (`_cut_documents`: one step a document, each looking back for the last 0x0A), and
+    `bpe_gpu_count_text` reads them in parts. Returns the document count."""
+    var points = List[Int](capacity=len(cuts))
+    for k in range(len(cuts)):  # small-loop(at most ten split points)
+        points.append(Int(cuts[k]))
+    var starts = List[Int]()
+    var stops = List[Int]()
+    _cut_documents(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=span_addr), points, 0, m, width, starts,
+                   stops)
+    var offs = List[Int64](capacity=len(starts) + 1)
+    for d in range(len(starts)):  # driver-loop: over the documents (their offsets, before the upload)
+        offs.append(Int64(starts[d]))
+    offs.append(Int64(m))
+    bpe_gpu_count_text(ctx, classes, span_addr, offs, part_bytes, groups)
+    return len(starts)
+
+
 def corpus_gpu_train(
     span_addr: Int, m: Int, cuts: List[Int64], width: Int, vocab_size: Int, min_frequency: Int, pairs_addr: Int,
-    pairs_cap: Int, words_addr: Int,
+    pairs_cap: Int, words_addr: Int, part_bytes: Int = PART_BYTES,
 ) raises -> Int:
     """TOK_GPU_OP_CORPUS_TRAIN (core/tokenizer_gpu_entry_table.mojo): the documents of the span cut
-    on the device and trained on the device in place. Returns the document count."""
-    _check_span(m, width)
+    and trained on the device, the span read in parts of about `part_bytes` (set by a test; it cannot reach the
+    result), so its length is not bounded by the device's memory. Returns the document count."""
+    if m < 0:
+        raise Error("ValueError: lm_corpus.prepare (gpu): negative byte count")
+    if width < 1:
+        raise Error("ValueError: document_bytes must be >= 1")
     if m == 0:
         raise Error("ValueError: train needs at least one document")
     if vocab_size < 256:
@@ -228,22 +301,21 @@ def corpus_gpu_train(
                     + " words, " + String(len(merges.pairs)) + " needed")
     var ctx = bpe_gpu_ctx()
     var classes = BpeGpuClasses(ctx, builtin_unicode_classes())
-    var d_text = ctx.enqueue_create_buffer[DType.uint8](m)
-    var d_offs = ctx.enqueue_create_buffer[DType.int64](m + 1)
-    _up8(ctx, d_text, span_addr, m)
-    var ndocs = corpus_cut_device(ctx, _p8(d_text), m, cuts, width, d_offs)
+    var groups = BpeGpuGroups(ctx, 0, 0)
+    var ndocs: Int
+    if m <= part_bytes or width <= part_bytes // 2:
+        ndocs = _count_windows(ctx, classes, span_addr, m, cuts, width, part_bytes, groups)
+    else:
+        ndocs = _count_long_documents(ctx, classes, span_addr, m, cuts, width, part_bytes, groups)
     # Every vocabulary size counts the groups (vocab_size 256: no merge pass), as train_bpe reports them.
-    var ng = bpe_gpu_train_device(ctx, classes, _p8(d_text), _p64(d_offs), ndocs, m, vocab_size, min_frequency,
-                                  merges)
+    bpe_gpu_merge(ctx, groups, vocab_size, min_frequency, merges)
     var pairs = I32P(unsafe_from_address=pairs_addr)
     for k in range(2 * merges.n_merges):  # driver-loop: over the merges read back once (2 * (vocab_size - 256) words at most)
         pairs.unsafe_store(k, merges.pairs[k])
     var words = I64P(unsafe_from_address=words_addr)
     words.unsafe_store(0, Int64(merges.n_merges))
     words.unsafe_store(1, Int64(merges.n_ties))
-    words.unsafe_store(2, Int64(ng))
-    _ = d_text^
-    _ = d_offs^
+    words.unsafe_store(2, Int64(groups.n))
     _ = classes^
     return ndocs
 
