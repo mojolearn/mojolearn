@@ -62,8 +62,7 @@ GENERATED = {UNICODE_TABLE: (UNICODE_GENERATOR, UNICODE_PIN),
 #: never committed: repr's printable ranges (tools/tokenizer/gen_unicode_printable.py), the AnnData / MuData tables
 #: (tools/ops/embed_framework_tables.py) and the split build's unit map (tools/ops/capi_split.py; its per-unit hooks
 #: core/split_hooks_<unit> are build-written too). An absent one is not yet written, never a missing source.
-BUILD_WRITTEN = ("core.unicode_printable_generated", "tokenizer.impl.unicode_props_generated",
-                 "formats.framework_tables_data",
+BUILD_WRITTEN = ("core.unicode_printable_generated", "formats.framework_tables_data",
                  "core.split_unit_names", "core.split_unit_map_families", "core.split_unit_map_tables")
 #: GENERATED's tables by import name (a repository path src/a/b.mojo imports as a.b)
 GENERATED_MODULES = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in GENERATED if rel.startswith("src/")}
