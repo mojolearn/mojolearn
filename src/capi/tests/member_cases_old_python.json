@@ -877,8 +877,10 @@
    "calls": [
     {"function": "chem.morgan_fingerprint", "values": [{"key": "radius", "kind": "int", "integer": 2}, {"key": "fp_size", "kind": "int", "integer": 1024}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [3], "data": ["CCO", "CCN", "c1ccccc1O"]}],
      "expect": [{"of": "fingerprints", "dtype": "U8", "shape": [3, 128]}]},
-    {"function": "chem.morgan_fingerprint", "as": "$m", "values": [{"key": "radius", "kind": "int", "integer": 2}, {"key": "fp_size", "kind": "int", "integer": 1024}, {"key": "count", "kind": "bool", "integer": 1}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [2], "data": ["CCO", "OCC"]}],
-     "expect": [{"of": "counts", "dtype": "U32", "shape": [2, 1024]}, {"of": "counts", "row": 0, "apply": "sum", "values": [6]}, {"of": "counts", "row": 0, "same_as": "$m.counts", "ref_row": 1}]},
+    {"function": "chem.morgan_fingerprint", "as": "$m", "values": [{"key": "radius", "kind": "int", "integer": 2}, {"key": "fp_size", "kind": "int", "integer": 1024}, {"key": "count", "kind": "bool", "integer": 1}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [1], "data": ["CCO"]}],
+     "expect": [{"of": "counts", "dtype": "U32", "shape": [1, 1024]}, {"of": "counts", "row": 0, "apply": "sum", "values": [6]}]},
+    {"function": "chem.morgan_fingerprint", "values": [{"key": "radius", "kind": "int", "integer": 2}, {"key": "fp_size", "kind": "int", "integer": 1024}, {"key": "count", "kind": "bool", "integer": 1}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [1], "data": ["OCC"]}],
+     "expect": [{"of": "counts", "dtype": "U32", "shape": [1, 1024]}, {"of": "counts", "same_as": "$m.counts"}]},
     {"function": "chem.morgan_fingerprint", "values": [{"key": "fp_size", "kind": "int", "integer": 1024}, {"key": "count", "kind": "bool", "integer": 1}, {"key": "include_redundant_environments", "kind": "bool", "integer": 1}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [1], "data": ["CCO"]}],
      "expect": [{"of": "counts", "apply": "sum", "values": [9]}]},
     {"function": "chem.path_fingerprint", "values": [{"key": "fp_size", "kind": "int", "integer": 512}, {"key": "count", "kind": "bool", "integer": 1}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [2], "data": ["CCC", "c1ccccc1"]}],
