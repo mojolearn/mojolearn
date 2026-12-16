@@ -21,7 +21,7 @@ index ed8501e652..e87e237f12 100644
              # `leaf_kernel` over `WeightedRegressionBin`, then `SetLeafVector`
              # (`objectives.mojo`): label * weight sum over the weight sum
 @@ -2075,7 +2075,7 @@ def _rf_host_tree(
-                 wsum = wsum + Int32(weights[row] * wscale)
+             t_units[node] = wsum  # the leaf's weight units (THE LEAVES' WEIGHT UNITS above)
              var wleaf = _dequantize(wsum, wscale)
              if wleaf > 0:
 -                vleaf[node * n_out] = ftz(_dequantize(wlabel_sum, label_scale) / wleaf)
