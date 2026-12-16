@@ -1366,10 +1366,10 @@ def _every_value_sent(params):
             out[k] = None
         elif type(v) is bool:
             out[k] = not v
-        elif type(v) is int:
-            out[k] = np.int64(v + 1)
-        elif type(v) is float:
-            out[k] = v + 0.5
+        elif type(v) is int or isinstance(v, np.integer):  # (a NumPy integer the construction was given)
+            out[k] = np.int64(int(v) + 1)
+        elif type(v) is float or isinstance(v, np.floating):
+            out[k] = float(v) + 0.5
         elif type(v) is str:
             out[k] = v + "_given"
         else:
