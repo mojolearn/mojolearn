@@ -1404,6 +1404,36 @@
     {"method": "fit_transform", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0, 1, 1, 0, 2, 2, 3, 1]}],
      "values": [{"key": "params", "kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "sample_weight"}, {"kind": "None"}]}],
      "expect": [{"same_as": "$plain"}]}
+   ]},
+  {"name": "py_a_query_without_the_fits_feature_names_answers_the_same_values",
+   "fixture": "test_boundary_threads_warnings.py test_the_feature_name_warning_is_the_callers_and_an_error_filter_stops_the_call [Ridge, IsolationForest] (the library half: the answer; the notice's words, 'X does not have valid feature names, but <Class> was fitted with feature names', are core/admission_feature_names.mojo's, held by src/checks/native_tests/parity_a_feature_names_check.mojo and smoke_wire6.h's notice channel): Ridge(alpha=1.0) and IsolationForest(n_estimators=4, random_state=0) fitted with the caller's column names a, b, c (the reserved feature_names_in, as the Python adapter sends a DataFrame's) answer a query without names with the bits of the same query with them",
+   "calls": [
+    {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}]}, "as": "$r"},
+    {"method": "fit", "on": "$r", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["a", "b", "c"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 3], "fill": {"rule": "lcg", "seed": 4, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 4}}]},
+    {"method": "predict", "on": "$r", "as": "$named", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["a", "b", "c"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 3], "fill": {"rule": "lcg", "seed": 4, "lo": 0, "hi": 1}}]},
+    {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 3], "fill": {"rule": "lcg", "seed": 4, "lo": 0, "hi": 1}}],
+     "expect": [{"same_as": "$named"}]},
+    {"make": {"estimator": "IsolationForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$f"},
+    {"method": "fit", "on": "$f", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["a", "b", "c"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 3], "fill": {"rule": "lcg", "seed": 4, "lo": 0, "hi": 1}}]},
+    {"method": "score_samples", "on": "$f", "as": "$fnamed", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["a", "b", "c"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 3], "fill": {"rule": "lcg", "seed": 4, "lo": 0, "hi": 1}}]},
+    {"method": "score_samples", "on": "$f", "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 3], "fill": {"rule": "lcg", "seed": 4, "lo": 0, "hi": 1}}],
+     "expect": [{"same_as": "$fnamed"}]}
+   ]},
+  {"name": "py_partial_fit_keeps_the_first_feature_names",
+   "fixture": "test_boundary_threads_warnings.py test_partial_fit_keeps_the_first_dataframes_columns (the library half; the old literals): MLPRegressor(hidden_layer_sizes=(2,), random_state=2) partial_fit on eye(2) float32, y [0, 1], with the column names left, right; a partial_fit with no names (the notice: as py_a_query_without_the_fits_feature_names_answers_the_same_values) keeps feature_names_in_ ['left', 'right']; a partial_fit naming the columns in another order (right, left) is refused in scikit-learn's feature-names words",
+   "estimator": "MLPRegressor", "construct": [{"param": "hidden_layer_sizes", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 2}],
+   "calls": [
+    {"method": "partial_fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["left", "right"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [0, 1]}]},
+    {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [0, 1]}]},
+    {"attribute": "feature_names_in_", "expect": [{"of": "feature_names_in_", "count": 2}, {"of": "feature_names_in_", "at": [0], "text": "left"}, {"of": "feature_names_in_", "at": [1], "text": "right"}]},
+    {"method": "partial_fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["right", "left"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [0, 1]}],
+     "refusal": {"contains": "feature names"}}
    ]}
  ]
 }
