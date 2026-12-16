@@ -526,7 +526,7 @@ def main():
     # completeness: every family and every operation of the core has its define; ABI 8 (lane SCHEMA-READER): every
     # value kind (SCHEMA_VALUE_ARRAY / _DICT included; SCHEMA_VALUE_KINDS is a count, not a kind) and every input bit
     # lane P3-W1B: every output form, role, stage and score of the schema too (MOJOLEARN_OUTPUT_RESULT was missing)
-    for key, prefix, mirror in (("families", "MEMBER_FAMILY_", "MOJOLEARN_FAMILY_"),
+    for key, prefix, mirrored in (("families", "MEMBER_FAMILY_", "MOJOLEARN_FAMILY_"),
                                 ("abi", "MEMBER_OP_", "MOJOLEARN_OP_"),
                                 ("schema", "SCHEMA_VALUE_", "MOJOLEARN_VALUE_"),
                                 ("schema", "SCHEMA_INPUT_", "MOJOLEARN_INPUT_"),
@@ -537,8 +537,8 @@ def main():
         for name in sorted(values[key]):
             if name == "SCHEMA_VALUE_KINDS":
                 continue
-            if name.startswith(prefix) and mirror + name[len(prefix):] not in defines:
-                problems.append("%s: %s (%s) has no %s%s" % (HEADER, name, SOURCES[key], mirror, name[len(prefix):]))
+            if name.startswith(prefix) and mirrored + name[len(prefix):] not in defines:
+                problems.append("%s: %s (%s) has no %s%s" % (HEADER, name, SOURCES[key], mirrored, name[len(prefix):]))
     # lane P3-W1B: the TEXT labels' dtype word of core/member_labels.mojo is the header's TEXT dtype
     if values["labels"].get("MEMBER_LABELS_TEXT") != defines.get("MOJOLEARN_DTYPE_TEXT"):
         problems.append("%s MEMBER_LABELS_TEXT = %s but %s MOJOLEARN_DTYPE_TEXT = %s" % (

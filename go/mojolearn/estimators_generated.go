@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 909606516501744706
+const schemaHash int64 = 222608987830716404
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -8237,8 +8237,8 @@ type ExponentialSmoothingParams struct {
 	Device               Opt[string]  `ml:"device"`                // Where the model is fitted and forecasts. One of 'gpu', 'cpu'. Default: None.
 }
 type ExponentialSmoothingPredictArgs struct {
-	Start Opt[int] `ml:"start"` // First time index, at least 0. Default: 0.
-	End   Opt[int] `ml:"end"`   // Index to stop before; None means ``n``. Must be greater than ``start``. Default: None.
+	Start Opt[int] `ml:"start"` // First time index; a negative start counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError. Default: 0.
+	End   Opt[int] `ml:"end"`   // Index to stop before; None means ``n``; a negative end counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError. Must be greater than ``start``. Default: None.
 	Index Opt[int] `ml:"index"` // Return only this series. Default: None.
 }
 type ExponentialSmoothingForecastArgs struct {
@@ -38101,8 +38101,8 @@ type UnobservedComponentsFitArgs struct {
 	Callback    Opt[Value]            `ml:"callback"`     // A Python callable is not supported; anything but None raises TypeError. Default: None.
 }
 type UnobservedComponentsPredictArgs struct {
-	Start          Opt[int]    `ml:"start"`           // The first index to predict, 0 or more; from nobs on the predictions are forecasts. None is 0. Default: None.
-	End            Opt[int]    `ml:"end"`             // The last index to predict (included); past nobs - 1 the predictions are forecasts. None is nobs - 1. Default: None.
+	Start          Opt[int]    `ml:"start"`           // The first index to predict; a negative start counts from the end of the sample (-k is nobs - k) and below -nobs raises KeyError; from nobs on the predictions are forecasts. None is 0. Default: None.
+	End            Opt[int]    `ml:"end"`             // The last index to predict (included); a negative end counts from the end of the sample (-k is nobs - k) and below -nobs raises KeyError; past nobs - 1 the predictions are forecasts. None is the larger of start and nobs - 1 (a start past the sample alone asks its one forecast step). Default: None.
 	Dynamic        Opt[bool]   `ml:"dynamic"`         // Must be False: the predictions are one step ahead. Default: False.
 	InformationSet Opt[string] `ml:"information_set"` // 'predicted': each prediction is made from the state predicted before its observation. One of 'predicted'. Default: 'predicted'.
 	SignalOnly     Opt[bool]   `ml:"signal_only"`     // Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same. Default: False.
