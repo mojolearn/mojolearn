@@ -1,6 +1,6 @@
 # mojolearn-sys
 
-The raw C interface of `libmojolearn_core`, the Mojolearn core library: every function of `mojolearn_core.h` as an
+Mojolearn natively supports Rust. This crate exposes the raw C interface of `libmojolearn_core`, with every function of `mojolearn_core.h` as an
 `extern "C"` declaration and every `#define` of `mojolearn_core.h` and `mojolearn_estimators.h` as a constant, with the
 header's comments as their docs. The declarations are generated from the header; nothing is generated or downloaded
 when the crate builds. Calling them is `unsafe`. Use the [`mojolearn`](https://crates.io/crates/mojolearn) crate,

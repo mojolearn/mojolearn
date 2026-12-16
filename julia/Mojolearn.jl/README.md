@@ -1,7 +1,10 @@
 # Mojolearn.jl
 
-Mojolearn for Julia calls the core's estimators and functions through its C library
-(`libmojolearn_core`). In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+**Bitwise-Identical Machine Learning Across GPU and CPU Vendors**
+
+Mojolearn natively supports Julia. Use `fit!` to train a model and `predict` to make predictions.
+The estimators follow the scikit-learn API style. In `identical` mode, training and inference produce
+the same bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
 ```julia
 using Mojolearn

@@ -1,10 +1,8 @@
 # Mojolearn for MATLAB and GNU Octave
 
-Mojolearn's estimators and functions from MATLAB (and GNU Octave), over the Mojolearn core's C library
-(`libmojolearn_core`). The MATLAB classes are generated from the core's manifest (`src/capi/mojolearn_api.json`), so
-every estimator and every public function the library serves is reachable, with the core's defaults, checks and error
-texts. Nothing is computed in MATLAB: the core fits, predicts and transforms, on the CPU or on the GPU column it was
-built for.
+Mojolearn natively supports MATLAB and GNU Octave. A MEX gateway connects the generated classes
+to `libmojolearn_core`, which fits models, makes predictions and transforms data. In `identical` mode,
+training and inference produce the same bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
 ## Install the toolbox
 

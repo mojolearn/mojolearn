@@ -1,7 +1,7 @@
 # Mojolearn for Lean 4
 
-Mojolearn's estimators, functions and constants from Lean 4, over the same compiled core every other Mojolearn
-language uses (`libmojolearn_core`). In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+Mojolearn natively supports Lean 4. The Lake package exposes estimators, functions and constants
+through the shared library (`libmojolearn_core`). In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 This package is an interface for calling Mojolearn from Lean 4. It is not a formal verification of Mojolearn: nothing
 about Mojolearn's numerical results is proved by calling it from Lean 4.

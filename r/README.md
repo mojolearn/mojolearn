@@ -1,9 +1,10 @@
 # Mojolearn for R
 
-`r/mojolearn/` is an R source package that uses the Mojolearn core through its flat C API
-(`src/capi/mojolearn_core.h`, the interface version the wrappers were generated for: `.onLoad` refuses any other;
-library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
-no `Rcpp`, nothing from the Python adapter (`bindings/`). It is built the way every non-Python adapter is
+Mojolearn natively supports R. The R package calls the shared library through its C API without
+Python, `reticulate` or `Rcpp`. At load time, `.onLoad` checks that the library matches the interface
+version in `src/capi/mojolearn_core.h` used to generate the wrappers.
+
+It is built the way every non-Python adapter is
 (src/capi/README.md "ADDING A LANGUAGE"):
 
 - a small RUNTIME, generic over estimators: `R/model.R` (hand-written: R values to the core's named values,

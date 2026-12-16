@@ -1,9 +1,9 @@
 # Mojolearn for C
 
-`libmojolearn_core` is Mojolearn's core library: every estimator and function, written in Mojo, behind the plain C
-interface of `mojolearn_core.h`. A C program links it (or `dlopen`s it) and makes, fits and calls any estimator by
-name; the C++, R, Rust, Go, Julia, Mojo, MATLAB and Python-over-C packages are generated over the same library. In
-`identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+Mojolearn natively supports C. Include `mojolearn_core.h` and link or dynamically load
+`libmojolearn_core` to create, fit and call estimators by name. All language adapters use this same
+C interface. In `identical` mode, training and inference produce the same bits on Apple M-series,
+NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
 `capi/` is core-side: it may import core modules; core never imports `capi/`; `capi/` never imports `bindings/` or
 Python (`tools/ops/check_python_only_in_adapter.py --adapter-imports` enforces all three).

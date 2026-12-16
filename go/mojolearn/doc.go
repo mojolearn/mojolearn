@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package mojolearn is the Go interface to Mojolearn: scikit-learn style estimators and functions whose work
-// runs in the Mojolearn core library, on the CPU or on a GPU.
+// Package mojolearn provides bitwise-identical machine learning across GPU and CPU vendors.
 //
-// In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+// Mojolearn natively supports Go. Its scikit-learn-style estimators call the shared library through cgo.
+// In identical mode, training and inference produce the same bits on Apple M-series,
+// NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 //
 // # Installing
 //

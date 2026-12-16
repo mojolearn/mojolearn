@@ -1,6 +1,6 @@
 # Mojolearn for C++
 
-Mojolearn for C++ is a header-only C++17 adapter for `libmojolearn_core`. It also builds with C++20 and C++23.
+Mojolearn natively supports C++ through a header-only C++17 adapter for `libmojolearn_core`. It also builds with C++20 and C++23.
 Every estimator is a class with the scikit-learn names you know: its parameters, methods and fitted attributes. It
 depends on nothing but the standard library and the core library.
 

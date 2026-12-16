@@ -13,8 +13,8 @@ Mojolearn does this for over 100 machine-learning algorithms in over a dozen
 families, from decision trees to transformers, for training and for inference,
 on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
-One core library serves 435 estimators and 562 functions, with packages for
-Python, C, C++, R, Rust, Go, Julia, Mojo, MATLAB and GNU Octave.
+Mojolearn natively supports Python, R, Julia, Rust, Go, C, C++, MATLAB, GNU Octave, Lean 4 and Mojo.
+All use one compiled library with 435 estimators and 562 functions.
 
 **The proof.** Two instances of a 162-million-parameter GPT-3 Small-shaped model
 were trained along different hardware routes across Apple, NVIDIA and AMD GPUs,

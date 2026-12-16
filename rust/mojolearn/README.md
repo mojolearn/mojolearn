@@ -1,8 +1,10 @@
 # Mojolearn for Rust
 
-The estimators and functions of Mojolearn, from Rust. Every model is made, fitted and called by the Mojolearn core
-library (`libmojolearn_core`): its defaults, its checks and its refusal texts are the ones the Python package has.
-In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+**Bitwise-Identical Machine Learning Across GPU and CPU Vendors**
+
+Mojolearn natively supports Rust. The crate links directly to the shared library.
+The estimators follow the scikit-learn API style. In `identical` mode, training and inference produce
+the same bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
 ```rust,no_run
 use mojolearn::{KMeans, MatrixView};

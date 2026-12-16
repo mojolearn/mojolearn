@@ -2,8 +2,13 @@
 """
     Mojolearn
 
-Mojolearn for Julia: every estimator and function of the Mojolearn core, through its C library
-(libmojolearn_core). Models are made with keywords (`KMeans(n_clusters = 3)`), fitted with `fit!(model, X[, y])`
+Bitwise-identical machine learning across GPU and CPU vendors.
+
+Mojolearn natively supports Julia. Its scikit-learn-style estimators call the shared library directly.
+In `identical` mode, training and inference produce the same bits on Apple M-series, NVIDIA and AMD GPUs
+and on Arm and x86-64 CPUs.
+
+Models are made with keywords (`KMeans(n_clusters = 3)`), fitted with `fit!(model, X[, y])`
 and used with `predict`, `transform`, `predict_proba`, `score` and the other methods of the reference API. `X` is a
 matrix with one row per sample and one column per feature, passed to the core as it is.
 

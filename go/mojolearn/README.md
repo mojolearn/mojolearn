@@ -1,9 +1,10 @@
 # Mojolearn for Go
 
-The Go package `mojolearn` gives Go programs the estimators and functions of the Mojolearn core library
-(`libmojolearn_core`) through its C interface, with cgo and the standard library only.
+**Bitwise-Identical Machine Learning Across GPU and CPU Vendors**
 
-In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+Mojolearn natively supports Go. The Go package calls the shared library through cgo.
+The estimators follow the scikit-learn API style. In `identical` mode, training and inference produce
+the same bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
 ## Example
 

@@ -1,6 +1,6 @@
 # Linking a Mojo program with the core library
 
-The Mojo API (`src/mojo_api/`) is an adapter over the built C library, like every other language. It calls the
+Mojolearn natively supports Mojo. The Mojo adapter (`src/mojo_api/`) calls the
 exported C functions of `libmojolearn_core` through `external_call` (`capi_extern.mojo`, generated from
 `src/capi/mojolearn_core.h` and `mojolearn_estimators.h` by `tools/ops/adapter_templates/mojo_template.py`) and
 imports nothing from `src/core/`, `src/capi/` or any family directory. Compiling a Mojo program that uses it compiles

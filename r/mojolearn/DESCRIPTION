@@ -1,14 +1,14 @@
 Package: mojolearn
 Type: Package
-Title: Machine Learning Estimators Running on CPUs and GPUs
+Title: Bitwise-Identical Machine Learning Across GPU and CPU Vendors
 Version: 0.9.1
 Authors@R: person("Andrew", "Hendel", email = "ajhendel@mojolearn.org",
     role = c("aut", "cre", "cph"))
-Description: Fits, predicts and transforms with the estimators and functions
-    of the 'Mojolearn' library (clustering, linear and tree models, gradient
-    boosting, decompositions, preprocessing, statistics and more), with the
-    parameter names and defaults of 'scikit-learn'. In its "identical" mode
-    the library returns the same bits on Apple M-series, NVIDIA and AMD GPUs
+Description: 'Mojolearn' natively supports R. Fit and apply models with
+    parameter names and defaults familiar to users of 'scikit-learn'. The package
+    supports clustering, linear and tree models, gradient boosting, decompositions,
+    preprocessing and statistics. In "identical" mode, training and inference
+    produce the same bits on Apple M-series, NVIDIA and AMD GPUs
     and on Arm and x86-64 CPUs. The library is compiled 'Mojo' code and is
     installed apart from this package: install_mojolearn() downloads the
     release archive of the matching version over a secure connection and

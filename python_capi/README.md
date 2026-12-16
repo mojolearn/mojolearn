@@ -1,7 +1,10 @@
 # mojolearn (the Python adapter over the C library)
 
-Mojolearn for Python through the core's C library (`libmojolearn_core`), the same way the R, Julia, Rust, Go and C++
-packages reach it. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+**Bitwise-Identical Machine Learning Across GPU and CPU Vendors**
+
+Mojolearn natively supports Python. The Python package calls the shared library directly.
+The estimators follow the scikit-learn API style. In `identical` mode, training and inference produce
+the same bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
 This directory is the package users install: `pip install mojolearn` gives `import mojolearn` (the generated tree
 `mojolearn_capi/` installed under the import name `mojolearn`, `pyproject.toml` `package-dir`). The released wheels,

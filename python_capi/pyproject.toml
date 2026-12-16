@@ -21,7 +21,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mojolearn"
 dynamic = ["version"]
-description = "Machine learning in Mojo with identical and fast modes. In identical mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs."
+description = "Bitwise-Identical Machine Learning Across GPU and CPU Vendors"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }

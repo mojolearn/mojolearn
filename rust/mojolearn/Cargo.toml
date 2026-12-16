@@ -1,6 +1,6 @@
 [package]
 name = "mojolearn"
-description = "Mojolearn from Rust: the estimators and functions of the Mojolearn core library"
+description = "Bitwise-Identical Machine Learning Across GPU and CPU Vendors"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
