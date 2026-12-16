@@ -11,23 +11,37 @@ What it does:
   and segfaulted inside libamdhip64 (2026-10-16, amd-investigate). 1 GiB is the pool tools/gemm_remote_leg.sh
   qualified on AMD. NVIDIA and CPU keep MAX's defaults (pool-only overrides refused small CUDA allocations on NVIDIA).
 
-THIS IS THE ONE PLACE THAT SETS IT (2026-12-16). Until then the library choice (adapters/select/mojolearn_select.c)
-set the variable for the languages that open the core at run time, and a program that LINKS the core when it is built
-(Go, Rust, C++, Mojo) never passed through it: the linked AMD library started under MAX's default, so those languages
-were given the CPU library on an AMD machine. The setup belongs to the library that needs it: on the AMD GPU library
-only (`--target gfx942`, TARGET_HAS_AMD_GPU), once per process, at the library's first use, which is before the core
-makes any device context: the C handshake `mojolearn_core_abi_version` (every language calls it first; the Mojo
-language package at its first construction, call or verify) and the first function plan (core/function_route.mojo
-`_plan_build`). The same code serves a linked program and a library opened at run time, so the selector sets nothing
-and the linked languages take the AMD library by default, as they take NVIDIA's.
+TWO PLACES SET IT, the same value under the same condition (unset: the caller's value wins):
 
-WHAT IS NOT KNOWN FROM READING: the old Python package set the variable before the Mojo runtime libraries were loaded
-(e8b04101e1^:bindings/mojolearn/_backend.py:2196, 2319), and MAX's documentation does not say whether the runtime
-reads it when its library loads or when the device memory manager is made (the runtime builds the variable's name from
-its setting `memory_manager_size`, read in the code that makes the manager). No code inside a library can run before
-the runtime library it depends on is loaded, so setting it here is the earliest a library can. The install checks on
-the AMD machine (tools/ops/install_checks.sh, INSTALL_EXPECT_AUTO) run the linked programs with the variable unset.
-The caller's own exported value always works and always wins.
+* The library choice (adapters/select/mojolearn_select.c `sel_process_setup`, SEL_AMD_MEMORY_MANAGER_BYTES), for the
+  languages that open the core at run time (Python, Julia, R, MATLAB, Lean): it sets the variable BEFORE the Mojo
+  runtime libraries and the core are opened, as the old Python package did (e8b04101e1^:bindings/mojolearn/
+  _backend.py:2196, 2319). That order is the proven one.
+* This module, on the AMD GPU library only (`--target gfx942`, TARGET_HAS_AMD_GPU), once per process, at the
+  library's first use. A program that LINKS the core when it is built (Go, Rust, C++, Mojo) never passes through the
+  library choice in its own process, so this is the only setting it gets; after the library choice's it changes
+  nothing. With it the linked languages take the AMD library by default, as they take NVIDIA's (the one switch of
+  that default: SEL_LINKED_AMD in mojolearn_select.c).
+
+WHERE IT IS CALLED, each before that entry can make a device context:
+  1. the C handshake `mojolearn_core_abi_version`: every language package calls it first (the Mojo language package
+     at its first construction, call or verify); a library the CPU library opens for a device
+     (core/column_forward.mojo `_open`) is asked its handshake there too;
+  2. the first plan of a function (core/function_route.mojo `_plan_build`): every function call, and the verify
+     commands, which are rows of the function table;
+  3. the verify entries `mojolearn_verify_run` and `mojolearn_verify_multi_gpu` (capi/mojolearn_core_capi.mojo): the
+     estimator verify tests of a caller that made no handshake (the release check tests/native/
+     release_multi_gpu.mojo calls the second with none).
+NOT COVERED: a C program that constructs an estimator without the handshake the header requires before any call
+(mojolearn_core.h, mojolearn_core_abi_version). Its own exported value still works.
+
+WHAT IS NOT KNOWN FROM READING: MAX's documentation does not say whether the runtime reads the variable when its
+library loads or when the device memory manager is made (the runtime builds the variable's name from its setting
+`memory_manager_size`, read in the code that makes the manager). No code inside a library can run before the runtime
+library it depends on is loaded, so setting it here is the earliest a linked library can. The measurement that
+decides it is the install checks' row `bound-hip` on the AMD machine (tools/ops/install_checks.sh, THE BOUND ROW: a
+linked program started with the variable unset, the device memory it holds read from the kernel driver). The
+caller's own exported value always works and always wins.
 
 Cost: the first call takes a process-wide slot word (core/shared_slot.mojo) and, on AMD, one getenv and at most one
 setenv; every later call is one slot lookup and one acquire load; the CPU, NVIDIA and Metal libraries compile it to
@@ -40,6 +54,7 @@ from core.accelerator_target import TARGET_HAS_AMD_GPU
 from core.shared_slot import SharedSlot, shared_slot_try_lock
 
 comptime AMD_MEMORY_MANAGER_ENV = "MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE"
+# (the library choice sets the same number: adapters/select/mojolearn_select.c SEL_AMD_MEMORY_MANAGER_BYTES)
 comptime AMD_MEMORY_MANAGER_BYTES = 1 << 30
 
 
@@ -75,5 +90,5 @@ def process_setup():
             if not shared_slot_try_lock(word):
                 return  # an earlier call (any thread, any library of this process) did it; the word stays taken
         except:
-            return  # no slot (the runtime's table refused): nothing is set here; never an unsynchronized writer
+            return  # no slot (the runtime's table refused): the library choice's setting or the caller's stands
         _bound_amd_memory_manager()

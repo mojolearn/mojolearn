@@ -10041,6 +10041,9 @@ def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
     the run itself is refused (return 1) for a fast library, a table of another schema, an unknown lane or flag."""
     if result == 0:
         return _arguments("mojolearn_verify_run: result must not be NULL")
+    # the once-per-process setup before any device context (core/process_setup.mojo), for a caller that made no
+    # handshake: once per verify run (one slot lookup and one load after the first; nothing off the AMD library)
+    process_setup()
     try:
         # the process lock (lane lock-core's rule): the whole run on the calling thread (its function lanes re-take it
         # there, one level each; its GIL_FREE pool lanes take nothing)
@@ -10082,6 +10085,9 @@ def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, 
     mojolearn_core_last_error). Only the release check tests/native/release_multi_gpu.mojo calls it."""
     if out_path == 0:
         return _arguments("mojolearn_verify_multi_gpu: out_path must not be NULL")
+    # as mojolearn_verify_run: its one caller (tests/native/release_multi_gpu.mojo) makes no handshake, and each role
+    # of the OS-process form is a process of its own; once per call of this entry
+    process_setup()
     try:
         _publish_verify_commands()  # as mojolearn_verify_run: the verify table's late-bound rows
         var words = _c_text(mode)  # "" for NULL
