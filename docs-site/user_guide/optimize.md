@@ -42,5 +42,5 @@ the status, the iteration count, the objective value and the residuals. The tole
 ## Your own objective
 
 `optimize.minimize` takes the name of a built-in objective, or an objective you wrote as an `ops` program
-and wrapped in `UserObjective`; see {doc}`custom_models` for writing one. A Python function is not
+and wrapped in `UserObjective`; see [Compose your own models](custom_models.md) for writing one. A Python function is not
 accepted: the minimization runs inside the library and does not call back into Python.

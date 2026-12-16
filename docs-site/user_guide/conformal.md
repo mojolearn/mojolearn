@@ -30,8 +30,11 @@ y_pred = np.array([10.0])                              # a new prediction
 
 intervals = conformal.split_conformal_interval(
     y_pred, y_conformalize, y_pred_conformalize, confidence_level=0.5)
-print(intervals)   # lower bound 9, upper bound 11
+print(intervals[:, 0, 0], intervals[:, 1, 0])   # [9.] [11.]
 ```
+
+`intervals` has the shape (rows, 2, confidence levels): `[:, 0, :]` holds the lower and `[:, 1, :]` the upper
+bounds.
 
 The held-out errors are 0.5, 0, 1 and 1. At `confidence_level=0.5` the third smallest of them, 1, is the
 half-width, so the interval around 10 is 9 to 11. `conformity_score="residual_normalized"` scales the
@@ -47,9 +50,11 @@ import mojolearn
 model = mojolearn.SplitConformalRegressor(mojolearn.Ridge(), confidence_level=0.9, prefit=False)
 model.fit(X_train, y_train)                          # fit the regressor
 model.conformalize(X_conformalize, y_conformalize)   # measure its errors on held-out rows
-result = model.predict_interval(X_test)
-print(result.lower, result.upper)
+y_pred, y_pred_intervals = model.predict_interval(X_test)
+print(y_pred_intervals[:, 0, 0], y_pred_intervals[:, 1, 0])   # lower and upper bounds
 ```
+
+`predict_interval` returns MAPIE's pair: the predictions and the intervals, shaped (rows, 2, confidence levels).
 
 With `prefit=True` (the default) the regressor you pass is already fitted and `fit` is skipped.
 `CrossConformalRegressor.fit_conformalize(X, y)` replaces the first two steps with cross-validation, so
