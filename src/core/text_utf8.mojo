@@ -19,8 +19,8 @@ every text the core keeps, and therefore every text it answers, is valid and no 
   tokenizer's JSON, a weights index)
         refused at the string's place in the document; a string of ASCII bytes is not read a second time
   a file's text elements answered as a TEXT field (formats/hdf5_data.mojo `h5_text_bytes`), a generation
-  checkpoint's text (transformer/causal_lm_core.mojo `text`), a DICOM element's two-letter value representation
-        refused in words naming the file or the field
+  checkpoint's text (transformer/causal_lm_core.mojo `text`)
+        refused in words naming the file and the element, or the field
   already checked by their own reader: ONNX strings (core/onnx_proto.mojo, strict or replaced), and every text made
   with the standard library's checking constructor `String(from_utf8=...)` (HDF5 and NetCDF names and attributes,
   the archive readers, the transport header)
