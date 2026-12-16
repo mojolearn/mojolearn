@@ -1,269 +1,79 @@
 # Public names left out of docs.mojolearn.org, one per line: name <TAB> reason.
-# Rule (CLAUDE.md "Public docs and docstrings"): broken, unverified or unfinished = not documented.
-# "Unverified" = no matching NVIDIA and AMD reference records in `python -m mojolearn verify --coverage`
-# for the shipped release, or (multi-GPU) no cross-vendor qualification. Remove a line once it qualifies.
-ParallelByteLanguageModelTrainer	multi-GPU: no cross-vendor qualification
-parallel_forecasting	multi-GPU: physical qualification pending
-parallel_gaussian_process	multi-GPU: physical qualification pending
-parallel_ivf	multi-GPU: physical qualification pending
-parallel_model_selection	multi-GPU: physical qualification pending
-parallel_classical	multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)
-parallel_ensemble	multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)
-parallel_graph	multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)
-parallel_neighbors	multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)
-parallel_neighbors_reference	multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)
-parallel_preprocessing	multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)
-DistributedIVFIndex	multi-GPU: physical qualification pending
-ParallelForestPredictor	multi-GPU: physical qualification pending
-ParallelQueries	multi-GPU: physical qualification pending
-ReferenceShardedNeighbors	multi-GPU: physical qualification pending
-ExperimentalTwoLevelFeatureFreq	name marks it experimental (unfinished)
-OrderedRMSE	needs installed-artifact qualification (unverified)
-GPT2Tokenizer	deprecated alias of BpeTokenizer; its page renders blank
-# Members (Class.member or module.member): skipped by conf.py's autodoc-skip-member hook.
-KernelPCA.inverse_transform	not implemented: needs the pre-image map of fit_inverse_transform=True, which is not implemented
-KernelDensity.sample	unverified: drawing from the fitted density (gaussian and tophat kernels) is new and has not yet run on any column
-ensemble.catboost_auto_learning_rate	host scalar helper behind GradientBoosting's automatic learning rate; no verifier lane calls it directly
-parallel_causal_lm.ParallelCausalLM	multi-GPU layer ownership: no cross-vendor qualification
-linalg_fast.has_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-linalg_fast.to_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-linalg_fast.from_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-linalg_fast.matmul_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-linalg_fast.matmul_fused	Apple fast opt-in arm (MOJOLEARN_AFN_GEMM_EPILOGUE), never run
-# Direct native aliases report their binding module to autodoc.
-_mojolearn_linalg.has_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.to_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.from_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.matmul_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.fast_bf16_available	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.fast_to_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.fast_from_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.fast_matmul_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.public_fast_to_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-_mojolearn_linalg.public_fast_from_bf16	experimental Apple BF16 candidate; installed-release qualification pending
-Session.profile_reset	diagnostic launch profile for development, not user API
-Session.profile_report	diagnostic launch profile for development, not user API
-Program.inspect	graph diagnostics; installed-release qualification pending
-Program.profile	graph diagnostics; installed-release qualification pending
-Program.run_if	native conditional execution; cross-vendor qualification pending
-Program.while_loop	native loop execution; cross-vendor qualification pending
+# Rule (AGENTS.md part 7): broken, unverified or unfinished = not documented. A line here is a defect to fix
+# before the release, not a place to keep a name.
+# A name leaves this file when it is served (a schema entry under src/core/schema and a slot in the shipped
+# adapter) and tested: a verify test with a recorded reference (src/core/verify_coverage.tsv names the verify tests
+# of every estimator and function, src/core/verify_references.json holds the recorded ones), a case the C program
+# replays (src/capi/tests/), or a passing native check (docs/tests/latest/verdicts.tsv).
+# Forms the docs tools read (tools/gen_api.py, tools/api_pages.py, conf.py):
+#   Name            a public name of the package (a class, function or module); also hides a member of that name
+#   Class.member    one method or attribute of a class
+#   module.name     one name on a module's page
+#   Class.method:parameter   a record only: no docs tool hides one parameter
 
-Program.distribute	native distributed captured programs: qualification pending
-Session.load_distributed	native distributed captured programs: qualification pending
-_distributed_program.DistributedProgram	native distributed captured programs: qualification pending
+# REMOVE AFTER THE GPU GATES: every line of this group leaves when the release's GPU checks pass (the verify of the
+# NVIDIA and AMD columns, and release_multi_gpu_check on the two-GPU machine asserting its device counts above 1).
+# Its test runs at the release's GPU check; only the CPU column is recorded today.
+ParallelByteLanguageModelTrainer	its test runs at the release's GPU check: its 11 verify tests are GPU only
+parallel_training	its test runs at the release's GPU check: it holds only ParallelByteLanguageModelTrainer
+parallel_ivf	its test runs at the release's GPU check: it holds only DistributedIVFIndex, whose verify tests are GPU only
+DistributedIVFIndex	its test runs at the release's GPU check: its 2 verify tests are GPU only
+parallel_classical	its test runs at the release's GPU check: 16 of its 23 functions have only GPU verify tests (device_plan_log has none)
+parallel_ensemble	its test runs at the release's GPU check: 5 of its 6 functions and ParallelForestPredictor have only GPU verify tests
+ParallelForestPredictor	its test runs at the release's GPU check: its verify test is GPU only
+parallel_graph	its test runs at the release's GPU check: both of its functions have only GPU verify tests
+Worker	its test runs at the release's GPU check: its verify test needs a GPU and a peer process; release_multi_gpu_check part processes_os runs it with a Coordinator
+Coordinator	its test runs at the release's GPU check: it runs only with worker processes (Worker's GPU verify test, release_multi_gpu_check part processes_os)
+BatchFeed	its test runs at the release's GPU check: reached only through Worker's GPU verify test
+parallel_forecasting	its test runs at the release's GPU check: its functions spread series over several devices; the CPU column runs them on one device
+parallel_gaussian_process	its test runs at the release's GPU check: its functions spread work over several devices; the CPU column runs them on one device
+parallel_model_selection	its test runs at the release's GPU check: it spreads work over several devices; the CPU column runs it on one device
+parallel_preprocessing	its test runs at the release's GPU check: its functions spread work over several devices; the CPU column runs them on one device
+parallel_neighbors	its test runs at the release's GPU check: it holds only ParallelQueries
+ParallelQueries	its test runs at the release's GPU check: it spreads query rows over several GPUs; its verify tests ran on one CPU device only
+parallel_neighbors_reference	its test runs at the release's GPU check: it holds only ReferenceShardedNeighbors
+ReferenceShardedNeighbors	its test runs at the release's GPU check: it splits the fitted rows over several GPUs; its verify tests ran on one CPU device only
+ParallelCausalLM	its test runs at the release's GPU check: its layers are owned by several devices; its verify tests ran on one CPU device only
+DistributedProgram	its test runs at the release's GPU check: the several-device part is asserted only by release_multi_gpu_check on the two-GPU machine (NOT ASSERTED on the CPU column)
+PartitionedProgram	its test runs at the release's GPU check: as DistributedProgram (release_multi_gpu_check, NOT ASSERTED on the CPU column)
+Program.distribute	its test runs at the release's GPU check: it makes a DistributedProgram
+Program.partition	its test runs at the release's GPU check: it makes a PartitionedProgram
+Session.load_distributed	its test runs at the release's GPU check: it restores a DistributedProgram
+Session.load_partitioned	its test runs at the release's GPU check: it restores a PartitionedProgram
 
-# Native model/tensor/pipeline partitioning awaits installed-vendor qualification.
-Program.partition	native model/tensor/pipeline partitions: qualification pending
-Session.load_partitioned	native model/tensor/pipeline partitions: qualification pending
-_partitioned_program.PartitionedProgram	native model/tensor/pipeline partitions: qualification pending
-Program.run_dynamic	native variable-rank replay; cross-vendor qualification pending
-Program.vjp_if	native conditional differentiation; cross-vendor qualification pending
-Program.vjp_while	native loop differentiation; cross-vendor qualification pending
-Session.execution_profile_begin	native execution counters; installed-release qualification pending
-Session.execution_profile_end	native execution counters; installed-release qualification pending
-Program.save_control	control checkpoint; installed-release qualification pending
-Program.fit_if	conditional native training; installed-release qualification pending
-Session.load_control	control checkpoint; installed-release qualification pending
-Session.gradient_report	native gradient diagnostics; installed-release qualification pending
-# These existing replay entries now expose the unqualified optimization option.
-Program.run	opt-in graph rewrites; current installed-vendor qualification pending
-Session.run	opt-in graph rewrites; current installed-vendor qualification pending
-# Native generation policy and continuation source await current vendor qualification.
-CausalLM.generate	stopping and seeded sampling; current cross-vendor qualification pending
-CausalLM.stream	native bounded generation reads; current cross-vendor qualification pending
-CausalLM.generate_text	native text generation; current cross-vendor qualification pending
-CausalLM.stream_text	native text streaming; current cross-vendor qualification pending
-CausalLM.resume_generation	native generation continuation; current cross-vendor qualification pending
-causal_lm.GenerationStream	native generation stream state; current cross-vendor qualification pending
-cross_vendor.Worker	native callback-free worker and checkpoint policy; current qualification pending
-cross_vendor.Coordinator	native callback-free coordinator; current qualification pending
-cross_vendor.BatchFeed	native data admission; current qualification pending
-cross_vendor.LearningRateTable	native schedule admission; current qualification pending
-GenerationStream.read	native generation stream reads; current cross-vendor qualification pending
-GenerationStream.info	native generation stream metadata; current cross-vendor qualification pending
-GenerationStream.state_dict	native generation stream checkpoint; current cross-vendor qualification pending
-mojolearn.ops.Session.rms_norm	no user documentation yet; whether a fault-injection arm reaches it is not established
-mojolearn.ops.Session.rotary	no user documentation yet; whether a fault-injection arm reaches it is not established
-SmallByteLanguageModelTrainer.train_steps	new multi-step entry: no NVIDIA and AMD reference records yet
-LanguageModelTrainer.train_steps	new multi-step entry: no NVIDIA and AMD reference records yet
-Program.decode	new device decode loop: not compiled or run yet
-mojolearn.ops.Session.state	new carried-state upload: not compiled or run yet
-_GBDTAdapter.save	GradientBoostingClassifier/Regressor.save always raises NotImplementedError (no adapter archive format; pickle works)
-_GBDTAdapter.load	GradientBoostingClassifier/Regressor.load always raises NotImplementedError (no adapter archive format; pickle works)
-Session.mamba_block	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.mamba_step	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.attention_block	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.attention_step	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.small_mlp	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.lm_head_loss	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.lm_embedding	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.lm_rows	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.lm_pick	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.lm_alive	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.conv_block	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.conv_linear	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.rnn	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-check	added 2026-11-20, not yet run from an installed wheel on a GPU (also skips the estimator method `.check`, conf.py _skip_member by name)
-# Modules and names added 2026-11-22 onward carry the one reason "not yet in a release verification"; the release walks
-# docs/plans/RELEASE_NEW_SURFACE.md and removes them together once its verification records them.
-recipe	not yet in a release verification
-training_digest_	not yet in a release verification
-# lane stream-fits begin (2026-11-25): the streamed fits, not yet in a release verification
-LSTMRegressor.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-LSTMRegressor.partial_fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-LSTMRegressor.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-LSTMClassifier.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-LSTMClassifier.partial_fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-LSTMClassifier.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-GRURegressor.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-GRUClassifier.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-RNNRegressor.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-RNNRegressor.partial_fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-RNNRegressor.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-RNNClassifier.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-RNNClassifier.partial_fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-RNNClassifier.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
-# lane stream-fits end
-# nn-blocks-scatter begin
-# nn-blocks-scatter end
-# batch-source begin
-ops.BatchSource	its native check is not run by the test suite (no native-check header)
-Program.save_training	its native check is not run by the test suite (no native-check header)
-Session.load_training	its native check is not run by the test suite (no native-check header)
-# batch-source end
-# session-ops-resize begin
-# session-ops-resize end
-# session-ops-conv begin
-# session-ops-conv end
-# session-ops-pool begin
-# session-ops-pool end
-# session-ops-rest begin
-# session-ops-rest end
-# nn-unet-2 begin: the segmentation losses and the UNet model
-# nn-unet-2 end
-# sc-dpt-1 begin: the diffusion pseudotime
-# sc-dpt-1 end
-# sc-scrublet-1 begin: the doublet detector
-# sc-scrublet-1 end
-# nlme-sim-1 begin: the pharmacometric simulation diagnostics
-# nlme-sim-1 end
-# scvi-1 begin: the special-function family of ops.Session
-# scvi-1 end
-# nn-layers-3d begin: the 3-D decoder layers and the Sequential layer objects
-# nn-layers-3d end
-# gbdt-import-1 begin: imported XGBoost / LightGBM models
-# gbdt-import-1 end
-# nn-3d-infer begin: flip and sliding-window inference
-# nn-3d-infer end
-# fft-1 begin: mojolearn.fft (lane fft-1, 2026-11-29)
-# fft-1 end
-# nlme-1 begin: population nonlinear mixed-effects models
-# nlme-1 end
-# pkpd-unify-1 begin: the simulator and the matrix exponentials (pharmacometrics and linalg; pk-ode-1's functions)
-# pkpd-unify-1 end
-# scorecard-1 begin: the scorecard and inference functions
-# scorecard-1 end
-# image-resample begin: the image and volume resampling functions
-# image-resample end
-# shap-interact-1 begin: SHAP interaction values
-# shap-interact-1 end
-# scvi-2 begin: the count samplers of ops.Session and the scVI estimator
-SCVI.save	not yet in a release verification (audit-api: writes the model directory's npz)
-SCVI.load	not yet in a release verification (audit-api: reads the model directory's npz)
-# scvi-2 end
-# gnn-edge-1 begin: message passing with edge features of ops.Session
-# gnn-edge-1 end
-# onnx-ops-4 begin: ONNX ScatterND and NonMaxSuppression as Session operations
-# onnx-ops-4 end
-# fft-2 begin: the spectral family of ops.Session (lane fft-2, 2026-11-29)
-# fft-2 end
-# fft-3 begin: AFNO2D as a Sequential layer; the parts of an Array (lane fft-3, 2026-11-29)
-Array.real	not yet in a release verification
-Array.imag	not yet in a release verification
-# fft-3 end
-# docs-090-1 begin: refused on both sides by the last verify smoke (lane x-neighbors-fingerprint-knn)
-fingerprint_kneighbors	its verifier lane was refused on the GPU and the CPU; not yet in a release verification
-# docs-090-1 end
-# nf-integrate-1 begin: the seventeen new families (lanes nf-*, 2026-12-01): no lane recorded yet
-statespace	not yet in a release verification
-seqmc	not yet in a release verification
-signal	not yet in a release verification
-astro	not yet in a release verification
-mcrisk	not yet in a release verification
-optimize	not yet in a release verification
-survx	not yet in a release verification
-mixedmodels	not yet in a release verification
-causal	not yet in a release verification
-conformal	not yet in a release verification
-bayes	not yet in a release verification
-pharmadev	not yet in a release verification
-chem	not yet in a release verification
-pde	not yet in a release verification
-medimg	not yet in a release verification
-AalenJohansenFitter	not yet in a release verification
-FineGrayFitter	not yet in a release verification
-CauseSpecificCoxFitter	not yet in a release verification
-WeibullAFTFitter	not yet in a release verification
-ExponentialAFTFitter	not yet in a release verification
-LogNormalAFTFitter	not yet in a release verification
-LogLogisticAFTFitter	not yet in a release verification
-vario_estimate	not yet in a release verification
-standard_bins	not yet in a release verification
-VariogramModel	not yet in a release verification
-SimpleKriging	not yet in a release verification
-OrdinaryKriging	not yet in a release verification
-UniversalKriging	not yet in a release verification
-OrdinaryKriging3D	not yet in a release verification
-RandomStream	not yet in a release verification
-Sobol	not yet in a release verification
-Halton	not yet in a release verification
-CategoricalHMM	not yet in a release verification
-GaussianHMM	not yet in a release verification
-ParticleFilter	not yet in a release verification
-LinearGauss	not yet in a release verification
-MVLinearGauss	not yet in a release verification
-StochVol	not yet in a release verification
-BearingsOnly	not yet in a release verification
-LogisticRegressionPropensityModel	not yet in a release verification
-compute_propensity_score	not yet in a release verification
-trim_propensity	not yet in a release verification
-overlap_diagnostics	not yet in a release verification
-OverlapResult	not yet in a release verification
-IPWEstimator	not yet in a release verification
-DRLearner	not yet in a release verification
-NearestNeighborMatch	not yet in a release verification
-SLearner	not yet in a release verification
-TLearner	not yet in a release verification
-XLearner	not yet in a release verification
-uplift_curve	not yet in a release verification
-qini_curve	not yet in a release verification
-perfect_uplift_curve	not yet in a release verification
-perfect_qini_curve	not yet in a release verification
-uplift_auc_score	not yet in a release verification
-qini_auc_score	not yet in a release verification
-# nf-integrate-1 end
-# nf-neural-ops begin: mojolearn.neuralops (lane nf-neural-ops, 2026-12-01): no lane recorded yet
-neuralops	not yet in a release verification
-# nf-neural-ops end
-# p090n-kinds2 begin: MoEBlock's block as a Sequential layer, built 2026-12-01, not yet compiled or verified
-Sequential.moe	built, not yet compiled; its verify lane sequence-composed-moe has no recorded column
-# p090n-kinds2 end
-# p090n-bytelm begin: the language model recipe and its two Sequential methods, built 2026-12-01, not yet compiled or verified
-LanguageModel	built, not yet compiled; its verify lane sequence-language-model has no recorded column
-Sequential.evaluate	built, not yet compiled; its verify lane sequence-language-model has no recorded column
-Sequential.next_tokens	built, not yet compiled; its verify lane sequence-language-model has no recorded column
-# p090n-bytelm end
-# p090n-resident begin: Sequential.train_steps, built 2026-12-01, not yet compiled or verified
-Sequential.train_steps	built, not yet compiled; its verify lane sequence-composed-train-steps has no recorded column
-# p090n-resident end
-# nf-portfolio-rsf begin: mojolearn.portfolio and RandomSurvivalForest (lane nf-portfolio-rsf, 2026-12-01; registered by untangle-lanes 2026-12-02): no lane recorded yet
-portfolio	new family portfolio, not yet verified
-RandomSurvivalForest	new estimator, not yet verified
-# nf-portfolio-rsf end
-# nf-leftovers-2 begin: the graph and spectral convolutions as Sequential layers, built 2026-12-02, not yet compiled or verified
-Sequential.gcn_conv	built, not yet compiled; its verify lane sequence-composed-graph has no recorded column
-Sequential.sage_conv	built, not yet compiled; its verify lane sequence-composed-graph has no recorded column
-Sequential.gat_conv	built, not yet compiled; its verify lane sequence-composed-graph has no recorded column
-Sequential.gin_conv	built, not yet compiled; its verify lane sequence-composed-graph has no recorded column
-Sequential.spectral_conv1d	built, not yet compiled; its verify lane sequence-composed-spectral has no recorded column
-# nf-leftovers-2 end
+# Leaves when the release's GPU check runs the C program with MOJOLEARN_LIB_DIR naming the CPU column's library and its
+# log line "capi_smoke: misc_b check" shows "ran": true with "verdict": "MATCH" (src/capi/tests/smoke_misc_b.h:90; a
+# GPU library that finds the CPU library and compares nothing now fails that replay, :91-96).
+check	compares a GPU answer with the CPU answer: the CPU column compares nothing (ran false) and no GPU column is recorded (also hides the estimator method of the same name)
+
+# Leaves only after an Apple check of a fast library.
+linalg_fast	Apple GPU kernels of the fast mode: to_bf16, from_bf16 and matmul_bf16 run only in a fast library on an Apple GPU, which no recorded column is; matmul_fused and has_fused name a fused-epilogue arm deleted on 2026-11-15, so every library refuses matmul_fused
+
+# REMOVE AFTER THE PYTHON FORMS TEST PASSES: these two leave when test_array_real_and_imag
+# (python_capi/tests/test_stub_forms.py, run by tools/ops/adapter_forms.sh) passes.
+Array.real	its forms test is written and not yet run
+Array.imag	its forms test is written and not yet run
+
+# Unfinished.
+ExperimentalTwoLevelFeatureFreq	served and tested (7 verify tests recorded on the CPU column), but its name is Mojolearn's own (no reference library has the class) and says experimental: a final name or its retirement is Andrew's decision (docs/apple-fast/EXPERIMENTS.md: KEPT, GradientBoosting's tree-CTR route does not reproduce it)
+
+# Internal.
+Session.profile_reset	internal: a development aid; it clears the process-wide kernel-launch counts behind profile_report
+Session.profile_report	internal: a development aid; it counts only when MOJOLEARN_AG_PROFILE is set before the session is built, its text names internal kernel codes and host-clock times that change with the build and the run (src/autograd/profile.mojo ag_profile_report); Session.execution_profile_begin / execution_profile_end are the documented counters
+
+# REMOVE AFTER THE NATIVE CHECK PASSES: the group below leaves when parity_c_stream_check's
+# test_recurrent_source_equals_arrays (tests/native/parity_c_stream.mojo) passes on the CPU column; it compares
+# each streamed fit with the same fit given arrays. Until then these streamed fits have no run test.
+# Parameters (a record only, see the forms above).
+LSTMRegressor.fit:source	no verify test or replayed case gives it a BatchSource
+LSTMRegressor.partial_fit:source	no verify test or replayed case gives it a BatchSource
+LSTMRegressor.partial_fit:steps	no verify test or replayed case gives it a BatchSource
+LSTMClassifier.fit:source	no verify test or replayed case gives it a BatchSource
+LSTMClassifier.partial_fit:source	no verify test or replayed case gives it a BatchSource
+LSTMClassifier.partial_fit:steps	no verify test or replayed case gives it a BatchSource
+RNNRegressor.fit:source	no verify test or replayed case gives it a BatchSource
+RNNRegressor.partial_fit:source	no verify test or replayed case gives it a BatchSource
+RNNRegressor.partial_fit:steps	no verify test or replayed case gives it a BatchSource
+RNNClassifier.fit:source	no verify test or replayed case gives it a BatchSource
+RNNClassifier.partial_fit:source	no verify test or replayed case gives it a BatchSource
+RNNClassifier.partial_fit:steps	no verify test or replayed case gives it a BatchSource

@@ -15,8 +15,9 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_call_spans
 from core.native_call_output import NativeCallOutput
 from training.optimizer_native_api import OptimizerNativeDriver, OPT_NATIVE_COUNT
-from training.optimizer_public_common import PublicStep, OptHyper
+from training.optimizer_public_common import PublicStep, OptHyper, resident_entries_refusal
 from training.host.optimizer_native import optimizer_host_v1
+from training.host.optimizer_public_host import host_resident_param_copy_to
 from core.hostptr import f32_ptr
 from core.neural_context import neural_ctx
 from training.optimizer_kernels_gpu import _NEURAL_CTX
@@ -305,20 +306,81 @@ def state_lifecycle(driver: OptimizerNativeDriver) raises:
     _ = v
 
 
+def host_resident_entries(driver: OptimizerNativeDriver) raises:
+    """The host column's resident parameter entries (training/host/optimizer_public_host.mojo): the transfers, a
+    step on the resident parameters, and param_device's copy. Opens a slot, so it runs inside the one fixture that
+    opens optimizer state (after `state_lifecycle`)."""
+    var owners = StepOwners()
+    var part = FourCells(17, 17, 17, 17)
+    var req = owners.request(-1, 1)
+    var queried = driver.io(req^, 0, 0)
+    var handle = queried[0]
+    require(handle >= 0 and queried[1] == 1, "host query does not report the resident parameter entries")
+    try:
+        req = owners.request(handle, 1)
+        req.g_addr = [owners.parameters.address()]
+        var moved = driver.io(req^, 1, 0)
+        require(moved[0] == handle and moved[1] == 4, "host parameter store result differs")
+        owners.parameters.fill(88)
+        req = owners.request(handle, 1)
+        req.g_addr = [owners.parameters.address()]
+        moved = driver.io(req^, 2, 0)
+        require(moved[0] == handle and moved[1] == 4, "host parameter read result differs")
+        owners.parameters.expect(1, -2, 0.5, -0.25)
+        req = owners.request(handle, 1)
+        moved = driver.io(req^, 3, 0)
+        require(moved[0] == handle and moved[1] == 4, "host gradient store result differs")
+        owners.gradients.fill(89)
+        req = owners.request(handle, 1)
+        moved = driver.io(req^, 4, 0)
+        require(moved[0] == handle and moved[1] == 4, "host gradient read result differs")
+        owners.gradients.expect(1, 2, -1, -2)
+        # A step on the resident parameters with the caller's gradient: the caller's parameter cells stay as they
+        # are; the slot's hold p - (1/8) g (the first SGD momentum buffer is g), exactly representable.
+        owners.parameters.fill(77)
+        req = owners.request(handle, 1)
+        req.p_dev = True
+        req.device_op = True
+        var result = driver.step(req^)
+        owners.parameters.expect(77, 77, 77, 77)
+        owners.gradients.expect(1, 2, -1, -2)
+        require(result.t == 1 and result.handle == handle and not result.clip_ran and result.packed == -1
+            and result.g_dev, "resident step result differs")
+        host_resident_param_copy_to(handle, 1, 2, part.address())
+        part.expect(-2.25, 0.625, 17, 17)
+        var refused = False
+        try:
+            host_resident_param_copy_to(handle, 3, 2, part.address())
+        except error:
+            refused = True
+            require(String(error) == "RuntimeError: optimizer.param_device: call params_to_device() first",
+                "parameter range refusal differs")
+        require(refused, "a parameter range past the registry was copied")
+        req = owners.request(handle, 1)
+        req.g_addr = [owners.parameters.address()]
+        moved = driver.io(req^, 2, 0)
+        owners.parameters.expect(0.875, -2.25, 0.625, 0)
+    finally:
+        _ = driver.close(handle)
+    _ = part
+    _ = owners
+
+
 def host_io_refusals(driver: OptimizerNativeDriver) raises:
+    # An optimizer built with resident=False keeps no slot: the query answers 0 and opens nothing, a transfer is
+    # refused in every column's words.
     var owners = StepOwners()
     var req = owners.request()
     var queried = driver.io(req^, 0, 0)
-    require(queried[0] == -1 and queried[1] == 0, "host query falsely reports device ownership")
+    require(queried[0] == -1 and queried[1] == 0, "host query falsely reports resident parameters")
     var refused = False
     req = owners.request()
     try:
         _ = driver.io(req^, 1, 0)
     except error:
         refused = True
-        require(String(error) == "RuntimeError: mojolearn optimizer: this build has no device-resident parameter entries (a CPU-only install)",
-            "host IO error text differs across descriptor")
-    require(refused, "host accepted device IO")
+        require(String(error) == resident_entries_refusal(), "host IO error text differs across descriptor")
+    require(refused, "host accepted a transfer for a resident-less optimizer")
     refused = False
     try:
         _ = driver.free_device(0)
@@ -444,6 +506,9 @@ def _host_fixture(fixture_id: Int) raises:
         host_io_refusals(driver)
     else:
         run_descriptor_fixture(driver, fixture_id)
+        if fixture_id == 22:
+            # the one fixture that opens optimizer state (`state_lifecycle`): the resident entries after it
+            host_resident_entries(driver)
 
 
 def _device_fixture(fixture_id: Int) raises:

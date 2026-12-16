@@ -5841,7 +5841,7 @@ def read_image(source, *, slice_axis=_FD_F_adapters_medimage_read_image[0]):
 
     Returns
     -------
-    a tuple of its outputs (array, affine, spacing, orientation, slice_axis, format, header, files, dtype); an output given only for some arguments is left out otherwise
+    a MedicalImage object with the attributes array, affine, spacing, orientation, slice_axis, format, header, datasets, dtype
     """
     return _function_call(_F_adapters_medimage_read_image, (), (('source', source, _REQUIRED), ('slice_axis', slice_axis, _FD_F_adapters_medimage_read_image[0])))
 
@@ -5862,7 +5862,7 @@ def read_mask(source, *, slice_axis=_FD_F_adapters_medimage_read_mask[0]):
 
     Returns
     -------
-    a tuple of its outputs (array, affine, spacing, orientation, slice_axis, format, header, files, dtype); an output given only for some arguments is left out otherwise
+    a MedicalImage object with the attributes array, affine, spacing, orientation, slice_axis, format, header, datasets, dtype
     """
     return _function_call(_F_adapters_medimage_read_mask, (), (('source', source, _REQUIRED), ('slice_axis', slice_axis, _FD_F_adapters_medimage_read_mask[0])))
 
@@ -9934,7 +9934,7 @@ def solve_qp(P, q, A=None, l=None, u=None, *, rho=_FD_F_optimize_solve_qp[0], si
 
     Returns
     -------
-    a tuple of its outputs (x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, digest_, training_digest_, info_digest_, info_training_digest_); an output given only for some arguments is left out otherwise
+    a QPResult object with the attributes x, y, digest_, training_digest_, info
     """
     return _function_call(_F_optimize_solve_qp, (('P', P), ('q', q), ('A', A), ('l', l), ('u', u)), (('rho', rho, _FD_F_optimize_solve_qp[0]), ('sigma', sigma, _FD_F_optimize_solve_qp[1]), ('alpha', alpha, _FD_F_optimize_solve_qp[2]), ('eps_abs', eps_abs, _FD_F_optimize_solve_qp[3]), ('eps_rel', eps_rel, _FD_F_optimize_solve_qp[4]), ('eps_prim_inf', eps_prim_inf, _FD_F_optimize_solve_qp[5]), ('eps_dual_inf', eps_dual_inf, _FD_F_optimize_solve_qp[6]), ('max_iter', max_iter, _FD_F_optimize_solve_qp[7]), ('scaling', scaling, _FD_F_optimize_solve_qp[8]), ('adaptive_rho', adaptive_rho, _FD_F_optimize_solve_qp[9]), ('adaptive_rho_interval', adaptive_rho_interval, _FD_F_optimize_solve_qp[10]), ('adaptive_rho_tolerance', adaptive_rho_tolerance, _FD_F_optimize_solve_qp[11]), ('check_termination', check_termination, _FD_F_optimize_solve_qp[12]), ('polish', polish, _FD_F_optimize_solve_qp[13]), ('verbose', verbose, _FD_F_optimize_solve_qp[14]), ('numeric_mode', numeric_mode, _FD_F_optimize_solve_qp[15]), ('device', device, _FD_F_optimize_solve_qp[16])))
 
@@ -9972,7 +9972,7 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
 
     Returns
     -------
-    a tuple of its outputs (x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals, digest_, training_digest_); an output given only for some arguments is left out otherwise
+    an OptimizeResult object with the attributes x, fun, slack, con, success, status, message, nit, digest_, training_digest_, ineqlin, eqlin
     """
     return _function_call(_F_optimize_linprog, (('c', c), ('A_ub', A_ub), ('b_ub', b_ub), ('A_eq', A_eq), ('b_eq', b_eq), ('bounds', bounds)), (('method', method, _FD_F_optimize_linprog[0]), ('callback', callback, _FD_F_optimize_linprog[1]), ('options', options, _FD_F_optimize_linprog[2]), ('x0', x0, _FD_F_optimize_linprog[3]), ('integrality', integrality, _FD_F_optimize_linprog[4]), ('numeric_mode', numeric_mode, _FD_F_optimize_linprog[5]), ('device', device, _FD_F_optimize_linprog[6])))
 
@@ -10020,7 +10020,7 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
 
     Returns
     -------
-    a tuple of its outputs (x, jac, fun, status, success, message, nit, nfev, digest_, training_digest_); an output given only for some arguments is left out otherwise
+    an OptimizeResult object with the attributes x, jac, fun, status, success, message, nit, nfev, digest_, training_digest_
     """
     return _function_call(_F_optimize_minimize, (('x0', x0), ('args_0', _item(args, 0)), ('args_1', _item(args, 1)), ('bounds', bounds), ('constraints', constraints), ('user_objective_int_words', user_objective_int_words), ('user_objective_float_words', user_objective_float_words), ('user_objective_parameters', user_objective_parameters)), (('fun', fun, _REQUIRED), ('args_2', _item(args, 2, _FD_F_optimize_minimize[0]), _FD_F_optimize_minimize[0]), ('method', method, _FD_F_optimize_minimize[1]), ('jac', jac, _FD_F_optimize_minimize[2]), ('tol', tol, _FD_F_optimize_minimize[3]), ('options', options, _FD_F_optimize_minimize[4]), ('user_objective', user_objective, _FD_F_optimize_minimize[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_minimize[6]), ('device', device, _FD_F_optimize_minimize[7])))
 

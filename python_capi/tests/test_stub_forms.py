@@ -757,6 +757,24 @@ def test_array_is_described_in_the_dtype_it_was_made():
     assert rt._descriptor(rt._strided_in(labels, "a")).dtype == rt._W["DTYPE_U16"]
 
 
+def test_array_real_and_imag():
+    # Array.real / Array.imag are the Python adapter's own (an Array is always real: no core entry, no call is made).
+    # real is the Array itself; imag is a new Array of zeros in the same dtype and shape, with its own memory.
+    a = ml.Array.from_list([[1.5, -2.0, 0.25], [3.0, 4.0, -0.5]], "<f8")
+    assert a.real is a
+    b = a.imag
+    assert type(b) is ml.Array and b is not a and b.address != a.address
+    assert (b.shape, b.dtype) == ((2, 3), "<f8") and b.tolist() == [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+    np.asarray(b)[0, 0] = 9.0  # its own memory: a write to imag (through a NumPy view) does not reach the Array
+    assert a.tolist() == [[1.5, -2.0, 0.25], [3.0, 4.0, -0.5]]
+    i = ml.Array.from_list([7, -8], "<i4").imag
+    assert (i.shape, i.dtype, i.tolist()) == ((2,), "<i4", [0, 0])
+    e = ml.Array.from_list([], "<f4").imag
+    assert (e.shape, e.size, e.tolist()) == ((0,), 0, [])
+    bf16 = rt.Array(bytearray(8), "<u2", (2, 2), True)
+    assert rt._descriptor(rt._strided_in(bf16.imag, "a")).dtype == rt.DTYPE_BF16  # zeros of bfloat16 stay bfloat16
+
+
 def lends():
     r = call("stub.lends", result_object=True)
     return int(r.lent), int(r.released)

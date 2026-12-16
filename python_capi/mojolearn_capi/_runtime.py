@@ -2014,7 +2014,8 @@ class Array:
     @property
     def imag(self):
         """The imaginary parts: for a real Array, zeros of its dtype and shape."""
-        return type(self)(bytearray(max(self._view.nbytes, 1)), self.typestr, self.shape)
+        # (the bfloat16 flag goes with the dtype: zeros of a bfloat16 Array are bfloat16 words, not uint16)
+        return type(self)(bytearray(max(self._view.nbytes, 1)), self.typestr, self.shape, self._bf16)
 
     @property
     def address(self):

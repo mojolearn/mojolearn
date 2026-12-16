@@ -7,7 +7,7 @@ from std.testing import TestSuite
 from mojo_api.capi_extern import MEMBER_F32  # a LINKED check (lane w22-core): tools/ops/native_testsuite.sh `is_linked`
 from native.parity_c_stream import (
     check_sequential_fields, check_sequential_refusals, check_sequential_resume, check_sequential_validation,
-    check_recurrent_fit, check_recurrent_weights, check_recurrent_validation,
+    check_recurrent_fit, check_recurrent_weights, check_recurrent_validation, check_recurrent_source_equals_arrays,
 )
 
 
@@ -37,6 +37,10 @@ def test_recurrent_weights() raises:
 
 def test_recurrent_validation() raises:
     check_recurrent_validation()
+
+
+def test_recurrent_source_equals_arrays() raises:
+    check_recurrent_source_equals_arrays()
 
 
 def main() raises:
