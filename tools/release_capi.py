@@ -137,8 +137,8 @@ tools/ops/built_bytes.py, which two builds of one code in two job worktrees shar
 from a passed whole record of this version and mode; every other unit runs. The Linux build itself copies every front
 and unit an earlier job on the box built with the same store key instead of compiling it, and audits the copies again
 (tools/ops/capi_release_build_job.sh BUILT LIBRARIES REUSED ACROSS JOBS). The keys travel to the gates in the
-candidate's keys bundle (release_core_columns.KEYS_BUNDLE). The admission (admit) still compares every lane of every column, taken and new
-together. Each column's record (records/<column>.record.json.gz) goes into the evidence set for the next release.
+candidate's keys bundle (release_core_columns.KEYS_BUNDLE). The admission (admit) still compares every lane of every
+column, taken and new together. Each column's record (records/<column>.record.json.gz) goes into the evidence set for the next release.
 ACROSS A RELEASE (lane reuse-probe, 2026-12-11): every library is the SPLIT form (Linux: tools/ops/capi_release_build_job.sh,
 CAPI_FORM=split; Apple: apple-release-build.yml), whose units do not compile the version (it is in the front only), and
 the CPU column runs THE VERSION PROBE (core_verify_column.sh --version-probe: the units again with only the version
