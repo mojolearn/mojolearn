@@ -35,7 +35,21 @@ holds its own build's paths; nothing else is dropped, no section is skipped, and
 a note section whose notes parse to its end. A macOS library is signed after it is written (the signature hashes its
 pages), so its digest moves with 1 and 2: on macOS the rows run.
 
-    code_digest(data, paths)          "v1:<sha256>" of the bytes read as above; `paths`: {label: absolute path}
+THE READING IS EXACT (audit of 2026-12-16; DIGEST_FORM v2). The first form replaced each path by the text `<label>` in
+the bytes, one path after another, and hashed the result. Two different libraries could then have one digest: one
+holding its build's path where the other holds the literal text `<checkout>` as data, and a replacement could make a
+later path appear across its edges. Now nothing is replaced. The bytes are read ONCE, left to right (`path_spans`: at
+each place the first build path that starts there, the longest when two start together; only the exact path strings
+the build recorded, never a pattern), and the hash takes a framed sequence: each stretch of the library's own bytes
+with its length before it, each path occurrence as its label with its length before it, under different tags. A
+stretch of data can therefore never read as a path occurrence, and two libraries of one build's paths have one digest
+only when they are the same bytes outside a build id. The device code (PTX text, the cubin fatbin, an AMD GPU ELF, the
+Metal AIR) and the constant data are bytes of the file like any other: all of them are in the hash.
+THE BUILD ID is zeroed only where it is certainly an identifier (`build_id_spans`): a GNU note of type 3 of at most
+MAX_BUILD_ID bytes, in a note section that is neither writable nor executable, parses exactly to its end and shares no
+byte of the file with any other section. A note that fails one of these stays in the hash (the rows run).
+
+    code_digest(data, paths)          "v2:<sha256>" of the bytes read as above; `paths`: {label: absolute path}
     build_paths(stage, checkout)      the paths of one build (the staging directory, the checkout, the toolchain's
                                       environment, each also resolved)
     directory_record(dir, ...)        {"libraries": {"front" and each unit: its digest, "-" when its file is not the
@@ -58,7 +72,7 @@ import sys
 from pathlib import Path
 
 #: the reading above; a digest of another form never equals one of this form
-DIGEST_FORM = "v1"
+DIGEST_FORM = "v2"
 #: no digest: never equal to anything, itself included (`same`)
 NO_DIGEST = "-"
 RECORD_SCHEMA = "mojolearn.built-bytes.v1"
@@ -66,23 +80,35 @@ RECORD_NAME = "built-bytes.json"
 UNITS_SCHEMA = "mojolearn.capi-units-built.v1"  # tools/ops/capi_split.py build's units.json
 #: a path shorter than this is not read as a build path (a path like "/" or "/tmp" is in every library)
 MIN_PATH = 8
-SHT_NOTE, NT_GNU_BUILD_ID = 7, 3
+SHT_NOTE, SHT_NOBITS, NT_GNU_BUILD_ID = 7, 8, 3
+SHF_WRITE, SHF_EXECINSTR = 0x1, 0x4
+#: the longest build id read as one (the linkers write 8 to 32 bytes: a fast hash, md5 or uuid, sha1, sha256)
+MAX_BUILD_ID = 64
 
 
 def build_id_spans(data: bytes) -> list[tuple[int, int]]:
     """[(start, end)] of the descriptor bytes of every GNU build id of an ELF64 little-endian image; [] for any other
-    file. Read through the section headers: only SHT_NOTE sections, and only a section whose notes parse exactly to its
-    end (a section that does not is left as it is: its bytes then stay in the digest)."""
+    file. Read through the section headers (module note THE BUILD ID): only SHT_NOTE sections that are neither writable
+    nor executable, whose notes parse exactly to their end and that share no byte of the file with another section; a
+    descriptor longer than MAX_BUILD_ID is no build id. Whatever fails one of these is left as it is: its bytes stay
+    in the digest."""
     if len(data) < 64 or data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
         return []
     try:
         e_shoff = struct.unpack_from("<Q", data, 0x28)[0]
         e_shentsize, e_shnum = struct.unpack_from("<HH", data, 0x3A)
-        spans = []
+        sections = []
         for i in range(e_shnum):
-            (_name, sh_type, _flags, _addr, off, size, _link, _info, _align, _entsize) = struct.unpack_from(
+            (_name, sh_type, flags, _addr, off, size, _link, _info, _align, _entsize) = struct.unpack_from(
                 "<IIQQQQIIQQ", data, e_shoff + i * e_shentsize)
-            if sh_type != SHT_NOTE or off + size > len(data):
+            sections.append((sh_type, flags, off, size))
+        spans = []
+        for i, (sh_type, flags, off, size) in enumerate(sections):
+            if sh_type != SHT_NOTE or size == 0 or off + size > len(data) or flags & (SHF_WRITE | SHF_EXECINSTR):
+                continue
+            # no other section holds a byte of this one in the file (a section with no file bytes aside)
+            if any(j != i and t != SHT_NOBITS and s > 0 and o < off + size and off < o + s
+                   for j, (t, _f, o, s) in enumerate(sections)):
                 continue
             at, end, found = off, off + size, []
             while at + 12 <= end:
@@ -91,7 +117,8 @@ def build_id_spans(data: bytes) -> list[tuple[int, int]]:
                 nxt = desc + ((descsz + 3) & ~3)
                 if nxt > end:
                     break
-                if ntype == NT_GNU_BUILD_ID and data[at + 12:at + 12 + namesz] == b"GNU\0":
+                if (ntype == NT_GNU_BUILD_ID and data[at + 12:at + 12 + namesz] == b"GNU\0"
+                        and 0 < descsz <= MAX_BUILD_ID):
                     found.append((desc, desc + descsz))
                 at = nxt
             if at == end:
@@ -115,18 +142,54 @@ def clean_paths(paths) -> list[tuple[str, bytes]]:
     return sorted(out, key=lambda lp: (-len(lp[1]), lp[0]))
 
 
+def path_spans(data: bytes, table) -> list[tuple[int, int, str]]:
+    """[(start, end, label)] of the occurrences of the build paths of `table` (clean_paths: longest first) in `data`,
+    left to right and never overlapping: at each place the path that starts first, the longest when two start at one
+    byte (a path inside another is read as the outer one's occurrence). Exact byte strings only; `bytes.find` per path,
+    so a library is scanned once per path."""
+    nxt = [data.find(raw) for _label, raw in table]
+    out, at = [], 0
+    while True:
+        best = -1
+        for i, (_label, raw) in enumerate(table):
+            if nxt[i] < 0:
+                continue
+            if nxt[i] < at:
+                nxt[i] = data.find(raw, at)
+                if nxt[i] < 0:
+                    continue
+            if best < 0 or nxt[i] < nxt[best]:  # (a tie keeps the earlier entry of the table: the longer path)
+                best = i
+        if best < 0:
+            return out
+        label, raw = table[best]
+        out.append((nxt[best], nxt[best] + len(raw), label))
+        at = nxt[best] + len(raw)
+
+
 def code_digest(data: bytes, paths=None) -> str:
-    """The digest of a built library's bytes (module note): its GNU build id read as zeros and every occurrence of a
-    build path of `paths` read as `<label>`, then sha256, behind DIGEST_FORM."""
+    """The digest of a built library's bytes (module note THE READING IS EXACT): its GNU build id read as zeros, then
+    sha256 over the framed sequence of its own bytes and the labels of the build paths of `paths` where they occur,
+    behind DIGEST_FORM. Nothing else is left out of the hash."""
     spans = build_id_spans(data)
     if spans:
         buf = bytearray(data)
         for a, b in spans:
             buf[a:b] = bytes(b - a)
         data = bytes(buf)
-    for label, raw in clean_paths(paths):
-        data = data.replace(raw, b"<" + label.encode() + b">")
-    return "%s:%s" % (DIGEST_FORM, hashlib.sha256(data).hexdigest())
+    h = hashlib.sha256()
+    h.update(b"mojolearn built bytes " + DIGEST_FORM.encode() + b"\0")
+    view, at = memoryview(data), 0
+
+    def piece(tag: bytes, body) -> None:
+        h.update(tag + struct.pack("<Q", len(body)))
+        h.update(body)
+    for start, end, label in path_spans(data, clean_paths(paths)):
+        piece(b"B", view[at:start])
+        piece(b"P", label.encode())
+        at = end
+    piece(b"B", view[at:])
+    return "%s:%s" % (DIGEST_FORM, h.hexdigest())
 
 
 def file_code_digest(path, paths=None) -> str:
