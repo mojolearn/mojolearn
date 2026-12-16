@@ -2046,7 +2046,16 @@ def test_every_device_class_defaults_to_none_and_sends_a_given_device_as_given(c
         clone = getattr(made, "__sklearn_clone__", None)
         if clone is not None:
             assert clone().get_params(deep=False)["device"] == device
-        assert pickle.loads(pickle.dumps(made)).get_params(deep=False)["device"] == device
+        state_dict = getattr(gen, "_M_%s_state_dict" % type(made).__name__, None)
+        if "_reduce_from_state" in type(made).__reduce__.__code__.co_names and state_dict is not None \
+                and state_dict.refused is not None:
+            # a class pickled as its get_params() and its state_dict() (`_reduce_from_state`: the recurrent models,
+            # GradScaler, RandomStream) whose state_dict the stand-in does not answer: pickling's own rebuild from the
+            # params it carries (an unfitted model's state_dict is the core's NotFittedError, so its state is None)
+            rebuilt = rt._rebuild_from_state(type(made), made.get_params(deep=False), None)
+            assert type(rebuilt) is type(made) and rebuilt.get_params(deep=False)["device"] == device
+        else:
+            assert pickle.loads(pickle.dumps(made)).get_params(deep=False)["device"] == device
     made.__init__(device="tpu")
     assert last_call().startswith("construct ") and "text=tpu" in line(last_call(), "value device")
     made.__init__()
@@ -3117,7 +3126,8 @@ def test_a_scorer_is_called_with_an_estimator_as_the_cores_scorer_call():
 
 
 def test_multilabel_binarizer_takes_label_sets_as_one_entry_a_sample():
-    # (old test_multilabel_binarizer_takes_label_sets: each sample's labels one array-block entry keyed y, as the sample
+    # (old test_multilabel_binarizer_takes_label_sets: each sample's labels one array-block entry, unkeyed (the record's
+    # "array " with an empty key: the block passes no key words, its entries are the method's label sets), as the sample
     # holds them (a list, a Python set or tuple listed, an empty sample, a NumPy sample in its own dtype, texts one TEXT
     # entry), no X; fit answers the estimator. The indicators the core answers: member cases p3prep_multilabel,
     # p3prep_multilabel_text (member_cases_csmoke_c.json) and py_multilabel_binarizer_takes_an_empty_set_and_another_
@@ -3126,13 +3136,13 @@ def test_multilabel_binarizer_takes_label_sets_as_one_entry_a_sample():
     assert mlb.fit([[1, 2], [3], [2, 3]]) is mlb
     rec = last_call()
     assert rec.startswith("member op=%d" % rt.OP_FIT) and "array X" not in rec, rec
-    samples = [text for text in rec.splitlines() if text.startswith("array y ")]
+    samples = [text for text in rec.splitlines() if text.startswith("array  ")]
     assert len(samples) == 3 and "shape=2" in samples[0] and "sum=3" in samples[0] and "shape=1" in samples[1], rec
     ml.MultiLabelBinarizer().fit([{1, 2}, set(), (3,), np.asarray([2], dtype=np.int16)])
-    samples = [text for text in last_call().splitlines() if text.startswith("array y ")]
+    samples = [text for text in last_call().splitlines() if text.startswith("array  ")]
     assert len(samples) == 4 and "shape=0" in samples[1] and "dtype=I16" in samples[3], samples
     ml.MultiLabelBinarizer().fit([["a", "b"], ["c"], ["b", "c"]])
-    samples = [text for text in last_call().splitlines() if text.startswith("array y ")]
+    samples = [text for text in last_call().splitlines() if text.startswith("array  ")]
     assert len(samples) == 3 and "dtype=TEXT" in samples[0] and "texts=a|b" in samples[0], samples
 
 

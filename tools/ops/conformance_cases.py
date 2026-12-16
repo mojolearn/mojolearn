@@ -488,6 +488,11 @@ def _names(items):
     return {i.get("name") for i in items or [] if isinstance(i, dict)}
 
 
+#: the attributes every member state answers whatever its class lists (src/core/admission_feature_names.mojo: the
+#: attribute "feature_names_in_" answers the names a fit kept from the reserved "feature_names_in" keyword)
+STATE_ATTRIBUTES = frozenset({"feature_names_in_"})
+
+
 class _Manifest:
     """The manifest's estimators by name (estimators of the same name: the first)."""
 
@@ -1577,7 +1582,8 @@ def _call(case, c, index, man):
         name = c["attribute"]
         if not isinstance(name, str) or not name:
             case.fail("attribute names the attribute", index)
-        if e is not None and "." not in name and name not in _names(e.get("attributes")) and not lenient:
+        if e is not None and "." not in name and name not in _names(e.get("attributes")) | STATE_ATTRIBUTES \
+                and not lenient:
             case.fail("%s has no attribute %s" % (cls, name), index)
         n["name"] = name
         outputs = {name}
