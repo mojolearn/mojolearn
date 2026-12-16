@@ -168,8 +168,19 @@
 # A CSR record answered by the core (a sparse Matrix already, or indptr / indices / data / shape) as a sparse matrix.
 .sce_csr <- function(rec, shape = NULL) {
   if (methods::is(rec, "sparseMatrix")) return(rec)
+  if (is.null(names(rec))) {
+    # (a CSR container attribute, `csr_attr`: R/model.R `.ml_csr` answers it as the unnamed list (indptr, indices, data)
+    # with no shape; every such attribute is square by its schema's csr_shape (PAGA's n_groups_ x n_groups_,
+    # PhenoGraph's rows x rows), its rows the indptr's length - 1. Was: rec$indices of the unnamed list, NULL)
+    rec <- list(indptr = rec[[1L]], indices = rec[[2L]], data = rec[[3L]])
+    if (is.null(shape)) shape <- rep(length(rec$indptr) - 1L, 2L)
+  }
   if (is.null(shape)) shape <- rec$shape
-  t(Matrix::sparseMatrix(i = rec$indices, p = rec$indptr, x = as.double(rec$data), dims = rev(as.integer(shape)),
+  # (indices are R integers (a position, core/schema/int_ranges/int_ranges.json "r_int32"); indptr and shape are int64
+  # answers, a bit64::integer64 or their decimal texts: R's numbers of each, `.ml_whole`, never an integer64's double
+  # bytes handed to Matrix)
+  t(Matrix::sparseMatrix(i = .ml_whole(rec$indices, "the CSR indices"), p = .ml_whole(rec$indptr, "the CSR indptr"),
+                         x = as.double(rec$data), dims = rev(as.integer(.ml_whole(shape, "the CSR shape"))),
                          index1 = FALSE))
 }
 
@@ -184,10 +195,13 @@
          `attr?` = tryCatch(attribute(model, what), error = function(e) NULL),
          attr_T = t(attribute(model, what)),
          mask = as.logical(attribute(model, what)),
-         label_values = factor(as.vector(attribute(model, "labels_"))),
+         # (labels_ and n_communities_ are int64 answers, a bit64::integer64 or their decimal texts: R's numbers of
+         # them, `.ml_whole`, as R integers so a level reads "100000", never "1e+05")
+         label_values = factor(as.integer(.ml_whole(attribute(model, "labels_"), "labels_"))),
          labels = {
-           n <- as.integer(attribute(model, "n_communities_"))
-           factor(as.character(as.vector(attribute(model, "labels_"))), levels = as.character(seq_len(n) - 1L))
+           n <- as.integer(.ml_whole(attribute(model, "n_communities_"), "n_communities_"))
+           factor(as.character(as.integer(.ml_whole(attribute(model, "labels_"), "labels_"))),
+                  levels = as.character(seq_len(n) - 1L))
          },
          csr_item = .sce_csr(result[[what]], c(ncol(x), ncol(x))),
          csr_result = .sce_csr(result),
@@ -202,7 +216,7 @@
            keep <- setdiff(names(result), pack$drop)
            for (p in unlist(pack$drop_prefixes)) keep <- keep[!startsWith(keep, p)]
            out <- as.data.frame(result[keep])
-           rownames(out) <- rownames(x)[as.integer(result$genes) + 1L]
+           rownames(out) <- rownames(x)[as.integer(.ml_whole(result$genes, "genes")) + 1L]
            out
          },
          stop(sprintf("the single-cell plan names a pack this front-end does not know: %s", kind), call. = FALSE))

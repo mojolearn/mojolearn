@@ -157,7 +157,11 @@
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "grid_item"},
     {"name": "approximate_predict", "class": "HDBSCAN", "op": "MOJOLEARN_OP_PREDICT", "query": 3026, "inputs": ["MOJOLEARN_INPUT_X"],
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
-     "group": "hdbscan_approximate"}
+     "group": "hdbscan_approximate"},
+    {"doc": "AN int64 OUTPUT WRITTEN INTO THE CALLER'S DST (the core writes the words of an int64 output of rows straight into the adapter's buffer: R's ml_result marks its double vector's bytes as the words): ExtraTreesClassifier's apply sized n x 2 in int64, written 1, 2, .. as every canned dst is; its output named 'indices', a position name, so R answers an R integer that indexes a matrix",
+     "name": "apply", "class": "ExtraTreesClassifier", "op": "MOJOLEARN_OP_PREDICT", "query": 3027,
+     "inputs": ["MOJOLEARN_INPUT_X"], "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "width": "2", "call_dtype": "I64",
+     "outputs": [{"name": "indices", "dtype": "I64", "rank": 2}]}
   ],
   "functions": [
     {"path": "stub.echo", "arrays": [{"name": "a", "optional": true}, {"name": "b", "optional": true}],
@@ -259,6 +263,19 @@
      "outputs": [{"name": "call", "kind": "data", "dtype": "TEXT"}]},
     {"path": "stub.big_state", "answer": "canned",
      "outputs": [{"name": "model", "kind": "scalar", "dtype": "I64", "scalar": "high_state:KMeans"}],
+     "fields": []},
+    {"doc": "INT64 OUTPUTS BY THEIR SCHEMA RANGE (core/schema/int_ranges/int_ranges.json): 'big' holds 2^53 + 1 and its negative (no double holds them), 'n_iter_' a 32-bit name's in-range value, 'rows' a 2 x 2 matrix (row-major 0, 1, 2, 2^53 + 1) whose order the adapter keeps; each a RESULT field the adapter reads exactly",
+     "path": "stub.int64", "answer": "canned",
+     "outputs": [{"name": "big", "kind": "data", "dtype": "I64"}, {"name": "n_iter_", "kind": "data", "dtype": "I64"},
+                 {"name": "rows", "kind": "data", "dtype": "I64"}],
+     "fields": [
+       {"name": "big", "dtype": "I64", "shape": [2], "values": [9007199254740993, -9007199254740993]},
+       {"name": "n_iter_", "dtype": "I64", "shape": [], "values": [3]},
+       {"name": "rows", "dtype": "I64", "shape": [2, 2], "values": [0, 1, 2, 9007199254740993]}
+     ]},
+    {"doc": "an int64 SCALAR past 2^53 with no exact word in the RESULT: its value is the rounded double 2^53, which an adapter must refuse, never answer as an integer",
+     "path": "stub.int64_rounded", "answer": "canned",
+     "outputs": [{"name": "seed", "kind": "scalar", "dtype": "I64", "scalar": "9007199254740993"}],
      "fields": []},
     {"path": "stub.counts", "answer": "canned",
      "outputs": [{"name": "live", "kind": "scalar", "dtype": "I64", "scalar": "counter:live"},
