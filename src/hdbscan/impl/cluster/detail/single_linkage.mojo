@@ -153,6 +153,7 @@ def _interleave_edges_kernel(
     pairs.unsafe_store(2 * i + 1, dst.unsafe_load(i))
 
 
+@always_inline
 def _mr_mst_fast(
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
