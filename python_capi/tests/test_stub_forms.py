@@ -1200,6 +1200,38 @@ def test_hooked_values_at_construction_set_params_and_an_attribute_are_sent_unre
     assert calls == []
 
 
+def test_a_transformer_states_hooked_cache_size_and_cached_tokens_are_sent_unread():
+    # (old test_boundary_exceptions_sessions.py test_a_state_never_runs_a_buffer_hook and
+    # test_a_state_refuses_scalar_hooks_before_converting_them): a cache whose buffer is a Python __buffer__ (given where
+    # the class takes an array) and a size with __int__ / __index__ go to the construction as OBJECTs, a cached_tokens
+    # assigned on the live state as set_params of an OBJECT; none of their hooks runs. The core refuses each in its
+    # words (member case py_a_transformer_state_refuses_an_object_for_its_cache_a_size_or_its_cached_tokens)
+    calls = []
+
+    class Hook:
+        def __int__(self):
+            calls.append("int")
+            return 1
+
+        def __index__(self):
+            calls.append("index")
+            return 1
+
+    ml.TransformerState(1, 1, 1, 1, _BufferHook(calls), pyarray("f", [0.0]))
+    rec = last_call()
+    assert rec.startswith("construct TransformerState"), rec
+    assert "kind=OBJECT" in line(rec, "value k_cache") and "_BufferHook" in line(rec, "value k_cache"), rec
+    ml.TransformerState(Hook(), 1, 1, 1, pyarray("f", [0.0]), pyarray("f", [0.0]))
+    rec = last_call()
+    assert "kind=OBJECT" in line(rec, "value batch_size") and "<Hook object>" in line(rec, "value batch_size"), rec
+    state = ml.TransformerState(2, 2, 2, 8, pyarray("f", range(64)), pyarray("f", (100 + i for i in range(64))))
+    state.cached_tokens = Hook()
+    rec = last_call()
+    assert rec.startswith("set_params") and "kind=OBJECT" in line(rec, "value cached_tokens"), rec
+    assert calls == []
+    state.close()
+
+
 def test_a_foreign_estimator_or_splitter_is_an_object_never_asked():
     # (old test_boundary_hooks_refused.py RFE / IterativeImputer / searches / VotingRegressor / TargetEncoder: a
     # foreign estimator or splitter, or one posing as mojolearn by its module, is sent as an OBJECT and none of its
