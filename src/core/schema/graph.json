@@ -69,7 +69,7 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
+        {"name": "fit", "op": "FIT", "doc": "Compute the PageRank score of every node of the directed graph `A`, a square matrix with one row and one column per node: dense, where A[i, j] is the weight of the edge from i to j (0 for none), or sparse, whose stored values are the weights. The scores go to pagerank_ and the number of power iterations to n_iter_. `y` is ignored. Returns the estimator.", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
          "note": "X is the weighted adjacency (A[i, j] the weight of i -> j): a dense square float32 matrix, or a sparse X (MOJOLEARN_LAYOUT_SPARSE: a CSR mojolearn_sparse descriptor, core/member_csr_input.mojo), whose stored values are the weights; a NULL data array is Python's (indptr, indices, n) tuple, every edge weight 1. y is optional and ignored (Python's fit(A, y=None))."}
       ],
       "attributes": [
@@ -124,9 +124,9 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
+        {"name": "fit", "op": "FIT", "doc": "Find the communities of the undirected graph `A` by Louvain modularity optimisation: `A` is the symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge between i and j, 0 for none) or sparse (its stored values the weights). The community of each node goes to labels_, with n_communities_, modularity_ and n_levels_. A matrix that is not symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator.", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
          "note": "X is the symmetric weighted adjacency, dense float32 or a sparse X (MOJOLEARN_LAYOUT_SPARSE CSR; a NULL data array is Python's unweighted (indptr, indices, n) tuple); a non-symmetric matrix or a graph without edges is refused by the kernels' checks, as on the Python path. y is optional and ignored (Python's fit(A, y=None))."},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels", "input_names": {"X": "A"}}
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "doc": "Run fit on the graph `A` and return labels_: the community of each node, an int32 array with one entry per node, numbered as label_order says. `y` is ignored.", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels", "input_names": {"X": "A"}}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Community of each node, numbered as label_order says."},
@@ -200,9 +200,9 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
+        {"name": "fit", "op": "FIT", "doc": "Find the communities of the undirected graph `A` by the Leiden algorithm: `A` is the symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge between i and j, 0 for none) or sparse (its stored values the weights). The community of each node goes to labels_, with n_communities_, quality_ and n_iterations_. A matrix that is not symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator.", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
          "note": "Louvain's X note; y is optional and ignored (Python's fit(A, y=None))."},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels", "input_names": {"X": "A"}}
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "doc": "Run fit on the graph `A` and return labels_: the community of each node, an int32 array with one entry per node, numbered as label_order says. `y` is ignored.", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels", "input_names": {"X": "A"}}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Community of each node, numbered as label_order says."},
@@ -242,7 +242,7 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]"], "output": "self", "input_names": {"X": "A"},
+        {"name": "fit", "op": "FIT", "doc": "Abstract the neighbor graph `A` over the groups `y`: `A` has one row and one column per node, dense (a nonzero cell is an edge) or sparse (every stored entry is an edge; the values are not read), and `y` gives the group of each node as a non-negative integer (integer or float values; a float is truncated toward zero), used as given. The connectivity of every two groups goes to connectivities_, its spanning tree to connectivities_tree_, and the group sizes to group_sizes_ (n_groups_ is the largest group plus one). Raises ValueError for a group label that is not finite, does not fit in int32, or for a y whose length is not the number of nodes. Returns the estimator.", "inputs": ["X:F32[n,n]", "y:F32[n]"], "output": "self", "input_names": {"X": "A"},
          "note": "X the neighbor graph (dense: a nonzero cell is an edge; or a sparse X, MOJOLEARN_LAYOUT_SPARSE CSR, every stored entry an edge, its values never read: data may be NULL); y the group of each node as given, never re-coded: Python's admit_typed(labels, '<i4') (old door xneighbors_public_door): int32 as it is, int64 / float32 / float64 by Array.astype's rules (a float truncated toward zero; NaN, infinity, a value outside int32 refused in its words), its rank, emptiness and count against the nodes refused in the door's words (:2961-2972; the member). y is F32 here, not I32codes (audit-p3-n-graph): a class-codes y would be label-encoded by an adapter or refused by the Go and Julia runtimes, while PAGA's groups are numbered as given (n_groups_ = the largest + 1); the host door hands an int32 / int64 y on unchanged and a float64 one as float32."}
       ],
       "attributes": [
@@ -374,9 +374,9 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self",
+        {"name": "fit", "op": "FIT", "doc": "Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample and one column per feature), whose k nearest neighbors by euclidean distance are found exactly, or a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its values are not read). The neighbor graph is weighted by Jaccard indices, made symmetric as prune says, and clustered by Louvain or Leiden (clustering_algo). Communities are numbered by size from 0, and samples of a community of min_cluster_size samples or fewer get -1; the result goes to labels_, with n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the estimator.", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self",
          "note": "X the data (dense float32 n x d) or a precomputed kNN graph (a sparse X, MOJOLEARN_LAYOUT_SPARSE CSR, whose row i lists the neighbors of sample i; its values are not read: data may be NULL). y is optional and ignored (Python's fit(X, y=None))."},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "doc": "Run fit on `X` and return labels_: the community of each sample, an int32 array with one entry per sample, numbered by size from 0, with -1 for a sample of a community of min_cluster_size samples or fewer. `y` is ignored.", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Community of each sample, numbered by size; -1 for a sample of a community of min_cluster_size samples or fewer."},
