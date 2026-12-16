@@ -159,12 +159,11 @@ struct PublicStepOut(Copyable, ImplicitlyCopyable, Movable):
 
 def resident_entries_refusal() -> String:
     """The words every column refuses a resident parameter entry with (params_to_device, params_to_host,
-    grads_to_device, grads_to_host, param_device) when the optimizer keeps no resident slot (`resident=False`).
+    grads_to_device, grads_to_host, param_device) when the optimizer keeps no resident slot (`resident=False`, or several devices).
     Built only inside the refusal."""
     return String(
-        "RuntimeError: mojolearn optimizer: this build has no device-resident parameter "
-        "entries (IDENTICAL GPU builds only; MOJOLEARN_IDN_OPT_PARAMS_RESIDENT_OFF or a "
-        "resident-less optimizer turns them off)"
+        "RuntimeError: mojolearn optimizer: this optimizer has no device-resident parameter "
+        "entries (it was made with resident=False, or it steps on several devices)"
     )
 
 
