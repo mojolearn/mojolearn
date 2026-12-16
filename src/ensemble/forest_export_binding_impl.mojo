@@ -42,60 +42,29 @@ def forest_export_tree_covers(units_addr: Int, nodes: Int, left: MutPointer[Int3
     splits). Integer sums of the leaves' integer totals: every column gives the same words. One copy and one pass
     over the tree's nodes, once per export of a weighted fit; a fit without row weights never calls it.
 
-    THE WIDTH. The covers are int32 words (the block, the model file's member, the explainer's reads). A fit that
-    holds each row once keeps its whole weight below 2^30 units (`choose_scale`), so its root's sum fits. A fit that
-    holds a row several times (an ExtraTrees bootstrap with row weights: the draws multiply a row's units) can sum
-    past int32 at an internal node although every leaf fits. The fold therefore adds in 64 bits; a tree whose root
-    would pass 2147483647 has every LEAF's units halved (shifted right) as many times as its root needs to fit, then
-    folded again: the covers stay whole numbers, a node still equals its two children's sum, and only the ratios
-    within the tree are read (xtrees/shap.mojo), which the shift keeps to within one unit a leaf in 2^30. A leaf's
-    word below zero is a sum that wrapped inside the fit's own int32 leaf total: refused in words, never folded."""
+    THE WIDTH. The covers are int32 words (the block, the model file's member, the explainer's reads), as the fit's
+    own sums are. Every fit that comes here chose its weight scale so that a whole tree's units stay below 2^30: a fit
+    that holds each row once by `choose_scale`, an ExtraTrees bootstrap, which sums a row as often as it drew it, by
+    `choose_scale_drawn` (extratrees/checks/fixed_point.mojo). A root therefore fits. The sum is taken in 64 bits and
+    a word outside int32's nonnegative range is refused, so a fit that broke that bound is never answered from."""
     if nodes <= 0:
         return
     if units_addr <= 0 or units_addr % 4 != 0 or counts_addr <= 0 or base < 0:
         raise Error("invalid fitted forest export destination pointer")
-    var units = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=units_addr)
     var covers = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr) + base
-    unsafe_memcpy(dest=covers, src=units, count=nodes)
-    if _fold_tree_covers(covers, nodes, left, base):
-        return
-    # the root passed int32 (a bootstrap's repeated heavy rows): the leaves' 64-bit total, the shift that fits it,
-    # the shifted leaves, the fold again (it cannot pass now: a sum of floors is at most the floor of the sum)
-    var total = 0
-    for i in range(nodes):  # driver-loop: over one tree's nodes
-        if Int(left[base + i]) < 0:
-            total += Int(units[i])
-    var shift = 0
-    while (total >> shift) > 2147483647:
-        shift += 1
-    for i in range(nodes):  # driver-loop: over one tree's nodes
-        covers[i] = Int32(Int(units[i]) >> shift)
-    if not _fold_tree_covers(covers, nodes, left, base):
-        raise Error("fitted forest export: a tree's node covers pass int32 after their rescale")
-
-
-def _fold_tree_covers(covers: MutPointer[Int32, MutUntrackedOrigin], nodes: Int,
-                      left: MutPointer[Int32, MutUntrackedOrigin], base: Int) raises -> Bool:
-    """`forest_export_tree_covers`'s fold over one tree: `covers` holds each LEAF's units at its node (an internal
-    node's word is overwritten with its two children's sum), last node to first, the sums in 64 bits. False when a
-    sum passes int32 (the caller rescales the leaves and folds again; the words written so far are overwritten
-    then). A leaf below zero and a child that does not follow its parent are refused in words."""
+    unsafe_memcpy(dest=covers, src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=units_addr), count=nodes)
     var i = nodes - 1
     while i >= 0:  # driver-loop: over one tree's nodes, last to first
         var child = Int(left[base + i])
+        var total = Int(covers[i])
         if child >= 0:
             if child <= i or child + 1 >= nodes:
                 raise Error("fitted forest export: a node's children do not follow it")
-            var both = Int(covers[child]) + Int(covers[child + 1])
-            if both > 2147483647:
-                return False
-            covers[i] = Int32(both)
-        elif covers[i] < 0:
-            raise Error("ValueError: mojolearn: a leaf's summed sample weights passed the int32 range of the fit's "
-                + "fixed-point weight units (row weights together with a bootstrap that drew heavy rows many "
-                + "times): fit without bootstrap, or with weights closer to each other")
+            total = Int(covers[child]) + Int(covers[child + 1])
+        if total < 0 or total > 2147483647:
+            raise Error("fitted forest export: a node's summed sample weights passed the int32 range")
+        covers[i] = Int32(total)
         i -= 1
-    return True
 
 
 def copy_forest_export_leaves(values: List[Float32], address: Int,
