@@ -1079,7 +1079,8 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #:   modules   the public adapter modules the extra makes importable; each is imported on every side
 #:   imports   the top-level packages the extra installs: a test of the extra skipped because one of them could not
 #:             be imported FAILS here (the extra is installed), it is never `env`
-#:   tests     the adapter's own pytest files (python_capi/tests, the --tests-root), one unit per file and side
+#:   tests     the adapter's own pytest files (python_capi/tests/framework/, under the --tests-root), one unit per
+#:             file and side
 #:   checkers  (unit, tools/<file>): the installed-wheel checkers of the front-ends (`--out DIR`), one unit per side
 #: Test-only packages (TEST_DEPS) are installed AFTER the import units ran, so a dependency the extra's metadata
 #: forgot fails the import instead of being supplied by a test package. The whole-model round trips of the framework
@@ -1098,17 +1099,22 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: (the --tests-root of the adapters step), run against the installed package: the AnnData front-end in three files
 #: (three parallel units per side), the MuData one, and run_torch's PyTorch admission. No `medimage`: NIfTI and DICOM
 #: are the core's own readers now (formats/formats_*.mojo), with no third-party package.
+#: The framework adapters' test files live in their own folder under the tests root (python_capi/tests/framework/, its
+#: README): the tests step's inventory (tools/python_test_inventory.py, the root's own test_*.py, not its folders)
+#: never runs them in the smoke's base venv, where their extras are absent; only this step runs them, with the extra.
+FRAMEWORK_TESTS = "framework"
 ADAPTER_EXTRAS = {
     # lane onnx-port (2026-12-10): the extra is torch alone (onnx and onnxscript left it: nothing in the package imports
     # them, and test_torch_program_module_admission.py writes its model's bytes itself); the run-torch check exports
     # its modules with torch.onnx.export, so the torch venv gets them as TEST packages (ADAPTER_TORCH_EXPORT_TOOLS)
     "torch": dict(modules=(), imports=("torch",),
-                  tests=("test_torch_program_module_admission.py",), checkers=()),
+                  tests=(f"{FRAMEWORK_TESTS}/test_torch_program_module_admission.py",), checkers=()),
     # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python_capi/pyproject.toml)
     "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"),
                     imports=("anndata", "mudata"),
-                    tests=("test_anndata_adapter.py", "test_anndata_adapter_graphs.py",
-                           "test_anndata_adapter_spatial.py", "test_mudata_adapter.py"),
+                    tests=(f"{FRAMEWORK_TESTS}/test_anndata_adapter.py", f"{FRAMEWORK_TESTS}/test_anndata_adapter_graphs.py",
+                           f"{FRAMEWORK_TESTS}/test_anndata_adapter_spatial.py",
+                           f"{FRAMEWORK_TESTS}/test_mudata_adapter.py"),
                     checkers=(("check-anndata", "check_anndata_adapter.py"), ("check-mudata", "check_mudata_adapter.py"))),
 }
 #: what the tests and checkers need beyond each extra (pytest pinned like the tests step), installed after the imports

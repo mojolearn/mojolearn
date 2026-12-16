@@ -29,7 +29,7 @@ from _adapter_support import adapter, child, ml as mojolearn, same, same_csr  # 
 
 mla = adapter("anndata")
 mlm = adapter("mudata")
-PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
+PYPROJECT = Path(__file__).resolve().parents[2] / "pyproject.toml"  # python_capi/pyproject.toml
 
 
 # ------------------------------------------------------------------------------------------------- the module

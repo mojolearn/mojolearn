@@ -293,6 +293,20 @@ class AdaptersStep(unittest.TestCase):
             for _, tool in spec["checkers"]:
                 self.assertTrue((ROOT / "tools" / tool).is_file(), f"{extra}: {tool}")
 
+    def test_the_framework_tests_are_their_own_folder_and_only_the_adapters_step_runs_them(self):
+        # python_capi/tests/framework/ (its README): every file the adapters step names is there, and the tests step's
+        # inventory of the tests root (its own test_*.py) holds none of them, so the base venv never runs them
+        from python_test_inventory import inventory
+        tests = ROOT / "python_capi" / "tests"
+        named = [t for spec in smoke.ADAPTER_EXTRAS.values() for t in spec["tests"]]
+        self.assertEqual(len(named), 5)
+        for t in named:
+            self.assertTrue(t.startswith(smoke.FRAMEWORK_TESTS + "/"), t)
+            self.assertTrue((tests / t).is_file(), t)
+        listed = {p.name for p in inventory(tests)["pytest"]}
+        self.assertFalse(listed & {Path(t).name for t in named})
+        self.assertTrue((tests / smoke.FRAMEWORK_TESTS / "README.md").is_file())
+
     def test_vendor_and_index(self):
         self.assertEqual(smoke.adapter_vendor(""), "cpu")
         self.assertEqual(smoke.adapter_vendor("/w/mojolearn_nvidia-1.0-py3-none-any.whl"), "nvidia")

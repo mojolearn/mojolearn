@@ -312,8 +312,9 @@ want test-deps && $HELPER step --out "$OUT" --name test-deps -- "$VPY" -m pip in
 want tests && $HELPER tests --python "$VPY" --out "$OUT" --tests-root "$SOURCE_ROOT/python_capi/tests" $GPU_FLAG $(mem tests)
 [ -n "$adapters_pid" ] && wait "$adapters_pid"
 # shellcheck disable=SC2086
-# the adapters' own test files are python_capi/tests' (lane parity-tests: ADAPTER_EXTRAS names them; the old package's
-# bindings/mojolearn/tests went with it), run with `python -I` against the extra's venv's INSTALLED package
+# the adapters' own test files are python_capi/tests/framework/ (ADAPTER_EXTRAS names them under the tests root, which
+# stays python_capi/tests: the installed-runtime check refuses a runtime under its parent, python_capi/), run with
+# `python -I` against the extra's venv's INSTALLED package; the tests step above reads the root's own files only
 want adapters && [ -e "$WHEEL" ] && $HELPER adapters "${ADAPTER_ARGS[@]}" \
   --tests-root "$SOURCE_ROOT/python_capi/tests" ${MEMORY_FROM:+--memory-dir "$MEMORY_FROM"} $GPU_FLAG
 
