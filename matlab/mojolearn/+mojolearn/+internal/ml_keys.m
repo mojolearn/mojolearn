@@ -28,7 +28,10 @@ if ~isempty(joined) && isKey(memo, joined)
     return;
 end
 if nargin < 2
-    segments = strsplit(joined, '.');
+    % every '.' is a boundary, an empty segment included (as R's fixed strsplit and Python's split): strsplit's
+    % default collapses 'a..b' to two segments, where a shared table {'a', '', 'b'} kept under the same joined text
+    % has three
+    segments = strsplit(joined, '.', 'CollapseDelimiters', false);
 end
 [texts, keys] = mojolearn.internal.mojolearn_mex('keys', segments);
 decoded = true;
