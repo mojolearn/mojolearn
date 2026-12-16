@@ -2368,8 +2368,8 @@ def _moe_scratch_free(sess: Int, mark: Int):
     `ex.free` calls and its local tape's `release`, which leaves caller-owned storage alone), all of it after the
     mark, so the entries below `mark` are the ones that were there, in place: the session's tensors (this call's x,
     dy and outputs among them) and this call's routing buffers are never freed here. A body that raised midway
-    leaves only its own unfreed buffers above the mark. `mark` < 0: the body did not start. The MoE bodies keep no buffer on the
-    executor for a later call (no `kept` table).
+    leaves only its own unfreed buffers above the mark. `mark` < 0: the body did not start. The MoE bodies keep no
+    buffer on the executor for a later call (no `kept` table).
 
     NOTHING STILL READS THEM. The host executor runs every launch before it returns. The device executor's `free`
     only retires the buffer: its storage goes back to the pool at the next sync, after every queued kernel
@@ -2447,9 +2447,9 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
                 pass
         if held_tensors:
             # the previous forward's routing was three buffers on its session, dropped above, and this forward
-            # answered none: the state's routing lists were not sized or written for those tokens (only a routing read or a
-            # host-array call sizes them), so a routing attribute now refuses ("call forward first") and does not
-            # read `m_t` rows out of them
+            # answered none: the state's routing lists were not sized or written for those tokens (only a routing
+            # read or a host-array call sizes them), so a routing attribute now refuses ("call forward first") and
+            # does not read `m_t` rows out of them
             slot[].has_routing = False
         raise error^
     _moe_scratch_free(sess, mark)
@@ -2470,10 +2470,9 @@ def _moe_forward_tensor(slot: _SlotP, call: _CallP) raises:
     of the session and the routing outputs three buffers of the layer on the session's executor, run on that
     executor by the entry's own launches (sequence/ops_impl.mojo `moe_forward_core`, the body sequence/moe_dev.mojo
     runs): y's id is output 0, the routing outputs stay on the executor until an attribute is read or the next
-    forward replaces them (`_moe_routing_drop`). On the CPU library the session's
-    executor is the host one and its tensors are host words: `moe_forward_core` is the body the host-array forward
-    runs there too (`moe_forward_impl` -> `moe_forward_run_impl`), on the same words, so the numbers are the array
-    forward's."""
+    forward replaces them (`_moe_routing_drop`). On the CPU library the session's executor is the host one and its
+    tensors are host words: `moe_forward_core` is the body the host-array forward runs there too
+    (`moe_forward_impl` -> `moe_forward_run_impl`), on the same words, so the numbers are the array forward's."""
     _moe_check(slot)
     var x_id = _value_id(call, 0)
     if x_id == 0:
