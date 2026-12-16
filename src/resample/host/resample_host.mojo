@@ -374,9 +374,8 @@ def host_point_estimate(
             raise Error(
                 "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
                 " column of the sample is constant, so the correlation is"
-                " undefined. In identical mode this is refused (in fast"
-                " mode the estimate is NaN, as SciPy returns): a computed"
-                " NaN is not the same bits on every device."
+                " undefined, and it is refused (SciPy returns NaN): a"
+                " computed NaN is not the same bits on every device."
             )
         return ftz(
             identical_div(
