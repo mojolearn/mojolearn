@@ -122,6 +122,21 @@ if ! command -v objdump > /dev/null 2>&1 || ! python3 "$TOOLS/tools/ops/hip_cont
     { DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq binutils llvm; } \
         > "$RES/logs/apt-build-gates.log" 2>&1 || say "apt-get install binutils llvm failed (read logs/apt-build-gates.log)"
 fi
+# Ubuntu 22.04's llvm is 14, which cannot read a gfx942 code object (hip_contract.py MIN_LLVM): take LLVM 18's
+# llvm-objdump from apt.llvm.org when the distribution's is too old (release build cpc1-0019 failed on it)
+if ! python3 "$TOOLS/tools/ops/hip_contract.py" find-disassembler > /dev/null 2>&1; then
+    { . /etc/os-release && codename=${VERSION_CODENAME:-jammy} \
+        && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl gnupg \
+        && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/apt-llvm-org.gpg \
+        && echo "deb [signed-by=/usr/share/keyrings/apt-llvm-org.gpg] http://apt.llvm.org/$codename/ llvm-toolchain-$codename-18 main" \
+            > /etc/apt/sources.list.d/apt-llvm-org-18.list \
+        && DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq llvm-18; } \
+        >> "$RES/logs/apt-build-gates.log" 2>&1 || say "apt-get install llvm-18 from apt.llvm.org failed (read logs/apt-build-gates.log)"
+fi
+case "$TARGETS" in *gfx*)
+    python3 "$TOOLS/tools/ops/hip_contract.py" find-disassembler > /dev/null 2>&1 \
+        || { say "REFUSING: no llvm-objdump of LLVM 17 or newer with the amdgcn target for the AMD identical audit"; exit 2; } ;;
+esac
 command -v objdump > /dev/null 2>&1 || { say "REFUSING: no objdump (binutils) for the build gates"; exit 2; }
 
 WT=$BASE/wt/$TAG

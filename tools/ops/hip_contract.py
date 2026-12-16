@@ -152,8 +152,12 @@ def refused_sites(asm):
     return out
 
 
+#: the first LLVM whose llvm-objdump reads a gfx942 code object
+MIN_LLVM = 17
+
+
 def find_disassembler():
-    """An llvm-objdump that lists the amdgcn target, or None."""
+    """An llvm-objdump (LLVM 17 or newer) that lists the amdgcn target, or None."""
     names = [os.environ.get("MOJOLEARN_LLVM_OBJDUMP", "")]
     names += [f"/usr/lib/llvm-{v}/bin/llvm-objdump" for v in range(22, 16, -1)]
     names += [f"llvm-objdump-{v}" for v in range(22, 16, -1)] + ["llvm-objdump", "/opt/homebrew/opt/llvm/bin/llvm-objdump"]
@@ -165,7 +169,11 @@ def find_disassembler():
             version = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=60).stdout
         except (OSError, subprocess.SubprocessError):
             continue
-        if re.search(r"^\s+amdgcn\s", version, re.M):
+        # LLVM 17 is the first that reads a gfx942 code object (EF_AMDGPU_MACH_AMDGCN_GFX942): an older one lists
+        # amdgcn and then fails every object with "unable to get target for 'unknown--'" (Ubuntu 22.04's LLVM 14
+        # did, release build cpc1-0019, 2026-12-16), so it is not a disassembler for this audit
+        major = re.search(r"LLVM version (\d+)", version)
+        if re.search(r"^\s+amdgcn\s", version, re.M) and major and int(major.group(1)) >= MIN_LLVM:
             return path
     return None
 
