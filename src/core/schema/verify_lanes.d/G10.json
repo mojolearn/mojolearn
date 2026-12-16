@@ -610,6 +610,26 @@
    "note": "GRUClassifier's fit given eleven lengths for twelve sequences is refused in the member's words.",
    "estimator": "GRUClassifier", "fixture": "shared", "expect_refusal": "lengths must hold one length per sequence",
    "fit_keywords": {"lengths": {"dtype": "I64", "shape": [11], "data": [3, 2, 1, 3, 2, 1, 3, 2, 1, 3, 2]}}},
+  {"lane": "identity.sequence-rnn-step-labels.text", "profile": "identity",
+   "note": "LSTMClassifier(output='sequence') fitted from ARRAYS with one TEXT label a step: X (4, 3, 1), y (4, 3) of the labels 'a', 'b', 'c' (classes_ coded over every step); the fitted state digested (classes_ included).",
+   "estimator": "LSTMClassifier", "construct": {"hidden_size": 3, "output": "sequence", "max_epochs": 1, "batch_size": 4, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]},
+     {"key": "y", "dtype": "TEXT", "shape": [4, 3], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}]}},
+  {"lane": "identity.sequence-rnn-step-labels.padded", "profile": "identity",
+   "note": "GRUClassifier(output='sequence') fitted from ARRAYS with one int64 label a step and lengths 2, 3, 2, 3: the label 9 sits only at padded steps, so it is never read and is no class (classes_ [0, 1]); the fitted state digested.",
+   "estimator": "GRUClassifier", "construct": {"hidden_size": 3, "output": "sequence", "max_epochs": 1, "batch_size": 4, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]},
+     {"key": "y", "dtype": "I64", "shape": [4, 3], "data": [0, 1, 9, 1, 0, 1, 0, 0, 9, 1, 1, 0]},
+     {"key": "lengths", "dtype": "I64", "shape": [4], "data": [2, 3, 2, 3]}]}},
+  {"lane": "identity.sequence-rnn-step-labels.shape-refused", "profile": "identity",
+   "note": "RNNClassifier(output='sequence') given y (4, 2) for X of 4 sequences of 3 steps is refused in the recurrent member's words.",
+   "estimator": "RNNClassifier", "construct": {"hidden_size": 3, "output": "sequence", "max_epochs": 1, "batch_size": 4, "random_state": 0},
+   "expect_refusal": "y must have shape (n_samples, n_timesteps): one label per step",
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]},
+     {"key": "y", "dtype": "I64", "shape": [4, 2], "data": [0, 1, 1, 0, 0, 0, 1, 1]}]}},
 
   {"lane": "identity.sequence-mlp-classifier-partial.twice", "old_case": "mlp_partial_fit.py:sequence-mlp-classifier-partial", "profile": "identity",
    "note": "MLPClassifier adam: partial_fit on the fixture, then one more partial_fit (partial_fits 1: warm-start training); the fitted state digested.",
