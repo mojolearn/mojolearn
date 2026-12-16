@@ -1,5 +1,28 @@
 # Fault arms owed a recut (2026-12-08)
 
+## State on 2026-12-16
+
+Every arm listed below has a live row again since 2026-12-09, except five. Each of the five is settled in the table
+(`tools/identity_lanes/coverage_sabotage.tsv`) or waits on one thing:
+
+| arm | outcome | where |
+|---|---|---|
+| arms-e-array-real-order | no recut: `Array.real` is the Python adapter's own class now, the core has no body to break | coverage_sabotage.tsv:2045 |
+| coverage-array-setstate-reverse | no recut: `Array` is pickled by the Python adapter, the core has no unpickle step | coverage_sabotage.tsv:2038 |
+| coverage-conformal-wrapper | recut as a native fault row (`conformal/conformal_member.mojo` `_scr_conformalize`), patch `conformal/sabotage/wrapper_scores.patch` | tools/identity_lanes/native_faults.checks:798 |
+| coverage-precise-core-msel_host_read | no recut: `MselHostStore.read` was deleted on 2026-11-24, with its patch | coverage_sabotage.tsv:150 |
+| coverage-catalog-output_digest | recut written (patch at 1df8a13b36), row commented out: the verify test it names, `identity.models-catalog.verify-entry`, does not exist | coverage_sabotage.tsv:688-690 |
+
+No tool runs the fault arms today. `tools/ops/core_fault_runner.py` and `tools/ops/native_fault_runner.py` are started
+by no release step (`tools/release_capi.py`), no CPU job (`tools/ops/cpu_box_checks_job.sh`, `tools/cpu_central.sh`)
+and no workflow. What runs is the static check that every patch still applies
+(`tools/sabotage_patches_apply_check.py`: `.github/workflows/light-checks.yml`, `tools/prebuild_check.py`). That
+verify can fail is shown by the tamper check (`src/capi/tests/smoke_verify.h`, `python -m mojolearn verify
+--tamper-test`), which the CPU job and the release run. Whether the fault runners are made a release step or deleted
+is Andrew's decision; until then the last row above stays as it is.
+
+## The list as written on 2026-12-08
+
 The old Python package and its doors were deleted on 2026-12-08 (e8b04101e1). 22 fault arms of
 `tools/identity_lanes/coverage_sabotage.tsv` patched door files that no longer exist, so their patches could not apply
 and the push fence (`tools/sabotage_patches_apply_check.py`) refused every push. Each arm below was retired in the
