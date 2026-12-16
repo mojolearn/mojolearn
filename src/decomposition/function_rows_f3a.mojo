@@ -8,8 +8,8 @@ typed function tables of `mojolearn.linalg`, `mojolearn.matmul`, `mojolearn.lina
                                       (the host images' entries on the CPU column, the device images' on a GPU
                                       column: the same tables the Python doors call on that column, so the same
                                       kernels and bits), and ORs the column's capability bits into int 14
-                                      (gemm/afn_apple_fast.mojo AFN_GEMM_BF16_MMA, AFN_GEMM_EPILOGUE: `has_bf16`,
-                                      `has_fused`, the matmul_fused arm; 0 on the CPU column, which has neither)
+                                      (gemm/afn_apple_gate.mojo AFN_GEMM_BF16_MMA: `has_bf16`; 0 on the CPU
+                                      column, which has no such kernel)
   mojolearn.linalg_fast.functions.v1  gemm/linalg_fast_fn_entry.mojo `linalg_fast_fn_entry_v1`: a GPU column's only
                                       (the Apple fast BF16 RUN holds a device context); the CPU column refuses it in
                                       words (its schema rows say devices ["gpu"], so the column rule refuses first)
@@ -23,10 +23,10 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from gemm.linalg_fn_entry import (
     linalg_fn_entry_v1, LINALG_FN_ABI, LINALG_FN_OPERATION_COUNT, LINALG_FN_LIN, LINALG_FN_XD, LINALG_FN_PKPD,
-    LINALG_FN_CAPS, LINALG_FN_CAP_BF16, LINALG_FN_CAP_FUSED,
+    LINALG_FN_CAPS, LINALG_FN_CAP_BF16,
 )
 from gemm.linalg_fast_fn_entry import linalg_fast_fn_entry_v1, LINALG_FAST_FN_ABI, LINALG_FAST_FN_OPERATION_COUNT
-from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA, AFN_GEMM_EPILOGUE
+from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 # the column's linalg table and x_decomp table: the linalg stack's coarse entries (x_decomp/seam_linalg.mojo, sub-lane
 # split-stack-linalg: once per function plan; a split build asks the linalg unit)
 from x_decomp.seam_linalg import seam_linalg_native, seam_xd_table
@@ -37,9 +37,9 @@ from pkpd.seam_pkpd import seam_pkpd_entry
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F3A_ROUTE_TABLES = "mojolearn.linalg.functions.v1, mojolearn.linalg_fast.functions.v1"
 
-#: A GPU column's capability bits (the same constants the device linalg binding answers `fast_bf16_available` and
-#: carries `gemm_fused` by; bindings/apple_fast_bf16_public_door.mojo:62, bindings/_mojolearn_linalg.mojo).
-comptime _GPU_CAPS = (LINALG_FN_CAP_BF16 if AFN_GEMM_BF16_MMA else 0) | (LINALG_FN_CAP_FUSED if AFN_GEMM_EPILOGUE else 0)
+#: A GPU column's capability bits (the constant the device linalg binding answered `fast_bf16_available` by;
+#: bindings/apple_fast_bf16_public_door.mojo:62).
+comptime _GPU_CAPS = LINALG_FN_CAP_BF16 if AFN_GEMM_BF16_MMA else 0
 
 
 def fn_f3a_route_serves(table: String) -> Bool:
