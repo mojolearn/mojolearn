@@ -97,6 +97,14 @@
 #                        as tools/ops/capi_release_build_job.sh writes them); checked the same way
 #       INSTALL_JULIA_ARTIFACTS  generated (default) or committed: where the julia unit's Artifacts.toml comes from (its
 #                        unit, below)
+#       INSTALL_EXPECT_AUTO  ON A GPU MACHINE (the AMD gate: INSTALL_EXPECT_AUTO=mojolearn_core_gfx942_identical bash
+#                        tools/ops/install_checks.sh go,rust,cpp,mojo): the library the languages that link the core
+#                        when a program is built must take with NO name given. The vendor archive of INSTALL_NATIVE
+#                        that holds it is unpacked over the core archive (what a user with that GPU does); the go
+#                        unit sources go/mojolearn/mojolearn_env.sh (a plain `go build` runs no program and links the
+#                        CPU library); each of go, rust, cpp and mojo is green only when its program reports that
+#                        library's vendor. Their programs always run with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE
+#                        unset: the AMD library sets it itself at its first use (src/core/process_setup.mojo)
 #       INSTALL_PYTHON   the Python of the venv (default python3; 3.10 or later)
 #       INSTALL_TIMEOUT  seconds per language (default 1800); the language's whole process group is stopped after it
 #       INSTALL_WORK     the fresh install directories (default: a new directory under ${TMPDIR:-/tmp}, never inside
@@ -205,6 +213,49 @@ INC=$(ls -d "$W"/native/mojolearn-*/include 2> /dev/null | head -n 1)
 # the library choice as a program (tools/ops/capi_wheel.py SELECT_PROGRAM), which the adapters that link when they are
 # built run (Go's mojolearn_env.sh, Rust's build.rs, the C++ package): it must come out of the archive runnable
 [ -x "$LIB/mojolearn_select" ] || setup_fail "no runnable lib/mojolearn_select in the core archive $(basename "$NATIVE_CORE")"
+# THE LIBRARY CHOICE ON AN AMD MACHINE, TESTED WITHOUT ONE (Linux, where the AMD probe is: it reads the kernel driver's
+# topology files, and MOJOLEARN_SELECT_KFD_ROOT names another directory of that layout, adapters/select/
+# mojolearn_select.c). A directory of this run holds the archive's columns.json with its CPU and AMD libraries as empty
+# files (the choice asks only whether a listed file exists; no NVIDIA file, so a GPU of the machine is not probed) and a
+# topology of one node of the AMD library's architecture (gfx942 is gfx_target_version 90402: major, minor, stepping
+# in hex). With no name given the program must answer the AMD `identical` library where the node is, as it answers
+# NVIDIA's, and the CPU library where there is no node. A release with no AMD library has nothing to test.
+if [ "$(uname -s)" = Linux ]; then
+    SEL_AMD=$(grep '"vendor": "hip"' "$LIB/columns.json" | grep -m 1 '"numeric_mode": "identical"')
+    SEL_AMD_LIB=$(printf '%s' "$SEL_AMD" | sed -n 's/.*"library": "\([^"]*\)".*/\1/p')
+    SEL_AMD_ARCH=$(printf '%s' "$SEL_AMD" | sed -n 's/.*"target": "gfx\([0-9a-f]*\)".*/\1/p')
+    if [ -n "$SEL_AMD_LIB" ] && [ "${#SEL_AMD_ARCH}" = 3 ]; then
+        mkdir -p "$W/select-amd/lib" "$W/select-amd/kfd/1" && cp "$LIB/columns.json" "$W/select-amd/lib/" \
+            || setup_fail "no directory for the test of the library choice under $W"
+        for f in $(grep -E '"vendor": "(cpu|hip)"' "$LIB/columns.json" | sed -n 's/.*"file": "\([^"]*\)".*/\1/p'); do
+            : > "$W/select-amd/lib/$f"
+        done
+        echo "gfx_target_version $(( ${SEL_AMD_ARCH:0:1} * 10000 + ${SEL_AMD_ARCH:1:1} * 100 + 16#${SEL_AMD_ARCH:2:1} ))" \
+            > "$W/select-amd/kfd/1/properties"
+        sel_clean=(env -u MOJOLEARN_LIB_NAME -u MOJOLEARN_VENDOR -u MOJOLEARN_NUMERIC_MODE)
+        SEL_GOT=$("${sel_clean[@]}" MOJOLEARN_SELECT_KFD_ROOT="$W/select-amd/kfd" "$LIB/mojolearn_select" \
+            "$W/select-amd/lib" 2> "$RES/logs/select-amd.log")
+        [ "$SEL_GOT" = "$SEL_AMD_LIB" ] || setup_fail "the library choice on an AMD machine (a $(cat "$W/select-amd/kfd/1/properties") node, no name given) answered '${SEL_GOT:-nothing}', not $SEL_AMD_LIB (logs/select-amd.log; adapters/select/mojolearn_select.c)"
+        SEL_GOT=$("${sel_clean[@]}" MOJOLEARN_SELECT_KFD_ROOT="$W/select-amd/no-nodes" "$LIB/mojolearn_select" \
+            "$W/select-amd/lib" 2>> "$RES/logs/select-amd.log")
+        [ "$SEL_GOT" = "$LIB_NAME" ] || setup_fail "the library choice with no AMD node answered '${SEL_GOT:-nothing}', not $LIB_NAME (logs/select-amd.log)"
+        say "the library choice: $SEL_AMD_LIB where the kernel driver reports gfx$SEL_AMD_ARCH, $LIB_NAME where it reports no node"
+    fi
+fi
+# THE GPU MACHINE'S ROWS (INSTALL_EXPECT_AUTO, the header): the vendor archive that holds the named library, unpacked
+# over the core archive as a user of that GPU unpacks it; EXPECT_VENDOR is that library's vendor word in columns.json
+# (cuda, hip), which the linked programs' reports must name
+EXPECT_VENDOR=""; NATIVE_VENDOR=""
+if [ -n "${INSTALL_EXPECT_AUTO:-}" ]; then
+    EXPECT_VENDOR=$(grep "\"library\": \"$INSTALL_EXPECT_AUTO\"" "$LIB/columns.json" | sed -n 's/.*"vendor": "\([^"]*\)".*/\1/p' | head -n 1)
+    [ -n "$EXPECT_VENDOR" ] || setup_fail "INSTALL_EXPECT_AUTO=$INSTALL_EXPECT_AUTO is no library of the core archive's columns.json"
+    for a in "$NATIVE"/mojolearn-[a-z]*-[0-9]*-$NATIVE_TAG.tar.gz; do
+        [ -f "$a" ] && tar -tzf "$a" 2> /dev/null | grep -q "/lib/lib$INSTALL_EXPECT_AUTO\.so\$" && { NATIVE_VENDOR=$a; break; }
+    done
+    [ -n "$NATIVE_VENDOR" ] || setup_fail "no vendor archive in $NATIVE holds lib$INSTALL_EXPECT_AUTO.so (INSTALL_EXPECT_AUTO)"
+    tar -C "$W/native" -xzf "$NATIVE_VENDOR" >> "$RES/logs/unpack.log" 2>&1 && [ -f "$LIB/lib$INSTALL_EXPECT_AUTO.so" ] \
+        || setup_fail "the vendor archive $(basename "$NATIVE_VENDOR") did not unpack over the core archive (logs/unpack.log)"
+fi
 PIXI_LIB="$TREE/.pixi/envs/default/lib"   # the Mojo toolchain's own runtime, for the Mojo program (its compiler's)
 export MOJOLEARN_CAPI_DIR="$INC" MOJOLEARN_LIB_DIR="$LIB" MOJOLEARN_RUNTIME_LIB_DIR="$LIB"
 export MOJOLEARN_LIB_NAME="$LIB_NAME"
@@ -303,6 +354,20 @@ unit_go() {
         echo "INSTALL_CHECK error: the archive was not unpacked into $GO_DEFAULT_DIR (the check needs to write there)"
         return 1
     }
+    # THE GPU MACHINE'S ROW (INSTALL_EXPECT_AUTO): the vendor archive beside the core one, and the package's own
+    # mojolearn_env.sh sourced with nothing set (go/mojolearn/README.md "A GPU library": it runs
+    # $GO_DEFAULT_DIR/lib/mojolearn_select; a plain `go build` runs no program and links the CPU library). The commit's
+    # file, the bytes the module zip above holds
+    local envsh=""
+    if [ -n "${INSTALL_EXPECT_AUTO:-}" ]; then
+        tar -C "$GO_DEFAULT_DIR" --strip-components=1 -xzf "$NATIVE_VENDOR" || {
+            echo "INSTALL_CHECK error: the vendor archive was not unpacked into $GO_DEFAULT_DIR"
+            rm -rf "$GO_DEFAULT_DIR"
+            return 1
+        }
+        envsh="$TREE/go/mojolearn/mojolearn_env.sh"
+        echo "INSTALL_CHECK go library chosen by mojolearn_env.sh over $GO_DEFAULT_DIR with $(basename "$NATIVE_VENDOR")"
+    fi
     cp "$TREE/go/install_check/main.go" "$app/" \
         && printf 'module mojolearn.org/install_check\n\ngo 1.21\n\nrequire %s %s\n' "$mod" "$gv" > "$app/go.mod" || return 1
     # nothing of the caller's: no MOJOLEARN_* or CGO_* flags, no library path, no go env file, no workspace; a fresh
@@ -311,9 +376,11 @@ unit_go() {
     # the pinned Go (adapter_toolchains.sh) is newer than go.mod's
     ( cd "$app" && env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME \
         -u CGO_CFLAGS -u CGO_CPPFLAGS -u CGO_CXXFLAGS -u CGO_LDFLAGS -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH \
-        -u DYLD_FALLBACK_LIBRARY_PATH GOENV=off GOWORK=off GOTOOLCHAIN=local GOPROXY="file://$proxy" GONOSUMDB="$mod" \
+        -u DYLD_FALLBACK_LIBRARY_PATH -u MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE \
+        GOENV=off GOWORK=off GOTOOLCHAIN=local GOPROXY="file://$proxy" GONOSUMDB="$mod" \
         GOPRIVATE= GONOPROXY= GOFLAGS="-mod=mod -modcacherw" GOMODCACHE="$W/go/modcache" GOCACHE="$W/go/cache" \
-        CGO_ENABLED=1 bash -c 'go build -o install_check . && go list -m "$1" && ./install_check' _ "$mod" )
+        CGO_ENABLED=1 bash -c '{ [ -z "$2" ] || . "$2"; } && go build -o install_check . && go list -m "$1" && ./install_check' \
+        _ "$mod" "$envsh" )
     rc=$?
     rm -rf "$GO_DEFAULT_DIR"
     return "$rc"
@@ -365,7 +432,8 @@ unit_rust() {
         "$reg" > "$app/.cargo/config.toml"
     local clean=(env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME
                  -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH -u RUSTFLAGS -u RUSTDOCFLAGS
-                 -u CARGO_BUILD_RUSTFLAGS -u CARGO_TARGET_DIR CARGO_HOME="$W/rust/cargo-home")
+                 -u CARGO_BUILD_RUSTFLAGS -u CARGO_TARGET_DIR -u MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE
+                 CARGO_HOME="$W/rust/cargo-home")
     ( cd "$app" && "${clean[@]}" MOJOLEARN_LIB_DIR="$LIB" cargo build --offline ) || return 1
     # 4. DOCS.RS's build: the two crates' documentation with no library at all (DOCS_RS, as docs.rs sets it)
     ( cd "$app" && "${clean[@]}" DOCS_RS=1 RUSTDOCFLAGS="--cfg docsrs" CARGO_TARGET_DIR="$W/rust/doc-target" \
@@ -381,7 +449,8 @@ unit_cpp() {
     need cmake c++ || return 1
     # THE PACKAGE AS A USER FINDS IT (cpp/README.md): a project outside the checkout, the unpacked core archive as its
     # prefix, the release's version asked (the version file's check: X.Y.Z of the archive's VERSION); the library is
-    # the one the archive's lib/mojolearn_select chooses (the CPU library on this machine, which has no GPU)
+    # the one the archive's lib/mojolearn_select chooses (the CPU library on a machine with no GPU; on a GPU machine
+    # with its vendor archive unpacked, INSTALL_EXPECT_AUTO, that GPU's)
     local prefix ver clean found
     prefix=$(dirname "$LIB")
     ver=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+).*$/\1/' "$prefix/VERSION")
@@ -391,7 +460,8 @@ unit_cpp() {
     printf 'cmake_minimum_required(VERSION 3.20)\nproject(mojolearn_install_check LANGUAGES CXX)\nfind_package(mojolearn %s REQUIRED)\nadd_executable(install_check install_check.cpp)\ntarget_link_libraries(install_check PRIVATE mojolearn::cpp)\n' \
         "$ver" > "$W/cpp/CMakeLists.txt"
     clean=(env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME -u CMAKE_PREFIX_PATH
-           -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH)
+           -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH
+           -u MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE)
     ( cd "$W/cpp" && "${clean[@]}" cmake -S "$W/cpp" -B "$W/cpp/build" -DCMAKE_PREFIX_PATH="$prefix" \
         && "${clean[@]}" cmake --build "$W/cpp/build" -j "$CORES" ) || return 1
     # the package CMake found is the archive's (its mojolearn_DIR, compared as real paths)
@@ -579,7 +649,8 @@ unit_mojo() {
     ( cd "$W/mojo" && pixi run --frozen --manifest-path "$TREE/pixi.toml" mojo build -j "$jobs" -I "$LIB/mojo" \
         -o "$W/mojo/install_check" -Xlinker -L"$LIB" -Xlinker -l"$name" -Xlinker -rpath -Xlinker "$LIB" \
         -Xlinker -rpath -Xlinker "$PIXI_LIB" "$W/mojo/install_check.mojo" ) || return 1
-    cd "$W/mojo" && LD_LIBRARY_PATH="$LIB:$PIXI_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$W/mojo/install_check"
+    cd "$W/mojo" && env -u MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE \
+        LD_LIBRARY_PATH="$LIB:$PIXI_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$W/mojo/install_check"
 }
 unit_brew() {
     from "the release's Homebrew formula (packaging/homebrew/mojolearn.rb.in) in a local tap, its URL the release's" \
@@ -624,7 +695,8 @@ JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || J
 say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
 export -f need from homebrew_prefix_lock unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean \
     unit_mojo unit_brew
-export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE BREW_PLATFORM GO_DEFAULT_DIR HOMEBREW_PREFIX_LOCK
+export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE NATIVE_VENDOR BREW_PLATFORM GO_DEFAULT_DIR \
+    HOMEBREW_PREFIX_LOCK
 pids=()
 running_units() {  # how many of the started units are still running
     local n=0 p
@@ -685,6 +757,12 @@ for u in "${US[@]}"; do
     elif [ -z "$version" ] || [ -z "$schema" ]; then why="the program printed no library version and schema hash (runtime_report)"
     elif [ -z "$column" ]; then why="the program printed no column"
     elif [ "$rows" != 6 ]; then why="predicted ${rows:-no} labels for 6 rows"
+    elif [ -n "$EXPECT_VENDOR" ] && [ "$vendor" != "$EXPECT_VENDOR" ]; then
+        # THE GPU MACHINE'S ROWS (INSTALL_EXPECT_AUTO): a language that links the core when the program is built took
+        # another library than this machine's GPU library with no name given (adapters/select/mojolearn_select.c)
+        case "$u" in
+            go|rust|cpp|mojo) why="the program ran on the ${vendor:-unnamed} library, not $INSTALL_EXPECT_AUTO ($EXPECT_VENDOR), with no library named" ;;
+        esac
     fi
     if [ -z "$why" ] && [ "$u" = brew ]; then
         GREEN=$(( GREEN + 1 ))
