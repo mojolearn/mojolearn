@@ -174,7 +174,8 @@
               "note": "audit p3-e1c (was refused): read at fit by model_selection/meta_admit_search.mojo `_fit_groups` for a group splitter (its count against the rows in MselGroups' words; whole numbers only) and handed to the member as MemberCall.groups (`MetaSearchFit.groups_view`, RESULT WIRING LINES); packs no word."
             }
           ],
-          "note": "The C owner's fit first runs model_selection/meta_admit_search.mojo `meta_search_renew` (the fit's admission: the candidates, scorers and folds of this fit), then the member fit (ensemble/ensemble_member.mojo `_fit_search`)."
+          "note": "The C owner's fit first runs model_selection/meta_admit_search.mojo `meta_search_renew` (the fit's admission: the candidates, scorers and folds of this fit), then the member fit (ensemble/ensemble_member.mojo `_fit_search`).",
+          "doc": "Search the grid: every candidate of param_grid is fitted on each training fold of cv and scored on its test fold with scoring (the estimator's own score when None); the scores, ranks and parameters go to cv_results_, and the candidate with the best mean test score gives best_params_, best_index_ and best_score_. With refit (True, or the metric to choose by for several scorers) best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for a group splitter. A candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'. Returns the estimator."
         },
         {
           "name": "predict",
@@ -182,7 +183,8 @@
           "inputs": ["X:F32[n,d]"],
           "output": "F32[n]",
           "member_dtype": true,
-          "note": "best_estimator_'s predict (ensemble/ensemble_member.mojo `_forward_best`); a classifier search fitted on labels answers labels (the record's classes). 2026-12-15: its RESULT is in best_estimator_'s dtype (the first strict verify read 'has dtype 3, its case states 0' on the four searches over a classifier, dtype 2 over LDA); a dst caller gets F32 by the core's one conversion: member_dtype, as on the four forwarded answers of each search."
+          "note": "best_estimator_'s predict (ensemble/ensemble_member.mojo `_forward_best`); a classifier search fitted on labels answers labels (the record's classes). 2026-12-15: its RESULT is in best_estimator_'s dtype (the first strict verify read 'has dtype 3, its case states 0' on the four searches over a classifier, dtype 2 over LDA); a dst caller gets F32 by the core's one conversion: member_dtype, as on the four forwarded answers of each search.",
+          "doc": "best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit."
         },
         {
           "name": "predict_proba",
@@ -190,14 +192,16 @@
           "answer_kind": "probability_parts",
           "inputs": ["X:F32[n,d]"],
           "output": "F64[n,c]",
-          "member_dtype": true
+          "member_dtype": true,
+          "doc": "best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."
         },
         {
           "name": "decision_function",
           "op": "DECISION",
           "inputs": ["X:F32[n,d]"],
           "output": "F64[n,c]",
-          "member_dtype": true
+          "member_dtype": true,
+          "doc": "best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."
         },
         {
           "name": "transform",
@@ -205,7 +209,8 @@
           "inputs": ["X:F32[n,d]"],
           "output": "F32[n,k]",
           "member_dtype": true,
-          "note": "best_estimator_'s transform: ensemble/ensemble_member.mojo `_operate` forwards it for a search (RESULT SHARED NEEDS 2)."
+          "note": "best_estimator_'s transform: ensemble/ensemble_member.mojo `_operate` forwards it for a search (RESULT SHARED NEEDS 2).",
+          "doc": "best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform."
         },
         {
           "name": "score",
@@ -213,7 +218,8 @@
           "inputs": ["X:F32[n,d]", "y:labels[n]?"],
           "output": "F64",
           "score": "member",
-          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it. Lane parity-large-c (G17): with a scoring, the refit scorer (`scorer_[refit]` of a multi-metric scoring) over best_estimator_ on X, y (ensemble/ensemble_member.mojo `_score_search`: model_selection/msel_search_run.mojo's scorer body over THE FITTED UNIT), as origin/main old door model_selection_native_door."
+          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it. Lane parity-large-c (G17): with a scoring, the refit scorer (`scorer_[refit]` of a multi-metric scoring) over best_estimator_ on X, y (ensemble/ensemble_member.mojo `_score_search`: model_selection/msel_search_run.mojo's scorer body over THE FITTED UNIT), as origin/main old door model_selection_native_door.",
+          "doc": "The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."
         }
       ],
       "attributes": [
@@ -410,19 +416,25 @@
               "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY).",
               "note": "audit p3-e1c (was refused): read at fit by model_selection/meta_admit_search.mojo `_fit_groups` for a group splitter (its count against the rows in MselGroups' words; whole numbers only) and handed to the member as MemberCall.groups (`MetaSearchFit.groups_view`, RESULT WIRING LINES); packs no word."
             }
-          ]
+          ],
+          "doc": "Search n_iter candidates drawn from param_distributions (a list of values is drawn from uniformly; draws seeded by random_state): each is fitted on each training fold of cv and scored on its test fold with scoring (the estimator's own score when None); the scores, ranks and parameters go to cv_results_, and the candidate with the best mean test score gives best_params_, best_index_ and best_score_. With refit best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for a group splitter. A candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'. Returns the estimator."
         },
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true,
+         "doc": "best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit."},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "doc": "best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "doc": "best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true,
+         "doc": "best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform."},
         {
           "name": "score",
           "op": "SCORE",
           "inputs": ["X:F32[n,d]", "y:labels[n]?"],
           "output": "F64",
           "score": "member",
-          "note": "As GridSearchCV.score (lane parity-large-c, G17: a scoring's refit scorer over best_estimator_, ensemble/ensemble_member.mojo `_score_search`)."
+          "note": "As GridSearchCV.score (lane parity-large-c, G17: a scoring's refit scorer over best_estimator_, ensemble/ensemble_member.mojo `_score_search`).",
+          "doc": "The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."
         }
       ],
       "attributes": [
@@ -645,13 +657,19 @@
               "value": "array|list|None",
               "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)."
             }
-          ]
+          ],
+          "doc": "Search the grid by successive halving: every candidate of param_grid is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor of the candidates go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached (aggressive_elimination drops more candidates early when the resource is short). Every round's scores go to cv_results_ (with its iteration and resource); the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter. Returns the estimator."
         },
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true,
+         "doc": "best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit."},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "doc": "best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "doc": "best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true,
+         "doc": "best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform."},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member",
+         "doc": "The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
@@ -889,13 +907,19 @@
               "value": "array|list|None",
               "doc": "Group labels for a splitter that reads them; ignored by any other cv. C: integer group ids, one per row."
             }
-          ]
+          ],
+          "doc": "Search by successive halving over n_candidates candidates drawn from param_distributions (seeded by random_state): every candidate is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached. Every round's scores go to cv_results_; the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter. Returns the estimator."
         },
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true,
+         "doc": "best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit."},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "doc": "best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true,
+         "doc": "best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true,
+         "doc": "best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform."},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member",
+         "doc": "The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
