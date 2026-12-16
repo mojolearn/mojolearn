@@ -197,10 +197,13 @@ struct Unigram(Copyable, Movable):
 
 
 def unigram_score(token: String) raises -> Float64:
-    """A JSON number's text as the library's reader (serde_json without
-    `float_roundtrip`) makes it a Float64: the digits as one UInt64 (the
-    digits past its range ignored), rounded to Float64, then one multiply or
-    divide by the power of ten."""
+    """A JSON number's text as the library's reader makes it a Float64: the
+    digits as one UInt64 (the digits past its range ignored), rounded to
+    Float64, then one multiply or divide by the power of ten. The reader is
+    serde_json 1.0.145 (the Python package's Cargo.lock) without the feature
+    `float_roundtrip` (tokenizers' Cargo.toml and bindings/python/Cargo.toml
+    name none), so its de.rs `f64_from_parts` is this form, not a correctly
+    rounded one."""
     var src = token.as_bytes()
     var n = len(src)
     var p = 0
@@ -216,6 +219,9 @@ def unigram_score(token: String) raises -> Float64:
         var c = Int(src[p])
         if c == 46 and not point:
             point = True
+            # serde_json 1.0.145 `parse_long_integer` hands the point to `parse_decimal`, which tries the next
+            # digits again: a fraction digit that still fits joins the integer (the digits it skipped stay counted)
+            full = False
         elif c >= 48 and c <= 57:
             seen = True
             var d = UInt64(c - 48)

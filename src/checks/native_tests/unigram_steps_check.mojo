@@ -331,7 +331,13 @@ def _header_cases(label: String) raises:
     var root = json_parse(doc, string_bytes(String('{"precompiled_charsmap":"BAAAAAAAAAA="}')))
     var step = precompiled_from_json(doc, root)  # size 4, one unit 0: no keys
     _mapped(step, [97, 0xC3, 0xA9], String("aé"), label + " a map without keys")
-    _refused(String('{"precompiled_charsmap":"BAAAAAAAAA"}'), 1, String("base64"), label)
+    var bare = JsonDoc()  # the padding left out: the same map
+    var bare_root = json_parse(bare, string_bytes(String('{"precompiled_charsmap":"BAAAAAAAAAA"}')))
+    _mapped(precompiled_from_json(bare, bare_root), [97], String("a"), label + " base64 without its padding")
+    _refused(String('{"precompiled_charsmap":"BAAAAAAAA"}'), 1, String("base64"), label)
+    # size 6 is read as one unit (6 // 4), the texts start after it; texts that are no UTF-8 (0xFF) are refused
+    _refused(String('{"precompiled_charsmap":"BgAAAAAAAAD/"}'), 1, String("UTF-8"), label)
+    _refused(String('{"precompiled_charsmap":"AAAAAA=="}'), 1, String("no trie"), label)
     _refused(String('{"precompiled_charsmap":"BAAA*AAAAAA="}'), 1, String("base64"), label)
     _refused(String('{"precompiled_charsmap":"CAAAAAAAAAA="}'), 1, String("does not fit"), label)
     _refused(String('{"precompiled_charsmap":null}'), 1, String("not a string"), label)

@@ -3,9 +3,9 @@
 """The `Precompiled` normalizer step of a tokenizer.json: the character map a
 SentencePiece model carries, read from `precompiled_charsmap` (base64).
 
-THE BYTES: a little-endian UInt32 `size`; `size` bytes of a double-array trie
-(little-endian UInt32 units); then the replacement texts, each ended by a
-zero byte. A trie unit holds: bit 8, a value follows; bits 0 .. 7 with bit 31,
+THE BYTES: a little-endian UInt32 `size`; `size // 4` little-endian UInt32
+units of a double-array trie; then the replacement texts (UTF-8), each ended
+by a zero byte. A trie unit holds: bit 8, a value follows; bits 0 .. 7 with bit 31,
 the label; bits 10 .. 30 shifted left by 8 when bit 9 is set, the offset of
 its children. A value unit's low 31 bits are the offset of the replacement.
 
@@ -48,16 +48,24 @@ struct Precompiled(Copyable, Movable):
         """The step from the decoded bytes (module note THE BYTES)."""
         if len(charsmap) < 4:
             raise Error("tokenizer: Precompiled precompiled_charsmap is shorter than its header")
+        # spm_precompiled 0.1.4 `parse`: size // 4 units (a size that is no multiple of four leaves its last
+        # bytes to the texts), then the rest as the texts, which must be UTF-8
         var size = Int(_u32(charsmap, 0))
-        if size % 4 != 0 or size < 4 or 4 + size > len(charsmap):
+        var count = size // 4
+        if 4 + 4 * count > len(charsmap):
             raise Error("tokenizer: Precompiled precompiled_charsmap: the trie's size " + String(size)
                         + " does not fit its " + String(len(charsmap)) + " bytes")
-        self.units = List[UInt32](capacity=size // 4)
-        for i in range(size // 4):  # small-loop(the trie's units, once per load)
+        if count == 0:
+            # the crate reads it, then fails on its first lookup (its unit 0 is missing)
+            raise Error("tokenizer: Precompiled precompiled_charsmap has no trie")
+        self.units = List[UInt32](capacity=count)
+        for i in range(count):  # small-loop(the trie's units, once per load)
             self.units.append(_u32(charsmap, 4 + 4 * i))
-        self.texts = List[UInt8](capacity=len(charsmap) - 4 - size)
-        for i in range(4 + size, len(charsmap)):  # small-loop(the replacement texts, once per load)
+        self.texts = List[UInt8](capacity=len(charsmap) - 4 - 4 * count)
+        for i in range(4 + 4 * count, len(charsmap)):  # small-loop(the replacement texts, once per load)
             self.texts.append(charsmap[i])
+        if not _utf8_whole(self.texts):
+            raise Error("tokenizer: Precompiled precompiled_charsmap: its replacement texts are not UTF-8")
         self.ascii = List[Int](length=128, fill=-1)
         self.clusters = GraphemeTables()
         for c in range(128):  # small-loop(the ASCII bytes, once per load)
@@ -67,6 +75,9 @@ struct Precompiled(Copyable, Movable):
     def lookup(self, key: Span[UInt8, _]) -> Int:
         """The offset in `texts` of the replacement of the shortest key that
         is a prefix of `key`, or -1."""
+        # spm_precompiled 0.1.4 `DoubleArray::common_prefix_search` and `transform`'s `results[0]`: the first
+        # value met on the walk is the shortest key's. A unit past the array (only in a damaged map; the crate
+        # stops there with a panic) answers no key.
         var count = len(self.units)
         var node = _offset(Int(self.units[0]))
         for i in range(len(key)):  # small-loop(the bytes of one cluster)
@@ -80,9 +91,9 @@ struct Precompiled(Copyable, Movable):
             if (unit & 0x800000FF) != c:
                 return -1
             node ^= _offset(unit)
-            if node >= count:
-                return -1
             if (unit >> 8) & 1 == 1:
+                if node >= count:
+                    return -1
                 return Int(self.units[node]) & 0x7FFFFFFF
         return -1
 
@@ -99,6 +110,45 @@ def _offset(unit: Int) -> Int:
     return (unit >> 10) << ((unit & 0x200) >> 6)
 
 
+def _utf8_whole(data: List[UInt8]) -> Bool:
+    """Whether `data` is well-formed UTF-8 (no overlong form, no surrogate,
+    nothing past U+10FFFF, no cut sequence): Rust's `String::from_utf8`."""
+    var n = len(data)
+    var p = 0
+    while p < n:  # small-loop(the bytes of the replacement texts, once per load)
+        var c = Int(data[p])
+        if c < 0x80:
+            p += 1
+            continue
+        var need = 0
+        var lo = 0x80  # the second byte's range, narrowed for the overlong and surrogate forms
+        var hi = 0xBF
+        if c >= 0xC2 and c <= 0xDF:
+            need = 1
+        elif c >= 0xE0 and c <= 0xEF:
+            need = 2
+            if c == 0xE0:
+                lo = 0xA0
+            elif c == 0xED:
+                hi = 0x9F
+        elif c >= 0xF0 and c <= 0xF4:
+            need = 3
+            if c == 0xF0:
+                lo = 0x90
+            elif c == 0xF4:
+                hi = 0x8F
+        if need == 0 or p + need >= n:
+            return False
+        var second = Int(data[p + 1])
+        if second < lo or second > hi:
+            return False
+        for k in range(2, need + 1):  # small-loop(the continuation bytes of one character)
+            if (Int(data[p + k]) & 0xC0) != 0x80:
+                return False
+        p += need + 1
+    return True
+
+
 def _u32(data: List[UInt8], at: Int) -> UInt32:
     return (
         UInt32(data[at]) | (UInt32(data[at + 1]) << 8) | (UInt32(data[at + 2]) << 16) | (UInt32(data[at + 3]) << 24)
@@ -106,13 +156,14 @@ def _u32(data: List[UInt8], at: Int) -> UInt32:
 
 
 def _base64(text: String) raises -> List[UInt8]:
-    """Standard base64 with its padding."""
+    """Standard base64, its padding optional (the crate's base64 0.13 `decode`
+    takes both forms)."""
     var src = text.as_bytes()
     var n = len(src)
-    if n % 4 != 0:
-        raise Error("tokenizer: Precompiled precompiled_charsmap is not base64 (its length)")
     while n > 0 and src[n - 1] == 61 and len(src) - n < 2:  # small-loop(the one or two '=' at the end)
         n -= 1
+    if n % 4 == 1 or (n < len(src) and len(src) % 4 != 0):
+        raise Error("tokenizer: Precompiled precompiled_charsmap is not base64 (its length)")
     var data = List[UInt8](capacity=n // 4 * 3 + 3)
     var held = 0
     var bits = 0
