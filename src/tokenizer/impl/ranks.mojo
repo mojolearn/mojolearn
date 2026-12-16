@@ -26,6 +26,9 @@ rank of a merge and the id of the merged token are the same number -- so one
 table serves the merge loop and the encoder.
 """
 
+from std.builtin.sort import sort
+from std.collections import Dict
+
 from core.text_utf8 import text_of_file  # the text rule: a file read as text is checked once where it enters
 
 comptime FNV_OFFSET64: UInt64 = 14695981039346656037
@@ -45,6 +48,8 @@ struct RankTable(Copyable, Movable):
     var length: List[Int]
     var buckets: List[Int]
     var mask: Int
+    var longest: Int
+    """The bytes of the longest token the lookup holds: no longer key is hashed."""
     var prio: List[Int]
     """THE PAIR RULE (empty: ranks are ids). A tokenizer.json whose merge
     results do not take rising ids (FacebookAI/roberta-base renumbered its
@@ -79,6 +84,7 @@ struct RankTable(Copyable, Movable):
         self.length = List[Int]()
         self.buckets = List[Int]()
         self.mask = 0
+        self.longest = 0
         self.prio = List[Int]()
         self.left = List[Int]()
         self.pair_start = List[Int]()
@@ -132,14 +138,16 @@ struct RankTable(Copyable, Movable):
                 )
             slot = (slot + 1) & self.mask
         self.buckets[slot] = id + 1
+        self.longest = max(self.longest, count)
 
     def rank(self, data: List[UInt8], start: Int, count: Int) -> Int:
         """The rank (= id) of `data[start : start + count]`, or -1.
 
         A zero-length key cannot be in the table (no token is empty) and is
         answered -1 without probing, so the merge loop never has to special
-        case it."""
-        if count <= 0:
+        case it. Neither can a key longer than every token, so a document that
+        is one word is not hashed to be told so."""
+        if count <= 0 or count > self.longest:
             return -1
         var slot = Int(self._hash(data, start, count) & UInt64(self.mask))
         while self.buckets[slot] != 0:
@@ -160,6 +168,52 @@ struct RankTable(Copyable, Movable):
             if p >= 0:
                 return p
         return -1
+
+    def wide_tokens(self, over: Int) -> List[Int]:
+        """The ids of the tokens of more than `over` bytes, ascending (the GPU encoder reads these by their ids,
+        tokenizer/gpu/bpe_gpu.mojo; a vocabulary trained on words or code has none above a few hundred bytes)."""
+        var ids = List[Int]()
+        if self.longest > over:
+            for id in range(len(self.length)):
+                if self.length[id] > over:
+                    ids.append(id)
+        return ids^
+
+    def wide_joins(self, over: Int) raises -> List[Int]:
+        """Every way to write a token of more than `over` bytes as two tokens x and y: (x << 32 | y, the token) back to
+        back, ascending by the first. The join of two pieces of text is such a token exactly when their ids are here,
+        so nobody reads its bytes again. Only the lengths tokens have are tried as the length of x."""
+        var found = List[Int]()
+        var wide = self.wide_tokens(over)
+        if len(wide) == 0:
+            return found^
+        var lengths = List[Int]()
+        var seen = List[Bool](length=self.longest + 1, fill=False)
+        for id in range(len(self.length)):
+            if self.length[id] > 0 and not seen[self.length[id]]:
+                seen[self.length[id]] = True
+                lengths.append(self.length[id])
+        var keys = List[Int]()
+        var token_of = Dict[Int, Int]()
+        for k in range(len(wide)):
+            var at = self.offset[wide[k]]
+            var n = self.length[wide[k]]
+            for j in range(len(lengths)):
+                var m = lengths[j]
+                if m >= n or not seen[n - m]:
+                    continue
+                var x = self.rank(self.arena, at, m)
+                if x < 0:
+                    continue
+                var y = self.rank(self.arena, at + m, n - m)
+                if y >= 0:
+                    keys.append((x << 32) | y)
+                    token_of[(x << 32) | y] = wide[k]
+        sort(keys)
+        for k in range(len(keys)):
+            found.append(keys[k])
+            found.append(token_of[keys[k]])
+        return found^
 
     def token_bytes(self, id: Int) raises -> List[UInt8]:
         if id < 0 or id >= len(self.offset):
