@@ -490,7 +490,7 @@ def test_install_reference() raises:
         var nk = Kw()
         nk.put_text("produced", p)
         nk.put_text("confirmed", c)
-        require(has(_refusal(String("verify_install_reference"), nk), "needs the record file's path"),
+        require(has(_refusal(String("verify_install_reference"), nk), "verify_install_reference() missing 1 required positional argument: 'out'"),
                 "install_reference without out was not refused")
     finally:
         drop_dir(d)
@@ -580,7 +580,8 @@ def test_generation() raises:
         var tpu = _answer(String("verify_generation"), _kw2(String("out"), d + "/g6.json", String("device"),
                                                             String("tpu")))
         require(_exit(tpu) == 1 and has(tpu, "device must be 'cpu' or 'gpu'"), "device='tpu': " + _head(tpu))
-        require(has(_refusal(String("verify_generation"), Kw()), "--out is required"), "no out was not refused")
+        require(has(_refusal(String("verify_generation"), Kw()), "verify_generation() missing 1 required keyword-only argument: 'out'"),
+                "no out was not refused")
     finally:
         drop_dir(d)
 
