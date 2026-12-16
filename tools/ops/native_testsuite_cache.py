@@ -167,6 +167,8 @@ def generated_inputs() -> dict[str, tuple[str, ...]]:
     # repr(str)'s non-printable ranges: tools/tokenizer/gen_unicode_printable.py, run by gen_unicode_table.sh with the
     # tokenizer's pinned unicodedata version
     out["src/core/unicode_printable_generated.mojo"] = ("tools/tokenizer", gs.UNICODE_PIN)
+    # the tokenizer.json steps' character properties: tools/tokenizer/gen_unicode_props.py, the same script and pin
+    out["src/tokenizer/impl/unicode_props_generated.mojo"] = ("tools/tokenizer", gs.UNICODE_PIN)
     # the AnnData / MuData tables (tools/ops/embed_framework_tables.py SOURCES)
     out["src/formats/framework_tables_data.mojo"] = (
         "tools/ops/embed_framework_tables.py", "src/core/schema/adapters/anndata.json",

@@ -36,7 +36,9 @@ done
 # runs all three and returns the worst exit.
 run_all() {
     worst=0
-    for gen in gen_unicode_categories.py gen_unicode_nfc.py gen_unicode_printable.py; do
+    # then the tokenizer.json steps' character properties (tools/tokenizer/gen_unicode_props.py, read by
+    # src/tokenizer/impl/unicode_props.mojo)
+    for gen in gen_unicode_categories.py gen_unicode_nfc.py gen_unicode_printable.py gen_unicode_props.py; do
         rc=0
         # $args is word-split on purpose (POSIX sh has no arrays; the generators take only flags: --check, --print-sha)
         # shellcheck disable=SC2086
