@@ -76,16 +76,6 @@ def device_cpu_fast() raises:
     raise Error("ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' runs on a GPU whose wheel carries fast kernels")
 
 
-def device_cpu_absent(shown: String, reason: String) raises:
-    """The one refusal of an explicit `device="cpu"` on a GPU installation
-    for a class that cannot run there on the CPU. `shown` is the class name;
-    `reason` is the table's own sentence for the class (no CPU
-    implementation of its family, or its CPU images are not connected in
-    this installation)."""
-    raise Error("ValueError: device='cpu' is not available for " + shown + ": " + reason
-        + ". Leave device=None to run on this installation's device")
-
-
 def device_installed(device: Int, process_vendor: Int) raises -> Int:
     """The device a request runs on in a process whose selected vendor word
     is `process_vendor` (0 CPU only): None is the installation's device, an
