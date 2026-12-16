@@ -25,7 +25,8 @@ handle too) and for a lend that says so. Refused in words: TEXT, date-time, BOOL
 stride that is not a whole number of elements.
 
 ARROW OUT: rank 0 or 1: a primitive array ("c" "s" "i" "l" "C" "S" "I" "L" "e" "f" "g"); rank 2: a fixed-size list
-"+w:<cols>" of `rows` items whose one child is the rows x cols primitive array (C order: the list layout); a TEXT
+"+w:<cols>" of `rows` items whose one child (named "item", nullable: Arrow's list child) is the rows x cols primitive
+array (C order: the list layout); a TEXT
 result field: utf8 "u" (int32 offsets; "U", int64 offsets, past 2^31 - 1 bytes) over the field's own bytes (its NUL
 separators lie between the offsets, as Arrow allows), the offsets built once (a serial scan by nature: each offset is
 the previous one's end). No validity bitmap (null_count 0). Refused in words: rank above 2 (DLPack carries it), a lend
@@ -66,6 +67,12 @@ comptime _DL_WORDS = 26
 #: release, private_data)
 comptime _SCHEMA_WORDS = 9
 comptime _ARRAY_WORDS = 10
+#: a fixed-size list's child field: named "item" and nullable, Arrow's own list child (what `pyarrow.list_(t, n)`
+#: builds), so the imported type equals the list type a consumer writes. A child schema with a NULL name is refused by
+#: Arrow C++'s import ("Expected non-null name in imported array child"); a nullable child with null_count 0 and no
+#: validity buffer is valid Arrow.
+comptime _LIST_CHILD_NAME = "item"
+comptime _ARROW_FLAG_NULLABLE = Int64(2)
 
 
 struct _Export(Movable):
@@ -461,9 +468,11 @@ def export_arrow(source: ExportSource, array_out: Int, schema_out: Int, result: 
     var array_children = schema_children + 8
     # the format texts, sized once before any address is taken
     var top_format = ("+w:" + String(cols)) if listed else format
-    p[].text = List[UInt8](capacity=top_format.byte_length() + format.byte_length() + 4)
+    p[].text = List[UInt8](capacity=top_format.byte_length() + format.byte_length() + _LIST_CHILD_NAME.byte_length()
+                           + 4)
     var top_at = _put_text(p[].text, top_format)
     var child_at = _put_text(p[].text, format)
+    var name_at = _put_text(p[].text, _LIST_CHILD_NAME)
     var text = Int(p[].text.unsafe_ptr())
     var array_release: ExportCallback = _arrow_array_release
     var schema_release: ExportCallback = _arrow_schema_release
@@ -488,6 +497,8 @@ def export_arrow(source: ExportSource, array_out: Int, schema_out: Int, result: 
         var cs = _I64P(unsafe_from_address=child_schema)
         var ca = _I64P(unsafe_from_address=child_array)
         cs[0] = Int64(text + child_at)
+        cs[1] = Int64(text + name_at)  # a child's name is required by Arrow C++'s import ("Expected non-null name")
+        cs[3] = _ARROW_FLAG_NULLABLE
         cs[7] = schema_word
         cs[8] = Int64(block)
         ca[0] = Int64(rows * cols)

@@ -17,7 +17,10 @@ INTERFACE"): core/dlpack_in.mojo, core/interchange_out.mojo and the zero-copy re
   out, result       a RESULT field handed out as DLPack: the tensor's data IS the field's bytes; the handle stays
                     readable after the deleter; as Arrow: "+w:3" over the same bytes, child length rows x 3, both
                     releases leave the result readable; the handle's free and the exports' releases in either order
-  out, lend         a lent array's release callback is called exactly once, after the last export goes
+  out, lend         a lent array's release callback is called exactly once, after the last export goes; a lent
+                    3 x 2 int32 matrix as Arrow is the fixed-size list Arrow C++'s import takes (parent "+w:2", one
+                    validity buffer, one child; the child "i" named "item", nullable, two buffers over the lent
+                    bytes, length 6), released once (the forms test's stand-in fills the same words)
 
 Expected values from the definitions; hand-built words (no library, no framework), no fit, no device. Independent
 units, run by TestSuite.
@@ -27,7 +30,7 @@ from std.math import isnan
 from checks.native_tests.testsuite_cases import require
 from core.dlpack_in import dlpack_describe, dlpack_free, DLPACK_VERSIONED, DLPACK_LAYOUT_DEVICE
 from core.interchange_out import (
-    result_export_dlpack, result_export_arrow, lend_dlpack, release_arrow_structs, OUT_DLPACK_VERSIONED,
+    result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs, OUT_DLPACK_VERSIONED,
 )
 from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, ADMIT_LAYOUT_STRIDED
 from core.arrow_table_plan import table_numeric_array, ARROW_TABLE_COLUMN_ARROW
@@ -391,13 +394,13 @@ def test_a_result_field_out_as_dlpack_without_a_copy() raises:
     var second = _result_of_six()
     var m2 = result_export_dlpack(second, "x", 0)
     dlpack_free(m2, 0)
-    var out = List[Float32](length=6, fill=Float32(0))
-    result_copy(result_at(second)[].arrays[0], Int(out.unsafe_ptr()), 24, -1)
-    require(out[0] == 1.0 and out[5] == 6.0, "the handle reads the field after the export's deleter")
+    var got = List[Float32](length=6, fill=Float32(0))
+    result_copy(result_at(second)[].arrays[0], Int(got.unsafe_ptr()), 24, -1)
+    require(got[0] == 1.0 and got[5] == 6.0, "the handle reads the field after the export's deleter")
     result_release(second)
     _ = len(desc)
     _ = len(info)
-    _ = len(out)
+    _ = len(got)
 
 
 def test_a_result_field_out_as_arrow_without_a_copy() raises:
@@ -414,13 +417,13 @@ def test_a_result_field_out_as_arrow_without_a_copy() raises:
             "the child's values are the field's bytes")
     release_arrow_structs(Int(array.unsafe_ptr()), Int(schema.unsafe_ptr()))
     require(Int(array[8]) == 0 and Int(schema[7]) == 0, "both released (release NULL)")
-    var out = List[Float32](length=6, fill=Float32(0))
-    result_copy(result_at(handle)[].arrays[0], Int(out.unsafe_ptr()), 24, -1)
-    require(out[2] == 3.0, "the handle still reads its field")
+    var got = List[Float32](length=6, fill=Float32(0))
+    result_copy(result_at(handle)[].arrays[0], Int(got.unsafe_ptr()), 24, -1)
+    require(got[2] == 3.0, "the handle still reads its field")
     result_release(handle)
     _ = len(array)
     _ = len(schema)
-    _ = len(out)
+    _ = len(got)
 
 
 def test_a_lend_releases_its_owner_once() raises:
@@ -439,6 +442,63 @@ def test_a_lend_releases_its_owner_once() raises:
     require(Int(counter[0]) == 1, "the owner's release ran once")
     _ = len(values)
     _ = len(desc)
+
+
+def test_a_lent_matrix_is_a_fixed_size_list_arrow_imports() raises:
+    # Every word Arrow C++'s ImportArray / ImportType reads for a fixed-size list of int32 (the forms test's
+    # pyarrow.array of a 3 x 2 Array; src/capi/tests/stand_in/stand_in.mojo `_raising_mojolearn_arrow_lend` fills the
+    # same words): a NULL child name is refused there ("Expected non-null name in imported array child").
+    var values: List[Int32] = [0, 1, 2, 3, 4, 5]
+    var desc = List[Int64](length=22, fill=Int64(0))
+    desc[0] = Int64(Int(values.unsafe_ptr()))
+    desc[1] = 2  # int32
+    desc[2] = 2
+    desc[6] = 3
+    desc[7] = 2
+    desc[14] = 8
+    desc[15] = 4
+    var counter = List[Int64](length=1, fill=Int64(0))
+    var release: _Callback = _count_once
+    var array = List[Int64](length=10, fill=Int64(0))
+    var schema = List[Int64](length=9, fill=Int64(0))
+    lend_arrow(Int(desc.unsafe_ptr()), _word_of(release), Int(counter.unsafe_ptr()), Int(array.unsafe_ptr()),
+               Int(schema.unsafe_ptr()))
+    var format = _U8P(unsafe_from_address=Int(schema[0]))
+    require(Int(format[0]) == 43 and Int(format[1]) == 119 and Int(format[2]) == 58 and Int(format[3]) == 50
+            and Int(format[4]) == 0, "the parent's format is +w:2")
+    require(Int(schema[4]) == 1 and Int(schema[5]) != 0 and Int(schema[6]) == 0 and Int(schema[7]) != 0,
+            "the parent schema: one child, no dictionary, a release")
+    require(Int(array[0]) == 3 and Int(array[1]) == 0 and Int(array[2]) == 0, "the parent: 3 rows, no null, offset 0")
+    require(Int(array[3]) == 1 and Int(_I64P(unsafe_from_address=Int(array[5]))[0]) == 0,
+            "the parent: one buffer, the absent validity bitmap")
+    require(Int(array[4]) == 1 and Int(array[6]) != 0 and Int(array[7]) == 0 and Int(array[8]) != 0,
+            "the parent array: one child, no dictionary, a release")
+    var cs = _I64P(unsafe_from_address=Int(_I64P(unsafe_from_address=Int(schema[5]))[0]))
+    var child_format = _U8P(unsafe_from_address=Int(cs[0]))
+    require(Int(child_format[0]) == 105 and Int(child_format[1]) == 0, "the child's format is i (int32)")
+    require(Int(cs[1]) != 0, "the child schema has a name (Arrow C++ refuses a NULL one)")
+    var name = _U8P(unsafe_from_address=Int(cs[1]))
+    require(Int(name[0]) == 105 and Int(name[1]) == 116 and Int(name[2]) == 101 and Int(name[3]) == 109
+            and Int(name[4]) == 0, "the child is named item, Arrow's list child")
+    require(Int(cs[3]) == 2, "the child is nullable (ARROW_FLAG_NULLABLE), as Arrow's own list child")
+    require(Int(cs[4]) == 0 and Int(cs[6]) == 0 and Int(cs[7]) != 0, "the child schema: no children, a release")
+    var ca = _I64P(unsafe_from_address=Int(_I64P(unsafe_from_address=Int(array[6]))[0]))
+    require(Int(ca[0]) == 6 and Int(ca[1]) == 0 and Int(ca[2]) == 0, "the child: 6 values, no null, offset 0")
+    require(Int(ca[3]) == 2 and Int(ca[4]) == 0 and Int(ca[8]) != 0, "the child: two buffers, no children, a release")
+    var child_buffers = _I64P(unsafe_from_address=Int(ca[5]))
+    require(Int(child_buffers[0]) == 0 and Int(child_buffers[1]) == Int(values.unsafe_ptr()),
+            "the child's buffers: no validity, the lent bytes themselves")
+    require(Int(counter[0]) == 0, "not released while the structs live")
+    release_arrow_structs(Int(array.unsafe_ptr()), Int(schema.unsafe_ptr()))
+    require(Int(array[8]) == 0 and Int(schema[7]) == 0, "both released (release NULL)")
+    require(Int(counter[0]) == 1, "the owner's release ran once")
+    release_arrow_structs(Int(array.unsafe_ptr()), Int(schema.unsafe_ptr()))
+    require(Int(counter[0]) == 1, "a second release call does nothing")
+    _ = len(values)
+    _ = len(desc)
+    _ = len(counter)
+    _ = len(array)
+    _ = len(schema)
 
 
 def main() raises:
