@@ -186,6 +186,8 @@ static int mc_column_matches(const char *word) {
     if (!strcmp(word, "gpu_fast")) return gpu && fast;
     if (!strcmp(word, "gpu_fast_cuda_hip"))
         return gpu && fast && (column_vendor == MOJOLEARN_VENDOR_CUDA || column_vendor == MOJOLEARN_VENDOR_HIP);
+    if (!strcmp(word, "gpu_cuda")) return gpu && column_vendor == MOJOLEARN_VENDOR_CUDA;
+    if (!strcmp(word, "gpu_hip")) return gpu && column_vendor == MOJOLEARN_VENDOR_HIP;
     return -1; /* a word this runner does not know: the case fails (never skipped silently) */
 }
 

@@ -298,7 +298,10 @@ class MemberCaseError(ValueError):
 
 #: the column words: CASE_COLUMNS of gen_function_schema.py, plus cpu / gpu-agnostic mode words (an expectation or
 #: refusal that holds on one column only)
-COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast", "gpu_fast_cuda_hip")
+#: ("gpu_cuda" / "gpu_hip": a GPU library of that vendor, either mode: a member case whose expectation names the
+#: vendor's own words, member_cases_run.h mc_column_matches)
+COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast", "gpu_fast_cuda_hip", "gpu_cuda",
+           "gpu_hip")
 #: conformance_reader.h `cr_construct_values`' kinds (the E records' construct form); version 2 (lane cases2) adds the
 #: exact lists and a dict (an estimator construct value is `{param, ref}` / `{param, refs}`, normalized to the kinds
 #: "estimator" / "estimators")
