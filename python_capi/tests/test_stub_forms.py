@@ -2430,10 +2430,18 @@ def test_a_test_result_unpacks_and_reads_by_name(name):
 
 def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
-    # a str where a list of str is taken, is no array: refused in Python's words before any C call; the descriptors'
-    # values are the C program's, member_cases_old_python.json py_chem_fingerprint_counts_and_descriptors)
-    with pytest.raises(TypeError):
-        ml.chem.molecular_descriptors(["CC"], names="TPSA")
+    # a str where a list of str is taken, is no array: refused in Python's words before any C call, never sent as its
+    # characters, as scikit-learn refuses a bare str where it takes a list; the descriptors' values are the C
+    # program's, member_cases_old_python.json py_chem_fingerprint_counts_and_descriptors). Every function array goes
+    # through the one packing, `_function_array` (the generated molecular_descriptors hands names to it,
+    # _generated_functions.py); the stand-in does not answer chem.molecular_descriptors (its molecules have parts,
+    # tools/ops/gen_expected_calls.py `function_case`), so the packing is read through stub.echo, which records every
+    # call it is given: a TypeError here is the adapter's, before the call.
+    with pytest.raises(TypeError, match=r"a takes an array or a list of texts, not one str: give a list, \['TPSA'\]"):
+        call("stub.echo", (("a", "TPSA"),))
+    # the one text as a list is one TEXT value, not four
+    got = line(call("stub.echo", (("a", ["TPSA"]),)), "array a")
+    assert "dtype=TEXT" in got and "texts=TPSA" in got and "texts=T|" not in got, got
 
 
 # ---- J. THE TABLE X (old test_gbdt_categorical_inputs.py): which piece each column of a numpy, pandas, Arrow or Polars

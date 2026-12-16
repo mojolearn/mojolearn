@@ -1099,6 +1099,13 @@ def _laid_out(obj, arg, dtype=None):
     # called its `__array__`)
     if t in _LAID_OUT_EXACT or _library_of(t) is not None or hasattr(obj, "__array_interface__") or _has_buffer(obj):
         return _np.asarray(obj) if dtype is None else _np.asarray(obj, dtype=dtype)
+    if issubclass(t, str):
+        # One str where an array is taken (a list of texts: molecular_descriptors' names=["TPSA"]) is refused, never
+        # read as its characters (scikit-learn refuses a bare str where it takes a list, for the same reason). Only
+        # the refusal pays this test. str.__str__ is str's own slot: a subclass's Python hooks do not run.
+        text = str.__str__(obj)
+        raise TypeError("%s takes an array or a list of texts, not one str: give a list, [%r]"
+                        % (arg, text if len(text) <= 40 else text[:40] + "..."))
     raise TypeError("%s: an object of type %s is not read through its Python hooks (__array__, __len__, __iter__, "
                     "__bool__, __dlpack__, __dlpack_device__, __cuda_array_interface__); pass a numpy array "
                     "(numpy.asarray(obj)), an object with __array_interface__ or the buffer protocol, a list, or an "
