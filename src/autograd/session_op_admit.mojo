@@ -678,8 +678,13 @@ struct SessionSink(Movable):
         self.more_count = 0
 
     def dst(self, k: Int) -> Int:
-        """The caller's dst k (0: not given)."""
-        if k >= self.dst_count or self.dsts == 0:
+        """The caller's dst k (0: not given; k < 0 is "no dst, a RESULT field": owned_program_member's
+        `put_int(-1, ...)`)."""
+        # k < 0 is refused before the read: `put_int(-1, "bytes", ...)` (Program.save) with a caller's dst block read
+        # the word BEFORE the block (`dsts[-1]`), heap bytes another allocation left, and wrote the int through them
+        # (the segfault of parity_a_program_check_suite in CPU job cpc1-0008, present only after earlier tests had used
+        # the heap).
+        if k < 0 or k >= self.dst_count or self.dsts == 0:
             return 0
         return _IP(unsafe_from_address=self.dsts)[k]
 
