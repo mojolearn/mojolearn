@@ -11,19 +11,42 @@
 #   module.name     one name on a module's page
 #   Class.method:parameter   a record only: no docs tool hides one parameter
 
-# Their verify tests run on a GPU only, and no GPU column is recorded yet.
-ParallelByteLanguageModelTrainer	its 11 verify tests are GPU only: no column has run them
-parallel_ivf	holds only DistributedIVFIndex, whose verify tests are GPU only
-DistributedIVFIndex	its 2 verify tests are GPU only: no column has run them
-parallel_classical	16 of its 23 functions have only GPU verify tests, which no column has run; device_plan_log has none
-parallel_ensemble	5 of its 6 functions and ParallelForestPredictor have only GPU verify tests, which no column has run
-ParallelForestPredictor	its verify test is GPU only: no column has run it
-parallel_graph	both of its functions have only GPU verify tests, which no column has run
-Worker	its verify test needs a GPU and a peer process: no column has run it
-Coordinator	runs only with worker processes, through Worker's GPU verify test: no column has run it
-BatchFeed	reached only through Worker's GPU verify test: no column has run it
-linalg_fast	Apple GPU kernels of the fast mode (BF16 conversion and GEMM, the fused GEMM): every recorded column refuses them, and matmul_fused needs a build that no shipped library is
-check	compares a GPU answer with the CPU answer: the CPU column compares nothing and no GPU column is recorded (also hides the estimator method of the same name)
+# REMOVE AFTER THE GPU GATES: every line of this group leaves when the release's GPU checks pass (the verify of the
+# NVIDIA and AMD columns, and release_multi_gpu_check on the two-GPU machine asserting its device counts above 1).
+# Its test runs at the release's GPU check; only the CPU column is recorded today.
+ParallelByteLanguageModelTrainer	its test runs at the release's GPU check: its 11 verify tests are GPU only
+parallel_training	its test runs at the release's GPU check: it holds only ParallelByteLanguageModelTrainer
+parallel_ivf	its test runs at the release's GPU check: it holds only DistributedIVFIndex, whose verify tests are GPU only
+DistributedIVFIndex	its test runs at the release's GPU check: its 2 verify tests are GPU only
+parallel_classical	its test runs at the release's GPU check: 16 of its 23 functions have only GPU verify tests (device_plan_log has none)
+parallel_ensemble	its test runs at the release's GPU check: 5 of its 6 functions and ParallelForestPredictor have only GPU verify tests
+ParallelForestPredictor	its test runs at the release's GPU check: its verify test is GPU only
+parallel_graph	its test runs at the release's GPU check: both of its functions have only GPU verify tests
+Worker	its test runs at the release's GPU check: its verify test needs a GPU and a peer process; release_multi_gpu_check part processes_os runs it with a Coordinator
+Coordinator	its test runs at the release's GPU check: it runs only with worker processes (Worker's GPU verify test, release_multi_gpu_check part processes_os)
+BatchFeed	its test runs at the release's GPU check: reached only through Worker's GPU verify test
+parallel_forecasting	its test runs at the release's GPU check: its functions spread series over several devices; the CPU column runs them on one device
+parallel_gaussian_process	its test runs at the release's GPU check: its functions spread work over several devices; the CPU column runs them on one device
+parallel_model_selection	its test runs at the release's GPU check: it spreads work over several devices; the CPU column runs it on one device
+parallel_preprocessing	its test runs at the release's GPU check: its functions spread work over several devices; the CPU column runs them on one device
+parallel_neighbors	its test runs at the release's GPU check: it holds only ParallelQueries
+ParallelQueries	its test runs at the release's GPU check: it spreads query rows over several GPUs; its verify tests ran on one CPU device only
+parallel_neighbors_reference	its test runs at the release's GPU check: it holds only ReferenceShardedNeighbors
+ReferenceShardedNeighbors	its test runs at the release's GPU check: it splits the fitted rows over several GPUs; its verify tests ran on one CPU device only
+ParallelCausalLM	its test runs at the release's GPU check: its layers are owned by several devices; its verify tests ran on one CPU device only
+DistributedProgram	its test runs at the release's GPU check: the several-device part is asserted only by release_multi_gpu_check on the two-GPU machine (NOT ASSERTED on the CPU column)
+PartitionedProgram	its test runs at the release's GPU check: as DistributedProgram (release_multi_gpu_check, NOT ASSERTED on the CPU column)
+Program.distribute	its test runs at the release's GPU check: it makes a DistributedProgram
+Program.partition	its test runs at the release's GPU check: it makes a PartitionedProgram
+Session.load_distributed	its test runs at the release's GPU check: it restores a DistributedProgram
+Session.load_partitioned	its test runs at the release's GPU check: it restores a PartitionedProgram
+
+# Leaves when the release's GPU check runs the C program with MOJOLEARN_LIB_DIR naming the CPU column's library and its
+# log line "capi_smoke: misc_b check" shows "ran": true with "verdict": "MATCH" (src/capi/tests/smoke_misc_b.h:90).
+check	compares a GPU answer with the CPU answer: the CPU column compares nothing (ran false) and no GPU column is recorded (also hides the estimator method of the same name)
+
+# Leaves only after an Apple check of a fast library.
+linalg_fast	Apple GPU kernels of the fast mode: to_bf16, from_bf16 and matmul_bf16 run only in a fast library on an Apple GPU, which no recorded column is; matmul_fused and has_fused name a fused-epilogue arm deleted on 2026-11-15, so every library refuses matmul_fused
 
 # Unfinished.
 ExperimentalTwoLevelFeatureFreq	its name says experimental: to be finished under a final name or retired
