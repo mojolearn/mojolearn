@@ -218,7 +218,9 @@ from linalg.matmul import matmul
 from linalg.gemv import gemv_gpu
 from core.shared_slot import SharedSlot
 # lane max-kernels-ab (2026-12-08): MAX's matmul for every fp32 product of a `fast` build on NVIDIA / AMD
-from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL, vendor_matmul_gemm_into, vendor_matmul_nn_nt_into
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
+# (`vendor_matmul_gemm_into` and `vendor_matmul_nn_nt_into` are in the fast-only gemm/fast_matrix_units_fast.mojo:
+# imported inside each `comptime if GEMM_FAST_MAX_MATMUL` branch below, never here)
 
 
 # ===========================================================================
@@ -5790,6 +5792,7 @@ def _identical_gemm_into_device[allow_vendor: Bool = True](
     # whose transpose does not fit `ws` returns False and keeps the lines below. Not compiled in an identical
     # build, on Apple or on the host; `-D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF` restores the lines below.
     comptime if GEMM_FAST_MAX_MATMUL:
+        from gemm.fast_matrix_units_fast import vendor_matmul_gemm_into
         if m > 0 and n > 0 and k > 0:
             if vendor_matmul_gemm_into(ctx, c, a, b, ws, m, n, k, op):
                 return
@@ -10227,6 +10230,7 @@ def _identical_gemm_device[allow_vendor: Bool = True](
     # at their next line); an OP_TN takes the allocation below, sized for its transpose of A, and the workspace
     # entry's route. Not compiled in an identical build, on Apple or on the host.
     comptime if GEMM_FAST_MAX_MATMUL:
+        from gemm.fast_matrix_units_fast import vendor_matmul_nn_nt_into
         if m > 0 and n > 0 and k > 0:
             if vendor_matmul_nn_nt_into(ctx, c, a, b, m, n, k, op):
                 step_count_sync()

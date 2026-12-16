@@ -58,7 +58,9 @@ from gemm.checks.gemm_identical import (
 )
 from gemm.contract import OP_NT, OP_TN
 # lane max-kernels-ab (2026-12-08): MAX's matmul for every fp32 product of a `fast` build on NVIDIA / AMD
-from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL, vendor_matmul_nn_nt_into
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
+# (`vendor_matmul_nn_nt_into` is in the fast-only gemm/fast_matrix_units_fast.mojo: imported inside each
+# `comptime if GEMM_FAST_MAX_MATMUL` branch below, never here)
 
 
 
@@ -426,6 +428,7 @@ def gemm_nt(
     # (decision, screening and owed rows beside GEMM_FAST_MAX_MATMUL there). Not compiled in an identical build, on
     # Apple or on the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores the lines below.
     comptime if GEMM_FAST_MAX_MATMUL:
+        from gemm.fast_matrix_units_fast import vendor_matmul_nn_nt_into
         if m > 0 and n > 0 and k > 0:
             if vendor_matmul_nn_nt_into(ctx, z, x, y, m, n, k, OP_NT):
                 return
@@ -648,6 +651,7 @@ def gemm_nt_gram(
     # plan; a multi-device plan keeps its row sharding below. Not compiled in an identical build, on Apple or on
     # the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores the lines below.
     comptime if GEMM_FAST_MAX_MATMUL:
+        from gemm.fast_matrix_units_fast import vendor_matmul_nn_nt_into
         if plan.single() and m > 0 and k > 0:
             if vendor_matmul_nn_nt_into(ctx, z, xt, xt, m, n, k, OP_NT):
                 return
@@ -939,6 +943,7 @@ def gemv_n(
     # compiled in an identical build, on Apple or on the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores the
     # lines below.
     comptime if GEMM_FAST_MAX_MATMUL:
+        from gemm.fast_matrix_units_fast import vendor_matmul_nn_nt_into
         if m > 0 and k > 0:
             if vendor_matmul_nn_nt_into(ctx, z, x, y, m, 1, k, OP_NT):
                 return
