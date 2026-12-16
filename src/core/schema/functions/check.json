@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "check",
-      "doc": "Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).",
+      "doc": "Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).",
       "signature": ["estimator", "X", "*", "method", "fit", "fit_both", "max_rows", "library", "result_class"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.check.v1", "operation": 0, "host": "recipe/check_entry.mojo check_fn_entry_v1", "device": "recipe/check_entry.mojo check_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 11, "floats": 0},

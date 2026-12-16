@@ -88,6 +88,13 @@ static void smoke_misc_b(void) {
                 CHECK(strstr(out, "\"refused\": \"fast\"") != NULL, "a fast library's check: %.200s", out);
             else if (strstr(out, "\"ran\": true") != NULL)
                 CHECK(strstr(out, "\"verdict\": \"MATCH\"") != NULL, "the scaler's check: %.400s", out);
+            else
+                /* "ran": false is a pass only on the CPU column (no GPU side) or on a GPU library whose CPU column
+                 * library is absent (src/recipe/check_entry.mojo:471); any other reason (the other library failed to
+                 * load, refused, or is no core library) is a failure, never a silent pass */
+                CHECK(column_device == MOJOLEARN_DEVICE_CPU
+                          || strstr(out, "the CPU column's library was not found") != NULL,
+                      "check compared nothing on a GPU library: %.400s", out);
             printf("capi_smoke: misc_b check %.160s\n", out);
         }
         /* a method the estimator does not have: ran false with Python's reason */

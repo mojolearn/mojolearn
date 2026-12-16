@@ -63,7 +63,7 @@
     },
     {
       "name": "overlap_diagnostics",
-      "doc": "Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).",
+      "doc": "Overlap and balance diagnostics of a propensity score, as an OverlapResult.",
       "signature": ["X", "treatment", "propensity", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "result_class": {"name": "OverlapResult", "note": "causal W8 (lane wire-gen): the RESULT is Python's OverlapResult (mojolearn.causal.OverlapResult)."},

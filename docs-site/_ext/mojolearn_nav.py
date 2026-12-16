@@ -117,6 +117,9 @@ _GUIDES = {
     "decomposition": "decomposition", "neighbors": "neighbors", "gaussian_process": "gaussian_process",
     "time_series": "time_series", "preprocessing": "preprocessing", "neural": "neural_networks",
     "language_models": "language_models", "autograd": "autograd",
+    "state_space": "state_space", "signal": "signal", "bayes": "bayes", "conformal": "conformal",
+    "causal": "causal", "survival": "survival", "geostat": "geostat", "finance": "finance",
+    "optimize": "optimize", "random": "random_streams",
 }
 _ESTIMATOR_FAMILIES = {"boosting", "trees", "linear", "clustering", "decomposition", "neighbors",
                        "gaussian_process", "time_series", "preprocessing", "svm_kernels", "density"}

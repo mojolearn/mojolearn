@@ -20,6 +20,10 @@ between two fits word for word (the old `np.array_equal`), counts written out, r
                                (711); sample_weight per record / per step and h_0 (717)
   check_recurrent_validation   validation per epoch, best_epoch_, two refusals (718); early stopping and restore_best
                                (714)
+  check_recurrent_source_equals_arrays
+                               LSTMRegressor, RNNRegressor, LSTMClassifier, RNNClassifier: fit(source=) equals
+                               fit(X, y, lengths=) on the same records (parameters and step losses, word for word);
+                               partial_fit(source=, steps=2) twice equals one partial_fit(X, y, lengths=)
 
 The `BatchSource._owner` cache asserts of 728 are GONE (the old Python source's opened-handle cache); the steps=1 loop
 equality is kept. Light: 14 records, hidden sizes 3 / 4, at most 3 epochs; serial.
@@ -36,7 +40,7 @@ from native.parity_c_common2 import (
     write_bytes, write_text, npy_f32, npy_i64, dict_value, JsonText, free_all, batch_source_seal,
 )
 from mojo_api.values import MemberMatrix
-from mojo_api.capi_extern import MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_I32, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
 
 
 # ---------------------------------------------------------------------------------------------------------- fits
@@ -780,6 +784,166 @@ def check_recurrent_validation() raises:
         drop_dir(directory)
 
 
+# ---------------------------------------------------------------------------------------------------------- source = arrays
+
+
+def _array_steps() -> List[Float32]:
+    """The fixture's 7 records as one X of shape (7, SHARD_LONGEST, SHARD_F), in the source's record order (shard 0's
+    records, then shard 1's), zeros past each record's length: element (o + s) F + f of shard k (o the record's first
+    step in its shard) is (i % 7 - 3) / 4 + k, the words `shards_write` (scale 1) and `_classes_by_step` write."""
+    var x = List[Float32](capacity=7 * SHARD_LONGEST * SHARD_F)
+    for k in range(2):  # small-loop(two shards)
+        var lengths = shard_lengths(k)
+        var o = 0
+        for r in range(len(lengths)):  # small-loop(a shard's records)
+            for s in range(SHARD_LONGEST):  # small-loop(a record's padded steps)
+                for f in range(SHARD_F):  # small-loop(the features)
+                    if s < lengths[r]:
+                        var i = (o + s) * SHARD_F + f
+                        x.append(Float32(1.0) * Float32(i % 7 - 3) / Float32(4.0) + Float32(k))
+                    else:
+                        x.append(Float32(0.0))
+            o += lengths[r]
+    return x^
+
+
+def _array_step_targets() -> List[Float32]:
+    """`shards_write(..., "steps", 1, ...)`'s targets as one (7, SHARD_LONGEST) y: word i of shard k's target rows
+    is (i % 5) / 5."""
+    var y = List[Float32](capacity=7 * SHARD_LONGEST)
+    for k in range(2):  # small-loop(two shards)
+        for i in range(len(shard_lengths(k)) * SHARD_LONGEST):  # small-loop(a shard's target words)
+            y.append(Float32(i % 5) / Float32(5.0))
+    return y^
+
+
+def _array_step_labels() -> List[Int32]:
+    """`_classes_by_step`'s targets as one (7, SHARD_LONGEST) int32 y: word i of shard k is (i * 5 + k) % 3."""
+    var y = List[Int32](capacity=7 * SHARD_LONGEST)
+    for k in range(2):  # small-loop(two shards)
+        for i in range(len(shard_lengths(k)) * SHARD_LONGEST):  # small-loop(a shard's target words)
+            y.append(Int32((i * 5 + k) % 3))
+    return y^
+
+
+def _array_lengths() -> List[Int]:
+    var lengths = List[Int]()
+    for k in range(2):  # small-loop(two shards)
+        var shard = shard_lengths(k)
+        for r in range(len(shard)):  # small-loop(a shard's records)
+            lengths.append(shard[r])
+    return lengths^
+
+
+def _array_fit_op(handle: Int, operation: Int, y: List[Float32], labels: List[Int32]) raises:
+    """fit / partial_fit(X, y, lengths=) of the fixture's records given as arrays: X (7, 4, 2) as `_array_steps`, y a
+    target a step (float32 (7, 4), or int32 class labels (7, 4) when `labels` is given), lengths the records'
+    lengths in the fit's array block ([0] lengths). One mojolearn_member_call_named of the op."""
+    var x = _array_steps()
+    var n = len(_array_lengths())
+    var xm = MemberMatrix(Int(x.unsafe_ptr()), n, SHARD_LONGEST * SHARD_F, MEMBER_F32)
+    xm.steps = SHARD_LONGEST
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), n, SHARD_LONGEST, MEMBER_F32)
+    if len(labels) > 0:
+        ym = MemberMatrix(Int(labels.unsafe_ptr()), n, SHARD_LONGEST, MEMBER_I32)
+    var block = Block()
+    block.i64(_array_lengths(), ints1(n))
+    var kw = Kw()
+    var m = _adopt(handle)
+    try:
+        var numbers = List[Int64]()
+        var made = List[Int]()
+        var answer = m._admit(operation, -1, xm, ym, MemberMatrix(), kw.keys, kw.values, block.carrays(),
+                              List[Bool](), List[String](), False, numbers, made)
+        _ = answer.value
+    finally:
+        _give_back(m)
+    _ = len(x)
+    _ = len(y)
+    _ = len(labels)
+    block.keep()
+
+
+def _ordered_source(root: String) raises -> Int:
+    """BatchSource(root, 2, inputs=('steps',), target='targets', shuffle=False): records in order, consecutive pairs
+    across the two shards (bucket_batches 1), the order the array fit takes with shuffle=False and batch_size=2."""
+    var kw = kw_text("path", root)
+    kw.put_int("batch_size", 2)
+    var inputs: List[String] = ["steps"]
+    kw.put_texts("inputs", inputs)
+    kw.put_text("target", "targets")
+    kw.put_bool("shuffle", False)
+    return pb_new(String("BatchSource"), kw)
+
+
+def _ordered_estimator(name: String) raises -> Int:
+    """`name`(hidden_size=3, output='sequence', learning_rate=0.05, random_state=0, batch_size=2, shuffle=False,
+    max_epochs=2): the batches of the array fit are the ordered source's, two passes of four batches."""
+    var k = kw_int("hidden_size", 3)
+    k.put_text("output", "sequence")
+    k.put_float("learning_rate", 0.05)
+    k.put_int("random_state", 0)
+    k.put_int("batch_size", 2)
+    k.put_bool("shuffle", False)
+    k.put_int("max_epochs", 2)
+    return pb_new(name, k)
+
+
+def _source_equals_arrays(name: String, root: String, y: List[Float32], labels: List[Int32],
+                          mut held: List[Int]) raises:
+    """`name`.fit(source=) equals `name`.fit(X, y, lengths=) on the same records (parameters and every step's loss,
+    word for word), and partial_fit(source=, steps=2) twice (the second resuming at the position the first saved)
+    equals one partial_fit(X, y, lengths=) (one pass of four batches): the same steps on the same batches."""
+    var streamed = _ordered_estimator(name)
+    held.append(streamed)
+    var src = _ordered_source(root)
+    held.append(src)
+    _fit(streamed, src, Kw())
+    var arrays = _ordered_estimator(name)
+    held.append(arrays)
+    _array_fit_op(arrays, MEMBER_OP_FIT, y, labels)
+    require(_same_attr(streamed, arrays, String("params_")), name + ".fit(source=) differs from fit(X, y, lengths=)")
+    var curve = _attr(streamed, String("loss_curve_"))
+    require(len(curve) == 8 and all_finite(curve), name + ".fit(source=)'s loss_curve_ is not 8 finite steps")
+    require(_same_attr(streamed, arrays, String("loss_curve_")),
+            name + ".fit(source=)'s step losses differ from fit(X, y, lengths=)'s")
+    var parted = _ordered_estimator(name)
+    held.append(parted)
+    var ps = _ordered_source(root)
+    held.append(ps)
+    _partial(parted, ps, 2)
+    _partial(parted, ps, 2)
+    var once = _ordered_estimator(name)
+    held.append(once)
+    _array_fit_op(once, MEMBER_OP_PARTIAL_FIT, y, labels)
+    require(_same_attr(parted, once, String("params_")),
+            name + ".partial_fit(source=, steps=2) twice differs from one partial_fit(X, y, lengths=)")
+
+
+def check_recurrent_source_equals_arrays() raises:
+    """LSTMRegressor, RNNRegressor, LSTMClassifier and RNNClassifier: fit(source=) and partial_fit(source=, steps=)
+    against the same fit given arrays (the GRU estimators' streamed fits are checked above and by their verify
+    tests)."""
+    var directory = scratch_dir(String("stream-arrays"))
+    var cdir = scratch_dir(String("stream-arrays-c"))
+    var held = List[Int]()
+    try:
+        var root = shards_write(directory, String("steps"), 1, True, Float32(1.0))
+        var croot = _classes_by_step(cdir)
+        var y = _array_step_targets()
+        var labels = _array_step_labels()
+        var none_y = List[Float32]()
+        var none_labels = List[Int32]()
+        _source_equals_arrays(String("LSTMRegressor"), root, y, none_labels, held)
+        _source_equals_arrays(String("RNNRegressor"), root, y, none_labels, held)
+        _source_equals_arrays(String("LSTMClassifier"), croot, none_y, labels, held)
+        _source_equals_arrays(String("RNNClassifier"), croot, none_y, labels, held)
+    finally:
+        free_all(held)
+        drop_dir(directory)
+        drop_dir(cdir)
+
+
 def _run(mut failures: Failures, name: String, which: Int):
     failures.ran += 1
     try:
@@ -795,8 +959,10 @@ def _run(mut failures: Failures, name: String, which: Int):
             check_recurrent_fit()
         elif which == 5:
             check_recurrent_weights()
-        else:
+        elif which == 6:
             check_recurrent_validation()
+        else:
+            check_recurrent_source_equals_arrays()
     except error:
         failures.note(name, error)
 
@@ -804,7 +970,8 @@ def _run(mut failures: Failures, name: String, which: Int):
 def run_checks() raises:
     var failures = Failures()
     var names: List[String] = ["sequential_fields", "sequential_refusals", "sequential_resume",
-                               "sequential_validation", "recurrent_fit", "recurrent_weights", "recurrent_validation"]
-    for k in range(len(names)):  # small-loop(7 checks)
+                               "sequential_validation", "recurrent_fit", "recurrent_weights", "recurrent_validation",
+                               "recurrent_source_equals_arrays"]
+    for k in range(len(names)):  # small-loop(8 checks)
         _run(failures, names[k], k)
     failures.raise_if_any(String("parity_c stream"))

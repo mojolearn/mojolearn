@@ -3219,6 +3219,12 @@ def function_lines(f, def_name=None):
         returned = "its output"
     elif f.get("result_object"):
         returned = "one result object with the attributes %s" % names
+    elif result_class_spec(f) is not None and result_class_spec(f)[1] is not None:
+        # the answer is the function's result class (runtime `_make_record`), never a tuple: name the class, its
+        # fields and its part attributes (linprog's OptimizeResult with ineqlin / eqlin, solve_qp's QPResult with info)
+        spec = result_class_spec(f)
+        returned = "%s %s object with the attributes %s" % (
+            "an" if spec[0][0] in "AEIOU" else "a", spec[0], ", ".join(list(spec[1]) + [part[0] for part in spec[2]]))
     else:
         returned = "a tuple of its outputs (%s); an output given only for some arguments is left out otherwise" % names
     doc += ["", "    Returns", "    -------", "    %s" % returned]
