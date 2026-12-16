@@ -2,7 +2,8 @@
 """HostForest MADE BY NAME FROM ITS ARRAYS (lane misc-a, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 'FOREST /
 GBDT import constructors', section 6 decision (k)): bindings/mojolearn/_forest_host.py HostForest(*, estimator,
 offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes=None, device=None,
-inference_engine='sequential'), the checks of its door (bindings/host_tree_native_door.mojo
+inference_engine='sequential', n_node_samples=None: the optional node counts, THE NODE COUNTS in
+`host_forest_new_named`), the checks of its door (bindings/host_tree_native_door.mojo
 `host_tree_initialize_forest` :213-275) in their order and words, then THE ONE TAIL of every model file's load
 (core/archive_member_common.mojo `archive_load_state`): the saved class (`estimator`: RandomForestClassifier /
 -Regressor, ExtraTreesClassifier / -Regressor) made by name, the five model arrays and the scalars imported as
@@ -19,6 +20,7 @@ imports the archive load tail); no state of its own. Cost: once per construction
 block (the import copies it once more, as a loaded file's blocks are); nothing per row."""
 from std.os.path import exists
 from ensemble.forest_member_run import FM_FLAG_HOST_SAVED
+from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from core.member_host_door import MemberNamed
 from core.member_families import MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT
 from core.member_schema import schema_check_on
@@ -154,6 +156,26 @@ def host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
     load.block(archive_block_f32(MEMBER_BLOCK_FAMILY + 2, arrays[2], 1, nodes))
     load.block(_block_i32(MEMBER_BLOCK_FAMILY + 3, arrays[3], 1, nodes))
     load.block(archive_block_f32(MEMBER_BLOCK_FAMILY + 4, arrays[4], nodes, outputs))
+    # THE NODE COUNTS (optional `n_node_samples`; ensemble/forest_member_flags.mojo FM_BLOCK_NODE_COUNTS): each node's
+    # training sample count or summed sample weight (scikit-learn's tree_.weighted_n_node_samples, as whole numbers),
+    # imported as a model file's `n_node_samples` member is (xtrees/archive_member_trees.mojo `_load_fitted_rest`:
+    # before the scalars block, which completes the import), so TreeExplainer made without background data reads them
+    # as its covers. Not given (the default): the state holds none, as before. One compare for a construction without
+    # them; with them one pass over the nodes, once per construction.
+    var given_counts = _value(e, keys, values, "n_node_samples")
+    if given_counts.kind != SCHEMA_VALUE_NONE:
+        if not _is_array(given_counts):
+            raise Error("TypeError: n_node_samples must be a native buffer array")
+        var node_counts = _numbers(given_counts^)
+        if len(node_counts) != nodes:
+            raise Error("ValueError: n_node_samples must hold one value per node (" + String(nodes) + "), got "
+                + String(len(node_counts)))
+        for i in range(nodes):  # driver-loop: over the given node counts (once per construction)
+            var c = node_counts[i]
+            if not (c >= 0.0 and c <= 2147483647.0) or c != Float64(Int(c)):
+                raise Error("ValueError: n_node_samples must hold whole numbers from 0 to 2147483647 (each node's "
+                    + "training sample count or summed sample weight)")
+        load.block(_block_i32(FM_BLOCK_NODE_COUNTS, node_counts, 1, nodes))
     var scalars: List[Float64] = [Float64(features), Float64(trees), Float64(nodes), Float64(outputs),
                                   Float64(outputs) if classifier else 0.0]
     if extra:
