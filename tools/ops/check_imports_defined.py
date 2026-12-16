@@ -171,6 +171,8 @@ def main(argv):
 LINKED = re.compile(r'^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)', re.M)  # native_testsuite.sh is_linked
 LINK_PACKAGES = {'checks': 'src/checks', 'mojo_api': 'src/mojo_api', 'native': 'tests/native'}
 LINK_CORE_LINE = re.compile(r'^[ \t]*TS_LINK_CORE="([^"]*)"', re.M)
+#: process state in a module: a module-level var, or a process-lifetime slot (std.ffi _Global, the KGEN global store)
+STATE_RE = re.compile(r'^var[ \t]|\b_Global\b|GetGlobalOrCreate', re.M)
 
 
 def link_core_leaves(root):
@@ -206,6 +208,21 @@ def linked_closures(root, files):
     leaves = link_core_leaves(root)
     seen = {}
     bad = 0
+    # A LEAF HOLDS NO PROCESS STATE (audit w425a): a linked program compiles its own copy of every leaf, so a leaf with
+    # a module-level var or a process-lifetime slot (std.ffi _Global, KGEN global) would be a second copy of library
+    # state beside the library's; each leaf's own imports are walked below with the checks' (only other leaves pass)
+    for leaf in sorted(leaves):
+        path = 'src/core/%s.mojo' % leaf
+        try:
+            text = open(path, errors='replace').read()
+        except OSError:
+            print(f'{path}: a core leaf of the linked checks (TS_LINK_CORE) that does not exist'); bad += 1
+            continue
+        state = STATE_RE.search(text)
+        if state:
+            line = text.count('\n', 0, state.start()) + 1
+            print(f'{path}:{line}: a core leaf of the linked checks (TS_LINK_CORE) holds process state '
+                  f'({state.group(0).strip()}): a linked program would hold a second copy of it'); bad += 1
     for f in files:
         try:
             text = open(f, errors='replace').read()

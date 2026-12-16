@@ -148,3 +148,29 @@ def test_a_linked_check_that_reaches_another_core_module_is_refused(tmp_path):
     assert r.returncode == 1, r.stdout
     assert "tests/native/a_check.mojo: linked check reaches core.other (tests/native/a_check.mojo -> " \
            "tests/native/helper.mojo)" in r.stdout, r.stdout
+
+
+def test_a_core_leaf_of_the_linked_checks_that_holds_process_state_is_refused(tmp_path):
+    # the planted fault: a leaf with a module-level var; a linked program compiles its own copy of the leaf, so it would
+    # hold a second copy of that state beside the library's (audit w425a)
+    d = linked_tree(tmp_path, "from core.native_json_value import json_parse")
+    (d / "src/core/text_utf8.mojo").write_text("var counter: Int = 0\n\n\ndef ok() -> Int:\n    return 0\n")
+    r = imports(d)
+    assert r.returncode == 1, r.stdout
+    assert "src/core/text_utf8.mojo:1: a core leaf of the linked checks (TS_LINK_CORE) holds process state" in r.stdout
+
+
+def test_the_repository_linked_checks_key_the_core_leaves_they_compile():
+    # a linked check's evidence key holds its program's whole source closure (tools/ops/native_testsuite_cache.py
+    # check_fields), so an edit of a core leaf it compiles (link_prepare TS_LINK_CORE) moves its key and reruns it
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("native_testsuite_cache",
+                                                  ROOT / "tools/ops/native_testsuite_cache.py")
+    cache = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("native_testsuite_cache", cache)
+    spec.loader.exec_module(cache)
+    check = ROOT / "tests/native/release_hf_tokenizers_check.mojo"
+    assert cache.is_linked(check)
+    files, unresolved = cache.Sources(ROOT, [check]).key_closure(check)
+    names = {str(Path(p).resolve().relative_to(ROOT)) for p in files}
+    assert {"src/core/native_json_value.mojo", "src/core/text_utf8.mojo"} <= names and not unresolved
