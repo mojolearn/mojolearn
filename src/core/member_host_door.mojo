@@ -265,7 +265,7 @@ from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, s
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
 from core.member_sequence_steps import (
-    sequence_valid_step_classes, sequence_codes_valid, sequence_score_lengths, sequence_score_predict_words,
+    sequence_step_labels, sequence_step_codes, sequence_score_lengths, sequence_score_predict_words,
     sequence_step_weights,
 )
 from core.device_route import DEVICE_INSTALL
@@ -629,20 +629,37 @@ def _sequence_fit_block(mut call: MemberCall, mut held: _SeqBlockHeld, classifie
 
 def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: String) raises:
     """W-SEQ-YVAL (lack-b3): validation_data's y_val (labels, any numeric or TEXT dtype) coded by the FITTED classes
-    into int32 codes (`member_labels_codes`), a label the fit did not see at a valid step refused, padded steps 0 with
-    lengths_val and one label per step (`sequence_codes_valid`). Int32 codes given with the class count stay as given
-    (no labels to code: the caller's codes). Once per fit given a validation target."""
+    into int32 codes (`member_labels_codes`), a label the fit did not see at a valid step refused. One label per step
+    (y_val (n_val, T) in any layout, or n_val T labels): with lengths_val only the valid steps' labels are read and
+    coded, padded steps code 0 (`sequence_step_labels` / `sequence_step_codes`, the fit's own pair). Once per fit
+    given a validation target."""
     var at = held.ptrs[_SEQ_FA_YVAL]
     var word = Int(held.dtypes[_SEQ_FA_YVAL])
     var count = 1
     var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[_SEQ_FA_YVAL])
+    var r = 1
     for k in range(rank):  # small-loop(the extents of y_val)
-        count *= _seq_extent(held, _SEQ_FA_YVAL, k)
+        var extent = _seq_extent(held, _SEQ_FA_YVAL, k)
+        count *= extent
+        if k < rank - 1:
+            r *= extent
+    var c = _seq_extent(held, _SEQ_FA_YVAL, rank - 1) if rank > 0 else 1
     var nv = _seq_extent(held, _SEQ_FA_XVAL, 0) if len(held.ptrs) > _SEQ_FA_XVAL else count
-    member_labels_codes(labels, MemberMatrix(at, count, 1, word), est, held.codes)
     var per = count // nv if nv > 0 and count % nv == 0 else 1
-    var lengths = held.ptrs[_SEQ_FA_LENGTHS_VAL] if per > 1 and len(held.ptrs) > _SEQ_FA_LENGTHS_VAL else 0
-    sequence_codes_valid(held.codes, nv if per > 1 else count, per, lengths, String("y"))
+    if per == 1:
+        # one label a sequence (output='final'): the vector as given, every label coded
+        member_labels_codes(labels, MemberMatrix(at, count, 1, word), est, held.codes)
+        sequence_step_codes(held.codes, count, 1, List[Int](), String("y"))
+    else:
+        var lengths = held.ptrs[_SEQ_FA_LENGTHS_VAL] if len(held.ptrs) > _SEQ_FA_LENGTHS_VAL else 0
+        var lengths_n = _seq_extent(held, _SEQ_FA_LENGTHS_VAL, 0) if lengths != 0 else 0
+        var starts = List[Int]()
+        var gathered = List[UInt8]()
+        var steps = sequence_step_labels(MemberMatrix(at, r, c, word), nv, per, lengths, lengths_n, String("fit"),
+                                         starts, gathered)
+        member_labels_codes(labels, steps, est, held.codes)
+        sequence_step_codes(held.codes, nv, per, starts, String("y"))
+        _ = len(gathered)  # read by the coding through `steps`
     held.ptrs[_SEQ_FA_YVAL] = Int(held.codes.unsafe_ptr())
     held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
 
@@ -686,10 +703,13 @@ def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Floa
     var w = call.weights
     var count = w.rows * max(w.cols, 1)
     if count == rows * per and (w.rows != rows or w.cols != 1):
-        if w.stride != w.cols or w.offset != 0 or ((w.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and w.rows > 1
-                                                   and w.cols > 1):
+        # an (n, T) weight matrix column-major (R, Julia, MATLAB) or float64 is laid out ONCE as float32 rows
+        # (`member_host_cast`; a float32 row-major one is read in place, as before), then read as n T words: was refused
+        # when column-major, so a per-step weight from those languages could not be scored
+        var laid = member_host_cast(w, False, held)
+        if laid.stride != laid.cols or laid.offset != 0:
             raise Error("ValueError: sample_weight must have shape (n_samples,) or (n_samples, n_timesteps)")
-        call.weights = MemberMatrix(w.data, rows * per, 1, w.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1))
+        call.weights = MemberMatrix(laid.data, rows * per, 1, laid.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1))
         return _score_weights(call, rows * per, "accuracy_score", held)
     var first = _score_weights(call, rows, "accuracy_score", held)
     var steps = List[Float32](unsafe_uninit_length=rows * per)
@@ -1742,7 +1762,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var nb_partial = labels and partial and plan.family == MEMBER_FAMILY_NAIVE_BAYES
     var early = takes_classes and not nb_partial
     var partial_count = 0
-    if partial and labels and call.y.cols > 1 and call.y.rows != 1 and plan.family != MEMBER_FAMILY_MLP:
+    # ONE LABEL A STEP: a recurrent classifier constructed with output='sequence' (its fit option word 1, the schema's
+    # "fit_option": 1 of core/schema/sequence.json, 1.0 for 'sequence'; set_params remakes the record) reads y as
+    # (n, T) labels, T X's steps: fit, partial_fit, validation_data's y_val and score code them by the valid steps
+    # (core/member_sequence_steps.mojo). 0 for every other fit: two compares and a family compare, once per fit
+    var seq_steps = 0
+    if (labels and plan.family == MEMBER_FAMILY_SEQUENCE and len(record.fit_words) > 1
+            and record.fit_words[1] != 0.0):
+        seq_steps = max(call.x.steps, 1)
+    if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
+            and plan.family != MEMBER_FAMILY_MLP):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
         # before any batch is coded; one Bool test for every fit, one compare for a labelled partial step.
         # MLPClassifier is not refused here (audit labels-2d D2): scikit-learn's MLP partial_fit takes a multilabel
@@ -1827,6 +1856,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # validation_data): every array cast ONCE to float32 row-major into this frame's lists (the member reads float32
     # only), a classifier's y_val kept for its coding by THIS fit's classes below. One family compare otherwise
     var seq_block = _SeqBlockHeld()
+    # a per-step y's valid-step positions and gathered labels (`seq_steps` > 0 only; empty, no heap, otherwise)
+    var seq_starts = List[Int]()
+    var seq_labels_held = List[UInt8]()
     var seq = plan.family == MEMBER_FAMILY_SEQUENCE and call.array_count > 0 and call.arrays != 0
     if seq:
         _sequence_fit_block(call, seq_block, (mask & MEMBER_CAN_CLASSIFIER) != 0)
@@ -1858,6 +1890,28 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                                                              codes, classes)
             finally:
                 _partial_table_kept(classes, kept)
+        elif seq_steps > 0:
+            # ONE LABEL A STEP (output='sequence'): y (n, T) labels in any layout, or one vector of n T; with lengths
+            # only the valid steps' labels are read (a padded step's label is no class and need not be a valid label),
+            # gathered once in sequence order (`sequence_step_labels`; a view of y when every step is valid and y is
+            # row-major). fit encodes them as one vector; partial_fit's first call fixes classes_ from them, a later
+            # call codes them against the record's (refusing an unseen label in its words). Their codes are laid out
+            # n x T, 0 at a padded step (the loss weighs it 0), as the streamed fit's batches and the member's
+            # `_fit_c_views` read them. Once per such fit
+            var lengths_at = 0
+            var lengths_n = 0
+            if seq and len(seq_block.ptrs) > _SEQ_FA_LENGTHS and seq_block.ptrs[_SEQ_FA_LENGTHS] != 0:
+                lengths_at = seq_block.ptrs[_SEQ_FA_LENGTHS]
+                lengths_n = _seq_extent(seq_block, _SEQ_FA_LENGTHS, 0)
+            var n_seq = (call.y.rows * call.y.cols) // seq_steps
+            var step_labels = sequence_step_labels(call.y, n_seq, seq_steps, lengths_at, lengths_n, String("fit"),
+                                                   seq_starts, seq_labels_held)
+            if partial:
+                partial_count = member_partial_labels(record.labels, False, classes_given, step_labels, est, codes,
+                                                      classes)
+            else:
+                classes.append(member_labels_encode(step_labels, est, codes))
+            sequence_step_codes(codes, n_seq, seq_steps, seq_starts, String(""))
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
@@ -1920,12 +1974,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 # (core/member_fit_arrays.mojo `_adapter_eval_set`); they are coded against the classes this one encode
                 # just made (it was a second encode of y there). One Bool test for every other labelled fit
                 _eval_label_codes(classes[0], call, est, eval_codes)
-            if seq and seq_block.ptrs[_SEQ_FA_LENGTHS] != 0 and call.x.rows > 0 and len(codes) > call.x.rows and (
-                    len(codes) % call.x.rows == 0):
-                # W-SEQ-LABELS (lane wire-core3): output='sequence' with lengths: the classes of VALID steps only,
-                # padded steps code 0 (the door's `_rnn_target(..., lengths)`); once per such fit
-                sequence_valid_step_classes(classes[0], codes, call.x.rows, len(codes) // call.x.rows,
-                                            seq_block.ptrs[_SEQ_FA_LENGTHS])
         if seq and len(seq_block.ptrs) > _SEQ_FA_YVAL and seq_block.ptrs[_SEQ_FA_YVAL] != 0:
             # W-SEQ-YVAL (lane wire-core3): validation_data's y_val coded by THIS fit's classes (a later partial_fit:
             # the record's), int32, as the door's `_codes_against`; once per fit given a validation target
@@ -4109,16 +4157,32 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var per = 1
     if plan.family == MEMBER_FAMILY_SEQUENCE and record.score == SCHEMA_SCORE_ACCURACY:
         per = _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols)
+    # W-SEQ-SCORE (lane wire-core3): a recurrent classifier's score(lengths=): the lengths (one copy) and the predict's
+    # words carrying them; one family compare for every other score. Read before y: the lengths say which steps' labels
+    # are read
+    var seq_lengths = List[Float32]()
+    var seq_words = List[Float64]()
+    if plan.family == MEMBER_FAMILY_SEQUENCE:
+        seq_lengths = sequence_score_lengths(options)
+        if len(seq_lengths) > 0:
+            if len(seq_lengths) != rows:
+                raise Error("ValueError: lengths must hold one length per sequence (" + String(rows) + ")")
+            seq_words = sequence_score_predict_words(options)
+    var seq_starts = List[Int]()
+    var seq_held = List[UInt8]()
     if per > 1:
         var count = call.y.rows * max(call.y.cols, 1)
         if count != rows * per:
             # the door's reshape of y to one row per step (`xseq_reshape(y, (n T,))`), NumPy's words
             raise Error("ValueError: cannot reshape array of size " + String(count) + " into shape ("
                 + String(rows * per) + ",)")
-        if call.y.cols > 1:
-            if call.y.stride != call.y.cols or call.y.offset != 0 or (call.y.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0:
-                raise Error("ValueError: mojolearn core: " + est + ".score takes a per-step y as dense rows")
-            call.y = MemberMatrix(call.y.data, rows * per, 1, call.y.dtype)
+        # y (n, T) in any layout (column-major as R, Julia and MATLAB hold it) or n T labels, as one vector in sequence
+        # order; labels given with lengths are read at the valid steps only (a padded step's label is not read: it is
+        # weighed 0 below) and their codes laid out n x T after the coding (`sequence_step_codes`). Class codes are read
+        # at every step. A view of y when every step is read and y is row-major
+        var lengths_at = Int(seq_lengths.unsafe_ptr()) if labelled and len(seq_lengths) > 0 else 0
+        call.y = sequence_step_labels(call.y, rows, per, lengths_at, len(seq_lengths), String("score"), seq_starts,
+                                      seq_held)
     elif call.y.rows != rows:
         if envelope:
             raise Error("y and X have different numbers of rows")  # the EllipticEnvelope door's words (:101)
@@ -4134,16 +4198,6 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     predict.x_text = call.x_text
     predict.x_text_info = call.x_text_info
     member_host_sparse_carry(call, predict, sp_held)  # a sparse X's member form (lane sparse; one compare otherwise)
-    # W-SEQ-SCORE (lane wire-core3): a recurrent classifier's score(lengths=): the lengths (one copy) and the predict's
-    # words carrying them; one family compare for every other score
-    var seq_lengths = List[Float32]()
-    var seq_words = List[Float64]()
-    if plan.family == MEMBER_FAMILY_SEQUENCE:
-        seq_lengths = sequence_score_lengths(options)
-        if len(seq_lengths) > 0:
-            if len(seq_lengths) != rows:
-                raise Error("ValueError: lengths must hold one length per sequence (" + String(rows) + ")")
-            seq_words = sequence_score_predict_words(options)
     if len(seq_words) > 0:
         predict.flags |= MEMBER_FIT_OPTIONS
         predict.params = Int(seq_words.unsafe_ptr())
@@ -4165,6 +4219,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             per = outs
         elif labelled:
             member_labels_codes(record.labels[0], call.y, est, codes)
+            # the valid steps' codes laid out n x T, 0 at a padded step (weighed 0 below); nothing without lengths
+            sequence_step_codes(codes, rows, per, seq_starts, String(""))
         if labelled and _outlier_decoded(plan, record, MEMBER_OP_PREDICT):
             # lane doors-meta D4: y holding a given outlier_label that is no class is a hit where the predict answers
             # that label (core/outlier_label_decode.mojo); four compares for every other labelled score
