@@ -2,7 +2,7 @@
 
 All notable changes to mojolearn are recorded here, newest first, in the style of Keep a Changelog.
 
-## Unreleased
+## 0.9.1
 
 ### Every language, one library
 
@@ -45,9 +45,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **`fast` training on device arrays.** Device-resident optimizer parameters, training primitives on device arrays,
   residual dropout, MLP inference sessions and byte-level language-model training run in `fast` on every GPU.
-- **Bits change.** Results can differ in bits from 0.9.1; they are the same across vendors within one version.
+- **Bits change.** Results can differ in bits from 0.9.0; they are the same across vendors within one version.
 
-## 0.9.1 (published 2026-12-03)
+### Also new since 0.9.0
 
 - **New modules.** `mojolearn.geostat` (variograms and kriging) and `mojolearn.randstreams`, compiled like the rest of
   the library and run on the CPU and on Apple, NVIDIA and AMD GPUs.
