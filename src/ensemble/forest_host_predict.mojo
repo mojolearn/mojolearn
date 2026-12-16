@@ -180,7 +180,7 @@ def rf_host_trees(
                 vleaf.append(leaves_p[i * num_outputs + k])
         trees.append(
             RfTree[DType.float32](
-                Int32(t), 0, 0, 0.0, vleaf^, nodes^, Int32(num_outputs)
+                Int32(t), 0, 0, 0.0, vleaf^, nodes^, Int32(num_outputs), List[Int32]()
             )
         )
     return trees^
@@ -300,7 +300,7 @@ def et_host_trees(
                 vleaf.append(leaves_p[i * num_outputs + k])
         trees.append(
             EtTree[DType.float32](
-                Int32(t), 0, 0, Int32(num_outputs), vleaf^, nodes^
+                Int32(t), 0, 0, Int32(num_outputs), vleaf^, nodes^, List[Int32]()
             )
         )
     return trees^
