@@ -13,8 +13,8 @@ second verify: this file only selects lanes and writes the old commands' report 
 and their printed line and exit code. A case PASSES when its lane ran to its digest with its properties holding
 (MATCHED, or OWED while its reference is not yet recorded: the old commands had no recorded reference, so an OWED case
 passes as the old case passed); DIFFERS (against the recorded reference or its same_as lane), UNSTABLE or REFUSED fail;
-NOT_ON_COLUMN cannot run (graph: cannot_run; the program commands: a case NOT_ON_COLUMN, no failure, as the verify's
-own verdict). The old Python commands are protected and stay as they are (the wheel's package does not load
+NOT_ON_COLUMN cannot run and is no failure, as the verify's own verdict (graph: a case cannot_run; the program
+commands: a case NOT_ON_COLUMN). The old Python commands are protected and stay as they are (the wheel's package does not load
 this library).
 
 The report formats are the old ones with "-core" (a core report is never compared with a Python one): graph's cases
@@ -40,8 +40,10 @@ from core.native_json_value import (
     json_write, json_escape_into,
 )
 
+# the graph reports' comparison is its own light module (a native check runs it without the lane run's closure)
+from core.verify_graph_compare import GRAPH_FORMAT, graph_compare as _graph_compare
+
 comptime _WORDS = "mojolearn verify: "
-comptime GRAPH_FORMAT = "mojolearn-graph-verification-core/1"
 comptime DISTRIBUTED_FORMAT = "mojolearn-distributed-program-verify-core/1"
 comptime PARTITIONED_FORMAT = "mojolearn-partitioned-program-verify-core/1"
 
@@ -173,69 +175,11 @@ def _install(mut doc: JsonDoc) raises -> Int:
 # ---------------------------------------------------------------- verify-graph
 
 
-def _graph_side(doc: JsonDoc, root: Int, label: String, mut errors: List[String], mut names: List[String]) raises:
-    """One report's half of `compare_reports`: its format, identical mode, case coverage and every case passed; its
-    case names appended to `names`."""
-    var fm = json_member(doc, root, String("format")) if root >= 0 else -1
-    if root < 0 or json_kind(doc, root) != JSON_OBJECT or fm < 0 or json_string(doc, fm) != GRAPH_FORMAT:
-        errors.append(label + ": schema or coverage differs")
-        return
-    var backend = json_member(doc, root, String("backend"))
-    var mode = json_member(doc, backend, String("numeric_mode")) if backend >= 0 else -1
-    if mode < 0 or doc.text[mode] != "1":
-        errors.append(label + ": native identical mode is unproven")
-    var cases = json_member(doc, root, String("cases"))
-    var expected_cases = json_member(doc, root, String("expected_cases"))
-    if cases < 0 or expected_cases < 0 or json_count(doc, cases) != json_count(doc, expected_cases):
-        errors.append(label + ": missing or unexpected cases")
-        return
-    for i in range(json_count(doc, expected_cases)):  # small-loop(the report's cases)
-        var name = json_string(doc, json_item(doc, expected_cases, i))
-        var row = json_member(doc, cases, name)
-        var status = json_member(doc, row, String("status")) if row >= 0 else -1
-        if status < 0 or json_string(doc, status) != "passed":
-            errors.append(label + ": incomplete " + name)
-        names.append(name^)
-
-
-def _graph_compare(actual_text: String, expected_text: String) raises -> List[String]:
-    """`compare_reports(actual, expected)` of the old verify-graph: both of this format, identical mode and the same
-    cases, every case passed with its one output digest; then every case's output equal. The errors (none: matched)."""
-    var errors = List[String]()
-    var ad = JsonDoc()
-    var ed = JsonDoc()
-    var ar = json_parse(ad, _text_list(actual_text))
-    var er = -1
-    try:
-        er = json_parse(ed, _text_list(expected_text))
-    except problem:
-        errors.append(String("reference could not be read: ") + String(problem))
-        return errors^
-    var names = List[String]()
-    _graph_side(ad, ar, String("actual"), errors, names)
-    var ignored = List[String]()
-    _graph_side(ed, er, String("expected"), errors, ignored)
-    if len(errors) > 0:
-        return errors^
-    var a_cases = json_member(ad, ar, String("cases"))
-    var e_cases = json_member(ed, er, String("cases"))
-    for i in range(len(names)):  # small-loop(the cases)
-        var a_row = json_member(ad, a_cases, names[i])
-        var e_row = json_member(ed, e_cases, names[i])
-        if e_row < 0:
-            errors.append(String("missing or unexpected cases: ") + names[i])
-            continue
-        var a_digest = json_member(ad, a_row, String("digest"))
-        var e_digest = json_member(ed, e_row, String("digest"))
-        if a_digest < 0 or e_digest < 0 or json_string(ad, a_digest) != json_string(ed, e_digest):
-            errors.append(String("output words differ: ") + names[i])
-    return errors^
-
-
 def verify_graph(vendor: String, expect_path: String, out_path: String, as_json: Bool) raises -> String:
     """`python -m mojolearn verify-graph --vendor V [--expect REPORT] [--out PATH] [--json]` (cmd_verify_graph): the
-    graph profile's lanes run; the report; exit 0 every case passed, 4 not, 1 when the comparison with `expect_path`
-    found errors. `vendor` (the old required --vendor) must name this library's vendor (the old assertion)."""
+    graph profile's lanes run; the report; exit 0 when no case failed (a case this library's column cannot run is
+    reported cannot_run and is no failure, as in the verify's own verdict), 4 when one did, 1 when the comparison
+    with `expect_path` found errors. `vendor` (the old required --vendor) must name this library's vendor (the old assertion)."""
     var here = member_used_vendor_name(MEMBER_ROUTE_VENDOR)
     if vendor.byte_length() > 0 and vendor != here:
         # the old run_checks asserted the vendor inside its try: every case cannot_run, exit 4; nothing runs
@@ -287,7 +231,7 @@ def verify_graph(vendor: String, expect_path: String, out_path: String, as_json:
     json_put(doc, backend, String("library"), json_add_string(doc, package_version()))
     json_put(doc, backend, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))
     json_put(doc, root, String("backend"), backend)
-    var rc = 0 if failed == 0 and cannot == 0 else 4
+    var rc = 0 if failed == 0 else 4
     if expect_path.byte_length() > 0:
         var errors = List[String]()
         try:
