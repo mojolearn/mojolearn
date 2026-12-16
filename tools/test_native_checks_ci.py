@@ -1204,7 +1204,7 @@ def test_a_device_column_builds_the_cpu_columns_library_beside_its_own(tmp_path)
     build = text[text.index("\nlink_build() {"):text.index("\n}\n", text.index("\nlink_build() {"))]
     # the guard computes keys in the job's own environment (GPU job nvc1-0002): no KEY_ENV variable on the build
     assert "MOJOLEARN_COMPILE_JOBS=" not in build.replace("# NO `env MOJOLEARN_COMPILE_JOBS=1` HERE", "")
-    assert ('python3 tools/ops/unit_store.py build --target "$target" --mode identical --out-dir "$LNK_DIR"' in build
+    assert ('python3 tools/ops/unit_store.py build --target "$target" --mode "$mode" --out-dir "$LNK_DIR"' in build
             and "link-library-$column-$target.log" in build)
 
 

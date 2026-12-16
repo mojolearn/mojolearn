@@ -529,7 +529,7 @@ def test_the_put_command_is_gone_and_the_build_step_puts():
 def test_the_callers_use_the_store_and_the_directory_steps_stay_in_step_with_capi_build():
     link = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     body = link[link.index("\nlink_build() {"):link.index("\n}\n", link.index("\nlink_build() {"))]
-    assert 'python3 tools/ops/unit_store.py build --target "$target" --mode identical --out-dir "$LNK_DIR"' in body
+    assert 'python3 tools/ops/unit_store.py build --target "$target" --mode "$mode" --out-dir "$LNK_DIR"' in body
     tiers = (ROOT / "tools/ops/check_tiers.py").read_text()
     assert "unit_store.assemble(a.target, a.mode, store" in tiers and "unit_store.put(stores, keys, store" in tiers
     # audit w101a-unit-store: the store's KEPT libraries are put only when the library build keys judged them
