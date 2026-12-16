@@ -219,17 +219,77 @@ test_that("an int64 output has its schema range's type: 2^53 + 1 exact, a 32-bit
   expect_error(stub_call("stub.int64_rounded"), "no exact int64", fixed = TRUE)
 })
 
-test_that("CSR indices round trip: the answered int64 indices go back to the core as int64, the same values", {
+test_that("CSR round trip: the column indices are R integers (positions), indptr exact int64, the same values back", {
+  # (core/schema/int_ranges/int_ranges.json "r_int32": "indices" is a position in every output that has it, an R
+  # integer; indptr counts stored elements, 64-bit exact)
   s <- stub_call("stub.sparse")$m
-  expect_identical(int_text(s$indices), c("0", "2", "1"))
+  expect_identical(s$indices, c(0L, 2L, 1L))
   expect_identical(int_text(s$indptr), c("0", "2", "3"))
   expect_equal(num(s$shape), c(2, 3))
   expect_equal(num(s$indices), c(0, 2, 1))
+  rec <- echo(list(a = s$indices))
+  expect_true(has(record_line(rec, "array a"), "dtype=I32", "rank=1 shape=3", "sum=3"), info = rec)
   if (need("bit64")) {
-    rec <- echo(list(a = s$indices, b = s$indptr))
-    expect_true(has(record_line(rec, "array a"), "dtype=I64", "rank=1 shape=3", "sum=3"), info = rec)
+    rec <- echo(list(b = s$indptr))
     expect_true(has(record_line(rec, "array b"), "dtype=I64", "rank=1 shape=3", "sum=5"), info = rec)
   }
+})
+
+test_that("a position is an R integer that indexes R's vectors and matrices; past 2^31 - 1 it is refused in words", {
+  # (decided 2026-12-16: R indexes by integers, x[bit64::as.integer64(2)] is numeric(0) with no error, so every
+  # position is an R integer whatever its values; an R vector has at most 2^31 - 1 elements)
+  X <- matrix(c(10, 20, 30, 40, 50, 60, 70, 80), ncol = 1)
+  # a splitter's split: the (train, test) pairs the core answers as "<j>.0" / "<j>.1", named by the method's pairs
+  folds <- split_model(k_fold(n_splits = 2), X)
+  expect_length(folds, 2L)
+  train <- folds[[1L]][[1L]]
+  test <- folds[[1L]][[2L]]
+  expect_true(is.integer(train), info = class(train))
+  expect_true(is.integer(test), info = class(test))
+  expect_identical(train, c(4L, 5L, 6L, 7L))  # (the canned kfold_split values, as the core writes them)
+  expect_equal(X[train, 1L], c(40, 50, 60, 70))
+  expect_identical(test, c(0L, 1L, 2L, 3L))
+  expect_equal(X[test[-1L], 1L], c(10, 20, 30))
+  # kneighbors' indices (a position name): an R integer matrix whose rows index X
+  m <- fit(nearest_neighbors(n_neighbors = 2), matrix(1, nrow = 3, ncol = 1))
+  nb <- kneighbors(m, matrix(1, nrow = 2, ncol = 1))
+  expect_true(is.integer(nb$indices) && is.matrix(nb$indices), info = class(nb$indices))
+  expect_equal(X[nb$indices[2L, ], 1L], c(20, 30))
+  # an int64 output the core writes into the caller's dst (ml_result's own words): exact, then an R integer by its name
+  e <- fit(extra_trees_classifier(), matrix(c(1, 2, 3, 4), ncol = 2), c(0, 1))
+  leaves <- apply_model(e, matrix(c(1, 2, 3, 4), ncol = 2))
+  expect_true(is.integer(leaves), info = class(leaves))
+  expect_identical(dim(leaves), c(2L, 2L))
+  expect_identical(as.vector(leaves), c(1L, 2L, 3L, 4L))  # (the stand-in writes 1, 2, .. into the dst's bytes)
+  expect_equal(X[leaves[, 2L], 1L], c(30, 40))
+  # past 2^31 - 1 (3e9, bytes 00 5E D0 B2 00 00 00 00): refused in words, never rounded, for a position name, a
+  # position by its method's mark, and a splitter's pair side
+  big <- words_of(0, 0x5E, 0xD0, 0xB2, 0, 0, 0, 0)
+  expect_error(mojolearn:::.ml_int_answer(structure(3e9, ml_int64 = big), "indices"),
+               "indices holds 3000000000, outside the 32-bit range of R's integer", fixed = TRUE)
+  expect_error(mojolearn:::.ml_int_answer(structure(big, ml_int64 = TRUE), "", position = TRUE),
+               "a position output holds 3000000000, outside the 32-bit range", fixed = TRUE)
+  pair <- structure(list(`0.0` = structure(3e9, ml_int64 = big), `0.1` = structure(1, ml_int64 = words_of(1, 0, 0, 0,
+                                                                                                         0, 0, 0, 0))),
+                    ml_form = c(1L, 0L))
+  expect_error(mojolearn:::.ml_result_read(pair, pairs = c("train", "test")),
+               "train holds 3000000000, outside the 32-bit range", fixed = TRUE)
+  # a function's unnamed items (a list output's folds) take their output's name and mark
+  folds_fn <- mojolearn:::.ml_int_outs(list(structure(2, ml_int64 = words_of(2, 0, 0, 0, 0, 0, 0, 0))), "train",
+                                       position = TRUE)
+  expect_identical(folds_fn, list(2L))
+  # a 64-bit name keeps its exact type: an unnamed item of a non-position output is not narrowed
+  kept <- mojolearn:::.ml_int_outs(list(structure(2, ml_int64 = words_of(2, 0, 0, 0, 0, 0, 0, 0))), "train")
+  expect_false(is.integer(kept[[1L]]), info = class(kept[[1L]]))
+})
+
+test_that("a CSR container attribute (the unnamed indptr, indices, data) becomes the square sparse matrix", {
+  if (!need("Matrix")) return(invisible())
+  # (R/model.R `.ml_csr`: a "csr" container attribute is the unnamed list of its three arrays, no shape; was read as
+  # rec$indices, NULL, by .sce_csr)
+  g <- mojolearn:::.sce_csr(list(c(0L, 1L, 2L), c(1L, 0L), c(5, 6)))
+  expect_identical(dim(g), c(2L, 2L))
+  expect_equal(as.vector(as.matrix(g)), c(0, 6, 5, 0))  # row 0: column 1 is 5; row 1: column 0 is 6
 })
 
 test_that("a dotted key is decoded by the core once per process, then read from memory", {
@@ -336,12 +396,14 @@ test_that("a method output the core marks absent is left out: kneighbors(return_
   m <- fit(nearest_neighbors(n_neighbors = 2), matrix(1, nrow = 3, ncol = 1))
   both <- kneighbors(m, matrix(1, nrow = 2, ncol = 1))
   expect_equal(as.vector(t(both$distances)), c(0.5, 1.5, 2.5, 3.5))
-  # (the indices are an int64 output, row indices: 64-bit by the schema, exact, never a double; their order kept)
-  expect_false(is.double(both$indices) && !inherits(both$indices, "integer64"), info = class(both$indices))
+  # (the indices are row positions: an R integer, so they index R's matrices (int_ranges.json "r_int32"); never a
+  # double; their order kept)
+  expect_true(is.integer(both$indices), info = class(both$indices))
   expect_equal(as.vector(t(num(both$indices))), c(0, 1, 2, 3))
   only <- kneighbors(m, matrix(1, nrow = 2, ncol = 1), return_distance = FALSE)
   expect_true(has(stub_call("stub.last")$call, "value return_distance"))
   expect_true(is.matrix(only))
+  expect_true(is.integer(only), info = class(only))
   expect_equal(dim(only), c(2L, 2L))
   expect_equal(as.vector(t(num(only))), c(0, 1, 2, 3))
 })

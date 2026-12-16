@@ -150,7 +150,11 @@
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "grid_item"},
     {"name": "approximate_predict", "class": "HDBSCAN", "op": "MOJOLEARN_OP_PREDICT", "query": 3026, "inputs": ["MOJOLEARN_INPUT_X"],
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
-     "group": "hdbscan_approximate"}
+     "group": "hdbscan_approximate"},
+    {"doc": "AN int64 OUTPUT WRITTEN INTO THE CALLER'S DST (the core writes the words of an int64 output of rows straight into the adapter's buffer: R's ml_result marks its double vector's bytes as the words): ExtraTreesClassifier's apply sized n x 2 in int64, written 1, 2, .. as every canned dst is; its output named 'indices', a position name, so R answers an R integer that indexes a matrix",
+     "name": "apply", "class": "ExtraTreesClassifier", "op": "MOJOLEARN_OP_PREDICT", "query": 3027,
+     "inputs": ["MOJOLEARN_INPUT_X"], "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "width": "2", "call_dtype": "I64",
+     "outputs": [{"name": "indices", "dtype": "I64", "rank": 2}]}
   ],
   "functions": [
     {"path": "stub.echo", "arrays": [{"name": "a", "optional": true}, {"name": "b", "optional": true}],
