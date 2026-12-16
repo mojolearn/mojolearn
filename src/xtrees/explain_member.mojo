@@ -136,15 +136,17 @@ comptime _DART_COEFS = MEMBER_BLOCK_FAMILY + 7
 comptime _DART_COUNTS = MEMBER_BLOCK_FAMILY + 9
 
 #: TreeExplainer made without background data (shap's feature_perturbation='tree_path_dependent' with data=None) reads
-#: the model's training node counts as the covers; a model that holds none is refused in these words
+#: the model's training node counts as the covers; a model that holds none is refused in these words.
 #: A fit with sample_weight or class_weight (and an AdaBoostClassifier's trees, fitted with the rounds' weights) keeps
-#: none: shap's covers for it are the WEIGHTED counts (scikit-learn's weighted_n_node_samples), which the split search
-#: does not hand to the export (ensemble/forest_member_run.mojo `_store_export`); answering from row counts would give
-#: different values from shap's without saying so.
-comptime _NO_COUNTS = ("NotImplementedError: TreeExplainer: this model holds no training node counts (it was fitted"
-    + " with sample_weight or class_weight, whose path-dependent covers are the weighted counts; or it was loaded from"
-    + " a model file saved before they were kept, or made from its arrays), so its path-dependent SHAP values without"
-    + " background data cannot be computed: pass background data, or fit the model again without weights")
+#: its covers too: the counts of a fit over a weighted objective are each node's summed row weights in the fit's
+#: fixed-point weight units (scikit-learn's weighted_n_node_samples times one constant; the values read only the
+#: ratio of a child's cover to its parent's, so the constant falls out), and a forest whose weights only steer its
+#: bootstrap draw keeps the draws' counts (ensemble/forest_member_run.mojo `_store_export`). Left without counts: a
+#: model file saved before they were kept, and a HostForest made from arrays without its `n_node_samples` argument.
+comptime _NO_COUNTS = ("NotImplementedError: TreeExplainer: this model holds no training node counts (it was loaded"
+    + " from a model file saved before they were kept, or it is a HostForest made from arrays without the"
+    + " n_node_samples argument), so its path-dependent SHAP values without background data cannot be computed: pass"
+    + " background data, or give HostForest its n_node_samples (each node's training sample count or summed weight)")
 
 #: the refusals the agnostic door raises natively (bindings/trees_agnostic_native_door.mojo :123-135)
 comptime _NONFINITE = "ValueError: Input X contains NaN or infinity."
