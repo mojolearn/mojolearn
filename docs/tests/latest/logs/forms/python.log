@@ -1,15 +1,15 @@
 $ '/Users/andrewhendel/CascadeProjects/mojolearn/.pixi/envs/test/bin/python' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py
 ........................................................................ [ 17%]
 ........................................................................ [ 35%]
-........................................................................ [ 53%]
+........................................................................ [ 52%]
 ........................................................................ [ 70%]
 ........................................................................ [ 88%]
-...............................................                          [100%]
+................................................                         [100%]
 =============================== warnings summary ===============================
 tests/test_stub_forms.py::test_the_old_module_layout
 tests/test_stub_forms.py::test_the_old_module_layout
-  /Users/andrewhendel/mojolearn-wt/src-move/python_capi/tests/test_stub_forms.py:1762: DeprecationWarning: mojolearn.tokenizer.GPT2Tokenizer is renamed BpeTokenizer (it ships no GPT-2 vocabulary); the old name is a deprecated alias of the same class
+  /Users/andrewhendel/mojolearn-wt/src-move/python_capi/tests/test_stub_forms.py:1782: DeprecationWarning: mojolearn.tokenizer.GPT2Tokenizer is renamed BpeTokenizer (it ships no GPT-2 vocabulary); the old name is a deprecated alias of the same class
     assert getattr(sub, name) is getattr(ml, name)
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-407 passed, 2 warnings in 4.38s
+408 passed, 2 warnings in 3.86s

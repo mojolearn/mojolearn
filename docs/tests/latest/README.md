@@ -41,7 +41,7 @@ Check out the row's commit (`ran_sha`), then:
 
 ## The adapters' forms tests
 
-`verdicts-forms.tsv` shows that commit `59db206e1e812c772a615efc2ce19163df56315f` passes the forms test of every language adapter (cpp, go, julia, lean, matlab, mojo, python, r, rust): each adapter over the stub library, no core library; the logs are in `logs/forms/`.
+`verdicts-forms.tsv` shows that commit `ad15a423eda833cd1d399f8683fcce6eb7a500b7` passes the forms test of every language adapter (cpp, go, julia, lean, matlab, mojo, python, r, rust): each adapter over the stub library, no core library; the logs are in `logs/forms/`.
 
 - a row's key holds the adapter's files, its generator template, the headers and the manifest, the stub library and its generator: it is carried only while all of them are unchanged
 - reproduce: check out the commit, `bash tools/ops/adapter_forms.sh`, then `python3 tools/ops/verdict_table.py forms --run build/adapter_forms`
