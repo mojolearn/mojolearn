@@ -2655,8 +2655,8 @@ static SEXP ml_words_text(const int64_t *words, int64_t n) {
  * integer precision in R"), every time and whatever the values: R's doubles (what R/model.R reads where it needs a
  * number of its own: a family word, a nesting count, a sparse answer's index), with the exact words in attr
  * "ml_int64"; R/model.R `.ml_int_answer` answers it by the schema's range of the attribute, parameter or output
- * (capi/mojolearn_api.json "int32_names": an R integer, its range checked, for a name whose definition bounds it to 32
- * bits; else a bit64::integer64 of the words where bit64 is installed, else their decimal texts, ml_int64_read), the
+ * (capi/mojolearn_api.json "int32_names" and int_ranges.json's R positions: an R integer, its range checked, for a name
+ * bounded to 32 bits or a position; else a bit64::integer64 of the words where bit64 is installed, else their decimal texts, ml_int64_read), the
  * same type on every dataset. EVERY int64 the glue reads out of a RESULT, an attribute or a function's scalar comes
  * this way (a method's or a function's RESULT fields too: they were plain doubles, rounded past 2^53). `rows` >= 0: a
  * column-major rows x cols matrix. Returned unprotected. (The decimal texts are no longer made here for every
