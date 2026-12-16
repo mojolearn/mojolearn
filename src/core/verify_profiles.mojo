@@ -13,7 +13,8 @@ second verify: this file only selects lanes and writes the old commands' report 
 and their printed line and exit code. A case PASSES when its lane ran to its digest with its properties holding
 (MATCHED, or OWED while its reference is not yet recorded: the old commands had no recorded reference, so an OWED case
 passes as the old case passed); DIFFERS (against the recorded reference or its same_as lane), UNSTABLE or REFUSED fail;
-NOT_ON_COLUMN cannot run. The old Python commands are protected and stay as they are (the wheel's package does not load
+NOT_ON_COLUMN cannot run (graph: cannot_run; the program commands: a case NOT_ON_COLUMN, no failure, as the verify's
+own verdict). The old Python commands are protected and stay as they are (the wheel's package does not load
 this library).
 
 The report formats are the old ones with "-core" (a core report is never compared with a Python one): graph's cases
@@ -387,20 +388,26 @@ def verify_program_profile(which: String, expect_path: String, out_path: String)
         for i in range(len(lanes)):  # small-loop(the profile's lanes)
             var name = _case_name(lane_names[lanes[i]], prefix)
             var ok = _passes(outcomes[i])
+            # A lane that cannot run on this library's column (NOT_ON_COLUMN: a gpu_only lane on the CPU column, such
+            # as distributed.optimizer_resident) is no failure, as in the verify's own verdict
+            # (core/verify_documents.mojo `verdict_of`); its case says NOT_ON_COLUMN with the verify's words, never PASS.
+            # Before (2026-12-08 to 2026-12-16) it was FAIL, so verify-distributed-program failed on every CPU install.
+            var absent = outcomes[i].outcome == VERIFY_OUTCOME_NOT_ON_COLUMN
+            var status = String("PASS") if ok else (String("NOT_ON_COLUMN") if absent else String("FAIL"))
             var node = json_add_object(doc)
             json_put(doc, node, String("name"), json_add_string(doc, name))
-            json_put(doc, node, String("status"), json_add_string(doc, String("PASS") if ok else String("FAIL")))
+            json_put(doc, node, String("status"), json_add_string(doc, status))
             json_put(doc, node, String("digest"), json_add_string(doc, outcomes[i].digest))
             json_put(doc, node, String("outcome"), json_add_string(doc, outcome_word(outcomes[i].outcome)))
             json_put(doc, node, String("answer"), json_add_string(doc, answer_word(outcomes[i].answer)))
             json_put(doc, node, String("expected"), json_add_string(doc, outcomes[i].expected))
             var said = _failure_text(outcomes[i])
             if said.byte_length() > 0:
-                json_put(doc, node, String("note") if ok else String("error"), json_add_string(doc, said))
+                json_put(doc, node, String("error") if status == "FAIL" else String("note"), json_add_string(doc, said))
             json_push(doc, cases, node)
             names.append(name.copy())
-            statuses.append(String("PASS") if ok else String("FAIL"))
-            if not ok and failure.byte_length() == 0:
+            statuses.append(status.copy())
+            if status == "FAIL" and failure.byte_length() == 0:
                 failure = name + ": " + outcome_word(outcomes[i].outcome) + " " + said
         json_put(doc, root, String("cases"), cases)
         if failure.byte_length() == 0 and expect_path.byte_length() > 0:
