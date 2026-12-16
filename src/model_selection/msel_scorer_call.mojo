@@ -68,6 +68,8 @@ from core.msel_scorer_words import msel_scorer_regression
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_abi import MEMBER_OP_TRANSFORM
+from core.member_abi import MEMBER_F16, member_keeps_label_dtype  # a predict in the fit's label dtype
+from core.member_convert import member_convert  # (a leaf: member_abi and the host pool only)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -288,23 +290,35 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
     var floats = List[Float32]()
     var ids = List[Int32]()
     var response = 0
+    var answer_dtype = answer.dtype
+    var widened = List[UInt64]()
+    if member_keeps_label_dtype(answer_dtype):
+        # a classifier fitted on labels of bool, int8 / int16, uint8 .. uint64 or float16 predicts in that dtype
+        # (core/member_host_door.mojo `member_host_call_result`: the fit's y dtype, as the dst form answers); read
+        # as the int64 / float64 words the labels were encoded from (core/member_labels.mojo `_widen_labels`), the
+        # words this call scored before predict answered in the fit's dtype. One conversion pass, only for such
+        # labels; the four core reals pay one compare chain
+        answer_dtype = MEMBER_F64 if answer_dtype == MEMBER_F16 else MEMBER_I64
+        widened = List[UInt64](unsafe_uninit_length=max(count, 1))  # every word written by the convert
+        member_convert(src, answer.dtype, cols, Int(widened.unsafe_ptr()), answer_dtype, n, cols, False)
+        src = Int(widened.unsafe_ptr())
     # audit2-trees: an answer already in the metric's dtype (int32 ids, float32 words) is read in place through
     # `kept`'s own bytes (owned here, alive to the end); only an int64 / float64 answer is narrowed into a copy
-    if answer.dtype == MEMBER_I32 or answer.dtype == MEMBER_I64:
+    if answer_dtype == MEMBER_I32 or answer_dtype == MEMBER_I64:
         # integer labels or cluster ids: read as numbers by every row (`MselScorer.ids`), as a search reads them
         row.ids = True
-        if answer.dtype == MEMBER_I32:
+        if answer_dtype == MEMBER_I32:
             response = src
         else:
-            ids = _i32_words(src, answer.dtype, count)
+            ids = _i32_words(src, answer_dtype, count)
             response = Int(ids.unsafe_ptr())
-    elif answer.dtype == MEMBER_F32 or answer.dtype == MEMBER_F64:
+    elif answer_dtype == MEMBER_F32 or answer_dtype == MEMBER_F64:
         if msel_scorer_cluster(row):
-            row.fpred = 1 if answer.dtype == MEMBER_F32 else 2  # the cluster metrics' refusal of float labels
-        if answer.dtype == MEMBER_F32:
+            row.fpred = 1 if answer_dtype == MEMBER_F32 else 2  # the cluster metrics' refusal of float labels
+        if answer_dtype == MEMBER_F32:
             response = src
         else:
-            floats = _f32_words(src, answer.dtype, count)
+            floats = _f32_words(src, answer_dtype, count)
             response = Int(floats.unsafe_ptr())
     else:
         raise Error("NotImplementedError: mojolearn core C API: scorer_call scores numeric responses; " + e.name + "."
@@ -315,5 +329,6 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
                                        positive, notices)  # lane seams: once per scorer call
     _ = len(floats)  # read by the metric's program through its address
     _ = len(ids)
+    _ = len(widened)  # read through `src` (a label dtype beyond the core reals, widened above)
     _ = len(kept)  # the response's bytes were read through their address
     return value
