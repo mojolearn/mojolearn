@@ -1154,9 +1154,19 @@ Each of these compiled badly or hung during the pre-0.8.67 integration. Follow
 them when writing Mojo; lanes do not compile, so the compiler will not catch
 them for you.
 
-- Never name a parameter `out`. It is a reserved word (an argument
+- Never name a parameter or a local variable `out`. It is a reserved word (an argument
   convention), and the compiler reports "expected argument name". Use `dst`
-  or `y_out`.
+  or `y_out` (2026-12-15: `var out` in `tests/native/release_*.mojo`, renamed before the compile in 8ae94f7b4e).
+- A String has no `len()`: the compiler refuses it ("Mojo strings are UTF-8 encoded, so a single length is
+  ambiguous"). Use `.byte_length()` for its bytes (2026-12-15: `src/mojo_api/capi_pack.mojo`, found by the whole
+  adapter's `mojo precompile`, fixed in 6714915945).
+- `mojo build` of a program type-checks only the functions the program uses: a module can hold a function that does
+  not compile and still build every program (2026-12-15: the generated Mojo adapter's `Optional[Float64]` parameter
+  with an Int literal default, `p: Optional[Float64] = 2`, and `__contains__` methods of other than one operand;
+  found only by `mojo precompile` of the whole package; template fixed in 7593e7a71f). A library or adapter package is
+  therefore checked whole: `mojo precompile` of it (`tools/ops/native_archive.py mojo`, which the Mojo forms unit of
+  `tools/ops/adapter_forms.sh` runs before its programs and the release's archive step runs again). Write a float
+  default as a float literal (`= 2.0`).
 - Never name a parameter or a local `read` (2026-12-06). It was an argument convention and the parser still
   claims the word: "'read' was removed; use 'imm'", then "expected argument name". Use `attr`, `src` or `view`.
 - Never name a local, a field or a parameter `fn`. It is a removed keyword: the compiler reports "'fn' has been

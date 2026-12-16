@@ -877,6 +877,19 @@ def test_the_forms_tier_runs_python_and_mojo_through_pixi_on_a_box():
     assert 'LD_LIBRARY_PATH=\\"\\$CONDA_PREFIX/lib:\\$0\\"' in mojo  # the real runtime before the stub's stand-ins
 
 
+def test_the_mojo_forms_unit_precompiles_the_whole_package_first():
+    # 2026-12-15 (AGENTS.md part 6): `mojo build` of a program type-checks only what it uses, so the generated Mojo
+    # adapter held functions that did not compile until the release's `mojo precompile` of src/mojo_api; the forms unit
+    # now runs that one command (tools/ops/native_archive.py mojo) before its program builds, in both of its branches
+    text = (ROOT / "tools/ops/adapter_forms.sh").read_text()
+    mojo = text[text.index("        mojo)"):text.index("        *) echo \"SKIP unknown")]
+    code = "\n".join(line for line in mojo.splitlines() if not line.lstrip().startswith("#"))
+    pixi, bare = code.split("elif have mojo", 1)
+    assert pixi.index("python3 tools/ops/native_archive.py mojo --out") < pixi.index("pixi run mojo build -j 1")
+    assert bare.index("python3 tools/ops/native_archive.py mojo --out") < bare.index("mojo build -j 1")
+    assert "--mojo mojo" in bare and "--mojo" not in pixi
+
+
 def test_the_julia_forms_run_in_a_fresh_environment_of_their_own():
     # 2026-12-15: the julia unit went red in a worktree whose julia/Mojolearn.jl held an old ignored Manifest.toml (the
     # unit ran with --project=julia/Mojolearn.jl and instantiated there). It now develops the package into a project
