@@ -23,10 +23,10 @@ Every gene's statistic differs from its neighbours', so a selection shifted by o
 
   case 0  base 1, genes = [1] (the first): answered genes [1], I = 1/3 (a shift would give -7/15 or a refusal)
   case 1  base 1, genes = [3] (the last, p): answered genes [3], I = -1/3 (a shift would read past X: refused)
-  case 2  base 1, genes = [0]: refused in words ("counted from 1", "its element 0 is below 1")
+  case 2  base 1, genes = [0]: refused in words ("counted from 1", "item number 1 of genes is 0, below 1")
   case 3  base 1, genes = [4] (p + 1): refused in words ("item number 1 of genes ... is not a column of X (X has 3
           columns)")
-  case 4  base 1, genes = [-1]: refused in words ("its element -1 is below 1")
+  case 4  base 1, genes = [-1]: refused in words ("item number 1 of genes is -1, below 1")
   case 5  base 1, genes omitted: every gene, sorted by I descending: [1, 3, 2], I = 1/3, -1/3, -7/15
   case 6  base 0 (no "__index_base__", Python's and C's call), genes = [0]: answered genes [0], I = 1/3 (unchanged)
   case 7  a selection by name, as the single-cell front-ends make it: adapters.single_cell.name_positions of "g3" over
@@ -137,7 +137,7 @@ def _one_case(c: Int, context: Int) raises:  # (a file-scope ThreadBody: checks/
         _expect(_autocorr(g, 1), want, s, String("base 1, the last gene"))
     elif c == 2:
         var g: List[Int] = [0]
-        var words: List[String] = ["genes", "counted from 1", "its element 0 is below 1"]
+        var words: List[String] = ["genes", "counted from 1", "item number 1 of genes is 0, below 1"]
         _refused(_refusal(g, 1), words, String("base 1, gene 0"))
     elif c == 3:
         var g: List[Int] = [4]
@@ -145,7 +145,7 @@ def _one_case(c: Int, context: Int) raises:  # (a file-scope ThreadBody: checks/
         _refused(_refusal(g, 1), words, String("base 1, gene p + 1"))
     elif c == 4:
         var g: List[Int] = [-1]
-        var words: List[String] = ["genes", "counted from 1", "its element -1 is below 1"]
+        var words: List[String] = ["genes", "counted from 1", "item number 1 of genes is -1, below 1"]
         _refused(_refusal(g, 1), words, String("base 1, gene -1"))
     elif c == 5:
         var g = List[Int]()

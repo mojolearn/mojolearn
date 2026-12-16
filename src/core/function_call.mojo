@@ -1867,9 +1867,14 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
         var dst = Int(buffer.unsafe_ptr())
         var bad = index_base_take(held.address[i], dst, n, code, base, False)
         if bad >= 0:
+            # (2026-12-16) the item by its ordinal and its value (was "its element <place + base>", the PLACE printed
+            # where a reader looks for the value: R's genes = 0 read "its element 1 is below 1")
+            var value = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.address[i])[bad])
+                         if code == MEMBER_I64
+                         else Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held.address[i])[bad]))
             raise Error("ValueError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
-                + String(base) + " in this language; its element " + String(bad + base) + " is below " + String(base)
-                + " (0 and negative values name no position here)")
+                + String(base) + " in this language; item number " + String(bad + 1) + " of " + lay.arrays[i].name
+                + " is " + String(value) + ", below " + String(base) + " (0 and negative values name no position here)")
         held.address[i] = dst
         held.buffers.append(buffer^)
 
