@@ -1538,7 +1538,7 @@ is_live <- function(model) {
   if (is.null(fields)) return(NULL)
   # (several outputs arrive in Python's tuple order: lane thin8-g2, core8 g2b J6, the core keeps a RESULT's fields in
   # the schema's output order, `_result_in_output_order`; deleted: the reorder by the manifest's outputs here)
-  .ml_result_read(fields)
+  .ml_result_read(fields, pairs = meth$pairs)
 }
 
 # THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
@@ -1552,20 +1552,27 @@ is_live <- function(model) {
 # `answer` FALSE (a call's nested outputs, `.ml_call_rich` and `.ml_function_outputs`): every int64 field stays the
 # glue's carrier, because the tensor ids, state handles and state rows read its numbers and its exact words first;
 # the caller answers what is left by name (`.ml_int_outs`), once.
-.ml_result_read <- function(fields, answer = TRUE) {
+# THE NAME AN int64 FIELD IS ANSWERED BY (`.ml_int_answer`): its key's last segment that is not an item's position (an
+# item "<output>.<i>" of a list output is its output's), "" where every segment is one; `pairs` (the method's, a
+# splitter's split: c("train", "test")) names a pair's sides "<j>.0" / "<j>.1" (core member_result.mojo
+# `member_result_pairs`), both positions by the schema: an R integer.
+.ml_result_read <- function(fields, answer = TRUE, pairs = NULL) {
   form <- attr(fields, "ml_form")
   kind <- if (is.null(form)) 1L else form[[1L]]
   nested <- !is.null(form) && form[[2L]] != 0L
-  take <- if (answer) .ml_int_answer else function(x, name) x
+  take <- if (answer) .ml_int_answer else function(x, name, position) x
   if (kind == 0L && !nested) {
     return(if (length(fields) == 0L) NULL
-           else take(fields[[1L]], if (is.null(names(fields))) "" else names(fields)[[1L]]))
+           else take(fields[[1L]], if (is.null(names(fields))) "" else names(fields)[[1L]], FALSE))
   }
   out <- list()
   for (k in names(fields)) {
     segments <- .ml_segments(k)
-    leaf <- if (length(segments) == 0L) "" else as.character(segments[[length(segments)]])
-    out <- .ml_place(out, segments, take(fields[[k]], leaf))
+    item <- grepl("^[0-9]+$", segments)
+    side <- !is.null(pairs) && length(segments) == 2L && all(item)
+    leaf <- if (side) pairs[[as.integer(segments[[2L]]) + 1L]]
+            else if (any(!item)) as.character(segments[!item][[sum(!item)]]) else ""
+    out <- .ml_place(out, segments, take(fields[[k]], leaf, side))
   }
   if (nested) out <- .ml_nesting(out, attr(fields, "ml_nesting"), attr(fields, "ml_nesting_forms"),
                                  attr(fields, "ml_nesting_counts"))
@@ -1622,16 +1629,18 @@ is_live <- function(model) {
 #   are the words, in x's dim. It holds no numbers, so it is answered here before anything reads it.
 # The type is the schema's for that name, the same on every dataset and on every path (an attribute, a parameter, a
 # method's or a function's output, by a dst or a RESULT):
-#   a name of `.ml_int32_names` (core/schema/int_ranges/int_ranges.json: its definition bounds it to 32 bits, a count
-#   or an iteration number) an R integer; a value outside int32, or INT_MIN (R's NA), is the core's defect and refused
-#   in words, never passed off as a number
+#   a name of `.ml_int32_names` (core/schema/int_ranges/int_ranges.json: its "int32", whose definition bounds it to 32
+#   bits, a count or an iteration number; and its "r_int32", a POSITION R indexes by: a bit64::integer64 or a double
+#   index silently selects nothing), or `position` TRUE (a position by its method or function: a splitter's pair, a
+#   function's `position_outputs`), an R integer; a value outside int32, or INT_MIN (R's NA), is refused in words,
+#   never passed off as a number (an R vector has at most 2^31 - 1 elements, so a position past it indexes nothing)
 #   every other name (64-bit exact) a bit64::integer64 of the words where bit64 is installed, else the exact decimal
 #   texts (a character vector); never a double, which rounds past 2^53
 # Every other field as it is. The words are read by the glue only for the two answers that need a pass over them
 # (`ml_int64_read`: their doubles for an int32 name of a dst, their texts without bit64); a bit64::integer64 takes them
 # as they are. (Was: the texts made by the glue for every answer, attr "ml_words"; a method's or a function's output a
 # plain double; before that an R integer chosen when every value fitted one.)
-.ml_int_answer <- function(x, name = "") {
+.ml_int_answer <- function(x, name = "", position = FALSE) {
   bits <- attr(x, "ml_int64", exact = TRUE)
   if (is.null(bits)) {
     # (an int32 field read as R's integer: INT_MIN, the core's value, would read as R's NA: refused, never shown as NA)
@@ -1647,11 +1656,13 @@ is_live <- function(model) {
     bits <- x
     attributes(bits) <- NULL  # (the words alone: no dim, no mark)
   }
-  if (length(name) == 1L && !is.na(name) && name %in% .ml_int32_names) {
+  if (isTRUE(position) || (length(name) == 1L && !is.na(name) && name %in% .ml_int32_names)) {
     v <- if (own) .Call(C_ml_int64_read, bits, FALSE) else as.vector(unclass(x))
     attributes(v) <- NULL
     if (any(v > 2147483647 | v < -2147483647)) {
-      stop(sprintf("mojolearn core: %s holds %s, outside the 32-bit range its schema states (or R's NA)", name,
+      stop(sprintf(paste0("mojolearn: %s holds %s, outside the 32-bit range of R's integer (a count its schema bounds ",
+                          "to 32 bits, or a position: an R vector has at most 2^31 - 1 elements); refused, never ",
+                          "rounded"), if (nzchar(name)) name else "a position output",
                    .ml_words(x, bits)[which(v > 2147483647 | v < -2147483647)[[1L]]]), call. = FALSE)
     }
     out <- as.integer(v)
@@ -1676,19 +1687,24 @@ is_live <- function(model) {
 
 # An output of a call, answered by its name where the glue read it as an int64 (`.ml_int_answer`), as it is otherwise:
 # the one place every method's and function's output passes on its way to the caller. One attribute read per output.
-.ml_int_out <- function(v, name) {
-  if (is.null(attr(v, "ml_int64", exact = TRUE))) v else .ml_int_answer(v, name)
+.ml_int_out <- function(v, name, position = FALSE) {
+  if (is.null(attr(v, "ml_int64", exact = TRUE))) v else .ml_int_answer(v, name, position)
 }
 
 # `.ml_int_out` of a function's output: a named list of fields (an output of one RESULT field per key) each by its own
-# name. A model, a result object or a data frame is not walked (a classed list is one value).
-.ml_int_outs <- function(v, name) {
+# name; an unnamed item (a list output's item, a fold of default_folds' train, a cluster of butina_clustering's
+# members) by its output's name and mark, as it is one of its values. A model, a result object or a data frame is not
+# walked (a classed list is one value).
+.ml_int_outs <- function(v, name, position = FALSE) {
   if (is.list(v) && !is.object(v) && length(v) > 0L) {
     nm <- names(v)
-    for (i in seq_along(v)) v[i] <- list(.ml_int_outs(v[[i]], if (is.null(nm)) "" else nm[[i]]))
+    for (i in seq_along(v)) {
+      own <- !is.null(nm) && !is.na(nm[[i]]) && nzchar(nm[[i]])
+      v[i] <- list(.ml_int_outs(v[[i]], if (own) nm[[i]] else name, !own && isTRUE(position)))
+    }
     return(v)
   }
-  .ml_int_out(v, name)
+  .ml_int_out(v, name, position)
 }
 
 # The name of output `k` of `method` as the core declares it (`.ml_method_outputs`, read once per method per session):
@@ -1731,6 +1747,8 @@ is_live <- function(model) {
 # double's own text ("%.0f", exact below 2^53). ml_adopt_state takes it; `.ml_given` compares it with ml_state_word's
 # text.
 .ml_word <- function(v, i) {
+  # (element i must exist: R's `bits[i]` past the end is NA, whose bytes would read as another word)
+  if (i < 1L || i > length(v)) stop(sprintf("mojolearn: a handle word at %d of %d", i, length(v)), call. = FALSE)
   words <- attr(v, "ml_words", exact = TRUE)
   if (!is.null(words)) return(words[[i]])
   bits <- attr(v, "ml_int64", exact = TRUE)
@@ -2775,7 +2793,9 @@ print.mojolearn_float <- function(x, ...) {
   # carrier until here: the handles and state words above read its numbers and its exact words (`.ml_word`); every one
   # left is an integer the caller reads, answered by its name (`.ml_int_outs`: the schema's range, `.ml_int_answer`;
   # a nested item by its own key). Was R's double.
-  for (k in names(out)) out[k] <- list(.ml_int_outs(out[[k]], k))
+  # (an int64 output the schema marks as positions under a name that is not always one, `info$position_outputs`:
+  # default_folds' train and test, an R integer)
+  for (k in names(out)) out[k] <- list(.ml_int_outs(out[[k]], k, k %in% info$position_outputs))
   out <- out[!vapply(out, is.null, logical(1))]
   .ml_result_classed(out, info$result_class)
 }

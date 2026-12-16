@@ -168,9 +168,17 @@
 # A CSR record answered by the core (a sparse Matrix already, or indptr / indices / data / shape) as a sparse matrix.
 .sce_csr <- function(rec, shape = NULL) {
   if (methods::is(rec, "sparseMatrix")) return(rec)
+  if (is.null(names(rec))) {
+    # (a CSR container attribute, `csr_attr`: R/model.R `.ml_csr` answers it as the unnamed list (indptr, indices, data)
+    # with no shape; every such attribute is square by its schema's csr_shape (PAGA's n_groups_ x n_groups_,
+    # PhenoGraph's rows x rows), its rows the indptr's length - 1. Was: rec$indices of the unnamed list, NULL)
+    rec <- list(indptr = rec[[1L]], indices = rec[[2L]], data = rec[[3L]])
+    if (is.null(shape)) shape <- rep(length(rec$indptr) - 1L, 2L)
+  }
   if (is.null(shape)) shape <- rec$shape
-  # (indices, indptr and shape are int64 answers, a bit64::integer64 or their decimal texts: R's numbers of them,
-  # `.ml_whole`, never an integer64's double bytes handed to Matrix)
+  # (indices are R integers (a position, core/schema/int_ranges/int_ranges.json "r_int32"); indptr and shape are int64
+  # answers, a bit64::integer64 or their decimal texts: R's numbers of each, `.ml_whole`, never an integer64's double
+  # bytes handed to Matrix)
   t(Matrix::sparseMatrix(i = .ml_whole(rec$indices, "the CSR indices"), p = .ml_whole(rec$indptr, "the CSR indptr"),
                          x = as.double(rec$data), dims = rev(as.integer(.ml_whole(shape, "the CSR shape"))),
                          index1 = FALSE))
