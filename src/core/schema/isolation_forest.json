@@ -319,6 +319,7 @@
         {
           "name": "fit",
           "op": "FIT",
+          "doc": "Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y and no sample weights. Returns the estimator.",
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -327,6 +328,7 @@
         {
           "name": "score_samples",
           "op": "SCORE_SAMPLES",
+          "doc": "The anomaly score of each row of `X`, float64 of length n_samples: the opposite of the isolation forest's anomaly score, so a lower value is more abnormal (values lie between -1 and 0). Raises NotFittedError before fit.",
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -336,6 +338,7 @@
         {
           "name": "decision_function",
           "op": "DECISION",
+          "doc": "score_samples(X) minus offset_, float64 of length n_samples: negative for a row the model calls an outlier, zero or positive for an inlier. Raises NotFittedError before fit.",
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -345,6 +348,7 @@
         {
           "name": "predict",
           "op": "PREDICT",
+          "doc": "Whether each row of `X` is an inlier or an outlier: an int32 array of length n_samples holding 1 for an inlier and -1 for an outlier, the outliers being the rows whose decision_function is negative. Raises NotFittedError before fit.",
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -353,6 +357,7 @@
         {
           "name": "fit_predict",
           "op": "FIT",
+          "doc": "Fit the forest on `X` and return predict(X) for the same rows: 1 for an inlier and -1 for an outlier, int32 of length n_samples.",
           "fit_output": "PREDICT",
           "inputs": [
             "X:F32[n,d]"
