@@ -131,10 +131,6 @@ end
         ML.Ecg.hrv_time_domain(typed_array(2, 0); fs = 0.5)
         check(last_call(), [("function ecg.hrv_time_domain", String[]), ("array qrs_locs", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"])])
     end
-    @testset "survival.add_covariate_to_timeline" begin
-        ML.Survival.add_covariate_to_timeline(typed_array(2, 0), typed_array(1, 10), typed_array(1, 20), typed_array(2, 30); id_col = 2, event_col = 2, start_col = 2, stop_col = 2, add_enum = true, cumulative_sum_prefix = "a", delay = 0.5)
-        check(last_call(), [("function survival.add_covariate_to_timeline", String[]), ("array long_form", String["rank=2", "shape=2x2", "sum=10"]), ("array cv_id", String["rank=1", "shape=3", "sum=36"]), ("array cv_time", String["rank=1", "shape=3", "sum=66"]), ("array cv_values", String["rank=2", "shape=2x2", "sum=130"]), ("value id_col", String["kind=INT", "integer=2"]), ("value event_col", String["kind=INT", "integer=2"]), ("value start_col", String["kind=INT", "integer=2"]), ("value stop_col", String["kind=INT", "integer=2"]), ("value add_enum", String["kind=BOOL", "number=1"]), ("value cumulative_sum_prefix", String["kind=TEXT", "text=a"]), ("value delay", String["kind=FLOAT", "number=0.5"])])
-    end
     @testset "survival.schoenfeld_residuals" begin
         ML.Survival.schoenfeld_residuals(typed_array(2, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(2, 50), typed_array(1, 60), typed_array(1, 70); weights = typed_array(1, 80), ties = "breslow")
         check(last_call(), [("function survival.schoenfeld_residuals", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array start", String["rank=1", "shape=3", "sum=36"]), ("array stop", String["rank=1", "shape=3", "sum=66"]), ("array event", String["rank=1", "shape=3", "sum=96"]), ("array params", String["rank=1", "shape=3", "sum=126"]), ("array variance_matrix", String["rank=2", "shape=2x2", "sum=210"]), ("array norm_mean", String["rank=1", "shape=3", "sum=186"]), ("array norm_std", String["rank=1", "shape=3", "sum=216"]), ("array weights", String["rank=1", "shape=3", "sum=246"]), ("value ties", String["kind=TEXT", "text=breslow"])])
@@ -295,6 +291,10 @@ end
         ML.Image.map_coordinates(typed_array(1, 0), typed_array(1, 10); order = 2, cval = 0.5, prefilter = false)
         check(last_call(), [("function image.map_coordinates", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("array coordinates", String["rank=1", "shape=3", "sum=36"]), ("value order", String["kind=INT", "integer=2"]), ("value cval", String["kind=FLOAT", "number=0.5"]), ("value prefilter", String["kind=BOOL", "number=0"])])
     end
+    @testset "image.spline_filter" begin
+        ML.Image.spline_filter(typed_array(1, 0); order = 2)
+        check(last_call(), [("function image.spline_filter", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("value order", String["kind=INT", "integer=2"])])
+    end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)
         check(last_call(), [("construct IVFPQIndex", String[]), ("value n_lists", String["kind=INT", "integer=2"]), ("value n_probes", String["kind=INT", "integer=2"]), ("value pq_dim", String["kind=INT", "integer=2"])])
@@ -308,11 +308,6 @@ end
     @testset "CoxTimeVaryingFitter" begin
         m = ML.CoxTimeVaryingFitter(; alpha = 0.5, strata = 2, ties = "breslow")
         check(last_call(), [("construct CoxTimeVaryingFitter", String[]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value strata", String["kind=INT", "integer=2"]), ("value ties", String["kind=TEXT", "text=breslow"])])
-        close(m)
-    end
-    @testset "ComBat" begin
-        m = ML.ComBat(; batch_col = 2, eb = false, ref_batch = 0.5)
-        check(last_call(), [("construct ComBat", String[]), ("value batch_col", String["kind=INT", "integer=2"]), ("value eb", String["kind=BOOL", "number=0"]), ("value ref_batch", String["kind=FLOAT", "number=0.5"])])
         close(m)
     end
     @testset "LogisticRegressionPropensityModel" begin
@@ -418,6 +413,11 @@ end
     @testset "TokenBatches" begin
         m = ML.TokenBatches(; tokens_dir = "a", batch = 2, length = 2)
         check(last_call(), [("construct TokenBatches", String[]), ("value tokens_dir", String["kind=TEXT", "text=a"]), ("value batch", String["kind=INT", "integer=2"]), ("value length", String["kind=INT", "integer=2"])])
+        close(m)
+    end
+    @testset "BatchNorm2d" begin
+        m = ML.BatchNorm2d(; num_features = 2, eps = 0.5, affine = false)
+        check(last_call(), [("construct BatchNorm2d", String[]), ("value num_features", String["kind=INT", "integer=2"]), ("value eps", String["kind=FLOAT", "number=0.5"]), ("value affine", String["kind=BOOL", "number=0"])])
         close(m)
     end
     @testset "BasicBlock" begin

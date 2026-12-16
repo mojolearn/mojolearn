@@ -115,9 +115,6 @@ def main : IO UInt32 := do
   case "ecg.hrv_time_domain" do
     let _ ← Mojolearn.Ecg.hrvTimeDomain (qrsLocs := (typedArray 2 0)) (fs := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function ecg.hrv_time_domain", []), ("array qrs_locs", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"])]
-  case "survival.add_covariate_to_timeline" do
-    let _ ← Mojolearn.Survival.addCovariateToTimeline (longForm := (typedArray 2 0)) (cvId := (typedArray 1 10)) (cvTime := (typedArray 1 20)) (cvValues := (typedArray 2 30)) (idCol := Arg.given (.int 2)) (eventCol := Arg.given (.int 2)) (startCol := Arg.given (.int 2)) (stopCol := Arg.given (.int 2)) (addEnum := Arg.given (.bool true)) (cumulativeSumPrefix := Arg.given (.text "a")) (delay := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function survival.add_covariate_to_timeline", []), ("array long_form", ["rank=2", "shape=2x2", "sum=10"]), ("array cv_id", ["rank=1", "shape=3", "sum=36"]), ("array cv_time", ["rank=1", "shape=3", "sum=66"]), ("array cv_values", ["rank=2", "shape=2x2", "sum=130"]), ("value id_col", ["kind=INT", "integer=2"]), ("value event_col", ["kind=INT", "integer=2"]), ("value start_col", ["kind=INT", "integer=2"]), ("value stop_col", ["kind=INT", "integer=2"]), ("value add_enum", ["kind=BOOL", "number=1"]), ("value cumulative_sum_prefix", ["kind=TEXT", "text=a"]), ("value delay", ["kind=FLOAT", "number=0.5"])]
   case "survival.schoenfeld_residuals" do
     let _ ← Mojolearn.Survival.schoenfeldResiduals (X := (typedArray 2 0)) (start := (typedArray 1 10)) (stop := (typedArray 1 20)) (event := (typedArray 1 30)) (params := (typedArray 1 40)) (varianceMatrix := (typedArray 2 50)) (normMean := (typedArray 1 60)) (normStd := (typedArray 1 70)) (weights := (Option.some (typedArray 1 80))) (ties := Arg.given (.text "breslow"))
     return checkRecord (← lastRecord) [("function survival.schoenfeld_residuals", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array start", ["rank=1", "shape=3", "sum=36"]), ("array stop", ["rank=1", "shape=3", "sum=66"]), ("array event", ["rank=1", "shape=3", "sum=96"]), ("array params", ["rank=1", "shape=3", "sum=126"]), ("array variance_matrix", ["rank=2", "shape=2x2", "sum=210"]), ("array norm_mean", ["rank=1", "shape=3", "sum=186"]), ("array norm_std", ["rank=1", "shape=3", "sum=216"]), ("array weights", ["rank=1", "shape=3", "sum=246"]), ("value ties", ["kind=TEXT", "text=breslow"])]
@@ -238,6 +235,9 @@ def main : IO UInt32 := do
   case "image.map_coordinates" do
     let _ ← Mojolearn.Image.mapCoordinates (input := (typedArray 1 0)) (coordinates := (typedArray 1 10)) (order := Arg.given (.int 2)) (cval := Arg.given (.float 0.5)) (prefilter := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function image.map_coordinates", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("array coordinates", ["rank=1", "shape=3", "sum=36"]), ("value order", ["kind=INT", "integer=2"]), ("value cval", ["kind=FLOAT", "number=0.5"]), ("value prefilter", ["kind=BOOL", "number=0"])]
+  case "image.spline_filter" do
+    let _ ← Mojolearn.Image.splineFilter (input := (typedArray 1 0)) (order := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function image.spline_filter", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("value order", ["kind=INT", "integer=2"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]
@@ -247,9 +247,6 @@ def main : IO UInt32 := do
   case "CoxTimeVaryingFitter" do
     let _ ← CoxTimeVaryingFitter.new { alpha := Arg.given (.float 0.5), strata := Arg.given (.int 2), ties := Arg.given (.text "breslow") }
     return checkRecord (← lastRecord) [("construct CoxTimeVaryingFitter", []), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value strata", ["kind=INT", "integer=2"]), ("value ties", ["kind=TEXT", "text=breslow"])]
-  case "ComBat" do
-    let _ ← ComBat.new { batchCol := Arg.given (.int 2), eb := Arg.given (.bool false), refBatch := Arg.given (.float 0.5) }
-    return checkRecord (← lastRecord) [("construct ComBat", []), ("value batch_col", ["kind=INT", "integer=2"]), ("value eb", ["kind=BOOL", "number=0"]), ("value ref_batch", ["kind=FLOAT", "number=0.5"])]
   case "LogisticRegressionPropensityModel" do
     let _ ← LogisticRegressionPropensityModel.new { C := Arg.given (.float 0.5), penalty := Arg.given (.text "a"), maxIter := Arg.given (.int 2), fitIntercept := Arg.given (.bool false) }
     return checkRecord (← lastRecord) [("construct LogisticRegressionPropensityModel", []), ("value C", ["kind=FLOAT", "number=0.5"]), ("value penalty", ["kind=TEXT", "text=a"]), ("value max_iter", ["kind=INT", "integer=2"]), ("value fit_intercept", ["kind=BOOL", "number=0"])]
@@ -313,6 +310,9 @@ def main : IO UInt32 := do
   case "TokenBatches" do
     let _ ← TokenBatches.new { tokensDir := Arg.given (.text "a"), batch := Arg.given (.int 2), length := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct TokenBatches", []), ("value tokens_dir", ["kind=TEXT", "text=a"]), ("value batch", ["kind=INT", "integer=2"]), ("value length", ["kind=INT", "integer=2"])]
+  case "BatchNorm2d" do
+    let _ ← BatchNorm2d.new { numFeatures := Arg.given (.int 2), eps := Arg.given (.float 0.5), affine := Arg.given (.bool false) }
+    return checkRecord (← lastRecord) [("construct BatchNorm2d", []), ("value num_features", ["kind=INT", "integer=2"]), ("value eps", ["kind=FLOAT", "number=0.5"]), ("value affine", ["kind=BOOL", "number=0"])]
   case "BasicBlock" do
     let _ ← BasicBlock.new { inplanes := Arg.given (.int 2), planes := Arg.given (.int 2), stride := Arg.given (.int 2), downsample := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct BasicBlock", []), ("value inplanes", ["kind=INT", "integer=2"]), ("value planes", ["kind=INT", "integer=2"]), ("value stride", ["kind=INT", "integer=2"]), ("value downsample", ["kind=BOOL", "number=1"])]

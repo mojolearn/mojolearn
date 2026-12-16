@@ -218,17 +218,6 @@ int main() {
         p.fs = Value(0.5);
         (void)mojolearn::ecg::hrv_time_domain(array_of(2, 0), p);
     }, {{"function ecg.hrv_time_domain", {}}, {"array qrs_locs", {"rank=2", "shape=2x2", "sum=10"}}, {"value fs", {"kind=FLOAT", "number=0.5"}}});
-    run("survival.add_covariate_to_timeline", [&]() {
-        mojolearn::survival::add_covariate_to_timeline_params p;
-        p.id_col = Value(std::int64_t{2});
-        p.event_col = Value(std::int64_t{2});
-        p.start_col = Value(std::int64_t{2});
-        p.stop_col = Value(std::int64_t{2});
-        p.add_enum = Value(true);
-        p.cumulative_sum_prefix = Value(std::string("a"));
-        p.delay = Value(0.5);
-        (void)mojolearn::survival::add_covariate_to_timeline(array_of(2, 0), array_of(1, 1), array_of(1, 2), array_of(2, 3), p);
-    }, {{"function survival.add_covariate_to_timeline", {}}, {"array long_form", {"rank=2", "shape=2x2", "sum=10"}}, {"array cv_id", {"rank=1", "shape=3", "sum=36"}}, {"array cv_time", {"rank=1", "shape=3", "sum=66"}}, {"array cv_values", {"rank=2", "shape=2x2", "sum=130"}}, {"value id_col", {"kind=INT", "integer=2"}}, {"value event_col", {"kind=INT", "integer=2"}}, {"value start_col", {"kind=INT", "integer=2"}}, {"value stop_col", {"kind=INT", "integer=2"}}, {"value add_enum", {"kind=BOOL", "number=1"}}, {"value cumulative_sum_prefix", {"kind=TEXT", "text=a"}}, {"value delay", {"kind=FLOAT", "number=0.5"}}});
     run("survival.schoenfeld_residuals", [&]() {
         mojolearn::survival::schoenfeld_residuals_params p;
         p.ties = Value(std::string("breslow"));
@@ -454,6 +443,11 @@ int main() {
         p.prefilter = Value(false);
         (void)mojolearn::image::map_coordinates(array_of(1, 0), array_of(1, 1), p);
     }, {{"function image.map_coordinates", {}}, {"array input", {"rank=1", "shape=3", "sum=6"}}, {"array coordinates", {"rank=1", "shape=3", "sum=36"}}, {"value order", {"kind=INT", "integer=2"}}, {"value cval", {"kind=FLOAT", "number=0.5"}}, {"value prefilter", {"kind=BOOL", "number=0"}}});
+    run("image.spline_filter", [&]() {
+        mojolearn::image::spline_filter_params p;
+        p.order = Value(std::int64_t{2});
+        (void)mojolearn::image::spline_filter(array_of(1, 0), p);
+    }, {{"function image.spline_filter", {}}, {"array input", {"rank=1", "shape=3", "sum=6"}}, {"value order", {"kind=INT", "integer=2"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});
@@ -473,13 +467,6 @@ int main() {
         p.ties = Value(std::string("breslow"));
         mojolearn::CoxTimeVaryingFitter made(p);
     }, {{"construct CoxTimeVaryingFitter", {}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value strata", {"kind=INT", "integer=2"}}, {"value ties", {"kind=TEXT", "text=breslow"}}});
-    run("ComBat", [&]() {
-        mojolearn::ComBat::Params p;
-        p.batch_col = Value(std::int64_t{2});
-        p.eb = Value(false);
-        p.ref_batch = Value(0.5);
-        mojolearn::ComBat made(p);
-    }, {{"construct ComBat", {}}, {"value batch_col", {"kind=INT", "integer=2"}}, {"value eb", {"kind=BOOL", "number=0"}}, {"value ref_batch", {"kind=FLOAT", "number=0.5"}}});
     run("LogisticRegressionPropensityModel", [&]() {
         mojolearn::LogisticRegressionPropensityModel::Params p;
         p.C = Value(0.5);
@@ -620,6 +607,13 @@ int main() {
         p.length = Value(std::int64_t{2});
         mojolearn::TokenBatches made(p);
     }, {{"construct TokenBatches", {}}, {"value tokens_dir", {"kind=TEXT", "text=a"}}, {"value batch", {"kind=INT", "integer=2"}}, {"value length", {"kind=INT", "integer=2"}}});
+    run("BatchNorm2d", [&]() {
+        mojolearn::BatchNorm2d::Params p;
+        p.num_features = Value(std::int64_t{2});
+        p.eps = Value(0.5);
+        p.affine = Value(false);
+        mojolearn::BatchNorm2d made(p);
+    }, {{"construct BatchNorm2d", {}}, {"value num_features", {"kind=INT", "integer=2"}}, {"value eps", {"kind=FLOAT", "number=0.5"}}, {"value affine", {"kind=BOOL", "number=0"}}});
     run("BasicBlock", [&]() {
         mojolearn::BasicBlock::Params p;
         p.inplanes = Value(std::int64_t{2});
