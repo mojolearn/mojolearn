@@ -671,6 +671,12 @@ checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/causal_routes
 # faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:275 a mark blocked by one of its own class composes (both
 # columns); models.Tokenizer.encode with an NFC normalizer. Caught by unicode_nfc_check case 7 ('a' U+0301 U+0301).
 checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/lm3b_nfc_blocked.patch
+# faults-unigram-tie-latest: tokenizer/unigram.mojo:338 of equal sums the latest start wins (every library: one host
+# form); models.Tokenizer.encode with a Unigram model. Caught by unigram_steps_check case 9 ('ab', 'aba', 'bab').
+checks/native_tests/unigram_steps_check.mojo	tokenizer/sabotage/unigram_tie_latest.patch
+# faults-precompiled-by-character: tokenizer/precompiled.mojo:165 a short cluster is never looked up whole (every
+# library: one host form); models.Tokenizer.encode with a Precompiled normalizer. Caught by unigram_steps_check case 6.
+checks/native_tests/unigram_steps_check.mojo	tokenizer/sabotage/precompiled_by_character.patch
 # ---- lm3c (lane lm3c, 2026-12-07: CausalLMState from named arrays, the stream checkpoint in the Python form, the
 # per-part numeric_profile dict)
 # faults-lm3c-named-state-shift: transformer/causal_lm_core.mojo:1244 `causal_core_state_from_named` takes each layer

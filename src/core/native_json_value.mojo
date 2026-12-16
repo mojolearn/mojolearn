@@ -519,8 +519,8 @@ def _json_value(mut doc: JsonDoc, raw: List[UInt8], mut reader: JsonReader, dept
                 if _json_peek(raw, reader) != 58:
                     raise Error("JSON: expected ':' at " + String(reader.at))
                 reader.at += 1
-                if reader.unique and json_member(doc, node, name) >= 0:
-                    # the door's words (bindings/native_json_door.mojo): one compare per member, unique readers only
+                if reader.unique and ((name in place.value()) if place else json_member(doc, node, name) >= 0):
+                    # the door's words (bindings/native_json_door.mojo): unique readers only
                     raise Error("JSON: duplicate object key at " + String(reader.at))
                 var member = _json_value(doc, raw, reader, depth + 1)
                 var held = len(doc.names[node])

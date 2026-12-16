@@ -1,0 +1,12 @@
+diff --git a/tokenizer/unigram.mojo b/tokenizer/unigram.mojo
+--- a/tokenizer/unigram.mojo
++++ b/tokenizer/unigram.mojo
+@@ -335,7 +335,7 @@
+                 continue
+             var end = q + 1
+             var sum = m.score[id] + here
+-            if w.start[end] < 0 or sum > w.best[end]:
++            if w.start[end] < 0 or sum >= w.best[end]:  # SABOTAGE faults-unigram-tie-latest: of equal sums the latest start wins (every library: one host form)
+                 w.best[end] = sum
+                 w.start[end] = p
+                 w.id[end] = id
