@@ -361,9 +361,10 @@ def _ln_export(slot: _SlotP, call: _CallP) raises:
 # (care-neural, 2026-12-08: the door uploaded them per call); the D-float dweight and dbias come down at a backward
 # into the slot's reused lists (the door's host weight_grad / bias_grad, one wait, as the door's).
 # The forward keeps the row mean and rstd in two buffers of its own on the session's executor (the door's kept
-# `_stats`), read by the next backward, returned to the executor at the next forward or at FREE (`_ln_tensor_drop`). On the CPU library a session's tensors are host words and the
-# same generic bodies run on HostExec (Python's CPU build returns the array itself from to_device: the host words of
-# a host session are its C form), as lane nn-graph2 serves MoEBlock / Embedding.
+# `_stats`), read by the next backward, returned to the executor at the next forward or at FREE (`_ln_tensor_drop`).
+# On the CPU library a session's tensors are host words and the same generic bodies run on HostExec (Python's CPU
+# build returns the array itself from to_device: the host words of a host session are its C form), as lane nn-graph2
+# serves MoEBlock / Embedding.
 
 
 def _ln_tensor_drop(slot: _SlotP):
