@@ -1834,21 +1834,47 @@ def mojolearn_estimator_get_params_read(state: Int, deep: Int, result: Int, form
 # ---- the methods every class answers (canned.json "methods")
 
 
-def _method_named(slot: _SlotPtr, name: String, index: Int) -> Int:
-    for k in range(len(slot[].table.methods)):  # small-loop(the canned methods: a handful)
+def _method_of(slot: _SlotPtr, k: Int, cls: String) -> Bool:
+    """Whether method `k` of the table is one class `cls` has (a method of no class: every class has it)."""
+    var owner = slot[].table.methods[k].cls.byte_length()
+    return owner == 0 or slot[].table.methods[k].cls == cls
+
+
+def _method_count(slot: _SlotPtr, cls: String) -> Int:
+    var count = 0
+    for k in range(len(slot[].table.methods)):  # small-loop(the canned methods: a few dozen)
+        if _method_of(slot, k, cls):
+            count += 1
+    return count
+
+
+def _method_named(slot: _SlotPtr, cls: String, name: String, index: Int) -> Int:
+    """The table row of class `cls`'s method `name` (or, with no name, its method number `index`), or -1."""
+    var seen = 0
+    for k in range(len(slot[].table.methods)):  # small-loop(the canned methods: a few dozen)
+        if not _method_of(slot, k, cls):
+            continue
         if (name.byte_length() > 0 and slot[].table.methods[k].name == name) or (name.byte_length() == 0
-                                                                                  and index == k):
+                                                                                  and index == seen):
             return k
+        seen += 1
     return -1
 
 
-def _method_for_call(slot: _SlotPtr, op: Int, flags: Int) -> Int:
-    """The method a member call of `op` is: one with a query word when the call's flags carry one, else one without."""
+def _method_for_call(slot: _SlotPtr, cls: String, op: Int, flags: Int) -> Int:
+    """The method of class `cls` a member call of `op` is: with a query field in the call's flags, the method whose
+    query + 1 it is (else the first with a query word, as before the class methods); without one, one without."""
     var query = flags & 0xFFFF
-    for k in range(len(slot[].table.methods)):  # small-loop(the canned methods: a handful)
-        if slot[].table.methods[k].op == op and ((slot[].table.methods[k].query > 0) == (query != 0)):
+    var first = -1
+    for k in range(len(slot[].table.methods)):  # small-loop(the canned methods: a few dozen)
+        ref m = slot[].table.methods[k]
+        if m.op != op or not _method_of(slot, k, cls) or ((m.query > 0) != (query != 0)):
+            continue
+        if query == 0 or m.query + 1 == query:
             return k
-    return -1
+        if first < 0:
+            first = k
+    return first
 
 
 @export
@@ -1857,11 +1883,12 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
                                query: Int) abi("C") -> Int:
     try:
         var slot = _stand_in()
-        _put_if(count, len(slot[].table.methods))
+        var cls = _c_text(estimator) if estimator != 0 else String("")
+        _put_if(count, _method_count(slot, cls))
         if method == 0 and index == -1:
             return CAPI_OK
-        var name = _c_text(method)
-        var k = _method_named(slot, name, index)
+        var name = _c_text(method) if method != 0 else String("")
+        var k = _method_named(slot, cls, name, index)
         if k < 0:
             return _fail(CAPI_REFUSED, _words("no_method").replace("{name}", name.copy() if method != 0 else String("?")))
         ref m = slot[].table.methods[k]
@@ -1884,8 +1911,9 @@ def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, n
                                       n_outputs: Int, dtype: Int, rank: Int) abi("C") -> Int:
     try:
         var slot = _stand_in()
-        var name = _c_text(method)
-        var k = _method_named(slot, name, -1) if method != 0 else -1
+        var cls = _c_text(estimator) if estimator != 0 else String("")
+        var name = _c_text(method) if method != 0 else String("")
+        var k = _method_named(slot, cls, name, -1) if method != 0 else -1
         if k < 0:
             return _fail(CAPI_REFUSED, _words("no_method").replace("{name}", name.copy() if method != 0 else String("?")))
         ref m = slot[].table.methods[k]
@@ -1946,10 +1974,8 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
     if form == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_member_call_form: form must not be NULL")
     try:
-        if not _live(state):
-            return _dead_state(state)
         var slot = _stand_in()
-        var k = _method_for_call(slot, op, flags)
+        var k = _method_for_call(slot, _state_class(state), op, flags)  # (raised: a state that is not live)
         if k < 0 or slot[].table.methods[k].output != H_OUTPUT_ROWS:
             return _fail(CAPI_REFUSED, _words("no_canned_form").replace("{op}", String(op)).replace(
                 "{flags}", String(flags)))
@@ -2031,6 +2057,7 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
     try:
         if not _live(state):
             return _dead_state(state)
+        var cls = _state_class(state)
         if flags >= 0 and (flags & H_CALL_KEEP_FORM) != 0:
             # a call made with a KEPT form's word (MOJOLEARN_CALL_KEEP_FORM), refused as the core refuses it
             # (src/capi/mojolearn_core_capi.mojo mojolearn_member_call_named and `_dst_extents_refuse`): a word without
@@ -2050,7 +2077,7 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
                 return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn core C API: a cached form requires a nonempty "
                     + "destination")
             var kept_slot = _stand_in()
-            var km = _method_for_call(kept_slot, op, fields)
+            var km = _method_for_call(kept_slot, cls, op, fields)
             var stale = km < 0 or kept_slot[].table.methods[km].output != H_OUTPUT_ROWS
             if not stale:
                 ref m = kept_slot[].table.methods[km]
@@ -2114,7 +2141,12 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         if (op == H_OP_FIT or op == H_OP_PARTIAL_FIT) and _x_missing(x, rows, cols, x_dtype):
             return _fail(CAPI_REFUSED, _words("nan_refused"))
         var slot = _stand_in()
-        var k = _method_for_call(slot, op, flags)
+        var k = _method_for_call(slot, cls, op, flags)
+        if k >= 0 and slot[].table.methods[k].answer.byte_length() > 0:
+            # a class's own method (canned.json "methods" with "class" and "answer"): `_method_answer`
+            ref own = slot[].table.methods[k]
+            return _method_answer(state, own, n_keywords, kinds, numbers, integers, n_arrays, ranks, shapes, n_dst,
+                                  dsts, value, result)
         if k >= 0 and slot[].table.methods[k].call_form == H_CALL_FORM_RESULT and result != 0:
             ref m = slot[].table.methods[k]
             var canned = _group(m.group)
@@ -2145,6 +2177,116 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         return CAPI_OK
     except error:
         return _fail(CAPI_REFUSED, String(error))
+
+
+# ---- a class's own methods (a Session's tensors, optimizers, steps): ids minted and kept, never computed
+
+comptime _TENSOR_WORDS = 10  # per kept id: the id, the rank of the array it was made from (-1 none), 8 extents
+
+
+def _tensor_mint(state: Int, rank: Int, ext: List[Int]) raises -> Int:
+    """A new id on state `state` (1, 2, .. per state: a counter is storage), kept with the rank and extents of the
+    array it was made from (rank -1: made from no array)."""
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var s = _state_live(slot, state)
+    var id = 0
+    if s >= 0:
+        slot[].states[s].minted += 1
+        id = slot[].states[s].minted
+        slot[].states[s].tensors.append(id)
+        slot[].states[s].tensors.append(rank)
+        for a in range(8):  # small-loop(eight extent words)
+            slot[].states[s].tensors.append(ext[a] if a < len(ext) else 0)
+    shared_slot_unlock(word)
+    return id
+
+
+def _tensor_shape(state: Int, id: Int) raises -> List[Int]:
+    """The extents kept for id `id` of state `state` (an id made from no array: one element); an id the state never
+    minted refused (raised) in the core's words (canned word "not_a_tensor")."""
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var s = _state_live(slot, state)
+    var rank = -2
+    var shape = List[Int]()
+    if s >= 0:
+        var at = 0
+        while at + _TENSOR_WORDS <= len(slot[].states[s].tensors):  # small-loop(the ids one state minted: a few)
+            if slot[].states[s].tensors[at] == id:
+                rank = slot[].states[s].tensors[at + 1]
+                for a in range(max(rank, 0)):  # small-loop(the kept axes: at most 8)
+                    shape.append(slot[].states[s].tensors[at + 2 + a])
+                break
+            at += _TENSOR_WORDS
+    shared_slot_unlock(word)
+    if rank == -2:
+        raise Error(_words("not_a_tensor").replace("{handle}", String(id)))
+    if rank < 0:
+        shape.append(1)
+    return shape^
+
+
+def _first_integer(n: Int, kinds: Int, numbers: Int, integers: Int) -> Int:
+    """The call's first value as an integer (an INT its integer, any other its number), 0 with no value."""
+    if n <= 0 or kinds == 0:
+        return 0
+    if (_word(kinds, 0) & ~_KIND_FLAGS) == H_VALUE_INT and integers != 0:
+        return _word(integers, 0)
+    return Int(_f64(numbers, 0)) if numbers != 0 else 0
+
+
+def _method_answer(state: Int, m: _Method, n: Int, kinds: Int, numbers: Int, integers: Int, n_arrays: Int, ranks: Int,
+                   shapes: Int, n_dst: Int, dsts: Int, value: Int, result: Int) raises -> Int:
+    """A call of a class's own method (`_Method.answer`), after its record (the call's dst 0 already holds the
+    generic 1, 2, ..; it is written over here): "mint" / "tensor" a new id in dst 0 ("tensor": the call's first array's
+    rank and extents kept with it); "state:<class>" a new state of that class, (family 0, handle) in dst 0's two words;
+    "values" the method's first output as a float32 field of zeros of the shape kept for the id the call's first value
+    names (an id never minted refused in the core's words); "scalar" its number in *value; "canned" its canned group
+    whole; "none" nothing. Nothing is computed."""
+    var dst = _word(dsts, 0) if n_dst >= 1 and dsts != 0 else 0
+    if m.answer == "mint" or m.answer == "tensor":
+        var rank = -1
+        var ext = List[Int](length=8, fill=0)
+        if m.answer == "tensor" and n_arrays > 0 and ranks != 0:
+            rank = _rank8(_word(ranks, 0))
+            ext = _extents(_word(shapes, 0) if shapes != 0 else 0, rank)
+        var id = _tensor_mint(state, rank, ext)
+        if dst != 0:
+            _put(dst, id)
+        return CAPI_OK
+    if m.answer.startswith("state:"):
+        var handle = _state_new(String(m.answer[byte=6:]), False)
+        if handle == 0:
+            return _fail(CAPI_REFUSED, _words("state_table_full"))
+        if dst != 0:
+            _put(dst, 0)
+            _put(dst + 8, handle)
+        return CAPI_OK
+    if m.answer == "scalar":
+        if value != 0:
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = m.number
+        return CAPI_OK
+    if m.answer == "values":
+        var shape = _tensor_shape(state, _first_integer(n, kinds, numbers, integers))
+        var count = 1
+        for a in range(len(shape)):  # small-loop(the kept axes)
+            count *= shape[a]
+        var name = m.outputs[0].name.copy() if len(m.outputs) > 0 else String("array")
+        var fields = List[ResultArray]()
+        fields.append(result_shaped(name^, H_DTYPE_F32, shape, List[UInt8](length=4 * count, fill=UInt8(0))))
+        if result != 0:
+            _put(result, result_mint(-1, fields^))
+        return CAPI_OK
+    if m.answer == "canned":
+        if result != 0:
+            _put(result, result_mint(-1, _group(m.group)))
+        return CAPI_OK
+    if m.answer == "none":
+        return CAPI_OK
+    return _fail(CAPI_REFUSED, _words("no_canned_form").replace("{op}", String(m.op)).replace("{flags}", m.answer))
 
 
 # ---- model files and state blobs: the bytes as they arrive (the canned magic, NUL, the class name)
