@@ -77,7 +77,8 @@ from hierarchy.impl.cluster.detail.connectivities import (
     pairwise_distances,
 )
 from hierarchy.impl.cluster.detail.mst import build_sorted_mst
-from hierarchy.impl.cluster.detail.fast_boruvka import fast_euclidean_mst
+# hierarchy's fast_boruvka.mojo is fast-only: `fast_euclidean_mst` is imported inside `comptime if SL_FAST_BORUVKA`
+# in `_mr_mst_fast` below
 from hierarchy.impl.cluster.detail.single_linkage import (
     SL_FAST_BORUVKA,
     SL_FAST_BORUVKA_MIN_ROWS,
@@ -150,6 +151,32 @@ def _interleave_edges_kernel(
         return
     pairs.unsafe_store(2 * i, src.unsafe_load(i))
     pairs.unsafe_store(2 * i + 1, dst.unsafe_load(i))
+
+
+def _mr_mst_fast(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    m: Int,
+    n: Int,
+    mut mst_rows: DeviceBuffer[DType.int32],
+    mut mst_cols: DeviceBuffer[DType.int32],
+    mut mst_weights: DeviceBuffer[DType.float32],
+    mut core_dists: DeviceBuffer[DType.float32],
+    inv_alpha: Float32,
+) raises -> Int:
+    """The FAST arm of `build_mr_linkage` (`use_fast`): hierarchy's `fast_euclidean_mst` with mutual_reach=True,
+    the call `build_mr_linkage` made in place. It sits here so that the fast-only module is named inside the fast
+    branch; once per fit. `use_fast` is False in every build without the gate, so the other arm is never reached."""
+    comptime if SL_FAST_BORUVKA:
+        from hierarchy.impl.cluster.detail.fast_boruvka import fast_euclidean_mst
+        return fast_euclidean_mst(
+            ctx, x, m, n, True, mst_rows, mst_cols, mst_weights,
+            mutual_reach=True,
+            core_ptr=core_dists.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            inv_alpha=inv_alpha,
+        )
+    else:
+        raise Error("hdbscan.build_mr_linkage: the FAST Boruvka arm is not in this build")
 
 
 def build_mr_linkage(
@@ -361,12 +388,7 @@ def build_mr_linkage(
                 mst_weights, sabotage,
             )
     elif use_fast:
-        rounds = fast_euclidean_mst(
-            ctx, x, m, n, True, mst_rows, mst_cols, mst_weights,
-            mutual_reach=True,
-            core_ptr=core_dists.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-            inv_alpha=inv_alpha,
-        )
+        rounds = _mr_mst_fast(ctx, x, m, n, mst_rows, mst_cols, mst_weights, core_dists, inv_alpha)
     else:
         rounds = build_sorted_mst[DENSE=True](
             ctx, indptr, indices, mr, m, n,
