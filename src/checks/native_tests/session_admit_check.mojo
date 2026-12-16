@@ -11,6 +11,8 @@ test_session_admit_linear: the network of checks/oracle_fixtures/blocks/Sequenti
 test_session_admit_refusals: the door's words for linear's activation 'gelu' (bindings/autograd_ops_frontend_pyapi_
   door.mojo:1502), mse's reduction 'none' (:1661), dropout's p 1.0 (:1643), a tensor id given as a float
   (bindings/autograd_program_pyapi_door.mojo:481 `_integer`).
+test_session_sink_no_dst_output_beside_a_dst_block: an output written with no dst (`put_int(-1, ...)`) while the
+  caller gave a dst block lands in the RESULT and writes nothing outside the block (the word before it is planted).
 
 Fault injection (tools/identity_lanes/native_faults.checks, lane NN1's arm): autograd/sabotage/nn1_linear_relu_code.
 patch maps activation 'relu' to the sigmoid code, so the first linear's output changes and the predictions FAIL the
@@ -196,6 +198,33 @@ def test_session_admit_refusals() raises:
         ops_session_close[HostExec, OPS_HOST](sid)
         raise error^
     ops_session_close[HostExec, OPS_HOST](sid)
+
+
+def test_session_sink_no_dst_output_beside_a_dst_block() raises:
+    """`put_int(-1, name, v)` (an output with no dst: owned_program_member's Program.save "bytes", its state counters)
+    while the caller passed a dst block (the Mojo adapter's admit call gives one for every int output) goes to the
+    RESULT and touches no memory outside the block. The word just BEFORE the block is planted with the address of a
+    sentinel and the dtype word before the dtypes with MEMBER_I64: a read of `dsts[-1]` writes v into the sentinel, so
+    this fails on every execution without the k < 0 refusal in SessionSink.dst (the parity_a_program_check_suite
+    segfault, where that word was whatever an earlier test's allocation left)."""
+    var sentinel = Int64(0)
+    var mine = Int64(-5)
+    var block: List[Int] = [Int(UnsafePointer(to=sentinel)), Int(UnsafePointer(to=mine))]
+    var dtypes: List[Int64] = [Int64(MEMBER_I64), Int64(MEMBER_I64)]
+    var results = List[ResultArray]()
+    var sink = SessionSink(Int(block.unsafe_ptr()) + 8, 1, 0, 0, Int(dtypes.unsafe_ptr()) + 8,
+                           Int(UnsafePointer(to=results)))
+    sink.put_int(-1, String("bytes"), 7)
+    assert_true(sentinel == 0, "put_int(-1) wrote through the word before the dst block: " + String(sentinel))
+    assert_true(mine == -5, "put_int(-1) wrote into dst 0")
+    assert_true(len(results) == 1 and results[0].name == "bytes", "put_int(-1) kept no RESULT field 'bytes'")
+    var kept = UnsafePointer(to=results[0].data[0]).bitcast[Int64]()[]
+    assert_true(kept == 7, "the RESULT field 'bytes' holds " + String(kept) + ", not 7")
+    sink.put_int(0, String("id"), 11)
+    assert_true(mine == 11 and sentinel == 0 and len(results) == 1, "put_int(0) did not write dst 0 alone")
+    _ = len(block)
+    _ = len(dtypes)
+    _ = len(results)
 
 
 def main() raises:
