@@ -10,7 +10,7 @@ adapter (src/mojo_api/ is one of the nine adapters under test and reaches this l
 What is written here is the generic engine only:
   * THE RECORD OF A CALL: one line per array ("array <key> dtype=<NAME> layout=<C|F|strided|sparse|table|device>
     rank=<r> shape=<e0>x<e1>.. sum=<s> first=<v> row0=<v>,.."; a strided array adds "strides=", "unit=", "count=",
-    "flags=", a TEXT array "texts=a|b|"), one per named value ("value <key> kind=<NAME> [flags=<bits>] .." with its
+    "flags=", a TEXT array "texts=a|b|", a table X its "pieces=" `_table_pieces`), one per named value ("value <key> kind=<NAME> [flags=<bits>] .." with its
     number and its 64 bits, integer, text, count, items, map or tree nodes), the call's head line first ("function
     <path>", "construct <name>", "member op=<op>", "form <path>", "load ..", "verify_run ..", "set_params"). Numbers
     are written exactly: an integral value below 10^17 as its digits ("6", "-0"), any other as the shortest text that
@@ -20,7 +20,9 @@ What is written here is the generic engine only:
     construction or set_params gave, and the shape a fit leaves.
   * THE DISPATCHER: the function directory, the sizing call, the DST writes (1, 2, .. in the caller's dtype and
     layout, by the core's converter core/member_convert.mojo), the scalars, the canned RESULT fields, the method
-    table, the model bytes, the device word and the text buffer protocol.
+    table, the fitted attributes of a fitted state (canned.json group "attributes", read by name; an assignment
+    recorded and accepted for the canned "assignable" names), the model bytes, the device word and the text buffer
+    protocol.
 What it reuses from the core, unchanged: the RESULT store (core/result_store.mojo: every RESULT here is minted, read,
 converted and freed by it), the RESULT readers (capi/result_c.mojo, the C library's own bodies), the refusal-as-RESULT
 rule (core/refusal_result.mojo), the per-thread refusal slot (core/last_error.mojo), the float writer
@@ -638,6 +640,69 @@ def _strided_parts(desc: Int, mut ext: List[Int], mut strides: List[Int]) -> Int
     return _rank8(_word(desc, 2))
 
 
+comptime _COLUMN_WORDS = 12  # the int64 words of one mojolearn_column (src/capi/mojolearn_core.h)
+
+
+def _piece_kind_name(kind: Int) -> String:
+    if kind == H_COLUMN_NUMBERS:
+        return String("NUMBERS")
+    if kind == H_COLUMN_CELLS:
+        return String("CELLS")
+    if kind == H_COLUMN_FIXED_TEXT:
+        return String("FIXED_TEXT")
+    if kind == H_COLUMN_ARROW:
+        return String("ARROW")
+    if kind == H_COLUMN_CODES:
+        return String("CODES")
+    return "KIND" + String(kind)
+
+
+def _cell_letter(tag: Int) -> String:
+    """One CELLS row's tag as the record's letter: I integer, R real, T text, N none, A NA, W wide, O overflow, B bad
+    text, X any other."""
+    if tag == H_CELL_INTEGER:
+        return String("I")
+    if tag == H_CELL_REAL:
+        return String("R")
+    if tag == H_CELL_TEXT:
+        return String("T")
+    if tag == H_CELL_NONE:
+        return String("N")
+    if tag == H_CELL_NA:
+        return String("A")
+    if tag == H_CELL_WIDE:
+        return String("W")
+    if tag == H_CELL_OVERFLOW:
+        return String("O")
+    if tag == H_CELL_BAD_TEXT:
+        return String("B")
+    return String("X")
+
+
+def _table_pieces(table: Int) -> String:
+    """The pieces of a table X as the record shows them: " pieces=<KIND>@<feature>:<rows>[:<flags>][:<tags>],..", in
+    the order given, read from the mojolearn_table and mojolearn_column words as the header lays them (a CODES or
+    FIXED_TEXT piece adds its flags word; a CELLS piece its first eight rows' tags, `_cell_letter`). Nothing is
+    converted or checked: which piece a language's column becomes is what a forms test reads here."""
+    var n = _word(table, 2)
+    var pieces = _word(table, 3)
+    var text = String(" pieces=")
+    for p in range(n):  # small-loop(the table's pieces)
+        var at = pieces + p * 8 * _COLUMN_WORDS
+        var kind = _word(at, 0)
+        if p > 0:
+            text += ","
+        text += _piece_kind_name(kind) + "@" + String(_word(at, 1)) + ":" + String(_word(at, 2))
+        if kind == H_COLUMN_CODES or kind == H_COLUMN_FIXED_TEXT:
+            text += ":" + String(_word(at, 3))
+        if kind == H_COLUMN_CELLS and _word(at, 4) != 0:
+            var tags = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_word(at, 4))
+            text += ":"
+            for r in range(min(_word(at, 2), 8)):  # small-loop(at most eight rows' tags)
+                text += _cell_letter(Int(tags[r]))
+    return text^
+
+
 def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_word: Int) -> String:
     """One array of a call as the record shows it, its dtype word read as the header defines it."""
     var out = "array " + key
@@ -687,7 +752,10 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
             out += _summary(values, _word(data, 5), 1, n, List[Int](), False)
         return out + "\n"
     if (dtype_word & H_X_TABLE) != 0:
-        return out + " layout=table" + _shape_text(_rank8(rank), ext_in) + "\n"
+        out += " layout=table" + _shape_text(_rank8(rank), ext_in)
+        if data != 0:
+            out += _table_pieces(data)
+        return out + "\n"
     if (dtype_word & H_LAYOUT_DEVICE) != 0:
         return out + " layout=device dtype=" + _dtype_word_name(dtype_word & 255) + "\n"
     var column_major = (dtype_word & H_LAYOUT_COLUMN_MAJOR) != 0
@@ -1461,6 +1529,115 @@ def _raising_mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf
     return _fail(CAPI_REFUSED, _words("no_warning").replace("{index}", String(index)))
 
 
+# ---- fitted attributes: the canned fields of group "attributes" (canned.json), read by name; nothing is learned
+
+
+def _attribute_canned(state: Int, attribute: Int) raises -> _Canned:
+    """The canned field named `attribute` of the group "attributes" for live state `state`. Raised: a state that is
+    not live in the C library's words, an unfitted one in the canned NotFittedError words, a name the group does not
+    hold in the canned "no_attribute" words."""
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var s = _state_live(slot, state)
+    var fitted = s >= 0 and slot[].states[s].fitted
+    var cls = slot[].states[s].cls.copy() if s >= 0 else String("")
+    shared_slot_unlock(word)
+    if s < 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(state) + " is not a live state of this library")
+    if not fitted:
+        raise Error(_words("not_fitted").replace("{class}", cls))
+    var name = _c_text(attribute)
+    # (the tables are read only once filled: no lock, as `_group`)
+    for g in range(len(slot[].table.group_names)):  # small-loop(the canned groups: a couple of dozen)
+        if slot[].table.group_names[g] == "attributes":
+            for k in range(len(slot[].table.groups[g])):  # small-loop(the canned attributes: a dozen)
+                if slot[].table.groups[g][k].name == name:
+                    return slot[].table.groups[g][k].copy()
+    raise Error(_words("no_attribute").replace("{class}", cls).replace("{name}", name))
+
+
+def _raising_mojolearn_estimator_attribute_form(estimator: Int, state: Int, attribute: Int, form: Int) raises -> Int:
+    """THE PRESENTED FORM of a canned attribute: form[0] its kind (a rank-0 field a scalar, a TEXT field texts, a NONE
+    field none, else an array), form[1] its rank, form[2 .. 4] its extents (the unused 0), form[5] its stored dtype."""
+    if estimator == 0 or attribute == 0 or form == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_attribute_form: estimator, attribute and form must not be NULL")
+    var c = _attribute_canned(state, attribute)
+    var rank = len(c.shape)
+    var kind = H_PRESENT_SCALAR if rank == 0 else H_PRESENT_ARRAY
+    if c.dtype == H_DTYPE_TEXT:
+        kind = H_PRESENT_TEXTS
+    elif c.dtype == H_DTYPE_NONE:
+        kind = H_PRESENT_NONE
+    _put(form, kind)
+    _put(form + 8, rank)
+    for j in range(3):  # small-loop(three extent words)
+        _put(form + 8 * (2 + j), c.shape[j] if j < rank else 0)
+    _put(form + 40, c.dtype)
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, dst: Int, dst_bytes: Int,
+                                           dst_dtype: Int, rows: Int, cols: Int, dtype: Int) raises -> Int:
+    """READ a canned attribute: *rows x *cols its stored shape (a scalar 1 x 1, a vector 1 x n, a rank-2 or rank-3
+    field its first extent x the rest, a TEXT field 1 x its bytes), *dtype its stored dtype; with dst != NULL copied
+    into dst as stored (dst_dtype -1 or the stored dtype) or converted to dst_dtype by the core's converter."""
+    if estimator == 0 or attribute == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_attribute: estimator and attribute must not be NULL")
+    var c = _attribute_canned(state, attribute)
+    var rank = len(c.shape)
+    var r = 1
+    var k = 1
+    if c.dtype == H_DTYPE_TEXT:
+        k = len(c.data)
+    elif rank == 1:
+        k = c.shape[0]
+    elif rank >= 2:
+        r = c.shape[0]
+        for a in range(1, rank):  # small-loop(the field's axes)
+            k *= c.shape[a]
+    _put_if(rows, r)
+    _put_if(cols, k)
+    _put_if(dtype, c.dtype)
+    if dst == 0 or c.dtype == H_DTYPE_NONE:
+        return CAPI_OK
+    if dst_dtype < 0 or dst_dtype == c.dtype or c.dtype == H_DTYPE_TEXT:
+        if dst_bytes < len(c.data):
+            return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_estimator_attribute: dst holds " + String(dst_bytes)
+                + " bytes, the attribute needs " + String(len(c.data)))
+        var dst_bytes_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
+        for b in range(len(c.data)):  # small-loop(the bytes of one canned attribute)
+            dst_bytes_at[b] = c.data[b]
+        return CAPI_OK
+    if dst_bytes < r * k * _item(dst_dtype):
+        return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_estimator_attribute: dst holds " + String(dst_bytes)
+            + " bytes, the attribute needs " + String(r * k * _item(dst_dtype)))
+    member_convert(Int(c.data.unsafe_ptr()), c.dtype, k, dst, dst_dtype, r, k, False)
+    _ = len(c.data)  # read through its address above
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int, src: Int, rows: Int,
+                                               cols: Int, dtype: Int) raises -> Int:
+    """ASSIGN a fitted attribute: recorded ("set_attribute <name>" and the array line of `src`, a strided descriptor
+    when `dtype` carries MOJOLEARN_LAYOUT_STRIDED), accepted for a name of the canned word "assignable" (the next read
+    still answers the canned field: nothing is kept), refused in the canned "not_assignable" words for any other."""
+    if estimator == 0 or attribute == 0 or src == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_set_attribute: estimator, attribute and src must not be NULL")
+    var cls = _state_class(state)
+    var name = _c_text(attribute)
+    var ext = List[Int](length=8, fill=0)
+    ext[0] = rows
+    ext[1] = cols
+    var record = "set_attribute " + name + "\n" + _describe_array(name, src, 2, ext, dtype)
+    _keep(_LAST, record)
+    var names = _words("assignable")
+    for part in names.split(" "):  # small-loop(the canned assignable names: a few)
+        if String(part) == name:
+            return CAPI_OK
+    return _fail(CAPI_REFUSED, _words("not_assignable").replace("{class}", cls).replace("{name}", name))
+
+
 @export
 def mojolearn_estimator_clone(state: Int, family: Int, clone: Int) abi("C") -> Int:
     if family == 0 or clone == 0:
@@ -1715,6 +1892,28 @@ def _width(m: _Method, cols: Int) -> Int:
     return 1
 
 
+# the kept word's fields, as the core packs them (src/capi/mojolearn_core_capi.mojo `_KEPT_DTYPE_SHIFT`,
+# `_KEPT_RANK_SHIFT`, `_KEPT_FIELDS`): the presented dtype in bits 49 .. 56, the rank in 57 .. 58
+comptime _KEPT_DTYPE_SHIFT = 49
+comptime _KEPT_RANK_SHIFT = 57
+comptime _KEPT_FIELDS = (1023 << _KEPT_DTYPE_SHIFT) | H_CALL_KEEP_FORM
+
+
+def _plain_kept_op(op: Int) -> Bool:
+    """The operations whose form the core lets a caller keep (src/capi/mojolearn_core_capi.mojo `_plain_kept_op`)."""
+    return (op == H_OP_PREDICT or op == H_OP_PREDICT_PROBA or op == H_OP_DECISION or op == H_OP_TRANSFORM
+            or op == H_OP_INVERSE_TRANSFORM or op == H_OP_PREDICT_STD or op == H_OP_SCORE_SAMPLES)
+
+
+def _kept_word(rows: Int, width: Int, dtype: Int, rank: Int) -> Int:
+    """The kept word of a dst form of `rows` x `width`, `dtype`, `rank`, by the core's rule (`_kept_form_word`): 0 when
+    the form may not be kept (no rows, no width, a dtype outside 0 .. 255, a rank other than 1 or 2, a rank-1 form
+    wider than one)."""
+    if rows <= 0 or width <= 0 or dtype < 0 or dtype > 255 or (rank != 1 and rank != 2) or (rank == 1 and width != 1):
+        return 0
+    return H_CALL_CHECK_DST | H_CALL_KEEP_FORM | (dtype << _KEPT_DTYPE_SHIFT) | (rank << _KEPT_RANK_SHIFT)
+
+
 @export
 def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int,
                                x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, n_keywords: Int,
@@ -1757,9 +1956,39 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
         words[8] = Int64(m.rank)
         words[9] = Int64(n)
         words[10] = Int64(width if m.rank == 2 else 0)
+        if (flags & H_CALL_KEEP_FORM) != 0 and (flags & H_QUERY_MASK) == 0 and _plain_kept_op(op):
+            # a plain call's form may be kept (MOJOLEARN_CALL_KEEP_FORM): word 16 the negated kept word, the core's rule
+            # (src/capi/mojolearn_core_capi.mojo `_kept_form_word`: a dst form of positive extents, rank 1 or 2; 0 none)
+            words[16] = Int64(-_kept_word(n, width, m.call_dtype, m.rank))
         return CAPI_OK
     except error:
         return _fail(CAPI_REFUSED, String(error))
+
+
+def _raising_mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int,
+                                              cols: Int, x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int,
+                                              n_keywords: Int, keywords: Int, kinds: Int, numbers: Int, integers: Int,
+                                              tuples: Int, n_arrays: Int, form: Int) raises -> Int:
+    """THE FORM OF THE COMING CALL, ASKED WITH ITS KEYWORDS: an X given as its columns (the named values "X.0", "X.1",
+    ..) is sized as the core stacks it, float64 with as many columns as were named and a column's rows (its element
+    count integers[i], over numbers[i] when it is a matrix); then the form mojolearn_member_call_form answers. A call
+    given no column is answered exactly as mojolearn_member_call_form. No element is read."""
+    var n_columns = 0
+    var column_rows = 0
+    for i in range(n_keywords):  # small-loop(the call's keywords)
+        if keywords == 0 or _word(keywords, i) == 0:
+            continue
+        if _c_text(_word(keywords, i)).startswith("X."):
+            if n_columns == 0 and integers != 0:
+                var per = Int(_f64(numbers, i)) if numbers != 0 else 0
+                column_rows = _word(integers, i) // per if per > 0 else _word(integers, i)
+            n_columns += 1
+    if n_columns == 0:
+        return mojolearn_member_call_form(family, state, op, flags, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype,
+                                          n_keywords, form)
+    # (x 1: the columns stand for X, which the sizing call never reads; the columns are not keywords of the call)
+    return mojolearn_member_call_form(family, state, op, flags, 1, column_rows, n_columns, H_DTYPE_F64, y, y_rows,
+                                      y_cols, y_dtype, n_keywords - n_columns, form)
 
 
 @export
@@ -1779,6 +2008,38 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
     try:
         if not _live(state):
             return _dead_state(state)
+        if flags >= 0 and (flags & H_CALL_KEEP_FORM) != 0:
+            # a call made with a KEPT form's word (MOJOLEARN_CALL_KEEP_FORM), refused as the core refuses it
+            # (src/capi/mojolearn_core_capi.mojo mojolearn_member_call_named and `_dst_extents_refuse`): a word without
+            # the dst check, a query, an operation that keeps no form, other than one dst, keywords, arrays, no X, a y,
+            # or a table, sparse or TEXT X in the core's argument words; a dst whose extents or form are not the call's
+            # with MOJOLEARN_FORM_STALE, before anything is written. (A plain MOJOLEARN_CALL_CHECK_DST without a kept
+            # word is the core's extent check of an adapter's own dst: the stand-in sizes nothing and leaves it to the C
+            # program's cases.)
+            var kept = flags & (_KEPT_FIELDS | H_CALL_CHECK_DST)
+            var fields = flags & ~H_CALL_NOTICES & ~H_CALL_CHECK_DST & ~_KEPT_FIELDS
+            if ((flags & H_CALL_CHECK_DST) == 0 or (fields & H_QUERY_MASK) != 0 or not _plain_kept_op(op) or n_dst != 1
+                    or n_keywords != 0 or n_arrays != 0 or x == 0 or y != 0
+                    or (x_dtype & (H_X_TABLE | H_LAYOUT_SPARSE)) != 0 or (x_dtype & 255) == H_DTYPE_TEXT):
+                return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn core C API: a cached form requires one plain output, "
+                    + "dense X, and no y or keywords")
+            if dsts == 0 or _word(dsts, 0) == 0:
+                return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn core C API: a cached form requires a nonempty "
+                    + "destination")
+            var kept_slot = _stand_in()
+            var km = _method_for_call(kept_slot, op, fields)
+            var stale = km < 0 or kept_slot[].table.methods[km].output != H_OUTPUT_ROWS
+            if not stale:
+                ref m = kept_slot[].table.methods[km]
+                var width = _width(m, cols)
+                var dst_rank = _word(dst_ranks, 0) if dst_ranks != 0 else 0
+                var dst_shape = _word(dst_shapes, 0) if dst_shapes != 0 else 0
+                var dst_rows = _word(dst_shape, 0) if dst_shape != 0 and dst_rank >= 1 else 0
+                var dst_cols = _word(dst_shape, 1) if dst_shape != 0 and dst_rank >= 2 else 1
+                stale = (m.call_form != H_CALL_FORM_DST or _kept_word(rows, width, m.call_dtype, m.rank) != kept
+                         or dst_rows != rows or max(dst_cols, 1) != max(width, 1))
+            if stale:
+                return _fail(H_FORM_STALE, "ValueError: mojolearn core C API: the cached output form changed")
         if (n_dst >= 1 and dsts != 0 and _word(dsts, 0) != 0 and dst_ranks != 0 and dst_shapes != 0 and dst_dtypes != 0
                 and (_word(dst_dtypes, 0) & H_LAYOUT_STRIDED) == 0):
             var count = 1
@@ -1869,7 +2130,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
 def _state_blob(state: Int) raises -> String:
     """The stand-in's model file / state blob of live state `state`: the canned magic, NUL, the class name, NUL, then
     its stored values, each "key US kind US number bits (hex) US integer US has-text US text RS" (US 0x1F, RS 0x1E), so
-    a state loaded from it holds the values it was saved with (a pickle's get_params). Nothing else is encoded."""
+    a state loaded from it holds the values it was saved with (a pickle's get_params); a fitted state adds the row
+    "@fitted" (the shape its fit left), so the loaded state is fitted too. Nothing else is encoded."""
     var cls = _state_class(state)
     var blob = _words("file_magic") + chr(0) + cls + chr(0)
     var slot = _stand_in()
@@ -1883,6 +2145,11 @@ def _state_blob(state: Int) raises -> String:
             blob += _hex16(bitcast[DType.uint64](slot[].states[s].numbers[i])) + us
             blob += String(slot[].states[s].integers[i]) + us + ("1" if slot[].states[s].has_text[i] else "0") + us
             blob += slot[].states[s].texts[i] + chr(0x1E)
+        if slot[].states[s].fitted:
+            # the fitted mark and the shape the fit left, as one more row (key "@fitted": its integer the features,
+            # its number bits the outputs), so a state loaded from a fitted one answers its canned attributes
+            blob += String("@fitted") + us + "0" + us + _hex16(UInt64(slot[].states[s].outputs)) + us
+            blob += String(slot[].states[s].features) + us + "0" + us + chr(0x1E)
     shared_slot_unlock(word)
     return blob^
 
@@ -1950,7 +2217,11 @@ def _restore_values(handle: Int, bytes: Int, length: Int, cls: String) raises:
             continue
         var number = bitcast[DType.float64](_hex_word(String(parts[2])))
         shared_slot_lock(word)
-        if s >= 0:
+        if s >= 0 and String(parts[0]) == "@fitted":
+            slot[].states[s].fitted = True
+            slot[].states[s].features = atol(String(parts[3]))
+            slot[].states[s].outputs = Int(_hex_word(String(parts[2])))
+        elif s >= 0:
             slot[].states[s].set_value(String(parts[0]), atol(String(parts[1])), number, atol(String(parts[3])),
                                        String(parts[5]), String(parts[4]) == "1")
         shared_slot_unlock(word)

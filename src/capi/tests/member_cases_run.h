@@ -186,6 +186,8 @@ static int mc_column_matches(const char *word) {
     if (!strcmp(word, "gpu_fast")) return gpu && fast;
     if (!strcmp(word, "gpu_fast_cuda_hip"))
         return gpu && fast && (column_vendor == MOJOLEARN_VENDOR_CUDA || column_vendor == MOJOLEARN_VENDOR_HIP);
+    if (!strcmp(word, "gpu_cuda")) return gpu && column_vendor == MOJOLEARN_VENDOR_CUDA;
+    if (!strcmp(word, "gpu_hip")) return gpu && column_vendor == MOJOLEARN_VENDOR_HIP;
     return -1; /* a word this runner does not know: the case fails (never skipped silently) */
 }
 
@@ -881,6 +883,71 @@ static const void *mc_sparse_of(mc_case *c, int64_t s, const char *key, int64_t 
     return m;
 }
 
+/* a table X (conformance_cases.py `_table`) as the C library's descriptor: one mojolearn_table of one
+   MOJOLEARN_COLUMN_CELLS piece per column, each cell's exact kind as the case gives it (an integer or a boolean
+   MOJOLEARN_CELL_INTEGER with its value, a float MOJOLEARN_CELL_REAL with its bits, a text MOJOLEARN_CELL_TEXT with its
+   UTF-8 bytes, null MOJOLEARN_CELL_NONE); its rows and columns in *rows / *cols. Laid as given (kept by the case):
+   nothing is converted or checked here; what each cell is as a number or a category is the library's. NULL (printed)
+   on columns of different lengths */
+static const void *mc_table_of(mc_case *c, int64_t t, const char *key, int64_t *rows, int64_t *cols) {
+    const cr_record *r = c->r;
+    int64_t n_cols = cr_len(r, t), n_rows = cr_len(r, cr_first(r, t)), j = 0;
+    mojolearn_column *pieces =
+        (mojolearn_column *)mc_kept(&c->keep, cr_alloc((size_t)(n_cols > 0 ? n_cols : 1), sizeof(mojolearn_column)));
+    for (int64_t col = cr_first(r, t); col >= 0; col = cr_after(r, t, col), j++) {
+        if (cr_len(r, col) != n_rows) {
+            mc_fail(c, "table array %s: column %lld holds %lld rows, column 0 %lld", key, (long long)j,
+                    (long long)cr_len(r, col), (long long)n_rows);
+            return NULL;
+        }
+        size_t bytes = 0;
+        for (int64_t x = cr_first(r, col); x >= 0; x = cr_after(r, col, x))
+            if (cr_kind(r, x) == 's') bytes += strlen(cr_str(r, x));
+        unsigned char *tags = (unsigned char *)mc_kept(&c->keep, cr_alloc((size_t)(n_rows > 0 ? n_rows : 1), 1));
+        int64_t *aux = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)(n_rows > 0 ? n_rows : 1), sizeof(int64_t)));
+        int64_t *offsets = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)n_rows + 1, sizeof(int64_t)));
+        char *text = (char *)mc_kept(&c->keep, cr_alloc(bytes > 0 ? bytes : 1, 1));
+        int64_t i = 0, at = 0;
+        offsets[0] = 0;
+        for (int64_t x = cr_first(r, col); x >= 0; x = cr_after(r, col, x), i++) {
+            char kind = cr_kind(r, x);
+            aux[i] = 0;
+            if (kind == 's') {
+                size_t k = strlen(cr_str(r, x));
+                memcpy(text + at, cr_str(r, x), k);
+                at += (int64_t)k;
+                tags[i] = MOJOLEARN_CELL_TEXT;
+            } else if (kind == 'n') {
+                tags[i] = MOJOLEARN_CELL_NONE;
+            } else if (kind == 'd') {
+                double d = cr_number(r, x);
+                memcpy(&aux[i], &d, sizeof d);
+                tags[i] = MOJOLEARN_CELL_REAL;
+            } else {
+                aux[i] = cr_integer(r, x); /* an integer, or a boolean as 0 / 1 */
+                tags[i] = MOJOLEARN_CELL_INTEGER;
+            }
+            offsets[i + 1] = at;
+        }
+        mojolearn_column *p = &pieces[j];
+        memset(p, 0, sizeof *p);
+        p->kind = MOJOLEARN_COLUMN_CELLS;
+        p->feature = j;
+        p->rows = n_rows;
+        p->data = tags;
+        p->aux = aux;
+        p->text = text;
+        p->offsets = offsets;
+    }
+    mojolearn_table *table = (mojolearn_table *)mc_kept(&c->keep, cr_alloc(1, sizeof(mojolearn_table)));
+    memset(table, 0, sizeof *table);
+    table->rows = *rows = n_rows;
+    table->cols = *cols = n_cols;
+    table->n_pieces = n_cols;
+    table->pieces = pieces;
+    return table;
+}
+
 /* room for `more` arrays after the n in *out (capacity *cap): a larger array kept by the case, the n copied over (the
    old one stays kept until the case's end; no array is read through it after) */
 static void mc_arrays_room(mc_case *c, mc_array **out, int64_t n, int64_t *cap, int64_t more) {
@@ -1028,6 +1095,20 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array **out_p, int64_t *n_out)
             a->count = 0;
             continue;
         }
+        int64_t table = cr_get(r, e, "table");
+        if (table >= 0 && cr_kind(r, table) == 'a') {
+            /* a table X: its descriptor where the dense array would go, dtype MOJOLEARN_X_TABLE, rank 2 of its rows and
+               columns (the core reads the table's own counts) */
+            int64_t rows = 0, cols = 0;
+            a->data = mc_table_of(c, table, a->key, &rows, &cols);
+            if (a->data == NULL) return -1;
+            a->dtype = MOJOLEARN_X_TABLE;
+            a->rank = 2;
+            a->shape[0] = rows;
+            a->shape[1] = cols;
+            a->count = 0;
+            continue;
+        }
         const char *ref = cr_str(r, cr_get(r, e, "ref"));
         if (ref && *ref) {
             mc_field f;
@@ -1130,12 +1211,14 @@ static const char *mc_class(mc_case *c, int64_t state, const char *fallback) {
    dict, integers, texts) as the C API's arrays, kept by the case; *handles NULL unless an estimator list needs it.
    -1 (printed) on a kind or a ref this runner cannot pass. */
 static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *const **handles) {
+    /* ("object": MOJOLEARN_VALUE_OBJECT with its text, as mc_values_h passes a call value's) */
     static const char *const kinds[] = {"int", "float", "bool", "str", "None", "numbers", "array", "dict", "estimator",
-                                        "estimators", "integers", "texts"};
+                                        "estimators", "integers", "texts", "object"};
     static const int64_t codes[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL,
                                     MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_NUMBERS,
                                     MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_DICT, MOJOLEARN_VALUE_ESTIMATOR,
-                                    MOJOLEARN_VALUE_ESTIMATOR_LIST, MOJOLEARN_VALUE_INTEGERS, MOJOLEARN_VALUE_TEXTS};
+                                    MOJOLEARN_VALUE_ESTIMATOR_LIST, MOJOLEARN_VALUE_INTEGERS, MOJOLEARN_VALUE_TEXTS,
+                                    MOJOLEARN_VALUE_OBJECT};
     const cr_record *r = c->r;
     int64_t n = cr_len(r, list);
     cr_values_alloc(v, n);
@@ -1151,7 +1234,7 @@ static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *c
     for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e), j++) {
         const char *kind = cr_str(r, cr_get(r, e, "kind"));
         int64_t code = -1, value = cr_get(r, e, "value");
-        for (int k = 0; kind && k < 12; k++)
+        for (int k = 0; kind && k < (int)(sizeof codes / sizeof codes[0]); k++)
             if (!strcmp(kind, kinds[k])) code = codes[k];
         if (kind != NULL && !strcmp(kind, "tree")) {
             /* a nested value (`mc_value_tree`): the make goes through _new_with_handles, which takes its node words */
@@ -1171,7 +1254,7 @@ static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *c
             v->numbers[j] = (double)v->integers[j];
         } else if (code == MOJOLEARN_VALUE_FLOAT) {
             v->numbers[j] = cr_number(r, value);
-        } else if (code == MOJOLEARN_VALUE_TEXT) {
+        } else if (code == MOJOLEARN_VALUE_TEXT || code == MOJOLEARN_VALUE_OBJECT) {
             v->texts[j] = mc_text(c, cr_str(r, value));
         } else if (code == MOJOLEARN_VALUE_NUMBERS || code == MOJOLEARN_VALUE_ARRAY) {
             /* (cr_construct_values' form: an array's rows of `cols`, or a flat vector with cols 0) */
@@ -2432,7 +2515,9 @@ static int mc_word_known(const char *word) {
         "answered",
         /* every field of an earlier answer: as a call's named arrays (mc_every_field_arrays), and a round trip's
            comparison (mc_expect_every_field) */
-        "every_field"};
+        "every_field",
+        /* a table X of one CELLS piece per column (mc_table_of) */
+        "table"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;

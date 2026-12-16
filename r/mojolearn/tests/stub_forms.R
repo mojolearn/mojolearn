@@ -965,13 +965,24 @@ test_that("a sparse X from the Matrix package reaches the core by its descriptor
   expect_true(has(last_x(), "layout=sparse", "rows=3", "nnz=3", "counts=5,3,4"), info = last_x())
 })
 
+test_that("a plain fitted attribute is read by name in the core's presented form and stored dtype, R adding nothing", {
+  # (the stub answers the canned group "attributes" of src/capi/tests/stand_in/canned.json for a fitted state; a
+  # position attribute's base 1 is the core's, from the state's index base, so over the stub the canned 0 and 1 come
+  # back as given: R itself adds no base)
+  m <- fit(dbscan(eps = 0.5, min_samples = 2L), matrix(c(1, 2, 3, 4), nrow = 2))
+  idx <- attribute(m, "core_sample_indices_")
+  expect_identical(typeof(idx), "integer")
+  expect_identical(as.vector(idx), c(0L, 1L))
+  expect_identical(as.vector(attribute(m, "n_iter_")), 3L)  # (a bounded count, an int64 field: R's integer)
+  err <- tryCatch(attribute(dbscan(eps = 0.5, min_samples = 2L), "core_sample_indices_"), error = conditionMessage)
+  expect_true(grepl("NotFittedError", err), info = err)
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
-# does not give (an attribute, a method other than fit / predict / transform / predict_proba / score, a library
-# function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
+# does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)
 ml_forms_omitted <- c(
   "ParameterGrid's R protocols (length, [[ ]]): read the core's grid items (mojolearn_estimator_grid, not answered)",
-  "DBSCAN's core_sample_indices_ from 1: an attribute (mojolearn_estimator_attribute, not answered)",
   "get_depth, a method without X: the stub answers only fit, predict, transform, predict_proba and score",
   "PLS's transform of X and y, two outputs: the stub's transform has one",
   "get_feature_names_out's names: a method the stub does not answer",

@@ -142,16 +142,8 @@ def test_a_callable_budget_is_refused_without_calling_it():
     assert calls == []
 
 
-@pytest.mark.parametrize("name", ["ks_2samp", "mannwhitneyu"])
-def test_a_test_result_unpacks_and_reads_by_name(name):
-    x = np.array([0.1, 0.5, 0.9, 1.3, 2.0, 2.2], dtype=np.float32)
-    y = np.array([0.3, 1.1, 1.9, 2.5, 3.0, 3.4], dtype=np.float32)
-    res = getattr(ml, name)(x, y)
-    statistic, pvalue = res
-    assert statistic == res.statistic and pvalue == res.pvalue
-    assert isinstance(res.statistic, float) and isinstance(res.pvalue, float)
-    if hasattr(res, "_asdict"):
-        assert list(res._asdict())[:2] == ["statistic", "pvalue"]
+# (2026-12-15: test_a_test_result_unpacks_and_reads_by_name went to the Python forms test, the stand-in answering
+# ks_2samp and mannwhitneyu, and to member_cases_old_python.json py_a_two_sample_tests_statistic_of_vectors_is_one_value)
 
 
 def test_welch_refuses_a_callable_detrend_without_calling_it():

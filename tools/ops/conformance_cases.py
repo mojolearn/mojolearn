@@ -298,11 +298,17 @@ class MemberCaseError(ValueError):
 
 #: the column words: CASE_COLUMNS of gen_function_schema.py, plus cpu / gpu-agnostic mode words (an expectation or
 #: refusal that holds on one column only)
-COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast", "gpu_fast_cuda_hip")
+#: ("gpu_cuda" / "gpu_hip": a GPU library of that vendor, either mode: a member case whose expectation names the
+#: vendor's own words, member_cases_run.h mc_column_matches)
+COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast", "gpu_fast_cuda_hip", "gpu_cuda",
+           "gpu_hip")
 #: conformance_reader.h `cr_construct_values`' kinds (the E records' construct form); version 2 (lane cases2) adds the
 #: exact lists and a dict (an estimator construct value is `{param, ref}` / `{param, refs}`, normalized to the kinds
 #: "estimator" / "estimators")
-CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict", "tree")
+#: "object": MOJOLEARN_VALUE_OBJECT with its text, as a call value's (a value no parameter's kind takes: what a
+#: language hands for an object it cannot lay out, refused by the core in the parameter's words at construction)
+CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict", "tree",
+                   "object")
 #: gen_function_schema.py CASE_KINDS (a call value's kind); version 2 adds "dict" and "array" (a float64 vector or
 #: matrix value: a classes= / exog= / W= keyword); "estimator" / "estimators" are a ref's / refs' normalized kinds
 #: "tree": a nested value laid out as MOJOLEARN_VALUE_TREE from its "nodes" (V2 word "tree"); "object":
@@ -338,7 +344,12 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # ends with "."), in its own dtype and shape; an expectation {"of": "*", "same_as": "$k.*"} holds when the
             # call's answer and $k's hold the same field names and each field the same bits (a round trip: what was got
             # is what is set and got again)
-            "every_field")
+            "every_field",
+            # A TABLE X (generic input form, as "sparse"): an array {"key": K, "table": [[cells of column 0], ..]} is
+            # one mojolearn_table of one MOJOLEARN_COLUMN_CELLS piece per column, each cell's exact kind as given
+            # (`_table`; member_cases_run.h mc_table_of): mixed numbers and UTF-8 texts reach the core as a caller's
+            # data frame does
+            "table")
 #: the field word of EVERY_FIELD ("$k.*")
 EVERY_FIELD = "*"
 EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
@@ -411,7 +422,7 @@ REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column", "
 REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
               "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes", "flags"}
-ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse"}
+ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse", "table"}
 #: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
 #: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
 CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys", "nodes"}
@@ -685,8 +696,8 @@ def _construct(case, items, params, lenient, call=None):
             case.fail("float value %s is a number" % c["param"], call)
         elif kind == "bool" and not isinstance(value, bool):
             case.fail("bool value %s is true or false" % c["param"], call)
-        elif kind == "str" and not isinstance(value, str):
-            case.fail("str value %s is a text" % c["param"], call)
+        elif kind in ("str", "object") and not isinstance(value, str):
+            case.fail("%s value %s is a text" % (kind, c["param"]), call)
         out.append({"param": c["param"], "kind": kind, "value": None if kind == "None" else value,
                     "cols": cols if kind == "array" else 0})
     return out
@@ -859,6 +870,24 @@ DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32"
                "BOOL": 1, "DATETIME_NS": 8, "F16": 2}
 
 
+def _table(case, given, key, call):
+    """A TABLE X (capi/mojolearn_core.h mojolearn_table, MOJOLEARN_X_TABLE): its columns, each the list of its rows'
+    cells as the case gives them, laid by the runner as one MOJOLEARN_COLUMN_CELLS piece per column with each cell's
+    exact kind: an integer or a boolean (MOJOLEARN_CELL_INTEGER), a float (MOJOLEARN_CELL_REAL), a text
+    (MOJOLEARN_CELL_TEXT, its UTF-8 bytes), null (MOJOLEARN_CELL_NONE). Every column holds the same number of rows (at
+    least one). Nothing about what the cells mean is checked (that is the library's)."""
+    if not isinstance(given, list) or not given or not all(isinstance(col, list) for col in given) or \
+            len({len(col) for col in given}) != 1 or not given[0]:
+        case.fail("table array %s is a list of columns, each a list of the same number (at least one) of cells" % key,
+                  call)
+    for col in given:
+        if not all(cell is None or isinstance(cell, (bool, int, float, str)) for cell in col):
+            case.fail("table array %s's cells are numbers, booleans, texts or null" % key, call)
+    case.elements += sum(len(col) for col in given)
+    case.words.add("table")
+    return given
+
+
 def _sparse(case, given, key, call):
     """A sparse array (the C descriptor's parts, laid as given): {layout (csr / csc / coo), rows, cols, nnz, indptr,
     indices, data (each {dtype, data}: a CSR / CSC's pointers, its indices, its values; COO: row, col, values),
@@ -979,6 +1008,13 @@ def _arrays(case, items, method, call, lenient=False, function=None):
                 case.fail("sparse array %s is {key, sparse}" % key, call)
             out.append({"key": key, "to": to, "dtype": "", "shape": [], "data": [], "ref": "",
                         "sparse": _sparse(case, a["sparse"], key, call)})
+            continue
+        if "table" in a:
+            if set(a) - {"key", "table"} or function is not None:
+                case.fail("table array %s is {key, table}, an input of a method (function_smoke.c reads no table)"
+                          % key, call)
+            out.append({"key": key, "to": to, "dtype": "", "shape": [], "data": [], "ref": "",
+                        "table": _table(case, a["table"], key, call)})
             continue
         if "ref" in a:
             match = OUT_REF_RE.match(a["ref"]) if isinstance(a["ref"], str) else None

@@ -1610,6 +1610,18 @@ scikit-learn = "*"
 # 2026-11-19: tools/test_lgbm_lossguide_mapping.py checks the gbdt-lossguide race mapping on a real LightGBM
 # read-back; without lightgbm here it skipped at import in every tool-tests run (pytest rc 5, run 44631147232).
 lightgbm = "*"
+# 2026-12-15: the Python forms test's data-frame, Arrow and single-cell lines (python_capi/tests/test_stub_forms.py:
+# a pandas / Polars frame, an Arrow table and array, an AnnData / MuData object reach the stand-in library as the
+# adapter lays them out) and the verify smoke's adapter test files need these on the laptop; a test that needs one that
+# is not installed is red, never skipped (AGENTS.md "All testing is in verify"). anndata and mudata at the floors of
+# the package's `anndata` extra (python_capi/pyproject.toml); h5py is anndata's file reader; pandas, pyarrow and polars
+# have no extra (the adapter reads them by their public protocols).
+pandas = "*"
+pyarrow = "*"
+polars = "*"
+h5py = "*"
+anndata = ">=0.10"
+mudata = ">=0.2"
 
 [feature.test.pypi-dependencies]
 # 2026-10-20: the torch-reference tests skipped on the Mac

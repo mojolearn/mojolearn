@@ -1359,6 +1359,9 @@ def test_an_unfitted_estimator_pickles_unfitted():
     restored = pickle.loads(pickle.dumps(model))
     assert type(restored) is ml.RandomForestClassifier and not restored.__sklearn_is_fitted__()
     assert restored.get_params(deep=False).keys() == model.get_params(deep=False).keys()
+    # (old test_boundary_pickle_clone.py test_an_unfitted_estimator_pickles_with_its_params: the values too, read from
+    # the loaded state, whose blob carries the values the construction gave)
+    assert restored.get_params(deep=False) == model.get_params(deep=False)
 
 
 @pytest.mark.parametrize("name, kw, fit", _FAMILIES, ids=[f[0] for f in _FAMILIES])
@@ -1447,6 +1450,11 @@ def test_a_query_leaves_the_estimators_public_namespace():
     model = ml.DBSCAN(eps=0.25, min_samples=2, prediction_data=True).fit(_FX)
     before = dict(vars(model))
     model.predict(_FX[:2])
+    assert before.keys() == vars(model).keys()
+    assert all(vars(model)[name] is value for name, value in before.items())
+    # (old test_boundary_lifetime.py: a second query of another shape, whose form the package keeps beside the first,
+    # rebinds nothing either)
+    model.predict(_FX[2:5])
     assert before.keys() == vars(model).keys()
     assert all(vars(model)[name] is value for name, value in before.items())
 
@@ -2160,3 +2168,342 @@ def test_importing_the_package_imports_no_framework():
     done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip().splitlines()[-1] == "[]"
+
+
+# ---- H. FITTED ATTRIBUTES (old test_runtime.py, test_boundary_returned_objects.py, test_boundary_lifetime.py,
+# test_boundary_pickle_clone.py): each read BY NAME from the core at its first read after a fit, in the form the core
+# presents, kept in the instance until the next fit; an assignment is the core's set_attribute. Over the stand-in the
+# values are canned (src/capi/tests/stand_in/canned.json group "attributes"); the values a fit learns and the dtype and
+# shape the core presents for each class are the C program's (member_cases_old_python.json) and verify's.
+
+def test_an_unfitted_attribute_is_not_there():
+    # (old test_runtime.py test_an_unfitted_attribute_is_not_there; test_boundary_returned_objects.py
+    # test_fit_loop_before_fit_raises_as_the_other_fitted_attributes)
+    for make in (lambda: ml.KMeans(n_clusters=2), lambda: ml.MiniBatchKMeans(n_clusters=2)):
+        m = make()
+        with pytest.raises(AttributeError) as info:
+            m.cluster_centers_
+        assert isinstance(info.value, ml.NotFittedError)
+        assert rt.core_text(info.value).startswith("NotFittedError: ")
+        assert not hasattr(m, "n_iter_") and not hasattr(m, "fit_loop_")
+        assert hasattr(m.fit(_FX), "cluster_centers_")
+
+
+def test_attributes_are_read_by_name_kept_read_only_and_cleared_by_a_fit():
+    # (old test_runtime.py test_attributes_by_name_and_their_cache; test_boundary_lifetime.py
+    # test_a_fitted_array_is_read_only_and_a_replacement_of_its_values_keeps_the_answers, the read-only half)
+    m = ml.KMeans(n_clusters=2).fit(_FX)
+    centers = m.cluster_centers_
+    assert type(centers) is np.ndarray and centers.dtype == np.float64 and centers.shape == (2, 2)
+    assert centers.tolist() == [[0.5, 1.5], [2.5, 3.5]]
+    assert m.cluster_centers_ is centers  # kept after the first read
+    with pytest.raises(ValueError):
+        np.asarray(centers)[...] = 0  # read-only: a write would change nothing the model answers
+    assert type(m.n_iter_) is int and m.n_iter_ == 3
+    assert type(m.inertia_) is float and m.inertia_ == 2.5
+    assert m.n_features_in_ == 2
+    m.fit(_FX + 1.0)  # a fit clears the kept values
+    assert m.cluster_centers_ is not centers
+
+
+def test_without_numpy_an_attribute_is_the_packages_array(monkeypatch):
+    # (old test_runtime.py test_without_numpy_an_attribute_is_an_array)
+    m = ml.KMeans(n_clusters=2)
+    monkeypatch.setattr(rt, "_np", None)
+    view = memoryview(pyarray("d", _RX.ravel().tolist())).cast("B").cast("d", _RX.shape)
+    centers = m.fit(view).cluster_centers_
+    assert isinstance(centers, ml.Array) and centers.shape == (2, 2)
+    assert centers.tolist() == [[0.5, 1.5], [2.5, 3.5]]
+
+
+def test_an_attribute_keeps_its_stored_dtype_and_a_scalar_is_a_python_number():
+    # (old test_boundary_returned_objects.py test_dbscan_returns_the_model_labels_and_int32_core_indices,
+    # test_linear_svr_scalar_attributes_are_python_numbers, test_a_manifold_returns_itself_and_float32_arrays: the array
+    # in the dtype the core stores it, a rank-0 attribute a Python int or float by that dtype)
+    db = ml.DBSCAN(eps=0.25, min_samples=2, prediction_data=True).fit(_FX)
+    assert np.asarray(db.core_sample_indices_).dtype == np.int32 and db.components_.shape == (2, 2)
+    svr = ml.LinearSVR(fit_intercept=False, max_iter=200, random_state=0).fit(_FX, _FY)
+    assert type(svr.objective_) is float and type(svr.retcode_) is int and svr.n_features_in_ == 2
+    assert svr.coef_.dtype == np.float32 and svr.coef_.shape == (1, 2)
+    for name in ("ClassicalMDS", "Isomap", "TSNE"):
+        model = getattr(ml, name)()
+        assert model.fit(_FX) is model
+        assert model.embedding_.dtype == np.float32
+
+
+def test_a_fitted_attribute_keeps_its_bytes_after_the_model_is_dropped_and_a_copy_does_not_alias():
+    # (old test_boundary_lifetime.py test_fitted_arrays_keep_their_bytes_after_the_model_is_dropped;
+    # test_boundary_pickle_clone.py test_a_deep_copy_copies_and_does_not_alias; test_boundary_returned_objects.py
+    # test_linear_svr_scalar_attributes_are_python_numbers' pickled copy read after the original is closed)
+    model = ml.PCA(n_components=2).fit(_FX)
+    held = {name: getattr(model, name) for name in ("components_", "mean_")}
+    want = {name: np.asarray(value).tobytes() for name, value in held.items()}
+    twin = copy.deepcopy(model)
+    restored = pickle.loads(pickle.dumps(model))
+    for name in held:
+        assert getattr(twin, name) is not held[name] and np.asarray(getattr(twin, name)).tobytes() == want[name]
+    model.close()
+    del model
+    gc.collect()
+    assert {name: np.asarray(value).tobytes() for name, value in held.items()} == want
+    assert np.asarray(restored.components_).tobytes() == want["components_"]  # the copy is fitted on its own
+
+
+def test_an_assigned_attribute_reaches_the_core_described_and_clears_the_kept_read():
+    # (old test_boundary_returned_objects.py test_assigned_fitted_arrays_are_the_models; test_boundary_lifetime.py
+    # test_replaced_centers_answer_the_next_query_and_are_detached and the replacement half of
+    # test_a_fitted_array_is_read_only_and_a_replacement_of_its_values_keeps_the_answers: the array goes as the caller's
+    # memory described (THE COPY RULE), the core converts and copies it once, a kept read of it is dropped, and the
+    # package keeps no reference to it; that the next call uses it is the core's, which the case runner cannot ask yet:
+    # it has no set_attribute call)
+    sampler = ml.SkewedChi2Sampler(n_components=3, random_state=0).fit(_FX)
+    before = sampler.random_weights_
+    w = np.full((2, 3), 0.25, dtype=np.float32)
+    sampler.random_weights_ = w
+    got = line(last_call(), "array random_weights_")
+    assert last_call().startswith("set_attribute random_weights_") and "layout=strided" in got and "shape=2x3" in got
+    assert "sum=1.5" in got, got
+    assert sampler.random_weights_ is not before  # the kept read is stale: read again from the core
+    ref = weakref.ref(w)
+    del w
+    gc.collect()
+    assert ref() is None  # the package holds no reference to the assigned array
+    ml.BatchNorm1d(2).running_mean_ = np.array([1.0, 2.0], dtype=np.float32)
+    assert "shape=2" in line(last_call(), "array running_mean_") and "sum=3" in line(last_call(), "array running_mean_")
+    m = ml.KMeans(n_clusters=2).fit(_FX)
+    with pytest.raises(AttributeError, match="cannot be assigned"):
+        m.inertia_ = np.zeros(1)  # the core's refusal of an attribute it does not take, in its words
+
+
+# ---- I. calls whose sizing the package does itself (old test_predict_dispatch.py)
+
+def test_columns_are_packed_once_for_sizing_and_execution(monkeypatch):
+    # (old test_predict_dispatch.py: X given as its columns goes as the named arrays "X.0", "X.1", laid out once for
+    # the sizing ask (mojolearn_member_call_form_named) and the call; that the core stacks them as X is the C program's
+    # src/capi/tests/smoke_core_asks.h ca_columns_form)
+    model = ml.LinearRegression().fit(_RX[:, :2], _FY)
+    packed = []
+    pack = rt._Named.c
+
+    def count(named):
+        if b"X.0" in named.keys:
+            packed.append(tuple(named.keys))
+        return pack(named)
+
+    monkeypatch.setattr(rt._Named, "c", count)
+    got = model.predict(rt._Columns((_RX[:, 0], _RX[:, 1])))
+    assert packed == [(b"X.0", b"X.1")]
+    assert np.asarray(got).shape == (6,)
+    monkeypatch.setattr(rt._Named, "c", pack)
+    record = call("stub.last")
+    assert "kind=ARRAY" in line(record, "value X.0") and "kind=ARRAY" in line(record, "value X.1")
+
+
+def test_array_keyword_sized_and_passed_to_a_result(monkeypatch):
+    # (old test_predict_dispatch.py, as it was: the sizing and the call are replaced, so no library answers here)
+    model = ml.Sequential()
+    called = []
+
+    def size(*args):
+        assert args[-2] == 1
+        args[-1][7] = rt._W["CALL_FORM_RESULT"]
+        return 0
+
+    def call_named(*args):
+        # mojolearn_member_call_named's handles argument is at 21, so the keyword array count is 22, its keys 23 and the
+        # dst count 28
+        assert args[22] == 1 and args[23][0] == b"lengths"
+        assert args[28] == 0 and args[-1] is not None
+        called.append(True)
+        return 0
+
+    monkeypatch.setattr(rt, "_member_call_form", size)
+    monkeypatch.setattr(rt, "_member_call_named", call_named)
+    model.predict(np.ones((2, 1), np.float32), lengths=np.array([2], np.int64))
+    assert called == [True]
+
+
+def test_cached_call_retries_only_a_prewrite_stale_form(monkeypatch):
+    # (old test_predict_dispatch.py, over the stand-in: its sizing answers word 16 for a plain call, so the form is kept,
+    # and it refuses a kept dst of other rows with MOJOLEARN_FORM_STALE before writing, as the core does)
+    x = np.ascontiguousarray(_RX[:, :2])
+    model = ml.LinearRegression().fit(x, _FY)
+    expected = np.asarray(model.predict(x))
+    calls = []
+    size, call_named = rt._member_call_form, rt._member_call_named
+
+    def sized(*args):
+        calls.append("size")
+        return size(*args)
+
+    def called(*args):
+        calls.append("call")
+        return call_named(*args)
+
+    monkeypatch.setattr(rt, "_member_call_form", sized)
+    monkeypatch.setattr(rt, "_member_call_named", called)
+    np.testing.assert_array_equal(model.predict(x), expected)
+    assert calls == ["call"]  # the kept form: no sizing ask
+    # a larger stale destination: the core refuses it before writing, the package sizes again and retries once
+    calls.clear()
+    _, form = next(iter(model.__dict__["_forms"].values()))
+    form[0] += 1
+    form[4] += 1
+    form[9] += 1
+    np.testing.assert_array_equal(model.predict(x), expected)
+    assert calls == ["call", "size", "call"]
+
+    def refused(*args):
+        calls.append("call")
+        return 1
+
+    monkeypatch.setattr(rt, "_member_call_named", refused)
+    monkeypatch.setattr(rt, "_text_of_error", lambda *args: rt._python_words("ValueError: input refused"))
+    calls.clear()
+    with pytest.raises(ValueError, match="input refused"):
+        model.predict(x)
+    assert calls == ["call"]  # any other refusal is raised, never retried
+
+
+def test_an_imported_models_file_text_and_mixed_rows_reach_the_core():
+    # (old test_catboost_import.py, the Python half: the path and the text go as the core's TEXT values, rows of
+    # numbers and UTF-8 text, as lists or an object matrix, go as ONE table X, and predict's keywords as given; the
+    # model's answers are the core's: src/checks/native_tests/xtrees_tree_import_check.mojo
+    # test_catboost_exported_models, tests/native/parity_b_trees_check.mojo, member_cases_old_python.json
+    # py_imported_tree_* and py_a_malformed_catboost_json_*)
+    from_path = ml.ImportedTreeModel(model_file="/models/onehot.json")
+    assert "text=/models/onehot.json" in line(last_call(), "value model_file")
+    ml.ImportedTreeModel(model_str="{}", format="catboost")
+    assert "kind=TEXT" in line(last_call(), "value model_str") and "text=catboost" in line(last_call(), "value format")
+    rows = [[0, "rouge"], [0, "blå"], [1, "緑"], [0, "new"]]
+    for X in (rows, np.array(rows, dtype=object)):
+        from_path.predict(X, output_margin=True, strict_shape=True)
+        record = call("stub.last")
+        got = line(record, "array X")
+        assert "layout=table" in got and "shape=4x2" in got, got
+        assert "kind=BOOL" in line(record, "value output_margin") and "kind=BOOL" in line(record, "value strict_shape")
+
+
+def test_a_json_text_answer_is_its_python_value_and_a_new_one_per_call():
+    # (old test_runtime_functions.py, the Python half: runtime_report, numeric_mode, vendor, gpu_arch, numeric_profiles
+    # and numeric_profile_measured answer the JSON text of their Python value, decoded here once per call, so changing
+    # one answer changes no later one; a TEXT answer of one value is its str. The values are the C program's:
+    # function_conformance_f9.json and member_cases_old_python.json py_runtime_report_*, py_numeric_profiles_*)
+    text = '{"vendor": "cpu", "numeric_mode": "identical", "cpu_only": true, "gpu_arch": null, "fallbacks": []}'
+    first, second = rt._decode_text(text, "json"), rt._decode_text(text, "json")
+    assert first == {"vendor": "cpu", "numeric_mode": "identical", "cpu_only": True, "gpu_arch": None, "fallbacks": []}
+    assert first is not second
+    first["vendor"] = "changed"
+    assert second["vendor"] == "cpu"
+    assert rt._decode_text('"identical"', "json") == "identical" and rt._decode_text("null", "json") is None
+    assert rt._decode_text("{}", "json") == {}
+    assert rt._decode_text(np.array(["fp32_v1"], dtype=object), "utf8") == "fp32_v1"
+    # lowbit.FORMATS is the package's tuple of exactly the formats lowbit.pack takes
+    assert tuple(ml.lowbit.FORMATS) == ("float32", "bfloat16", "int8")
+
+
+def test_gpu_plugins_writes_the_install_commands():
+    # (old test_boundary_returned_objects.py, as it was: the package's own gpu_plugins module, no core call)
+    gp = ml.gpu_plugins
+    assert gp.vendors() == ("cuda", "hip")
+    assert gp.plugin("cuda")["distribution"] == "mojolearn-nvidia" and gp.by_profile("amd") == "hip"
+    assert gp.install_command("mojolearn-nvidia", "1.0.0") == 'pip install "mojolearn-nvidia==1.0.0"'
+    assert gp.reinstall_command("1.0.0") == 'pip install --force-reinstall "mojolearn-core==1.0.0"'
+    assert gp.meta_requirements("1.0.0") == ["mojolearn-core==1.0.0", "mojolearn-nvidia==1.0.0",
+                                             "mojolearn-amd==1.0.0"]
+    assert gp.core_requirements("1.0.0") == []
+
+
+@pytest.mark.parametrize("name", ["ks_2samp", "mannwhitneyu"])
+def test_a_test_result_unpacks_and_reads_by_name(name):
+    # (old test_boundary_returned_objects.py: the result object unpacks to (statistic, pvalue) and reads them by name;
+    # that a one-dimensional sample's statistic is one Python float is the core's form of the answer)
+    x = np.array([0.1, 0.5, 0.9, 1.3, 2.0, 2.2], dtype=np.float32)
+    y = np.array([0.3, 1.1, 1.9, 2.5, 3.0, 3.4], dtype=np.float32)
+    res = getattr(ml, name)(x, y)
+    statistic, pvalue = res
+    assert np.array_equal(np.asarray(statistic), np.asarray(res.statistic))
+    assert np.array_equal(np.asarray(pvalue), np.asarray(res.pvalue))
+    if hasattr(res, "_asdict"):
+        assert list(res._asdict())[:2] == ["statistic", "pvalue"]
+
+
+def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
+    # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
+    # a str where a list of str is taken, is no array: refused in Python's words before any C call; the descriptors'
+    # values are the C program's, member_cases_old_python.json py_chem_fingerprint_counts_and_descriptors)
+    with pytest.raises(TypeError):
+        ml.chem.molecular_descriptors(["CC"], names="TPSA")
+
+
+# ---- J. THE TABLE X (old test_gbdt_categorical_inputs.py): which piece each column of a numpy, pandas, Arrow or Polars
+# X becomes (the stand-in records the table's pieces, src/capi/tests/stand_in/stand_in.mojo `_table_pieces`:
+# <KIND>@<feature>:<rows>, a CODES / FIXED_TEXT piece's flags, a CELLS piece's cell tags). What the core keys, fits and
+# refuses from them is the C program's (member_cases_old_python.json py_gbdt_table_*) and the core's checks. pandas,
+# pyarrow and polars are in the test environment (pixi.toml [feature.test]): a missing one fails here, never skips.
+
+_TCAT = ["red", "green", "blue", "teal", "red", "green", "blue", "teal"]
+_TNUM = [0.5, -1.25, 2.0, 0.0, 1.5, -0.5, 3.25, -2.0]
+_TY = np.arange(8, dtype=np.float32) % 4
+
+
+def _table_x(X):
+    """The record of GradientBoosting(cat_features=[0]).fit(X, y)'s X."""
+    ml.GradientBoosting(n_estimators=8, max_depth=3, cat_features=[0]).fit(X, _TY)
+    return line(call("stub.last"), "array X")
+
+
+def test_numpy_object_columns_are_cells_and_unicode_or_bytes_columns_fixed_text():
+    X = np.empty((8, 2), dtype=object)
+    X[:, 0] = _TCAT
+    X[:, 1] = _TNUM
+    got = _table_x(X)
+    assert "layout=table" in got and "shape=8x2" in got and "pieces=CELLS@0:8:TTTTTTTT,CELLS@1:8:RRRRRRRR" in got, got
+    wide = np.empty((8, 4), dtype=object)  # a strided object view is read through its own strides
+    wide[:, 0] = _TCAT
+    wide[:, 2] = _TNUM
+    assert "pieces=CELLS@0:8:TTTTTTTT,CELLS@1:8:RRRRRRRR" in _table_x(wide[:, ::2])
+    U = np.array([[_TCAT[i], repr(_TNUM[i])] for i in range(8)])  # numeric text: the core parses it
+    got = _table_x(U)
+    assert "pieces=FIXED_TEXT@0:8:%d,FIXED_TEXT@1:8:%d" % (rt._FIXED_UCS4, rt._FIXED_UCS4) in got, got
+    assert "pieces=FIXED_TEXT@0:8:0,FIXED_TEXT@1:8:0" in _table_x(U.astype("S"))
+    rows = [[_TCAT[i], _TNUM[i]] for i in range(8)]  # list rows: one CELLS piece a column
+    assert "pieces=CELLS@0:8:TTTTTTTT,CELLS@1:8:RRRRRRRR" in _table_x(rows)
+
+
+def test_pandas_columns_are_cells_codes_or_arrow_by_their_dtype():
+    import pandas as pd
+
+    def frame(column):
+        return pd.DataFrame({"c": column, "x": _TNUM})
+
+    got = _table_x(frame(pd.Series(_TCAT, dtype=object)))
+    assert "pieces=CELLS@0:8:TTTTTTTT,NUMBERS@1:8" in got, got
+    got = _table_x(frame(pd.Series(_TCAT, dtype="category")))
+    assert "pieces=CODES@0:8:0,NUMBERS@1:8" in got, got  # the codes; the categories are the piece's own pieces
+    missing = list(_TCAT)
+    missing[1] = None
+    got = _table_x(frame(pd.Series(missing, dtype=object)))
+    assert "pieces=CELLS@0:8:TNTTTTTT" in got, got  # a missing cell is its own kind: the core makes it one category
+    got = _table_x(frame(pd.Series(_TCAT, dtype=pd.StringDtype("pyarrow"))))
+    assert "pieces=ARROW@0:8" in got, got  # an Arrow-backed column by its chunk, by pointer
+    codes = pd.DataFrame({"c": pd.Series([i % 4 for i in range(8)], dtype="category"), "x": _TNUM})
+    assert "pieces=CODES@0:8:0,NUMBERS@1:8" in _table_x(codes)  # numeric categories: still codes and categories
+
+
+def test_arrow_and_polars_columns_are_arrow_pieces_by_chunk():
+    import polars as pl
+    import pyarrow as pa
+    got = _table_x(pa.table({"c": pa.array(_TCAT), "x": pa.array(_TNUM)}))
+    assert "shape=8x2" in got and "pieces=ARROW@0:8,ARROW@1:8" in got, got
+    got = _table_x(pa.table({"c": pa.array(_TCAT, type=pa.large_string()), "x": pa.array(_TNUM)}))
+    assert "pieces=ARROW@0:8,ARROW@1:8" in got, got
+    chunked = pa.table({"c": pa.chunked_array([_TCAT[:3], _TCAT[3:]]), "x": pa.chunked_array([_TNUM[:3], _TNUM[3:]])})
+    got = _table_x(chunked)
+    assert got.count("ARROW@0:") == 2 and "ARROW@0:3" in got and "ARROW@0:5" in got, got  # one piece a chunk
+    got = _table_x(pa.table({"c": pa.array(_TCAT), "x": pa.array(_TNUM)}).slice(2, 5))
+    assert "shape=5x2" in got and "ARROW@0:5" in got, got  # a slice's offset is the core's to read
+    got = _table_x(pa.table({"c": pa.array(_TCAT).dictionary_encode(), "x": pa.array(_TNUM)}))
+    assert "pieces=ARROW@0:8,ARROW@1:8" in got, got  # a dictionary column as Arrow gives it
+    got = _table_x(pl.DataFrame({"c": _TCAT, "x": _TNUM}))
+    assert "shape=8x2" in got and got.count("ARROW@") == 2, got

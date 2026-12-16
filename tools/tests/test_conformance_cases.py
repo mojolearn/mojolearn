@@ -519,6 +519,27 @@ def test_inout_verify_call_is_stated_and_refusal_lanes_are_no_state():
     assert not cc._refused_lane_call(dict(lane, expect_refusal=""), "step_accumulated")
 
 
+def test_a_table_x_names_its_word_and_keeps_its_cells():
+    # (a table X: its columns as given, each cell's kind kept for the runner's CELLS pieces; member_cases_run.h
+    # mc_table_of)
+    columns = [[0, 0.5, True, None], ["rouge", "blå", "緑", "new"]]
+    case = {"name": "c", "fixture": "f", "estimator": "Net",
+            "calls": [{"method": "forward", "arrays": [{"key": "ids", "table": columns}]}]}
+    rec = cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)[0]
+    assert "table" in rec["words"]
+    (whole,) = rec["calls"][0]["arrays"]
+    assert whole["table"] == columns and whole["dtype"] == "" and whole["to"] == "block"
+
+
+@pytest.mark.parametrize("table", [[], [[]], [[1, 2], [3]], [[1, [2]]], "X"])
+def test_a_table_x_is_refused_unless_its_columns_hold_cells(table):
+    case = {"name": "c", "fixture": "f", "estimator": "Net",
+            "calls": [{"method": "forward", "arrays": [{"key": "ids", "table": table}]}]}
+    with pytest.raises(cc.MemberCaseError) as err:
+        cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)
+    assert "table array ids" in str(err.value)
+
+
 @pytest.mark.parametrize("call, words", [
     ({"method": "forward", "arrays": [{"key": "ids", "ref": "$a.*"}]}, "whose arrays the caller names"),
     ({"method": "load_state_dict", "arrays": [{"key": "", "ref": "$zz.*"}]}, "whose arrays the caller names"),
