@@ -62,6 +62,10 @@ from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, cut_llama_marks, gpu_
 
 # ------------------------------------------------------------------ the device table
 
+comptime RANK_RULE_IDS = 0          # ranks are ids, the whole pre-token looked up first (tiktoken's rule)
+comptime RANK_RULE_PAIRS = 1        # the pair rule (tokenizer/impl/ranks.mojo `RankTable.prio`), no whole lookup
+comptime RANK_RULE_PAIRS_WHOLE = 2  # the pair rule after the whole lookup (the file's ignore_merges)
+
 
 struct VocabGpuTable(Movable):
     """A Tokenizer's device-resident tables, uploaded once at construction with device='gpu'."""
@@ -77,6 +81,10 @@ struct VocabGpuTable(Movable):
     var sp_id: DeviceBuffer[DType.int64]
     var sp_special: DeviceBuffer[DType.int64]
     var added_of: DeviceBuffer[DType.int64]
+    var tprio: DeviceBuffer[DType.int64]
+    var tleft: DeviceBuffer[DType.int64]
+    var rank_rule: Int
+    """RANK_RULE_*: ranks are ids (whole pre-token first), or the pair rule with or without the whole lookup."""
     var mask: Int
     var ntok: Int
     var nsp: Int
@@ -89,8 +97,11 @@ struct VocabGpuTable(Movable):
         out self, ctx: DeviceContext, arena_addr: Int, arena_bytes: Int, off_addr: Int, len_addr: Int,
         ntok: Int, buckets_addr: Int, nbuckets: Int, mask: Int, sp_arena_addr: Int, sp_arena_bytes: Int,
         sp_off_addr: Int, sp_len_addr: Int, sp_id_addr: Int, sp_special_addr: Int, nsp: Int, added_of_addr: Int,
-        nadded: Int, pattern: Int, digits: Int,
+        nadded: Int, pattern: Int, digits: Int, prio_addr: Int, left_addr: Int, rank_rule: Int,
     ) raises:
+        if rank_rule != RANK_RULE_IDS and rank_rule != RANK_RULE_PAIRS and rank_rule != RANK_RULE_PAIRS_WHOLE:
+            raise Error("tokenizer (gpu): unknown rank rule code " + String(rank_rule))
+        self.rank_rule = rank_rule
         if pattern != PATTERN_GPT2 and pattern != PATTERN_LLAMA3 and pattern != PATTERN_QWEN2:
             raise Error("tokenizer (gpu): unknown pattern code " + String(pattern))
         if digits != DIGITS_NONE and digits != DIGITS_INDIVIDUAL and digits != DIGITS_CONTIGUOUS:
@@ -120,6 +131,10 @@ struct VocabGpuTable(Movable):
         self.sp_id = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.sp_special = ctx.enqueue_create_buffer[DType.int64](max(nsp, 1))
         self.added_of = ctx.enqueue_create_buffer[DType.int64](max(nadded, 1))
+        # the pair rule's tables (one word per id), uploaded only when the rule is on
+        var nrule = ntok if rank_rule != RANK_RULE_IDS else 0
+        self.tprio = ctx.enqueue_create_buffer[DType.int64](max(nrule, 1))
+        self.tleft = ctx.enqueue_create_buffer[DType.int64](max(nrule, 1))
         _up8(ctx, self.arena, arena_addr, arena_bytes)
         _up64(ctx, self.toff, off_addr, ntok)
         _up64(ctx, self.tlen, len_addr, ntok)
@@ -130,6 +145,9 @@ struct VocabGpuTable(Movable):
         _up64(ctx, self.sp_id, sp_id_addr, nsp)
         _up64(ctx, self.sp_special, sp_special_addr, nsp)
         _up64(ctx, self.added_of, added_of_addr, nadded)
+        if nrule > 0:
+            _up64(ctx, self.tprio, prio_addr, nrule)
+            _up64(ctx, self.tleft, left_addr, nrule)
         # The caller's host spans are read by the copies above until the context runs them.
         ctx.synchronize()
 
@@ -451,6 +469,8 @@ def vocab_gpu_encode_device(
     ctx.enqueue_function[gpu_merge_kernel](
         text, _p64(d_offs), Int64(ndocs), Int64(n), _p8(tflag), _p8(t.arena), _p64(t.toff), _p64(t.tlen),
         _p64(t.buckets), Int64(t.mask), Int64(-1), _p32(bnd), _p32(outi), _p32(cnt), st,
+        _p64(t.tprio), _p64(t.tleft), Int64(0) if t.rank_rule == RANK_RULE_IDS else Int64(1),
+        Int64(0) if t.rank_rule == RANK_RULE_PAIRS else Int64(1),
         grid_dim=nblk, block_dim=BPE_TPB,
     )
     if has_sp:
@@ -489,7 +509,7 @@ def vocab_gpu_load(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     of the `VocabGpuTable`) is the result."""
     var ctx = bpe_gpu_ctx()
     var table = VocabGpuTable(ctx, a[0], p[0], a[1], a[2], p[1], a[3], p[2], p[3], a[4], p[4], a[5], a[6],
-                              a[7], a[9], p[5], a[8], p[6], p[7], p[8])
+                              a[7], a[9], p[5], a[8], p[6], p[7], p[8], a[10], a[11], p[9])
     var slot = alloc[VocabGpuTable](1)
     slot.unsafe_write(table^)
     return Int(slot)
@@ -504,11 +524,17 @@ def vocab_gpu_load_tokenizer(tok: VocabTokenizer) raises -> Int:
         Int(ranks.arena.unsafe_ptr()), Int(ranks.offset.unsafe_ptr()), Int(ranks.length.unsafe_ptr()),
         Int(ranks.buckets.unsafe_ptr()), Int(tok.sp_arena.unsafe_ptr()), Int(tok.sp_offset.unsafe_ptr()),
         Int(tok.sp_length.unsafe_ptr()), Int(tok.sp_id.unsafe_ptr()), Int(tok.added_of.unsafe_ptr()),
-        Int(tok.sp_special.unsafe_ptr()),
+        Int(tok.sp_special.unsafe_ptr()), Int(ranks.prio.unsafe_ptr()), Int(ranks.left.unsafe_ptr()),
     ]
+    # the pair rule (one word per id) only when the host table carries it; its addresses are then never read
+    var rule = RANK_RULE_IDS
+    if len(ranks.prio) > 0:
+        if len(ranks.prio) != len(ranks.offset) or len(ranks.left) != len(ranks.offset):
+            raise Error("tokenizer (gpu): the pair rule's tables do not cover every id")
+        rule = RANK_RULE_PAIRS_WHOLE if ranks.whole_first else RANK_RULE_PAIRS
     var p: List[Int] = [
         len(ranks.arena), len(ranks.offset), len(ranks.buckets), ranks.mask, len(tok.sp_arena), len(tok.sp_id),
-        len(tok.added_of), tok.pattern, tok.digits,
+        len(tok.added_of), tok.pattern, tok.digits, rule,
     ]
     var handle = vocab_gpu_load(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(a.unsafe_ptr())),
                                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr())))

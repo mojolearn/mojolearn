@@ -43,7 +43,7 @@ from tokenizer.encoding import string_bytes
 from tokenizer.impl.byte_unicode import codepoint_to_byte
 from tokenizer.impl.unicode_class import builtin_unicode_classes, UNICODE_VERSION_PINNED
 from tokenizer.impl.unicode_nfc import NfcTables, nfc_tables, nfc_is_ascii, nfc_normalize
-from tokenizer.impl.vocab_build import MergeCheck, check_loose, table_from_tokens, unspell_error
+from tokenizer.impl.vocab_build import MergeCheck, check_loose, has_loose, table_from_tokens, unspell_error
 from tokenizer.impl.tokenizer_host_shell_impl import (
     SpelledVocab, SpelledMerges, SPELLED_OK, SPELLED_BAD_ID, SPELLED_NOT_STR, SPELLED_RAISED, SPELLED_NOT_PAIR,
     SPELLED_NOT_LEVEL, spelled_vocab_tokens, spelled_merges_list, vocab_check_pairs, vocab_encode_ids,
@@ -434,6 +434,7 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
         raise Error(unspell_error("spelling " + key, vf.bad))
     var table = table_from_tokens(arena, lengths, True)
     var chk = MergeCheck(size)
+    chk.pairs_allowed = True  # Hugging Face merges by merge position: a file whose ids do not rise is read exactly
     var m = json_count(doc, merges) if merges >= 0 else 0
     var sm = SpelledMerges(m)
     for k in range(m):  # driver-loop: over merge entries (the model definition, read once)
@@ -469,7 +470,16 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, added_ids: List[Int], merges: 
         if mf.code == SPELLED_NOT_STR:
             raise Error("ValueError: " + label + " names " + _json_value_repr(doc, part) + " is not a string")
         raise Error(unspell_error(label + " names " + _json_value_repr(doc, part), mf.bad))
-    check_loose(table, chk, ignore_merges)
+    if not chk.rising or has_loose(table, chk):
+        # FacebookAI/roberta-base: its ids are not in merge order, and it holds tokens no merge makes, so merging
+        # by id (with the whole pre-token looked up first) would give other ids than Hugging Face's. The pair rule
+        # (tokenizer/impl/ranks.mojo `RankTable.prio`) merges exactly as Hugging Face does: (x, y) only when the
+        # list holds it, by merge position; the whole pre-token is looked up first only when the file says
+        # ignore_merges. A token no merge makes is then reached only that way, as in Hugging Face's library
+        # (the former refusal "neither a single byte nor made by a merge" is not needed for this reader).
+        table.prio = chk.prio.copy()
+        table.left = chk.left.copy()
+        table.whole_first = ignore_merges
     return VocabTokenizer(table^, builtin_unicode_classes(), 0)
 
 

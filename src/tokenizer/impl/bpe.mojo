@@ -26,7 +26,7 @@ a loop with no incremental-rank bookkeeping to get wrong. The linked-list
 form tiktoken uses is a speed decision and this module makes no speed claim.
 """
 
-from tokenizer.impl.ranks import RankTable
+from tokenizer.impl.ranks import RankTable, pair_priority
 
 
 def bpe_append(
@@ -43,10 +43,15 @@ def bpe_append(
 
     # The whole pre-token is usually already a token; probing once for it
     # skips the loop entirely and is what tiktoken does first as well.
-    var whole = ranks.rank(data, start, count)
-    if whole >= 0:
-        out.append(whole)
-        return
+    # Under the pair rule (RankTable `prio`) only when the file says
+    # ignore_merges, as Hugging Face does; the flag and the rule are read
+    # once per pre-token, outside the merge loop.
+    var pairs = len(ranks.prio) > 0
+    if ranks.whole_first:
+        var whole = ranks.rank(data, start, count)
+        if whole >= 0:
+            out.append(whole)
+            return
 
     var bounds = List[Int]()
     for i in range(start, end + 1):
@@ -57,6 +62,8 @@ def bpe_append(
         var best_at = -1
         for k in range(len(bounds) - 2):
             var r = ranks.rank(data, bounds[k], bounds[k + 2] - bounds[k])
+            if pairs and r >= 0:
+                r = pair_priority(r, bounds[k + 1] - bounds[k], ranks.left[r], ranks.prio[r])
             if r >= 0 and (best_at < 0 or r < best_rank):
                 best_rank = r
                 best_at = k

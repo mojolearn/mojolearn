@@ -162,11 +162,22 @@ struct MergeCheck(Movable):
     var last: Int
     var made: List[Bool]
     var count: Int
+    var pairs_allowed: Bool
+    """A tokenizer.json (Hugging Face merges by merge position): results
+    whose ids do not rise are read under the pair rule (ranks.mojo
+    `RankTable.prio`) instead of refused."""
+    var rising: Bool
+    var prio: List[Int]
+    var left: List[Int]
 
     def __init__(out self, n_tokens: Int):
         self.last = -1
         self.made = List[Bool](length=n_tokens, fill=False)
         self.count = 0
+        self.pairs_allowed = False
+        self.rising = True
+        self.prio = List[Int](length=n_tokens, fill=-1)
+        self.left = List[Int](length=n_tokens, fill=0)
 
 
 def check_merge(
@@ -205,7 +216,18 @@ def check_merge(
             + spell_bytes(ab, 0, len(ab))
             + " is not a token"
         )
-    if m <= chk.last or m <= ia or m <= ib:
+    if chk.made[m]:
+        # one merge per result: the pair rule keeps one (left part, position) per id
+        raise Error(
+            "ValueError: " + label + ": the merge result " + spell_bytes(ab, 0, len(ab))
+            + " is made by an earlier merge too"
+        )
+    chk.prio[m] = chk.count
+    chk.left[m] = len(a)
+    if chk.rising and (m <= chk.last or m <= ia or m <= ib) and chk.pairs_allowed:
+        # merging by id would not follow this list: the pair rule reads it exactly (ranks.mojo)
+        chk.rising = False
+    if chk.rising and (m <= chk.last or m <= ia or m <= ib):
         raise Error(
             "ValueError: "
             + label
@@ -234,6 +256,18 @@ def check_loose(table: RankTable, chk: MergeCheck, ignore_merges: Bool) raises:
                 + String(i)
                 + " is neither a single byte nor made by a merge"
             )
+
+
+def has_loose(table: RankTable, chk: MergeCheck) -> Bool:
+    """A token of more than one byte that no merge makes (FacebookAI/roberta-base's
+    `<|endoftext|>` and `madeupword0000` ..): Hugging Face never reaches it by
+    merging, so a tokenizer.json holding one is read under the pair rule
+    (ranks.mojo `RankTable.prio`), where merging by concatenation cannot reach
+    it either."""
+    for i in range(table.n_tokens()):  # driver-loop: over vocabulary entries, once per load
+        if not chk.made[i] and table.length[i] > 1:
+            return True
+    return False
 
 
 def split_merge_line(line: List[UInt8], mut a: List[UInt8], mut b: List[UInt8]) -> Bool:
