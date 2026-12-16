@@ -63,7 +63,8 @@ def device_scan_weights(
     ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int, want_largest: Bool = False
 ) raises -> WeightScan:
     """Scan `buf[0:n]` on the device (module docstring). `total` (and, with
-    `want_largest`, `largest`: an ExtraTrees fit with a bootstrap) is
+    `want_largest`, `largest`: a forest fit with a bootstrap, queued ahead
+    of the total and landed by its one drain) is
     computed only when no weight is bad (it is 0 otherwise)."""
     if n <= 0:
         return WeightScan(False, True, Float64(0), Float64(0))

@@ -58,7 +58,7 @@ xtrees_shap_interactions_check.mojo. X = [[.25, -1], [.75, 1], [NaN, 0], [.5, Na
                                an AdaBoostClassifier's second tree additive
   check_large_label_bootstrap  RandomForest and ExtraTrees regressors, one and two targets, whose bootstrap draws the
                                one large target several times: every tree's leaf the hand value; a RandomForest whose
-                               weights draw that row alone
+                               weights draw that row alone; one whose 2^19 light rows are drawn by their quanta
   check_imported_background    [877] no covers and no data refused; with four background rows the hand matrix
                                [[-1.25, -.125], [-.125, -.25]]; 3-column background and query refused; the caller's model
                                freed: the explainer answers the same bytes from its own copy, a new explainer refuses
