@@ -6,8 +6,8 @@
 Mojolearn natively supports C++. In identical mode, training and inference produce the same bits on Apple
 M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks, classification,
 regression, clustering, gradient boosting, time series analysis and statistical methods through a
-scikit-learn-style API. The C++ headers expose the compiled Mojo library through a C++17 interface. No Python
-installation is required.
+scikit-learn-style API. The header-only C++17 library includes a CMake target. No Python installation is
+required.
 <!-- end generated introduction -->
 
 The headers also build with C++20 and C++23. Each estimator is a class with named parameters, methods and

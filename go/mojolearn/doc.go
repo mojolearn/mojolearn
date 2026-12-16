@@ -5,8 +5,8 @@
 // Mojolearn natively supports Go. In identical mode, training and inference produce the same bits on
 // Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks,
 // classification, regression, clustering, gradient boosting, time series analysis and statistical
-// methods through a scikit-learn-style API. The Go package links to the compiled Mojo library through
-// cgo. No Python installation is required.
+// methods through a scikit-learn-style API. The Go module calls the compiled Mojo library through cgo.
+// No Python installation is required.
 //
 // # Installing
 //

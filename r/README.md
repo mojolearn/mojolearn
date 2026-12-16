@@ -6,8 +6,8 @@
 Mojolearn natively supports R. In identical mode, training and inference produce the same bits on Apple
 M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks, classification,
 regression, clustering, gradient boosting, time series analysis and statistical methods through a
-scikit-learn-style API. The R package calls the compiled Mojo library through its C interface. No Python
-installation is required.
+scikit-learn-style API. The R package provides S3 methods and integrates with tidymodels through a parsnip
+engine. No Python installation is required.
 <!-- end generated introduction -->
 
 The package uses neither `reticulate` nor `Rcpp`. At load time, `.onLoad` checks that the library matches the interface

@@ -19,15 +19,17 @@ BODY = (
 )
 ENDINGS = {
     "Python": "",
-    "R": "The R package calls the compiled Mojo library through its C interface.",
-    "Julia": "The Julia package calls the compiled Mojo library directly.",
+    "R": "The R package provides S3 methods and integrates with tidymodels through a parsnip engine.",
+    "Julia": "Julia's package manager, Pkg, installs the native library as an artifact. "
+             "Use fit! and predict with Julia arrays.",
     "Rust": "The Rust crate links directly to the compiled Mojo library.",
-    "Go": "The Go package links to the compiled Mojo library through cgo.",
-    "C": "C programs link directly to the compiled Mojo library.",
-    "C++": "The C++ headers expose the compiled Mojo library through a C++17 interface.",
-    "MATLAB and GNU Octave": "A MEX gateway connects MATLAB and GNU Octave to the compiled Mojo library.",
-    "Lean 4": "The Lean 4 package loads the compiled Mojo library through a C bridge.",
-    "Mojo": "The Mojo package calls the compiled Mojo library through its public C interface.",
+    "Go": "The Go module calls the compiled Mojo library through cgo.",
+    "C": "The C API provides public headers and a shared library for training and inference.",
+    "C++": "The header-only C++17 library includes a CMake target.",
+    "MATLAB and GNU Octave": "The MATLAB toolbox calls the compiled Mojo library through MEX.",
+    "Lean 4": "The Lean 4 package integrates with Lake.",
+    "Mojo": "The precompiled mojo_api package lets you import typed estimators and functions "
+            "directly into Mojo programs.",
 }
 GUIDES = {
     "python_capi/README.md": "Python",
@@ -87,7 +89,8 @@ def fields(path, text):
                        TITLE + "\n\n" + textwrap.fill(paragraph("Julia"), 110, break_on_hyphens=False))
     if path == "r/mojolearn/DESCRIPTION":
         text = replace(text, "^Title: .*$", "Title: " + TITLE)
-        body = paragraph("R").replace("Mojolearn", "'Mojolearn'").replace("Mojo library", "'Mojo' library")
+        body = paragraph("R").replace("Mojolearn", "'Mojolearn'")
+        body = body.replace("tidymodels", "'tidymodels'").replace("parsnip", "'parsnip'")
         body = body.replace("scikit-learn-style", "'scikit-learn'-style")
         return replace(text, r"^Description: [\s\S]*?(?=^    Install the library separately)", textwrap.fill(
             body, 80, initial_indent="Description: ", subsequent_indent="    ", break_on_hyphens=False) + "\n")

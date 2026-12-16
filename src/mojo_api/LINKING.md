@@ -6,8 +6,8 @@
 Mojolearn natively supports Mojo. In identical mode, training and inference produce the same bits on Apple
 M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. Mojolearn offers neural networks, classification,
 regression, clustering, gradient boosting, time series analysis and statistical methods through a
-scikit-learn-style API. The Mojo package calls the compiled Mojo library through its public C interface. No
-Python installation is required.
+scikit-learn-style API. The precompiled mojo_api package lets you import typed estimators and functions
+directly into Mojo programs. No Python installation is required.
 <!-- end generated introduction -->
 
 The Mojo adapter (`src/mojo_api/`) calls the
