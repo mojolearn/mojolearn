@@ -56,6 +56,9 @@ xtrees_shap_interactions_check.mojo. X = [[.25, -1], [.75, 1], [NaN, 0], [.5, Na
                                are no whole numbers or are too few refused; a weighted ExtraTrees bootstrap that draws
                                one heavy row several times: every root cover the hand value of its draws, additive;
                                an AdaBoostClassifier's second tree additive
+  check_large_label_bootstrap  RandomForest and ExtraTrees regressors, one and two targets, whose bootstrap draws the
+                               one large target several times: every tree's leaf the hand value; a RandomForest whose
+                               weights draw that row alone
   check_imported_background    [877] no covers and no data refused; with four background rows the hand matrix
                                [[-1.25, -.125], [-.125, -.25]]; 3-column background and query refused; the caller's model
                                freed: the explainer answers the same bytes from its own copy, a new explainer refuses
@@ -72,7 +75,7 @@ from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_new_refusal, pb_free, pb_fit, pb_fit_labels, pb_call, pb_call_kw,
     pb_call_refusal, pb_attr, pb_attr_texts, pb_attr_refusal, pb_param, f64s, det, fl, same_values, all_close,
     same_texts, shown_texts, has_words, shown, count_of, pb_fit_weighted, pb_fit_codes_weighted, pb_save, pb_load,
-    pb_fit_codes, pb_attr_state,
+    pb_fit_codes, pb_attr_state, pb_fit_y2,
 )
 
 # TreeExplainer's refusal of a model without node counts (xtrees/explain_member.mojo `_NO_COUNTS`), the words the
@@ -824,7 +827,7 @@ def _weighted_objective_additive(name: String, x: List[Float32], w: List[Float32
 
 
 def _heavy_row_bootstrap(classifier: Bool) raises:
-    """A BOOTSTRAP THAT DRAWS ONE HEAVY ROW SEVERAL TIMES: an ExtraTrees forest of 64 stumps, each on 60 draws of 60
+    """A BOOTSTRAP THAT DRAWS ONE HEAVY ROW SEVERAL TIMES: an ExtraTrees forest of 512 stumps, each on 60 draws of 60
     rows, row 0 weighing 1,000,000 and every other row 1. The fit sums a row's fixed-point weight as often as the tree
     drew it, so the weight scale must leave room for the repeats (extratrees/checks/fixed_point.mojo
     `choose_scale_drawn`): at the scale of the distinct rows' total, 1024 a unit weight, three draws of row 0 pass
@@ -833,15 +836,15 @@ def _heavy_row_bootstrap(classifier: Bool) raises:
     THE ROOTS BY HAND. The scale is the largest power of two at which 60 draws of row 0 stay below 2^30: 60,000,000 s
     <= 1,073,741,823 gives s = 16 (32 fails that and the probability bound both). A tree that drew row 0 k times and
     59 others 60 - k times has the root cover 16 (1,000,000 k + 60 - k) = 960 + 15,999,984 k, exactly, and its two
-    children sum to it. The check asks that some tree drew row 0 at least three times (one tree does with probability
-    .08). The targets are in [0, 2] and the codes' shares in [0, 1], so the weighted means are too; and the explainer
+    children sum to it. The check asks that some tree drew row 0 at least three times: one tree does with
+    probability .08, so 512 trees miss it for fewer than one seed in 10^18. The targets are in [0, 2] and the codes' shares in [0, 1], so the weighted means are too; and the explainer
     without data is additive to the prediction."""
     var x = _gx(60, 3, 2)
     var w = List[Float32](length=60, fill=Float32(1.0))
     w[0] = Float32(1000000.0)
     var q = _head(x, 6, 3)
     var kw = Kw()
-    kw.put_int(String("n_estimators"), 64)
+    kw.put_int(String("n_estimators"), 512)
     kw.put_int(String("max_depth"), 1)
     kw.put_int(String("random_state"), 0)
     kw.put_bool(String("bootstrap"), True)
@@ -858,9 +861,9 @@ def _heavy_row_bootstrap(classifier: Bool) raises:
         var offsets = pb_attr(model, String("_offsets"))
         var left = pb_attr(model, String("_left_child"))
         var covers = pb_attr(model, String("_n_node_samples"))
-        require(len(offsets) == 65 and len(covers) == len(left), "the heavy forest's arrays")
+        require(len(offsets) == 513 and len(covers) == len(left), "the heavy forest's arrays")
         var most = 0
-        for t in range(64):  # small-loop(the trees)
+        for t in range(512):  # small-loop(the trees)
             var root = Int(offsets[t])
             var draws = (Int(covers[root]) - 960) // 15999984
             require(draws >= 0 and draws <= 60 and Int(covers[root]) == 960 + 15999984 * draws,
@@ -883,6 +886,88 @@ def _heavy_row_bootstrap(classifier: Bool) raises:
             pb_free(e)
     finally:
         pb_free(model)
+
+
+def _single_leaf_kw(trees: Int) -> Kw:
+    """`trees` trees on 8 draws of 8 rows with min_samples_leaf 8: no split is allowed, every tree is its root."""
+    var kw = Kw()
+    kw.put_int(String("n_estimators"), trees)
+    kw.put_int(String("min_samples_leaf"), 8)
+    kw.put_int(String("random_state"), 0)
+    kw.put_bool(String("bootstrap"), True)
+    return kw^
+
+
+def _heavy_label_bootstrap(name: String, targets: Int) raises:
+    """A BOOTSTRAP THAT DRAWS THE ONE LARGE TARGET SEVERAL TIMES, without row weights: 8 rows, y = 2,000,000 at row 0
+    and 0 elsewhere (a second target, when asked for, is 1 everywhere), 512 trees of one leaf each.
+
+    BY HAND. A tree that drew row 0 k times predicts k 2,000,000 / 8 = 250,000 k, and 1 for the second target; every
+    number is exact in float32 at any power-of-two label scale from 1 up. The scale of the distinct rows' sum is 512
+    (1.024e9 units a draw), where three draws pass int32; the drawn total's is 64 (checks/fixed_point.mojo
+    `choose_scale_drawn`). One tree draws row 0 three times or more with probability .067, so 512 trees miss it for
+    fewer than one seed in 10^15. The forest predicts the trees' mean."""
+    var x = _gx(8, 2, 3)
+    var y = List[Float32](length=8 * targets, fill=Float32(0.0))
+    for i in range(8):  # small-loop(8 rows)
+        if targets == 2:
+            y[i * 2 + 1] = Float32(1.0)
+    y[0] = Float32(2000000.0)
+    var model = pb_new(name, _single_leaf_kw(512))
+    try:
+        if targets == 2:
+            pb_fit_y2(model, x, 8, 2, y, 2)
+        else:
+            pb_fit(model, x, 8, 2, y)
+        var leaves = pb_attr(model, String("_leaves"))
+        require(len(leaves) == 512 * targets, name + ": " + String(len(leaves)) + " leaf values for 512 single leaves")
+        var most = 0
+        var total = 0.0
+        for t in range(512):  # small-loop(the trees)
+            var value = leaves[t * targets]
+            require(value >= 0.0 and value <= 2000000.0, name + ": a tree predicts " + String(value))
+            var draws = Int(value / 250000.0)
+            require(value == 250000.0 * Float64(draws), name + ": a tree predicts " + String(value)
+                    + ", no whole number of draws of the large target")
+            most = max(most, draws)
+            total += value
+            if targets == 2:
+                require(leaves[t * 2 + 1] == 1.0, name + ": the constant target's leaf is " + String(leaves[t * 2 + 1]))
+        require(most >= 3, name + ": no tree drew the large target three times")
+        var raw = f64s(pb_call(model, String("predict"), x, 8, 2)[0])
+        require(abs(raw[0] - total / 512.0) <= 1e-4 * total / 512.0, name + ": predicts " + String(raw[0])
+                + ", its trees' mean is " + String(total / 512.0))
+    finally:
+        pb_free(model)
+
+
+def _weight_drawn_large_label() raises:
+    """RandomForestRegressor with sample_weight and a bootstrap draws its rows BY WEIGHT: with row 0 weighing 10^12
+    against 1, all 8 draws of each of 16 trees are row 0 (another row appears with probability below 10^-9 in all),
+    whose y is 2,000,000 (the others' 0). Every tree is one leaf and predicts exactly 2,000,000. At the scale of the
+    rows' sum, 512, the eight draws wrap int32 for every seed; the drawn total's is 64 (checks/fixed_point.mojo
+    `choose_scale_weight_drawn`)."""
+    var x = _gx(8, 2, 3)
+    var y = List[Float32](length=8, fill=Float32(0.0))
+    y[0] = Float32(2000000.0)
+    var w = List[Float32](length=8, fill=Float32(1.0))
+    w[0] = Float32(1.0e12)
+    var model = pb_new(String("RandomForestRegressor"), _single_leaf_kw(16))
+    try:
+        pb_fit_weighted(model, x, 8, 2, y, w)
+        var raw = f64s(pb_call(model, String("predict"), x, 8, 2)[0])
+        for i in range(len(raw)):  # small-loop(8 rows)
+            require(raw[i] == 2000000.0, "a forest of draws of one row predicts " + String(raw[i]))
+    finally:
+        pb_free(model)
+
+
+def check_large_label_bootstrap() raises:
+    _heavy_label_bootstrap(String("RandomForestRegressor"), 1)
+    _heavy_label_bootstrap(String("RandomForestRegressor"), 2)
+    _heavy_label_bootstrap(String("ExtraTreesRegressor"), 1)
+    _heavy_label_bootstrap(String("ExtraTreesRegressor"), 2)
+    _weight_drawn_large_label()
 
 
 def _adaboost_round_additive() raises:
@@ -1322,6 +1407,10 @@ def test_forest_classifier_axis() raises:
 
 def test_forest_refusals_close() raises:
     check_forest_refusals_close()
+
+
+def test_large_label_bootstrap() raises:
+    check_large_label_bootstrap()
 
 
 def test_imported_background() raises:

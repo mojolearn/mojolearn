@@ -33,6 +33,7 @@ from extratrees.checks.fixed_point import (
     accumulator_bits_for,
     ceil_log2,
     choose_scale,
+    choose_scale_drawn,
     comparator_product_fits,
     compare_mse_proxy_exact,
     dequantize,
@@ -40,6 +41,7 @@ from extratrees.checks.fixed_point import (
     mse_proxy_exact,
     quantize,
 )
+from checks.fixed_point import choose_scale_drawn as forest_scale_drawn, choose_scale_weight_drawn
 
 
 def mix64(x: UInt64) -> UInt64:
@@ -432,6 +434,27 @@ def run_checks() raises:
         " quietly kept",
     )
     cells += 1
+
+    # --- the scale of a plane a BOOTSTRAP sums, by hand --------------------
+    # One row of 1,000,000 among 59 ones, 60 draws. Distinct rows: 1,000,059 s
+    # <= 2^30 - 1 - 60 gives 1024. Drawn: 60 x 1,000,000 s <= 2^30 - 1 gives 16,
+    # and 32 fails the probability bound too (32 max alone is 1.024e9).
+    assert_equal(choose_scale_drawn(1000059.0, 60, 0, 0.0), 1024.0, "no bootstrap: choose_scale's word")
+    assert_equal(choose_scale_drawn(1000059.0, 60, 60, 1000000.0), 16.0, "one dominant row")
+    # The random forests' rule on one value of 2,000,000 among 8 rows.
+    assert_equal(forest_scale_drawn(2000000.0, 8, 0, 0.0), 512.0, "no bootstrap")
+    assert_equal(forest_scale_drawn(2000000.0, 8, 8, 2000000.0), 64.0, "8 x 2,000,000 x 64 = 1.024e9")
+    # A million equal rows lose nothing: M = 1.024e9, max = 1024 and
+    # 32 max + sqrt(96 M max) = 1.01e7 stay below 2^30 - 1.
+    assert_equal(forest_scale_drawn(1000000.0, 1000000, 1000000, 1.0), 1024.0, "equal rows keep the scale")
+    # One row as heavy as the other million together: (2 + 32 + sqrt(192))
+    # x 1,000,000 s <= 2^30 - 1 gives 16, not the 2^-10 of draws x max.
+    assert_equal(forest_scale_drawn(2000000.0, 1000000, 1000000, 1000000.0), 16.0, "a dominant row in a million")
+    # Rows drawn by weight: the one large value holds 1000 of 1007 of the
+    # weight, so nearly all 8 draws are it.
+    assert_equal(choose_scale_weight_drawn(2000000000.0, 1007.0, 8, 2000000.0), 64.0, "drawn by weight")
+    assert_equal(choose_scale_weight_drawn(0.0, 8.0, 8, 0.0), 1.0, "all-zero targets")
+    cells += 8
 
     print("fixed_point: ", cells, "cells")
     print("fixed_point_check: PASS")

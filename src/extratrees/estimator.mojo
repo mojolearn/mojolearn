@@ -118,7 +118,7 @@ leaf values it returns differ from the host arm's by at most one quantization
 step, which is 135's ruling and not a defect.
 """
 
-from extratrees.checks.fixed_point import ceil_log2, choose_scale, quantize
+from extratrees.checks.fixed_point import ceil_log2
 from extratrees.impl.decisiontree.decisiontree import (
     CRITERION_ENTROPY,
     CRITERION_GINI,
