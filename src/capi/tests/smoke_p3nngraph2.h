@@ -11,16 +11,17 @@
  *              is the host backward's dW. (Its model file round trip and its session=None refusals are the member
  *              cases embedding_model_file and embedding_device_without_session of member_cases_proof.json.)
  *   MoEBlock   forward_tensor(x=to_device(X), session=S) equals the host forward bit for bit, and the routing
- *              weights read after it sum to one per token. (set_weights of a wrong router shape and the two CPU
- *              to_device refusals are member cases of capi/tests/member_cases_csmoke_c.json; lane csmoke2-c.)
+ *              weights read after it sum to one per token, on every column. (set_weights of a wrong router shape,
+ *              the same tensor calls with backward_tensor, and Embedding's CPU to_device refusal are member cases
+ *              of capi/tests/member_cases_csmoke_c.json.)
  *   Conv2d     forward_tensor / backward_tensor of Session tensors equal the host forward / backward bit for bit
  *              (the same entries; on a GPU column with the input and output resident), and grad_weight_ agrees.
  *   (SAGEConv's sub-layer attribute by Python's dotted name lin_l.grad_bias_: part p3nngraph.)
  *
- * Columns: the Embedding and MoEBlock device cases run on a GPU column. On the CPU library they are REFUSED in the
- * words of Python's CPU build (leftovers, audit-nn W1): Embedding forward(device=True), backward of a device dy and
- * to_device "no device I/O entries"; MoEBlock to_device / backward_tensor "no device tensors", forward_tensor "no
- * device forward". Conv2d's tensor calls run on both columns (a CPU session's tensors are host words).
+ * Columns: the Embedding device cases run on a GPU column. On the CPU library they are REFUSED in the words of
+ * Python's CPU build (leftovers, audit-nn W1): Embedding forward(device=True), backward of a device dy and
+ * to_device "no device I/O entries". MoEBlock's and Conv2d's tensor calls run on every column (a CPU session's
+ * tensors are host words).
  * One small part, serial by nature (its cases share one library load).
  */
 #ifndef MOJOLEARN_SMOKE_P3NNGRAPH2_H
@@ -283,19 +284,9 @@ static void ng2_moe_case(void) {
     float xs[R * C];
     for (int i = 0; i < R * C; i++) xs[i] = (float)MOJOLEARN_CONFORMANCE_X[i];
     int64_t xe[2] = {R, C};
-    if (ng2_on_cpu()) {
-        /* (to_device refused on the CPU library: member case csmoke_c.p3nngraph2_moe_case_to_device_cpu) */
-        /* a Session tensor as x: forward_tensor refused as Python's CPU build */
-        int64_t xt = ng2_tensor(sf, ss, xs, 2, xe);
-        int64_t vk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_ESTIMATOR};
-        double vn[2] = {(double)xt, 0};
-        int64_t vi[2] = {xt, ss};
-        ng2_id_out o;
-        ng2_id_at(&o, 0);
-        REFUSED(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_M_FORWARD_TENSOR, 2, vk, vn, vi, 0, NULL, NULL, NULL, NULL,
-                         NULL, 1, o.dsts, o.ranks, NULL, o.dtypes), "MoEBlock.forward_tensor on the CPU library");
-        NG2_EXPECT_HAS("RuntimeError: MoEBlock: this binding has no device forward; pass a host input");
-    } else {
+    {
+        /* every column (on the CPU library a session's tensors are host words; the same calls from the case file:
+           member case csmoke_c.p3nngraph2_moe_case_tensors, which also checks backward_tensor) */
         int64_t x = ng2_to_device(f, s, NG2_M_TO_DEVICE, ss, xs, 2, xe);
         int64_t vk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_ESTIMATOR};
         double vn[2] = {(double)x, 0};
@@ -307,7 +298,7 @@ static void ng2_moe_case(void) {
         ng2_numpy(sf, ss, o.id, y_dev, R * C);
         CHECK(!memcmp(y_host, y_dev, sizeof y_host), "MoEBlock forward of a device x differs from the host forward");
     }
-    /* the routing weights of the last forward (the device one on a GPU column, the host one on the CPU library) */
+    /* the routing weights of the last forward (the one of the session tensor: read back from the session) */
     float w[R * 2];
     int64_t r = 0, c = 0, t = -1;
     OK(mojolearn_estimator_attribute("MoEBlock", s, "routing_weights_", w, (int64_t)sizeof w, MOJOLEARN_DTYPE_F32, &r,
