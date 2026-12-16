@@ -8215,7 +8215,7 @@ impl<'a> FunctionCall<'a> {
                 // every scalar keeps its place in `values`; one absent for these values answers dtype -1
                 let v = scalars.next().unwrap_or(f64::NAN);
                 if dtype == sys::MOJOLEARN_DTYPE_BOOL {
-                    // thin6-core M3: a flag (has_fused's available) by the core's dtype word (deleted, lane thin6-g1:
+                    // thin6-core M3: a flag (has_bf16's available) by the core's dtype word (deleted, lane thin6-g1:
                     // the generated `boolean` form from the manifest's bool_outputs)
                     items.push((shown, FunctionOutput::Bool(v != 0.0)));
                 } else if dtype >= 0 {

@@ -3139,7 +3139,7 @@ def function_lines(f, def_name=None):
     rc = result_class_spec(f)
     if rc is not None:
         extra.append("result_class=%s" % py_value(rc))
-    # (lane wiring-core: a SCALAR's "bool" is a form of its own, `forms` below: has_fused / is_packed)
+    # (lane wiring-core: a SCALAR's "bool" is a form of its own, `forms` below: has_bf16 / is_packed)
     texts = {o["name"]: o["text"] for o in f["outputs"]
              if o.get("text") in ("utf8", "bool", "uint8") and o.get("kind") != "scalar"}
     if texts:

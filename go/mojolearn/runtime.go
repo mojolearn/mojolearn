@@ -6120,7 +6120,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		if f.kinds[k] == C.MOJOLEARN_OUTPUT_KIND_SCALAR {
 			out[k].Scalar = float64(scalars[j])
 			if sdtypes[k] == C.MOJOLEARN_DTYPE_BOOL {
-				// thin6-core M3: a flag output (has_fused's available) is answered dtype BOOL by the core: Go's bool, by
+				// thin6-core M3: a flag output (has_bf16's available) is answered dtype BOOL by the core: Go's bool, by
 				// the dtype word (deleted, lane thin6-g1: the generated `boolean` form from the manifest's bool_outputs)
 				out[k].Container = scalars[j] != 0
 			}

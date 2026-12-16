@@ -1482,7 +1482,7 @@ def check_output(gen, f, o, w, req, outs):
                        "entry an entry output's whose dtype the entry decides per call)"
                     % (dtype, " / ".join(OUTPUT_DTYPES), " / ".join(MEMBER_DTYPES)))
     if "text" in o and (o["text"] not in OUTPUT_TEXTS or dtype != "U8") and not (
-            # lane wiring-core (parity-main G14 W3): "bool" on a scalar I64 flag (has_fused, is_packed): Python's bool
+            # lane wiring-core (parity-main G14 W3): "bool" on a scalar I64 flag (has_bf16, is_packed): Python's bool
             o["text"] == "bool" and kind == "scalar" and dtype == "I64"):
         gen.problem(w, "text is %s, on a U8 output (how an adapter decodes its bytes), or \"bool\" on a scalar I64"
                     % " / ".join(OUTPUT_TEXTS))
