@@ -77,6 +77,8 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.append(str(REPO / "tools"))
+import bincache  # noqa: E402  (parse_imports: the one reader of imports)
 
 MANIFEST = "capi/mojolearn_api.json"
 VERIFY_TABLE = "core/verify_table.mojo"
@@ -741,7 +743,9 @@ def build_context(root):
         body_set.update(files)
     for f in sorted(body_set):
         deps = set()
-        for module, _name in index.load(f)["imports"].values():
+        # every import of the file, one inside a function too (tools/bincache.py parse_imports): a fast-only kernel is
+        # imported under its branch, and a fault patch of it counts for this entry
+        for module, _names in bincache.parse_imports(index.load(f)["text"]):
             if module.startswith("core.") or module.startswith("std."):
                 continue
             dep = module_file(root, module)

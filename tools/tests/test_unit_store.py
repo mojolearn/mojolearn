@@ -265,9 +265,36 @@ def test_a_damaged_or_foreign_entry_is_a_miss_and_is_built(tmp_path):
     home = store.home(keys.key["alpha"], keys.fields["alpha"])
     (home / keys.fields["alpha"]["file"]).write_bytes(b"damaged")  # its meta.json sha256 no longer holds
     verdict, _ = store.get(keys.key["alpha"], keys.fields["alpha"], tmp_path / "probe")
-    assert verdict.startswith("refused: sha256 mismatch")
+    assert verdict.startswith("refused: sha256 mismatch") and "is removed" in verdict
+    # the damaged entry is removed where it is found (it was refused at every fetch, and what was built in its place
+    # was refused by `put` as a conflict with the damaged entry's record, or read as the same and the damage kept)
+    assert not home.exists() and not list(home.parent.glob(".damaged.*"))
     rc, build, _ = _assemble(tmp_path / "b", [store], keys)
     assert rc == 0 and [plan for _c, plan in build.calls] == ["alpha"]
+    # what was built in its place is stored: the next job fetches every library and compiles nothing
+    meta = json.loads((home / "meta.json").read_text())
+    assert meta["files"][keys.fields["alpha"]["file"]] == _sha(home / keys.fields["alpha"]["file"])
+    rc, build, _ = _assemble(tmp_path / "c", [store], keys)
+    assert rc == 0 and build.calls == []
+    # an entry with a wrong sha256 in its record, one with a file missing and one whose meta.json does not read
+    beta = store.home(keys.key["beta"], keys.fields["beta"])
+    meta = json.loads((beta / "meta.json").read_text())
+    meta["files"][keys.fields["beta"]["file"]] = "0" * 64
+    (beta / "meta.json").write_text(json.dumps(meta))
+    assert store.get(keys.key["beta"], keys.fields["beta"], tmp_path / "probe2")[0].startswith("refused: sha256 mismatch")
+    assert not beta.exists() and not any((tmp_path / "probe2").glob("libmojolearn_*"))
+    front = store.home(keys.key["front"], keys.fields["front"])
+    (front / us.RECORD).unlink()
+    assert store.get(keys.key["front"], keys.fields["front"], tmp_path / "probe3")[0].startswith("refused: no record.json")
+    rc, build, _ = _assemble(tmp_path / "d", [store], keys)
+    assert rc == 0 and [plan for _c, plan in build.calls] == ["front,beta"]
+    (front / "meta.json").write_text("{ not json")
+    assert "does not read" in store.get(keys.key["front"], keys.fields["front"], tmp_path / "probe4")[0]
+    assert not front.exists()
+    # an entry that was never there is a plain miss, and nothing is removed for it
+    assert store.get(keys.key["front"], keys.fields["front"], tmp_path / "probe5") == ("miss", 0)
+    rc, build, _ = _assemble(tmp_path / "e", [store], keys)
+    assert rc == 0 and [plan for _c, plan in build.calls] == ["front"] and len(_stored(tmp_path / "store")) == 3
     # a stored unit whose seam with the front is not this tree's is refused by its record
     moved = _keys(seams={"alpha": "seam-alpha", "beta": "another seam"})
     assert us.record_problem("beta", moved, store.home(keys.key["beta"], keys.fields["beta"]))[0] == \
@@ -487,13 +514,16 @@ def test_more_split_arguments_use_no_store(tmp_path):
     assert not any(out.glob("libmojolearn_*"))  # nothing fetched
 
 
-def test_put_refuses_a_directory_whose_key_record_is_not_this_checkouts(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv(us.DIR_VAR, str(tmp_path / "store"))
-    monkeypatch.setattr(check_overlay, "library_keys_problem", lambda *a, **k: "the units were built from other sources")
-    import argparse
-    assert us.cmd_put(argparse.Namespace(target=TARGET, mode=MODE, out_dir=str(tmp_path / "lib"))) == 2
-    assert "put REFUSED: the units were built from other sources" in capsys.readouterr().out
-    assert not (tmp_path / "store").exists()
+def test_the_put_command_is_gone_and_the_build_step_puts():
+    # (2026-12-16: no job called `unit_store.py put` any more; `assemble` puts what it compiled, check_tiers.py lib
+    # calls the function)
+    assert not hasattr(us, "cmd_put")
+    try:
+        us.main(["put", "--target", TARGET, "--mode", MODE, "--out-dir", "x"])
+    except SystemExit as exc:
+        assert exc.code == 2       # argparse: no such command
+    else:
+        raise AssertionError("unit_store.py put was accepted")
 
 
 def test_the_callers_use_the_store_and_the_directory_steps_stay_in_step_with_capi_build():
@@ -506,7 +536,11 @@ def test_the_callers_use_the_store_and_the_directory_steps_stay_in_step_with_cap
     assert 'put_all=by_build or plan == "all"' in tiers and "stores_from_env(env) if by_build else []" in tiers
     assert 'by_build = built is not None and "build" in kept' in tiers
     job = (ROOT / "tools/ops/capi_release_build_job.sh").read_text()
-    assert "env MOJOLEARN_COMPILE_JOBS=1 python3 tools/ops/unit_store.py put" in job
+    # 2026-12-16: the release build assembles each library from the store (fetched by key, the rest compiled and put by
+    # the same step, the fetched ones audited again); the separate put of every green library after the builds went
+    assert ('build=(python3 tools/ops/unit_store.py build --target "$t" --mode "$m" --out-dir "$d" --no-generate '
+            '--audit-fetched)' in job and "unit_store.py put --target" not in job)
+    assert 'export MOJOLEARN_UNIT_STORE="${MOJOLEARN_UNIT_STORE-$BASE/unit-store}"' in job
     central = (ROOT / "tools/nvidia_central.sh").read_text()
     assert '. "$ROOT/tools/ops/unit_store_mint.sh"' in central and 'unit_store_stage "$TMPD"' in central
     assert "MOJOLEARN_UNIT_STORE_URLS=$LSMAP" in central

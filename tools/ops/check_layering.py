@@ -429,7 +429,7 @@ class Layering:
         front_dir = self.root / FRONT_SPLIT
         if front_dir.is_dir():
             out += [p.relative_to(self.root).as_posix() for p in sorted(front_dir.rglob("*.mojo"))]
-        # the declared layers' modules are read whether or not a root reaches them by a line-start import (a package
+        # the declared layers' modules are read whether or not a root reaches them by an import (a package
         # initializer is compiled with every module of its package and is no import of any file)
         out += sorted(self.inner) + sorted(self.service_of)
         seen = []

@@ -1,7 +1,11 @@
 """Light source check: every `from <repo module> import a, b` in a .mojo file names something that module
 defines (def/struct/trait/comptime/var/alias at top level) or itself imports. Reads source only.
+The imports checked are those at ANY indentation (tools/bincache.py parse_imports), so one inside a function is
+checked like one at module level; what a module passes on is read from its module-level lines only.
 Usage: python3 check_imports_defined.py <repo root> [only-files-changed-since <sha>]"""
 import os, re, sys, subprocess
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import bincache  # noqa: E402  (tools/: parse_imports, the one reader of imports)
 root = sys.argv[1]; os.chdir(root)
 # the Mojo import root (2026-12-09, the move under src/): a module resolves under src/ first, then at the repository
 # root (experiments/ and tests/ import their own trees); a file under src/ is printed import-root-relative, as the base
@@ -36,17 +40,16 @@ bad = 0
 for f in files:
     if changed is not None and f not in changed: continue
     text = open(f, errors='replace').read()
-    for mod, body in IMP.findall(text):
+    for mod, names in bincache.parse_imports(text):
         if mod.startswith('std') or mod.startswith('.'): continue
         d = load(mod)
         if d is None:
             top = mod.split('.')[0]
             if os.path.isdir(os.path.join(SRC, top)) or os.path.isdir(top): print(f'{shown(f)}: module not found: {mod}'); bad += 1
             continue
-        for part in body.strip('()').replace('\n', ' ').split(','):
-            part = part.split('#')[0].strip()
-            if not part or part == '*': continue
-            name = part.split()[0]
-            if name not in d: print(f'{shown(f)}: {mod} has no {name}'); bad += 1
+        for name in names:
+            if name == '*': continue
+            # `from pkg import mod` names a module of the package
+            if name not in d and load(f'{mod}.{name}') is None: print(f'{shown(f)}: {mod} has no {name}'); bad += 1
 print(f'check_imports_defined: {bad} unresolved')
 sys.exit(1 if bad else 0)

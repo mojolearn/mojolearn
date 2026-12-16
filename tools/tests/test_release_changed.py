@@ -6,7 +6,6 @@ with the real `keys_document` and bound by the real `bind`, and the priors are c
 or record files. The three tests the brief names come first: one byte in one unit's code makes exactly that unit (and
 the units whose lanes reach it) CHANGED; one byte of the shared core makes every unit CHANGED; a removed recorded key
 makes its unit CHANGED. When in doubt the decider says CHANGED; these tests hold it to that."""
-import argparse
 import copy
 import gzip
 import hashlib
@@ -137,9 +136,26 @@ def test_one_byte_in_one_kernels_unit_changes_exactly_its_lanes_and_those_that_r
 def test_one_byte_of_the_shared_core_changes_every_lane(tree, tmp_path):
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
     tree["core/front_only.mojo"] += "#"     # the front's own code: every unit's lanes run through it
-    plan = decide(build(tmp_path / "lib1", keys_of(), BYTES), [prior])
+    plan = decide(build(tmp_path / "lib1", keys_of(), BYTES, front=b"front library, another compile"), [prior])
     assert plan["changed"] == UNITS and plan["unchanged"] == []
     assert plan["lanes_changed"] == sum(len(v) for v in LANES.values())
+    assert "the front is not the prior's bytes" in " ".join(plan["units"]["c"]["why"])
+
+
+def test_a_source_edit_that_compiles_to_the_same_bytes_changes_no_lane(tree, tmp_path):
+    """THE BUILT BYTES DECIDE WHEN THE KEY MOVED (2026-12-16): every unit's key moved with the front's source, and the
+    front, every unit and the helper are the prior's bytes (the edit compiled to the same code: a `fast`-only edit of a
+    file the identical libraries import): every unit is taken. One library of other bytes and its unit runs again."""
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
+    before = keys_of()
+    tree["core/front_only.mojo"] += "#"
+    assert all(keys_of()[u]["key"] != before[u]["key"] for u in UNITS)
+    plan = decide(build(tmp_path / "lib1", keys_of(), BYTES), [prior])
+    assert plan["changed"] == [] and plan["unchanged"] == UNITS
+    plan = decide(build(tmp_path / "lib2", keys_of(), dict(BYTES, c=BYTES["c"] + b"!")), [prior])
+    assert plan["changed"] == ["c"] and "its key moved" in " ".join(plan["units"]["c"]["why"])
+    plan = decide(build(tmp_path / "lib3", keys_of(), BYTES, helper=b"other owned math"), [prior])
+    assert plan["changed"] == UNITS
 
 
 def test_a_removed_recorded_key_is_changed(tree, tmp_path):
@@ -158,32 +174,38 @@ def test_a_removed_recorded_key_is_changed(tree, tmp_path):
 def test_a_unit_reached_through_a_seam_makes_its_callers_changed(tree, tmp_path, monkeypatch):
     """Audit w80a-tools: unit c's code calls unit a through a seam (a stack unit's role: no class of a is named by c's
     table, and c's library compiles a's split form, never a's code). One byte of a's kernel moves a's key and bytes
-    only; c is CHANGED by THE SEAM REACH (tools/ops/check_tiers.py checkout_reach, the one function: faked here)."""
-    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
-    tree["x/a_kernel.mojo"] += "#"
-    lib1 = build(tmp_path / "lib1", keys_of(), dict(BYTES, a=BYTES["a"] + b"!"))
-    # without the seam reach (the hole): c's key and bytes did not move, so its stale record was taken
-    assert decide(lib1, [prior])["unchanged"] == ["c"]
+    only; c is CHANGED by THE SEAM REACH, which the build's own keys record (capi_split.verify_keys)."""
     import check_tiers
-    asked = []
-
-    def reach(class_reach):
-        asked.append(class_reach)
-        return {"a": [], "b": ["a"], "c": ["a"]}
-    monkeypatch.setattr(check_tiers, "checkout_reach", reach)
-    now = R._now(argparse.Namespace(lib_dir=str(lib1), name=NAME))
-    # asked once, with the keys' class reach (b's table names a KMeans of unit a)
-    assert asked == [{"a": [], "b": ["a"], "c": []}] and now["seam_reach"]["c"] == ["a"]
-    plan = R.decide(UNITS, now, R.load_priors([prior]), lanes=LANES)
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
+    assert {u: row["seam_reach"] for u, row in keys_of().items()} == {"a": [], "b": ["a"], "c": []}
+    tree["x/a_kernel.mojo"] += "#"
+    moved = dict(BYTES, a=BYTES["a"] + b"!")
+    # no seam between c and a: c is taken
+    assert decide(build(tmp_path / "lib1", keys_of(), moved), [prior])["unchanged"] == ["c"]
+    # c's staged file is a split form that calls unit a
+    monkeypatch.setattr(check_tiers, "seam_callees", lambda m, **k: {"x/c_only.mojo": {"a"}})
+    assert keys_of()["c"]["seam_reach"] == ["a"]
+    lib2 = build(tmp_path / "lib2", keys_of(), moved)
+    # the reach is the BUILD's: the checkout this tool runs in has no such seam now, and c is still CHANGED
+    monkeypatch.setattr(check_tiers, "seam_callees", lambda m, **k: {})
+    plan = decide(lib2, [prior])
     assert plan["changed"] == UNITS and plan["unchanged"] == []
     assert "the library of unit a is not the prior's bytes" in plan["units"]["c"]["why"][0]
     # the reached unit's bytes unmoved: the caller is taken (the reach adds a bytes check, nothing else)
-    lib2 = build(tmp_path / "lib2", keys_of(), dict(BYTES, a=BYTES["a"] + b"!"))
-    prior1 = recorded(tmp_path / "prior1", lib1)
-    assert R.decide(UNITS, R._now(argparse.Namespace(lib_dir=str(lib2), name=NAME)), R.load_priors([prior1]),
-                    lanes=LANES)["changed"] == []
-    # a single library is checked whole: no reach is read
-    assert R.seam_reach({"form": "single", "units": {"a": {}}}) == {} and len(asked) == 2
+    assert decide(build(tmp_path / "lib3", keys_of(), moved), [recorded(tmp_path / "prior1", lib2)])["changed"] == []
+
+
+def test_keys_without_a_recorded_seam_reach_take_nothing_and_say_so(tree, tmp_path):
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
+    old = keys_of()
+    for row in old.values():
+        del row["seam_reach"]
+    plan = decide(build(tmp_path / "lib1", old, BYTES), [prior])
+    assert plan["changed"] == UNITS
+    assert "record no seam reach for unit a" in " ".join(plan["units"]["a"]["why"])
+    # a PRIOR written before the record is still read: what runs now is the build's reach
+    prior_old = recorded(tmp_path / "prior_old", tmp_path / "lib1")
+    assert decide(build(tmp_path / "lib2", keys_of(), BYTES), [prior_old])["changed"] == []
 
 
 # ---------------------------------------------------------------------------------------- the invariants

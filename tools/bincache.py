@@ -251,7 +251,10 @@ IMPORT_RE = re.compile(r"^\s*import\s+([A-Za-z_][\w.]*(?:\s+as\s+\w+)?(?:\s*,\s*
 
 
 def parse_imports(text):
-    """(module, [names]) for every import statement outside a docstring."""
+    """(module, [names]) for every import statement outside a docstring, at ANY indentation: a fast-only module is
+    imported inside a function, under its `comptime if` (tools/ops/fast_only_lint.py), and the compiler reads it as it
+    reads one at module level. THE one reader of imports: every walk of a library's, a check's or a stage's imports
+    goes through it (tools/tests/test_import_walks.py holds each walk to it)."""
     out = []
     in_doc = False
     lines = text.splitlines()
@@ -259,6 +262,8 @@ def parse_imports(text):
     while i < len(lines):
         line = lines[i]
         i += 1
+        if not in_doc and line.lstrip().startswith("#"):
+            continue  # a comment line: a `"""` quoted in it opens no docstring (the imports after it were lost)
         n_quotes = line.count('"""')
         if in_doc:
             if n_quotes % 2 == 1:
@@ -268,6 +273,9 @@ def parse_imports(text):
             in_doc = True
             continue
         code = line.split("#", 1)[0]
+        while code.rstrip().endswith("\\") and code.lstrip().startswith(("from ", "import ")) and i < len(lines):
+            code = code.rstrip()[:-1] + " " + lines[i].split("#", 1)[0]
+            i += 1
         m = FROM_RE.match(code)
         if m:
             names = m.group(2).strip()

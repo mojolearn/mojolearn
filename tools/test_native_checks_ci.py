@@ -1356,13 +1356,18 @@ sched_on_tick
 echo "AGAIN ${{#QUEUE[@]}}"
 echo 0 > "$RES/rc/lib-cpu"; echo "running 0 done 40 of 40" > "$CSTATE"
 sched_on_tick
+echo "BUILT ${{#QUEUE[@]}} SEEN $READY_LIB_SEEN"
+: > "$RES/plan/lib-planned"
+sched_on_tick
 echo "LIB ${{#QUEUE[@]}} SEEN $READY_LIB_SEEN"
 """
     (tmp_path / "plan/run.txt").write_text("c1\nc2\nc3\nc4\nc5\nc6\nlinked1\nfront1\n")
     out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True).stdout
     # 32 cores - 29 compiles - 1 slice running = 2 slices for the 6 built checks; nothing new on the second turn; the
-    # front program that opens the built units (THE UNIT FRONT FOR CHECKS) waits for the library, then is dealt
-    assert "QUEUED 2 SEEN 3" in out and "AGAIN 2" in out and "LIB 3 SEEN 1" in out
+    # front program that opens the built units (THE UNIT FRONT FOR CHECKS) waits for the library AND for the job's
+    # second evidence plan, by the built library's bytes (plan/lib-planned, written by sched_on_done after it: a check
+    # that plan carries must not be dealt before it), then is dealt
+    assert "QUEUED 2 SEEN 3" in out and "AGAIN 2" in out and "BUILT 2 SEEN 0" in out and "LIB 3 SEEN 1" in out
     assert (tmp_path / "plan/shard-2.tasks").read_text().split() == ["front1"]
     assert (tmp_path / "plan/shard-0.tasks").read_text().split() == ["c1", "c3", "c5"]
     assert (tmp_path / "plan/shard-1.tasks").read_text().split() == ["c2", "c4", "c6"]
