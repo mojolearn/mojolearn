@@ -12,6 +12,8 @@ names each only inside the branch that gates it; both conditions are False in ev
   _var_fit_queued,        `var_fit_impl` on Apple `fast`: one upload, one workspace, the launches queued, one wait.
   _var_gemm_coop          Gate: `TSA2_VAR` (sequence/ops.mojo: `GLOBAL_NUMERIC_MODE == NUMERIC_FAST and
                           TARGET_HAS_APPLE_GPU`).
+  _stl_grid_impl          `stl_impl` on Apple `fast`: the passes as one thread per point (sequence/stl_grid.mojo).
+                          Gate: `TSA2_STL` (the same condition).
 
 Imports only the modules sequence/ops_impl.mojo itself reads these names from, never sequence/ops_impl.mojo."""
 from std.memory import unsafe_memcpy
@@ -19,6 +21,7 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
 from sequence.ops import OP_GEMM, SEQ_FAST_VAR_ONECOPY, OP_VAR_RESID, OP_VAR_SIGMA
 from sequence.ops import OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE
+from sequence.ops import OP_STL_SEAS, OP_STL_MA, OP_STL_LOESS, OP_STL_DESEAS, OP_STL_FINISH
 from sequence.ops import OP_PROPHET_FG_PART, OP_PROPHET_FG_SUM
 from sequence.ops import OP_PROPHET_LB_YMAX, OP_PROPHET_LB_INIT, OP_PROPHET_LB_YDIV, OP_PROPHET_LB_STEP, OP_PROPHET_LB_ACTIVE, OP_PROPHET_LB_OUT
 from sequence.ops_args import fptr, ival, fval
@@ -245,3 +248,111 @@ def _var_fit_queued[E: Exec](
     ex.download_async(fptr(addrs[3], "resid"), Rs, R * K)
     ex.sync()
     return Int(st[0])
+
+
+def _stl_grid_impl[E: Exec](
+    mut ex: E, addrs: List[Int], B: Int, n: Int, np_: Int, ns: Int, nt: Int, nl: Int, degs: Int, inner: Int,
+) raises -> Int:
+    """`stl_impl` under -D MOJOLEARN_TSA2_STL (FAST + Apple; sequence/stl_grid.mojo):
+    one upload, 7 launches per inner pass over every point of every series,
+    one launch for the residual and the unit weights, one wait, four
+    downloads sharing it. Work rows have stride n2 = n + 2 np: the extended
+    seasonal series, two moving-average stages, the low pass, and the
+    deseasonalised series."""
+    var n2 = n + 2 * np_
+    var y = ex.bind(fptr(addrs[0], "y"), B * n)
+    var season = ex.alloc(B * n)
+    var trend = ex.alloc(B * n)
+    var rw = ex.alloc(B * n)
+    var resid = ex.alloc(B * n)
+    var work = ex.alloc(B * 5 * n2)
+    var w1 = work
+    var ma1 = work + B * n2
+    var ma2 = work + 2 * B * n2
+    var lp = work + 3 * B * n2
+    var w0 = work + 4 * B * n2
+    var isdeg = degs & 1
+    var itdeg = (degs >> 1) & 1
+    var ildeg = (degs >> 2) & 1
+    for _ in range(inner):
+        var a = Args()
+        a.p0 = y
+        a.p1 = trend
+        a.p2 = rw
+        a.p3 = w1
+        a.i0 = n
+        a.i1 = np_
+        a.i2 = ns
+        a.i3 = isdeg
+        a.i4 = n2
+        a.i5 = 0
+        ex.launch[OP_STL_SEAS](a, B * n2)
+        var m1 = Args()
+        m1.p0 = w1
+        m1.p1 = ma1
+        m1.i0 = n2 - np_ + 1
+        m1.i1 = np_
+        m1.i2 = n2
+        m1.i3 = n2
+        ex.launch[OP_STL_MA](m1, B * m1.i0)
+        var m2 = Args()
+        m2.p0 = ma1
+        m2.p1 = ma2
+        m2.i0 = n2 - 2 * np_ + 2
+        m2.i1 = np_
+        m2.i2 = n2
+        m2.i3 = n2
+        ex.launch[OP_STL_MA](m2, B * m2.i0)
+        var m3 = Args()
+        m3.p0 = ma2
+        m3.p1 = ma1
+        m3.i0 = n
+        m3.i1 = 3
+        m3.i2 = n2
+        m3.i3 = n2
+        ex.launch[OP_STL_MA](m3, B * n)
+        var lo = Args()
+        lo.p0 = ma1
+        lo.p1 = lp
+        lo.p2 = rw
+        lo.i0 = n
+        lo.i1 = nl
+        lo.i2 = ildeg
+        lo.i3 = n2
+        lo.i4 = n2
+        lo.i5 = 0
+        ex.launch[OP_STL_LOESS](lo, B * n)
+        var d = Args()
+        d.p0 = y
+        d.p1 = w1
+        d.p2 = lp
+        d.p3 = season
+        d.p4 = w0
+        d.i0 = n
+        d.i1 = np_
+        d.i2 = n2
+        ex.launch[OP_STL_DESEAS](d, B * n)
+        var tr = Args()
+        tr.p0 = w0
+        tr.p1 = trend
+        tr.p2 = rw
+        tr.i0 = n
+        tr.i1 = nt
+        tr.i2 = itdeg
+        tr.i3 = n2
+        tr.i4 = n
+        tr.i5 = 0
+        ex.launch[OP_STL_LOESS](tr, B * n)
+    var f = Args()
+    f.p0 = y
+    f.p1 = season
+    f.p2 = trend
+    f.p3 = rw
+    f.p4 = resid
+    ex.launch[OP_STL_FINISH](f, B * n)
+    ex.download_async(fptr(addrs[1], "output"), season, B * n)
+    ex.download_async(fptr(addrs[2], "output"), trend, B * n)
+    ex.download_async(fptr(addrs[3], "output"), rw, B * n)
+    ex.download_async(fptr(addrs[4], "output"), resid, B * n)
+    ex.sync()
+    return B * n

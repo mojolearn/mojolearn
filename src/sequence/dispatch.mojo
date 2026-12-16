@@ -162,8 +162,12 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, op_cell_fwd_scan
 from autograd.kernels.recurrent_scan import op_cell_bwd_scan
 from sequence.vecar import op_cholsolve, op_colscale, op_rowscale, op_scale, op_sub, op_var_design, op_var_forecast
-from sequence.vecar import op_var_resid, op_var_sigma
-from sequence.stl_grid import op_stl_deseas, op_stl_finish, op_stl_loess, op_stl_ma, op_stl_seas
+# The Apple `fast` VAR epilogue ops (sequence/vecar_fast.mojo: op_var_resid, op_var_sigma) and STL grid ops
+# (sequence/stl_grid.mojo: op_stl_seas, _ma, _loess, _deseas, _finish) are fast-only modules. Each body is imported
+# inside its op branch of `apply` below, and the branch carries TSA2_VAR / TSA2_STL (False in every identical build):
+# only `_var_fit_queued` and `_stl_grid_impl` (sequence/ops_impl_fast.mojo, reached under the same constants) launch
+# these ops.
+from sequence.ops import TSA2_STL, TSA2_VAR
 from autograd.ops import OP_AG_FIRST, OP_AG_LAST, apply_autograd
 from autograd.ops import OP_AGK_FIRST, OP_AGK_LAST, OP_AGK_GEMM_EPI, apply_autograd_kernels
 from autograd.ops import OP_AGF_FIRST, OP_AGF_LAST, apply_autograd_fold
@@ -806,19 +810,26 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP == OP_MOE_OUT:
         op_moe_out(t, a)
     # lane/apple-fast-tsa2: reached only under TSA2_VAR / TSA2_STL
-    elif OP == OP_VAR_RESID:
+    elif OP == OP_VAR_RESID and TSA2_VAR:
+        from sequence.vecar_fast import op_var_resid
         op_var_resid(t, a)
-    elif OP == OP_VAR_SIGMA:
+    elif OP == OP_VAR_SIGMA and TSA2_VAR:
+        from sequence.vecar_fast import op_var_sigma
         op_var_sigma(t, a)
-    elif OP == OP_STL_SEAS:
+    elif OP == OP_STL_SEAS and TSA2_STL:
+        from sequence.stl_grid import op_stl_seas
         op_stl_seas(t, a)
-    elif OP == OP_STL_MA:
+    elif OP == OP_STL_MA and TSA2_STL:
+        from sequence.stl_grid import op_stl_ma
         op_stl_ma(t, a)
-    elif OP == OP_STL_LOESS:
+    elif OP == OP_STL_LOESS and TSA2_STL:
+        from sequence.stl_grid import op_stl_loess
         op_stl_loess(t, a)
-    elif OP == OP_STL_DESEAS:
+    elif OP == OP_STL_DESEAS and TSA2_STL:
+        from sequence.stl_grid import op_stl_deseas
         op_stl_deseas(t, a)
-    elif OP == OP_STL_FINISH:
+    elif OP == OP_STL_FINISH and TSA2_STL:
+        from sequence.stl_grid import op_stl_finish
         op_stl_finish(t, a)
     elif OP == OP_ONE_HOT:
         op_one_hot(t, a)
