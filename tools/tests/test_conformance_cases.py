@@ -567,6 +567,30 @@ def test_a_none_array_is_its_word_alone():
         assert "none array ids" in str(err.value)
 
 
+def test_text_given_as_bytes_and_an_integer_array_with_missing_values_name_their_words():
+    # (text_hex: a TEXT vector whose values are bytes, the only way a case holds bytes that are not UTF-8,
+    # member_cases_run.h mc_text_hex; int_na: an I32 / I64 array lent with MOJOLEARN_STRIDED_INT_NA, mc_strided_word)
+    texts = {"key": "ids", "dtype": "TEXT", "shape": [2], "text_hex": ["6162", "FF61"]}
+    whole = {"key": "ids", "dtype": "I32", "shape": [3], "data": [1, -2147483648, 3], "int_na": True}
+    case = {"name": "c", "fixture": "f", "estimator": "Net",
+            "calls": [{"method": "forward", "arrays": [texts]}, {"method": "forward", "arrays": [whole]}]}
+    rec = cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)[0]
+    assert {"text_hex", "int_na"} <= set(rec["words"])
+    assert rec["calls"][0]["arrays"][0]["text_hex"] == ["6162", "ff61"]
+    assert rec["calls"][0]["arrays"][0]["data"] == []
+    assert rec["calls"][1]["arrays"][0]["int_na"] is True
+    for bad, words in (({"key": "ids", "dtype": "TEXT", "shape": [1], "text_hex": ["6"]}, "given by text_hex"),
+                       ({"key": "ids", "dtype": "TEXT", "shape": [1], "text_hex": ["6100"]}, "given by text_hex"),
+                       ({"key": "ids", "dtype": "TEXT", "shape": [2], "text_hex": ["61"]}, "given by text_hex"),
+                       ({"key": "ids", "dtype": "F32", "shape": [1], "text_hex": ["61"]}, "given by text_hex"),
+                       ({"key": "ids", "dtype": "F32", "shape": [1], "data": [1.0], "int_na": True}, "int_na is true"),
+                       ({"key": "ids", "dtype": "I32", "shape": [1], "data": [1], "int_na": False}, "int_na is true")):
+        case = {"name": "c", "fixture": "f", "estimator": "Net", "calls": [{"method": "forward", "arrays": [bad]}]}
+        with pytest.raises(cc.MemberCaseError) as err:
+            cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)
+        assert words in str(err.value)
+
+
 @pytest.mark.parametrize("strides", [[1], [1, -1], [1, 1.5], "1"])
 def test_a_strided_array_is_refused_unless_one_whole_stride_per_axis(strides):
     case = {"name": "c", "fixture": "f", "estimator": "Net",
