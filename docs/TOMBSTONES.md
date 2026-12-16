@@ -27052,3 +27052,26 @@ each marker now live. Nothing here was deleted or rewritten.
   an ftz kernel, and `x * 1` is exact. The patch file is not changed.
 - Cost: this asm form is the arm the A/B above timed (NOISE, median 1.01 over 30 cells). Bits change on the NVIDIA
   column only, onto the host column's words. Proof owed: signal_check on the L40S, device words equal to the host's.
+
+## I22 CARD: experiments/performance_ideas/I22 deleted whole (lane w406-merge-checks, 2026-12-16)
+
+- What it was: the shared-catalog card "qualify blocked TSQR factors and retained reflector applies across tails":
+  `check.mojo` (the incumbent TSQR gate), `reuse_check.mojo` (the factor-reuse gate), `campaign.py` (its driver),
+  `manifest.json` and `compile_matrix.json` (the recipe: the candidate arm built with `MOJOLEARN_IDN_TSQR_REUSE=1` and
+  `MOJOLEARN_IDN_TSQR_STRIP_UPDATE=1`).
+- Why deleted: both candidate defines were deleted 2026-11-15 (their entries above and docs/apple-fast/EXPERIMENTS.md
+  rows MOJOLEARN_IDN_TSQR_REUSE, MOJOLEARN_IDN_TSQR_STRIP_UPDATE: unmeasured arm / loss, refused as removed), and the two
+  programs no longer built: they imported `ts_free_host` / `ts_free_device` (deleted by d35084ea7f, the TSQR factor
+  became a native owner named by a handle) and called `ts_apply_host` / `ts_apply_device` without the handle and `k`
+  (tools/ops/check_imports_defined.py and check_names_used_defined.py findings carried in their base lists).
+- Proof nothing builds or runs it: no build root, native check list, pixi task, workflow or tool names the files; the
+  only runner was its own `campaign.py` and the generic recipe tools (tools/performance_ideas.py, bench/gemm/
+  compile_matrix.py), which take an idea id on the command line and treat a missing manifest as "missing", never as an
+  error (only `check --require-all`, which tools/test_performance_ideas.py runs on a temporary root).
+- Kept: the TSQR product code (src/x_decomp/tsqr_host.mojo, tsqr_device.mojo) and its gates are untouched; the card's
+  rows in experiments/AB_EXPERIMENT_INDEX.md and experiments/apple_fast_trees/EXPERIMENT_INDEX.md now say deleted; the
+  EXPERIMENTS.md rows stay as written. References in experiments/classical_identical_ideas/linear_implementation.json
+  (`prior_experiment_refs: I22`) are history and stay.
+- Recoverable at `fcacba8b86` (`git checkout fcacba8b86 -- experiments/performance_ideas/I22`). No patch under
+  experiments/removed/ (no define of its own; its defines' patches are there already) and no inline marker (no code
+  site left). Bits: none (no product code changed).
