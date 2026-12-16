@@ -250,6 +250,32 @@ def test_an_import_nested_deeper_than_the_comptime_if_or_outside_a_function_is_r
     assert "not a `comptime if` branch" in _one(tree(**{"src/pkg/user.mojo": user(body)}))[2]
 
 
+def test_a_plain_elif_and_else_continue_a_comptime_if_and_a_run_time_chain_does_not():
+    # the form the sources use: Mojo continues a `comptime if` with `elif` and `else`
+    body = ("def run[OP: Int](x: Int) -> Int:\n    comptime if OP == 1:\n        return x\n"
+            "    elif OP == 2 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:\n"
+            "        from pkg.mod_fast import go_fast\n        return go_fast(x)\n    elif PKG_FAST:\n"
+            "        from pkg.mod_fast import go_fast\n        return go_fast(x)\n    else:\n        return x\n")
+    assert refusals(tree(**{"src/pkg/user.mojo": user(body)})) == []
+    live = body.replace("OP == 2 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL", "OP == 2")
+    assert "`OP == 2`" in _one(tree(**{"src/pkg/user.mojo": user(live)}))[2]
+    run_time = body.replace("comptime if OP == 1", "if OP == 1").replace("    elif PKG_FAST:\n        from pkg.mod_fast import go_fast\n", "    elif PKG_FAST:\n")
+    assert "not a `comptime if` branch" in _one(tree(**{"src/pkg/user.mojo": user(run_time)}))[2]
+
+
+def test_a_condition_word_the_function_binds_itself_proves_nothing():
+    body = "def run[PKG_FAST: Bool](x: Int) -> Int:\n    comptime if PKG_FAST:\n        from pkg.mod_fast import go_fast\n        return go_fast(x)\n    return x\n"
+    assert "the function binds PKG_FAST itself" in _one(tree(**{"src/pkg/user.mojo": user(body)}))[2]
+    body = "def run(x: Int) -> Int:\n    comptime PKG_FAST = True\n    comptime if PKG_FAST:\n        from pkg.mod_fast import go_fast\n        return go_fast(x)\n    return x\n"
+    assert "the function binds PKG_FAST itself" in _one(tree(**{"src/pkg/user.mojo": user(body)}))[2]
+
+
+def test_an_import_on_one_line_after_a_colon_is_refused():
+    body = "def run(x: Int) -> Int:\n    comptime if PKG_FAST: from pkg.mod_fast import go_fast\n    return x\n"
+    rel, line, text = _one(tree(**{"src/pkg/user.mojo": user(body)}))
+    assert (rel, line) == ("src/pkg/user.mojo", 5) and "its own line" in text
+
+
 def test_a_marked_file_and_the_module_it_was_cut_from_importing_each_other_is_refused():
     parent = user("def run(x: Int) -> Int:\n    comptime if PKG_FAST:\n        from pkg.mod_fast import go_fast\n        return go_fast(x)\n    return x\n\n\ndef helper(x: Int) -> Int:\n    return x\n")
     cut = MARK + "from pkg.mod import helper\n\n\ndef go_fast(x: Int) -> Int:\n    return helper(x)\n"

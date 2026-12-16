@@ -8,8 +8,9 @@ THE CONVENTION. A Mojo module that only a `fast` build compiles carries, as its 
     # fast-only: imported only inside a fast branch; no identical build reads this file
 
 and is imported only
-  (a) function-locally, directly under that function's own `comptime if` / `comptime elif` / `else` whose branch is
-      not taken in any identical build (THE CONDITIONS below), or
+  (a) function-locally, directly under that function's own `comptime if`, or an `elif` / `else` of it (Mojo continues a
+      `comptime if` with a plain `elif` and `else`; `comptime elif` is read too), whose branch is not taken in any
+      identical build (THE CONDITIONS below), or
   (b) by another marked module (at any place in it), or
   (c) by a check program: a file under src/checks/, src/<package>/checks/ or tests/native/. Each check program is its
       own build and part of no shipped unit, so it may import a marked module at module level and needs no marker.
@@ -21,7 +22,9 @@ generic one; the same import nested deeper (inside a loop or a run-time `if`) is
 
 WHAT IS REFUSED, one line each, `FASTONLY REFUSE <file>:<line> <what>`:
   - an import of a marked module that is none of (a), (b), (c): at module level of an unmarked file, outside a
-    function, under a statement that is not a `comptime if` chain, or under a condition not shown False;
+    function, under a statement that is not a `comptime if` chain, under a condition not shown False, or on one line
+    after a `:` or a `;` (this reader and tools/bincache.py parse_imports read an import only as its own line);
+  - an import whose condition names a word the function binds itself (a parameter or a local of the row's name);
   - a line `# fast-only:` that is not the exact marker text at the exact place (such a file is NOT marked);
   - a marked module and a module it imports that import each other (the module it was cut from: a cycle);
   - a row of THE CONDITIONS that an import relies on and whose proof no longer holds in this tree.
@@ -117,7 +120,9 @@ CONDITIONS = [
     *_derived("NEURAL_FAST_NVAMD NF_*", "autograd/neural_fast_nvamd.mojo"),
     *_derived("ROUTE_GEMM_MATRIX_UNITS", "checks/mode_policy.mojo"),
     *_derived("GEMM_FAST_MATRIX_UNITS GEMM_FAST_MAX_MATMUL", "gemm/fast_matrix_units.mojo"),
+    *_derived("AMP_HALF_KERNELS", "autograd/amp_half.mojo"),
     *_derived("SEQ_GEMM_MATRIX_UNITS", "sequence/gemm_matrix_units_route.mojo"),
+    *_derived("_TSA2_FAST_APPLE TSA2_VAR TSA2_STL", "sequence/ops.mojo"),
     *_derived("MEMBER_ROUTE_F64_OPEN", "core/member_route_rule.mojo"),
     *_derived("LINALG_FN_F64_OPEN", "gemm/linalg_fn_entry.mojo"),
     *_derived("AFN_GEMM_APPLE AFN_GEMM_BF16_MMA AFN_GEMM_FAST_RAGGED_K", "gemm/afn_apple_gate.mojo",
@@ -148,7 +153,10 @@ CONDITIONS = [
     *_derived("MEANSHIFT_FAST_GRID", "x_cluster/meanshift_fast_gate.mojo", "x_cluster/meanshift_fast.mojo"),
     *_derived("MINIBATCH_FAST_DEV", "x_cluster/minibatch_fast_gate.mojo", "x_cluster/minibatch_fast.mojo"),
     *_derived("MBK_ZEROCOPY", "x_cluster/minibatch_ptr.mojo"),
-    *_derived("XD_FAST_APPLE DECOMP_FAST_GEMM_MMA", "x_decomp/device.mojo"),
+    *_derived("XD_FAST_APPLE", "x_decomp/device.mojo"),
+    *_derived("DECOMP_FAST_GEMM_MMA", "x_decomp/fast_gates.mojo", "x_decomp/device.mojo"),
+    *_derived("LU_QFIX", "x_decomp/qfix.mojo"),
+    *_derived("_CLS2_FAST_APPLE GRP_FAST_FUSED", "x_decomp/resident.mojo"),
     *_derived("DECOMP_FAST_DICT_DEV", "x_decomp/fast_gates.mojo", "x_decomp/dict_fast.mojo"),
     *_derived("LDA_FUSED_SS", "x_decomp/fast_gates.mojo", "x_decomp/lda_fast.mojo"),
     *_derived("MCD_BATCH_MMA MCD_BATCH_COMPAT MCD_DEVICE_CSTEPS", "x_decomp/fast_gates.mojo", "x_decomp/mcd_fast.mojo"),
@@ -165,7 +173,12 @@ _COMPARE = re.compile(r"^(.+?) (==|!=) (.+)$")
 _OPERATOR = re.compile(r"(and|or|not)(?!\w)")
 _FROM = re.compile(r"^from\s+(\.*[A-Za-z_][\w.]*|\.+)\s+import\s+(.*)$")
 _IMPORT = re.compile(r"^import\s+(.+)$")
-_HEADER = re.compile(r"^comptime (if|elif) (.+):$")
+_HEADER = re.compile(r"^(?:comptime (?=if |elif )|(?=elif ))(if|elif) (.+):$")
+_ONE_LINE = re.compile(r"[:;] *(?:from +[\w.]+ +import\b|import +[A-Za-z_])")
+_STRINGS = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+_PARAMETER = re.compile(r"\b(\w+) ?:")
+_LOCAL = re.compile(r"^(?:comptime|var|alias|ref) (\w+)\b")
+_WORD = re.compile(r"\w+")
 _BIND_DEPTH = 6
 
 
@@ -596,14 +609,19 @@ class Lint:
         level = indent
         j = at - 1
         inside = False
+        bound: set[str] = set()  # the names the function binds itself: one of them proves nothing about a row
         while j >= 0:
             line, ind, code = lines[j]
             if ind < level:
                 level = ind
                 if code.startswith("def ") or code.startswith("async def "):
                     inside = True
+                    bound.update(_PARAMETER.findall(code))
                     break
                 levels.append(j)
+            m = _LOCAL.match(code)
+            if m:
+                bound.add(m.group(1))
             j -= 1
         if not inside:
             return "imported outside a function"
@@ -619,9 +637,16 @@ class Lint:
                         "import there" % (code[:60], line))
             earlier, own = chain
             unknown: list[str] = []
-            if own is not None and evaluate(own, lambda a: self.atom(rel, a, unknown)) == F:
+
+            def value(a, unknown=unknown):
+                own_names = sorted(bound & set(_WORD.findall(a)))
+                if own_names:
+                    unknown.append("`%s`: the function binds %s itself" % (a, ", ".join(own_names)))
+                    return U
+                return self.atom(rel, a, unknown)
+            if own is not None and evaluate(own, value) == F:
                 dead = True
-            elif any(evaluate(c, lambda a: self.atom(rel, a, unknown)) == T for c in earlier):
+            elif any(evaluate(c, value) == T for c in earlier):
                 dead = True
             else:
                 reasons.append("line %d `%s`: %s" % (line, code[:80], "; ".join(dict.fromkeys(unknown)) or "not read"))
@@ -672,6 +697,11 @@ class Lint:
                 continue
             if rel not in self.marked and not mentions.search(self.files[rel]):
                 continue
+            if rel not in self.marked and (self.staged or not is_check_program(rel)):
+                for line, _indent, code in self.lines(rel):
+                    if mentions.search(code) and _ONE_LINE.search(_STRINGS.sub('""', code)):
+                        refuse.append((rel, line, "an import on one line after a `:` or a `;` that may name a fast-only "
+                                                  "module: give it its own line"))
             for at, line, indent, module, names in self.imports(rel):
                 targets = [t for t in self.resolve(rel, module, names) if t in self.marked and t != rel]
                 if not targets:
