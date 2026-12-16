@@ -10,12 +10,11 @@ the dense adapter. Dense allocations occur only on this test's legacy arm.
 from max.gpu.host import DeviceContext
 from std.memory import bitcast
 from std.os import getenv
-from checks.numerics import numeric_mode_name
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, numeric_mode_name
 from umap.estimator import fuzzy_graph_from_data_reference
 from umap.curve import fit_umap_curve
 from umap.graph import fuzzy_simplicial_graph
 from umap.optimizer import optimize_layout, optimize_layout_identical_reference
-from umap.optimizer_fast import optimize_layout_fast
 from umap.params import UMAPParams
 from umap.host.sparse_graph_host import sparse_fuzzy_simplicial_graph
 from umap.sparse_estimator import (
@@ -23,7 +22,7 @@ from umap.sparse_estimator import (
 )
 from umap.sparse_optimizer import (
     optimize_sparse_layout, optimize_sparse_layout_identical_reference,
-    optimize_sparse_layout_fast, validate_sparse_weights,
+    validate_sparse_weights,
 )
 from umap.spectral_init_dense import spectral_initialize  # lane untangle3: split out with the module's move
 
@@ -102,15 +101,20 @@ def optimizer_case(ctx: DeviceContext, n: Int, dimensions: Int, zeros: Bool) rai
     )
     var tag = "optimizer-n" + String(n) + "-d" + String(dimensions) + "-zeros" + String(zeros)
     bits(expected, actual, tag + ".serial")
-    var fast_expected = optimize_layout_fast(
-        ctx, initial, dense.weights, n, dimensions, 4, Float32(1.0), 3,
-        Float32(1.0), Float32(1.57694346), Float32(0.89506088), UInt64(29),
-    )
-    var fast_actual = optimize_sparse_layout_fast(
-        ctx, initial, sparse, n, dimensions, 4, Float32(1.0), 3,
-        Float32(1.0), Float32(1.57694346), Float32(0.89506088), UInt64(29),
-    )
-    bits(fast_expected, fast_actual, tag + ".jacobi")
+    # the direct FAST launch, in a fast build only: both optimizers live in fast-only modules, which an identical
+    # build never reads
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from umap.optimizer_fast import optimize_layout_fast
+        from umap.sparse_optimizer_fast import optimize_sparse_layout_fast
+        var fast_expected = optimize_layout_fast(
+            ctx, initial, dense.weights, n, dimensions, 4, Float32(1.0), 3,
+            Float32(1.0), Float32(1.57694346), Float32(0.89506088), UInt64(29),
+        )
+        var fast_actual = optimize_sparse_layout_fast(
+            ctx, initial, sparse, n, dimensions, 4, Float32(1.0), 3,
+            Float32(1.0), Float32(1.57694346), Float32(0.89506088), UInt64(29),
+        )
+        bits(fast_expected, fast_actual, tag + ".jacobi")
     var dispatched_dense = optimize_layout(ctx, initial, dense.weights, n, dimensions, 4)
     var dispatched_sparse = optimize_sparse_layout(ctx, initial, sparse, n, dimensions, 4)
     bits(dispatched_dense, dispatched_sparse, tag + ".dispatch")
