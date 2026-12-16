@@ -12,7 +12,7 @@
 #
 # `--check` (lane src-no-python) is passed to each generator: nothing is written; the class table's text must hash to
 # the pin in src/tokenizer/impl/unicode_class.mojo, and each generated file that exists must be exactly what its
-# generator writes (tools/ops/merge_checks.sh `unicode`, .github/workflows/light-checks.yml). All three generators
+# generator writes (tools/ops/merge_checks.sh `unicode`, .github/workflows/light-checks.yml). All four generators
 # are checked and the worst exit is returned. The comparison needs a Python whose unicodedata IS the pinned version:
 # when neither python3 on PATH nor `pixi exec` gives one, `--check` prints one `SKIP gen_unicode_table --check: ...`
 # line (and a GitHub Actions warning) and exits 0, because nothing was compared; it never reads a skip as a pass.
@@ -32,11 +32,12 @@ done
 
 # run_all PYTHON...: the class table, then the NFC tables of models.Tokenizer (lane lm3b:
 # tools/tokenizer/gen_unicode_nfc.py), then repr(str)'s non-printable ranges (lane lm1b:
-# tools/tokenizer/gen_unicode_printable.py, read by core/py_str_repr.mojo). Writing stops at the first failure; --check
-# runs all three and returns the worst exit.
+# tools/tokenizer/gen_unicode_printable.py, read by core/py_str_repr.mojo), then the tokenizer steps' character tables
+# (tools/tokenizer/gen_unicode_steps.py). Writing stops at the first failure; --check
+# runs all four and returns the worst exit.
 run_all() {
     worst=0
-    for gen in gen_unicode_categories.py gen_unicode_nfc.py gen_unicode_printable.py; do
+    for gen in gen_unicode_categories.py gen_unicode_nfc.py gen_unicode_printable.py gen_unicode_steps.py; do
         rc=0
         # $args is word-split on purpose (POSIX sh has no arrays; the generators take only flags: --check, --print-sha)
         # shellcheck disable=SC2086

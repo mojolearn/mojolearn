@@ -33,6 +33,8 @@ src/tokenizer/impl/unicode_table_generated.mojo
 src/tokenizer/impl/unicode_nfc_generated.mojo
 # repr(str)'s non-printable ranges (tools/tokenizer/gen_unicode_printable.py, the same script; lane lm1b 2026-12-07)
 src/core/unicode_printable_generated.mojo
+# the tokenizer steps' character tables (tools/tokenizer/gen_unicode_steps.py, the same script)
+src/tokenizer/impl/unicode_steps_generated.mojo
 src/core/archive_unicode_names_generated.mojo
 # The AnnData / MuData tables the core's planner reads (tools/ops/embed_framework_tables.py from
 # src/core/schema/adapters/*.json; lane extras-into-core 2026-12-09): written by every build and check that compiles
