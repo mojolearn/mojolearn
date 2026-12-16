@@ -112,9 +112,8 @@ def embedding_device_tensor_check() raises:
     This is the form of lane nn-graph2's CPU check (a host session; retired with its patch when audit-nn W1 made the CPU
     library refuse a device forward), on the column the gather now runs on. Fault arm (tools/identity_lanes/
     native_faults.checks faults-nngraph-embedding-tensor-gather-gpu): the gather reads ids one position late, so word 0
-    is r2's -0.75, not 0.5. The CPU column's form (a host session, the host gather into its host words) is the member
-    case p3nngraph2_embedding_case_device of capi/tests/member_cases_csmoke_c.json (the host forward bit for bit) and
-    the C smoke's ng2_embedding_case. Serial by nature: one gather of 15 words."""
+    is r2's -0.75, not 0.5. The CPU column skips it (the CPU library refuses device=True in its words before the
+    gather). Serial by nature: one gather of 15 words."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var head: List[Float64] = [16.0, 4.0, 3.0, 0.0, 0.0, 2.0, 1.0, 4.0, 3.0]
         var table: List[Float32] = [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
@@ -147,5 +146,4 @@ def run_checks() raises:
     _moe()
     _embedding()
     # lane core-asks (item 6): the device-tensor forward is checked on the GPU column by its own driver
-    # (checks/native_tests/nn_graph_layer_device_check.mojo); the CPU library's host-session form by the member case
-    # p3nngraph2_embedding_case_device (capi/tests/member_cases_csmoke_c.json)
+    # (checks/native_tests/nn_graph_layer_device_check.mojo); the CPU library refuses it before any gather
