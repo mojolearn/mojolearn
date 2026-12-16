@@ -2174,8 +2174,9 @@ partial_fit.mojolearn_model <- function(.model, X = NULL, y = NULL, classes = NU
 #' an R list of its items; an attribute a setting shapes (GaussianMixture's covariances_) has the state's own rank (a
 #' rank-3 one an R array); an attribute whose value is a fitted estimator (best_estimator_, estimators_, kernel_) is a
 #' fitted mojolearn model (a list of them for a list attribute) that owns its own state. An integer attribute has one
-#' type on every dataset: a count bounded by its definition (n_features_in_, n_iter_) an R integer, any other integer
-#' its exact value, a bit64::integer64 where bit64 is installed, else its decimal text.
+#' type on every dataset: a position (a row or column index) and a count bounded by its definition (n_features_in_,
+#' n_iter_) are R integers, any other integer is its exact value, a bit64::integer64 where bit64 is installed, else its
+#' decimal text.
 attribute <- function(model, name) {
   info <- .ml_spec(model$estimator)
   answer <- info$answers[[name]]
