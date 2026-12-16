@@ -3167,7 +3167,8 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
                     mut result: List[ResultArray], record: MemberSchemaRecord, absent: Int = 0) raises -> Int:
     """A RESULT method's data-sized outputs (spec 2.6): each `out_blocks[k]` export block copied ONCE into a
     `ResultArray` named `out_names[k]` (core/member_result.mojo). An output the member has not for this state (it
-    answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out; a rank -2 output's rank
+    answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out and marked absent (the
+    returned bit, "@present" 0); a rank -2 output's rank
     is the member's exported view's `steps` word (audit-p3-n-mixbayes R1-I, one form for audit-p3-n-geo S-B). Once per
     RESULT call; one compare per array."""
     # lane wiring-rows (parity-main G12 W7): the state's own field names (SchemaMethod.rename_block: a UserModel's
@@ -3185,7 +3186,8 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
                     renames.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start))))
                     start = b + 1
     # the outputs left out for a reason the core knows (bit k: output k), returned for `member_present_mark`: those
-    # absent by their "when" (`absent`), and an empty absent_when_empty block below
+    # absent by their "when" (`absent`), an output the member has not for this state and an empty absent_when_empty
+    # block below
     var left_out = absent
     for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
         if k < 63 and ((absent >> k) & 1) != 0:
@@ -3206,7 +3208,13 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         export.block = method.out_blocks[k]
         _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
         if export.block < 0:
-            continue  # the member has no such output for this state (lane N-MIXBAYES R1-E)
+            # the member has no such output for this state (lane N-MIXBAYES R1-E: an MCMC target's site it does not
+            # have): left out AND marked absent ("@present" 0), so an adapter reads the absence from the core as for an
+            # output whose "when" fails; was left out unmarked, so a reader of "@present" took it for present (replay
+            # py_mcmc_samples_by_site_*: "coef: absent from the RESULT, but the core does not mark it absent")
+            if k < 63:
+                left_out |= 1 << k
+            continue
         if ((method.out_absent_when_empty >> k) & 1) != 0 and (export.dst.data == 0
                                                                or export.dst.rows * export.dst.cols == 0):
             # lane nn3b W2 (lane wire-core2): an empty block of an absent_when_empty output is left out (and marked
