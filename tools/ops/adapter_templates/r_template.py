@@ -239,6 +239,35 @@ def _attached_names(path=R_ATTACHED_PATH):
 
 R_BASE_NAMES = _attached_names()
 
+#: core/schema/int_ranges/int_ranges.json: its "r_int32" list (R ONLY, decided 2026-12-16: a position is R's integer,
+#: because R indexes by integers and a bit64::integer64 index selects nothing), added to the manifest's "int32_names"
+#: as R's `.ml_int32_names`. Read here and nowhere else: the manifest and every other language keep these names int64.
+R_INT_RANGES_PATH = Path(__file__).resolve().parents[2] / "src" / "core" / "schema" / "int_ranges" / "int_ranges.json"
+
+
+def _r_position_names(path=R_INT_RANGES_PATH):
+    """The names of int_ranges.json's "r_int32" list (tools/ops/gen_member_schema.py `int32_names` checks its form)."""
+    names = json.loads(path.read_text(encoding="utf-8")).get("r_int32") or []
+    if not isinstance(names, list) or not all(isinstance(n, str) and n for n in names):
+        raise ValueError("r_template: %s: r_int32 is not a list of names" % path)
+    return tuple(names)
+
+
+R_POSITION_NAMES = _r_position_names()
+
+
+def r_int32_names(words):
+    """R's `.ml_int32_names`: the manifest's int32 names, then int_ranges.json's R positions, each once, in order."""
+    out = list(words["int32_names"])
+    return out + [n for n in R_POSITION_NAMES if n not in out]
+
+
+def r_position_outputs(outputs):
+    """The int64 outputs the schema marks as positions ("positions") whose name is not on R's list (a splitter's train
+    and test, a name train_test_split also gives the caller's arrays): an R integer by this call's mark."""
+    return [o["name"] for o in outputs or []
+            if o.get("positions") and o.get("dtype") == "I64" and o.get("name") and o["name"] not in R_POSITION_NAMES]
+
 
 def r_name(name):
     """The R constructor name of estimator `name`: its snake name, or snake + "_model" where base R owns it."""
@@ -522,6 +551,11 @@ def method_data(m):
     pos = [q["name"] for q in m.get("params") or [] if q.get("positions")]
     if pos:
         text += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos)
+    pairs = m.get("pairs") or []
+    if len(pairs) == 2 and all(p in r_position_outputs(m.get("outputs")) for p in pairs):
+        # (a splitter's split: the core answers its (train, test) pairs as the fields "<j>.0" / "<j>.1", whose keys
+        # name no output; both sides are positions by the schema, an R integer: R/model.R `.ml_result_read`)
+        text += ", pairs = c(%s)" % ", ".join(json.dumps(p) for p in pairs)
     rich = rich_data(m)
     if rich:
         text += ", rich = %s" % rich
@@ -1221,13 +1255,17 @@ def functions_r(plans):
            "", ".ml_functions <- list("]
     rows = []
     for f in functions:
-        # (2026-12-14: no `positions` list of the outputs whose integers are positions: the core writes them in the
-        # call's index base (1 for R) and the runtime maps nothing (thin6-g2); its one reader, the conformance helper's
-        # expected values, went with the R adapter's replay of the conformance cases, 1415e3920f)
+        # (the core writes the position outputs in the call's index base (1 for R) and the runtime maps no value
+        # (thin6-g2); `position_outputs` below decides only their R type)
         extra = ""
         pos_params = [p["name"] for p in f["params"] if p.get("positions")]
         if pos_params:
             extra += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos_params)
+        pos_outputs = r_position_outputs(f["outputs"])
+        if pos_outputs:
+            # (2026-12-16: the int64 outputs that are positions under a name that is not always one, default_folds'
+            # train and test: an R integer, R/model.R `.ml_function_outputs`)
+            extra += ", position_outputs = c(%s)" % ", ".join(json.dumps(n) for n in pos_outputs)
         # lane W2-GEN (feature 9): ARRAY LIST arguments (an R list of arrays: the key once per item, in order;
         # "named": each item keyed "<list>.<name>" by the list's names)
         lists = [a["name"] for a in f["arrays"] if a.get("list")]
@@ -1412,9 +1450,10 @@ def generated_r(plans):
            ".ml_value_flags <- c(lent = %dL)" % int(words["value_lent"]),
            ".ml_package_version <- %s" % json.dumps(str(words["package_version"])), "",
            "# The integer attributes, outputs and parameters whose definition bounds them to 32 bits (the manifest's",
-           "# \"int32_names\", core/schema/int_ranges/int_ranges.json): an R integer; every other integer answer is",
-           "# exact (a bit64::integer64, else its decimal text). R/model.R .ml_int_answer.",
-           ".ml_int32_names <- c(%s)" % ", ".join(json.dumps(n) for n in words["int32_names"]), "",
+           "# \"int32_names\", core/schema/int_ranges/int_ranges.json), then the positions R indexes by (its \"r_int32\"):",
+           "# an R integer; every other integer answer is exact (a bit64::integer64, else its decimal text).",
+           "# R/model.R .ml_int_answer.",
+           ".ml_int32_names <- c(%s)" % ", ".join(json.dumps(n) for n in r_int32_names(words)), "",
            "# Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'",
            "# output form and shape rule, its attributes.",
            ".ml_estimators <- list(",
@@ -1597,9 +1636,11 @@ def namespace(plans):
 # `mode` / `m` reaches `...` instead of the model formal by prefix; the usages follow the R formals exactly)
 #: what every page of an operation that answers integers says of their type (core/schema/int_ranges/int_ranges.json;
 #: R/model.R `.ml_int_answer`): the same rule as an integer attribute's, for a method's or a function's output
-INT_OUTPUT_DOC = ("An integer output has one type on every dataset: a count bounded by its definition (n_iter_, "
-                  "n_classes_) an R integer, any other integer (a row index, a label, a seed, a count of rows) its "
-                  "exact value, a bit64::integer64 where bit64 is installed, else its decimal text; never a double.")
+INT_OUTPUT_DOC = ("An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, "
+                  "a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R "
+                  "integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an "
+                  "error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 "
+                  "where bit64 is installed, else its decimal text; never a double.")
 
 RUNTIME_DOCS = [
     ("fit", "Fit a model",
@@ -1628,7 +1669,7 @@ RUNTIME_DOCS = [
       ("fit_predict", "mojolearn_model", ".model, X = NULL, y = NULL, sample_weight = NULL, ...")],
      [(".model", "an unfitted model."), ("X", "the training data."), ("y", "the targets, where the estimator takes them."),
       ("sample_weight", "optional weights, one per row."), ("...", "the fit method's keywords, by name.")],
-     "the training rows' output (cluster numbers from 1 for a clusterer). " + INT_OUTPUT_DOC),
+     "the training rows' output (a clusterer's cluster labels, numbered from 0). " + INT_OUTPUT_DOC),
     ("fit_transform", "Fit, then transform the training rows in the same call",
      "As fit, returning the transformed training rows.",
      [("fit_transform", None, ".model, ..."),
@@ -1662,9 +1703,9 @@ RUNTIME_DOCS = [
      "coefs_) is an R list; an attribute shaped by a setting has the model's own rank (an R array for rank 3); an "
      "attribute holding fitted estimators (best_estimator_, estimators_) is a fitted model, or a list of them, each "
      "on its own copy of the fitted state: fitting or changing it leaves the model it was read from unchanged. An "
-     "integer attribute has one type on every dataset: a count bounded by its definition (n_features_in_, n_iter_) "
-     "an R integer, any other integer its exact value, a bit64::integer64 where bit64 is installed, else its decimal "
-     "text.",
+     "integer attribute has one type on every dataset: a position (a row or column index) and a count bounded by its "
+     "definition (n_features_in_, n_iter_) are R integers, any other integer is its exact value, a bit64::integer64 "
+     "where bit64 is installed, else its decimal text.",
      [("attribute", None, "model, name")],
      [("model", "a fitted model."), ("name", "the attribute's name, one string.")],
      "a number, a vector, a matrix, an array, a list or a model."),
