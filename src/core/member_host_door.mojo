@@ -141,6 +141,7 @@ from core.member_present import member_present_text_coded  # lane core-labels-ou
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present import member_present_label_dtype  # a RESULT predict in the fit's label dtype
 from core.member_present import member_present_text_form  # lane w14-core item 1: the labels' TEXT form
+from core.member_present import member_present_step_rank  # a recurrent predict of one row a step: (n, T[, width])
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
 from core.result_store import ResultArray, result_zero_width
@@ -3803,6 +3804,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (
             2 if method.shape_form == SCHEMA_SHAPE_FORM_MATRIX else (1 if cols == 1 else 2)))
     var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
+    # a recurrent predict / predict_proba of one row a step (output='sequence'): (n, T) or (n, T, width), the presented
+    # form a dst caller gets (core/member_present.mojo `member_present_step_rank`); two compares for every other family
+    var step_rank = member_present_step_rank(plan.family, record.fit_words, operation, query, cols, ask.x.steps)
     if not first_on:
         _ = len(first)  # output 0 does not exist in this call: no field (its "when"), the C call marks it absent
     elif text_coded and _outlier_decoded(plan, record, operation):
@@ -3814,8 +3818,16 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # lane w14-core item 1: the labels in the form the fit's y had (fixed-width text or objects), scikit-learn's
         # predict in the dtype of classes_ (one AND)
         kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols,
-                                              member_present_text_form(record)))
+                                              member_present_text_form(record), step_rank == 2))
         _ = len(first)  # read through its address above
+    elif step_rank == 3:
+        # one row of `width` a step: (rows, X's steps, cols / steps), the same row-major words
+        var shape_s: List[Int] = [rows, ask.x.steps, cols // ask.x.steps]
+        var field_s = ResultArray(name0^, dtype, 3, rows, cols, first^)
+        field_s.shape = shape_s^
+        kept.append(field_s^)
+    elif step_rank == 2:
+        kept.append(ResultArray(name0^, dtype, 2, rows, cols, first^))
     elif method.shape_form == SCHEMA_SHAPE_FORM_X3 and ask.x.steps > 0 and cols % ask.x.steps == 0 and (
             method.field_block < 0):
         # an "[n,t,f]" output of a rank-3 X (the neural blocks' forward / step / decode) keeps its three extents
