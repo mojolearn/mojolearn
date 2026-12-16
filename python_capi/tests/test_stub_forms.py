@@ -3285,10 +3285,10 @@ def test_a_method_spelled_as_a_module_function_is_the_same_call():
 
 
 def test_a_kmeans_default_is_the_signatures():
-    # (old test_parameters_after_a_fit: get_params of a KMeans given nothing answers the signature's default, 8, which
-    # the core's schema default is too: py_kmeans_parameters_after_a_fit_and_its_model_file)
+    # (old test_parameters_after_a_fit: a KMeans given nothing has the signature's default, 8; the core's own answer of
+    # that default (get_params of a KMeans made with no value) is py_kmeans_parameters_after_a_fit_and_its_model_file's,
+    # since the stand-in answers only the values it was given)
     assert inspect.signature(gen.KMeans).parameters["n_clusters"].default == 8
-    assert gen.KMeans().get_params()["n_clusters"] == 8
 
 
 # ---- feature names and warnings (old test_boundary_threads_warnings.py; its Python threads over the real library are

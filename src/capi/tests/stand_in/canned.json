@@ -131,7 +131,7 @@
      "name": "partial_fit", "class": "MLPRegressor", "op": "MOJOLEARN_OP_PARTIAL_FIT",
      "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y", "MOJOLEARN_INPUT_WEIGHTS"], "output": "MOJOLEARN_OUTPUT_SELF"},
     {"name": "partial_fit", "class": "GaussianNB", "op": "MOJOLEARN_OP_PARTIAL_FIT",
-     "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y", "MOJOLEARN_INPUT_WEIGHTS"], "output": "MOJOLEARN_OUTPUT_SELF"},
+     "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y", "MOJOLEARN_INPUT_WEIGHTS", "MOJOLEARN_INPUT_CLASSES"], "output": "MOJOLEARN_OUTPUT_SELF"},
     {"doc": "StandardScaler's fit output, sized by each call's own X (width cols)",
      "name": "fit_transform", "class": "StandardScaler", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
      "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "cols", "call_dtype": "F64"},
@@ -148,7 +148,7 @@
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "grid_iter"},
     {"name": "__getitem__", "class": "ParameterGrid", "op": "MOJOLEARN_OP_TRANSFORM", "query": 3025,
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "grid_item"},
-    {"name": "approximate_predict", "class": "HDBSCAN", "op": "MOJOLEARN_OP_PREDICT", "query": 3026,
+    {"name": "approximate_predict", "class": "HDBSCAN", "op": "MOJOLEARN_OP_PREDICT", "query": 3026, "inputs": ["MOJOLEARN_INPUT_X"],
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
      "group": "hdbscan_approximate"}
   ],
