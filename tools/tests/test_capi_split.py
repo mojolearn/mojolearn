@@ -138,6 +138,31 @@ def test_a_front_without_recorded_seams_refuses_its_kept_units():
     assert len(problems) == 1 and "records no seam" in problems[0]
 
 
+def test_the_roots_walked_together_are_each_roots_own_walk_whatever_the_worker_count(tmp_path, monkeypatch):
+    """2026-12-16: `closures` parses each staged file once for all roots, the frontier across worker processes; each
+    root's answer (its files in order, its missing imports) is the one `closure` gives alone, for any worker count, and
+    a file that cannot be read raises the same error with the same words."""
+    import pytest
+    files = {"capi/root.mojo": "from core.a import x\nfrom pkg.m import y\n", "core/__init__.mojo": "",
+             "core/a.mojo": "from core.b import z\nfrom nowhere.q import w\n", "core/b.mojo": "",
+             "pkg/__init__.mojo": "", "pkg/m.mojo": "def f():\n    from core.b import z\n",
+             "unit.mojo": "from pkg.m import y\nfrom core.a import x\n"}
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    roots = [("front", "capi/root.mojo"), ("u", "unit.mojo")]
+    own = {name: cs.closure(tmp_path, rel) for name, rel in roots}
+    assert own["front"][1] == [("core/a.mojo", "nowhere.q")]
+    assert cs.closures(tmp_path, roots, 1) == own
+    monkeypatch.setattr(cs, "CLOSURE_CHUNK", 1)   # every frontier of two or more files goes to the worker processes
+    assert cs.closures(tmp_path, roots, 2) == own and cs.closures(tmp_path, roots, 5) == own
+    with pytest.raises(FileNotFoundError) as alone:
+        cs.closure(tmp_path, "gone.mojo")
+    with pytest.raises(FileNotFoundError) as split:
+        cs.closures(tmp_path, roots + [("g", "gone.mojo")], 2)
+    assert str(split.value) == str(alone.value)
+
+
 def test_seam_digests_hash_only_the_code_both_sides_reach(tmp_path, monkeypatch):
     for name, text in (("core/a.mojo", "a"), ("core/b.mojo", "b"), ("x/unit_only.mojo", "u"),
                        ("capi/front_only.mojo", "f")):
@@ -145,7 +170,9 @@ def test_seam_digests_hash_only_the_code_both_sides_reach(tmp_path, monkeypatch)
         (tmp_path / name).write_text(text)
     reach = {"front.mojo": ["core/a.mojo", "core/b.mojo", "capi/front_only.mojo"],
              "unit.mojo": ["core/a.mojo", "x/unit_only.mojo"]}
-    monkeypatch.setattr(cs, "closure", lambda tree, root: ([tree / p for p in reach[root]], []))
+    # (the roots are walked together, capi_split.closures: the stand-in answers that walk)
+    monkeypatch.setattr(cs, "closures", lambda tree, roots, workers: {n: ([tree / p for p in reach[r]], [])
+                                                                       for n, r in roots})
     roots = [("front", "front.mojo"), ("trees", "unit.mojo")]
     first = cs.seam_digests(tmp_path, roots, 4)
     assert set(first) == {"trees"}

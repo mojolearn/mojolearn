@@ -432,8 +432,9 @@ def adapter_reads(adapter: str, path: str) -> bool:
             or CT._under(path, CT.CASES) or path in TOOLCHAIN)
 
 
-def adapter_key(blobs: dict, adapter: str, library: str) -> str:
-    files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p)}
+def adapter_key(blobs: dict, adapter: str, library: str, files: dict | None = None) -> str:
+    """FILES: the adapter's files of BLOBS ({path: blob} of those adapter_reads) when the caller has them already."""
+    files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p)} if files is None else files
     return key_of({"schema": KEY_SCHEMA, "kind": "adapter", "adapter": adapter, "files": files, "library": library})
 
 
@@ -895,11 +896,17 @@ def units_build_key(build: dict) -> str:
     return key_of({"schema": KEY_SCHEMA, "kind": "units-build", "units": {u: k for u, k in build.items() if u != "front"}})
 
 
-def verify_key(blobs: dict, unit_key: str, reached: dict | None = None) -> str:
+def runner_blobs(blobs: dict) -> dict:
+    """{path: blob} of the C runner's files in BLOBS (C_RUNNER): read once by compute_keys for every unit's row."""
+    return {p: b for p, b in blobs.items() if CT._under(p, C_RUNNER)}
+
+
+def verify_key(blobs: dict, unit_key: str, reached: dict | None = None, runner: dict | None = None) -> str:
     """A unit's verify row key: its unit key, the C runner's files and, when it reaches any, the unit keys of the
     units its lanes reach through a seam (REACHED {unit: key}; check_tiers.py THE SEAM REACH): a stack unit's edit then
-    moves the rows of the units whose lanes run its code. A unit that reaches none keeps the key it had before."""
-    runner = {p: b for p, b in blobs.items() if CT._under(p, C_RUNNER)}
+    moves the rows of the units whose lanes run its code. A unit that reaches none keeps the key it had before.
+    RUNNER: runner_blobs(BLOBS) when the caller has it."""
+    runner = runner_blobs(blobs) if runner is None else runner
     fields = {"schema": KEY_SCHEMA, "kind": "verify", "column": "cpu", "unit": unit_key, "runner": runner}
     if reached:
         fields["reach"] = dict(sorted(reached.items()))
@@ -957,6 +964,21 @@ def smoke_key(blobs: dict, unit: str, unit_key: str, reached: dict | None = None
                    "verify": verify_key(blobs, unit_key, reached)})
 
 
+def native_cell(fields: dict) -> tuple[str, str, str | None]:
+    """(a native row's key, its note, its built-bytes cell or None) from its check's fields (compute_keys). A linked
+    check runs in the whole built library, a unit-front check beside the built units: the rest of its key is its own
+    fields with the library's place marked (its program's sources, data, flags, compiler)."""
+    import native_testsuite_cache as ntc
+    unresolved = fields.get("unresolved") or []
+    note = ("tree-hash fallback: " + "; ".join(unresolved[:3])) if unresolved else ""
+    spec = None
+    if fields.get("kind") == "linked-check":
+        spec = bytes_spec("*", ntc.key_of(dict(fields, library=BYTES_MARK)))
+    elif fields.get("form") == "unit-front":
+        spec = bytes_spec("*units", ntc.key_of(dict(fields, units=BYTES_MARK)))
+    return ntc.key_of(fields), note, spec
+
+
 def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeout: str = "900",
                  adapters=CT.ADAPTERS, units: dict | None = None, environ=None,
                  build: dict | None = None, check_tree: Path | None = None,
@@ -980,24 +1002,26 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
                                                units=front_units, check_tree=check_tree)}
     specs = specs if specs is not None else {}
     out = []
+    # each check's key and built-bytes rest: canonical JSON and sha256 over thousands of source hashes a check, split
+    # over the cores (native_testsuite_cache.fork_map: the fields stay in this process's memory, the answers come back
+    # in the names' order)
+    present = [n for n in names if n in keyed]
+    cells = dict(zip(present, ntc.fork_map(native_cell, [keyed[n] for n in present])))
     for n in names:
-        if n in keyed:
-            unresolved = keyed[n].get("unresolved") or []
-            note = ("tree-hash fallback: " + "; ".join(unresolved[:3])) if unresolved else ""
-            out.append(("native", n, ntc.key_of(keyed[n]), note))
-            # a linked check runs in the whole built library, a unit-front check beside the built units: the rest of
-            # its key is its own fields with the library's place marked (its program's sources, data, flags, compiler)
-            if keyed[n].get("kind") == "linked-check":
-                specs[("native", n)] = bytes_spec("*", ntc.key_of(dict(keyed[n], library=BYTES_MARK)))
-            elif keyed[n].get("form") == "unit-front":
-                specs[("native", n)] = bytes_spec("*units", ntc.key_of(dict(keyed[n], units=BYTES_MARK)))
+        if n in cells:
+            key, note, spec = cells[n]
+            out.append(("native", n, key, note))
+            if spec is not None:
+                specs[("native", n)] = spec
         else:
             out.append(("native", n, NO_KEY, "no key: no compiler in the checkout, a fault in the environment or not "
                                              "a check"))
     blobs = tree_blobs(repo, sha)
-    out += [("adapter", a, adapter_key(blobs, a, library), "") for a in adapters]
+    # each adapter's files read out of the commit's blobs once, for its key and its built-bytes rest (was twice)
+    adapter_files = {a: {p: b for p, b in blobs.items() if adapter_reads(a, p)} for a in adapters}
+    out += [("adapter", a, adapter_key(blobs, a, library, adapter_files[a]), "") for a in adapters]
     for a in adapters:
-        specs[("adapter", a)] = bytes_spec("*", adapter_key(blobs, a, BYTES_MARK))
+        specs[("adapter", a)] = bytes_spec("*", adapter_key(blobs, a, BYTES_MARK, adapter_files[a]))
     known_reach = reach is not None
     reach = reach or {}
 
@@ -1009,9 +1033,10 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
         # whole library when the reach is not known for U (a miss would carry a stale verdict)
         return ["front", u, *reach[u]] if known_reach and u in reach else "*"
     if tier == "release":
-        out += [("verify", f"cpu/{u}", verify_key(blobs, k, reached(u)), "") for u, k in sorted(units.items())]
+        runner = runner_blobs(blobs)   # once for every unit's two cells (was two scans of the commit a unit)
+        out += [("verify", f"cpu/{u}", verify_key(blobs, k, reached(u), runner), "") for u, k in sorted(units.items())]
         for u in units:
-            specs[("verify", f"cpu/{u}")] = bytes_spec(unit_libraries(u), verify_rest(blobs, u))
+            specs[("verify", f"cpu/{u}")] = bytes_spec(unit_libraries(u), verify_rest(blobs, u, runner))
         return out
     smoke = smoke_unit(repo, units)
     if smoke is None:
@@ -1033,12 +1058,12 @@ def bytes_spec(libraries, rest: str) -> str:
     return f"{names}|{rest}"
 
 
-def verify_rest(blobs: dict, unit: str) -> str:
+def verify_rest(blobs: dict, unit: str, runner: dict | None = None) -> str:
     """What decides a unit's verify row besides the built libraries its lanes run in: the C runner's files, the unit's
     recorded references and its lane table (both are also compiled into the front; named here so that an edit of either
     runs the row whatever the bytes say), and the toolchain pin (the Mojo runtime the libraries load at run time comes
-    from that environment, not from the libraries' bytes)."""
-    runner = {p: b for p, b in blobs.items() if CT._under(p, C_RUNNER)}
+    from that environment, not from the libraries' bytes). RUNNER: runner_blobs(BLOBS) when the caller has it."""
+    runner = runner_blobs(blobs) if runner is None else runner
     own = {p: blobs.get(p, "-") for p in (f"src/core/verify_references/{unit}.json", f"src/core/verify_table_{unit}.mojo")}
     pin = {p: blobs.get(p, "-") for p in TOOLCHAIN}
     return key_of({"schema": KEY_SCHEMA, "kind": "verify-rest", "column": "cpu", "unit": unit, "runner": runner,
