@@ -37,7 +37,7 @@ from tokenizer.impl.vocab_build import (
 from tokenizer.vocab import VocabTokenizer
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_BPE_FREE
-from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe
+from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe_text
 
 comptime TOKENIZER_HOST_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_HOST_SABOTAGE"]()
 comptime TOKENIZER_BATCH_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_BATCH_SABOTAGE"]()
@@ -137,13 +137,6 @@ def _i64_list(addr: Int, n: Int) raises -> List[Int]:
         var p = _i64_ptr(addr)
         for k in range(n):
             out.append(Int(p[k]))
-    return out^
-
-
-def _u8_list(addr: Int, n: Int) raises -> List[UInt8]:
-    var out = List[UInt8](unsafe_uninit_length=max(n, 0))
-    if n > 0:
-        unsafe_memcpy(dest=out.unsafe_ptr(), src=_u8_ptr(addr), count=n)
     return out^
 
 
@@ -364,73 +357,28 @@ def bpe_train_fill(
     min_frequency: Int,
     reverse: Bool,
 ) raises:
-    """`bpe_train`'s work: cut the documents by their lengths, train."""
+    """`bpe_train`'s work: the documents' offsets from their lengths, then the
+    trainer over the caller's bytes, read in place."""
     var lens = _i64_ptr(offsets_address)
-    var offsets_list = List[Int64](length=n_docs + 1, fill=Int64(0))
+    var offsets = List[Int](length=n_docs + 1, fill=0)
     for k in range(n_docs):
         if Int(lens[k]) < 0:
             raise Error("bpe_train: document " + String(k) + " has a negative length")
-        offsets_list[k + 1] = offsets_list[k] + lens[k]
-    var offs = offsets_list.unsafe_ptr()
-    if Int(offs[0]) != 0 or Int(offs[n_docs]) != n:
+        offsets[k + 1] = offsets[k] + Int(lens[k])
+    if offsets[n_docs] != n:
         raise Error(
             "bpe_train: document lengths must sum to n_bytes "
             + String(n)
-            + ", got "
-            + String(Int(offs[0]))
-            + " and "
-            + String(Int(offs[n_docs]))
+            + ", got 0 and "
+            + String(offsets[n_docs])
         )
-    for k in range(n_docs):
-        if Int(offs[k + 1]) < Int(offs[k]):
-            raise Error(
-                "bpe_train: offsets decrease at document " + String(k)
-            )
-    var documents = List[List[UInt8]](capacity=n_docs)
-    for k in range(n_docs):
-        var a = Int(offs[k])
-        var m = Int(offs[k + 1]) - a
-        var doc = List[UInt8](unsafe_uninit_length=max(m, 0))
-        if m > 0:
-            unsafe_memcpy(
-                dest=doc.unsafe_ptr(), src=_u8_ptr(text_address + a), count=m
-            )
-        documents.append(doc^)
-    var classes = builtin_unicode_classes()
+    # With no byte there is no text: any address that is not null, never read.
+    var text = _u8_ptr(text_address if n > 0 else Int(offsets.unsafe_ptr()))
     # THE ONE CALL THAT COMPUTES ANYTHING.
-    handle.vocab = train_bpe(
-        documents, classes, vocab_size, min_frequency, reverse
+    handle.vocab = train_bpe_text(
+        text, offsets, builtin_unicode_classes(), vocab_size, min_frequency, reverse
     )
-
-
-def bpe_trained_copy_into(
-    v: TrainedVocabulary,
-    arena_address: Int,
-    lengths_address: Int,
-    nm: Int,
-    left_address: Int,
-    right_address: Int,
-) raises:
-    """`bpe_trained_copy`'s work: token bytes in rank order, lengths, merges."""
-    var arena = _u8_ptr(arena_address)
-    var lengths = _i64_ptr(lengths_address)
-    # The arena is written in RANK order from each token's own offset, so
-    # the caller's slicing by cumulative length is correct whatever order
-    # the trainer's arena was filled in.
-    var at = 0
-    for id in range(v.n_tokens()):
-        var m = v.length[id]
-        var src = v.offset[id]
-        for i in range(m):
-            arena[at + i] = v.arena[src + i]
-        at += m
-        lengths[id] = Int64(m)
-    if nm > 0:
-        var left = _i64_ptr(left_address)
-        var right = _i64_ptr(right_address)
-        for k in range(nm):
-            left[k] = Int64(v.merge_left[k])
-            right[k] = Int64(v.merge_right[k])
+    _ = len(offsets)
 
 
 # ------------------------------------------------------------------------
@@ -827,11 +775,10 @@ def bpe_train_corpus_fill(
         _cut_documents(_u8_ptr(data_address), points, lo, hi, document_bytes, starts, stops)
     if len(starts) == 0:
         raise Error("ValueError: train needs at least one document")
-    var documents = List[List[UInt8]](capacity=len(starts))
-    for k in range(len(starts)):
-        documents.append(_u8_list(data_address + starts[k], stops[k] - starts[k]))
-    var classes = builtin_unicode_classes()
-    handle.vocab = train_bpe(documents, classes, vocab_size, min_frequency, reverse)
+    starts.append(hi)  # the documents tile [lo, hi): each ends where the next starts
+    handle.vocab = train_bpe_text(
+        _u8_ptr(data_address), starts, builtin_unicode_classes(), vocab_size, min_frequency, reverse
+    )
 
 
 def tokens_gather_rows_width(
