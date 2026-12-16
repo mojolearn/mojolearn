@@ -1304,6 +1304,7 @@ def test_an_x_with_no_host_buffer_is_refused_here_naming_the_argument(make):
         ml.Ridge().fit(x, _FY[:4])
     message = str(caught.value)
     assert "X" in message and "device" in message.lower() and "numpy" in message, message
+    assert "not a number" not in message, message  # (never read as a nested list of numbers)
     with pytest.raises(TypeError, match="sample_weight"):
         ml.Ridge().fit(_FX[:4], _FY[:4], sample_weight=x)
     assert calls == []
@@ -1978,6 +1979,78 @@ def test_device_is_sent_as_given_and_its_default_is_none(cls):
     assert est.__sklearn_clone__().get_params(deep=False)["device"] == "cpu"
     assert est.set_params(device=None) is est and est.get_params(deep=False)["device"] is None
     assert type(est)(**est.get_params(deep=False)).get_params(deep=False)["device"] is None
+
+
+# Classes whose constructor needs data its signature cannot name (every keyword defaults to None, yet one must be given:
+# ImportedTreeModel takes exactly one of model_file and model_str; the tokenizers a vocabulary), as the old
+# test_boundary_device.py left them out
+_NEEDS_DATA = frozenset(("ImportedTreeModel", "BpeTokenizer", "GPT2Tokenizer"))
+
+
+def _device_classes():
+    # (the package's generated classes, gen.ESTIMATORS: the stand-in describes no estimator by count, so
+    # ml.estimator_names(), the library's own list, is empty over it)
+    rows = []
+    for name in sorted(set(gen.ESTIMATORS)):
+        cls = getattr(ml, name, None)
+        if not isinstance(cls, type) or "device" not in getattr(cls, "_PARAMS", ()) or name in _NEEDS_DATA:
+            continue
+        try:
+            parameters = inspect.signature(cls.__init__).parameters
+        except (TypeError, ValueError):
+            continue
+        if "device" not in parameters:
+            continue
+        required = [p.name for p in list(parameters.values())[1:]
+                    if p.default is p.empty and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
+        if not required:
+            rows.append(pytest.param(cls, id=name))
+    return rows
+
+
+_DEVICE_CLASSES = _device_classes()
+
+
+def test_the_device_table_is_not_empty():
+    # (old test_boundary_device.py)
+    assert _DEVICE_CLASSES, "no estimator class takes device="
+
+
+@pytest.mark.parametrize("cls", _DEVICE_CLASSES)
+def test_every_device_class_defaults_to_none_and_sends_a_given_device_as_given(cls):
+    # (old test_boundary_device.py over EVERY class whose constructor takes device and needs no other argument:
+    # test_the_signature_default_is_none_and_get_params_returns_it, the adapter halves of
+    # test_unknown_device_is_refused_in_words, test_a_refused_set_params_leaves_the_estimator,
+    # test_clone_and_pickle_carry_the_device and test_a_constructor_run_again_keeps_the_rule: the default None is no value
+    # sent; each value is sent as given, at construction, by set_params and by __init__ run again (the core refuses an
+    # unknown one in its words: member_cases_w260.json device_word_*, member_cases_old_python.json py_a_device_given_as_
+    # bytes_is_refused_naming_device, py_a_refused_device_set_params_leaves_the_device, the E records' device refusal);
+    # get_params, a rebuild from it, the clone and pickle carry the device)
+    assert inspect.signature(cls.__init__).parameters["device"].default is None
+    est = cls()
+    assert est.get_params(deep=False)["device"] is None and "value device" not in last_call()
+    for bad, word in (("tpu", "text=tpu"), ("GPU", "text=GPU"), (" cpu", "text= cpu"), ("None", "text=None"),
+                      (0, "kind=INT"), (False, "kind=BOOL"), (b"cpu", "kind=BYTES")):
+        cls(device=bad)
+        assert word in line(last_call(), "value device"), (bad, last_call())
+    cls(device="")
+    assert "kind=TEXT" in line(last_call(), "value device")
+    if hasattr(est, "set_params"):
+        assert est.set_params(device="tpu") is est  # (the stand-in takes it: the core refuses it in words)
+        assert last_call().startswith("set_params") and "text=tpu" in line(last_call(), "value device")
+        assert est.set_params(device=None) is est and est.get_params(deep=False)["device"] is None
+    for device in (None, "cpu"):
+        made = cls(device=device)
+        assert made.get_params(deep=False)["device"] == device
+        assert type(made)(**made.get_params(deep=False)).get_params(deep=False)["device"] == device
+        clone = getattr(made, "__sklearn_clone__", None)
+        if clone is not None:
+            assert clone().get_params(deep=False)["device"] == device
+        assert pickle.loads(pickle.dumps(made)).get_params(deep=False)["device"] == device
+    made.__init__(device="tpu")
+    assert last_call().startswith("construct ") and "text=tpu" in line(last_call(), "value device")
+    made.__init__()
+    assert "value device" not in last_call() and made.get_params(deep=False)["device"] is None
 
 
 def test_a_model_file_is_read_by_the_package_and_its_bytes_reach_the_core(tmp_path):
