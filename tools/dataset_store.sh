@@ -141,6 +141,20 @@ models/custom_models/resnet18.onnx	HOME/.cache/mojolearn-evidence/custom_models/
 models/custom_models/resnet50.onnx	HOME/.cache/mojolearn-evidence/custom_models/resnet50.onnx
 models/custom_models/smollm2_135m.onnx	HOME/.cache/mojolearn-evidence/custom_models/smollm2_135m.onnx
 models/custom_models/squeezenet1_1.onnx	HOME/.cache/mojolearn-evidence/custom_models/squeezenet1_1.onnx
+models/custom_models/hf_tokenizers/expected.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/expected.json
+models/custom_models/hf_tokenizers/openai-community--gpt2.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/openai-community--gpt2.tokenizer.json
+models/custom_models/hf_tokenizers/FacebookAI--roberta-base.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/FacebookAI--roberta-base.tokenizer.json
+models/custom_models/hf_tokenizers/EleutherAI--pythia-70m.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/EleutherAI--pythia-70m.tokenizer.json
+models/custom_models/hf_tokenizers/state-spaces--mamba-130m-hf.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/state-spaces--mamba-130m-hf.tokenizer.json
+models/custom_models/hf_tokenizers/allenai--OLMo-1B-hf.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/allenai--OLMo-1B-hf.tokenizer.json
+models/custom_models/hf_tokenizers/microsoft--phi-2.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/microsoft--phi-2.tokenizer.json
+models/custom_models/hf_tokenizers/tiiuae--falcon-rw-1b.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/tiiuae--falcon-rw-1b.tokenizer.json
+models/custom_models/hf_tokenizers/HuggingFaceTB--SmolLM-135M.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/HuggingFaceTB--SmolLM-135M.tokenizer.json
+models/custom_models/hf_tokenizers/HuggingFaceTB--SmolLM2-135M.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/HuggingFaceTB--SmolLM2-135M.tokenizer.json
+models/custom_models/hf_tokenizers/bigcode--starcoder2-3b.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/bigcode--starcoder2-3b.tokenizer.json
+models/custom_models/hf_tokenizers/Qwen--Qwen2.5-0.5B.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/Qwen--Qwen2.5-0.5B.tokenizer.json
+models/custom_models/hf_tokenizers/Qwen--Qwen3-0.6B.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/Qwen--Qwen3-0.6B.tokenizer.json
+models/custom_models/hf_tokenizers/unsloth--Llama-3.2-1B.tokenizer.json	HOME/.cache/mojolearn-evidence/custom_models/hf_tokenizers/unsloth--Llama-3.2-1B.tokenizer.json
 EOF
 }
 

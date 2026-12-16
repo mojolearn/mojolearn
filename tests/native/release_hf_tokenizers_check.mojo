@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu release
-"""Public Hugging Face tokenizer.json files (SmolLM2-135M, GPT-NeoX's as Mamba ships it) read through the C functions
+"""Public Hugging Face tokenizer.json files (the thirteen of tests/custom_models/hf_tokenizers.json) read through the C functions
 and compared with the ids Hugging Face's own library gives, on every column, at the release tier only: the standalone
 wrapper of tests/native/release_hf_tokenizers.mojo (its module note names what is asserted and where the files come
 from)."""
