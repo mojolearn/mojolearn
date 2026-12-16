@@ -305,23 +305,26 @@ def build_steps() -> tuple[str, ...]:
 
 
 def keys_from_tree(tree: Path, roots: list[tuple[str, str]], common: bytes, workers: int,
-                   adj: dict | None = None) -> dict[str, dict]:
+                   adj: dict | None = None, skip=()) -> dict[str, dict]:
     """{library: {"key", "files"}} over a staged `tree` (module note THE LIBRARY BUILD KEY): "front" and every unit of
-    `roots`. A unit's key also holds its seam with the front (when the front is a root)."""
-    return tree_facts(tree, roots, common, workers, adj)[0]
+    `roots`. A unit's key also holds its seam with the front (when the front is a root). `skip`: `tree_facts`."""
+    return tree_facts(tree, roots, common, workers, adj, skip)[0]
 
 
 def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers: int,
-               adj: dict | None = None) -> tuple[dict[str, dict], dict[str, set[str]], dict[str, str]]:
+               adj: dict | None = None, skip=()) -> tuple[dict[str, dict], dict[str, set[str]], dict[str, str]]:
     """(keys_from_tree's keys, key_walk's closures, capi_split.seam_digests's seams) of one staged `tree` from ONE walk
     of each: the keys are made of the other two, so a caller that needs the closures (THE SEAM REACH,
-    tools/ops/check_tiers.py) or the seams (the unit store's Keys, tools/ops/unit_store.py) walks nothing again."""
+    tools/ops/check_tiers.py) or the seams (the unit store's Keys, tools/ops/unit_store.py) walks nothing again.
+    `skip`: the fast-only files an identical key leaves out (capi_split.identical_key_skip of this tree, the mode and
+    the flags `common` was made of: every caller passes it, or its keys differ from the others'); the keys and the seams
+    leave them out, the closures returned hold every file."""
     tree = Path(tree).resolve()
     adj = adj if adj is not None else import_graph(tree, [r for _, r in roots], workers)
     ours = dict(pool_map(_closure_only, roots, adj, {}, workers))
     theirs = key_walk(tree, roots, workers)
-    seams = capi_split.seam_digests(tree, roots, workers)
-    files = {name: set(ours[name]) | theirs[name] for name, _ in roots}
+    seams = capi_split.seam_digests(tree, roots, workers, skip)
+    files = {name: (set(ours[name]) | theirs[name]) - set(skip) for name, _ in roots}
     every = sorted(set().union(*files.values())) if files else []
 
     def digest(rel):
@@ -344,10 +347,12 @@ def library_build_keys(m, target: str, mode: str, flags=None, workers: int | Non
     """{"front" and every unit whose root is written: its build key} (module note THE LIBRARY BUILD KEY): staged once
     in a temporary directory, as the build stages."""
     workers = workers or capi_split.fanout.cores_allowed()
+    flags = list(flags) if flags is not None else capi_split.target_flags(target, mode)
     tree = Path(tempfile.mkdtemp(prefix="core_reach_keys_")).resolve()
     try:
         roots = capi_split.stage(m, tree)
-        keys = keys_from_tree(tree, roots, build_common(target, mode, flags), workers)
+        keys = keys_from_tree(tree, roots, build_common(target, mode, flags), workers,
+                              skip=capi_split.identical_key_skip(tree, mode, flags))
         return {name: v["key"] for name, v in keys.items()}
     finally:
         shutil.rmtree(tree, ignore_errors=True)

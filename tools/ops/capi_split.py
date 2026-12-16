@@ -548,18 +548,61 @@ def lines_of(paths):
     return total
 
 
-def seam_digests(tree, roots, workers):
+#: every -D an identical build passes (capi_build.sh: each column's NUMERIC_IDENTICAL, the host column's COLUMN_CPU)
+IDENTICAL_DEFINES = ("MOJOLEARN_NUMERIC_IDENTICAL=1", "MOJOLEARN_COLUMN_CPU=1")
+
+
+def identical_key_skip(tree, mode, flags):
+    """THE FAST-ONLY FILES AN IDENTICAL KEY LEAVES OUT (2026-12-16; AGENTS.md "Verification runs only on what changed":
+    a change confined to `fast` changes no identical key): the staged files marked fast-only
+    (tools/ops/fast_only_lint.py MARKER), tree-relative; none for any other mode. Read by every key of a SHIPPED library:
+    `verify_keys`, `seam_digests` (the seam a build records and a build of chosen units compares) and the library build
+    key (tools/ops/core_reach.py tree_facts, the store key on it). A check program's key never asks: a check may import a
+    marked file at module level and run it (tools/ops/native_testsuite_cache.py keys every file it reaches).
+
+    Why it is safe. The file is still STAGED, because the compiler locates and parses it; only the KEY leaves it out.
+    An identical build takes no code from it: every import of it in this staged tree sits in a branch that is False in
+    every identical build, which the lint proves here, on these bytes, before anything is left out. The built bytes
+    are the second net: a row carried by them compares the library itself (tools/ops/built_bytes.py).
+    Nothing is left out (the empty set, the reason on stderr) when the lint refuses one thing in the tree, when the
+    flags do not say identical, or when they carry any define but IDENTICAL_DEFINES: an A/B or fast-rows define
+    (MOJOLEARN_MODE_FAST_ROWS) can open a branch the lint's table calls closed. When in doubt the key holds the file.
+
+    What still moves an identical key on a fast-only edit: the files reached only through a marked file are kept (an
+    edit of one, or a new import in a marked file, rebuilds), and so is the shared file that holds the branch. A marked
+    file that no longer parses breaks the identical compile though no key moved: the `fast` build of the same commit
+    fails on it too, and every job that ships builds both modes."""
+    if mode != "identical":
+        return frozenset()
+    words = [str(w) for w in flags]
+    defines = [words[i + 1] if w == "-D" and i + 1 < len(words) else w[2:] for i, w in enumerate(words)
+               if w.startswith("-D")]
+    if IDENTICAL_DEFINES[0] not in defines or set(defines) - set(IDENTICAL_DEFINES):
+        print("capi_split: fast-only files stay in the identical keys: the build's defines are %s" % (defines or "none"),
+              file=sys.stderr)
+        return frozenset()
+    import fast_only_lint  # tools/ops
+    skip, problems = fast_only_lint.key_skip(Path(tree))
+    if problems:
+        print("capi_split: fast-only files stay in the identical keys: tools/ops/fast_only_lint.py refuses %d (first: %s)"
+              % (len(problems), problems[0]), file=sys.stderr)
+    return skip
+
+
+def seam_digests(tree, roots, workers, skip=()):
     """THE SEAM OF EACH UNIT WITH THE FRONT (module note THE SEAMS; audit of lane fix-round2b): unit -> sha256 over the
     staged modules both the front's root and the unit's root reach (path and bytes, in path order), the code compiled
-    on both sides of their seam. {} when `roots` holds no front. One closure walk per root, the roots split across a
+    on both sides of their seam, less `skip` (`identical_key_skip`: no identical library compiles them). {} when `roots`
+    holds no front. One closure walk per root, the roots split across a
     thread pool of `workers` (file reads and hashes); the digests themselves are serial (one pass per unit)."""
     names = [n for n, _ in roots]
     if "front" not in names:
         return {}
+    skip = frozenset(skip)
 
     def walk(root):
         order, _missing = closure(tree, root)
-        return {p.relative_to(tree).as_posix() for p in order}
+        return {p.relative_to(tree).as_posix() for p in order} - skip
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(roots)))) as pool:
         rels = dict(zip(names, pool.map(walk, [r for _, r in roots])))
@@ -1286,7 +1329,7 @@ def build(m, args):
             t.join()
         compiled = time.time()
         # THE SEAMS of every staged unit with the front, from the tree these libraries were compiled from (module note)
-        seams_now = seam_digests(tree, all_roots, workers)
+        seams_now = seam_digests(tree, all_roots, workers, identical_key_skip(tree, args.mode, flags))
         staged_units = sorted(n for n, _ in all_roots if n != "front")
     finally:
         if not args.keep_stage:
@@ -1801,6 +1844,7 @@ def verify_keys(m, target, mode, flags=None):
     front's closure less the verify index (the front runs every lane: core/verify_run.mojo), the unit's recorded
     references (core/verify_references/<unit>.json), the target and mode, the column's compile flags (`flags`, the
     flags the build actually passed, as capi_build.sh hands them; else `capi_build.sh --print-flags` here), the
+    closures less the fast-only files when the mode is identical and the lint passes (`identical_key_skip`), the
     toolchain pin (pixi.toml less its tasks, pixi.lock), the build steps after the compile (KEY_BUILD), the build
     environment (KEY_ENV) and the C compiler; modules are read as raw bytes. Two runs with
     equal keys ran the same source with the same compiler and flags against the same references: the operator may
@@ -1808,6 +1852,7 @@ def verify_keys(m, target, mode, flags=None):
     Staged once; the closure walks (the front's and one per unit) run side by side on a thread pool sized from the
     cores (lane changed-only). Returns {unit: {"key", "source_key", "modules", "reaches", "front_less_version"}}
     (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact only)."""
+    flags = list(flags) if flags is not None else target_flags(target, mode)
     tree = Path(tempfile.mkdtemp(prefix="capi_split_keys_"))
     try:
         roots = stage(m, tree)
@@ -1823,9 +1868,11 @@ def verify_keys(m, target, mode, flags=None):
         workers = max(1, min(len(roots), fanout.cores_allowed()))
         # audit changed-only (D1): the front is keyed without the version's literal only when its proof holds
         front_skip = KEY_FRONT_SKIP + ((KEY_VERSION_MODULE,) if _version_skip_holds(tree) else ())
+        fast_only = identical_key_skip(tree, mode, flags)
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             walked = dict(zip([n for n, _ in roots], pool.map(
-                lambda nr: _closure_digest(tree, nr[1], front_skip if nr[0] == "front" else ()), roots)))
+                lambda nr: _closure_digest(tree, nr[1], fast_only | set(front_skip if nr[0] == "front" else ())),
+                roots)))
         front_digest, _n = walked["front"]
         # THE SOURCE KEY's common part (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): what
         # the key holds that does not depend on the column (the front's closure less the version and the index, the
@@ -1840,7 +1887,7 @@ def verify_keys(m, target, mode, flags=None):
         common = hashlib.sha256()
         common.update(b"front\0" + front_digest.encode())
         common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
-        common.update(b"flags\0" + " ".join(flags if flags is not None else target_flags(target, mode)).encode())
+        common.update(b"flags\0" + " ".join(flags).encode())
         for env_name in KEY_ENV:
             common.update(b"env\0" + env_name.encode() + b"\0" + key_env_value(env_name).encode())
         common.update(b"cc\0" + _cc_identity().encode())

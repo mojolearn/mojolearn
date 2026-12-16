@@ -775,11 +775,13 @@ def library_facts(m: dict, target: str, mode: str, workers: int | None = None, s
     import capi_split
     import core_reach
     workers = workers or capi_split.fanout.cores_allowed()
+    flags = capi_split.target_flags(target, mode)
     tree = Path(tempfile.mkdtemp(prefix="check_tiers_facts_")).resolve()
     try:
         roots = capi_split.stage(m, tree)
         # one walk (core_reach.tree_facts): the closures are the ones the keys were made of (was: walked a second time)
-        keys, closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode), workers)
+        keys, closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode, flags), workers,
+                                                      skip=capi_split.identical_key_skip(tree, mode, flags))
         if seams_out is not None:
             seams_out.update(seams)
         return {n: v["key"] for n, v in keys.items()}, closures

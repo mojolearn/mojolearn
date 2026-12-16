@@ -212,7 +212,8 @@ def checkout_keys(target: str, mode: str, workers: int | None = None, m=None) ->
     tree = Path(tempfile.mkdtemp(prefix="unit_store_keys_")).resolve()
     try:
         roots = capi_split.stage(m, tree)
-        keys, closures, seams = core_reach.tree_facts(tree, roots, common, workers)
+        keys, closures, seams = core_reach.tree_facts(tree, roots, common, workers,
+                                                      skip=capi_split.identical_key_skip(tree, mode, flags))
     finally:
         shutil.rmtree(tree, ignore_errors=True)
     return Keys(target, mode, {n: v["key"] for n, v in keys.items()}, seams, flags, closures=closures)
