@@ -26,7 +26,7 @@ from decomposition.function_rows_f3a import fn_f3a_route
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray, RESULT_FORM_LIST, RESULT_FORM_TUPLE
 from checks.native_tests.result_fields_kit import i64_field, nested_of
-from core.index_base import index_base_add, index_base_position, INDEX_NONE
+from core.index_base import index_base_add, index_base_position, index_base_take, INDEX_NONE
 
 
 def _f_field(name: String, dtype: Int, values: List[Float64]) -> ResultArray:
@@ -201,6 +201,26 @@ def test_index_base_none_stays() raises:
                 "float64 at base " + String(base))
         require(f32[0] == Float32(3 + base) and f32[1] == -1.0 and f32[2] == Float32(base),
                 "float32 at base " + String(base))
+
+
+def test_index_base_take_given_positions() raises:
+    # (2026-12-16: row positions a user GIVES follow the base of the ones they receive: a 1-based caller's permutation
+    # [3, 1, 2] is the core's [2, 0, 1], so a bijection check reads 0-based rows; -1 stays -1; a 0 from a 1-based caller
+    # becomes -1, which the reader refuses; base 0 changes nothing)
+    var p64: List[Int64] = [3, 1, 2, -1, 0]
+    var p32: List[Int32] = [3, 1, 2, -1, 0]
+    index_base_take(Int(p64.unsafe_ptr()), 5, MEMBER_I64, 1)
+    index_base_take(Int(p32.unsafe_ptr()), 5, MEMBER_I32, 1)
+    require(p64[0] == 2 and p64[1] == 0 and p64[2] == 1 and p64[3] == -1 and p64[4] == -1, "int64 given at base 1")
+    require(p32[0] == 2 and p32[1] == 0 and p32[2] == 1 and p32[3] == -1 and p32[4] == -1, "int32 given at base 1")
+    var z: List[Int64] = [3, 1, 2]
+    index_base_take(Int(z.unsafe_ptr()), 3, MEMBER_I64, 0)
+    require(z[0] == 3 and z[1] == 1 and z[2] == 2, "base 0 changed the given positions")
+    # the round trip: what the core answers a 1-based caller (index_base_add) is taken back to the core's own rows
+    var r: List[Int64] = [0, 4, -1, 2]
+    index_base_add(Int(r.unsafe_ptr()), 4, MEMBER_I64, 1)
+    index_base_take(Int(r.unsafe_ptr()), 4, MEMBER_I64, 1)
+    require(r[0] == 0 and r[1] == 4 and r[2] == -1 and r[3] == 2, "add then take is not the identity")
 
 
 def main() raises:

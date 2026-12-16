@@ -298,6 +298,18 @@ test_that("RandomStream permutation(n) is positions: an R integer, and x[permuta
   expect_identical(sort(p), seq_along(x))
 })
 
+test_that("row positions R gives go as R holds them, from 1: OrderedRMSE fit(permutation = p) of permutation(n)", {
+  # (2026-12-16: positions a user gives follow the base of the ones they receive; core/schema/gbdt.json marks fit's
+  # permutation "positions" and the core takes R's base 1 from it once (core/index_base.mojo index_base_take), so R
+  # neither shifts nor checks it: the stand-in's record shows the 1-based values R sent)
+  p <- permutation(random_stream(seed = 1), x = 5L)
+  X <- matrix(as.double(1:10), nrow = 5)
+  m <- fit(ordered_rmse(), X, as.double(1:5), permutation = p)
+  rec <- stub_call("stub.last")$call
+  expect_true(has(record_line(rec, "value permutation"), "sum=15"), info = rec)  # 3 + 1 + 5 + 2 + 4, not 0 + .. + 4
+  expect_false(is.null(m$state))
+})
+
 test_that("a CSR container attribute (the unnamed indptr, indices, data) becomes the square sparse matrix", {
   if (!need("Matrix")) return(invisible())
   # (R/model.R `.ml_csr`: a "csr" container attribute is the unnamed list of its three arrays, no shape; was read as

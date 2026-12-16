@@ -57,3 +57,25 @@ def index_base_add(dst: Int, count: Int, dtype: Int, base: Int):
         for k in range(count):  # small-loop(the read's positions, once per read)
             if w[k] >= 0.0:
                 w[k] += Float32(base)
+
+
+def index_base_take(dst: Int, count: Int, dtype: Int, base: Int):
+    """(2026-12-16, Andrew: row positions a user GIVES follow the same index base as the ones they receive) THE INDEX
+    BASE taken once from `count` positions of `dtype` at `dst` that a 1-based caller gave (Julia, R, MATLAB), in place:
+    every element but -1 (no position, in every base) less `base`, as capi `_positions_from_base_of` takes a position
+    param's values; a 0 from a 1-based caller becomes -1 and is refused by the reader's own check (a bijection, a
+    range). int32 / int64 elements; other dtypes are no positions. Base 0 writes nothing. The caller's buffer is never
+    passed here: core/function_call.mojo `_arrays_from_base` copies first."""
+    if base == 0:
+        return
+    var mask = dtype & 0xFF
+    if mask == MEMBER_I64:
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the given positions, once per call)
+            if w[k] != Int64(INDEX_NONE):
+                w[k] -= Int64(base)
+    elif mask == MEMBER_I32:
+        var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the given positions, once per call)
+            if w[k] != Int32(INDEX_NONE):
+                w[k] -= Int32(base)

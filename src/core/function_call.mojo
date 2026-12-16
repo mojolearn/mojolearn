@@ -89,6 +89,7 @@ from std.math import nan
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import entry_ref_call, entry_ref_op, entry_ref_vendor
+from core.index_base import index_base_take  # (2026-12-16) a 1-based caller's given positions to the core's 0
 from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a function's TEXT arrays
 # lane w55-fn-verify-tables: the route's type in its own small module (the rows files import it from there)
 from core.function_route_type import FunctionRoute
@@ -1857,22 +1858,18 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
             continue
         var n = arrays[view_of[i]].count()
         var code = held.dtype[i] & 255
-        if code == MEMBER_I64:
-            var buffer = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
-            var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.address[i])
-            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(buffer.unsafe_ptr()))
-            for k in range(n):  # native data loop (the caller's positions, once per call)
-                dst[k] = src[k] - Int64(base) if src[k] != -1 else src[k]
-            held.address[i] = Int(buffer.unsafe_ptr())
-            held.buffers.append(buffer^)
-        elif code == MEMBER_I32:
-            var buffer = List[UInt8](length=max(n * 4, 8), fill=UInt8(0))
-            var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held.address[i])
-            var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(buffer.unsafe_ptr()))
-            for k in range(n):  # native data loop (the caller's positions, once per call)
-                dst[k] = src[k] - Int32(base) if src[k] != -1 else src[k]
-            held.address[i] = Int(buffer.unsafe_ptr())
-            held.buffers.append(buffer^)
+        if code != MEMBER_I64 and code != MEMBER_I32:
+            continue  # (the generator admits int32 / int64 positions arrays only)
+        var width = 8 if code == MEMBER_I64 else 4
+        var buffer = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
+        var dst = Int(buffer.unsafe_ptr())
+        if n > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=held.address[i]),
+                          count=n * width)
+            index_base_take(dst, n, code, base)  # (core/index_base.mojo: -1 kept, every other element less base)
+        held.address[i] = dst
+        held.buffers.append(buffer^)
 
 
 def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) raises -> Tuple[Int, Int]:
