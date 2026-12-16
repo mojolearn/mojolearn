@@ -50,8 +50,10 @@ _INCLUDE = re.compile(r'^#include\s+"([\w.]+\.h)"', re.M)
 _DEFINED = re.compile(r"^def\s+((?:mojolearn|stub)_\w+)\s*\(", re.M)
 _RAISING = re.compile(r"^def\s+_raising_(mojolearn_\w+)\s*\(", re.M)
 _H_USED = re.compile(r"\bH_([A-Z0-9_]+)\b")
+#: the answer words of a class's own method (stand_in.mojo `_method_answer`; also "state:<class>")
+METHOD_ANSWERS = ("mint", "tensor", "values", "scalar", "canned", "none")
 #: the value kind flag words (not kinds)
-KIND_FLAGS = ("VALUE_STRIDED", "VALUE_BOOLS", "VALUE_LENT", "VALUE_BASE1", "VALUE_UNTYPED")
+KIND_FLAGS =("VALUE_STRIDED", "VALUE_BOOLS", "VALUE_LENT", "VALUE_BASE1", "VALUE_UNTYPED")
 #: struct formats of one element (a complex element: its two parts)
 PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "F16": "<e", "I8": "<b", "I16": "<h",
         "U16": "<H", "U32": "<I", "U64": "<Q", "BOOL": "<B", "C64": "<ff", "C128": "<dd", "DATETIME": "<q",
@@ -228,10 +230,17 @@ def table_rows(rows, canned, expected):
         inputs = 0
         for w in m.get("inputs") or []:
             inputs |= rows.word(w)
-        out.append("    t.method(%s, %d, %d, %d, %d, %d, %s, %d, %d, %s)" % (
+        answer = m.get("answer", "")
+        if answer and answer not in METHOD_ANSWERS and not answer.startswith("state:"):
+            raise Problem("method %s: answer %r is none of %s or state:<class>" % (
+                m["name"], answer, ", ".join(METHOD_ANSWERS)))
+        if answer and not m.get("class"):
+            raise Problem("method %s: an answer word is a class's own method's (give its \"class\")" % m["name"])
+        out.append("    t.method(%s, %d, %d, %d, %d, %d, %s, %d, %d, %s, %s, %s, %r)" % (
             mojo_str(m["name"]), rows.word(m["op"]), inputs, rows.word(m["output"]), m.get("rank", 0),
             m.get("query", -1), mojo_str(m.get("width", "1")), rows.dtype(m.get("call_dtype", "F64")),
-            rows.word(m.get("call_form", "MOJOLEARN_CALL_FORM_DST")), mojo_str(m.get("group", ""))))
+            rows.word(m.get("call_form", "MOJOLEARN_CALL_FORM_DST")), mojo_str(m.get("group", "")),
+            mojo_str(m.get("class", "")), mojo_str(answer), float(m.get("scalar", 0.0))))
         for o in m.get("outputs") or []:
             out.append("    t.method_output(%s, %d, %d, %s)" % (
                 mojo_str(o["name"]), rows.dtype(o["dtype"]), o.get("rank", 2), mojo_str(o.get("absent_when_false", ""))))

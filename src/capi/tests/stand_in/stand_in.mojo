@@ -20,9 +20,11 @@ What is written here is the generic engine only:
     construction or set_params gave, and the shape a fit leaves.
   * THE DISPATCHER: the function directory, the sizing call, the DST writes (1, 2, .. in the caller's dtype and
     layout, by the core's converter core/member_convert.mojo), the scalars, the canned RESULT fields, the method
-    table, the fitted attributes of a fitted state (canned.json group "attributes", read by name; an assignment
-    recorded and accepted for the canned "assignable" names), the model bytes, the device word and the text buffer
-    protocol.
+    table (a class's own methods by their answer word: a Session's ids minted and kept with the shape they were made
+    from, `_method_answer`), the fitted attributes of a fitted state (canned.json group "attributes", read by name; an
+    assignment recorded and accepted for the canned "assignable" names), the model bytes, the device word, the text
+    buffer protocol, and DLPack / Arrow in and out (a tensor described by copying its fields, a caller's array lent
+    over its own bytes and its release counted).
 What it reuses from the core, unchanged: the RESULT store (core/result_store.mojo: every RESULT here is minted, read,
 converted and freed by it), the RESULT readers (capi/result_c.mojo, the C library's own bodies), the refusal-as-RESULT
 rule (core/refusal_result.mojo), the per-thread refusal slot (core/last_error.mojo), the float writer
@@ -37,7 +39,7 @@ numbers, into this library's tables at build time, and exports every other heade
 Threads: the records, the states and the tables share one lock word (core/shared_slot.mojo); a refusal is per thread
 (core/last_error.mojo). A RESULT's bytes live until mojolearn_result_free. Serial by nature: one call answers one call.
 """
-from std.memory import bitcast
+from std.memory import bitcast, alloc
 from core.result_store import ResultArray, FunctionResultPtr, result_mint, result_at, result_release_states
 from core.result_array import result_shaped, RESULT_DTYPE_TEXT
 from core.member_dtypes import MEMBER_I64, member_dtype_bytes
@@ -2527,6 +2529,470 @@ def _raising_mojolearn_verify_coverage(result: Int) raises -> Int:
     return CAPI_OK
 
 
+# ---- DLPACK AND ARROW (src/capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE"). IN: a caller's managed
+# tensor described by copying its own fields into the descriptor's words (the extents as given, each element stride
+# times the element's bytes, or the C-order steps when it gives none: the header's byte strides), a CUDA / ROCm tensor
+# as the device words, Metal and any other device refused in the core's words (canned.json "words" dlpack_*). OUT: a
+# caller's array lent over its own bytes, the managed tensor or the Arrow structs filled from its descriptor, the
+# caller's release(context) called once when the last of them is released, and counted (stub.lends: "lent",
+# "released"). Nothing is converted or copied; no element is read.
+
+comptime _W64 = MutPointer[Int64, MutUntrackedOrigin]
+comptime _W32 = MutPointer[Int32, MutUntrackedOrigin]
+comptime _WU32 = MutPointer[UInt32, MutUntrackedOrigin]
+comptime _WU16 = MutPointer[UInt16, MutUntrackedOrigin]
+comptime _WU8 = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _WU64 = MutPointer[UInt64, MutUntrackedOrigin]
+#: a DLPack deleter or an Arrow release, and the caller's lend release: void (*)(void *)
+comptime _Callback = def(Int) thin abi("C") -> NoneType
+#: the words before a lend's structs: the caller's release, its context, the holders left
+comptime _LEND_HEAD = 3
+#: a DLPack lend: a versioned tensor's 80 bytes (10 words), 8 shape and 8 stride words
+comptime _DL_WORDS = 26
+#: an Arrow lend: child schema 9, child array 10, buffers 3, child buffers 2, two children pointers, the two format
+#: texts 24 bytes each
+comptime _ARROW_WORDS = 32
+
+
+def _callback_of(code: Int) -> _Callback:
+    var word = code
+    var callback = UnsafePointer(to=word).bitcast[_Callback]()[]
+    _ = word
+    return callback
+
+
+def _callback_word(callback: _Callback) -> Int:
+    var held = callback
+    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    _ = held
+    return code
+
+
+def _dl_dtype(code: Int, bits: Int, lanes: Int) -> Int:
+    """The header dtype word of a DLPack element type (kDLInt 0, kDLUInt 1, kDLFloat 2, kDLBfloat 4, kDLComplex 5,
+    kDLBool 6), -1 for one with no word."""
+    if lanes != 1:
+        return -1
+    if code == 0:
+        return H_DTYPE_I8 if bits == 8 else (H_DTYPE_I16 if bits == 16 else (H_DTYPE_I32 if bits == 32 else (
+            H_DTYPE_I64 if bits == 64 else -1)))
+    if code == 1:
+        return H_DTYPE_U8 if bits == 8 else (H_DTYPE_U16 if bits == 16 else (H_DTYPE_U32 if bits == 32 else (
+            H_DTYPE_U64 if bits == 64 else -1)))
+    if code == 2:
+        return H_DTYPE_F16 if bits == 16 else (H_DTYPE_F32 if bits == 32 else (H_DTYPE_F64 if bits == 64 else -1))
+    if code == 4:
+        return H_DTYPE_BF16 if bits == 16 else -1
+    if code == 5:
+        return H_DTYPE_C64 if bits == 64 else (H_DTYPE_C128 if bits == 128 else -1)
+    if code == 6:
+        return H_DTYPE_BOOL if bits == 8 else -1
+    return -1
+
+
+def _dl_code_bits(dtype: Int) -> Int:
+    """The DLPack (code << 8 | bits) of a header dtype word (the inverse of `_dl_dtype`), -1 for one DLPack has no
+    element type for (TEXT, date-time, BOOL32, NONE, ESTIMATOR)."""
+    for code in range(7):  # small-loop(the DLPack type codes)
+        for shift in range(3, 8):  # small-loop(8 .. 128 bits)
+            if _dl_dtype(code, 1 << shift, 1) == dtype:
+                return (code << 8) | (1 << shift)
+    return -1
+
+
+def _raising_mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) raises -> Int:
+    """A caller's DLManagedTensor (flags MOJOLEARN_DLPACK_VERSIONED: a DLManagedTensorVersioned) as the 22 descriptor
+    words and info's 4 (the header's words); refused in the core's words with nothing written. Borrowed: nothing is
+    released (the deleter is the caller's, or mojolearn_dlpack_free's)."""
+    if managed == 0 or descriptor == 0 or info == 0:
+        return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_dlpack_describe: the tensor, the descriptor and info must "
+            + "not be NULL")
+    var tensor = managed
+    var writable = 1
+    if (flags & H_DLPACK_VERSIONED) != 0:
+        var major = Int(_WU32(unsafe_from_address=managed)[])
+        var minor = Int(_WU32(unsafe_from_address=managed + 4)[])
+        if major != 1:
+            return _fail(CAPI_REFUSED, _words("dlpack_major").replace("{major}", String(major)).replace(
+                "{minor}", String(minor)))
+        if (Int(_WU64(unsafe_from_address=managed + 24)[]) & 1) != 0:  # DLPACK_FLAG_BITMASK_READ_ONLY
+            writable = 0
+        tensor = managed + 32
+    var data = Int(_W64(unsafe_from_address=tensor)[])
+    var device_type = Int(_W32(unsafe_from_address=tensor + 8)[])
+    var device_id = Int(_W32(unsafe_from_address=tensor + 12)[])
+    var rank = Int(_W32(unsafe_from_address=tensor + 16)[])
+    var code = Int(_WU8(unsafe_from_address=tensor + 20)[])
+    var bits = Int(_WU8(unsafe_from_address=tensor + 21)[])
+    var lanes = Int(_WU16(unsafe_from_address=tensor + 22)[])
+    var shape = Int(_W64(unsafe_from_address=tensor + 24)[])
+    var strides = Int(_W64(unsafe_from_address=tensor + 32)[])
+    var byte_offset = Int(_WU64(unsafe_from_address=tensor + 40)[])
+    if rank < 0 or rank > 8:
+        return _fail(CAPI_REFUSED, _words("dlpack_rank").replace("{rank}", String(rank)))
+    if rank > 0 and shape == 0:
+        return _fail(CAPI_REFUSED, "ValueError: a DLPack tensor of " + String(rank) + " dimensions with a NULL shape")
+    var dtype = _dl_dtype(code, bits, lanes)
+    if dtype < 0:
+        return _fail(CAPI_REFUSED, _words("dlpack_type").replace("{code}", String(code)).replace(
+            "{bits}", String(bits)).replace("{lanes}", String(lanes)))
+    var host = device_type == 1 or device_type == 3 or device_type == 11  # kDLCPU, kDLCUDAHost, kDLROCMHost
+    var vendor = H_VENDOR_CUDA if (device_type == 2 or device_type == 13) else (
+        H_VENDOR_HIP if device_type == 10 else -1)  # kDLCUDA, kDLCUDAManaged; kDLROCM
+    if not host and vendor < 0:
+        var key = String("dlpack_metal") if device_type == 8 else String("dlpack_device")
+        return _fail(CAPI_REFUSED, _words(key).replace("{device}", String(device_type)))
+    var sp = _W64(unsafe_from_address=shape)
+    for a in range(rank):  # small-loop(the tensor's axes: at most 8)
+        if Int(sp[a]) < 0:
+            return _fail(CAPI_REFUSED, "ValueError: a DLPack tensor with the negative extent " + String(Int(sp[a])))
+    var words = _W64(unsafe_from_address=descriptor)
+    for w in range(H_STRIDED_WORDS):  # small-loop(the descriptor's 22 words)
+        words[w] = Int64(0)
+    words[0] = Int64(data + byte_offset)
+    words[1] = Int64(dtype)
+    words[2] = Int64(rank)
+    if not host:
+        words[3] = Int64(vendor)
+        words[4] = Int64(device_id)
+    var item = _item(dtype)
+    var step = item
+    var a = rank - 1
+    while a >= 0:  # small-loop(the tensor's axes, last first)
+        words[6 + a] = Int64(Int(sp[a]))
+        if strides != 0:
+            words[14 + a] = Int64(Int(_W64(unsafe_from_address=strides)[a]) * item)  # elements -> bytes
+        else:
+            words[14 + a] = Int64(step)  # compact C order
+        step *= max(Int(sp[a]), 1)
+        a -= 1
+    var out_info = _W64(unsafe_from_address=info)
+    out_info[0] = Int64(H_LAYOUT_STRIDED if host else (H_LAYOUT_DEVICE | dtype))
+    out_info[1] = Int64(writable)
+    out_info[2] = Int64(rank)
+    out_info[3] = Int64(0)
+    return CAPI_OK
+
+
+def _raising_mojolearn_dlpack_free(managed: Int, flags: Int) raises -> Int:
+    """The tensor's deleter called once (DLManagedTensor's @56, DLManagedTensorVersioned's @16) when it has one."""
+    if managed == 0:
+        return CAPI_OK
+    var code = Int(_W64(unsafe_from_address=managed + (16 if (flags & H_DLPACK_VERSIONED) != 0 else 56))[])
+    if code != 0:
+        _callback_of(code)(managed)
+    return CAPI_OK
+
+
+def _raising_mojolearn_arrow_release(array: Int, schema: Int) raises -> Int:
+    """Each struct's release (ArrowArray @ word 8, ArrowSchema @ word 7) called when it is set (a released struct's is
+    NULL: nothing is called)."""
+    if array != 0:
+        var code = Int(_W64(unsafe_from_address=array)[8])
+        if code != 0:
+            _callback_of(code)(array)
+    if schema != 0:
+        var code = Int(_W64(unsafe_from_address=schema)[7])
+        if code != 0:
+            _callback_of(code)(schema)
+    return CAPI_OK
+
+
+def _lend_new(words: Int, release: Int, context: Int, refs: Int) raises -> Int:
+    """A lend's block (`_LEND_HEAD` words, then `words` zero words for its structs), counted as one lend."""
+    var p = alloc[Int64](_LEND_HEAD + words)
+    for w in range(_LEND_HEAD + words):  # small-loop(one lend's words: a few dozen)
+        p[w] = Int64(0)
+    p[0] = Int64(release)
+    p[1] = Int64(context)
+    p[2] = Int64(refs)
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    slot[].lends += 1
+    shared_slot_unlock(word)
+    return Int(p)
+
+
+def _lend_drop(block: Int):
+    """One holder of the lend at `block` gone; the last one counts the release, frees the block and calls the
+    caller's release(context), once. Any thread; never raises."""
+    if block == 0:
+        return
+    var p = _W64(unsafe_from_address=block)
+    var last = False
+    try:
+        var slot = _stand_in()
+        var word = _lock_word(slot)
+        shared_slot_lock(word)
+        p[2] = p[2] - 1
+        last = p[2] == 0
+        if last:
+            slot[].lend_releases += 1
+        shared_slot_unlock(word)
+    except:
+        return
+    if not last:
+        return
+    var release = Int(p[0])
+    var context = Int(p[1])
+    p.free()
+    if release != 0:
+        _callback_of(release)(context)
+
+
+def _lend_counts(releases: Bool) -> Int:
+    try:
+        var slot = _stand_in()
+        var word = _lock_word(slot)
+        shared_slot_lock(word)
+        var count = slot[].lend_releases if releases else slot[].lends
+        shared_slot_unlock(word)
+        return count
+    except:
+        return -1
+
+
+def _lend_dl_delete_versioned(managed: Int) abi("C") -> NoneType:
+    """A lent DLManagedTensorVersioned's deleter: manager_ctx @8 is the lend's block."""
+    if managed != 0:
+        _lend_drop(Int(_W64(unsafe_from_address=managed + 8)[]))
+    return None
+
+
+def _lend_dl_delete(managed: Int) abi("C") -> NoneType:
+    """A lent DLManagedTensor's deleter: manager_ctx @48 is the lend's block."""
+    if managed != 0:
+        _lend_drop(Int(_W64(unsafe_from_address=managed + 48)[]))
+    return None
+
+
+def _lend_release_children(children: Int, n: Int, release_word: Int):
+    """Each child struct still unreleased released (a child the consumer moved out has a NULL release)."""
+    for i in range(n):  # small-loop(a struct's children: at most one here)
+        var child = Int(_W64(unsafe_from_address=children)[i])
+        if child != 0:
+            var code = Int(_W64(unsafe_from_address=child)[release_word])
+            if code != 0:
+                _callback_of(code)(child)
+
+
+def _lend_arrow_array_release(array: Int) abi("C") -> NoneType:
+    """A lent ArrowArray's release: its children first, then it is marked released and its holder dropped."""
+    if array == 0:
+        return None
+    var w = _W64(unsafe_from_address=array)
+    if w[8] == 0:
+        return None
+    _lend_release_children(Int(w[6]), Int(w[4]), 8)
+    var block = Int(w[9])
+    w[8] = 0
+    _lend_drop(block)
+    return None
+
+
+def _lend_arrow_schema_release(schema: Int) abi("C") -> NoneType:
+    """A lent ArrowSchema's release, as `_lend_arrow_array_release`."""
+    if schema == 0:
+        return None
+    var w = _W64(unsafe_from_address=schema)
+    if w[7] == 0:
+        return None
+    _lend_release_children(Int(w[5]), Int(w[4]), 7)
+    var block = Int(w[8])
+    w[7] = 0
+    _lend_drop(block)
+    return None
+
+
+def _lent_array(descriptor: Int, mut ext: List[Int], mut strides: List[Int]) raises -> Int:
+    """The rank of the caller's descriptor, its extents and byte strides read into `ext` / `strides`; raised in the
+    core's words: a rank outside 0 .. 8, flags other than 0 (a lend is native elements), a dtype with no element."""
+    var w = _W64(unsafe_from_address=descriptor)
+    var rank = Int(w[2])
+    if rank < 0 or rank > 8:
+        raise Error("ValueError: an array of rank " + String(rank) + " (0 .. 8 are lent)")
+    if Int(w[4]) != 0:
+        raise Error(_words("lend_flags").replace("{flags}", String(Int(w[4]))))
+    if _item(Int(w[1])) == 0:
+        raise Error("TypeError: a lent array of dtype word " + String(Int(w[1])) + ": not an element type")
+    for a in range(rank):  # small-loop(the axes: at most 8)
+        ext[a] = Int(w[6 + a])
+        strides[a] = Int(w[14 + a])
+    return rank
+
+
+def _put_c_text(address: Int, text: String):
+    var b = text.as_bytes()
+    var dst = _WU8(unsafe_from_address=address)
+    for k in range(len(b)):  # small-loop(a format text's few bytes)
+        dst[k] = b[k]
+    dst[len(b)] = 0
+
+
+def _raising_mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, context: Int,
+                                   managed: Int) raises -> Int:
+    """The caller's array as a DLPack managed tensor over its own bytes (kDLCPU, element strides; versioned with
+    MOJOLEARN_DLPACK_VERSIONED, READ_ONLY with MOJOLEARN_DLPACK_READ_ONLY), *managed its address; its deleter drops
+    the lend (`_lend_drop`). Refused in the core's words before anything is made."""
+    if descriptor == 0 or managed == 0:
+        return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_dlpack_lend: descriptor and managed must not be NULL")
+    var ext = List[Int](length=8, fill=0)
+    var strides = List[Int](length=8, fill=0)
+    var rank = _lent_array(descriptor, ext, strides)
+    var data = Int(_W64(unsafe_from_address=descriptor)[0])
+    var dtype = Int(_W64(unsafe_from_address=descriptor)[1])
+    var code_bits = _dl_code_bits(dtype)
+    if code_bits < 0:
+        return _fail(CAPI_REFUSED, _words("lend_type").replace("{dtype}", String(dtype)))
+    var item = (code_bits & 255) // 8
+    for a in range(rank):  # small-loop(the axes: at most 8)
+        if strides[a] % item != 0:
+            return _fail(CAPI_REFUSED, "ValueError: a byte stride of " + String(strides[a]) + " is not a whole number "
+                + "of " + String(item) + "-byte elements: DLPack strides count elements")
+    var versioned = (flags & H_DLPACK_VERSIONED) != 0
+    var block = _lend_new(_DL_WORDS, release, context, 1)
+    var base = block + 8 * _LEND_HEAD
+    var shape_at = base + 80
+    var strides_at = base + 144
+    for a in range(rank):  # small-loop(the axes: at most 8)
+        _W64(unsafe_from_address=shape_at)[a] = Int64(ext[a])
+        _W64(unsafe_from_address=strides_at)[a] = Int64(strides[a] // item)
+    var tensor = base + (32 if versioned else 0)
+    if versioned:
+        _WU32(unsafe_from_address=base)[] = UInt32(1)  # version 1.0
+        _WU32(unsafe_from_address=base + 4)[] = UInt32(0)
+        _W64(unsafe_from_address=base + 8)[] = Int64(block)  # manager_ctx
+        var deleter: _Callback = _lend_dl_delete_versioned
+        _W64(unsafe_from_address=base + 16)[] = Int64(_callback_word(deleter))
+        _WU64(unsafe_from_address=base + 24)[] = UInt64(1) if (flags & H_DLPACK_READ_ONLY) != 0 else UInt64(0)
+    else:
+        _W64(unsafe_from_address=base + 48)[] = Int64(block)  # manager_ctx
+        var deleter: _Callback = _lend_dl_delete
+        _W64(unsafe_from_address=base + 56)[] = Int64(_callback_word(deleter))
+    _W64(unsafe_from_address=tensor)[] = Int64(data if data != 0 else base)  # (never NULL: some consumers refuse it)
+    _W32(unsafe_from_address=tensor + 8)[] = Int32(1)  # kDLCPU
+    _W32(unsafe_from_address=tensor + 12)[] = Int32(0)
+    _W32(unsafe_from_address=tensor + 16)[] = Int32(rank)
+    _WU8(unsafe_from_address=tensor + 20)[] = UInt8(code_bits >> 8)
+    _WU8(unsafe_from_address=tensor + 21)[] = UInt8(code_bits & 255)
+    _WU16(unsafe_from_address=tensor + 22)[] = UInt16(1)
+    _W64(unsafe_from_address=tensor + 24)[] = Int64(shape_at)
+    _W64(unsafe_from_address=tensor + 32)[] = Int64(strides_at)
+    _WU64(unsafe_from_address=tensor + 40)[] = UInt64(0)
+    _put(managed, base)
+    return CAPI_OK
+
+
+def _arrow_format(dtype: Int) -> String:
+    """The Arrow primitive format of a header dtype word, "" for one with no zero-copy form."""
+    if dtype == H_DTYPE_F32:
+        return String("f")
+    if dtype == H_DTYPE_F64:
+        return String("g")
+    if dtype == H_DTYPE_F16:
+        return String("e")
+    if dtype == H_DTYPE_I8:
+        return String("c")
+    if dtype == H_DTYPE_I16:
+        return String("s")
+    if dtype == H_DTYPE_I32:
+        return String("i")
+    if dtype == H_DTYPE_I64:
+        return String("l")
+    if dtype == H_DTYPE_U8:
+        return String("C")
+    if dtype == H_DTYPE_U16:
+        return String("S")
+    if dtype == H_DTYPE_U32:
+        return String("I")
+    if dtype == H_DTYPE_U64:
+        return String("L")
+    return String("")
+
+
+def _raising_mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, array: Int, schema: Int) raises -> Int:
+    """The caller's array into its ArrowArray / ArrowSchema over its own bytes: rank 0 / 1 a primitive array, rank 2
+    a fixed-size list "+w:<cols>" of the rows; each struct's release drops the lend (`_lend_drop`). Refused in the
+    core's words before anything is written: rank above 2, a strided array, a dtype Arrow has no zero-copy form of."""
+    if descriptor == 0 or array == 0 or schema == 0:
+        return _fail(CAPI_ARGUMENTS, "ValueError: the ArrowArray and ArrowSchema to fill must not be NULL")
+    var ext = List[Int](length=8, fill=0)
+    var strides = List[Int](length=8, fill=0)
+    var rank = _lent_array(descriptor, ext, strides)
+    var data = Int(_W64(unsafe_from_address=descriptor)[0])
+    var dtype = Int(_W64(unsafe_from_address=descriptor)[1])
+    var format = _arrow_format(dtype)
+    if format.byte_length() == 0:
+        return _fail(CAPI_REFUSED, _words("arrow_type").replace("{dtype}", String(dtype)))
+    if rank > 2:
+        return _fail(CAPI_REFUSED, _words("arrow_rank").replace("{rank}", String(rank)))
+    var step = _item(dtype)
+    var a = rank - 1
+    while a >= 0:  # small-loop(the axes, last first)
+        if ext[a] > 1 and strides[a] != step:
+            return _fail(CAPI_REFUSED, _words("arrow_strided"))
+        step *= max(ext[a], 1)
+        a -= 1
+    var rows = 1 if rank == 0 else ext[0]
+    var cols = ext[1] if rank == 2 else 1
+    var listed = rank == 2
+    var block = _lend_new(_ARROW_WORDS, release, context, 4 if listed else 2)
+    var base = block + 8 * _LEND_HEAD
+    var child_schema = base
+    var child_array = base + 8 * 9
+    var buffers = child_array + 8 * 10
+    var child_buffers = buffers + 8 * 3
+    var schema_children = child_buffers + 8 * 2
+    var array_children = schema_children + 8
+    var top_text = array_children + 8
+    var child_text = top_text + 24
+    _put_c_text(top_text, ("+w:" + String(cols)) if listed else format)
+    _put_c_text(child_text, format)
+    var array_release: _Callback = _lend_arrow_array_release
+    var schema_release: _Callback = _lend_arrow_schema_release
+    var array_word = Int64(_callback_word(array_release))
+    var schema_word = Int64(_callback_word(schema_release))
+    var bytes_at = data if data != 0 else base
+    var s = _W64(unsafe_from_address=schema)
+    var arr = _W64(unsafe_from_address=array)
+    for w in range(9):  # small-loop(ArrowSchema's words)
+        s[w] = Int64(0)
+    for w in range(10):  # small-loop(ArrowArray's words)
+        arr[w] = Int64(0)
+    s[0] = Int64(top_text)
+    s[7] = schema_word
+    s[8] = Int64(block)
+    arr[0] = Int64(rows)
+    arr[8] = array_word
+    arr[9] = Int64(block)
+    arr[5] = Int64(buffers)
+    var b = _W64(unsafe_from_address=buffers)
+    if listed:
+        var cs = _W64(unsafe_from_address=child_schema)
+        var ca = _W64(unsafe_from_address=child_array)
+        cs[0] = Int64(child_text)
+        cs[7] = schema_word
+        cs[8] = Int64(block)
+        ca[0] = Int64(rows * cols)
+        ca[3] = 2
+        ca[5] = Int64(child_buffers)
+        ca[8] = array_word
+        ca[9] = Int64(block)
+        _W64(unsafe_from_address=child_buffers)[1] = Int64(bytes_at)
+        _W64(unsafe_from_address=schema_children)[] = Int64(child_schema)
+        _W64(unsafe_from_address=array_children)[] = Int64(child_array)
+        s[4] = 1
+        s[5] = Int64(schema_children)
+        arr[3] = 1
+        arr[4] = 1
+        arr[6] = Int64(array_children)
+    else:
+        arr[3] = 2
+        b[1] = Int64(bytes_at)
+    return CAPI_OK
+
+
 # ---- the RESULT readers: the C library's own bodies (capi/result_c.mojo) over the core's store, their shells
 # generated (shells.json "forward")
 
@@ -2770,6 +3236,10 @@ def _scalar_of(o: _Output, mut made: Int) raises -> Float64:
         return Float64(stub_live_states())
     if o.scalar_word == "counter:double_frees":
         return Float64(stub_double_frees())
+    if o.scalar_word == "counter:lends":
+        return Float64(_lend_counts(False))
+    if o.scalar_word == "counter:lend_releases":
+        return Float64(_lend_counts(True))
     if o.scalar_word == "absent:":
         # an ABSENT scalar: NaN in `values`, as the core leaves it, and 0 in the RESULT's "@present" (canned.json)
         return bitcast[DType.float64](UInt64(0x7FF8000000000000))  # (the quiet NaN)
@@ -2853,6 +3323,15 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         elif f.answer == "refuse":
             return _fail(CAPI_REFUSED, _refusal_of(n, keys, numbers, integers, texts))
         elif f.answer == "canned":
+            fields = _group(f.path)
+        elif f.answer.startswith("refuse_unless_false:"):
+            # "refuse_unless_false:<key>:<word>": refused in the canned word <word> (a refusal with its field lines)
+            # unless the call's value <key> is given and false, then the canned group (ops.gradcheck's
+            # raise_exception: its GradcheckError, or its answer)
+            var parts = f.answer.split(":")
+            var at = _find_key(n, keys, String(parts[1]))
+            if at < 0 or _truthy(at, numbers, integers):
+                return _fail(CAPI_REFUSED, _words(String(parts[2])))
             fields = _group(f.path)
         elif f.answer == "schema":
             # a schema function: each RESULT output its canned 1, 2, .. of its declared dtype at its answer rank; a
