@@ -9,8 +9,6 @@ arrays when numpy is installed, else `mojolearn.Array` objects (`numpy.asarray` 
 The package loads the library of the GPU it finds installed and present, else the CPU library; MOJOLEARN_LIB_NAME
 chooses one yourself (a GPU column or the fast mode): see the package README. In `identical` mode, Mojolearn returns the same bits on Apple,
 NVIDIA and AMD GPUs.
-
-Mojolearn is in beta.
 """
 import sys as _sys
 import types as _types
