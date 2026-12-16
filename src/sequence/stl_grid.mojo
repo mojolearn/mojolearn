@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """STL's passes as ONE THREAD PER OUTPUT POINT over every series of the batch
 (lane/apple-fast-tsa2, `-D MOJOLEARN_TSA2_STL`; FAST + Apple only, reached

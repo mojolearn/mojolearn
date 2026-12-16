@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE `fast` LLAMA ATTENTION FORWARD ON NVIDIA AND AMD: one pass, online softmax (lane fast-3-neural, 2026-12-02;
 Andrew 2026-12-02: no A/B, what is known faster is THE fast path).

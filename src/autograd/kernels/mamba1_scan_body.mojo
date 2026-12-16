@@ -30,7 +30,6 @@ from std.math import exp2
 from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_exp, identical_mul_add, identical_mul
 from autograd.neural_fast_nvamd import NF_FAST_EXP  # lane fast-4-neural: the NVIDIA/AMD `fast` set's hardware exp2
-from autograd.neural_fast_math import fast_exp
 from gemm.checks.gemm_fold import (
     GEMM_FOLD_SLOTS,
     _fold_drain,
@@ -101,6 +100,8 @@ def m1_decay(dl: Float32, av: Float32) -> Float32:
     comptime if NF_FAST_EXP:
         # lane fast-4-neural: the NVIDIA/AMD `fast` set takes the hardware exp2 (core/neural_fast_math.mojo); the
         # forward and the backward's recomputed decay both come through here, so they stay one function.
+        # fast-only module, named only in this branch
+        from autograd.neural_fast_math import fast_exp
         return ftz(fast_exp(da_arg))
     comptime if SAB_S5_EXP2:
         # SABOTAGE: MAX's and the CUDA kernel's exp2 substitution.

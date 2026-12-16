@@ -66,10 +66,9 @@ from sequence.gemm_split import GEMM_SPLITK, OP_GK_SPLIT, gemm_split_args, gemm_
 # lane fx-gemm-seq-packed: the large products on the neural packed body (default since 2026-11-19, confirmed 2026-11-20)
 from sequence.gemm_packed_route import SEQ_GEMM_PACKED, SP_NONE, GR_PROF_PACKED, seq_gemm_packed_on, seq_gemm_packed_launch
 # The matrix-units route of a `fast` build on NVIDIA and AMD (default there since 2026-11-20, A/B abf2).
-from sequence.gemm_matrix_units_route import (
-    SEQ_GEMM_MATRIX_UNITS, SMU_NONE, seq_gemm_matrix_units_on, seq_gemm_matrix_units_launch,
-    seq_gemm_matrix_units_ta_on, seq_gemm_matrix_units_ta_launch,
-)
+# (its two size tests and two launches are in sequence/gemm_matrix_units_route_fast.mojo, fast-only: imported inside
+# the `comptime if SEQ_GEMM_MATRIX_UNITS` branch of `_launch` below)
+from sequence.gemm_matrix_units_route import SEQ_GEMM_MATRIX_UNITS, SMU_NONE
 from sequence.ops import OP_GEMM_EPI_TAIL
 from sequence.ops import OP_GEMM_EPI
 from autograd.ops import OP_AGK_GEMM_EPI, agk_colsum_args
@@ -1456,6 +1455,8 @@ struct DeviceExec(Exec, Movable):
         # seven integer tests, one launch, and one more for an epilogue; no lookup, allocation or wait.
         comptime if SEQ_GEMM_MATRIX_UNITS and (
                 OP == OP_GEMM or OP == OP_AGK_GEMM_EPI or OP == OP_GEMM_EPI):
+            from sequence.gemm_matrix_units_route_fast import seq_gemm_matrix_units_on, seq_gemm_matrix_units_launch
+            from sequence.gemm_matrix_units_route_fast import seq_gemm_matrix_units_ta_on, seq_gemm_matrix_units_ta_launch
             var units_form = seq_gemm_matrix_units_on[OP](a)
             if units_form != SMU_NONE:
                 seq_gemm_matrix_units_launch(self.ctx, a, units_form)
