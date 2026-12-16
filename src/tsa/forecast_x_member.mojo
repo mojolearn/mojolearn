@@ -901,7 +901,11 @@ def _hw_forecast(slot: _SlotP, call: _CallP) raises:
 
 def _hw_index(k: Int, n: Int) -> Int:
     """A predict index as statsmodels counts it on its RangeIndex (`get_index_loc`): -k with k <= n is n - k (from the
-    end of the sample), any other value as given (below -n the call refuses it). One compare per index, per call."""
+    end of the sample), any other value as given (below -n the call refuses it). One compare per index, per call.
+    This class is cuML's `ExponentialSmoothing`, which has no predict; predict(start, end) is Mojolearn's own
+    (2026-09-15, the old door's docstring: "One-step-ahead predictions at times start to end - 1") and its end is
+    the index it stops before, as cuML's ARIMA.predict ("end ... excluded"), where statsmodels' HoltWintersResults
+    and ETSResults include end. Only the counting of a negative index follows statsmodels."""
     return n + k if k < 0 and -k <= n else k
 
 
