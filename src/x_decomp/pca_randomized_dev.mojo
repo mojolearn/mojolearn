@@ -26,7 +26,7 @@ from x_decomp.resident import (
     pool_free,
 )
 from x_decomp.device import xd_ctx
-from x_decomp.s_linalg_fast import DECOMP_FAST_ORTH_WS, dev_orth_ws_run
+from x_decomp.s_linalg_fast import DECOMP_FAST_ORTH_WS
 from x_decomp.select_dev import dev_order_f_run, dev_order_small_run, dev_reduce_run
 from x_decomp.member_store import xd_store_words
 from x_decomp.csr_device import (
@@ -103,6 +103,7 @@ struct DevRDev(RDev):
     @staticmethod
     def orth(a: Int, dst: Int, m: Int, l: Int) raises:
         comptime if DECOMP_FAST_ORTH_WS:
+            from x_decomp.s_linalg_fast_fast import dev_orth_ws_run
             _ = dev_orth_ws_run(a, dst, m, l)
         else:
             _ = dev_orth_run(a, dst, m, l)

@@ -314,56 +314,6 @@ def dev_lu_solve_in_run(il: Int, ip: Int, ida: Int, ib: Int, ix: Int, n: Int, nr
 # device test runs inside randomized_svd's one call through resident.mojo dev_upload_finite_run (the one upload-finite body).
 
 
-def orth_ws_on_device(
-    ctx: DeviceContext, a: DeviceBuffer[DType.float32], dst: DeviceBuffer[DType.float32], m: Int, l: Int
-) raises:
-    """dst = the orthonormalized columns of a (both m x l, a unchanged):
-    `orth_on_device`'s two passes with pooled work buffers, enqueued."""
-    comptime NAME = "MojolearnXDecompOrthWSV3"
-    var cells = m * l
-    var ns = qr_slice_count(m, l)
-    var dw = pool_take[NAME](ctx, cells)
-    var dq = pool_take[NAME](ctx, cells)
-    var scratch = pool_take[NAME](ctx, ns * l * l if ns > 1 else 1)
-    var r_buf = pool_take[NAME](ctx, l * l)
-    for ps in range(2):
-        var src = a if ps == 0 else dq
-        var out = dq if ps == 0 else dst
-        ctx.enqueue_copy(dst_buf=dw, src_buf=src)
-        _ = qr_factor(ctx, dw, scratch, r_buf, m, l)
-        ctx.enqueue_function[orth_guard_kernel](  # small-launch(l: R columns): the l x l R factor, l = the matrix's column count
-            r_buf.unsafe_ptr(), Int32(l), grid_dim=1, block_dim=1
-        )
-        ctx.enqueue_function[trsm_kernel](
-            src.unsafe_ptr(), r_buf.unsafe_ptr(), out.unsafe_ptr(), Int32(m), Int32(l), grid_dim=_blocks(m), block_dim=TPB
-        )
-        _ = src^
-        _ = out^
-    # No wait before the buffers go back (lane consol-n0-readmission: this
-    # synchronize() read nothing). The pool is this function's own name and
-    # its only taker is this function on x_decomp's one context
-    # (`dev_orth_ws_run` -> `xd_ctx`), so the next take's launches run after
-    # these in stream order, as x_decomp's resident pool (`pool_free`) already
-    # relies on.
-    pool_give[NAME](dw^)
-    pool_give[NAME](dq^)
-    pool_give[NAME](scratch^)
-    pool_give[NAME](r_buf^)
-
-
-def dev_orth_ws_run(ia: Int, io: Int, m: Int, l: Int) raises -> Int:
-    """`dev_orth_ws_py`'s typed body: pool matrix io = the orthonormalized
-    columns of pool matrix ia (`orth_ws_on_device`)."""
-    var cells = m * l
-    var source = pool_buffer(ia, cells)
-    var target = pool_buffer(io, cells)
-    if ia == io:
-        raise Error("x_decomp: dev_orth_ws needs distinct input and output matrices")
-    if cells > 0:
-        var src = source.create_sub_buffer[DType.float32](0, cells)
-        var out = target.create_sub_buffer[DType.float32](0, cells)
-        var ctx = xd_ctx()
-        orth_ws_on_device(ctx, src, out, m, l)
-    _ = source^
-    _ = target^
-    return cells
+# (`orth_ws_on_device` and `dev_orth_ws_run`, the bodies of DECOMP_FAST_ORTH_WS, are in the fast-only
+# x_decomp/s_linalg_fast_fast.mojo: x_decomp/pca_randomized_dev.mojo imports `dev_orth_ws_run` inside its
+# `comptime if DECOMP_FAST_ORTH_WS` branch.)
