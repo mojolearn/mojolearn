@@ -7602,6 +7602,8 @@ def manifest_array(a):
             # lane integ2 (nn2b2 W1 / W2): the arrays the adapter keeps from the construction (its held_arrays param)
             # passed here first; a nested Python list (microbatch-major) flattened by the adapter
             out[key] = True
+    if a.get("positions"):
+        out["positions"] = True  # (2026-12-16) positions the caller gives (SCVI's gene_list): R's page says from 1
     return out
 
 

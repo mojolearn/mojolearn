@@ -415,6 +415,27 @@ def function_positions_doc(f):
     return " Positions count from 1 as R counts (%s); 0 and negative positions are refused." % "; ".join(parts)
 
 
+def estimator_positions_doc(e):
+    """(2026-12-16) One sentence on an estimator's page naming its fitted attributes, method arrays and method outputs
+    the manifest marks "positions" (a search's best_index_, OneHotEncoder's drop_idx_, SCVI's gene_list, a neighbours
+    method's indices): R gives and reads them from 1. Its parameters say it on their own lines (`position_doc`).
+    Nothing for an estimator with none."""
+    names = [a["name"] for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("positions")]
+    for m in e.get("methods") or []:
+        for a in m.get("arrays") or []:
+            if isinstance(a, dict) and a.get("positions") and a["name"] not in names:
+                names.append(a["name"])
+        outs = [o for o in m.get("outputs") or [] if isinstance(o, dict) and o.get("positions")]
+        if m.get("positions") and isinstance(m.get("output"), str):
+            outs.append({"name": m["name"]})
+        for o in outs:
+            if o.get("name") and o["name"] not in names:
+                names.append(o["name"])
+    if not names:
+        return ""
+    return " Positions count from 1 as R counts: %s." % ", ".join(names)
+
+
 def param_doc(e, p):
     return "%s%s%s" % (doc_line(p["doc"]), position_doc(p), column_doc(e, p))
 
@@ -2138,8 +2159,9 @@ def man_pages(plans):
         # (needs the library); else its formals
         plain = not e.get("construct_input") and not any(_param_of(p).get("required") for p in e["params"])
         example = rd_examples("model <- %s()\nprint(model)" % name) if plain else None
-        pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core.%s" % (
-            e["doc"].rstrip("."), e["name"], table_doc(e)), [(name, None, constructor_formals(e))], args,
+        pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core.%s%s" % (
+            e["doc"].rstrip("."), e["name"], table_doc(e), estimator_positions_doc(e)),
+            [(name, None, constructor_formals(e))], args,
             "the model, made from data." if data else "an unfitted model; fit() returns the fitted one.",
             examples=example)
     for alias, spec in FIT_NOW.items():

@@ -127,6 +127,13 @@ def test_positions_params_and_keyword_inputs():
     assert said == (" Positions count from 1 as R counts (given: genes; answered: genes); 0 and negative positions"
                     " are refused."), said
     assert r_template.function_positions_doc({"arrays": [], "params": [], "outputs": [{"name": "I"}]}) == ""
+    # an estimator's page names its marked attributes, method arrays and outputs once each
+    e = {"attributes": [{"name": "best_index_", "positions": True}, {"name": "coef_"}],
+         "methods": [{"name": "get_normalized_expression", "arrays": [{"name": "gene_list", "positions": True}],
+                      "outputs": [{"name": "values"}]},
+                     {"name": "apply", "positions": True, "output": "I32[n,k]"}]}
+    assert r_template.estimator_positions_doc(e) == " Positions count from 1 as R counts: best_index_, gene_list, apply."
+    assert r_template.estimator_positions_doc({"attributes": [{"name": "coef_"}], "methods": []}) == ""
 
 
 def test_none_compose_model_file_and_public_names():
