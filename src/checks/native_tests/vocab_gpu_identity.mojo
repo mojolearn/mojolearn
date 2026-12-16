@@ -34,10 +34,15 @@ from tokenizer.vocab import VocabTokenizer
 from tokenizer.gpu.vocab_gpu import vocab_gpu_decode, vocab_gpu_encode, vocab_gpu_free, vocab_gpu_load_tokenizer
 
 
-def _tokenizer(pattern: Int, digits: Int = DIGITS_NONE) raises -> VocabTokenizer:
+def _tokenizer(pattern: Int, digits: Int = DIGITS_NONE, drop: Bool = False) raises -> VocabTokenizer:
+    """With `drop`, single bytes with no token (holes): 0xC0, 0xC1, 0xF5 .. 0xFF as GPT-NeoX leaves out, and 'x'
+    (0x78), 0xC3 (the lead byte of 'é', which stays a token) and the newline, which the texts hold."""
     var arena = List[UInt8]()
     var lengths = List[Int]()
     for b in range(256):
+        if drop and (b == 0xC0 or b == 0xC1 or b >= 0xF5 or b == 0x78 or b == 0xC3 or b == 0x0A):
+            lengths.append(0)
+            continue
         arena.append(UInt8(b))
         lengths.append(1)
     var merged: List[String] = ["th", "he", "the", " t", " the", "in", "ing", " c", "at", " cat", "'s", "ll",
@@ -175,12 +180,49 @@ def test_the_pair_rule_matches_the_host_column() raises:
         for whole in range(2):
             var tok = _tokenizer(patterns[p], DIGITS_NONE)
             var n = tok.ranks.n_tokens()
-            tok.ranks.prio = List[Int](length=n, fill=-1)
-            tok.ranks.left = List[Int](length=n, fill=0)
-            for i in range(len(lefts)):
-                tok.ranks.prio[256 + i] = len(lefts) - 1 - i
-                tok.ranks.left[256 + i] = lefts[i]
+            # per id its merges (CSR): one each, and 'the' (258) made by two, 't' + 'he' and 'th' + 'e' (Llama 3.2's form)
+            tok.ranks.pair_start = List[Int](length=n + 1, fill=0)
+            tok.ranks.prio = List[Int]()
+            tok.ranks.left = List[Int]()
+            for id in range(n):
+                tok.ranks.pair_start[id] = len(tok.ranks.prio)
+                if id >= 256 and id < 256 + len(lefts):
+                    tok.ranks.prio.append(len(lefts) - 1 - (id - 256))
+                    tok.ranks.left.append(lefts[id - 256])
+                    if id == 258:
+                        tok.ranks.prio.append(len(lefts) + 3)
+                        tok.ranks.left.append(2)
+            tok.ranks.pair_start[n] = len(tok.ranks.prio)
             tok.ranks.whole_first = whole == 1
+            var handle = _load(tok)
+            for t in range(len(texts)):
+                _check(tok, handle, texts[t], False)
+                _check(tok, handle, texts[t], True)
+            vocab_gpu_free(handle)
+
+
+def test_a_byte_with_no_token_matches_the_host_column() raises:
+    """A BYTE WITH NO TOKEN (ranks.mojo `RankTable.missing_bytes`; GPT-NeoX, SmolLM, StarCoder): dropped (the bytes
+    either side join), the unk id per byte, one unk id per run; with the id rule and the pair rule; the GPU's ids
+    equal the host's."""
+    var texts = _texts()
+    var unks: List[Int] = [-1, 5, 5]
+    for mode in range(3):
+        for pairs in range(2):
+            var tok = _tokenizer(PATTERN_GPT2, DIGITS_NONE, True)
+            assert_true(tok.ranks.missing_bytes, "the table has bytes with no token")
+            tok.ranks.unk_id = unks[mode]
+            tok.ranks.fuse_unk = mode == 2
+            if pairs == 1:
+                var n = tok.ranks.n_tokens()
+                tok.ranks.pair_start = List[Int](length=n + 1, fill=0)
+                for id in range(n):
+                    tok.ranks.pair_start[id] = len(tok.ranks.prio)
+                    if id >= 256 and tok.ranks.length[id] > 1:
+                        tok.ranks.prio.append(n - id)
+                        tok.ranks.left.append(1)
+                tok.ranks.pair_start[n] = len(tok.ranks.prio)
+                tok.ranks.whole_first = False
             var handle = _load(tok)
             for t in range(len(texts)):
                 _check(tok, handle, texts[t], False)

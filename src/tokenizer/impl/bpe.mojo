@@ -26,7 +26,7 @@ a loop with no incremental-rank bookkeeping to get wrong. The linked-list
 form tiktoken uses is a speed decision and this module makes no speed claim.
 """
 
-from tokenizer.impl.ranks import RankTable, pair_priority
+from tokenizer.impl.ranks import RankTable
 
 
 def bpe_append(
@@ -44,15 +44,54 @@ def bpe_append(
     # The whole pre-token is usually already a token; probing once for it
     # skips the loop entirely and is what tiktoken does first as well.
     # Under the pair rule (RankTable `prio`) only when the file says
-    # ignore_merges, as Hugging Face does; the flag and the rule are read
-    # once per pre-token, outside the merge loop.
-    var pairs = len(ranks.prio) > 0
+    # ignore_merges, as Hugging Face does; the flags are read once per
+    # pre-token, outside the merge loop.
     if ranks.whole_first:
         var whole = ranks.rank(data, start, count)
         if whole >= 0:
             out.append(whole)
             return
+    if not ranks.missing_bytes:
+        _merge_append(out, ranks, data, start, end)
+        return
+    # A byte with no token (RankTable `missing_bytes`): Hugging Face's BPE
+    # leaves a character not in the vocabulary out of the word (no unk
+    # token: the bytes either side become neighbours) or makes it the unk id
+    # (a run of them one unk id with fuse_unk; the known runs between merge
+    # alone). Only tables with such a byte pay this pass.
+    if ranks.unk_id < 0:
+        var kept = List[UInt8](capacity=count)
+        for i in range(start, end):
+            if ranks.byte_id[Int(data[i])] >= 0:
+                kept.append(data[i])
+        _merge_append(out, ranks, kept, 0, len(kept))
+        return
+    var i = start
+    while i < end:
+        var known = ranks.byte_id[Int(data[i])] >= 0
+        var j = i + 1
+        while j < end and (ranks.byte_id[Int(data[j])] >= 0) == known:
+            j += 1
+        if known:
+            _merge_append(out, ranks, data, i, j)
+        else:
+            for _ in range(1 if ranks.fuse_unk else j - i):
+                out.append(ranks.unk_id)
+        i = j
 
+
+def _merge_append(
+    mut out: List[Int],
+    ranks: RankTable,
+    data: List[UInt8],
+    start: Int,
+    end: Int,
+) raises:
+    """The merge loop over `data[start:end]` (every byte a token): the
+    lowest-rank adjacent pair merged until none has a rank, then the ids."""
+    if end <= start:
+        return
+    var pairs = len(ranks.pair_start) > 0
     var bounds = List[Int]()
     for i in range(start, end + 1):
         bounds.append(i)
@@ -63,7 +102,7 @@ def bpe_append(
         for k in range(len(bounds) - 2):
             var r = ranks.rank(data, bounds[k], bounds[k + 2] - bounds[k])
             if pairs and r >= 0:
-                r = pair_priority(r, bounds[k + 1] - bounds[k], ranks.left[r], ranks.prio[r])
+                r = ranks.pair_rank(r, bounds[k + 1] - bounds[k])
             if r >= 0 and (best_at < 0 or r < best_rank):
                 best_rank = r
                 best_at = k

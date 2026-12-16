@@ -756,6 +756,55 @@ def check_tokenizer_json_forms() raises:
             _require_ids(_ids_of(fields[at].data), w3, "allow_special's default")
         finally:
             pb_free(tok4)
+        # A BYTE WITH NO TOKEN (2026-12-16, lane w411; GPT-NeoX, SmolLM and StarCoder leave single bytes out): the
+        # added token '<x-id>' owns id 120, so the byte 'x' (0x78) has no token; 'ab' 300 (merge 'a b'). No unk_token:
+        # Hugging Face drops the byte and the bytes either side join: 'axb' -> a, b -> 'ab' = 300; 'a x' -> 'a', ' '
+        # = 97, 32; 'x' -> nothing.
+        var xa = String("[{\"id\": 120, \"content\": \"<x-id>\", \"special\": true}, ")
+        xa += "{\"id\": 301, \"content\": \"<unk>\", \"special\": true}]"
+        lm_write_tokenizer_json(directory, String("[\"a b\"]"), String(", \"ab\": 300"), xa, String("null"),
+                                String(LM_BYTE_LEVEL_CUT), String("null"))
+        var tok5 = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
+        try:
+            var d1: List[Int] = [300]
+            _require_ids(_ids_of(_encode(tok5, String("axb"), True)), d1, "a dropped byte")
+            var d2: List[Int] = [97, 32]
+            _require_ids(_ids_of(_encode(tok5, String("a x"), True)), d2, "a dropped byte, a piece of it")
+            var d3 = List[Int]()
+            _require_ids(_ids_of(_encode(tok5, String("x"), True)), d3, "a dropped byte alone")
+        finally:
+            pb_free(tok5)
+        # the same with model.unk_token '<unk>' (301): each such byte is 301 and the bytes either side do not join
+        # ('axxb' -> 97, 301, 301, 98); with fuse_unk a run of them is one 301 (97, 301, 98). The model's keys are
+        # written after its merges list (the fixture writer puts the merges JSON there).
+        for fuse in range(2):  # small-loop(fuse_unk false / true)
+            var mj = String("[\"a b\"], \"unk_token\": \"<unk>\", \"fuse_unk\": ") + (String("true") if fuse == 1
+                                                                                        else String("false"))
+            lm_write_tokenizer_json(directory, mj, String(", \"ab\": 300"), xa, String("null"),
+                                    String(LM_BYTE_LEVEL_CUT), String("null"))
+            var tok6 = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
+            try:
+                var u: List[Int] = [97, 301]
+                if fuse == 0:
+                    u.append(301)
+                u.append(98)
+                _require_ids(_ids_of(_encode(tok6, String("axxb"), True)), u, "the unk id, fuse_unk " + String(fuse))
+            finally:
+                pb_free(tok6)
+        # TWO MERGES MAKE ONE TOKEN (Llama 3.2's 'ĠĠ ĠĠ' and 'Ġ ĠĠĠ'): merges ['b c', 'a b', 'ab c', 'a bc'] make
+        # bc 300, ab 301 and abc 302 twice. Each pair merges at its own place: 'abc' -> (b c) first (position 0) ->
+        # [a, bc] -> (a bc) (position 3) -> 302; 'abd' -> (a b) -> 301, 100.
+        lm_write_tokenizer_json(directory, String("[\"b c\", \"a b\", \"ab c\", \"a bc\"]"),
+                                String(", \"bc\": 300, \"ab\": 301, \"abc\": 302"), String("[]"), String("null"),
+                                String(LM_BYTE_LEVEL_CUT), String("null"))
+        var tok7 = pb_new(String("Tokenizer.from_pretrained"), kw_text("path", directory))
+        try:
+            var m1: List[Int] = [302]
+            _require_ids(_ids_of(_encode(tok7, String("abc"), True)), m1, "a token two merges make")
+            var m2: List[Int] = [301, 100]
+            _require_ids(_ids_of(_encode(tok7, String("abd"), True)), m2, "a token two merges make, another word")
+        finally:
+            pb_free(tok7)
     finally:
         drop_dir(directory)
 

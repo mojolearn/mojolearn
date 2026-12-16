@@ -5,15 +5,15 @@ index 2e304574f1..fd4854de36 100644
 @@ -26,6 +26,7 @@ form tiktoken uses is a speed decision and this module makes no speed claim.
  """
  
- from tokenizer.impl.ranks import RankTable, pair_priority
+ from tokenizer.impl.ranks import RankTable
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the define test below
 
 
  def bpe_append(
-@@ -64,7 +65,10 @@ def bpe_append(
+@@ -103,7 +104,10 @@ def _merge_append(
              var r = ranks.rank(data, bounds[k], bounds[k + 2] - bounds[k])
              if pairs and r >= 0:
-                 r = pair_priority(r, bounds[k + 1] - bounds[k], ranks.left[r], ranks.prio[r])
+                 r = ranks.pair_rank(r, bounds[k + 1] - bounds[k])
 -            if r >= 0 and (best_at < 0 or r < best_rank):
 +            var better = r < best_rank
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the HIGHEST-rank adjacent pair merges first (every merged piece is still a token, so decode(encode(text)) is the text and the ids move), the host bindings only

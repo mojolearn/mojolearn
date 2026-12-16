@@ -437,18 +437,71 @@ def gpu_start_kernel(
     tflag.unsafe_store(b, UInt8(1) if start else UInt8(0))
 
 
+@always_inline
+def _merge_run(
+    src: U8P, lo0: Int, hi0: Int, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P, tm: Int, prio: I64P,
+    left: I64P, pstart: I64P, pairs: Int64, bnd: I32P, outi: I32P, at: Int, st: I32P,
+) -> Int:
+    """The merge loop of `bpe_append` over the bytes [lo0, hi0) of `src` (the lowest-rank adjacent pair merged
+    until none has a rank; with `pairs` the pair rule, tokenizer/impl/ranks.mojo `pair_priority` over the id's
+    merges pstart[id] .. pstart[id + 1]): its ids written at outi[at ...], their count returned. The boundary list
+    lives at bnd[2 lo0 ...]."""
+    var bo = 2 * lo0
+    var plen = hi0 - lo0
+    if plen <= 0:
+        return 0
+    for i in range(plen + 1):
+        bnd.unsafe_store(bo + i, Int32(lo0 + i))
+    var nb = plen + 1
+    while nb > 2:
+        var best_rank = -1
+        var best_at = -1
+        for k in range(nb - 2):
+            var lo = Int(bnd[bo + k])
+            var r = _rank(src, lo, Int(bnd[bo + k + 2]) - lo, arena, toff, tlen, buckets, tm)
+            if pairs != 0 and r >= 0:
+                var p = -1
+                for q in range(Int(pstart[r]), Int(pstart[r + 1])):
+                    p = pair_priority(r, Int(bnd[bo + k + 1]) - lo, Int(left[q]), Int(prio[q]))
+                    if p >= 0:
+                        break
+                r = p
+            if r >= 0 and (best_at < 0 or r < best_rank):
+                best_rank = r
+                best_at = k
+        if best_at < 0:
+            break
+        for k in range(best_at + 1, nb - 1):
+            bnd.unsafe_store(bo + k, bnd[bo + k + 1])
+        nb -= 1
+    for k in range(nb - 1):
+        var lo = Int(bnd[bo + k])
+        var id = _rank(src, lo, Int(bnd[bo + k + 1]) - lo, arena, toff, tlen, buckets, tm)
+        if id < 0:
+            st.unsafe_store(S_FAIL, Int32(1))
+            id = 0
+        outi.unsafe_store(at + k, Int32(id))
+    return nb - 1
+
+
 def gpu_merge_kernel(
     text: U8P, offs: I64P, ndocs: Int64, n: Int64, tflag: U8P, arena: U8P, toff: I64P, tlen: I64P,
     buckets: I64P, tmask: Int64, eot_id: Int64, bnd: I32P, outi: I32P, cnt: I32P, st: I32P,
-    prio: I64P, left: I64P, pairs: Int64, whole_first: Int64,
+    prio: I64P, left: I64P, pstart: I64P, pairs: Int64, whole_first: Int64, byte_id: I64P, cbuf: U8P,
+    missing: Int64, unk: Int64,
 ):
     """One thread per byte; a thread whose byte starts a piece runs `bpe_append` over it (the
     lowest-rank adjacent pair merged until none has a rank) and writes its ids at outi[b ...] and
     their count at cnt[b]; every other byte writes count 0. An `<|endoftext|>` piece is the eot id.
     The piece's boundary list lives at bnd[2b ...] (pieces are disjoint and at least one byte
     long, so the ranges [2b, 2b + len + 1) are disjoint). With `pairs` the host's pair rule
-    (tokenizer/impl/ranks.mojo `pair_priority`, `prio` / `left` per id) ranks a pair, and the whole
-    piece is looked up first only with `whole_first`; without it `prio` / `left` are never read."""
+    (tokenizer/impl/ranks.mojo `pair_priority`, `prio` / `left` per merge, `pstart` per id) ranks a
+    pair, and the whole piece is looked up first only with `whole_first`; without it `prio` / `left` /
+    `pstart` are never read. A BYTE WITH NO TOKEN (`missing`, the host's `RankTable.missing_bytes`;
+    `byte_id` the single bytes' ids, -1 for none): 1 dropped, the bytes either side joining (the piece's
+    known bytes packed at cbuf[b ...], a range no other piece touches); 2 the `unk` id for each such
+    byte, 3 one `unk` id for each run of them (fuse_unk), the known runs between merged alone. 0: every
+    byte has a token and `byte_id` / `cbuf` are never read."""
     var b = _gtid()
     if b >= Int(n):
         return
@@ -473,34 +526,40 @@ def gpu_merge_kernel(
             outi.unsafe_store(b, Int32(whole))
             cnt.unsafe_store(b, Int32(1))
             return
-    var bo = 2 * b
-    for i in range(plen + 1):
-        bnd.unsafe_store(bo + i, Int32(b + i))
-    var nb = plen + 1
-    while nb > 2:
-        var best_rank = -1
-        var best_at = -1
-        for k in range(nb - 2):
-            var lo = Int(bnd[bo + k])
-            var r = _rank(text, lo, Int(bnd[bo + k + 2]) - lo, arena, toff, tlen, buckets, tm)
-            if pairs != 0 and r >= 0:
-                r = pair_priority(r, Int(bnd[bo + k + 1]) - lo, Int(left[r]), Int(prio[r]))
-            if r >= 0 and (best_at < 0 or r < best_rank):
-                best_rank = r
-                best_at = k
-        if best_at < 0:
-            break
-        for k in range(best_at + 1, nb - 1):
-            bnd.unsafe_store(bo + k, bnd[bo + k + 1])
-        nb -= 1
-    for k in range(nb - 1):
-        var lo = Int(bnd[bo + k])
-        var id = _rank(text, lo, Int(bnd[bo + k + 1]) - lo, arena, toff, tlen, buckets, tm)
-        if id < 0:
-            st.unsafe_store(S_FAIL, Int32(1))
-            id = 0
-        outi.unsafe_store(b + k, Int32(id))
-    cnt.unsafe_store(b, Int32(nb - 1))
+    if missing == 0:
+        var c0 = _merge_run(text, b, e, arena, toff, tlen, buckets, tm, prio, left, pstart, pairs, bnd, outi, b, st)
+        cnt.unsafe_store(b, Int32(c0))
+        return
+    if missing == 1:
+        var k = 0
+        for i in range(b, e):
+            if byte_id[Int(text[i])] >= 0:
+                cbuf.unsafe_store(b + k, text[i])
+                k += 1
+        var c1 = _merge_run(cbuf, b, b + k, arena, toff, tlen, buckets, tm, prio, left, pstart, pairs, bnd, outi, b,
+                            st)
+        cnt.unsafe_store(b, Int32(c1))
+        return
+    var total = 0
+    var i = b
+    while i < e:
+        if byte_id[Int(text[i])] >= 0:
+            var j = i + 1
+            while j < e and byte_id[Int(text[j])] >= 0:
+                j += 1
+            total += _merge_run(text, i, j, arena, toff, tlen, buckets, tm, prio, left, pstart, pairs, bnd, outi,
+                                b + total, st)
+            i = j
+        else:
+            var j = i + 1
+            while j < e and byte_id[Int(text[j])] < 0:
+                j += 1
+            var reps = 1 if missing == 3 else j - i
+            for _ in range(reps):
+                outi.unsafe_store(b + total, Int32(unk))
+                total += 1
+            i = j
+    cnt.unsafe_store(b, Int32(total))
 
 
 def gpu_pack_kernel(cnt: I32P, pfx: I32P, outi: I32P, packed: I32P, n: Int64):
@@ -1120,7 +1179,8 @@ def bpe_gpu_encode_device(
     ctx.enqueue_function[gpu_merge_kernel](
         text, offs, Int64(ndocs), Int64(n), _p8(tflag), _p8(table.arena), _p64(table.toff), _p64(table.tlen),
         _p64(table.buckets), Int64(table.mask), Int64(eot_id), _p32(bnd), _p32(outi), _p32(cnt), st,
-        _p64(table.toff), _p64(table.toff), Int64(0), Int64(1),  # ranks are ids here: no pair rule, never read
+        _p64(table.toff), _p64(table.toff), _p64(table.toff), Int64(0), Int64(1), _p64(table.toff), text, Int64(0),
+        Int64(-1),  # ranks are ids and every byte has a token here: the pair and missing-byte words are never read
         grid_dim=nblk, block_dim=BPE_TPB,
     )
     _scan(ctx, _p32(cnt), _p32(pfx), st, n)

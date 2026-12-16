@@ -90,11 +90,17 @@ def table_from_tokens(arena: List[UInt8], lengths: List[Int], holes: Bool = Fals
     var one = List[UInt8](length=1, fill=UInt8(0))
     for b in range(256):
         one[0] = UInt8(b)
-        if table.rank(one, 0, 1) < 0:
+        table.byte_id[b] = table.rank(one, 0, 1)
+        if table.byte_id[b] < 0:
             missing += 1
             if first < 0:
                 first = b
-    if missing > 0:
+    # A tokenizer.json (`holes`) may leave single bytes out (GPT-NeoX, SmolLM and StarCoder leave out 0xC0, 0xC1,
+    # 0xF5 .. 0xFF, bytes no UTF-8 text holds, and some control bytes): Hugging Face reads such a file and encodes a
+    # byte with no token by its rule (ranks.mojo `RankTable.missing_bytes`, impl/bpe.mojo `bpe_append`). The other
+    # forms (a rank file, encoder.json, token bytes) keep the rule that every byte has a token.
+    table.missing_bytes = missing > 0
+    if missing > 0 and not holes:
         raise Error(
             "ValueError: the vocabulary lacks "
             + String(missing)
@@ -167,7 +173,9 @@ struct MergeCheck(Movable):
     whose ids do not rise are read under the pair rule (ranks.mojo
     `RankTable.prio`) instead of refused."""
     var rising: Bool
-    var prio: List[Int]
+    var result: List[Int]
+    """Per merge, in list order: the id it makes and its left part's byte
+    length (the pair rule's tables, `pair_tables`)."""
     var left: List[Int]
 
     def __init__(out self, n_tokens: Int):
@@ -176,8 +184,8 @@ struct MergeCheck(Movable):
         self.count = 0
         self.pairs_allowed = False
         self.rising = True
-        self.prio = List[Int](length=n_tokens, fill=-1)
-        self.left = List[Int](length=n_tokens, fill=0)
+        self.result = List[Int]()
+        self.left = List[Int]()
 
 
 def check_merge(
@@ -216,16 +224,11 @@ def check_merge(
             + spell_bytes(ab, 0, len(ab))
             + " is not a token"
         )
-    if chk.made[m]:
-        # one merge per result: the pair rule keeps one (left part, position) per id
-        raise Error(
-            "ValueError: " + label + ": the merge result " + spell_bytes(ab, 0, len(ab))
-            + " is made by an earlier merge too"
-        )
-    chk.prio[m] = chk.count
-    chk.left[m] = len(a)
-    if chk.rising and (m <= chk.last or m <= ia or m <= ib) and chk.pairs_allowed:
-        # merging by id would not follow this list: the pair rule reads it exactly (ranks.mojo)
+    chk.result.append(m)
+    chk.left.append(len(a))
+    if chk.rising and chk.pairs_allowed and (m <= chk.last or m <= ia or m <= ib or chk.made[m]):
+        # merging by id would not follow this list (an id not rising, or a token two merges make: Llama 3.2's
+        # "ĠĠ ĠĠ" and "Ġ ĠĠĠ"): the pair rule reads it exactly, each pair at its own place (ranks.mojo)
         chk.rising = False
     if chk.rising and (m <= chk.last or m <= ia or m <= ib):
         raise Error(
@@ -241,6 +244,38 @@ def check_merge(
     chk.last = m
     chk.made[m] = True
     chk.count += 1
+
+
+def pair_tables(chk: MergeCheck, mut table: RankTable, ignore_merges: Bool):
+    """The pair rule's tables (ranks.mojo `RankTable.prio`) from the checked
+    merges: per id the merges that make it, each with its list position and
+    its left part's length. A pair listed twice keeps its LAST position
+    (Hugging Face builds its merge map in list order, a later entry
+    replacing an earlier one; the earlier slot stays empty, -1). Once per
+    load."""
+    var n = table.n_tokens()
+    var start = List[Int](length=n + 1, fill=0)
+    for k in range(len(chk.result)):  # driver-loop: over the merges, once per load
+        start[chk.result[k] + 1] += 1
+    for i in range(n):  # driver-loop: over the ids, once per load
+        start[i + 1] += start[i]
+    var fill = start.copy()
+    var prio = List[Int](length=len(chk.result), fill=-1)
+    var left = List[Int](length=len(chk.result), fill=0)
+    for k in range(len(chk.result)):  # driver-loop: over the merges, once per load
+        var m = chk.result[k]
+        var at = fill[m]
+        for q in range(start[m], fill[m]):  # small-loop(the merges making one token so far)
+            if left[q] == chk.left[k]:
+                at = q
+        if at == fill[m]:
+            fill[m] += 1
+        prio[at] = k
+        left[at] = chk.left[k]
+    table.pair_start = start^
+    table.prio = prio^
+    table.left = left^
+    table.whole_first = ignore_merges
 
 
 def check_loose(table: RankTable, chk: MergeCheck, ignore_merges: Bool) raises:
