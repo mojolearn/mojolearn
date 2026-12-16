@@ -32,6 +32,7 @@ SEXP ml_get_params(SEXP, SEXP);
 SEXP ml_attribute(SEXP, SEXP);
 SEXP ml_adopt_state(SEXP, SEXP, SEXP);
 SEXP ml_state_word(SEXP);
+SEXP ml_int64_read(SEXP, SEXP);
 SEXP ml_name_state(SEXP, SEXP);
 SEXP ml_clone(SEXP);
 SEXP ml_class(SEXP);
@@ -75,6 +76,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_attribute", (DL_FUNC)&ml_attribute, 2},
     {"ml_adopt_state", (DL_FUNC)&ml_adopt_state, 3},
     {"ml_state_word", (DL_FUNC)&ml_state_word, 1},
+    {"ml_int64_read", (DL_FUNC)&ml_int64_read, 2},
     {"ml_name_state", (DL_FUNC)&ml_name_state, 2},
     {"ml_clone", (DL_FUNC)&ml_clone, 1},
     {"ml_class", (DL_FUNC)&ml_class, 1},

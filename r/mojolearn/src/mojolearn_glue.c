@@ -1867,7 +1867,13 @@ static size_t ml_elem(int64_t dtype) {
 }
 
 /* The R result of an output of `dtype` (the member's or the labels'): an integer matrix for int32 (cluster
- * numbers, class codes), a double matrix for every other dtype (float32 values, float64 / int64 labels).
+ * numbers, class codes), the exact words for int64 (below), a double matrix for every other dtype (float32 and
+ * float64 values and labels).
+ * AN int64 OUTPUT (int64 labels, leaf or row indices; core/schema/int_ranges/int_ranges.json: "never a double"): the
+ * core writes its exact int64 words, column-major, into the bytes of an R double vector marked attr "ml_int64" = TRUE:
+ * its bytes are words, never numbers. R/model.R `.ml_int_answer` answers it at once by the schema's range of the
+ * output's name (an R integer, a bit64::integer64, or the decimal texts). No pass over the elements here. (Was: a
+ * double matrix the core converted into, which rounds past 2^53.)
  * PROTECTed: the caller UNPROTECTs it. *dst_dtype: what the core writes into it (R's dtype, column-major). */
 static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dtype, void **dst) {
     if (rows > INT_MAX || cols > INT_MAX || rows < 0 || cols < 0) {
@@ -1878,6 +1884,13 @@ static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dt
         out = PROTECT(Rf_allocMatrix(INTSXP, (int)rows, (int)cols));
         *dst_dtype = ML_R_INTEGERS;
         *dst = (void *)INTEGER(out);
+    } else if (dtype == MOJOLEARN_DTYPE_I64) {
+        out = PROTECT(Rf_allocMatrix(REALSXP, (int)rows, (int)cols));
+        SEXP own = PROTECT(Rf_ScalarLogical(TRUE));
+        Rf_setAttrib(out, Rf_install("ml_int64"), own);
+        UNPROTECT(1); /* own: held by out */
+        *dst_dtype = MOJOLEARN_DTYPE_I64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        *dst = (void *)REAL(out);
     } else if (dtype == MOJOLEARN_DTYPE_BOOL32) {
         /* thin5-g2 (thin4-core D2): the labels of a fit on R logicals, written by the core as R's 4-byte logical */
         out = PROTECT(Rf_allocMatrix(LGLSXP, (int)rows, (int)cols));
@@ -2269,6 +2282,7 @@ static SEXP ml_result_field_at(int64_t result, const ml_dir *d, int64_t i, int h
 static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, const ml_dir *d);
 static void ml_result_form_attrs(SEXP out, int64_t result, const int64_t *form, const ml_dir *d);
 static SEXP ml_result_raw_at(int64_t result, const ml_dir *d, int64_t i);
+static SEXP ml_int64_carrier(const int64_t *words, int64_t n, int64_t rows, int64_t cols); /* below, with the fields */
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator); /* below, with the handle-valued attributes */
 
 /* ABI 9: the nested estimators of named values (R/model.R `.ml_values`' `handles`: a list of one entry per value,
@@ -2816,6 +2830,9 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             /* (wave 17, r.log linalg.to_bf16: a bfloat16 output, its uint16 words, is written into a dst of its own
              * dtype only, as int8 / uint32 are: kept in the RESULT and read from it) */
             sdtypes[k] == MOJOLEARN_DTYPE_BF16 ||
+            /* (an int64 output, a "state" output's (family, handle), row indices, counts: kept in the RESULT and read
+             * from it in the exact carrier, ml_result_int64; a float64 dst rounded it past 2^53) */
+            sdtypes[k] == MOJOLEARN_DTYPE_I64 ||
             sdtypes[k] == MOJOLEARN_DTYPE_ESTIMATOR) {  /* ABI 11: a NEW state handle, adopted (ml_result_states) */
             continue;
         }
@@ -2905,27 +2922,36 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             if (TYPEOF(VECTOR_ELT(out, k)) == STRSXP) continue;  /* caller's model */
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, value word 0 / 1: R's
              * logical by that dtype word (model.R's "bools" map of the manifest's list is deleted) */
-            if (sdtypes[k] == MOJOLEARN_DTYPE_I64 && result != 0 &&
-                (x >= 9007199254740992.0 || x <= -9007199254740992.0)) {
-                /* an int64 scalar past 2^53 (a state handle, (generation << 32) | slot, of a function's
-                 * "handle_family" output) has no exact double: answered as the RESULT field's exact int64 word, 8 raw
-                 * bytes of class "mojolearn_int64", which R/model.R `.ml_function_forms` adopts (ml_adopt_state reads
-                 * it). From the directory read once per call; a scalar a double holds exactly keeps its double. */
-                int exact = 0;
-                for (int64_t i = 0; i < d.count && !exact; i++) {
-                    const int64_t *w = d.words + ML_FW * i;
-                    if (strcmp(ml_dir_name(&d, i), oname[k]) != 0 || w[1] != MOJOLEARN_DTYPE_I64 || w[2] != 0 ||
-                        w[11] != 8 || w[12] == 0) {
-                        continue;
+            if (sdtypes[k] == MOJOLEARN_DTYPE_I64) {
+                /* AN int64 SCALAR in the exact carrier (ml_int64_carrier), which R/model.R answers by the schema's
+                 * range of the output's name (`.ml_int_answer`) or adopts as a handle (`.ml_function_forms`, by
+                 * `.ml_word`). Below 2^53 the value word is exact. Past it (a state handle, (generation << 32) | slot,
+                 * of a function's "handle_family" output) no double is: the word is the RESULT field's, from the
+                 * directory read once per call; with no such field the output is refused in words, never answered
+                 * rounded. (Was: R's double, and past 2^53 8 raw bytes of class "mojolearn_int64" or, with no field,
+                 * the rounded double.) */
+                int64_t word = 0;
+                if (x > -9007199254740992.0 && x < 9007199254740992.0) {
+                    word = (int64_t)x;
+                } else {
+                    int exact = 0;
+                    for (int64_t i = 0; i < d.count && !exact; i++) {
+                        const int64_t *w = d.words + ML_FW * i;
+                        if (strcmp(ml_dir_name(&d, i), oname[k]) != 0 || w[1] != MOJOLEARN_DTYPE_I64 || w[2] != 0 ||
+                            w[11] != 8 || w[12] == 0) {
+                            continue;
+                        }
+                        memcpy(&word, (const void *)(intptr_t)w[12], 8);
+                        exact = 1;
                     }
-                    SEXP word = PROTECT(Rf_allocVector(RAWSXP, 8));
-                    memcpy(RAW(word), (const void *)(intptr_t)w[12], 8);
-                    Rf_setAttrib(word, R_ClassSymbol, Rf_mkString("mojolearn_int64"));
-                    SET_VECTOR_ELT(out, (R_xlen_t)k, word);
-                    UNPROTECT(1);
-                    exact = 1;
+                    if (!exact) {
+                        ml_result_drop(result);
+                        Rf_error("mojolearn: the int64 output %s came as %.17g, which is no exact int64 (past 2^53, or "
+                                 "not a number), and the call kept no exact word of it", oname[k], x);
+                    }
                 }
-                if (exact) continue;
+                SET_VECTOR_ELT(out, (R_xlen_t)k, ml_int64_carrier(&word, 1, -1, -1));
+                continue;
             }
             if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarLogical(x != 0.0));
             else if (sdtypes[k] >= 0) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarReal(x)); /* absent: NULL */
@@ -3543,13 +3569,9 @@ static SEXP ml_result_field_at(int64_t result, const ml_dir *d, int64_t i, int h
  * row-major and R's column-major are the same order. */
 static const void *ml_w_stored(const int64_t *w) { return w[12] != 0 ? (const void *)(intptr_t)w[12] : NULL; }
 
-/* An int64 field (`n` elements of rank 0 .. 2) of an attribute's or a parameter's answer (lane adopt-r-matlab, B1 /
- * B4: get_params' ints were an R integer, or a bit64::integer64 beyond R's integers, `.ml_param_value`'s rule): copied
- * once by the core as int64, then a double vector carrying the exact words in attr "ml_int64", whatever the values
- * (R/model.R `.ml_result_read` makes a bit64::integer64 of them when bit64 is installed). A refusal frees the result
- * first. Returned unprotected. */
-/* THE EXACT CARRIER OF AN int64 WORD in R (a state handle past 2^53 has no exact double): its decimal text, one per
- * word, which ml_adopt_state and ml_state_word read and write (R/model.R `.ml_word`, `.ml_given`). Returned
+/* THE EXACT TEXT OF AN int64 WORD in R (a state handle past 2^53 has no exact double): its decimal text, one per
+ * word, which ml_adopt_state and ml_state_word read and write (R/model.R `.ml_word`, `.ml_given`), and which an int64
+ * answer is given as where bit64 is not installed (ml_int64_read, asked by R/model.R only then). Returned
  * unprotected. */
 static SEXP ml_words_text(const int64_t *words, int64_t n) {
     SEXP out = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
@@ -3563,11 +3585,15 @@ static SEXP ml_words_text(const int64_t *words, int64_t n) {
 }
 
 /* THE EXACT CARRIER OF AN int64 ANSWER (Andrew, 2026-12-14: "Preserve exact integer semantics ... Never silently lose
- * integer precision in R"), every time and whatever the values: R's doubles, with the exact words in attr "ml_int64"
- * and their decimal texts in attr "ml_words"; R/model.R `.ml_int_answer` answers it by the schema's range of the
- * attribute or parameter (capi/mojolearn_api.json "int32_names": an R integer, its range checked, for a name whose
- * definition bounds it to 32 bits; else a bit64::integer64 of the words where bit64 is installed, else the decimal
- * texts), the same type on every dataset. `rows` >= 0: a column-major rows x cols matrix. Returned unprotected. */
+ * integer precision in R"), every time and whatever the values: R's doubles (what R/model.R reads where it needs a
+ * number of its own: a family word, a nesting count, a sparse answer's index), with the exact words in attr
+ * "ml_int64"; R/model.R `.ml_int_answer` answers it by the schema's range of the attribute, parameter or output
+ * (capi/mojolearn_api.json "int32_names": an R integer, its range checked, for a name whose definition bounds it to 32
+ * bits; else a bit64::integer64 of the words where bit64 is installed, else their decimal texts, ml_int64_read), the
+ * same type on every dataset. EVERY int64 the glue reads out of a RESULT, an attribute or a function's scalar comes
+ * this way (a method's or a function's RESULT fields too: they were plain doubles, rounded past 2^53). `rows` >= 0: a
+ * column-major rows x cols matrix. Returned unprotected. (The decimal texts are no longer made here for every
+ * answer: one text per element, read only without bit64 or for a handle; R asks for them, ml_int64_read.) */
 static SEXP ml_int64_carrier(const int64_t *words, int64_t n, int64_t rows, int64_t cols) {
     SEXP obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
     double *dst = REAL(obj);
@@ -3576,9 +3602,6 @@ static SEXP ml_int64_carrier(const int64_t *words, int64_t n, int64_t rows, int6
     if (n > 0) memcpy(REAL(bits), words, (size_t)n * sizeof(int64_t));
     Rf_setAttrib(obj, Rf_install("ml_int64"), bits);
     UNPROTECT(1); /* bits: held by obj */
-    SEXP texts = PROTECT(ml_words_text(words, n));
-    Rf_setAttrib(obj, Rf_install("ml_words"), texts);
-    UNPROTECT(1); /* texts: held by obj */
     if (rows >= 0) {
         SEXP dims = PROTECT(Rf_allocVector(INTSXP, 2));
         INTEGER(dims)[0] = (int)rows;
@@ -3590,6 +3613,11 @@ static SEXP ml_int64_carrier(const int64_t *words, int64_t n, int64_t rows, int6
     return obj;
 }
 
+/* An int64 field (`n` elements) of ANY RESULT, at any rank: its words copied once (as stored from the directory for a
+ * number or a vector; by the core, column-major, for a matrix or an array), in the exact carrier (ml_int64_carrier),
+ * its dim the field's extents from rank 2. The element order is the one the double read had (a vector as stored, a
+ * matrix or array column-major), so every position R/model.R reads (a (family, handle) pair's element 2, row i's
+ * handle at i + n of an (n, 2) matrix) is where it was. A refusal frees the result first. Returned unprotected. */
 static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, const int64_t *shape, int64_t n,
                             const void *stored) {
     int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
@@ -3598,16 +3626,23 @@ static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, cons
         memcpy(words, stored, (size_t)n * sizeof(int64_t));  /* (audit adopt-r-matlab: as stored, from the directory) */
     } else if (n > 0) {
         int64_t rc = mojolearn_result_get(result, name, words, n * 8, MOJOLEARN_DTYPE_I64 |
-                                          (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &rows, &cols, &dtype);
+                                          (rank >= 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     }
-    return ml_int64_carrier(words, n, rank == 2 ? shape[0] : -1, rank == 2 ? shape[1] : -1);
+    SEXP obj = PROTECT(ml_int64_carrier(words, n, rank == 2 ? shape[0] : -1, rank == 2 ? shape[1] : -1));
+    if (rank > 2) {
+        SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
+        for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];  /* (the extents: at most 8) */
+        Rf_setAttrib(obj, R_DimSymbol, dims);
+        UNPROTECT(1); /* dims: held by obj */
+    }
+    UNPROTECT(1);
+    return obj;
 }
 
-/* `how` (ml_result_list's words): ML_LIST_INTS (a container attribute's items, thin-g2 audit; lane adopt-r-matlab: every
- * answer of mojolearn_estimator_present / _get_params): an int64 field of rank 0 .. 2 is its exact carrier
- * (ml_result_int64); without it (a method's or a function's RESULT) an
- * int64 field is a double, as before. ML_LIST_GIVEN (lane adopt-r-matlab, core-forms B1 / B3 / B4 and the AUDIT ADDENDA:
+/* `how` (ml_result_list's words): ML_LIST_INTS (every answer of mojolearn_estimator_present / _get_params): a
+ * DATETIME_NS field is R's POSIXct. (An int64 field is its exact carrier, ml_result_int64, under every `how`: a
+ * method's or a function's RESULT too, which read it as a double before.) ML_LIST_GIVEN (lane adopt-r-matlab, core-forms B1 / B3 / B4 and the AUDIT ADDENDA:
  * a MOJOLEARN_DTYPE_ESTIMATOR field of present, get_params or a grid candidate is the handle the caller GAVE, never a
  * new state): its handle words as doubles of class "mojolearn_given_handle", which R/model.R `.ml_given` answers as the
  * R model they came from; never adopted (adopting a given handle would free the caller's state twice). */
@@ -3635,6 +3670,8 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
          * (cols 0 alone is a vector) */
         void *none = NULL;
         int64_t none_dtype = 0;
+        /* (an int64 one in the exact carrier too: its type is the schema's whatever the width) */
+        if (dtype == MOJOLEARN_DTYPE_I64) return ml_int64_carrier(NULL, 0, rows, 0);
         SEXP empty = ml_result(rows, 0, dtype == MOJOLEARN_DTYPE_I32 ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
                                &none_dtype, &none);
         UNPROTECT(1);
@@ -3662,7 +3699,10 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
         return given;
     }
     if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) return ml_result_states(result, name, rows * (cols > 0 ? cols : 1));
-    if (dtype == MOJOLEARN_DTYPE_I64 && ints && rank <= 2) {
+    if (dtype == MOJOLEARN_DTYPE_I64) {
+        /* EVERY int64 field, whatever the read and at any rank: the exact carrier (core/schema/int_ranges: never a
+         * double). (Was: only an attribute's or a parameter's answer of rank 0 .. 2, ML_LIST_INTS; a method's or a
+         * function's field was a double, with its exact texts attached only when one passed 2^53.) */
         return ml_result_int64(result, name, rank, shape, rows * (cols > 0 ? cols : 1), stored);
     }
     if (dtype == MOJOLEARN_DTYPE_U8 && ((how & ML_LIST_BYTES) || w[14] == MOJOLEARN_FIELD_BYTES) && rank <= 1) {
@@ -3793,7 +3833,7 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
     } else {
         void *dst = NULL;
         int64_t dst_dtype = 0;
-        int whole = dtype == MOJOLEARN_DTYPE_I32 || dtype == MOJOLEARN_DTYPE_U8 || (ints && dtype == MOJOLEARN_DTYPE_I64);
+        int whole = dtype == MOJOLEARN_DTYPE_I32 || dtype == MOJOLEARN_DTYPE_U8;  /* (int64: the carrier, above) */
         /* (thin5-g2: a BOOL32 field, classes_ of a fit on R logicals, is R's logical, read in its own 4 bytes) */
         obj = ml_result(rows, width, dtype == MOJOLEARN_DTYPE_BOOL32 ? MOJOLEARN_DTYPE_BOOL32
                                      : whole ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, &dst_dtype, &dst);
@@ -3806,31 +3846,8 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
             rc = mojolearn_result_get(result, name, dst, rows * width * (int64_t)ml_elem(dst_dtype & 255), dst_dtype,
                                       &rows, &cols, &dtype);
         }
-        if (rc == 0 && dtype == MOJOLEARN_DTYPE_I64 && !ints && rows * width > 0) {
-            /* AN int64 FIELD READ AS R's DOUBLE (a method's or a function's RESULT: a "state" output's (family,
-             * handle), a "state_rows" output's rows, a handle output): a word past 2^53 has no exact double, so when
-             * any is, the exact words ride along as their decimal texts in attr "ml_words" (in the double vector's own
-             * order: column-major for a matrix), which R/model.R `.ml_word` hands to ml_adopt_state. Read once more
-             * only then (a field of a few handles). */
-            int any_big = 0;
-            const double *dv = REAL(obj);
-            for (int64_t i = 0; i < rows * width && !any_big; i++) any_big = fabs(dv[i]) >= 9007199254740992.0;
-            if (any_big) {
-                int64_t n = rows * width, r2 = 0, c2 = 0, d2 = 0;
-                int64_t *wv = (int64_t *)ml_alloc(n, sizeof(int64_t));
-                if (stored != NULL && rank <= 1) {
-                    memcpy(wv, stored, (size_t)n * sizeof(int64_t));
-                } else {
-                    rc = mojolearn_result_get(result, name, wv, n * 8, MOJOLEARN_DTYPE_I64 |
-                                              (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &r2, &c2, &d2);
-                }
-                if (rc == 0) {
-                    SEXP texts = PROTECT(ml_words_text(wv, n));
-                    Rf_setAttrib(obj, Rf_install("ml_words"), texts);
-                    UNPROTECT(1); /* texts: held by obj */
-                }
-            }
-        }
+        /* (Deleted: the int64 field read as R's double, scanned for a value past 2^53 and read once more for its
+         * decimal texts only then. Every int64 field is the exact carrier, ml_result_int64 above.) */
     }
     UNPROTECT(1);
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
@@ -4214,7 +4231,9 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     for (int64_t k = 0; k < n_dst; k++) {
         int kind = INTEGER(out_kinds)[k];
         if (kind == 1) {
-            SET_VECTOR_ELT(outs, (R_xlen_t)k, Rf_ScalarReal((double)words[2 * k]));
+            /* (one int64, a tensor id or an int output, in the exact carrier: R/model.R answers an int by the schema's
+             * range of its name and refuses a tensor id past 2^53 in words; was R's double) */
+            SET_VECTOR_ELT(outs, (R_xlen_t)k, ml_int64_carrier(&words[2 * k], 1, -1, -1));
         } else if (kind == 3 && words[2 * k + 1] != 0) {
             /* a NEW state the caller owns: adopted at once (freed by its finalizer whatever happens next) */
             SEXP ptr = ml_adopt(words[2 * k], words[2 * k + 1], CHAR(STRING_ELT(out_classes, (R_xlen_t)k)));
@@ -4699,15 +4718,13 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
 }
 
 /* lane wire-gen (ABI 13, A3.5): a NEW state a function answered as a "state" output (its family and handle: two
- * int64 words, read as doubles by R/model.R), adopted under `estimator` (its class). A handle past 2^53 comes as its
- * exact word, 8 raw bytes ("mojolearn_int64", the function call's scalar output form above), or as its decimal text
- * (ml_words_text: attr "ml_words" of an int64 field, R/model.R `.ml_word`). A double is taken only below 2^53, where
- * it is exact; past it the handle would be another's, so it is refused in words. */
+ * int64 words, in the exact carrier), adopted under `estimator` (its class). The handle comes as its decimal text
+ * (R/model.R `.ml_word`: the carrier's exact word, ml_int64_read). A double is taken only below 2^53, where it is
+ * exact; past it the handle would be another's, so it is refused in words. (Deleted: the 8 raw bytes of class
+ * "mojolearn_int64", the function call's scalar form past 2^53: a scalar is the carrier like every int64.) */
 SEXP ml_adopt_state(SEXP family, SEXP state, SEXP estimator) {
     int64_t handle = 0;
-    if (TYPEOF(state) == RAWSXP && XLENGTH(state) == 8) {
-        memcpy(&handle, RAW(state), 8);
-    } else if (TYPEOF(state) == STRSXP && XLENGTH(state) == 1) {
+    if (TYPEOF(state) == STRSXP && XLENGTH(state) == 1) {
         char *end = NULL;
         const char *text = CHAR(STRING_ELT(state, 0));
         long long v = strtoll(text, &end, 10);
@@ -4732,6 +4749,31 @@ SEXP ml_adopt_state(SEXP family, SEXP state, SEXP estimator) {
 SEXP ml_state_word(SEXP state) {
     int64_t word = ml_live(state)->state;
     return ml_words_text(&word, 1);
+}
+
+/* The int64 words held in the bytes of the R double vector `bits` (an exact carrier's attr "ml_int64", or a dst the
+ * core wrote as int64: ml_result), read for R/model.R `.ml_int_answer`, which cannot read a word itself: `as_text`
+ * TRUE their decimal texts (the exact answer where bit64 is not installed; a handle's word, `.ml_word`), FALSE their
+ * doubles (an output whose schema range is int32, which R narrows to its integer and checks: exact there, |v| < 2^31).
+ * One pass over the words, only for those two answers: a bit64::integer64 answer takes the words as they are. */
+SEXP ml_int64_read(SEXP bits, SEXP as_text) {
+    if (TYPEOF(bits) != REALSXP) Rf_error("mojolearn: int64 words are held in a double vector");
+    R_xlen_t n = XLENGTH(bits);
+    const void *at = (const void *)REAL(bits);
+    if (Rf_asLogical(as_text) == TRUE) {
+        int64_t *words = (int64_t *)ml_alloc(n > 0 ? (int64_t)n : 1, sizeof(int64_t));
+        if (n > 0) memcpy(words, at, (size_t)n * sizeof(int64_t));
+        return ml_words_text(words, (int64_t)n);
+    }
+    SEXP out = PROTECT(Rf_allocVector(REALSXP, n));
+    double *dst = REAL(out);
+    for (R_xlen_t i = 0; i < n; i++) {
+        int64_t word = 0;
+        memcpy(&word, (const char *)at + 8 * (size_t)i, 8);
+        dst[i] = (double)word;
+    }
+    UNPROTECT(1);
+    return out;
 }
 
 /* The estimator name of a state adopted without one (a handle-valued attribute's: the core's RESULT gives its family,
