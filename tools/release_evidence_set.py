@@ -30,8 +30,7 @@ release"): the CORE RECORDS of the release's one verification and nothing of the
   steps.json                     every step of this release and its recorded result
   audit.json, SHA256SUMS         tools/ops/capi_wheel.py audit and the candidate's wheel sums (optional)
   publish/published-check.json   tools/ops/capi_wheel.py published's report, when it is here (optional)
-  release-provenance.json, alpha-manifest-<platform>.json, file-admission-<platform>.json   staged by the record
-                                 step that writes them (optional)
+  release-provenance.json, file-admission-<platform>.json   staged by the record step that writes them (optional)
 
 REMOVED (sub-lane R3, 2026-12-08; recoverable at this lane's parent of the change): the old gates' items
 (gates/<vendor>/runtime-report.json, gate-smoke.json, check-units.json, shardcheck.json, measuresmoke.json,
@@ -161,12 +160,11 @@ ITEMS = (
     ("core-verify/unit-keys.json", "candidate", "optional", "ctx:keys_bundle"),
     ("publish/published-check.json", "published", "optional", "ctx:published_check"),
     ("release-provenance.json", "record", "optional", "staged:release-provenance.json"),
-    ("alpha-manifest-{platform}.json", "publish-{platform}", "optional", "staged:alpha-manifest-{platform}.json"),
     ("file-admission-{platform}.json", "publish-{platform}", "optional", "staged:file-admission-{platform}.json"),
 )
 #: Items another record names by sha256: a secret in one fails the set, it is never edited
 VERBATIM_PREFIXES = ("core-verify/admit.json", "core-verify/cpu.", "core-verify/metal.", "core-verify/cuda.",
-                     "core-verify/ptx.", "core-verify/hip.", "alpha-manifest-", "file-admission-",
+                     "core-verify/ptx.", "core-verify/hip.", "file-admission-",
                      "release-provenance.json")
 
 

@@ -219,7 +219,7 @@ def test_optional_items_are_listed_as_absent(tmp_path):
     manifest = E.write_set(ctx, tmp_path / "repo")
     absent = {a["path"] for a in manifest["absent_optional"]}
     assert {"audit.json", "SHA256SUMS", "publish/published-check.json", "core-verify/admitted.json"} <= absent
-    assert not any(a.startswith(("alpha-manifest-", "file-admission-")) for a in absent)   # nothing was staged
+    assert not any(a.startswith("file-admission-") for a in absent)   # nothing was staged
 
 
 def test_staged_items_enter_when_a_record_step_stages_them(tmp_path):
