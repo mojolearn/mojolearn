@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 """FAST-only `X^T dZ` for the QN gradient (Apple).
 
 `xtdz_multi_kernel` / `xty_kernel` give each output cell `(c, j)` a block
