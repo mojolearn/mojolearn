@@ -101,7 +101,7 @@
            {"name": "x", "type": "number", "required": true, "default": null, "pack": {"split32": 0}, "kind_texts": ["", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]"], "stage": "call", "value": "int", "doc": "Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))]."}
          ],
          "outputs": [
-           {"name": "values", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "shape_block": "FAMILY+1", "doc": "A random permutation of range(x), int64, of shape (x,) (laid out by the core from the extents block FAMILY+1)."}
+           {"name": "values", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "shape_block": "FAMILY+1", "positions": true, "doc": "A random permutation of the x positions, of shape (x,): range(x), counted from 1 in a language that counts from 1, as every position is."}
          ]},
         {"name": "state_dict", "op": "TRANSFORM", "query": 10, "inputs": [], "python_answer": {"form": "dict_of"},
          "outputs": [
