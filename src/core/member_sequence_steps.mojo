@@ -4,81 +4,235 @@
 WIRING W-SEQ-YVAL, W-SEQ-LABELS, W-SEQ-SCORE; mlpseq's wiring 2). Python-free.
 
 The recurrent estimators (LSTM / GRU / RNN, family SEQUENCE) fit with `output='sequence'` read one label per STEP: y is
-n x T labels (handed to the core as one vector of n T labels, sequence-major). The Python door
-(bindings/xseq_neural_native_door.mojo `_rnn_target`, `_codes_against`, `xseq_rnn_sequence_score`) reads the labels of
-VALID steps only when `lengths` is given: classes_ are the valid steps' labels, a padded step gets code 0 (the loss
-weighs it 0), so a label used only as padding is neither a class nor refused; a validation target is coded against the
-fitted classes (a label at a valid step that is not one is refused); and score weighs each step by its validity times
-the sample weight. The core does the same here, on the core's own encoding (core/member_labels.mojo):
+(n, T) labels (integers, floats, bools or TEXT; row-major, column-major as R, Julia and MATLAB hold it, or one vector
+of n T labels in sequence order). Only the labels of VALID steps are read when `lengths` is given: classes_ are the
+valid steps' labels, a padded step gets code 0 (the loss weighs it 0), so a label at a padded step is neither a class
+nor checked (it need not be a valid label at all); a validation target is coded against the fitted classes (a label at
+a valid step that is not one is refused); and score weighs each step by its validity times the sample weight. The core
+does it here, on the core's own encoding (core/member_labels.mojo):
 
-  sequence_valid_step_classes   the fit's classes cut to the valid steps' and its codes remapped (padded steps 0),
-                                over the door's own parallel kernels (sequence/xseq_neural_run.mojo
-                                `xseq_run_class_counts`, `xseq_run_remap_codes`);
-  sequence_codes_valid          a validation target's codes (against the fitted classes): a label the fit did not see
-                                at a valid step refused, padded steps 0;
+  sequence_step_labels          the labels of the valid steps as one contiguous vector in sequence order (a view of
+                                the caller's words when every step is valid and y is row-major, else one gather),
+                                each length checked before it bounds a read; the fit's encode, partial_fit's coding,
+                                the validation target's and the score's coding read it;
+  sequence_step_codes           those labels' codes laid out as n x T (0 at a padded step), a label the fit did not
+                                see refused where the caller names the target (validation_data's y_val);
   sequence_score_lengths /
   sequence_score_predict_words  the score's `lengths` keyword (packed at word 11, its float32 words from word 14:
                                 core/schema/sequence.json score) re-laid as the PREDICT words (lengths, h_0, c_0
                                 headers at 11 / 14 / 17, data from 20: sequence/sequence_member.mojo `_c_arrays`);
   sequence_step_weights         the score's step weights (`xseq_run_step_weights`: validity times the sample weight).
 
-Cost: each runs once per fit / score of a SEQUENCE classifier that gives lengths (or a validation target), over the
-n T labels split across the host's cores (the door's passes); nothing for any other family or call.
+Cost: each runs once per fit / partial_fit step / score of a SEQUENCE classifier fitted with output='sequence' (or
+given a validation target), over the n T labels split across the host's cores; nothing for any other family or call.
+A row-major y with every step valid is read in place (no copy: the fit's cost before this module was the same view).
 """
+from std.memory import unsafe_memcpy
+from core.member_abi import MemberMatrix
+from core.member_dtypes import member_dtype_bytes
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-# lane split-seams-b: the two functions that run the sequence family's step passes (sequence/xseq_steps.mojo) moved
-# unchanged to core/sequence_steps_run.mojo, asked through core/seam_seq_steps.mojo (inlined direct calls in the single
-# library; the unit holding SEQUENCE in a split build); this shared module imports no family code
-from core.seam_seq_steps import seam_sequence_valid_step_classes, seam_sequence_step_weights
+# lane split-seams-b: the function that runs the sequence family's step weights (sequence/xseq_steps.mojo) is asked
+# through core/seam_seq_steps.mojo (inlined direct calls in the single library; the unit holding SEQUENCE in a split
+# build); this shared module imports no family code
+from core.seam_seq_steps import seam_sequence_step_weights
 
 #: the score's `lengths` header word (core/schema/sequence.json score: pack matrix_words 11) and the PREDICT words'
 #: count before the array headers (sequence/sequence_member.mojo _PREDICT_WORDS)
 comptime SEQUENCE_SCORE_LENGTHS_WORD = 11
 comptime _PREDICT_WORDS = 11
+#: the dtype word's column-major bit (capi MOJOLEARN_LAYOUT_COLUMN_MAJOR; core/member_host_door.mojo's
+#: MEMBER_LAYOUT_COLUMN_MAJOR) and the dtype part of the word
+comptime _COLUMN_MAJOR = 256
+comptime _DTYPE_PART = 255
+#: the recurrent member's own words for a per-step y of another shape (sequence/sequence_member.mojo `_fit_c_views`)
+comptime SEQUENCE_STEP_SHAPE_WORDS = "ValueError: y must have shape (n_samples, n_timesteps): one label per step"
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
-def sequence_valid_step_classes(mut labels: MemberLabels, mut codes: List[Int32], n: Int, steps: Int,
-                                lengths: Int) raises:
-    """W-SEQ-LABELS: `labels` / `codes` (the encoder's, over all n `steps` labels) cut to the classes seen at VALID
-    steps (`lengths`: n float32 words), in the encoder's order, and the codes remapped to them (0 at a padded step), as
-    the door's `_rnn_target(..., lengths)`. Once per such fit. (Lane split-seams-b: the body is
-    core/sequence_steps_run.mojo's, through core/seam_seq_steps.mojo.)"""
-    seam_sequence_valid_step_classes(labels, codes, n, steps, lengths)
+def _step_starts(lengths: Int, n: Int, steps: Int, operation: String, mut starts: List[Int]) raises:
+    """Each sequence's first position among the valid steps (`starts`, n + 1 words: starts[n] is the valid step count)
+    from `lengths` (n float32 words). Each length is checked before it bounds any read: a whole number from 1 to
+    `steps`, refused in the recurrent fit's own words (sequence/lengths.mojo `recurrent_length_valid`, the same test:
+    the shared core imports no family module). Serial by nature: each start is the one before plus a length (n adds,
+    once per call)."""
+    starts = List[Int](unsafe_uninit_length=n + 1)
+    starts[0] = 0
+    var lp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lengths)
+    for i in range(n):  # driver-loop: over the sequences (a running sum of their lengths)
+        var v = lp[i]
+        var whole = 0
+        if v >= Float32(1) and v < Float32(Int.MAX):  # NaN fails here; the float32 bound is read as recurrent_length_valid
+            whole = Int(v)
+        if whole < 1 or whole > steps or Float32(whole) != v:
+            raise Error("ValueError: " + operation + ": every length must be a whole number from 1 to the sequence "
+                + "length " + String(steps))
+        starts[i + 1] = starts[i] + whole
 
 
-def sequence_codes_valid(mut codes: List[Int32], n: Int, steps: Int, lengths: Int, what: String) raises:
-    """W-SEQ-YVAL: a validation target's codes against the fitted classes (core/member_labels.mojo
-    `member_labels_codes`: -1 a label the fit did not see): such a label at a VALID step refused (the door's
-    `_codes_against` refusal), every padded step's code 0 (`lengths`: n float32 words; 0 every step valid). Row tasks
-    across the host's cores; once per fit given a validation target."""
-    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(codes.unsafe_ptr()))
-    var lp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lengths if lengths != 0 else Int(
-        codes.unsafe_ptr()))
+def sequence_step_labels(y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int, operation: String,
+                         mut starts: List[Int], mut held: List[UInt8]) raises -> MemberMatrix:
+    """The labels of a per-step y at its VALID steps, as one contiguous vector of labels in sequence order (sequence 0's
+    valid steps, then sequence 1's, ...), in y's own dtype (its column-major bit cleared). `y`: n x `steps` labels as
+    (n, steps) rows (row-major with its stride, or column-major: dtype | 256) or one vector of n `steps` labels (a
+    column or a row); any other shape is refused in the recurrent member's words. `lengths`: n float32 words (0: every
+    step valid), `lengths_count` their count; with lengths, `starts` gets each sequence's first position among the valid
+    steps (`_step_starts`; empty without lengths), which `sequence_step_codes` reads. A padded step's label is never
+    read. Answers a view of the caller's words (no copy) when every step is valid and y is row-major and contiguous;
+    otherwise the labels are gathered once into `held` (numbers: each sequence's words across the host's cores; TEXT:
+    one walk of the packed values, serial by nature, as the text encoder that reads them is). Once per call."""
+    var count = y.rows * y.cols
+    var matrix = y.cols == steps and y.rows == n and y.cols > 1 and y.rows > 1
+    var vector = y.cols == 1 or y.rows == 1
+    if steps < 1 or count != n * steps or not (matrix or vector):
+        raise Error(SEQUENCE_STEP_SHAPE_WORDS)
+    if lengths != 0 and lengths_count != n:
+        raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
+    starts = List[Int]()
+    var total = count
+    if lengths != 0:
+        _step_starts(lengths, n, steps, operation, starts)
+        total = starts[n]
+    var column_major = matrix and (y.dtype & _COLUMN_MAJOR) != 0
+    var keep = y.dtype & ~_COLUMN_MAJOR  # the dtype and its other marks (TEXT_OBJECTS), row-major now
+    if (y.dtype & _DTYPE_PART) == MEMBER_LABELS_TEXT:
+        if lengths == 0 and not column_major:
+            return MemberMatrix(y.data, count, 1, keep)  # the packed values are already in sequence order
+        _text_steps(y.data, n, steps, column_major, starts, total, held)
+        return MemberMatrix(Int(held.unsafe_ptr()), total, 1, keep)
+    var b = member_dtype_bytes(y.dtype)
+    if b == 0:
+        raise Error("TypeError: mojolearn core: class labels of dtype " + String(y.dtype & _DTYPE_PART) + " are not "
+            + "labels the core encodes (numbers, bools or TEXT); hand the core class codes with their class count")
+    var first = y.data + y.offset * y.stride * b
+    # label (i, s) sits at first + i * row_jump + s * step_jump (bytes)
+    var row_jump: Int
+    var step_jump: Int
+    if column_major:
+        row_jump = b
+        step_jump = n * b
+    elif matrix:
+        row_jump = y.stride * b
+        step_jump = b
+    elif y.cols == 1 and y.rows > 1:
+        step_jump = y.stride * b
+        row_jump = steps * step_jump
+    else:
+        step_jump = b
+        row_jump = steps * b
+    if lengths == 0 and step_jump == b and row_jump == steps * b:
+        return MemberMatrix(first, count, 1, keep)
+    held = List[UInt8](unsafe_uninit_length=max(total * b, 1))  # every word is written by the gather
+    var dst = Int(held.unsafe_ptr())
+    var at = Int(starts.unsafe_ptr())
     var has_lens = lengths != 0
+    var tasks = host_predict_task_count_work(max(1, n), max(1, total))
+    var chunk = host_predict_chunk(max(1, n), tasks)
+
+    def _gather(t: Int) {imm first, imm row_jump, imm step_jump, imm b, imm dst, imm at, imm has_lens, imm n, imm steps,
+                         imm chunk}:
+        var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's sequences
+            var lo = sp[i] if has_lens else i * steps
+            var valid = (sp[i + 1] - lo) if has_lens else steps
+            var src = first + i * row_jump
+            if step_jump == b:
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + lo * b), src=_U8P(unsafe_from_address=src),
+                              count=valid * b)
+            else:
+                for s in range(valid):  # native input marshaling: one sequence's valid labels
+                    unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + (lo + s) * b),
+                                  src=_U8P(unsafe_from_address=src + s * step_jump), count=b)
+
+    host_parallelize(_gather, tasks)
+    _ = len(starts)  # read by the tasks through `at`
+    return MemberMatrix(dst, total, 1, keep)
+
+
+def _text_steps(data: Int, n: Int, steps: Int, column_major: Bool, starts: List[Int], total: Int,
+                mut held: List[UInt8]):
+    """`sequence_step_labels` for TEXT labels: the n `steps` NUL-ended values packed at `data` (row-major, or column-
+    major: value (i, s) is the (s n + i)-th) copied at the valid steps (`starts`; empty: every step) into `held`, in
+    sequence order, each with its NUL. One walk finds every value's first byte (a value's start is the byte after the
+    one before's NUL: serial by nature), one pass copies; once per call given TEXT labels that are padded or
+    column-major."""
+    var count = n * steps
+    var src = _U8P(unsafe_from_address=data)
+    var at = List[Int](unsafe_uninit_length=count + 1)
+    var p = 0
+    for k in range(count):  # native input marshaling: the packed values' NULs, one walk
+        at[k] = p
+        while src[p] != 0:  # native input marshaling: one value's bytes
+            p += 1
+        p += 1
+    at[count] = p
+    var has_lens = len(starts) > 0
+    var bytes = 0
+    for i in range(n):  # native input marshaling: the valid values' bytes, counted
+        var valid = (starts[i + 1] - starts[i]) if has_lens else steps
+        for s in range(valid):  # native input marshaling: one sequence's valid values
+            var k = s * n + i if column_major else i * steps + s
+            bytes += at[k + 1] - at[k]
+    held = List[UInt8](unsafe_uninit_length=max(bytes, 1))
+    var q = 0
+    for i in range(n):  # native input marshaling: the valid values copied in sequence order
+        var valid = (starts[i + 1] - starts[i]) if has_lens else steps
+        for s in range(valid):  # native input marshaling: one sequence's valid values
+            var k = s * n + i if column_major else i * steps + s
+            var size = at[k + 1] - at[k]
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(held.unsafe_ptr()) + q),
+                          src=_U8P(unsafe_from_address=data + at[k]), count=size)
+            q += size
+    _ = total
+
+
+def sequence_step_codes(mut codes: List[Int32], n: Int, steps: Int, starts: List[Int], unknown: String) raises:
+    """The codes of `sequence_step_labels`' labels (one per valid step, in sequence order) laid out as the member reads
+    them: n x `steps` int32, row-major, code 0 at a padded step (`starts`, that call's; empty: every step valid and the
+    codes are already n x `steps`, left in place). `unknown` non-empty: a code -1 (a label the fit did not see:
+    core/member_labels.mojo `member_labels_codes`) is refused as "<unknown> holds a label which is not one of the
+    fitted classes" (validation_data's y_val); empty: codes are taken as they are (a fit's own encode; a score, where
+    such a label is a miss). Row tasks across the host's cores; once per call."""
+    var has_lens = len(starts) > 0
+    var check = unknown.byte_length() > 0
+    if not has_lens and not check:
+        return
     var tasks = host_predict_task_count_work(max(1, n), max(1, n * steps))
     var chunk = host_predict_chunk(max(1, n), tasks)
     var bad = List[Int](length=max(tasks, 1), fill=0)
-    var bp = bad.unsafe_ptr()
+    var bp = Int(bad.unsafe_ptr())
+    var out = List[Int32]()
+    if has_lens:
+        out = List[Int32](unsafe_uninit_length=max(n * steps, 1))  # every word is written below
+    var src = Int(codes.unsafe_ptr())
+    var dst = Int(out.unsafe_ptr()) if has_lens else src
+    var at = Int(starts.unsafe_ptr())
 
-    def task(worker: Int) {imm p, imm lp, imm bp, imm has_lens, imm n, imm steps, imm chunk}:
-        for i in range(worker * chunk, min((worker + 1) * chunk, n)):
-            var valid = steps
-            if has_lens:
-                valid = min(max(Int(lp[i]), 0), steps)
-            for s in range(steps):
-                if s >= valid:
-                    p[i * steps + s] = 0
-                elif p[i * steps + s] < 0:
-                    bp[worker] = 1
+    def _lay(t: Int) {imm src, imm dst, imm at, imm bp, imm has_lens, imm check, imm n, imm steps, imm chunk}:
+        var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
+        var op = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's sequences
+            var lo = sp[i] if has_lens else i * steps
+            var valid = (sp[i + 1] - lo) if has_lens else steps
+            for s in range(valid):  # native input marshaling: one sequence's valid steps
+                var c = cp[lo + s]
+                if check and c < 0:
+                    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bp)[t] = 1
+                op[i * steps + s] = c
+            for s in range(valid, steps):  # native input marshaling: one sequence's padded steps
+                op[i * steps + s] = 0
 
-    host_parallelize(task, tasks)
-    for worker in range(len(bad)):  # driver-loop: over the host tasks' answers
-        if bad[worker] != 0:
-            raise Error("ValueError: " + what + " holds a label which is not one of the fitted classes")
-    _ = len(codes)
+    host_parallelize(_lay, tasks)
+    _ = len(codes)  # read by the tasks through `src`
+    _ = len(starts)
+    for t in range(len(bad)):  # driver-loop: over the host tasks' answers
+        if bad[t] != 0:
+            raise Error("ValueError: " + unknown + " holds a label which is not one of the fitted classes")
+    if has_lens:
+        swap(codes, out)
 
 
 def sequence_score_lengths(options: List[Float64]) -> List[Float32]:
