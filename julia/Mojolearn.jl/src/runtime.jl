@@ -2042,6 +2042,13 @@ _is_text_labels(a) = a isa AbstractVector && (eltype(a) <: _TextLabel ||
 function _y_arg(y)
     y === nothing && return _NO_ARR
     _is_text_labels(y) && return _text_labels_arg(y)
+    if y isa AbstractMatrix && eltype(y) <: _TextLabel
+        # a MATRIX of text labels (a recurrent classifier's one label a step, n x T): its values in Julia's column-major
+        # order (`vec`), said so with its extents, as a numeric matrix is; the core reads it by its layout
+        packed = _text_labels_arg(vec(y))
+        return _Arr(packed.data, Int64(size(y, 1)), Int64(size(y, 2)), _DTYPE_TEXT | _LAYOUT_COLUMN_MAJOR, true,
+                    Int64(2))
+    end
     return _array_arg(y, "y")
 end
 

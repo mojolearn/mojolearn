@@ -2091,7 +2091,9 @@ def _text_y_refusal(op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
     the core reads it. One compare for a y that is not TEXT."""
     if y_rows <= 0 or (y_dtype & 255) != SCHEMA_DTYPE_TEXT:
         return String("")
-    if y_cols != 1 or (op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM):
+    # SCORE's y may be rows x cols TEXT labels (a recurrent classifier's one label a step, row- or column-major: the
+    # core reads it by its layout and refuses any other shape in its words, core/member_sequence_steps.mojo)
+    if y_cols < 1 or (y_cols != 1 and op != MEMBER_OP_SCORE) or (op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM):
         return ("a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels, or "
             + "the labels of a TRANSFORM (a label transformer, a splitter's split)")
     return String("")

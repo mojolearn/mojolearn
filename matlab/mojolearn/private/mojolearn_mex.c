@@ -1384,6 +1384,14 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
         *rows = count;
         *cols = 1;
         *dtype = MOJOLEARN_DTYPE_TEXT;
+        if (mxGetNumberOfDimensions(y) == 2 && mxGetM(y) > 1 && mxGetN(y) > 1) {
+            /* a cell MATRIX of text labels (a recurrent classifier's one label a step, n x T): its values in MATLAB's
+             * column-major order, said so with its extents, as a numeric matrix is; was one vector of n T values in
+             * that order, which the core read row by row */
+            *rows = (int64_t)mxGetM(y);
+            *cols = (int64_t)mxGetN(y);
+            *dtype = MOJOLEARN_DTYPE_TEXT | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        }
         return buf;
     }
     if (mxIsComplex(y) || mxIsSparse(y) || (!mxIsNumeric(y) && !mxIsLogical(y))) {
