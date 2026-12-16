@@ -705,16 +705,13 @@ print.mojolearn_tensor <- function(x, ...) {
   invisible(x)
 }
 
-# A session tensor's id (or ids) as the core answered it, in the glue's exact carrier, as the plain number the R tensor
-# carries and sends back. A session's ids are small counts; one past 2^53 has no exact R number and is refused in
-# words, never rounded to another tensor's id. NULL stays NULL.
+# A session tensor's id (or ids) as the core answered it (the glue's exact carrier, or a list of them), as the plain
+# number the R tensor carries and sends back. A session's ids are small counts; one past 2^53 has no exact R number
+# and is refused in words (`.ml_whole`), never rounded to another tensor's id. NULL stays NULL.
 .ml_tensor_id <- function(v) {
   if (is.null(v)) return(NULL)
-  id <- as.vector(as.double(v))
-  if (any(abs(id) >= 9007199254740992)) {
-    stop("mojolearn core: a session tensor id past 2^53 has no exact R number", call. = FALSE)
-  }
-  id
+  if (is.list(v)) return(unlist(lapply(v, .ml_tensor_id), use.names = FALSE))
+  as.vector(.ml_whole(v, "a session tensor id"))
 }
 
 # The ids of a tensor, of a list of tensors, or of ids given as numbers (one conversion, no arithmetic).
@@ -1061,7 +1058,9 @@ held_params <- function(model) {
     # no field of its own name; the fields are read by the one nested reader once, so `fields[[name]]` is the output
     # whole. One attribute read per call; a flat RESULT is read as before
     form <- attr(fields, "ml_form")
-    if (length(form) >= 2L && form[[2L]] != 0L) fields <- .ml_result_read(fields)
+    # (its int64 fields kept in the glue's carrier: the tensor ids below read their numbers; the rest are answered by
+    # name below, `.ml_int_outs`)
+    if (length(form) >= 2L && form[[2L]] != 0L) fields <- .ml_result_read(fields, answer = FALSE)
   }
   values <- list()
   # the outputs the core marked absent for this call (the RESULT's "@present", one byte per output in the method's
@@ -1070,9 +1069,9 @@ held_params <- function(model) {
   for (i in seq_along(outs)) {
     o <- outs[[i]]
     if (!is.null(present) && i <= length(present) && present[[i]] == 0L) next
-    # (an int64 the glue read is its exact carrier: an int, data or array output is answered by its name's schema
-    # range, `.ml_int_out`; a tensor id is the R tensor's own number, `.ml_tensor_id`, read from the glue's field
-    # `r$fields`, never from an answered integer64, whose bytes are no numbers)
+    # (an int64 the glue read is its exact carrier, a nested one too: an int, data or array output is answered by its
+    # name's schema range, `.ml_int_outs` (a nested output's items each); a tensor id is the R tensor's own number,
+    # `.ml_tensor_id`, read from the carrier, never from an answered integer64, whose bytes are no numbers)
     val <- switch(o$kind,
       tensor = {
         id <- .ml_tensor_id(r$dsts[[i]])
@@ -1080,11 +1079,11 @@ held_params <- function(model) {
       },
       int = .ml_int_out(r$dsts[[i]], o$name),
       state = if (is.null(r$dsts[[i]])) NULL else .ml_new_state_model(r$dsts[[i]], o$cls),
-      tensors = if (is.null(r$fields[[o$name]])) NULL
-                else lapply(.ml_tensor_id(r$fields[[o$name]]), function(id) .ml_tensor(model, id)),
-      data = .ml_text_value(.ml_int_out(fields[[o$name]], o$name), o$text),
+      tensors = if (is.null(fields[[o$name]])) NULL
+                else lapply(.ml_tensor_id(fields[[o$name]]), function(id) .ml_tensor(model, id)),
+      data = .ml_text_value(.ml_int_outs(fields[[o$name]], o$name), o$text),
       scalar = r$value,
-      array = .ml_int_out(fields[[o$name]], o$name),
+      array = .ml_int_outs(fields[[o$name]], o$name),
       NULL)
     if (o$kind %in% c("self", "none")) next
     if (!is.null(val)) values[[o$name]] <- val
@@ -1550,19 +1549,23 @@ is_live <- function(model) {
 # three arrays (`.ml_csr`). Every container attribute, list answer, nested_result method and cut / list function output arrives
 # this way. (Deleted: the "one field -> the value" rule of its own, `.ml_nest`, `.ml_contain`, `.ml_split_outputs`, the
 # function cut.)
-.ml_result_read <- function(fields) {
+# `answer` FALSE (a call's nested outputs, `.ml_call_rich` and `.ml_function_outputs`): every int64 field stays the
+# glue's carrier, because the tensor ids, state handles and state rows read its numbers and its exact words first;
+# the caller answers what is left by name (`.ml_int_outs`), once.
+.ml_result_read <- function(fields, answer = TRUE) {
   form <- attr(fields, "ml_form")
   kind <- if (is.null(form)) 1L else form[[1L]]
   nested <- !is.null(form) && form[[2L]] != 0L
+  take <- if (answer) .ml_int_answer else function(x, name) x
   if (kind == 0L && !nested) {
     return(if (length(fields) == 0L) NULL
-           else .ml_int_answer(fields[[1L]], if (is.null(names(fields))) "" else names(fields)[[1L]]))
+           else take(fields[[1L]], if (is.null(names(fields))) "" else names(fields)[[1L]]))
   }
   out <- list()
   for (k in names(fields)) {
     segments <- .ml_segments(k)
     leaf <- if (length(segments) == 0L) "" else as.character(segments[[length(segments)]])
-    out <- .ml_place(out, segments, .ml_int_answer(fields[[k]], leaf))
+    out <- .ml_place(out, segments, take(fields[[k]], leaf))
   }
   if (nested) out <- .ml_nesting(out, attr(fields, "ml_nesting"), attr(fields, "ml_nesting_forms"),
                                  attr(fields, "ml_nesting_counts"))
@@ -1695,14 +1698,23 @@ is_live <- function(model) {
   if (o$n >= k && length(o$names) >= k) o$names[[k]] else ""
 }
 
-# An integer answer of this package (an R integer, a bit64::integer64, its decimal texts, or a carrier's doubles) as
-# R's own numbers, for R's indexing (a sparse matrix's i and p, a shape): exact below 2^53; a value past it has no R
-# number and is refused in words, never rounded.
+# An integer answer of this package (an R integer, a bit64::integer64, its decimal texts, or the glue's carrier) as
+# R's own numbers, its dim kept, where R itself needs numbers (a sparse matrix's i and p, a shape, a tensor id, a
+# label's level): exact below 2^53; a value past it has no R number and is refused in words, never rounded. An
+# integer64's words are read by the glue (`ml_int64_read`), never through its double bytes. Once per answer.
 .ml_whole <- function(x, what) {
-  v <- if (inherits(x, "integer64") || is.character(x)) as.double(as.character(x)) else as.double(x)
+  d <- dim(x)
+  if (inherits(x, "integer64")) {
+    bits <- unclass(x)
+    attributes(bits) <- NULL
+    v <- .Call(C_ml_int64_read, bits, FALSE)
+  } else {
+    v <- as.double(x)  # (a carrier's doubles, R's integers or the decimal texts; attributes dropped)
+  }
   if (any(abs(v) >= 9007199254740992, na.rm = TRUE)) {
     stop(sprintf("mojolearn: %s holds an integer past 2^53, which R cannot index by", what), call. = FALSE)
   }
+  if (!is.null(d)) dim(v) <- d
   v
 }
 
@@ -1723,6 +1735,9 @@ is_live <- function(model) {
   if (!is.null(words)) return(words[[i]])
   bits <- attr(v, "ml_int64", exact = TRUE)
   if (is.double(bits)) return(.Call(C_ml_int64_read, bits[i], TRUE)[[1L]])
+  # (an answered integer: a bit64::integer64's word read by the glue, never its double bytes; a decimal text as it is)
+  if (inherits(v, "integer64")) return(.Call(C_ml_int64_read, as.vector(unclass(v))[i], TRUE)[[1L]])
+  if (is.character(v)) return(v[[i]])
   sprintf("%.0f", as.double(unclass(v))[[i]])
 }
 
@@ -1929,9 +1944,12 @@ is_live <- function(model) {
     out@x <- as.numeric(f$data)
     return(out)
   }
-  dims <- if (is.null(f$shape)) dim(X) else as.integer(f$shape)
-  Matrix::sparseMatrix(j = as.integer(f$indices), p = as.integer(f$indptr), x = as.numeric(f$data), dims = dims,
-                       index1 = FALSE, repr = "R")
+  # (indices, indptr and shape are int64 fields in the glue's exact carrier: R's numbers of them, `.ml_whole`, a value
+  # past 2^53 refused in words; Matrix's own int32 indices refuse what is past 2^31)
+  dims <- if (is.null(f$shape)) dim(X) else as.integer(.ml_whole(f$shape, "the sparse answer's shape"))
+  Matrix::sparseMatrix(j = as.integer(.ml_whole(f$indices, "the sparse answer's indices")),
+                       p = as.integer(.ml_whole(f$indptr, "the sparse answer's indptr")), x = as.numeric(f$data),
+                       dims = dims, index1 = FALSE, repr = "R")
 }
 
 # mojolearn_member_call_named of `method` (`.ml_apply`): its keywords as named values of the method's parameter types
@@ -2721,13 +2739,13 @@ print.mojolearn_float <- function(x, ...) {
   # no field of its own name, a CSR output's .indptr / .indices / .data / .shape, neighbors_graph's distances, is nested
   # too whether or not the manifest lists it; it was answered NULL, 'no output named distances.indptr')
   want <- union(info$nested, names(out)[vapply(out, is.null, logical(1))])
-  read <- character(0)  # (the outputs the nested reader answered: their integers are answered already)
   if (!is.null(tree) && length(want) > 0L) {
     # ABI 15 (lane adapters-thin K3): the outputs the core answers NESTED (a cut output, a list output's items), each
-    # read by its name from the one nested reading of the RESULT (the glue's attr "ml_tree"); nothing is cut or parsed
-    nested <- .ml_result_value(tree)
-    read <- intersect(want, names(nested))
-    for (k in read) out[k] <- list(nested[[k]])
+    # read by its name from the one nested reading of the RESULT (the glue's attr "ml_tree"); nothing is cut or parsed.
+    # Its int64 fields stay the glue's carrier (`answer = FALSE`): a nested state handle or state row is read below
+    # from the carrier's numbers and exact words, and every integer left is answered by name at the end, once
+    nested <- .ml_result_read(tree, answer = FALSE)
+    for (k in intersect(want, names(nested))) out[k] <- list(nested[[k]])
   }
   # (the sizes outputs the core cut by and left out of the RESULT: never offered, plan "sizes_outputs")
   if (length(info$sizes) > 0L) out <- out[setdiff(names(out), info$sizes)]
@@ -2753,10 +2771,11 @@ print.mojolearn_float <- function(x, ...) {
     }
   }
   out <- .ml_function_forms(out, info, given)
-  # AN int64 OUTPUT (a scalar, a RESULT field, a field of an output by key) is the glue's exact carrier until here: the
-  # handles and state words above read its numbers and its exact words (`.ml_word`); every one left is an integer the
-  # caller reads, answered by its output's name (`.ml_int_outs`: the schema's range, `.ml_int_answer`). Was R's double.
-  for (k in setdiff(names(out), read)) out[k] <- list(.ml_int_outs(out[[k]], k))
+  # AN int64 OUTPUT (a scalar, a RESULT field, a field of an output by key, a nested output's items) is the glue's exact
+  # carrier until here: the handles and state words above read its numbers and its exact words (`.ml_word`); every one
+  # left is an integer the caller reads, answered by its name (`.ml_int_outs`: the schema's range, `.ml_int_answer`;
+  # a nested item by its own key). Was R's double.
+  for (k in names(out)) out[k] <- list(.ml_int_outs(out[[k]], k))
   out <- out[!vapply(out, is.null, logical(1))]
   .ml_result_classed(out, info$result_class)
 }
