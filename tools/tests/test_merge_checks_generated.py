@@ -117,3 +117,34 @@ def test_a_header_word_the_header_lacks_is_refused(tmp_path):
     assert r.returncode == 1, r.stdout
     assert "capi/tests/stand_in/stand_in.mojo:0: a - its generator refuses it:" in r.stdout, r.stdout
     assert "a H_BAR used, not defined or imported" in r.stdout
+
+
+def linked_tree(tmp_path, helper_import):
+    """A linked check (it imports mojo_api) whose helper in the package `native` imports `helper_import`; the include
+    root's core leaves are read from tools/ops/native_testsuite.sh's TS_LINK_CORE line, as link_prepare sets them."""
+    return tree(tmp_path, {
+        "tools/ops/native_testsuite.sh": '    TS_LINK_CORE="native_json_value text_utf8"\n',
+        "src/mojo_api/capi_extern.mojo": "comptime MEMBER_F32 = 1\n",
+        "src/core/native_json_value.mojo": "from core.text_utf8 import ok\n\n\ndef json_parse() -> Int:\n    return 0\n",
+        "src/core/text_utf8.mojo": "def ok() -> Int:\n    return 0\n",
+        "src/core/other.mojo": "def y() -> Int:\n    return 0\n",
+        "tests/native/__init__.mojo": "",
+        "tests/native/helper.mojo": helper_import + "\n\ndef h() -> Int:\n    return 0\n",
+        "tests/native/a_check.mojo": "from mojo_api.capi_extern import MEMBER_F32\nfrom native.helper import h\n",
+    })
+
+
+def test_a_linked_check_may_reach_the_core_leaves_the_include_root_holds(tmp_path):
+    # cpc1-0011: a linked check reads its reference JSON with the core's one reader (link_prepare's TS_LINK_CORE)
+    r = imports(linked_tree(tmp_path, "from core.native_json_value import json_parse"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "check_imports_defined: 0 unresolved" in r.stdout
+
+
+def test_a_linked_check_that_reaches_another_core_module_is_refused(tmp_path):
+    # the planted fault: a helper of the package `native` imports a core module the include root does not hold (the
+    # compiler's "unable to locate module 'core'" on the box), found through the chain at the merge
+    r = imports(linked_tree(tmp_path, "from core.other import y"))
+    assert r.returncode == 1, r.stdout
+    assert "tests/native/a_check.mojo: linked check reaches core.other (tests/native/a_check.mojo -> " \
+           "tests/native/helper.mojo)" in r.stdout, r.stdout
