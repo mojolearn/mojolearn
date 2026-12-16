@@ -88,6 +88,12 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        float64 here from the model's X_transformed_fit_ (rtol 2e-3 atol 2e-3, case 10's); refusals: precomputed
        ("Cannot fit_inverse_transform with a precomputed kernel."), inverse_transform without the flag (scikit-learn's
        NotFittedError words), chi2 on the centered (negative) transformed rows
+   31  lu_factor then lu_solve the way every language but Python and C calls them: lu_factor's outputs lu, piv, a and
+       pair given back by name (the RESULT is freed when lu_factor returns, so lu_and_piv cannot be held). Both the
+       plain pair and the kept pair's arrays solve [[4, 3], [6, 3]] x = [10, 12] to x = [1, 2] (float32, 1e-5); pair 2
+       without a, pair 5, and lu_and_piv beside the arrays are refused in their words
+   32  host_model(path) by name of a saved IsolationForest answers the model as a state (one (family, handle) row,
+       owned here) that predicts the fitted model's bits (was a bare handle with no family: no language could use it)
 
 Not written here: oR258 (`test_ivf_search_refuses_an_unordered_or_repeated_list`) is PRODUCT GAP 4 (checks-a-RESULT.md):
 the core checks list_indices' dtype and length only (core/native_archive_reader.mojo:2294-2295), never its order or
@@ -101,10 +107,11 @@ from checks.native_tests.testsuite_base import check_cases_serial, require, fixt
 from native.parity_a_public import (
     has, expect_words, expect_none, one_key, one_value, made, plain, fit_y, fit_refused, predict64, pseudo, same_f32,
     same_f64, same_bytes, call, call_refusal, line_x, line_y, NdArg, nd_f32, nd_i64, nd_absent, admit_simple, fields_bytes,
-    same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu, head_f32,
+    same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu, head_f32, adopt_output,
 )
 from native.parity_a_files import (
-    tag_file, saved_members, saved_index, saved_bytes, i32_words, i64_payload_of_i32, codec_self_check,
+    tag_file, saved_members, saved_index, saved_bytes, i32_words, i64_payload_of_i32, codec_self_check, scratch_dir,
+    drop_dir, write_bytes,
 )
 from mojo_api.member import (
     Member, Value, NamedOutputs, named_text, named_int, named_float, named_bool, named_none, named_array,
@@ -122,7 +129,7 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.member import named_dict
 
-comptime PARITY_TAIL4_CASES = 31
+comptime PARITY_TAIL4_CASES = 33
 
 
 def _keys(a: String, b: String) -> List[String]:
@@ -1547,6 +1554,98 @@ def _profile_before_path() raises:
              "a missing path with fp32_v1")
 
 
+def _lu_solve_arrays(lu: List[Float64], piv: List[Float64], a: List[Float64], pair: Int, keys: List[String],
+                     values: List[SchemaValue]) raises -> List[Float64]:
+    """lu_solve(b=[10, 12], lu=, piv=, a= (when given), pair=) by name; x."""
+    var lu32 = List[Float32]()
+    for i in range(len(lu)):  # small-loop(the 2 x 2 factor)
+        lu32.append(Float32(lu[i]))
+    var piv32 = List[Int32]()
+    for i in range(len(piv)):  # small-loop(two pivots)
+        piv32.append(Int32(Int(piv[i])))
+    var b: List[Float32] = [10.0, 12.0]
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.f32(lu32^, 2, 2))
+    arrays.append(FunctionArray.i32(piv32^, 2, 0))
+    arrays.append(FunctionArray.f32(b^, 2, 0))
+    var array_keys: List[String] = ["lu", "piv", "b"]
+    if len(a) > 0:
+        var a32 = List[Float32]()
+        for i in range(len(a)):  # small-loop(the 2 x 2 A)
+            a32.append(Float32(a[i]))
+        arrays.append(FunctionArray.f32(a32^, 2, 2))
+        array_keys.append(String("a"))
+    var all_keys = keys.copy()
+    var all_values = values.copy()
+    all_keys.append(String("pair"))
+    all_values.append(named_int(pair))
+    return call(String("lu_solve"), all_keys, all_values, array_keys, arrays).get(String("x"))
+
+
+def _lu_pair_arrays() raises:
+    var a_words: List[Float32] = [4.0, 3.0, 6.0, 3.0]
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.f32(a_words^, 2, 2))
+    var array_keys: List[String] = ["a"]
+    var factored = call(String("lu_factor"), List[String](), List[SchemaValue](), array_keys, arrays)
+    var lu = factored.get(String("lu"))
+    var piv = factored.get(String("piv"))
+    var pair = Int(factored.get(String("pair"))[0])
+    var kept_a = List[Float64]()
+    var k = factored.index(String("a"))
+    if k >= 0 and factored.present[k]:
+        kept_a = factored.get(String("a"))
+    require(pair == 0 or len(kept_a) == 4, "lu_factor answered pair " + String(pair) + " without its a")
+    var none_keys = List[String]()
+    var none_values = List[SchemaValue]()
+    var plain = _lu_solve_arrays(lu, piv, List[Float64](), 0, none_keys, none_values)
+    require(len(plain) == 2 and abs(plain[0] - 1.0) < 1e-5 and abs(plain[1] - 2.0) < 1e-5,
+            "lu_solve of the plain pair is not x = [1, 2]")
+    var kept = _lu_solve_arrays(lu, piv, kept_a, pair, none_keys, none_values)
+    require(len(kept) == 2 and abs(kept[0] - 1.0) < 1e-5 and abs(kept[1] - 2.0) < 1e-5,
+            "lu_solve of the kept pair's arrays is not x = [1, 2]")
+    var problem = String("")
+    try:
+        _ = _lu_solve_arrays(lu, piv, List[Float64](), 2, none_keys, none_values)
+    except error:
+        problem = String(error)
+    _refused(problem, "needs the array a", "pair 2 without a")
+    problem = String("")
+    var some_a = kept_a.copy() if len(kept_a) == 4 else lu.copy()
+    try:
+        _ = _lu_solve_arrays(lu, piv, some_a, 5, none_keys, none_values)
+    except error:
+        problem = String(error)
+    _refused(problem, "pair must be 0, 1 or 2", "pair 5")
+    problem = String("")
+    try:
+        _ = _lu_solve_arrays(lu, piv, List[Float64](), 0, one_key(String("lu_and_piv")), one_value(named_int(7)))
+    except error:
+        problem = String(error)
+    _refused(problem, "not both", "lu_and_piv beside the arrays")
+
+
+def _host_model_object() raises:
+    var x = pseudo(200 * 3, 71)
+    var q = pseudo(10 * 3, 72)
+    var model = IsolationForest(n_estimators=8, max_samples=Optional[Value](Value.integer(64)),
+                                contamination=Optional[Value](Value.number(0.1)), random_state=Optional[Int](13))
+    model.fit(x, 200, 3)
+    var want = predict64(model.member, q, 10, 3)
+    var d = scratch_dir(String("host_model"))
+    var path = d + "/forest.mojolearn"
+    try:
+        write_bytes(path, model.save())
+        var answered = call(String("host_model"), one_key(String("path")), one_value(named_text(path)),
+                            List[String](), List[FunctionArray]())
+        var loaded = adopt_output(answered, String("model"))
+        require(same_f64(predict64(loaded, q, 10, 3), want), "host_model's model does not predict as the fitted one")
+    except error:
+        drop_dir(d)
+        raise error^
+    drop_dir(d)
+
+
 def tail4_case(index: Int) raises:
     if index == 0:
         _dbscan_precedence()
@@ -1608,8 +1707,12 @@ def tail4_case(index: Int) raises:
         _cnn_repeat()
     elif index == 29:
         _profile_before_path()
-    else:
+    elif index == 30:
         _kpca_inverse()
+    elif index == 31:
+        _lu_pair_arrays()
+    else:
+        _host_model_object()
 
 
 def run_checks() raises:

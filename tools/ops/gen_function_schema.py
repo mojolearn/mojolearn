@@ -349,6 +349,9 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # (check_cv / get_scorer, G18 W4)
                "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
                "optional", "given_param", "python_nested",
+               # "python_one" (manifest only, layout): a state_family output of one row is Python's one object, not a
+               # list of one (host_model's model)
+               "python_one",
                # lane core11 (api-fix FOR core10 2; was the old package's digest rows): a TEXT output the CORE writes
                # after the call, the digest of the listed visible outputs (`mojolearn.digest` of their values, in name
                # order): digest_ / training_digest_ of an optimize result (FunctionOutputSpec.digest_of)
@@ -2370,6 +2373,7 @@ def manifest_output(gen, f, o):
                 "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
                 "optional", "given_param", "python_nested", "python_namedtuple",
                 "python_hidden",  # lane owed-py
+                "python_one",  # a state_family output of one row: Python's one object (host_model's model)
                 # lane core11: how the core answers it (no adapter decides it; documentation for the templates)
                 "one_item_itself", "digest"):
         if key in o:

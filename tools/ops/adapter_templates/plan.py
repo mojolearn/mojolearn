@@ -593,7 +593,8 @@ PYTHON_ONLY_KEYS = {
     "python_class": "the estimator object Python answers for a JSON answer (others construct it from the fields)",
     # lane owed-py (the old package's return forms)
     "python_kept": "Python's tuple of outputs that keeps the call's RESULT alive (lu_factor's pair); other languages "
-                   "hold the RESULT handle themselves and pass it to lu_solve",
+                   "free the RESULT when the call returns and pass lu_factor's outputs lu, piv, a and pair to "
+                   "lu_solve by name",
     "python_unpack": "Python's plain (lu, piv) tuple given as lu_solve's lu_and_piv; other languages pass the arrays "
                      "lu and piv by name",
     "core_unknown": "Python's **kwargs sent for the core to refuse in its words; a typed language has no unknown "
@@ -602,6 +603,8 @@ PYTHON_ONLY_KEYS = {
     "python_in": "the output's place in Python's nested dict",
     # (lane thin6-core, item 1: "python_fields" moved to CORE_READ_KEYS: the core answers the mapping by name)
     "python_namedtuple": "Python's named tuple of a fixed-length output's values (scipy's ConfidenceInterval)",
+    "python_one": "Python's one object for a state output of one row (host_model's model); other languages read the "
+                  "state rows as every state output",
     "python_hidden": "an output Python's answer leaves out (solve's singular: numpy returns x; the warning carries "
                      "it); other languages read the field",  # lane owed-py
     "none_when_result": "Python's None for a result word value (others read the word)",
