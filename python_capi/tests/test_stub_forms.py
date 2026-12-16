@@ -2434,3 +2434,76 @@ def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     # values are the C program's, member_cases_old_python.json py_chem_fingerprint_counts_and_descriptors)
     with pytest.raises(TypeError):
         ml.chem.molecular_descriptors(["CC"], names="TPSA")
+
+
+# ---- J. THE TABLE X (old test_gbdt_categorical_inputs.py): which piece each column of a numpy, pandas, Arrow or Polars
+# X becomes (the stand-in records the table's pieces, src/capi/tests/stand_in/stand_in.mojo `_table_pieces`:
+# <KIND>@<feature>:<rows>, a CODES / FIXED_TEXT piece's flags, a CELLS piece's cell tags). What the core keys, fits and
+# refuses from them is the C program's (member_cases_old_python.json py_gbdt_table_*) and the core's checks. pandas,
+# pyarrow and polars are in the test environment (pixi.toml [feature.test]): a missing one fails here, never skips.
+
+_TCAT = ["red", "green", "blue", "teal", "red", "green", "blue", "teal"]
+_TNUM = [0.5, -1.25, 2.0, 0.0, 1.5, -0.5, 3.25, -2.0]
+_TY = np.arange(8, dtype=np.float32) % 4
+
+
+def _table_x(X):
+    """The record of GradientBoosting(cat_features=[0]).fit(X, y)'s X."""
+    ml.GradientBoosting(n_estimators=8, max_depth=3, cat_features=[0]).fit(X, _TY)
+    return line(call("stub.last"), "array X")
+
+
+def test_numpy_object_columns_are_cells_and_unicode_or_bytes_columns_fixed_text():
+    X = np.empty((8, 2), dtype=object)
+    X[:, 0] = _TCAT
+    X[:, 1] = _TNUM
+    got = _table_x(X)
+    assert "layout=table" in got and "shape=8x2" in got and "pieces=CELLS@0:8:TTTTTTTT,CELLS@1:8:RRRRRRRR" in got, got
+    wide = np.empty((8, 4), dtype=object)  # a strided object view is read through its own strides
+    wide[:, 0] = _TCAT
+    wide[:, 2] = _TNUM
+    assert "pieces=CELLS@0:8:TTTTTTTT,CELLS@1:8:RRRRRRRR" in _table_x(wide[:, ::2])
+    U = np.array([[_TCAT[i], repr(_TNUM[i])] for i in range(8)])  # numeric text: the core parses it
+    got = _table_x(U)
+    assert "pieces=FIXED_TEXT@0:8:%d,FIXED_TEXT@1:8:%d" % (rt._FIXED_UCS4, rt._FIXED_UCS4) in got, got
+    assert "pieces=FIXED_TEXT@0:8:0,FIXED_TEXT@1:8:0" in _table_x(U.astype("S"))
+    rows = [[_TCAT[i], _TNUM[i]] for i in range(8)]  # list rows: one CELLS piece a column
+    assert "pieces=CELLS@0:8:TTTTTTTT,CELLS@1:8:RRRRRRRR" in _table_x(rows)
+
+
+def test_pandas_columns_are_cells_codes_or_arrow_by_their_dtype():
+    import pandas as pd
+
+    def frame(column):
+        return pd.DataFrame({"c": column, "x": _TNUM})
+
+    got = _table_x(frame(pd.Series(_TCAT, dtype=object)))
+    assert "pieces=CELLS@0:8:TTTTTTTT,NUMBERS@1:8" in got, got
+    got = _table_x(frame(pd.Series(_TCAT, dtype="category")))
+    assert "pieces=CODES@0:8:0,NUMBERS@1:8" in got, got  # the codes; the categories are the piece's own pieces
+    missing = list(_TCAT)
+    missing[1] = None
+    got = _table_x(frame(pd.Series(missing, dtype=object)))
+    assert "pieces=CELLS@0:8:TNTTTTTT" in got, got  # a missing cell is its own kind: the core makes it one category
+    got = _table_x(frame(pd.Series(_TCAT, dtype=pd.StringDtype("pyarrow"))))
+    assert "pieces=ARROW@0:8" in got, got  # an Arrow-backed column by its chunk, by pointer
+    codes = pd.DataFrame({"c": pd.Series([i % 4 for i in range(8)], dtype="category"), "x": _TNUM})
+    assert "pieces=CODES@0:8:0,NUMBERS@1:8" in _table_x(codes)  # numeric categories: still codes and categories
+
+
+def test_arrow_and_polars_columns_are_arrow_pieces_by_chunk():
+    import polars as pl
+    import pyarrow as pa
+    got = _table_x(pa.table({"c": pa.array(_TCAT), "x": pa.array(_TNUM)}))
+    assert "shape=8x2" in got and "pieces=ARROW@0:8,ARROW@1:8" in got, got
+    got = _table_x(pa.table({"c": pa.array(_TCAT, type=pa.large_string()), "x": pa.array(_TNUM)}))
+    assert "pieces=ARROW@0:8,ARROW@1:8" in got, got
+    chunked = pa.table({"c": pa.chunked_array([_TCAT[:3], _TCAT[3:]]), "x": pa.chunked_array([_TNUM[:3], _TNUM[3:]])})
+    got = _table_x(chunked)
+    assert got.count("ARROW@0:") == 2 and "ARROW@0:3" in got and "ARROW@0:5" in got, got  # one piece a chunk
+    got = _table_x(pa.table({"c": pa.array(_TCAT), "x": pa.array(_TNUM)}).slice(2, 5))
+    assert "shape=5x2" in got and "ARROW@0:5" in got, got  # a slice's offset is the core's to read
+    got = _table_x(pa.table({"c": pa.array(_TCAT).dictionary_encode(), "x": pa.array(_TNUM)}))
+    assert "pieces=ARROW@0:8,ARROW@1:8" in got, got  # a dictionary column as Arrow gives it
+    got = _table_x(pl.DataFrame({"c": _TCAT, "x": _TNUM}))
+    assert "shape=8x2" in got and got.count("ARROW@") == 2, got

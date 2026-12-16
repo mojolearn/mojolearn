@@ -10,7 +10,7 @@ adapter (src/mojo_api/ is one of the nine adapters under test and reaches this l
 What is written here is the generic engine only:
   * THE RECORD OF A CALL: one line per array ("array <key> dtype=<NAME> layout=<C|F|strided|sparse|table|device>
     rank=<r> shape=<e0>x<e1>.. sum=<s> first=<v> row0=<v>,.."; a strided array adds "strides=", "unit=", "count=",
-    "flags=", a TEXT array "texts=a|b|"), one per named value ("value <key> kind=<NAME> [flags=<bits>] .." with its
+    "flags=", a TEXT array "texts=a|b|", a table X its "pieces=" `_table_pieces`), one per named value ("value <key> kind=<NAME> [flags=<bits>] .." with its
     number and its 64 bits, integer, text, count, items, map or tree nodes), the call's head line first ("function
     <path>", "construct <name>", "member op=<op>", "form <path>", "load ..", "verify_run ..", "set_params"). Numbers
     are written exactly: an integral value below 10^17 as its digits ("6", "-0"), any other as the shortest text that
@@ -640,6 +640,69 @@ def _strided_parts(desc: Int, mut ext: List[Int], mut strides: List[Int]) -> Int
     return _rank8(_word(desc, 2))
 
 
+comptime _COLUMN_WORDS = 12  # the int64 words of one mojolearn_column (src/capi/mojolearn_core.h)
+
+
+def _piece_kind_name(kind: Int) -> String:
+    if kind == H_COLUMN_NUMBERS:
+        return String("NUMBERS")
+    if kind == H_COLUMN_CELLS:
+        return String("CELLS")
+    if kind == H_COLUMN_FIXED_TEXT:
+        return String("FIXED_TEXT")
+    if kind == H_COLUMN_ARROW:
+        return String("ARROW")
+    if kind == H_COLUMN_CODES:
+        return String("CODES")
+    return "KIND" + String(kind)
+
+
+def _cell_letter(tag: Int) -> String:
+    """One CELLS row's tag as the record's letter: I integer, R real, T text, N none, A NA, W wide, O overflow, B bad
+    text, X any other."""
+    if tag == H_CELL_INTEGER:
+        return String("I")
+    if tag == H_CELL_REAL:
+        return String("R")
+    if tag == H_CELL_TEXT:
+        return String("T")
+    if tag == H_CELL_NONE:
+        return String("N")
+    if tag == H_CELL_NA:
+        return String("A")
+    if tag == H_CELL_WIDE:
+        return String("W")
+    if tag == H_CELL_OVERFLOW:
+        return String("O")
+    if tag == H_CELL_BAD_TEXT:
+        return String("B")
+    return String("X")
+
+
+def _table_pieces(table: Int) -> String:
+    """The pieces of a table X as the record shows them: " pieces=<KIND>@<feature>:<rows>[:<flags>][:<tags>],..", in
+    the order given, read from the mojolearn_table and mojolearn_column words as the header lays them (a CODES or
+    FIXED_TEXT piece adds its flags word; a CELLS piece its first eight rows' tags, `_cell_letter`). Nothing is
+    converted or checked: which piece a language's column becomes is what a forms test reads here."""
+    var n = _word(table, 2)
+    var pieces = _word(table, 3)
+    var text = String(" pieces=")
+    for p in range(n):  # small-loop(the table's pieces)
+        var at = pieces + p * 8 * _COLUMN_WORDS
+        var kind = _word(at, 0)
+        if p > 0:
+            text += ","
+        text += _piece_kind_name(kind) + "@" + String(_word(at, 1)) + ":" + String(_word(at, 2))
+        if kind == H_COLUMN_CODES or kind == H_COLUMN_FIXED_TEXT:
+            text += ":" + String(_word(at, 3))
+        if kind == H_COLUMN_CELLS and _word(at, 4) != 0:
+            var tags = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_word(at, 4))
+            text += ":"
+            for r in range(min(_word(at, 2), 8)):  # small-loop(at most eight rows' tags)
+                text += _cell_letter(Int(tags[r]))
+    return text^
+
+
 def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_word: Int) -> String:
     """One array of a call as the record shows it, its dtype word read as the header defines it."""
     var out = "array " + key
@@ -689,7 +752,10 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
             out += _summary(values, _word(data, 5), 1, n, List[Int](), False)
         return out + "\n"
     if (dtype_word & H_X_TABLE) != 0:
-        return out + " layout=table" + _shape_text(_rank8(rank), ext_in) + "\n"
+        out += " layout=table" + _shape_text(_rank8(rank), ext_in)
+        if data != 0:
+            out += _table_pieces(data)
+        return out + "\n"
     if (dtype_word & H_LAYOUT_DEVICE) != 0:
         return out + " layout=device dtype=" + _dtype_word_name(dtype_word & 255) + "\n"
     var column_major = (dtype_word & H_LAYOUT_COLUMN_MAJOR) != 0

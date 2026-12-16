@@ -901,6 +901,22 @@
     {"method": "predict", "values": [{"key": "output_margin", "kind": "bool", "integer": 1}, {"key": "strict_shape", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "table": [[0, 0, 1, 0], ["rouge", "blå", "緑", "new"]]}],
      "expect": [{"of": "", "dtype": "F32", "shape": [4, 1], "values": [2.1793666, -3.4384711, 2.6884711, -3.4384711], "tolerance": 1e-5}]}
    ]},
+  {"name": "py_gbdt_table_text_outside_cat_features_is_refused_by_its_cell", "fixture": "test_gbdt_categorical_inputs.py test_unicode_array_numeric_column_refused_in_words / test_text_in_numeric_pandas_column_refused / test_arrow_column_outside_cat_features_refused (the core's half): GradientBoosting(n_estimators=8, max_depth=3, cat_features=[0]) fitted on a table X whose column 1, outside cat_features, holds the text 'x' at row 7: refused naming the cell, in the core's words (core/admission_table.mojo: '<X[i][j]> is not a number; only the cat_features columns may hold text')",
+   "estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 8}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "cat_features", "kind": "integers", "value": [0]}],
+   "calls": [
+    {"method": "fit", "arrays": [{"key": "X", "table": [["red", "green", "blue", "teal", "red", "green", "blue", "teal"], [0.5, -1.25, 2.0, 0.0, 1.5, -0.5, 3.25, "x"]]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [0, 1, 2, 3, 0, 1, 2, 3]}],
+     "refusal": {"contains": "X[7][1] is not a number; only the cat_features columns may hold text"}}
+   ]},
+  {"name": "py_gbdt_table_numeric_categories_are_their_numbers", "fixture": "test_gbdt_categorical_inputs.py test_numeric_category_column_and_numeric_feature (the core's half): a category column whose values are all numbers is read as those numbers whatever piece carries them (capi/mojolearn_core.h MOJOLEARN_X_TABLE: 'the key of a value is the same whatever piece kind carried it'; 'every family reads a column whose values are all numbers as those numbers'): GradientBoosting(cat_features=[0]) fitted on a table of integer cells 0 .. 3 and float cells answers as the same model fitted on the same values as a float32 matrix",
+   "estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 8}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "cat_features", "kind": "integers", "value": [0]}],
+   "calls": [
+    {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [0, 0.5, 1, -1.25, 2, 2.0, 3, 0.0, 0, 1.5, 1, -0.5, 2, 3.25, 3, -2.0]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [0, 1.1, 2, 3.2, 0.1, 1, 2.3, 3]}]},
+    {"method": "predict", "as": "$dense", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [0, 0.5, 1, -1.25, 2, 2.0, 3, 0.0, 0, 1.5, 1, -0.5, 2, 3.25, 3, -2.0]}]},
+    {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 8}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "cat_features", "kind": "integers", "value": [0]}]}, "as": "$t"},
+    {"method": "fit", "on": "$t", "arrays": [{"key": "X", "table": [[0, 1, 2, 3, 0, 1, 2, 3], [0.5, -1.25, 2.0, 0.0, 1.5, -0.5, 3.25, -2.0]]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [0, 1.1, 2, 3.2, 0.1, 1, 2.3, 3]}]},
+    {"method": "predict", "on": "$t", "arrays": [{"key": "X", "table": [[0, 1, 2, 3, 0, 1, 2, 3], [0.5, -1.25, 2.0, 0.0, 1.5, -0.5, 3.25, -2.0]]}], "expect": [{"of": "*", "same_as": "$dense.*"}]},
+    {"method": "predict", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [0, 0.5, 1, -1.25, 2, 2.0, 3, 0.0, 0, 1.5, 1, -0.5, 2, 3.25, 3, -2.0]}], "expect": [{"of": "*", "same_as": "$dense.*"}]}
+   ]},
   {"name": "py_imported_catboost_multiclass_leaves_and_probabilities", "fixture": "test_catboost_import.py test_multiclass_catboost_returns_one_leaf_per_tree_and_one_score_per_class: CatBoost 1.2.10's own multiclass model file src/checks/oracle_fixtures/catboost_import/multiclass.json over the oracle's rows NaN, -2, 0, 1.5, 4 (the old test's -2, 0, 4 among them): 3 classes, 2 trees; calc_leaf_indexes CatBoost's own [0, 0], [0, 1], [2, 3], [2, 3], [3, 3] (multiclass.oracle); one raw score a class; the probabilities a softmax over the classes, so each row sums to 1 (the old test's tolerance 2e-6)",
    "estimator": "ImportedTreeModel", "construct": [{"param": "model_file", "kind": "str", "value": "src/checks/oracle_fixtures/catboost_import/multiclass.json"}],
    "calls": [
