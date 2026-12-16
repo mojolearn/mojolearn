@@ -53,7 +53,7 @@
         {"name": "rows_per_shard", "type": "number", "default": 128, "pack": {"word": 1}, "kind_texts": ["", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Number of query rows sent to a device at a time."}
       ],
       "methods": [
-        {"name": "query", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],
+        {"name": "query", "doc": "Run one query `method` of the wrapped estimator ('kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples') on the rows of X, spread across the GPUs, with the method's own keywords (n_neighbors, return_distance, radius, sort_results). The answer is the estimator's own for that method: (distances, indices) for kneighbors, ragged distance and index arrays for radius_neighbors, the values for the others.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],
          "params": [
            {"name": "method", "type": "enum", "default": null, "none": 0, "int_code": true, "pack": {"option": 0},
             "spellings": {"kneighbors": 1, "radius_neighbors": 2, "predict": 3, "predict_proba": 4, "score_samples": 5},
@@ -96,7 +96,7 @@
         {"name": "query_rows_per_shard", "type": "number", "default": 128, "pack": {"word": 1}, "kind_texts": ["", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: query_rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Number of query rows answered per block."}
       ],
       "methods": [
-        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
+        {"name": "kneighbors", "doc": "The `n_neighbors` nearest fitted rows to each row of X (the estimator's n_neighbors when None), searched over every GPU's block and merged. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, indices into the fitted data; only the indices when `return_distance` is False.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "when": {"param": "return_distance", "truthy": true}, "doc": "Distance to each neighbor, nearest first; not returned when return_distance is False."},
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
@@ -126,7 +126,7 @@
       "note": "lane wire-gen (C56): Python's DistributedIVFIndex() takes nothing and DistributedIVFIndex.from_index(index, *, devices=(0, 1)) is the classmethod that makes a usable holder: the named constructor entry below (it makes a state of this family and kind; parallel/parallel_member.mojo `parallel_member_attach` reads its index and devices). This entry is the class (its search), made by name only through from_index.",
       "params": [],
       "methods": [
-        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"},
+        {"name": "search", "doc": "Search the index for the nearest stored rows of each query row: every GPU searches its part with the index's n_neighbors and n_probes and the parts are merged per query. Returns (distances, indices), each of shape (n_queries, n_neighbors), nearest first, indices the original row ids; a query whose probed lists hold fewer than n_neighbors rows is padded with inf and -1.", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"},
          "note": "Python names X `queries`; every part's partial search on its device (the index's n_neighbors and n_probes), merged per query row (parallel/parallel_member.mojo `_ivf_search`; lane p1b2)",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},
