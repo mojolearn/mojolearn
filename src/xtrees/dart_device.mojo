@@ -95,7 +95,8 @@ comptime DART_DEVICE = (
 from xtrees.dart_handles import DartHandles
 # lane fast-3-trees: DART's leaf sums on `fast` NVIDIA/AMD (fast-only file; False in identical and on Apple)
 from xtrees.fast_pass_switches import FAST_DART_LEAF_ATOMIC
-from xtrees.dart_leaf_sum_fast import dart_leaf_sums_fast
+# `dart_leaf_sums_fast` (xtrees/dart_leaf_sum_fast.mojo, fast-only) is NOT imported at module scope: its import is
+# function-local, inside `comptime if FAST_DART_LEAF_ATOMIC` in `_dart_leaf_sums_fast_arm` below.
 from core.fold_x_device import fold_x_fill
 
 comptime TPB = 256
@@ -359,6 +360,21 @@ def _u16(b: DeviceBuffer[DType.uint16]) -> U16P:
     return b.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
+@always_inline
+def _dart_leaf_sums_fast_arm(
+    ctx: DeviceContext, part: F32P, n: Int, m: Int, n_nodes: Int, n_chunks: Int,
+    row_off: Int64, class_off: Int64, rows: I32P, nodes: U16P, target: F32P, h: F32P, bad: I32P,
+) raises:
+    """`dart_leaf_sums_fast` with the same arguments, named only inside the fast branch: the import is
+    function-local so that no identical build reads xtrees/dart_leaf_sum_fast.mojo. Nothing is compiled
+    here without FAST_DART_LEAF_ATOMIC; `dart_add` calls it only under that same condition."""
+    comptime if FAST_DART_LEAF_ATOMIC:
+        from xtrees.dart_leaf_sum_fast import dart_leaf_sums_fast
+        dart_leaf_sums_fast(
+            ctx, part, n, m, n_nodes, n_chunks, row_off, class_off, rows, nodes, target, h, bad,
+        )
+
+
 def dart_open(
     x_addr: Int, y_addr: Int, inits_addr: Int, n: Int, d: Int, k: Int, kind: Int, cap_iters: Int, node_cap: Int,
 ) raises -> Int:
@@ -526,7 +542,7 @@ def dart_add(
                 n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
                 var rsub = sess[].rows.create_sub_buffer[DType.int32](0, m)
                 ctx.enqueue_copy(dst_buf=rsub, src_ptr=I32P(unsafe_from_address=rows_addr))
-            dart_leaf_sums_fast(
+            _dart_leaf_sums_fast_arm(
                 ctx, _f(sess[].part), n, m, n_nodes, n_chunks, row_off, class_off, _i(sess[].rows),
                 _u16(sess[].nodes), _f(sess[].target), _f(sess[].h), _i(sess[].bad),
             )
