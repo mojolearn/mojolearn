@@ -8,8 +8,7 @@
  * expected rows decoded from its "out" lines: float64 bit patterns of the row numbers, (train, test) per split).
  * Shuffled splits draw from Mojolearn's counter stream, so their rows are not scikit-learn's: the oracle fixtures
  * hold their SIZES (ShuffleSplit.oracle "defaults", "int_both"), checked here with the partition and the same-seed
- * rule; and (lane AUDIT-N-SPLIT) their ROWS must equal the Python package's for the same random_state
- * (`p3s_stored_rows`, against capi/tests/smoke_p3split_rows.h written by tools/fixtures/gen_split_rows.py).
+ * rule; their ROWS' bits are verify tests (the note above smoke_p3split, below).
  *
  * split(X, y, groups) is mojolearn_member_call_named(op TRANSFORM) with the keyword groups (NUMBERS, ARRAY, or TEXT:
  * labels joined by chr(31)); y may be TEXT labels; its folds are a RESULT of four int64 fields train, train_ends,
@@ -542,106 +541,15 @@ static void p3s_spec_values(void) {
    exactly are cases2_p3split_leave_p_out_* (lane cases2). p3s_new_one and p3s_stored_values deleted (C at
    7346f9a9e9).) */
 
-#if defined(__has_include)
-#if __has_include("smoke_p3split_rows.h")
-#include "smoke_p3split_rows.h"
-#define P3S_HAVE_ROWS 1
-#endif
-#endif
-
-#ifdef P3S_HAVE_ROWS
-/* one stored case: the splitter `name` made from up to 3 INT / BOOL / FLOAT values, split over n rows (y int32, groups
-   NUMBERS), its rows the Python package's (P3S_ROWS_<case>_*) */
-#define P3S_STORED(CASE, NAME, NK, KEYS, KINDS, NUMS, INTS, N, Y, Y_N, GROUPS, N_GROUPS)                               \
-    do {                                                                                                               \
-        int64_t family_ = -1, state_ = 0;                                                                              \
-        OK(p3s_new(NAME, NK, KEYS, KINDS, NUMS, INTS, NULL, &family_, &state_));                                       \
-        p3s_expect(p3s_split(family_, state_, N, Y, Y_N, 1, MOJOLEARN_DTYPE_I32, GROUPS, N_GROUPS),                    \
-                   "stored rows " #CASE, P3S_ROWS_##CASE##_TRAIN, P3S_ROWS_##CASE##_N_TRAIN,                          \
-                   P3S_ROWS_##CASE##_TRAIN_ENDS, P3S_ROWS_##CASE##_TEST, P3S_ROWS_##CASE##_N_TEST,                    \
-                   P3S_ROWS_##CASE##_TEST_ENDS, P3S_ROWS_##CASE##_SPLITS);                                            \
-        OK(mojolearn_member_free(family_, state_));                                                                    \
-    } while (0)
-#endif
-
-/* THE SHUFFLED SPLITTERS' ROWS EQUAL THE PYTHON PACKAGE'S (lane AUDIT-N-SPLIT): the same random_state, the same
-   counter stream draw by draw (core/split_member.mojo and bindings/msel_split_door.mojo build one MselSeed and run
-   one plan). The rows: capi/tests/smoke_p3split_rows.h, written by tools/fixtures/gen_split_rows.py from the
-   installed wheel (its CASES are these, value for value). Missing header: ONLY these stored-rows comparisons are
-   skipped, with the reason printed on every run (lane SFIX-SPLIT, sfix-common rule (d): a fixture the orchestrator
-   generates is a printed skip, never a failure and never a silent pass); every other check of this part stays live,
-   the shuffled splitters' sizes, partition and same-seed rule included (p3s_shuffle). */
-static void p3s_stored_rows(void) {
-#ifndef P3S_HAVE_ROWS
-    printf("capi_smoke: p3split SKIPPED the shuffled splitters' stored-rows comparisons (11 cases): "
-           "capi/tests/smoke_p3split_rows.h is missing: write it with `python -I tools/fixtures/gen_split_rows.py` "
-           "from the installed Mojolearn wheel (RUN OWED of lane AUDIT-N-SPLIT)\n");
-#else
-    static const int32_t y12[12] = {2, 2, 0, 1, 0, 2, 1, 1, 0, 2, 2, 0};
-    static const double g10[10] = {2, 2, 0, 0, 0, 3, 3, 3, 3, 1};
-    static const int32_t y_sg[10] = {0, 1, 0, 1, 0, 1, 0, 1, 0, 1};
-    static const double g_sg[10] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4};
-    static const int32_t y8[8] = {0, 0, 0, 1, 1, 1, 0, 1};
-    int32_t y100[100];
-    for (int i = 0; i < 100; i++) y100[i] = i % 2;
-    const char *kf[3] = {"n_splits", "shuffle", "random_state"};
-    int64_t kfk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT};
-    double n7[3] = {3, 1, 7}, n3[3] = {3, 1, 3}, n5[3] = {2, 1, 5}, n1[3] = {2, 1, 1};
-    int64_t i7[3] = {3, 1, 7}, i3[3] = {3, 1, 3}, i5[3] = {2, 1, 5}, i1[3] = {2, 1, 1};
-    P3S_STORED(KFOLD_SHUFFLE, "KFold", 3, kf, kfk, n7, i7, 9, (const int32_t *)NULL, 0, (const double *)NULL, 0);
-    P3S_STORED(SKF_SHUFFLE, "StratifiedKFold", 3, kf, kfk, n3, i3, 12, y12, 12, (const double *)NULL, 0);
-    P3S_STORED(GKF_SHUFFLE, "GroupKFold", 3, kf, kfk, n5, i5, 10, (const int32_t *)NULL, 0, g10, 10);
-    P3S_STORED(SGKF_SHUFFLE, "StratifiedGroupKFold", 3, kf, kfk, n1, i1, 10, y_sg, 10, g_sg, 10);
-    const char *ks[2] = {"n_splits", "random_state"};
-    int64_t kint[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double s0[2] = {3, 0};
-    int64_t si0[2] = {3, 0};
-    P3S_STORED(SHUFFLE, "ShuffleSplit", 2, ks, kint, s0, si0, 100, (const int32_t *)NULL, 0, (const double *)NULL, 0);
-    const char *ksi[4] = {"n_splits", "test_size", "train_size", "random_state"};
-    int64_t ksik[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double s11[4] = {2, 5, 10, 11};
-    int64_t si11[4] = {2, 5, 10, 11};
-    {
-        int64_t family_ = -1, state_ = 0;
-        OK(mojolearn_estimator_new_named("ShuffleSplit", 4, ksi, ksik, s11, si11, NULL, NULL, &family_, &state_));
-        p3s_expect(p3s_split(family_, state_, 30, NULL, 0, 0, 0, NULL, 0), "stored rows SHUFFLE_INT",
-                   P3S_ROWS_SHUFFLE_INT_TRAIN, P3S_ROWS_SHUFFLE_INT_N_TRAIN, P3S_ROWS_SHUFFLE_INT_TRAIN_ENDS,
-                   P3S_ROWS_SHUFFLE_INT_TEST, P3S_ROWS_SHUFFLE_INT_N_TEST, P3S_ROWS_SHUFFLE_INT_TEST_ENDS,
-                   P3S_ROWS_SHUFFLE_INT_SPLITS);
-        OK(mojolearn_member_free(family_, state_));
-    }
-    const char *kg[3] = {"n_splits", "test_size", "random_state"};
-    int64_t kgk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
-    double g2[3] = {2, 0.5, 2};
-    int64_t gi2[3] = {2, 0, 2};
-    P3S_STORED(GSS, "GroupShuffleSplit", 3, kg, kgk, g2, gi2, 10, (const int32_t *)NULL, 0, g10, 10);
-    P3S_STORED(SSS, "StratifiedShuffleSplit", 2, ks, kint, s0, si0, 100, y100, 100, (const double *)NULL, 0);
-    const char *kr[3] = {"n_splits", "n_repeats", "random_state"};
-    double r0[3] = {2, 2, 0}, r4[3] = {2, 2, 4};
-    int64_t ri0[3] = {2, 2, 0}, ri4[3] = {2, 2, 4};
-    P3S_STORED(RKF, "RepeatedKFold", 3, kr, kint, r0, ri0, 6, (const int32_t *)NULL, 0, (const double *)NULL, 0);
-    P3S_STORED(RSKF, "RepeatedStratifiedKFold", 3, kr, kint, r4, ri4, 8, y8, 8, (const double *)NULL, 0);
-    /* ParameterSampler({'alpha': [1, 2, 3, 4]}, n_iter=2, random_state=0): the same candidates */
-    {
-        const char *kp[2] = {"n_iter", "random_state"};
-        double np_[2] = {2, 0};
-        int64_t ip[2] = {2, 0};
-        int64_t family_ = -1, state_ = 0;
-        OK(p3s_new("ParameterSampler", 2, kp, kint, np_, ip, NULL, &family_, &state_));
-        p3s_grid(state_, 0, "alpha", 4);
-        int64_t result = p3s_iter(family_, state_, 0, 0);
-        CHECK(result > 0, "iter(ParameterSampler) refused: %s", last_error());
-        if (result > 0) {
-            for (int i = 0; i < P3S_ROWS_SAMPLER_COUNT; i++) {
-                CHECK(p3s_grid_value(result, i, "alpha") == P3S_ROWS_SAMPLER_CHOICES[i] + 1,
-                      "ParameterSampler(random_state=0) candidate %d differs from the Python package's", i);
-            }
-            OK(mojolearn_result_free(result));
-        }
-        OK(mojolearn_member_free(family_, state_));
-    }
-#endif
-}
+/* (2026-12-16) THE SHUFFLED SPLITTERS' STORED ROWS (lane AUDIT-N-SPLIT's p3s_stored_rows) are deleted: they compared
+   the C library's rows with the old Python package's for the same random_state, through a header whose generator
+   (tools/fixtures/gen_split_rows.py) needed that package and went with it (4deadb5338), so the comparison only ever
+   printed a skip; and a comparison with another package's bits is not a check this version can make. What checks those
+   rows now: p3s_shuffle (sizes, partition, the same rows from the same seed) here, and the verify tests that hold the
+   rows' bits on every column: identity.x-metrics-splitters (KFold), .stratified_group, .stratified_shuffle
+   (StratifiedKFold), .group_shuffle (GroupKFold), .sampler_seeded (ParameterSampler) in
+   core/schema/verify_lanes.d/G5.json, and the seeded default lanes of ShuffleSplit, GroupShuffleSplit,
+   StratifiedShuffleSplit, RepeatedKFold and RepeatedStratifiedKFold (core/schema/split.json conformance_verify). */
 
 static void smoke_p3split(void) {
     p3s_kfold();
@@ -651,7 +559,6 @@ static void smoke_p3split(void) {
     p3s_shuffle();
     p3s_param_grid();
     p3s_spec_values();
-    p3s_stored_rows();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3SPLIT_H */

@@ -475,6 +475,21 @@
      "estimator": "StratifiedGroupKFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 2}, "fixture": "class_y",
      "call": {"method": "split", "input": "xy", "keywords": {"groups": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]}}},
 
+    {"lane": "identity.x-metrics-splitters.stratified_shuffle", "old_case": "capi/tests/smoke_p3split.h p3s_stored_rows SKF_SHUFFLE (its rows were compared with the old Python package's, whose generator went with it)", "profile": "identity",
+     "note": "StratifiedKFold(n_splits=3, shuffle=True, random_state=3).split: the seeded order within each class (its default lane is unshuffled).",
+     "estimator": "StratifiedKFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 3}, "fixture": "class_y",
+     "call": {"method": "split", "input": "xy"}},
+
+    {"lane": "identity.x-metrics-splitters.group_shuffle", "batch": false, "old_case": "capi/tests/smoke_p3split.h p3s_stored_rows GKF_SHUFFLE (its rows were compared with the old Python package's, whose generator went with it)", "profile": "identity",
+     "note": "GroupKFold(n_splits=3, shuffle=True, random_state=5).split with groups: the seeded group order (its default lane is unshuffled).",
+     "estimator": "GroupKFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 5}, "fixture": "shared",
+     "call": {"method": "split", "keywords": {"groups": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]}}},
+
+    {"lane": "identity.x-metrics-splitters.sampler_seeded", "old_case": "capi/tests/smoke_p3split.h p3s_stored_rows ParameterSampler (its candidates were compared with the old Python package's, whose generator went with it)", "profile": "identity",
+     "note": "ParameterSampler({alpha: [1, 2, 3, 4]}, n_iter=2, random_state=0).__iter__: the seeded candidates (its default lane leaves random_state None).",
+     "estimator": "ParameterSampler", "construct": {"n_iter": 2, "random_state": 0}, "grid": [{"key": "alpha", "values": [1, 2, 3, 4]}],
+     "call": {"method": "__iter__"}},
+
     {"lane": "identity.x-metrics-search", "old_case": "metrics.py:x-metrics-search", "profile": "identity",
      "note": "GridSearchCV(GradientBoostingRegressor(n_estimators=2, max_depth=3), {max_depth: [2, 4], n_estimators: [2, 3]}, cv=KFold(3, shuffle=True, random_state=17), scoring='r2'): the seeded folds, the r2 scorer and the refit; predict of the fixture digested (the existing GridSearchCV lane searches LogisticRegression's C on cv=3).",
      "estimator": "GridSearchCV",
