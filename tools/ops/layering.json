@@ -785,6 +785,12 @@
     {"module": "tokenizer/tokenizer_text.mojo", "reason": "words: UTF-8 decode and its policy codes per decoded string; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/train/bpe_rule.mojo", "reason": "the rule of BPE training (which pair wins, where it merges, when training stops, where a document may be cut), the one definition the host and the GPU trainer call; no imports"},
     {"module": "tokenizer/train/bpe_train.mojo", "reason": "the BPE vocabulary trainer's pair-count and merge body (pure host, no state) the host tokenizer shell runs; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
+    {"module": "tokenizer/impl/unicode_ranges.mojo", "reason": "words: Unicode property range tables and their lookup; no imports"},
+    {"module": "tokenizer/impl/grapheme.mojo", "reason": "extended grapheme clusters per encoded string; imports only impl/unicode_ranges.mojo, a leaf"},
+    {"module": "tokenizer/metaspace.mojo", "reason": "the Metaspace step per encoded or decoded string; imports only the floor"},
+    {"module": "tokenizer/nmt_accents.mojo", "reason": "the Nmt and StripAccents normalizer steps per encoded string; imports only impl/unicode_ranges.mojo, a leaf"},
+    {"module": "tokenizer/precompiled.mojo", "reason": "the Precompiled normalizer step per encoded string; imports only the floor and leaves"},
+    {"module": "tokenizer/unigram.mojo", "reason": "the Unigram model's search per encoded piece; imports only the floor and leaves"},
     {"module": "tokenizer/vocab.mojo", "reason": "the pretrained-vocabulary encoder (VocabTokenizer) per encoded string; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/lm_corpus_files_run.mojo", "reason": "the corpus file words (write bytes, mkdirs, join, file size); imports only the floor (untangle-series-stats: formats/formats_io.mojo writes its files with them)"}
    ],

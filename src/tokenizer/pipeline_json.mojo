@@ -16,11 +16,14 @@ from core.native_json_value import (
 from tokenizer.impl.regex import regex_compile
 from tokenizer.impl.unicode_steps import StepTables
 from tokenizer.metaspace import metaspace_from_json
+from tokenizer.nmt_accents import strip_accents_marks
+from tokenizer.precompiled import precompiled_from_json
 from tokenizer.step_types import *
 from tokenizer.token_model import (
-    TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL, UNK_NONE, UNK_ABSENT,
+    SpellingTable, TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL, UNK_NONE, UNK_ABSENT,
 )
 from tokenizer.bpe_model import bpe_model
+from tokenizer.unigram import unigram_from_json
 
 
 def step_member(doc: JsonDoc, node: Int, key: String) -> Int:
@@ -146,11 +149,15 @@ def normalizer_from_json(doc: JsonDoc, node: Int, mut tables: StepTables, mut st
     elif kind == "BertNormalizer":
         raise Error("tokenizer: normalizer BertNormalizer is not supported yet")  # w418: steps.append(bert_normalizer_from_json(doc, node, tables))
     elif kind == "StripAccents":
-        raise Error("tokenizer: normalizer StripAccents is not supported yet")  # w419: steps.append(...)
+        var step = TextStep(NORM_STRIP_ACCENTS)
+        step.marks = strip_accents_marks()
+        steps.append(step^)
     elif kind == "Nmt":
-        raise Error("tokenizer: normalizer Nmt is not supported yet")  # w419: steps.append(TextStep(NORM_NMT))
+        steps.append(TextStep(NORM_NMT))
     elif kind == "Precompiled":
-        raise Error("tokenizer: normalizer Precompiled is not supported yet")  # w419: steps.append(precompiled_from_json(doc, node))
+        var step = TextStep(NORM_PRECOMPILED)
+        step.precompiled = precompiled_from_json(doc, node)
+        steps.append(step^)
     else:
         raise Error("tokenizer: normalizer " + kind + " is not a step of the format")
 
@@ -293,7 +300,6 @@ def model_vocab(doc: JsonDoc, model: Int, mut m: TokenModel) raises:
     var vocab = step_member(doc, model, String("vocab"))
     if vocab < 0 or doc.kind[vocab] != JSON_OBJECT:
         raise Error("tokenizer: model.vocab is not an object")
-    from tokenizer.token_model import SpellingTable
     var n = json_count(doc, vocab)
     m.vocab = SpellingTable(n)
     for k in range(n):  # driver-loop: over vocabulary entries (the model definition, read once)
@@ -330,5 +336,21 @@ def model_from_json(doc: JsonDoc, model: Int) raises -> TokenModel:
     elif m.kind == MODEL_WORDPIECE:
         raise Error("tokenizer: model WordPiece is not supported yet")  # w418: model_vocab, model_unk, wordpiece_model(doc, model, m)
     else:
-        raise Error("tokenizer: model Unigram is not supported yet")  # w419: unigram_model(doc, model, m)
+        _unigram_model(doc, model, m)
     return m^
+
+
+def _unigram_model(doc: JsonDoc, model: Int, mut m: TokenModel) raises:
+    """The Unigram model: its spellings into `m.vocab` (an id is a position of
+    the file's list), its scores and trie into `m.unigram`."""
+    var arena = List[UInt8]()
+    var offset = List[Int]()
+    var unigram = unigram_from_json(doc, model, arena, offset)
+    var n = len(offset) - 1
+    m.vocab = SpellingTable(n)
+    for k in range(n):  # driver-loop: over vocabulary entries (the model definition, read once)
+        m.vocab.add(Span(arena)[offset[k] : offset[k + 1]], k)
+    m.unk_id = unigram.unk_id if unigram.unk_id >= 0 else UNK_NONE
+    m.fuse_unk = True
+    m.byte_fallback = unigram.byte_fallback
+    m.unigram = unigram^

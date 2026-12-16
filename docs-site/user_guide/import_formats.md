@@ -175,9 +175,10 @@ Hugging Face merges it. A file without `model.type` (GPT-2, RoBERTa) is read as 
 is none or NFC.
 
 The release check compares these public files with Hugging Face's own ids: GPT-2, RoBERTa, Pythia,
-Mamba (the GPT-NeoX vocabulary), OLMo, Phi-2, Falcon-RW, SmolLM, SmolLM2, StarCoder2, Qwen2.5, Qwen3
-and Llama 3.2. Not read: SentencePiece-style BPE (`byte_fallback`: Llama 2, Mistral, TinyLlama), a
-`Split` with other regexes (DeepSeek-Coder), WordPiece and Unigram.
+Mamba (the GPT-NeoX vocabulary), OLMo, Phi-2, Falcon-RW, SmolLM, SmolLM2, StarCoder2, Qwen2.5, Qwen3,
+Llama 3.2, and with a Unigram model T5, ALBERT and XLM-RoBERTa. Not read: SentencePiece-style BPE
+(`byte_fallback`: Llama 2, Mistral, TinyLlama), a `Split` with other regexes (DeepSeek-Coder) and
+WordPiece.
 
 ## Mojolearn's byte-level checkpoints
 

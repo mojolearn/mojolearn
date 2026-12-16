@@ -85,6 +85,24 @@ trained vocabulary (`checks/native_tests/bpe_gpu_identity.mojo`,
 
 `NOT_IMPLEMENTED.tsv` lists what is deliberately absent.
 
+## Steps of a tokenizer.json: Unigram and the steps beside it
+
+| step | options | module |
+| --- | --- | --- |
+| model `Unigram` | `vocab` ([token, score] list), `unk_id` (or null), `byte_fallback` | `unigram.mojo` |
+| pre-tokenizer and decoder `Metaspace` | `replacement` (any one character), `prepend_scheme` (`always`, `first`, `never`), `split`; the older `add_prefix_space` and `str_rep` | `metaspace.mojo` |
+| normalizer `Precompiled` | `precompiled_charsmap` | `precompiled.mojo`, over `impl/grapheme.mojo` |
+| normalizer `Nmt` | none | `nmt_accents.mojo` |
+| normalizer `StripAccents` | none | `nmt_accents.mojo` |
+
+Refused: `Metaspace` with `add_prefix_space` false beside `prepend_scheme` `always` (Hugging Face refuses the file
+too), and a text with an unknown character for a `Unigram` model whose `unk_id` is null (Hugging Face's encode fails
+there).
+
+The Unigram search adds Float64 scores and runs on the host's cores in every library, CPU and GPU: some GPUs have no
+Float64, and the rounding of the sums decides ties. `impl/unicode_ranges.mojo` holds the Unicode 16.0.0 properties
+Python's `unicodedata` does not give. `checks/native_tests/unigram_steps_check.mojo` checks all of it.
+
 ## The trainer (2026-09-16)
 
 `tokenizer/train/` BUILDS a vocabulary; everything above APPLIES one.

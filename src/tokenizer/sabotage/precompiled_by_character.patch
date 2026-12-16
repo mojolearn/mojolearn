@@ -1,0 +1,12 @@
+diff --git a/tokenizer/precompiled.mojo b/tokenizer/precompiled.mojo
+--- a/tokenizer/precompiled.mojo
++++ b/tokenizer/precompiled.mojo
+@@ -162,7 +162,7 @@
+             p += 1
+             continue
+         var stop = grapheme_end(step.clusters, src, p)
+-        if stop - p < _CLUSTER_BYTES:
++        if stop - p < 0:  # SABOTAGE faults-precompiled-by-character: a short cluster is never looked up whole (every library: one host form)
+             var whole = step.lookup(src[p:stop])
+             if whole >= 0:
+                 step.put(whole, dst)
