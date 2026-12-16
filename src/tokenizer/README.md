@@ -60,13 +60,13 @@ tokenizer that is nearly right is wrong.
 
 ## What the property is, and what it is not
 
-This is host-only integer and table work: a byte buffer, three Unicode range
-tables, a hash probe and an argmin over small integers. There is no
-floating-point arithmetic and no device kernel anywhere in `tokenizer/`, so
-cross-vendor bitwise identity is true BY CONSTRUCTION and is not a claim
-worth making, and there is no IDENTICAL arm to run. The property that can
-actually be wrong, and therefore the one asserted, is that the algorithm is
-the one stated.
+This is integer and table work: a byte buffer, three Unicode range tables, a
+hash probe and an argmin over small integers, with no floating-point
+arithmetic on the host or in the GPU kernels (`gpu/`). What can actually be
+wrong, and is therefore asserted, is that the algorithm is the one stated
+(the checks below) and that the GPU kernels give the host's ids and the host's
+trained vocabulary (`checks/native_tests/bpe_gpu_identity.mojo`,
+`corpus_gpu_identity.mojo`).
 
 ## The pieces
 
@@ -99,20 +99,20 @@ writes `OUT.ranks.tsv` (ours) and `OUT.tokenizer.json` (what Hugging Face
 
 | file | what it holds |
 | --- | --- |
-| `train/bpe_train.mojo` | the merge loop: count adjacent pairs, merge the winner, repeat |
+| `train/bpe_rule.mojo` | the rule, written once for the host and the GPU: which pair wins, where it merges, when training stops, where a document may be cut |
+| `train/bpe_train.mojo` | the host trainer, on every core: count adjacent pairs, merge the winner, repeat |
+| `gpu/bpe_train_gpu.mojo` | the same training on the GPU, every vendor, the corpus read in parts |
 | `train/emit.mojo` | the two output formats, both hand-rolled so two implementations can agree byte for byte |
 | `train/train_main.mojo` | the command line |
 | `checks/trainer_check.mojo` | THE GATE |
 
-**What the property is.** Vocabulary training is host-only in every library —
-Hugging Face, SentencePiece and tiktoken all train on a CPU, because counting
-and merging is not a matmul workload — so there is no GPU path here and no
-vendor column. The claim is that **the same corpus and config produce the same
-vocabulary bytes on any machine and architecture**, and it rests on four
-things: a total order on the tie-break (highest count, then smallest
-`(left_id, right_id)`), single-threaded counting so there is no reduction
-order to get wrong, selection that never depends on an iteration order, and no
-float anywhere in the selection.
+**What the property is.** Training runs on the library's device: on every core
+of the host, or on the GPU. **The same corpus and config produce the same
+vocabulary bytes on every CPU, at every worker count, and on every GPU
+vendor.** It rests on three things: a total order on the selection (highest
+count, then smallest `(left_id, right_id)`), parallel results that are only
+integer sums or the maximum of that order, so no split and no order of arrival
+can reach them, and no float anywhere.
 
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm

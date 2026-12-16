@@ -100,8 +100,9 @@ Mojolearn ships no vocabulary and no corpus.
 
 `lm_corpus.prepare` tokenizes a text file once and caches the ids (under `$MOJOLEARN_LM_CACHE`, else
 `~/.cache/mojolearn/lm`). With no `vocab`, it trains a vocabulary on the corpus's training range with
-`mojolearn.tokenizer.BpeVocabularyTrainer`; the same corpus and settings give the same vocabulary bytes on
-any machine. Pass `vocab=` to use your own token map instead:
+`mojolearn.tokenizer.BpeVocabularyTrainer`. Training runs on the GPU with a GPU library and on the CPU's cores
+otherwise; the same corpus and settings give the same vocabulary bytes on every device. Pass `vocab=` to use
+your own token map instead:
 
 ```python
 from mojolearn import lm_corpus

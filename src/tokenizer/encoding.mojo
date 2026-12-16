@@ -14,11 +14,10 @@ one from a GPT-2 `encoder.json` and `vocab.bpe`). The Unicode classes the
 pattern needs are compiled in (`impl/unicode_class.mojo`), so the rank file
 is the only thing read at run time.
 
-WHAT THE PROPERTY IS. This is HOST-ONLY integer and table work: a byte
-buffer, three range tables, a hash probe and an argmin over small integers.
-There is no floating-point arithmetic and no device kernel anywhere in
-`tokenizer/`, so cross-vendor bitwise identity is true BY CONSTRUCTION and is
-not a claim worth making. The property that has to be earned is that the
+WHAT THE PROPERTY IS. This is the host column's integer and table work: a byte
+buffer, three range tables, a hash probe and an argmin over small integers,
+with no floating-point arithmetic; `tokenizer/gpu/` gives the same ids on a
+GPU. The property that has to be earned here is that the
 algorithm is the one stated: `tokenizer/checks/tokenizer_check.mojo` holds it
 to a second, independent Python encoder of the same algorithm over a
 synthetic vocabulary mojolearn trains itself.
