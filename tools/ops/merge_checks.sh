@@ -89,6 +89,11 @@
 #             templates. A parameter, a method or a distribution (`alpha=`, `beta_loss`, `conf_int(alpha)`, "(alpha)
 #             must be", a Beta distribution) is never matched; CHANGELOG.md's past entries are history and not
 #             scanned. AGENTS.md part 7, 2026-12-16; tools/tests/test_merge_checks_stage.py)
+#   fastonly  tools/ops/fast_only_lint.py   count = FASTONLY REFUSE lines (an import of a file marked fast-only that is
+#             not in a branch no identical build takes, in another marked file or in a check program; a `# fast-only:`
+#             line that is not the exact marker at its place; a marked file and a module it imports importing each
+#             other; a row of the lint's condition table whose proof no longer holds. It reads only; 2026-12-16;
+#             tools/tests/test_fast_only_lint.py)
 set -u
 
 # the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
@@ -104,7 +109,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -129,6 +134,7 @@ script_of() {
         cprov) echo tools/ops/check_c_provenance.py ;;
         placeh) echo tools/ops/merge_checks.sh ;;
         stage) echo tools/ops/merge_checks.sh ;;
+        fastonly) echo tools/ops/fast_only_lint.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -158,6 +164,7 @@ run_one() {
         mathlint) python3 tools/identity_math_lint.py ;;
         budget) python3 tools/ops/core_reach.py --budget check ;;
         cprov) python3 tools/ops/check_c_provenance.py ;;
+        fastonly) python3 tools/ops/fast_only_lint.py ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
                     -- src docs/apple-fast/EXPERIMENTS.md > "$logdir/placeh.hits"
@@ -222,6 +229,7 @@ for name in "${names[@]}"; do
         cprov) count=$(grep -c '^C_PROVENANCE ' "$log") ;;
         placeh) count=$(grep -c '^PLACEHOLDER ' "$log") ;;
         stage) count=$(grep -c '^STAGE ' "$log") ;;
+        fastonly) count=$(grep -c '^FASTONLY REFUSE ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac
