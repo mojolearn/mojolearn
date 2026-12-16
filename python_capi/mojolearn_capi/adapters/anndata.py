@@ -214,9 +214,14 @@ def _read(adata, op, objects):
             # the same bytes as 0 / 1
             mask = _slot_get(adata, op["mask"]["slot"], op["mask"]["key"]).to_numpy(dtype=bool).view(_np.uint8)
         names = op["names"]
-        positions = _core("name_positions")(index.astype(str).tolist(),
-                                            names=None if names is None else [str(n) for n in names],  # as texts
-                                            mask=mask, missing_text=op["text"])
+        names = None if names is None else [str(n) for n in names]  # as texts
+        if where == "features":
+            # feature names answer positions (name_positions)
+            positions = _core("name_positions")(index.astype(str).tolist(), names=names, mask=mask,
+                                                missing_text=op["text"])
+        else:
+            # a column's categories answer their codes (category_codes: values; the plan gives them no mask)
+            positions = _core("category_codes")(index.astype(str).tolist(), names=names, missing_text=op["text"])
         positions = _np.asarray(positions)
         return int(positions[0]) if op["one"] else positions.tolist()
     raise AssertionError("the core's AnnData plan names a read this front-end does not know: %r" % (kind,))

@@ -41,8 +41,11 @@ arguments after the plan's write-backs). A value in keywords, inputs, extra or a
   {"@read": "codes", "slot", "key"}           the int codes of a categorical cell column (its categories / levels)
   {"@read": "columns", "slot", "keys"}        the cell columns as one (n_cells, n_keys) array
   {"@read": "positions", "in", "names", "mask", "one", "text"}
-                                              the core's `name_positions` over the feature names ("in": "features") or
-                                              a cell column's categories ({"categories": column, "slot"}); `mask` null
+                                              the core's `name_positions` over the feature names ("in": "features":
+                                              positions, in the caller's index base, as spatial_autocorr's genes take
+                                              them) or the core's `category_codes` over a cell column's categories
+                                              ({"categories": column, "slot"}: codes, values from 0 in every language,
+                                              as rank_genes_groups' groups and reference take them); `mask` null
                                               or {"slot", "key"}, a feature column of 0 / 1 entries; `one`: the one
                                               position as an int
 A pack is {"kind": "json", "value"} (an answer the arguments alone give: args, params, const, key, args1, spatial_meta,
@@ -400,7 +403,9 @@ def _positions(mut doc: JsonDoc, where: Int, names: Int, mask: Int, one: Bool, t
 
 def _category_positions(mut doc: JsonDoc, table: Int, cx: Int, args: Int, names: Int, one: Bool) -> Int:
     """Category names of the groupby cell column as their codes (the old `_reference_code` / `_groups_codes`),
-    refused in the reference rule's words, the first unknown name standing for {value!r}."""
+    refused in the reference rule's words, the first unknown name standing for {value!r}. The front-end answers this
+    read with `category_codes` (its "in" is an object, never "features"): codes are values, never shifted by an index
+    base, where name_positions' answer is positions in the caller's base (2026-12-16)."""
     var groupby = _arg(doc, args, "groupby")
     var text = _word(doc, _words(doc, table, cx, String("rules"), String("reference_code")), "text").replace(
         "{groupby!r}", _repr(doc, groupby)).replace("{value!r}", "{first}")
