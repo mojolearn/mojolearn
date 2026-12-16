@@ -500,6 +500,44 @@ def column_forward_fit(library: Int, family: Int, state: Int, x: Int, rows: Int,
         raise Error(_last_refusal())
 
 
+#: The C root's forwarded entry number of mojolearn_estimator_set_params (capi/mojolearn_core_capi.mojo `_FW_SET_PARAMS`).
+comptime COLUMN_FORWARD_SET_PARAMS_ENTRY = 36
+
+
+def column_forward_set_seeds(library: Int, state: Int, names: List[String], seeds: List[Int64]) raises:
+    """set_params(name=seed, ...) of C state `state` BY THE LIBRARY THAT MADE IT (`library`), through its
+    mojolearn_estimator_set_params, each value an INT: the seeds a meta-estimator of this library drew for a nested
+    estimator of the other one (core/member_state_ops.mojo `_seed_into`). Refused in words for a library this one does
+    not forward to, and in that set_params' own words. Once per such nested estimator per fit."""
+    if not column_forward_owned(library):
+        raise Error("RuntimeError: mojolearn core: state " + String(state) + " was made by a library this "
+            + member_route_column_name() + " library does not forward to (library word " + String(library) + ")")
+    var address = column_forward_entry(COLUMN_FORWARD_SET_PARAMS_ENTRY, "mojolearn_estimator_set_params",
+                                       COLUMN_FORWARD_ABI_VERSION, column_forward_target(library))
+    var n = len(names)
+    var texts = List[List[UInt8]](capacity=n)
+    var keys = List[Int](capacity=n)
+    for k in range(n):  # small-loop(the seed parameters of one estimator: one to a few)
+        var held = List[UInt8](capacity=names[k].byte_length() + 1)
+        for b in names[k].as_bytes():
+            held.append(b)
+        held.append(UInt8(0))
+        texts.append(held^)
+    for k in range(n):  # small-loop(the same: the addresses, read once every text is in its place)
+        keys.append(Int(texts[k].unsafe_ptr()))
+    var kinds = List[Int64](length=n, fill=Int64(0))  # MOJOLEARN_VALUE_INT
+    var numbers = List[Float64](length=n, fill=0.0)
+    var rc = column_call9(address, state, n, Int(keys.unsafe_ptr()), Int(kinds.unsafe_ptr()),
+                          Int(numbers.unsafe_ptr()), Int(seeds.unsafe_ptr()), 0, 0, 0)
+    _ = len(texts)  # read through the addresses above, as the lists below
+    _ = len(keys)
+    _ = len(kinds)
+    _ = len(numbers)
+    _ = len(seeds)
+    if rc != COLUMN_FORWARD_OK:
+        raise Error(_last_refusal())
+
+
 def column_forward_free(library: Int, family: Int, state: Int):
     """Free C state `state` (member `family`) in the library that made it (`library`: a word `column_forward_owned`
     answers True for), through its mojolearn_member_free; the calling thread's last refusal is kept as it was. Never

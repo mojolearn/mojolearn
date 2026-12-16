@@ -24,7 +24,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV22`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV23`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -384,6 +384,41 @@ def _hold_alive(lock: MutPointer[Int64, MutUntrackedOrigin], handle: Int) -> Boo
         held = False
     shared_slot_unlock(lock)
     return held
+
+
+def member_state_hold_held(handle: Int) -> Bool:
+    """One more holder of a live state, or of one its caller freed while another state holds it (`_hold_alive`); the
+    caller lets go with `member_state_unhold`. False: nothing to hold. Never raises. For a fit that puts another state in
+    a named one's place and back (core/member_state_ops.mojo `member_seed_begin`)."""
+    if handle <= 0:
+        return False
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        return _hold_alive(rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr()), handle)
+    except:
+        return False
+
+
+def member_state_hold_more(entry: MemberStatePtr, want: List[Int]):
+    """`entry` also HOLDS each state of `want` it does not hold yet (the streams its seed parameters name,
+    core/seed_stream.mojo `seed_handles`), let go with the rest at its release; what it held stays held. A state that is
+    gone is skipped: the draw refuses it in words. Never raises. Nothing for an empty `want`."""
+    if len(want) == 0:
+        return
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        for k in range(len(want)):  # small-loop(the streams one state names: one to a few)
+            shared_slot_lock(lock)
+            var have = _has_int(entry[].held, want[k])
+            shared_slot_unlock(lock)
+            if have or not _hold_alive(lock, want[k]):
+                continue
+            shared_slot_lock(lock)
+            entry[].held.append(want[k])
+            shared_slot_unlock(lock)
+    except:
+        pass
 
 
 def member_state_keep_owned(handle: Int, held: Int) raises:
