@@ -1,7 +1,7 @@
 diff --git a/tokenizer/gpu/bpe_gpu.mojo b/tokenizer/gpu/bpe_gpu.mojo
 --- a/tokenizer/gpu/bpe_gpu.mojo
 +++ b/tokenizer/gpu/bpe_gpu.mojo
-@@ -56,6 +56,7 @@ device-resident are read in place; the result (ids or bytes, counts, the state w
+@@ -75,6 +75,7 @@
  once, after the last kernel. No host step inside the call touches the data.
  """
  from std.atomic import Atomic
@@ -9,10 +9,10 @@ diff --git a/tokenizer/gpu/bpe_gpu.mojo b/tokenizer/gpu/bpe_gpu.mojo
  from max.gpu import block_dim, block_idx, thread_idx
  from max.gpu.host import DeviceBuffer, DeviceContext
  
-@@ -455,7 +456,10 @@ def _merge_run(
-                     if p >= 0:
-                         break
-                 r = p
+@@ -501,7 +502,10 @@ def _merge_run(
+         var best_at = -1
+         for k in range(nb - 2):
+             var r = Int(bnd[ro + k])
 -            if r >= 0 and (best_at < 0 or r < best_rank):
 +            var better = r < best_rank
 +            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the HIGHEST-rank adjacent pair merges first (every merged piece is still a token), the GPU bindings only
@@ -24,15 +24,15 @@ diff --git a/tokenizer/gpu/bpe_gpu.mojo b/tokenizer/gpu/bpe_gpu.mojo
 diff --git a/tokenizer/gpu/bpe_train_gpu.mojo b/tokenizer/gpu/bpe_train_gpu.mojo
 --- a/tokenizer/gpu/bpe_train_gpu.mojo
 +++ b/tokenizer/gpu/bpe_train_gpu.mojo
-@@ -49,6 +49,7 @@
- each run), then a prefix sum and a copy to close the gaps: more launches in every merge and a second buffer of ids."""
+@@ -51,6 +51,7 @@
+ ids. The parts take 40 bytes each, for 1024 ids."""
  from std.atomic import Atomic, Ordering
  from std.memory import stack_allocation
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the define test below
  from max.gpu import block_idx, thread_idx
  from max.gpu.host import DeviceBuffer, DeviceContext
  from max.gpu.memory import AddressSpace
-@@ -463,6 +464,9 @@ def gpu_train_select_kernel(
+@@ -620,6 +621,9 @@ def gpu_train_select_kernel(
          st.unsafe_store(S_NSEL, Int32(0))
          return
      var best = sk[0]
