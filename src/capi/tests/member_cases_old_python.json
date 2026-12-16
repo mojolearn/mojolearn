@@ -755,6 +755,22 @@
     {"method": "lr_at", "on": "$p", "values": [{"key": "t", "kind": "int", "integer": 300}], "expect": [{"of": "lr", "same_as": "$a3.lr"}]},
     {"method": "lr_at", "on": "$p", "values": [{"key": "t", "kind": "int", "integer": 600}], "expect": [{"of": "lr", "same_as": "$a4.lr"}]}
    ]},
+  {"name": "py_imported_tree_leaves_are_int32_and_strict_shape_is_a_column", "fixture": "test_catboost_import.py test_catboost_path_and_text_with_mixed_features, the presented forms: pred_leaf answers int32 leaf indices (n, n_trees), output_margin float32 (n,) and with strict_shape (n, 1); the model is tests/native/parity_b_trees_check.mojo `_xgb` (two stumps), whose leaves of X = [[.25, -1], [.75, 1], [NaN, 0], [.5, NaN]] are [[1, 1], [2, 2], [1, 2], [2, 2]] by its splits (feature 0 < .5 left, NaN left; feature 1 < 0 left, NaN right)",
+   "estimator": "ImportedTreeModel", "construct": [{"param": "model_str", "kind": "str", "value": "{\"learner\":{\"learner_model_param\":{\"base_score\":\"5E-1\",\"num_class\":\"0\",\"num_feature\":\"2\"},\"objective\":{\"name\":\"binary:logistic\"},\"gradient_booster\":{\"name\":\"gbtree\",\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"2\"},\"tree_info\":[0,0],\"trees\":[{\"left_children\":[1,-1,-1],\"right_children\":[2,-1,-1],\"split_indices\":[0,0,0],\"split_conditions\":[5E-1,1E0,-1E0],\"default_left\":[1,0,0],\"split_type\":[0,0,0]},{\"left_children\":[1,-1,-1],\"right_children\":[2,-1,-1],\"split_indices\":[1,0,0],\"split_conditions\":[0E0,2.5E-1,-2.5E-1],\"default_left\":[0,0,0],\"split_type\":[0,0,0]}]}}},\"version\":[2,0,3]}"}],
+   "calls": [
+    {"method": "predict", "values": [{"key": "pred_leaf", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.25, -1, 0.75, 1, "nan", 0, 0.5, "nan"]}],
+     "expect": [{"of": "", "dtype": "I32", "shape": [4, 2], "values": [1, 1, 2, 2, 1, 2, 2, 2]}]},
+    {"method": "predict", "values": [{"key": "output_margin", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.25, -1, 0.75, 1, "nan", 0, 0.5, "nan"]}],
+     "expect": [{"of": "", "dtype": "F32", "shape": [4]}]},
+    {"method": "predict", "values": [{"key": "output_margin", "kind": "bool", "integer": 1}, {"key": "strict_shape", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.25, -1, 0.75, 1, "nan", 0, 0.5, "nan"]}],
+     "expect": [{"of": "", "dtype": "F32", "shape": [4, 1]}]}
+   ]},
+  {"name": "py_a_malformed_catboost_json_is_a_value_error_auto", "fixture": "test_catboost_import.py test_catboost_malformed_json_reaches_python_as_value_error[auto]: ImportedTreeModel(model_str='{\"features_info\":{', format='auto') is refused as a ValueError",
+   "estimator": "ImportedTreeModel", "construct": [{"param": "model_str", "kind": "str", "value": "{\"features_info\":{"}, {"param": "format", "kind": "str", "value": "auto"}],
+   "refusal": {"prefix": "ValueError"}},
+  {"name": "py_a_malformed_catboost_json_is_a_value_error_catboost", "fixture": "test_catboost_import.py test_catboost_malformed_json_reaches_python_as_value_error[catboost]: the same text with format='catboost' is refused as a ValueError",
+   "estimator": "ImportedTreeModel", "construct": [{"param": "model_str", "kind": "str", "value": "{\"features_info\":{"}, {"param": "format", "kind": "str", "value": "catboost"}],
+   "refusal": {"prefix": "ValueError"}},
   {"name": "py_chem_fingerprint_counts_and_descriptors", "fixture": "test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes, the old test's literals, RDKit's definitions: Morgan counts at radius 2 of ethanol CCO (and the same molecule written OCC) total 6 identifiers, 9 with the redundant environments kept (3 atoms x radii 0, 1, 2); path counts (1 to 7 bonds) of propane CCC total 3 (two 1-bond paths, one 2-bond path) and of benzene 30; the packed bits are fp_size / 8 = 128 bytes a molecule as uint8; NumHDonors and HeavyAtomCount of ethanol 1 and 3, of acetamide CC(N)=O 1 and 4",
    "calls": [
     {"function": "chem.morgan_fingerprint", "values": [{"key": "radius", "kind": "int", "integer": 2}, {"key": "fp_size", "kind": "int", "integer": 1024}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [3], "data": ["CCO", "CCN", "c1ccccc1O"]}],

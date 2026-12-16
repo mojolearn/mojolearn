@@ -2357,6 +2357,25 @@ def test_cached_call_retries_only_a_prewrite_stale_form(monkeypatch):
     assert calls == ["call"]  # any other refusal is raised, never retried
 
 
+def test_an_imported_models_file_text_and_mixed_rows_reach_the_core():
+    # (old test_catboost_import.py, the Python half: the path and the text go as the core's TEXT values, rows of
+    # numbers and UTF-8 text, as lists or an object matrix, go as ONE table X, and predict's keywords as given; the
+    # model's answers are the core's: src/checks/native_tests/xtrees_tree_import_check.mojo
+    # test_catboost_exported_models, tests/native/parity_b_trees_check.mojo, member_cases_old_python.json
+    # py_imported_tree_* and py_a_malformed_catboost_json_*)
+    from_path = ml.ImportedTreeModel(model_file="/models/onehot.json")
+    assert "text=/models/onehot.json" in line(last_call(), "value model_file")
+    ml.ImportedTreeModel(model_str="{}", format="catboost")
+    assert "kind=TEXT" in line(last_call(), "value model_str") and "text=catboost" in line(last_call(), "value format")
+    rows = [[0, "rouge"], [0, "blå"], [1, "緑"], [0, "new"]]
+    for X in (rows, np.array(rows, dtype=object)):
+        from_path.predict(X, output_margin=True, strict_shape=True)
+        record = call("stub.last")
+        got = line(record, "array X")
+        assert "layout=table" in got and "shape=4x2" in got, got
+        assert "kind=BOOL" in line(record, "value output_margin") and "kind=BOOL" in line(record, "value strict_shape")
+
+
 def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
     # a str where a list of str is taken, is no array: refused in Python's words before any C call; the descriptors'
