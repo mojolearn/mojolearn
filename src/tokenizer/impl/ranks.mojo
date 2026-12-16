@@ -148,7 +148,10 @@ def load_rank_table(path: String) raises -> RankTable:
     means the table is not a well-formed rank table, and continuing would
     produce a mismatch report that blames the merge loop.
     """
-    # the file's bytes checked as text once, here (core/text_utf8.mojo `text_of_file`): a refusal below quotes its lines
+    # the file's bytes checked as text once, here (core/text_utf8.mojo `text_of_file`). The whole file is checked
+    # because the parse below reads every byte of it and discards none (each line is a decimal rank, a tab and hex
+    # digits; no comment): a byte above 127 was always refused, by the rank's or the hex digit's refusal, and is now
+    # refused naming the file and the byte
     var bytes = List[UInt8]()
     with open(path, "r") as f:
         bytes = f.read_bytes()
