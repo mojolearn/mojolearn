@@ -115,6 +115,10 @@ def optimizer_case(ctx: DeviceContext, n: Int, dimensions: Int, zeros: Bool) rai
             Float32(1.0), Float32(1.57694346), Float32(0.89506088), UInt64(29),
         )
         bits(fast_expected, fast_actual, tag + ".jacobi")
+    else:
+        # said, never silent: the FAST pair is checked only by a fast build of this program (there `.dispatch`
+        # below runs the FAST optimizers too); this build's `.serial` and `.dispatch` check the identical pair
+        print("UMAP_FAST_DIRECT_NOT_IN_THIS_BUILD", tag + ".jacobi")
     var dispatched_dense = optimize_layout(ctx, initial, dense.weights, n, dimensions, 4)
     var dispatched_sparse = optimize_sparse_layout(ctx, initial, sparse, n, dimensions, 4)
     bits(dispatched_dense, dispatched_sparse, tag + ".dispatch")
