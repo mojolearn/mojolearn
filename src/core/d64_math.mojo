@@ -26,7 +26,7 @@ from core.d64_words import (
     dabs, dfloor, dfrom_int,
 )
 from checks.numerics import identical_pow64
-from core.d64_words_fast import CF_D64_DEVICE_NATIVE, d64f_pow
+from core.classical_fast_nvamd import CF_D64_DEVICE_NATIVE  # the fast form is imported inside the branch it gates
 
 comptime D64_PI = UInt64(0x400921FB54442D18)
 comptime D64_LN10 = UInt64(0x40026BB1BBB55516)
@@ -68,6 +68,7 @@ comptime _I0_STOP = UInt64(0x3C90000000000000)
 def dpow(x: D64, p: D64) -> D64:
     """x ** p: `portable_pow64` (host: `identical_pow64`; kernel: `sf64_pow`, its statement-for-statement copy)."""
     comptime if CF_D64_DEVICE_NATIVE and is_gpu():
+        from core.d64_words_fast import d64f_pow
         return d64f_pow(x, p)
     elif is_gpu():
         return sf64_pow(x, p)

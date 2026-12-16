@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MCD_BMMA (lane/apple-fast-w2-mcd2, 2026-10-04, DEFAULT in FAST +
 Apple; the _OFF rollback was deleted 2026-11-15): ONE launch of the matrix-unit GEMM over every candidate of an

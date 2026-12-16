@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE `fast` BODIES OF THE SEQUENCE LANE'S GEMM REDUCTION AND RECURRENT-CELL MATH (lane fast-neural, 2026-12-02).
 

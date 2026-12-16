@@ -57,7 +57,6 @@ from max.gpu.sync import barrier
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, pinned_mul_f32
 from x_decomp.cells import F32Ptr
-from x_decomp.device import _down, _p, _up, xd_ctx
 
 # TOMBSTONE: MOJOLEARN_SVD_QFIX (DROPPED-slower) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: svd's TSQR route keeping every direction above 2^-40 s_0 (was 2^-20) with a Householder QR of U_R; svd taxi 48.54 -> 54.96 ms (+13.2%), istella +0.3%, no quality gain (rab5-svd).
@@ -139,31 +138,6 @@ def lu_resid_ff_kernel(a: F32Ptr, x: F32Ptr, b: F32Ptr, r: F32Ptr, n_in: Int32, 
                 r.unsafe_store(i * nrhs + c, d[0] + (d[1] - sl[q]))
 
 
-def lu_resid_run(pa: F32Ptr, px: F32Ptr, pb: F32Ptr, pr: F32Ptr, n: Int, nrhs: Int) raises -> Int:
-    """Host r = b - a x (float-float residual, rounded once); a n x n,
-    x / b / r n x nrhs, row major host float32 buffers. Returns n."""
-    if n <= 0 or nrhs <= 0 or n * n > 2147483647 or n * nrhs > 2147483647:
-        raise Error("x_decomp: lu_resid needs 0 < n, nrhs and n * n inside Int32")
-    var ctx = xd_ctx()
-    var da = _up(ctx, pa, n * n)
-    var dx = _up(ctx, px, n * nrhs)
-    var db = _up(ctx, pb, n * nrhs)
-    var dr = ctx.enqueue_create_buffer[DType.float32](n * nrhs)
-    var cols = (nrhs + QF_RT - 1) // QF_RT
-    var per = max(1, QF_LAUNCH_CELLS // max(1, n * nrhs))
-    var row0 = 0
-    while row0 < n:
-        var rows = min(per, n - row0)
-        ctx.enqueue_function[lu_resid_ff_kernel](
-            _p(da), _p(dx), _p(db), _p(dr), Int32(n), Int32(nrhs), Int32(row0),
-            grid_dim=(rows, cols, 1), block_dim=(QF_TPB, 1, 1),
-        )
-        ctx.synchronize()
-        row0 += rows
-    _down(ctx, dr, pr, n * nrhs)
-    ctx.synchronize()
-    _ = da^
-    _ = dx^
-    _ = db^
-    _ = dr^
-    return n
+# (`lu_resid_run`, the host-buffer residual of LU_QFIX, is in the fast-only x_decomp/qfix_fast.mojo:
+# x_decomp/descriptor_resident.mojo imports it inside its `comptime if LU_QFIX`. The kernel above stays here: the
+# resident LU solve launches it behind a run-time flag in code an identical build compiles.)

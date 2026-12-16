@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """LatentDirichletAllocation's E-step and sufficient statistics in ONE launch
 (lane apple-fast-nb, 2026-10-02). FAST + Apple ONLY, default on (the _OFF
@@ -29,14 +30,12 @@ norm_phi row lives in threadgroup memory; LFS_V_CAP is what the threadgroup
 page holds). Past them the entry returns 0 and
 Python keeps main's chain.
 """
-from core.classical_fast_nvamd import CF_LDA_FUSED_SS
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.host import DeviceContext
 from max.gpu.sync import barrier
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
+from checks.numerics import ftz, identical_mul_add
 from x_decomp.cells import F32Ptr, add, mul, sub, div0, exp_c, digamma
 from x_decomp.device import TPB, _blocks, xd_ctx
 from x_decomp.resident import _ptr, pool_alloc, pool_free
@@ -45,9 +44,9 @@ from x_decomp.resident import _ptr, pool_alloc, pool_free
 #: LDA taxi-zones 2,721 -> 1,509 ms, -44.5%, perplexity 45.22 same).
 # TOMBSTONE: MOJOLEARN_LDA_FUSED_SS_OFF (old path: main's chain; EXP:416 KEPT a7b8b9513 on FAST + Apple, the one vendor FAST runs on, so no other vendor is owed) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at d203a04705.
 # Restore: git apply experiments/removed/MOJOLEARN_LDA_FUSED_SS_OFF.patch; record in docs/TOMBSTONES.md.
-# lane fast-2-classical (2026-12-02): `or CF_LDA_FUSED_SS` opens this Apple-measured route on the NVIDIA and AMD fast set
-# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime LDA_FUSED_SS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_LDA_FUSED_SS
+# (LDA_FUSED_SS is defined in the shared x_decomp/fast_gates.mojo, which every build reads; this module is fast-only
+# and imports it from there.)
+from x_decomp.fast_gates import LDA_FUSED_SS
 #: Lanes per document (one SIMD group).
 comptime LFS_TPD = 32
 #: Documents per block.

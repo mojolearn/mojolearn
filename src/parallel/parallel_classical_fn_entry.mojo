@@ -254,18 +254,8 @@ def _param(entry: MemberStatePtr, key: String) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
-def _fast_word(mode: SchemaValue, refusal: String) raises:
-    """fast-refusals (2026-12-07): a `fast` library's mode rule for every driver: absent, or exactly 'fast' (this
-    library's own word). The IDENTICAL-only rule existed for the bit contract, which `fast` does not carry; the
-    driver's multi-device step itself refuses in plain words where `fast` has no kernel for it (cholesky, solver,
-    svm, hierarchy, gbdt, the pinned Gram outputs). A model worded 'identical' belongs to the identical library."""
-    if mode.kind == SCHEMA_VALUE_NONE:
-        return
-    if mode.kind == SCHEMA_VALUE_TEXT and mode.text == "fast":
-        return
-    if mode.kind == SCHEMA_VALUE_TEXT and mode.text == "identical":
-        raise Error(String(MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT))
-    raise Error("ValueError: " + refusal)
+# `_fast_word` (a `fast` library's mode rule for every driver) is in parallel/parallel_classical_fn_entry_fast.mojo
+# (fast-only), imported inside each `comptime if MEMBER_ROUTE_MODE != 1` branch that calls it.
 
 
 def _identical_word(entry: MemberStatePtr, refusal: String) raises:
@@ -273,6 +263,7 @@ def _identical_word(entry: MemberStatePtr, refusal: String) raises:
     model's own word): absent, or exactly 'identical'. In a `fast` library (compile time): `_fast_word`."""
     var mode = _param(entry, "numeric_mode")
     comptime if MEMBER_ROUTE_MODE != 1:
+        from parallel.parallel_classical_fn_entry_fast import _fast_word
         _fast_word(mode, refusal)
         return
     if mode.kind == SCHEMA_VALUE_NONE:
@@ -292,6 +283,7 @@ def _answered_word(entry: MemberStatePtr, refusal: String, family: Int) raises:
     (compile time): `_fast_word`."""
     var mode = _param(entry, "numeric_mode")
     comptime if MEMBER_ROUTE_MODE != 1:
+        from parallel.parallel_classical_fn_entry_fast import _fast_word
         _fast_word(mode, refusal)
         return
     if mode.kind == SCHEMA_VALUE_NONE:
@@ -967,6 +959,7 @@ def _fit_arima(a: _IP, q: _IP, devices: List[Int]) raises:
     # own owner, so the split runs in `fast` too)
     var mode = _param(entry, "numeric_mode")
     comptime if MEMBER_ROUTE_MODE != 1:
+        from parallel.parallel_classical_fn_entry_fast import _fast_word
         _fast_word(mode, "parallel ARIMA requires IDENTICAL numeric mode")
     else:
         if mode.kind != SCHEMA_VALUE_NONE and (mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(

@@ -5,7 +5,7 @@
 # `_dev_dsum_sq`, `_dev_lanczos`, `_dev_eigh_tridiag`, `_dev_graph_*` and the
 # Apple FAST ordered LLE cells on typed words, with the same checks; the
 # shared ones in x_decomp/descriptor_mani_ops.mojo on DevExec.
-from gemm.afn_apple_fast import AFN_GEMM_APPLE
+from gemm.afn_apple_gate import AFN_GEMM_APPLE
 from x_decomp.device import DevExec
 from x_decomp.resident import dev_trisolve_run
 from x_decomp.select_dev import dev_dsum_sq_run

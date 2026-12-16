@@ -51,13 +51,8 @@ def op_chunk_sumsq(t: Int, a: Args):
     st(a.p1, a.i2 + t, sumsq_fold(a.p0, a.i3 + t, cnt, T))
 
 
-@always_inline
-def _psum(p: FP, n: Int) -> Float32:
-    """The partials p[0:n] added in order."""
-    var s = Float32(0.0)
-    for k in range(n):
-        s = add(s, ld(p, k))
-    return s
+# `_psum` (the partials added in order, the fast body of `_sumsq_or_parts`) is in sequence/adafactor_fast.mojo
+# (fast-only), imported inside that function's fast branch.
 
 
 # ------------------------------------------------------------------ IDENTICAL blocked norms
@@ -113,6 +108,7 @@ def _sumsq_or_parts(p: FP, start: Int, n: Int, parts: FP, n_parts: Int) -> Float
     LAMB never passes them under IDENTICAL): the block partials of
     op_af_blk_sumsq added ascending."""
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.adafactor_fast import _psum
         if n_parts > 0:
             return _psum(parts, n_parts)
     else:

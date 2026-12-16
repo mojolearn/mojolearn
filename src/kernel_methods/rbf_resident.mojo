@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """lane apple-fast-w2-kfeat (2026-10-04): RBFSampler.fit_transform in ONE
 binding call, DEFAULT in FAST + Apple.
@@ -28,10 +29,7 @@ the same order on the same words: every output bit is main's. A NaN or
 infinity in X raises main's transform message after that wait (the outputs
 are then never handed out).
 """
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.classical_fast_nvamd import CF_RBF_RESIDENT
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.device_pool import pool_give, pool_take
 from core.device_scan import (
     NONFINITE_NONE,
@@ -42,7 +40,7 @@ from core.device_scan import (
     nonfinite_partial_kernel,
     min_partials_kernel,
 )
-from gemm.afn_apple_fast import AFN_GEMM_FP32_MMA, afn_gemm_fp32_into
+from gemm.afn_apple_gate import AFN_GEMM_FP32_MMA, afn_gemm_fp32_into
 from gemm.checks.gemm_identical import _fast_vendor_gemm, identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_NN
 from kernel_methods.checks.km_sabotage import KMSAB_NONE
@@ -69,10 +67,9 @@ from core.ctx_key import ctx_cache_key
 # Restore: git apply experiments/removed/MOJOLEARN_KM_FAST_RBF_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_FAMILY_CTX_PER_CALL (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 26b4b3147a.
 # Restore: git apply experiments/removed/MOJOLEARN_FAMILY_CTX_PER_CALL.patch; record in docs/TOMBSTONES.md.
-# lane fast-classical (2026-12-02): `or CF_RBF_RESIDENT` opens it (and STAGED / PIPE, which follow it) on the
-# NVIDIA and AMD fast set by default (fast default by
-# reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). The GEMM there is `_fast_vendor_gemm` (AFN_GEMM_FP32_MMA is Apple only).
-comptime KM_FAST_RBF_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RBF_RESIDENT
+# (KM_FAST_RBF_RESIDENT, with its measurement, is defined in the shared leaf kernel_methods/rbf_resident_gate.mojo,
+# which every build reads; this module is fast-only and imports it from there.)
+from kernel_methods.rbf_resident_gate import KM_FAST_RBF_RESIDENT
 
 
 # KM_FAST_RBF_STAGED, FAST+Apple DEFAULT (wherever KM_FAST_RBF_RESIDENT is).
