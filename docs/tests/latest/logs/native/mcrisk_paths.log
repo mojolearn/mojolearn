@@ -1,8 +1,10 @@
+3235869 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x529b80000000, nodemask=1)
+3235869 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bc5c0000000, nodemask=2)
 MCRISK_PATHS digest 16654135819720712981
 PASS mcrisk paths_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_paths.mojo 
-    PASS [ 8843.983 ] test_mcrisk_paths
+    PASS [ 449.252 ] test_mcrisk_paths
 --------
-Summary [ 8843.983 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 449.252 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

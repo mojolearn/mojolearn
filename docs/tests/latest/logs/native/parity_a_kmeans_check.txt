@@ -5,11 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 28672
 --- first error ---
+3171386 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7019c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_kmeans_check.mojo 
-    PASS [ 4.092 ] test_kmeans_metric_code_refusal
+    PASS [ 3.395 ] test_kmeans_metric_code_refusal
 --------
-Summary [ 4.092 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.395 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

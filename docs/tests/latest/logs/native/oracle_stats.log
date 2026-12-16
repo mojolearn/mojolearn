@@ -1,8 +1,8 @@
-1602045 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b29c0000000, nodemask=2)
-1602336 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x512740000000, nodemask=1)
+3427674 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39d980000000, nodemask=2)
+3427674 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33a500000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_stats.mojo 
-    PASS [ 5.737 ] test_stats_oracle
+    PASS [ 12.522 ] test_stats_oracle
 --------
-Summary [ 5.737 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.522 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -7,12 +7,12 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 22528
 --- first error ---
-2072666 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x502240000000, nodemask=1)
-2072666 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b86c0000000, nodemask=2)
+3721836 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aab80000000, nodemask=2)
+3721836 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1303c0000000, nodemask=1)
 
 Running 2 tests for bin/tslink-inc/native/parity_a_tail4_check_suite.mojo 
-    PASS [ 831.610 ] test_long_tail_four
-    PASS [ 0.035 ] test_check_codec_known_vectors
+    PASS [ 889.170 ] test_long_tail_four
+    PASS [ 0.039 ] test_check_codec_known_vectors
 --------
-Summary [ 831.645 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 889.210 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

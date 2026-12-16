@@ -5,11 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 28672
 --- first error ---
+3237833 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x590900000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_neuralops.mojo 
-    PASS [ 13.593 ] test_neuralops_oracle
+    PASS [ 4.946 ] test_neuralops_oracle
 --------
-Summary [ 13.593 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.946 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

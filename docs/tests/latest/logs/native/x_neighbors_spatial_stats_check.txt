@@ -5,20 +5,20 @@ seconds: 1
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 26624
 --- first error ---
-    PASS [ 0.027 ] test_order_and_correction
-    PASS [ 0.103 ] test_permutations
-    PASS [ 0.015 ] test_refusals
-    PASS [ 0.072 ] test_ripley_k_corrections_hand_checked
-    PASS [ 9.345 ] test_ripley_g_and_f
-    PASS [ 0.064 ] test_nhood_enrichment
-    PASS [ 0.027 ] test_co_occurrence_hand_checked
-    PASS [ 20.267 ] test_ripley_edge_weights
-    PASS [ 6.021 ] test_ripley_grid_pairs
-    PASS [ 3.076 ] test_co_occurrence_grid
-    PASS [ 9.544 ] test_ripley_fg_grid
-    PASS [ 22.981 ] test_ripley_hull_blocks
+    PASS [ 0.051 ] test_order_and_correction
+    PASS [ 0.194 ] test_permutations
+    PASS [ 0.029 ] test_refusals
+    PASS [ 0.159 ] test_ripley_k_corrections_hand_checked
+    PASS [ 0.702 ] test_ripley_g_and_f
+    PASS [ 0.114 ] test_nhood_enrichment
+    PASS [ 0.051 ] test_co_occurrence_hand_checked
+    PASS [ 12.964 ] test_ripley_edge_weights
+    PASS [ 5.632 ] test_ripley_grid_pairs
+    PASS [ 3.787 ] test_co_occurrence_grid
+    PASS [ 10.108 ] test_ripley_fg_grid
+    PASS [ 8.275 ] test_ripley_hull_blocks
 --------
-Summary [ 71.704 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 42.325 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

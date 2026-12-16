@@ -1,8 +1,9 @@
-2068123 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b1640000000, nodemask=2)
+3714018 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58b080000000, nodemask=2)
+3714457 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5234c0000000, nodemask=1)
 
 Running 2 tests for bin/tslink-inc/native/lock_device_forecast_x_check.mojo 
-    PASS [ 4.842 ] test_croston_classic_threads
-    PASS [ 3.018 ] test_croston_sba_threads
+    PASS [ 9.374 ] test_croston_classic_threads
+    PASS [ 2.488 ] test_croston_sba_threads
 --------
-Summary [ 7.860 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11.863 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

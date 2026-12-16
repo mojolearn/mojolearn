@@ -1,6 +1,8 @@
+3175002 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5236c0000000, nodemask=1)
+3175014 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a9300000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_kpca_native.mojo 
-    PASS [ 289.872 ] test_kpca_native
+    PASS [ 187.244 ] test_kpca_native
 --------
-Summary [ 289.872 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 187.244 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

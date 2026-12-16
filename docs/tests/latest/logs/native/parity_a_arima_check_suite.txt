@@ -5,13 +5,13 @@ seconds: 5
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 19484
+maxrss_kb: 24576
 --- first error ---
-2071370 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ab480000000, nodemask=2)
-2071491 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x110940000000, nodemask=1)
+3719639 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a4940000000, nodemask=2)
+3719820 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x133c00000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_arima_check_suite.mojo 
-    PASS [ 4323.860 ] test_arima
+    PASS [ 4122.775 ] test_arima
 --------
-Summary [ 4323.860 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4122.775 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

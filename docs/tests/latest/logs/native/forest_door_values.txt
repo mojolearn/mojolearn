@@ -1,21 +1,20 @@
 check: forest_door_values
 own_sha256: fde65581a04aef6c25b1676486bbe9aa51b55a6ae30c4b78e2104f5d7d08c51e
 rc: 0
-seconds: 2
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-3564797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ac4c0000000, nodemask=2)
-3564797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x735c80000000, nodemask=1)
+3172421 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x590540000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_forest_door_values.mojo 
-    PASS [ 0.049 ] test_features_fraction
-    PASS [ 0.037 ] test_rf_request
-    PASS [ 0.019 ] test_et_request
-    PASS [ 0.028 ] test_target_check
+    PASS [ 0.037 ] test_features_fraction
+    PASS [ 0.027 ] test_rf_request
+    PASS [ 0.017 ] test_et_request
+    PASS [ 0.016 ] test_target_check
     PASS [ 0.007 ] test_routes
 --------
-Summary [ 0.140 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.106 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -5,13 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 30720
 --- first error ---
-2072227 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39f380000000, nodemask=2)
-2072539 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32f0c0000000, nodemask=1)
+3436320 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58a840000000, nodemask=2)
+3436344 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x311100000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_meta_runs_gil_free.mojo 
-    PASS [ 8.740 ] test_meta_runs_gil_free
+    PASS [ 22.830 ] test_meta_runs_gil_free
 --------
-Summary [ 8.740 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.830 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

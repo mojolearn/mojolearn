@@ -1,20 +1,20 @@
 check: training_autograd_save_resume
 own_sha256: 051b3951f116ad981da8612981044ec0a39bdccf5e5a12631787e8b7600b5861
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-1593315 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x328b40000000, nodemask=1)
+3412578 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a2ec0000000, nodemask=2)
 PASS SAVE_RESUME checkpoint keeps the passed floats
-1593445 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ae640000000, nodemask=2)
+3412989 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x124ec0000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_training_autograd_save_resume.mojo 
-    PASS [ 29.818 ] test_checkpoint_keeps_passed_floats
-    PASS [ 17.543 ] test_sequential_save_resume
-    PASS [ 3.275 ] test_session_save_resume
+    PASS [ 6.680 ] test_checkpoint_keeps_passed_floats
+    PASS [ 23.527 ] test_sequential_save_resume
+    PASS [ 7.060 ] test_session_save_resume
 --------
-Summary [ 50.637 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 37.267 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,27 +1,27 @@
-2074749 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b6c00000000, nodemask=2)
-2074868 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x123980000000, nodemask=1)
+3722542 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1174c0000000, nodemask=1)
+3722542 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b2300000000, nodemask=2)
 
 Running 20 tests for bin/tslink-inc/native/parity_b_devices2_check.mojo 
-    PASS [ 83.239 ] test_ensemble_default_device
-    PASS [ 79.462 ] test_ensemble_cpu_device
-    PASS [ 18.837 ] test_member_follows_ensemble
-    PASS [ 43.676 ] test_gbdt_cpu_device
-    PASS [ 38.684 ] test_later_cpu_device
-    PASS [ 0.056 ] test_two_devices_same_bits
-    PASS [ 0.025 ] test_set_params_moves_fit
-    PASS [ 6.393 ] test_explainer_cpu_model
-    PASS [ 242.618 ] test_arima_cpu
-    PASS [ 529.780 ] test_autoarima_cpu
-    PASS [ 0.060 ] test_fitted_on_other_device
-    PASS [ 3.117 ] test_hw_cpu_device
-    PASS [ 3.477 ] test_hw_default_device
-    PASS [ 0.034 ] test_hw_explicit_gpu
-    PASS [ 2.377 ] test_hw_interleave
-    PASS [ 4.391 ] test_hw_construct_again
-    PASS [ 14.788 ] test_hw_saved_model
-    PASS [ 0.078 ] test_column_cpu_words
-    PASS [ 0.027 ] test_scaler_cpu_bytes
-    PASS [ 0.022 ] test_select_cpu_device
+    PASS [ 97.910 ] test_ensemble_default_device
+    PASS [ 118.111 ] test_ensemble_cpu_device
+    PASS [ 34.073 ] test_member_follows_ensemble
+    PASS [ 38.771 ] test_gbdt_cpu_device
+    PASS [ 33.152 ] test_later_cpu_device
+    PASS [ 0.062 ] test_two_devices_same_bits
+    PASS [ 0.028 ] test_set_params_moves_fit
+    PASS [ 7.089 ] test_explainer_cpu_model
+    PASS [ 190.927 ] test_arima_cpu
+    PASS [ 549.819 ] test_autoarima_cpu
+    PASS [ 0.076 ] test_fitted_on_other_device
+    PASS [ 1.541 ] test_hw_cpu_device
+    PASS [ 1.837 ] test_hw_default_device
+    PASS [ 0.046 ] test_hw_explicit_gpu
+    PASS [ 3.110 ] test_hw_interleave
+    PASS [ 2.101 ] test_hw_construct_again
+    PASS [ 14.728 ] test_hw_saved_model
+    PASS [ 0.054 ] test_column_cpu_words
+    PASS [ 0.025 ] test_scaler_cpu_bytes
+    PASS [ 0.020 ] test_select_cpu_device
 --------
-Summary [ 1071.149 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 1093.491 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

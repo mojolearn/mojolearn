@@ -1,17 +1,17 @@
 check: spectral_rbf
 own_sha256: 8eac46cec636330fd678d59aa08298f533beaf0f2624bee5153ebab33a170df7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 28672
 --- first error ---
-1615836 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b4280000000, nodemask=2)
+3413568 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5800c0000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_spectral_rbf.mojo 
-    PASS [ 7.584 ] test_ownership
-    PASS [ 7.108 ] test_numerical
+    PASS [ 0.932 ] test_ownership
+    PASS [ 4.068 ] test_numerical
 --------
-Summary [ 14.692 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 5.000 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,17 @@
 check: solver_estimators_ops
 own_sha256: f212f594ebb9cda36a942b3be4cf981937f49d02c703102775ee9c2dff5060fa
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 28672
 --- first error ---
+3211674 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b62c0000000, nodemask=2)
+3211684 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30e380000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_solver_estimators_ops.mojo 
-    PASS [ 10.325 ] test_cases
+    PASS [ 1.242 ] test_cases
 --------
-Summary [ 10.325 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.242 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

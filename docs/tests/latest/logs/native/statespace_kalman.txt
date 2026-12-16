@@ -1,17 +1,16 @@
 check: statespace_kalman
 own_sha256: 901aca0e28d0312191b8cec21daca1b8a029e9a3c8eec4a3d378d8ab29b43efa
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-3541368 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x324100000000, nodemask=1)
-3541368 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3af380000000, nodemask=2)
+3239370 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ac0c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_statespace_kalman.mojo 
-    PASS [ 292.382 ] test_statespace_kalman
+    PASS [ 148.864 ] test_statespace_kalman
 --------
-Summary [ 292.382 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 148.864 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

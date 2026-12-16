@@ -1,16 +1,18 @@
 check: spectral_dense
 own_sha256: 3a814f0a12e148e8884cca7f782b55f5ce5bd0cc47110dcca39bfd280a033d3c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 26624
 --- first error ---
+3231854 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a0380000000, nodemask=2)
+3231859 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x533e40000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_spectral_dense.mojo 
-    PASS [ 2.357 ] test_coo
-    PASS [ 7.166 ] test_affinity
+    PASS [ 2.923 ] test_coo
+    PASS [ 0.803 ] test_affinity
 --------
-Summary [ 9.523 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.727 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,8 @@
+3221907 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3adc00000000, nodemask=2)
+3221918 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x511c80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_geostat_check.mojo 
-    PASS [ 6.487 ] test_geostat_refusals
+    PASS [ 1.100 ] test_geostat_refusals
 --------
-Summary [ 6.487 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.100 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

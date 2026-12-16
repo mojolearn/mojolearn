@@ -1,23 +1,22 @@
 check: spectral_dpt_check
 own_sha256: 73cc6216055d1179dcd6619e412e50236bc6dfec04044e79c47f4056494afdf4
 rc: 0
-seconds: 2
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-1618432 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a09c0000000, nodemask=2)
-1618432 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1380c0000000, nodemask=1)
+3415242 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bcd00000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_spectral_dpt_check.mojo 
-    PASS [ 17.803 ] test_hand_case_every_root
-    PASS [ 2.631 ] test_n_dcs_uses_the_first_components
-    PASS [ 1.876 ] test_stationary_split
-    PASS [ 1.356 ] test_all_distances_zero
+    PASS [ 10.013 ] test_hand_case_every_root
+    PASS [ 1.961 ] test_n_dcs_uses_the_first_components
+    PASS [ 1.476 ] test_stationary_split
+    PASS [ 1.004 ] test_all_distances_zero
     PASS [ 0.001 ] test_non_finite_words
-    PASS [ 14.593 ] test_many_cells_match_a_serial_loop
-    PASS [ 0.027 ] test_image_refusals
+    PASS [ 9.133 ] test_many_cells_match_a_serial_loop
+    PASS [ 0.018 ] test_image_refusals
 --------
-Summary [ 38.288 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 23.607 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

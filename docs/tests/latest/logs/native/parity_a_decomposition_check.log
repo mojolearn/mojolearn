@@ -1,7 +1,8 @@
-1618983 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13ef40000000, nodemask=1)
+3411539 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10b140000000, nodemask=1)
+3411539 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ae240000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_decomposition_check.mojo 
-    PASS [ 0.720 ] test_pca_host_component_bound
+    PASS [ 0.925 ] test_pca_host_component_bound
 --------
-Summary [ 0.720 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.925 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

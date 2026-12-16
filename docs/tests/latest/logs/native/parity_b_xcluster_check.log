@@ -1,22 +1,22 @@
-2077940 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x190080000000, nodemask=2)
-2077940 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32d280000000, nodemask=1)
+3724943 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x197c80000000, nodemask=2)
+3724943 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x731bc0000000, nodemask=1)
 
 Running 15 tests for bin/tslink-inc/native/parity_b_xcluster_check.mojo 
-    PASS [ 3.074 ] test_som_defaults
-    PASS [ 3.705 ] test_som_attributes
-    PASS [ 2.492 ] test_som_options
-    PASS [ 1.043 ] test_som_seed
-    PASS [ 0.697 ] test_som_refusals
-    PASS [ 5.657 ] test_flowsom_planted
-    PASS [ 0.745 ] test_flowsom_options
-    PASS [ 0.175 ] test_harmony_defaults
-    PASS [ 429.337 ] test_harmony_attributes
-    PASS [ 161.782 ] test_harmony_correction
-    PASS [ 81.708 ] test_harmony_covariates
-    PASS [ 267.740 ] test_harmony_seed
-    PASS [ 0.617 ] test_harmony_refusals
-    PASS [ 0.296 ] test_harmony_input_refusals
-    PASS [ 209.108 ] test_harmony_reference
+    PASS [ 3.842 ] test_som_defaults
+    PASS [ 5.903 ] test_som_attributes
+    PASS [ 3.587 ] test_som_options
+    PASS [ 0.956 ] test_som_seed
+    PASS [ 1.024 ] test_som_refusals
+    PASS [ 5.762 ] test_flowsom_planted
+    PASS [ 0.741 ] test_flowsom_options
+    PASS [ 0.170 ] test_harmony_defaults
+    PASS [ 537.055 ] test_harmony_attributes
+    PASS [ 213.819 ] test_harmony_correction
+    PASS [ 99.037 ] test_harmony_covariates
+    PASS [ 316.682 ] test_harmony_seed
+    PASS [ 0.910 ] test_harmony_refusals
+    PASS [ 0.451 ] test_harmony_input_refusals
+    PASS [ 224.211 ] test_harmony_reference
 --------
-Summary [ 1168.184 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+Summary [ 1414.157 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

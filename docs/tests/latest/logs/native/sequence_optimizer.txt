@@ -1,17 +1,17 @@
 check: sequence_optimizer
 own_sha256: 29f942e7eb912d2ee1240139931e6bb77520546c7d5c3ee158e4e447cc096a58
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-1593162 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51a7c0000000, nodemask=1)
-1593341 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0c00000000, nodemask=2)
+3406731 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ac380000000, nodemask=2)
+3406893 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71d440000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_sequence_optimizer.mojo 
-    PASS [ 3.894 ] test_cases
+    PASS [ 7.369 ] test_cases
 --------
-Summary [ 3.894 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.369 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

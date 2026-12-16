@@ -5,17 +5,17 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 26624
 --- first error ---
-1598747 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b9ac0000000, nodemask=2)
-1598747 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50ca80000000, nodemask=1)
+3417075 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x731580000000, nodemask=1)
+3417075 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b6540000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_archive_parser.mojo 
-    PASS [ 3.433 ] test_numeric
-    PASS [ 0.872 ] test_metadata
-    PASS [ 0.842 ] test_npy_refusal
-    PASS [ 2.660 ] test_unicode
-    PASS [ 3.023 ] test_zip
+    PASS [ 4.754 ] test_numeric
+    PASS [ 1.093 ] test_metadata
+    PASS [ 0.796 ] test_npy_refusal
+    PASS [ 4.099 ] test_unicode
+    PASS [ 1.951 ] test_zip
 --------
-Summary [ 10.833 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 12.694 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -5,15 +5,15 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-1599081 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x584480000000, nodemask=2)
+3420372 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78bf80000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_target_encoder.mojo 
-    PASS [ 12.432 ] test_fit_transform_like_reference
-    PASS [ 4.597 ] test_cross_fit_uses_fold_encodings
-    PASS [ 11.644 ] test_stratified_folds_unshuffled_are_the_reference
-    PASS [ 2.436 ] test_target_encoder_cv_categories
+    PASS [ 12.891 ] test_fit_transform_like_reference
+    PASS [ 2.792 ] test_cross_fit_uses_fold_encodings
+    PASS [ 15.795 ] test_stratified_folds_unshuffled_are_the_reference
+    PASS [ 6.190 ] test_target_encoder_cv_categories
 --------
-Summary [ 31.111 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 37.669 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

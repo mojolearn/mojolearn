@@ -5,17 +5,17 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-1608704 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1953c0000000, nodemask=2)
+3416196 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33d180000000, nodemask=1)
 
 Running 6 tests for bin/tsgen/ts_core_forms_check.mojo 
-    PASS [ 0.071 ] test_b3_grid_candidates_are_their_values
-    PASS [ 0.035 ] test_b5_untyped_containers_read_by_the_stated_type
-    PASS [ 0.209 ] test_b7_complex_two_planes_in_and_out
-    PASS [ 1.622 ] test_t1_row_independence_is_stated_only_where_proven
-    PASS [ 0.014 ] test_r17_the_given_handle_is_marked
-    PASS [ 0.022 ] test_key_segments_and_the_empty_mapping
+    PASS [ 0.101 ] test_b3_grid_candidates_are_their_values
+    PASS [ 3.070 ] test_b5_untyped_containers_read_by_the_stated_type
+    PASS [ 0.237 ] test_b7_complex_two_planes_in_and_out
+    PASS [ 2.156 ] test_t1_row_independence_is_stated_only_where_proven
+    PASS [ 0.015 ] test_r17_the_given_handle_is_marked
+    PASS [ 0.023 ] test_key_segments_and_the_empty_mapping
 --------
-Summary [ 1.976 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 5.605 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

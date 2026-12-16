@@ -1,4 +1,4 @@
-3568262 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79f680000000, nodemask=2)
+3165724 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x722c40000000, nodemask=1)
 PASS rng: 64 counter draws mod 1000 (the fixture separates mod from multiply-shift)
 PASS accumulate: pinned product then add (the fixture separates it from the fused form)
 PASS fold order: sequential over background rows (the fixture separates it from pairwise)
@@ -8,7 +8,7 @@ PASS zero rows: uniform, never 0/0
 PASS xtrees glue: 6 seams, card /tmp/xtrees_glue.card
 
 Running 1 tests for bin/tsgen/ts_xtrees_glue_check.mojo 
-    PASS [ 1.436 ] test_glue_check
+    PASS [ 1.530 ] test_glue_check
 --------
-Summary [ 1.436 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.530 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

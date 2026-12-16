@@ -1,17 +1,18 @@
 check: fresh_state_zeros
 own_sha256: d3c5a9a8328db6b0b5873717a6b3d3ebd450347163b60b3dd3b3e5649845decc
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 28672
 --- first error ---
+3227610 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79e1c0000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_fresh_state_zeros.mojo 
-    PASS [ 0.048 ] test_fresh_slot
+    PASS [ 0.054 ] test_fresh_slot
     PASS [ 0.004 ] test_reopened_slot
     PASS [ 0.007 ] test_grown_slot
 --------
-Summary [ 0.060 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.066 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

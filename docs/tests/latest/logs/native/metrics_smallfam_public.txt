@@ -1,15 +1,17 @@
 check: metrics_smallfam_public
 own_sha256: cca7fff0935cc7a1faec2e915c979765e7de032a35aac16d890c32eed7e5a8df
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 24576
 --- first error ---
+3186826 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x719c00000000, nodemask=1)
+3186826 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1844c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_metrics_smallfam_public.mojo 
-    PASS [ 15.433 ] test_cases
+    PASS [ 0.954 ] test_cases
 --------
-Summary [ 15.433 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.954 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

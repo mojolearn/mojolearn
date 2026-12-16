@@ -1,17 +1,16 @@
 check: trees_meta_vote_sklearn
 own_sha256: 4a70b83c6607a5e68d6058fa8d7134713fec2a03085f54b3ce6627b145697cec
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-3809035 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7904c0000000, nodemask=2)
-3809145 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5037c0000000, nodemask=1)
+3213963 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b93c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_meta_vote_sklearn.mojo 
-    PASS [ 78.206 ] test_voting_sklearn
+    PASS [ 116.689 ] test_voting_sklearn
 --------
-Summary [ 78.206 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 116.689 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

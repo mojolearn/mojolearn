@@ -1,4 +1,4 @@
-1616827 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10b400000000, nodemask=1)
+3414304 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b3300000000, nodemask=2)
    OK   neighbors_graph.line.distances_by_hand
    OK   neighbors_graph.line.connectivities_pattern
    OK   neighbors_graph.line.nearest_memberships_one
@@ -11,7 +11,7 @@
 neighbors_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_umap_neighbors_graph_host_check.mojo 
-    PASS [ 356.198 ] test_neighbors_graph_host
+    PASS [ 106.736 ] test_neighbors_graph_host
 --------
-Summary [ 356.198 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 106.736 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

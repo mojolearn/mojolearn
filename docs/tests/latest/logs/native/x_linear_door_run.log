@@ -1,6 +1,8 @@
+3176782 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58ac40000000, nodemask=2)
+3176798 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x114c00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_x_linear_door_run.mojo 
-    PASS [ 9.012 ] test_door_pieces
+    PASS [ 1.530 ] test_door_pieces
 --------
-Summary [ 9.012 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.530 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

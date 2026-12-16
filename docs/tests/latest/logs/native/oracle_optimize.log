@@ -1,6 +1,7 @@
+3226088 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bd600000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_optimize.mojo 
-    PASS [ 0.707 ] test_optimize_oracle
+    PASS [ 0.923 ] test_optimize_oracle
 --------
-Summary [ 0.707 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.923 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

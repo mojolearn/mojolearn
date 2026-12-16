@@ -5,20 +5,20 @@ seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-2067266 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x780e00000000, nodemask=2)
-2067441 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10e540000000, nodemask=1)
+3713107 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71c280000000, nodemask=1)
+3713107 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b0a80000000, nodemask=2)
 
 Running 8 tests for bin/tslink-inc/native/lock_device_cluster2_check.mojo 
-    PASS [ 22.812 ] test_gaussian_mixture_threads
-    PASS [ 26.012 ] test_kernel_pca_threads
-    PASS [ 66.698 ] test_dbscan_threads
-    PASS [ 7.991 ] test_kernel_density_threads
-    PASS [ 3.303 ] test_agglomerative_threads
-    PASS [ 14.708 ] test_hdbscan_threads
-    PASS [ 27.524 ] test_spectral_clustering_threads
-    PASS [ 133.438 ] test_tsne_threads
+    PASS [ 14.732 ] test_gaussian_mixture_threads
+    PASS [ 23.309 ] test_kernel_pca_threads
+    PASS [ 88.518 ] test_dbscan_threads
+    PASS [ 28.927 ] test_kernel_density_threads
+    PASS [ 4.890 ] test_agglomerative_threads
+    PASS [ 12.022 ] test_hdbscan_threads
+    PASS [ 39.062 ] test_spectral_clustering_threads
+    PASS [ 156.421 ] test_tsne_threads
 --------
-Summary [ 302.489 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 367.885 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

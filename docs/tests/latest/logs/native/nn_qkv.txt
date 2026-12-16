@@ -7,12 +7,12 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 22528
 --- first error ---
-1609433 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x736280000000, nodemask=1)
-1609433 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bdf80000000, nodemask=2)
+3414732 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ae440000000, nodemask=2)
+3414732 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73abc0000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_nn_qkv.mojo 
-    PASS [ 27.994 ] test_nn_qkv_cases
-    PASS [ 0.053 ] test_nn_qkv_refusals
+    PASS [ 25.188 ] test_nn_qkv_cases
+    PASS [ 0.054 ] test_nn_qkv_refusals
 --------
-Summary [ 28.047 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 25.242 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

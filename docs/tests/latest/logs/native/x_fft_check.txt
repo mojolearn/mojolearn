@@ -1,24 +1,24 @@
 check: x_fft_check
 own_sha256: 9a9423999fd56ddc0bacf05b717141cfa3af7d6a27c3ef1d4c925b8b45aadc71
 rc: 0
-seconds: 1
+seconds: 0
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 26624
 --- first error ---
-    PASS [ 1.463 ] test_fft_lengths_against_dft
-    PASS [ 19.452 ] test_roundtrip_and_ortho
-    PASS [ 18.019 ] test_real_forms
-    PASS [ 0.020 ] test_inner_axis
-    PASS [ 6.879 ] test_shift
-    PASS [ 3.496 ] test_freq
-    PASS [ 5.239 ] test_sht_grids
-    PASS [ 18.268 ] test_sht_constant_and_roundtrip
-    PASS [ 13.395 ] test_vsht_table_closed_forms
-    PASS [ 15.606 ] test_vsht_roundtrip
-    PASS [ 16.995 ] test_tables_kept
+    PASS [ 1.859 ] test_fft_lengths_against_dft
+    PASS [ 0.892 ] test_roundtrip_and_ortho
+    PASS [ 1.855 ] test_real_forms
+    PASS [ 0.015 ] test_inner_axis
+    PASS [ 0.324 ] test_shift
+    PASS [ 0.496 ] test_freq
+    PASS [ 1.809 ] test_sht_grids
+    PASS [ 1.374 ] test_sht_constant_and_roundtrip
+    PASS [ 2.515 ] test_vsht_table_closed_forms
+    PASS [ 1.531 ] test_vsht_roundtrip
+    PASS [ 1.669 ] test_tables_kept
     PASS [ 0.001 ] test_sht_resident_table
 --------
-Summary [ 118.970 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 14.504 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

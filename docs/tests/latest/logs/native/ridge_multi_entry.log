@@ -1,7 +1,9 @@
+3211569 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x304980000000, nodemask=1)
+3211569 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a3ac0000000, nodemask=2)
 PASS ridge multi entry (not carried by this build: unpublished)
 
 Running 1 tests for bin/tsgen/ts_ridge_multi_entry.mojo 
-    PASS [ 0.052 ] test_unpublished_then_published_cases
+    PASS [ 0.064 ] test_unpublished_then_published_cases
 --------
-Summary [ 0.052 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

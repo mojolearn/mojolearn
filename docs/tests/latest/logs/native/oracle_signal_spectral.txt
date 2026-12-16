@@ -1,15 +1,16 @@
 check: oracle_signal_spectral
 own_sha256: 408853fddc1a050bb757b038165964dfb8e5ca574f0615209442ed7e52400e11
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 30720
 --- first error ---
+3238261 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18a900000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_signal_spectral.mojo 
-    PASS [ 101.824 ] test_signal_spectral_oracle
+    PASS [ 42.217 ] test_signal_spectral_oracle
 --------
-Summary [ 101.824 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 42.217 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

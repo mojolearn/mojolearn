@@ -1,17 +1,18 @@
+3235109 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x783e00000000, nodemask=2)
 
 Running 12 tests for bin/tsgen/ts_labels_driver.mojo 
-    PASS [ 1.296 ] test_encode
-    PASS [ 0.993 ] test_refusal
-    PASS [ 1.179 ] test_weights
-    PASS [ 1.421 ] test_stat
-    PASS [ 0.515 ] test_gather
-    PASS [ 0.253 ] test_argmax_f32
-    PASS [ 0.262 ] test_argmax_f64
-    PASS [ 0.242 ] test_ratio
-    PASS [ 0.235 ] test_fsum
-    PASS [ 1.063 ] test_large
-    PASS [ 6.530 ] test_wire
-    PASS [ 7.102 ] test_concurrent
+    PASS [ 0.617 ] test_encode
+    PASS [ 0.836 ] test_refusal
+    PASS [ 0.732 ] test_weights
+    PASS [ 0.647 ] test_stat
+    PASS [ 0.467 ] test_gather
+    PASS [ 0.039 ] test_argmax_f32
+    PASS [ 0.033 ] test_argmax_f64
+    PASS [ 0.241 ] test_ratio
+    PASS [ 0.035 ] test_fsum
+    PASS [ 1.146 ] test_large
+    PASS [ 0.706 ] test_wire
+    PASS [ 0.901 ] test_concurrent
 --------
-Summary [ 21.096 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 6.405 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

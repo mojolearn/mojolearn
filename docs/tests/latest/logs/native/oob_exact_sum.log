@@ -1,6 +1,7 @@
+3146752 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38e2c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oob_exact_sum.mojo 
-    PASS [ 3.092 ] test_oob_exact_sum
+    PASS [ 1.982 ] test_oob_exact_sum
 --------
-Summary [ 3.092 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.982 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

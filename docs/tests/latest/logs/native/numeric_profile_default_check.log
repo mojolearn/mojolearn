@@ -1,7 +1,7 @@
-1623626 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0b00000000, nodemask=2)
+3432387 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ad100000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_numeric_profile_default_check.mojo 
-    PASS [ 1.944 ] test_default_selects_the_profile
+    PASS [ 1.968 ] test_default_selects_the_profile
 --------
-Summary [ 1.944 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.968 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

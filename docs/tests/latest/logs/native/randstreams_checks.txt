@@ -5,11 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 24576
 --- first error ---
+3222236 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b0f40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_randstreams_checks.mojo 
-    PASS [ 165.603 ] test_randstreams
+    PASS [ 48.415 ] test_randstreams
 --------
-Summary [ 165.603 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 48.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

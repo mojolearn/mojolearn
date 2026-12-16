@@ -1,4 +1,5 @@
-1957530 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10ff00000000, nodemask=1)
+3437182 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a79c0000000, nodemask=2)
+3437182 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10c600000000, nodemask=1)
 AUTOCAST_HALF table digest 5033083687355778423
 PASS AUTOCAST_HALF round op 19
 AUTOCAST_HALF digest 3944366480291596623
@@ -6,11 +7,11 @@ AUTOCAST_HALF kept digest 17308643076781985719
 AUTOCAST_HALF kept float32 0x3dcccccd
 
 Running 5 tests for bin/tsgen/ts_autocast_half.mojo 
-    PASS [ 0.046 ] test_half_round_bits_table
-    PASS [ 0.232 ] test_round_op_columns
-    PASS [ 0.281 ] test_model_predict_half
-    PASS [ 0.047 ] test_kept_block_and_binary_probabilities
-    PASS [ 0.052 ] test_kept_float32_block_and_host_store
+    PASS [ 0.056 ] test_half_round_bits_table
+    PASS [ 0.302 ] test_round_op_columns
+    PASS [ 0.261 ] test_model_predict_half
+    PASS [ 0.051 ] test_kept_block_and_binary_probabilities
+    PASS [ 0.058 ] test_kept_float32_block_and_host_store
 --------
-Summary [ 0.660 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.730 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

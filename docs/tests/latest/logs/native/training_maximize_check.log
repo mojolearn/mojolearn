@@ -1,3 +1,4 @@
+3232485 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x380d40000000, nodemask=2)
 maximize_check: fixture separates -g from 0.0 - g (param first diff at 0 )
 OK   sgd_nesterov_decay_clip0 : production flip == -g restatement, bitwise
 OK   adam_decay_clip0 : production flip == -g restatement, bitwise
@@ -8,7 +9,7 @@ OK   adamw_clip1 : production flip == -g restatement, bitwise
 maximize_check: PASS
 
 Running 1 tests for bin/tsgen/ts_training_maximize_check.mojo 
-    PASS [ 0.233 ] test_run_checks
+    PASS [ 0.216 ] test_run_checks
 --------
-Summary [ 0.233 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.216 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

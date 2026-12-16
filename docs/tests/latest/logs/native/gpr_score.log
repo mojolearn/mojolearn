@@ -1,6 +1,7 @@
+3223654 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b5680000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_gpr_score.mojo 
-    PASS [ 7.056 ] test_gpr_score
+    PASS [ 1.369 ] test_gpr_score
 --------
-Summary [ 7.056 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.369 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,17 @@
 check: oracle_cnn
 own_sha256: a19b4a0d4f38e2a4c210d6bc8aa72fc12d6733797f500b03c64211e4520a695d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
+3228244 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x180a40000000, nodemask=2)
+3228253 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3148c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_cnn.mojo 
-    PASS [ 25.266 ] test_cnn_oracle
+    PASS [ 6.154 ] test_cnn_oracle
 --------
-Summary [ 25.266 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.154 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

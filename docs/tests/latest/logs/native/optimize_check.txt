@@ -1,24 +1,24 @@
 check: optimize_check
 own_sha256: 8fdcb4ab877b15abaf2742d55aa75adcc0df746e083df60ef7d744961c662cd8
 rc: 0
-seconds: 0
+seconds: 1
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 28672
 --- first error ---
-    PASS [ 0.008 ] test_qp_box
-    PASS [ 0.024 ] test_qp_status_words
-    PASS [ 9.763 ] test_qp_batch_invariant
+    PASS [ 0.011 ] test_qp_box
+    PASS [ 0.046 ] test_qp_status_words
+    PASS [ 1.371 ] test_qp_batch_invariant
     PASS [ 0.021 ] test_simplex_doc
-    PASS [ 0.009 ] test_simplex_beale
+    PASS [ 0.010 ] test_simplex_beale
     PASS [ 0.003 ] test_simplex_status_words
     PASS [ 0.001 ] test_bland_leaving_tie
-    PASS [ 0.042 ] test_pdlp_doc
-    PASS [ 0.099 ] test_minimize_rosenbrock
-    PASS [ 0.008 ] test_minimize_quadratic
-    PASS [ 0.033 ] test_minimize_slsqp
+    PASS [ 0.060 ] test_pdlp_doc
+    PASS [ 0.094 ] test_minimize_rosenbrock
+    PASS [ 0.012 ] test_minimize_quadratic
+    PASS [ 0.044 ] test_minimize_slsqp
     PASS [ 0.001 ] test_nelder_mead_stable_order
 --------
-Summary [ 10.110 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 1.797 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

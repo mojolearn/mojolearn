@@ -1,12 +1,13 @@
+3213282 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19d000000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_lightgbm_ranking.mojo 
-    PASS [ 10.329 ] test_grouped_derivatives_and_query_metric
+    PASS [ 0.255 ] test_grouped_derivatives_and_query_metric
     PASS [ 0.010 ] test_perfect_ranking_has_exactly_unit_ndcg
-    PASS [ 0.023 ] test_metric_cutoff_is_independent_of_training_cutoff
-    PASS [ 0.034 ] test_cutoff_and_stable_ties
-    PASS [ 0.005 ] test_saturated_softmax_and_zero_relevance
-    PASS [ 0.021 ] test_query_softmax_weighted_targets_and_empty_query
-    PASS [ 0.010 ] test_query_softmax_large_weights_have_a_finite_normalized_loss
+    PASS [ 0.030 ] test_metric_cutoff_is_independent_of_training_cutoff
+    PASS [ 0.043 ] test_cutoff_and_stable_ties
+    PASS [ 0.012 ] test_saturated_softmax_and_zero_relevance
+    PASS [ 0.023 ] test_query_softmax_weighted_targets_and_empty_query
+    PASS [ 0.015 ] test_query_softmax_large_weights_have_a_finite_normalized_loss
 --------
-Summary [ 10.435 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.390 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

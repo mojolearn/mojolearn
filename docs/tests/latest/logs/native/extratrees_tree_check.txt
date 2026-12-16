@@ -1,11 +1,11 @@
 check: extratrees_tree_check
 own_sha256: 8fd2e4b4e5bc73b5fadf51970abfabb5d773febdbafeb8dc54ef4ae5bc061e5f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 30720
 --- first error ---
     depth 8 -> 195 nodes, 98 leaves, depth reached 8
 [max_features] k = 1 of 8: each node draws its own column
@@ -18,7 +18,7 @@ tree:  2321 cells
 tree_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_tree_check.mojo 
-    PASS [ 48.214 ] test_tree_check
+    PASS [ 20.714 ] test_tree_check
 --------
-Summary [ 48.214 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.714 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

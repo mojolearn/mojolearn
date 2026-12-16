@@ -1,12 +1,12 @@
-3539086 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38d980000000, nodemask=2)
+3224301 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b4e80000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_column_forward_check.mojo 
-    PASS [ 0.007 ] test_marker_inside_text
-    PASS [ 0.010 ] test_route_device_words
+    PASS [ 0.002 ] test_marker_inside_text
+    PASS [ 0.003 ] test_route_device_words
     PASS [ 0.001 ] test_owner
     PASS [ 0.001 ] test_identical_target
-    PASS [ 0.012 ] test_named_device
-    PASS [ 0.029 ] test_entry_number_refused
+    PASS [ 0.009 ] test_named_device
+    PASS [ 0.016 ] test_entry_number_refused
 --------
-Summary [ 0.059 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.031 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

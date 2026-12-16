@@ -1,7 +1,8 @@
-2071006 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79d740000000, nodemask=2)
+3522435 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x780340000000, nodemask=2)
+3522533 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x123ac0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_member_image_limits.mojo 
-    PASS [ 6.441 ] test_member_image_limits
+    PASS [ 6.000 ] test_member_image_limits
 --------
-Summary [ 6.441 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.000 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

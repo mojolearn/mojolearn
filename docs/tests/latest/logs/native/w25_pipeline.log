@@ -1,8 +1,7 @@
-1608796 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5306c0000000, nodemask=1)
-1608979 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x187e00000000, nodemask=2)
+3422685 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78a880000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_w25_pipeline.mojo 
-    PASS [ 22.860 ] test_pipeline_cases
+    PASS [ 27.796 ] test_pipeline_cases
 --------
-Summary [ 22.860 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 27.796 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

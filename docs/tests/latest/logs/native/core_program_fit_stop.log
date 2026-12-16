@@ -1,8 +1,9 @@
-1615739 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b5f80000000, nodemask=2)
+3408506 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5910c0000000, nodemask=2)
+3408506 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13d640000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_core_program_fit_stop.mojo 
-    PASS [ 1.089 ] test_tol_stop
-    PASS [ 0.387 ] test_every_epoch
+    PASS [ 1.245 ] test_tol_stop
+    PASS [ 0.442 ] test_every_epoch
 --------
-Summary [ 1.477 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.688 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

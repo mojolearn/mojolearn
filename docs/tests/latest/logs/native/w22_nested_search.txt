@@ -1,17 +1,16 @@
 check: w22_nested_search
 own_sha256: a490d112e22b2996c34c5c4a4d7b8392bead7f40becefc688e9aa6bd6687f24a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-2079723 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7162c0000000, nodemask=1)
-2079786 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b5b80000000, nodemask=2)
+3739989 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ba500000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/w22_nested_search.mojo 
-    PASS [ 15.512 ] test_search_nested_in_carriers
+    PASS [ 7.312 ] test_search_nested_in_carriers
 --------
-Summary [ 15.512 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.312 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

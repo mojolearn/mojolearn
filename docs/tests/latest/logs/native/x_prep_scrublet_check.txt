@@ -7,14 +7,15 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
+3240319 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x783b80000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_x_prep_scrublet_check.mojo 
-    PASS [ 0.009 ] test_draws_are_the_serial_stream
+    PASS [ 0.012 ] test_draws_are_the_serial_stream
     PASS [ 0.001 ] test_round_half_even
-    PASS [ 81.155 ] test_dense_and_csr_embeddings_agree
-    PASS [ 0.007 ] test_score_by_hand
-    PASS [ 0.010 ] test_threshold_two_modes
-    PASS [ 0.008 ] test_table_layouts
+    PASS [ 3.863 ] test_dense_and_csr_embeddings_agree
+    PASS [ 0.010 ] test_score_by_hand
+    PASS [ 0.024 ] test_threshold_two_modes
+    PASS [ 0.009 ] test_table_layouts
 --------
-Summary [ 81.191 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 3.919 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

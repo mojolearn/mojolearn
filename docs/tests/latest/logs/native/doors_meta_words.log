@@ -1,13 +1,13 @@
-1608456 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x799b80000000, nodemask=2)
+3417259 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b2b80000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_doors_meta_words.mojo 
-    PASS [ 0.015 ] test_codec_classed
-    PASS [ 0.054 ] test_fit_refusal_words
-    PASS [ 0.036 ] test_outlier_decode
-    PASS [ 0.226 ] test_outlier_warning_and_score
-    PASS [ 1.046 ] test_kfold_sides
+    PASS [ 0.016 ] test_codec_classed
+    PASS [ 0.052 ] test_fit_refusal_words
+    PASS [ 0.043 ] test_outlier_decode
+    PASS [ 0.241 ] test_outlier_warning_and_score
+    PASS [ 2.925 ] test_kfold_sides
     PASS [ 0.005 ] test_lpo_unrank
-    PASS [ 0.239 ] test_scorer_spec
+    PASS [ 0.252 ] test_scorer_spec
 --------
-Summary [ 1.624 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 3.536 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,19 @@
 check: parity_a_numeric_profile_check
 own_sha256: 0b6d9731281d3efcc99ef83f0814c093464207f98df9f9408243c86dc4532287
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 28672
 --- first error ---
-1623466 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a0d00000000, nodemask=2)
+3404114 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5106c0000000, nodemask=1)
+3404114 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x586280000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_parity_a_numeric_profile_check.mojo 
-    PASS [ 5.696 ] test_parity_numeric_profile_registry
-    PASS [ 3.486 ] test_parity_numeric_profile_models
-    PASS [ 0.883 ] test_parity_numeric_profile_process
+    PASS [ 2.187 ] test_parity_numeric_profile_registry
+    PASS [ 3.735 ] test_parity_numeric_profile_models
+    PASS [ 0.953 ] test_parity_numeric_profile_process
 --------
-Summary [ 10.066 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 6.877 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

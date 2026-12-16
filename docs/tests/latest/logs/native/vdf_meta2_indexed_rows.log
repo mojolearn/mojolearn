@@ -1,7 +1,7 @@
-2080505 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x581080000000, nodemask=2)
+3433974 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x510f40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_vdf_meta2_indexed_rows.mojo 
-    PASS [ 1.584 ] test_vdf_meta2_indexed_rows
+    PASS [ 13.720 ] test_vdf_meta2_indexed_rows
 --------
-Summary [ 1.584 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.720 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

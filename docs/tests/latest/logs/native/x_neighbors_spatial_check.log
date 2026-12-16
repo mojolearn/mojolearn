@@ -1,14 +1,15 @@
+3170730 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a36c0000000, nodemask=2)
 
 Running 9 tests for bin/tsgen/ts_x_neighbors_spatial_check.mojo 
-    PASS [ 0.288 ] test_delaunay_hand_checked
-    PASS [ 5.060 ] test_delaunay_against_brute_force
-    PASS [ 0.097 ] test_knn_radius_and_pruning
-    PASS [ 4.467 ] test_grid_knn_against_brute_force
-    PASS [ 0.253 ] test_grid_coordinates_hand_checked
-    PASS [ 0.045 ] test_cosine_hand_checked
-    PASS [ 0.038 ] test_exact_3d_predicates
-    PASS [ 21.681 ] test_delaunay3_hand_checked
-    PASS [ 48.910 ] test_delaunay3_against_brute_force
+    PASS [ 0.343 ] test_delaunay_hand_checked
+    PASS [ 1.869 ] test_delaunay_against_brute_force
+    PASS [ 0.128 ] test_knn_radius_and_pruning
+    PASS [ 3.015 ] test_grid_knn_against_brute_force
+    PASS [ 0.405 ] test_grid_coordinates_hand_checked
+    PASS [ 0.081 ] test_cosine_hand_checked
+    PASS [ 0.062 ] test_exact_3d_predicates
+    PASS [ 8.723 ] test_delaunay3_hand_checked
+    PASS [ 22.860 ] test_delaunay3_against_brute_force
 --------
-Summary [ 80.843 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 37.489 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

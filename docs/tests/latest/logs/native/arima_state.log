@@ -1,6 +1,8 @@
+3204940 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38e340000000, nodemask=2)
+3205179 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x124c80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_arima_state.mojo 
-    PASS [ 7.974 ] test_arima_state
+    PASS [ 3.396 ] test_arima_state
 --------
-Summary [ 7.974 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.396 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

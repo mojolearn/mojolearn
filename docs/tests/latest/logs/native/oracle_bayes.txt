@@ -1,15 +1,16 @@
 check: oracle_bayes
 own_sha256: 4cf651a24321a5015b36517ed27a8172268dd3393f3734fa94039595339f226b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 25792
+maxrss_kb: 26624
 --- first error ---
+3221166 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x199340000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_bayes.mojo 
-    PASS [ 18.235 ] test_bayes_oracle
+    PASS [ 6.461 ] test_bayes_oracle
 --------
-Summary [ 18.235 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.461 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,9 +1,11 @@
+3224404 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ac480000000, nodemask=2)
+3224412 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x115d00000000, nodemask=1)
 
 Running 4 tests for bin/tsgen/ts_lr_schedule_check.mojo 
-    PASS [ 275.379 ] test_numerical
-    PASS [ 4.418 ] test_boundary
-    PASS [ 0.341 ] test_literal
-    PASS [ 0.023 ] test_optimizer_rate
+    PASS [ 168.979 ] test_numerical
+    PASS [ 4.862 ] test_boundary
+    PASS [ 0.086 ] test_literal
+    PASS [ 0.049 ] test_optimizer_rate
 --------
-Summary [ 280.163 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 173.978 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

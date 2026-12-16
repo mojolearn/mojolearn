@@ -1,8 +1,8 @@
-2402157 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x339440000000, nodemask=1)
-2402157 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b7400000000, nodemask=2)
+3170619 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x531800000000, nodemask=1)
+3170654 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79d200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_kde_member_scope.mojo 
-    PASS [ 2.043 ] test_kde_member_scope
+    PASS [ 2.407 ] test_kde_member_scope
 --------
-Summary [ 2.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.407 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

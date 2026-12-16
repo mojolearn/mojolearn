@@ -1,17 +1,17 @@
 check: labels_encode_columns
 own_sha256: 065925f9e8a1161f0579ea8077a81f55b7e77dc9d1bfcdb33a52d1fd4209191d
 rc: 0
-seconds: 2
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-2415519 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73f7c0000000, nodemask=1)
+3230002 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0680000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_labels_encode_columns.mojo 
-    PASS [ 14.547 ] test_encode_columns
-    PASS [ 865.772 ] test_encode_columns_split
+    PASS [ 0.730 ] test_encode_columns
+    PASS [ 156.768 ] test_encode_columns_split
 --------
-Summary [ 880.319 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 157.498 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

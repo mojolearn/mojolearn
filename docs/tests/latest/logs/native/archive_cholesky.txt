@@ -5,18 +5,17 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-1604052 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x399640000000, nodemask=2)
-1604176 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x102800000000, nodemask=1)
+3425121 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x587540000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_archive_cholesky.mojo 
-    PASS [ 1.904 ] test_valid
-    PASS [ 2.387 ] test_refusal
-    PASS [ 0.746 ] test_save_check
-    PASS [ 0.516 ] test_writer
-    PASS [ 1.565 ] test_copy
-    PASS [ 2.652 ] test_large_copy_case
+    PASS [ 7.565 ] test_valid
+    PASS [ 2.623 ] test_refusal
+    PASS [ 3.583 ] test_save_check
+    PASS [ 3.008 ] test_writer
+    PASS [ 4.197 ] test_copy
+    PASS [ 3.007 ] test_large_copy_case
 --------
-Summary [ 9.772 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 23.984 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

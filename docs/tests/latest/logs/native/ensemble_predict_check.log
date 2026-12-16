@@ -1,3 +1,4 @@
+3130406 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x589780000000, nodemask=2)
 fixture A (balanced depth-3, 7 nodes, num_outputs=1)
   sabotage A SAB_LEAF_TEST (IsLeaf := left_child_id == 0) moved 10 of 10 rows (10 escaped the node array)
   sabotage A SAB_CHILD_INDEX (right := left + 2) moved 6 of 10 rows (0 escaped the node array)
@@ -54,7 +55,7 @@ ARM label maps -- first appearance, not sorted order
 predict_check: PASS
 
 Running 1 tests for bin/tsgen/ts_ensemble_predict_check.mojo 
-    PASS [ 0.677 ] test_predict_check
+    PASS [ 1.025 ] test_predict_check
 --------
-Summary [ 0.677 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.025 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

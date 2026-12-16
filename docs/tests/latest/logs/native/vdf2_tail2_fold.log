@@ -1,8 +1,7 @@
-2078690 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x394fc0000000, nodemask=2)
-2078690 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x521780000000, nodemask=1)
+3433259 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59f380000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf2_tail2_fold.mojo 
-    PASS [ 0.294 ] test_host_fixtures
+    PASS [ 0.304 ] test_host_fixtures
 --------
-Summary [ 0.294 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.304 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

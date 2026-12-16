@@ -1,17 +1,16 @@
 check: metrics_scorer_builders
 own_sha256: 2eecd837181a2179d608f6caff5bbcd86c7ae5ddd61b7bfaec3f5fe48f540ba2
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-1609986 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x130d80000000, nodemask=1)
-1610127 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x583dc0000000, nodemask=2)
+3416674 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58e5c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_metrics_scorer_builders.mojo 
-    PASS [ 5.211 ] test_metrics_scorer_builders
+    PASS [ 5.276 ] test_metrics_scorer_builders
 --------
-Summary [ 5.211 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.276 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

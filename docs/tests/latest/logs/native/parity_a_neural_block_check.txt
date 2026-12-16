@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 26624
 --- first error ---
-1594483 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x190d40000000, nodemask=2)
+3407282 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b6580000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_neural_block_check.mojo 
-    PASS [ 4.107 ] test_parity_neural_blocks
+    PASS [ 2.442 ] test_parity_neural_blocks
 --------
-Summary [ 4.107 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.442 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

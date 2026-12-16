@@ -1,16 +1,17 @@
 check: nearest_centroid_native
 own_sha256: 5e2f9f22e2977723fed7a39c2fbf8289a0cd6aed9399201ff7e13ba68492d7e2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28672
 --- first error ---
+3240422 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x384440000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_nearest_centroid_native.mojo 
-    PASS [ 11.212 ] test_fit_query
-    PASS [ 3.190 ] test_empty
+    PASS [ 0.570 ] test_fit_query
+    PASS [ 0.051 ] test_empty
 --------
-Summary [ 14.403 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.622 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

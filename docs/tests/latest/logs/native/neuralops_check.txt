@@ -1,15 +1,16 @@
 check: neuralops_check
 own_sha256: dee08531fc888839e620aa3e8ba45b42e902f4d41be406d093b034ae75ed5701
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27724
+maxrss_kb: 26624
 --- first error ---
+3237421 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78c000000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_neuralops_check.mojo 
-    PASS [ 21.584 ] test_neuralops
+    PASS [ 1.797 ] test_neuralops
 --------
-Summary [ 21.584 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.797 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

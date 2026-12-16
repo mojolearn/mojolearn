@@ -1,4 +1,5 @@
-1595608 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ab9c0000000, nodemask=2)
+3408329 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3afdc0000000, nodemask=2)
+3408503 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7330c0000000, nodemask=1)
 SEQ_LENGTHS gru padding: one step and a whole fit + predict unchanged by the padded values
 SEQ_LENGTHS lstm padding: one step and a whole fit + predict unchanged by the padded values
 SEQ_LENGTHS lstm alone: 6 rows bit-equal padded vs unpadded (output + 1010 gradients); batch outputs bit-equal; batch gradient vs float64 sum of alone: max |diff| / sum|terms| 2.159803229896996e-07
@@ -12,7 +13,7 @@ SEQ_LENGTHS baseline lstm digest 12760364198490876278
 PASS SEQ_LENGTHS 6
 
 Running 1 tests for bin/tsgen/ts_sequence_lengths.mojo 
-    PASS [ 538.085 ] test_sequence_lengths
+    PASS [ 466.982 ] test_sequence_lengths
 --------
-Summary [ 538.085 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 466.982 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,7 @@
+3093999 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b9500000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_nearest_centroid_check.mojo 
-    PASS [ 4.270 ] test_log_proba_is_log_of_proba
+    PASS [ 0.967 ] test_log_proba_is_log_of_proba
 --------
-Summary [ 4.270 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.967 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

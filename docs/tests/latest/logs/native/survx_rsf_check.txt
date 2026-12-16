@@ -1,8 +1,9 @@
 check: survx_rsf_check
 own_sha256: 352f335621899adf983c20f2e04d3277294316fe024c68a06b8a46d660a8bccf
 rc: 0
-seconds: 1
-maxrss_kb: 20480
+seconds: 0
+maxrss_kb: 30720
 --- first error ---
-3490059 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58d080000000, nodemask=2)
+3169056 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bea80000000, nodemask=2)
+3169065 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x114900000000, nodemask=1)
 survx rsf checks: PASS

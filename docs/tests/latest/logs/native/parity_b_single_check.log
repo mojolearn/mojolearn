@@ -1,19 +1,19 @@
-2077247 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50db40000000, nodemask=1)
-2077247 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b0a40000000, nodemask=2)
+3722999 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x384000000000, nodemask=2)
+3723215 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1125c0000000, nodemask=1)
 
 Running 12 tests for bin/tslink-inc/native/parity_b_single_check.mojo 
-    PASS [ 56.044 ] test_scrublet_shapes
-    PASS [ 35.041 ] test_scrublet_sim_higher
-    PASS [ 67.046 ] test_scrublet_csr_twin
-    PASS [ 115.278 ] test_scrublet_seed
-    PASS [ 53.641 ] test_scrublet_fit_predict
-    PASS [ 23.590 ] test_scrublet_gene_mask
-    PASS [ 3.834 ] test_scrublet_mask_refusals
-    PASS [ 34.231 ] test_embedding_eigen_tol
-    PASS [ 3.108 ] test_embedding_shape_repeat
-    PASS [ 0.389 ] test_embedding_refusals
-    PASS [ 17.542 ] test_predict_nearest
-    PASS [ 82.880 ] test_predict_precomputed
+    PASS [ 40.865 ] test_scrublet_shapes
+    PASS [ 32.346 ] test_scrublet_sim_higher
+    PASS [ 115.337 ] test_scrublet_csr_twin
+    PASS [ 127.265 ] test_scrublet_seed
+    PASS [ 103.691 ] test_scrublet_fit_predict
+    PASS [ 36.489 ] test_scrublet_gene_mask
+    PASS [ 6.227 ] test_scrublet_mask_refusals
+    PASS [ 26.550 ] test_embedding_eigen_tol
+    PASS [ 3.321 ] test_embedding_shape_repeat
+    PASS [ 0.584 ] test_embedding_refusals
+    PASS [ 11.876 ] test_predict_nearest
+    PASS [ 80.539 ] test_predict_precomputed
 --------
-Summary [ 492.630 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 585.096 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

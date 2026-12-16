@@ -1,15 +1,15 @@
-2404923 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a2e00000000, nodemask=2)
+3220660 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x184e00000000, nodemask=2)
 
 Running 9 tests for bin/tsgen/ts_lm1_tokenizer_check.mojo 
-    PASS [ 0.019 ] test_utf8_replace
+    PASS [ 0.021 ] test_utf8_replace
     PASS [ 0.005 ] test_utf8_ignore_and_backslashreplace
-    PASS [ 0.033 ] test_utf8_strict_words
-    PASS [ 0.070 ] test_repr_and_identity
+    PASS [ 0.035 ] test_utf8_strict_words
+    PASS [ 0.073 ] test_repr_and_identity
     PASS [ 0.001 ] test_step_base
-    PASS [ 0.045 ] test_expected_vocabulary
-    PASS [ 1.889 ] test_token_bytes_tokenizer
-    PASS [ 0.040 ] test_trained_by_name
-    PASS [ 0.019 ] test_vocab_merge_pairs
+    PASS [ 0.049 ] test_expected_vocabulary
+    PASS [ 0.839 ] test_token_bytes_tokenizer
+    PASS [ 0.035 ] test_trained_by_name
+    PASS [ 0.017 ] test_vocab_merge_pairs
 --------
-Summary [ 2.124 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 1.076 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

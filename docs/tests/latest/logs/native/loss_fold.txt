@@ -1,16 +1,17 @@
 check: loss_fold
 own_sha256: bf503a52075029adba89f5a3bf9f8523660626b16732a73f2a85de583eaa03fd
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27668
+maxrss_kb: 28672
 --- first error ---
+3168709 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x781e80000000, nodemask=2)
 PASS LOSS_FOLD 2
 
 Running 1 tests for bin/tsgen/ts_loss_fold.mojo 
-    PASS [ 5.616 ] test_loss_fold
+    PASS [ 0.732 ] test_loss_fold
 --------
-Summary [ 5.616 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.732 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

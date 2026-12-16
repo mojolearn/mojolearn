@@ -5,17 +5,17 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 22424
 --- first error ---
-1598537 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x717600000000, nodemask=1)
-1598537 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3857c0000000, nodemask=2)
+3429243 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x185b40000000, nodemask=2)
+3429243 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71a100000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_prep_encoders.mojo 
-    PASS [ 1.462 ] test_ordinal
-    PASS [ 2.327 ] test_ordinal_missing_and_inverse
-    PASS [ 2.838 ] test_onehot
-    PASS [ 1.789 ] test_given_categories
-    PASS [ 18.345 ] test_infrequent
+    PASS [ 2.115 ] test_ordinal
+    PASS [ 5.369 ] test_ordinal_missing_and_inverse
+    PASS [ 9.478 ] test_onehot
+    PASS [ 9.139 ] test_given_categories
+    PASS [ 43.798 ] test_infrequent
 --------
-Summary [ 26.762 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 69.901 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

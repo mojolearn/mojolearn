@@ -1,13 +1,13 @@
-1607017 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x116f00000000, nodemask=1)
+3418228 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x717040000000, nodemask=1)
 
 Running 7 tests for bin/tsgen/ts_recipe_data_numpy.mojo 
-    PASS [ 0.101 ] test_raw_words
-    PASS [ 0.015 ] test_standard_normal_bits
+    PASS [ 0.112 ] test_raw_words
+    PASS [ 0.018 ] test_standard_normal_bits
     PASS [ 0.013 ] test_integers
-    PASS [ 7.547 ] test_shipped_generator_data
-    PASS [ 0.090 ] test_recipe_sha256
-    PASS [ 0.048 ] test_check_refuses_fast
-    PASS [ 0.665 ] test_compare_divergent
+    PASS [ 8.586 ] test_shipped_generator_data
+    PASS [ 0.092 ] test_recipe_sha256
+    PASS [ 0.047 ] test_check_refuses_fast
+    PASS [ 0.670 ] test_compare_divergent
 --------
-Summary [ 8.483 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 9.541 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

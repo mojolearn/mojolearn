@@ -1,8 +1,8 @@
-1618325 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x533fc0000000, nodemask=1)
-1618538 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x184480000000, nodemask=2)
+3412890 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ba500000000, nodemask=2)
+3413200 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x712e40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_spectral_prediction.mojo 
-    PASS [ 60.881 ] test_prediction
+    PASS [ 28.087 ] test_prediction
 --------
-Summary [ 60.881 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.087 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

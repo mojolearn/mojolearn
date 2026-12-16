@@ -1,11 +1,11 @@
 check: layout_check
 own_sha256: f6becdc6bda97995b857be8a5595c494be1e5ab4633e1d32b4a02653f741155c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 26624
 --- first error ---
      HalfByteFeatures  features 2  total folds 17  first column 1
      OneByteFeatures  features 2  total folds 216  first column 2
@@ -16,9 +16,9 @@ maxrss_kb: 31104
   every feature boundary and policy crossing resolves correctly
 
 Running 3 tests for bin/tsgen/ts_layout_check.mojo 
-    PASS [ 0.121 ] test_layout
-    PASS [ 0.059 ] test_feature_blocks
-    PASS [ 0.026 ] test_split_resolution
+    PASS [ 0.187 ] test_layout
+    PASS [ 0.125 ] test_feature_blocks
+    PASS [ 0.048 ] test_split_resolution
 --------
-Summary [ 0.207 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.362 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

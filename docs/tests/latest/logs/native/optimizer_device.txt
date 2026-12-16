@@ -1,15 +1,17 @@
 check: optimizer_device
 own_sha256: 6b2ada3d4a7aece31c93fd7e5cdb6c21a140e906d0c3f111f39510ffd432a6aa
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 30720
 --- first error ---
+3228138 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x524bc0000000, nodemask=1)
+3228144 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bd1c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_optimizer_device.mojo 
-    PASS [ 22.994 ] test_storage
+    PASS [ 1.955 ] test_storage
 --------
-Summary [ 22.994 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.955 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

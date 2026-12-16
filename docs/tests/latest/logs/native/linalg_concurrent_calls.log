@@ -1,7 +1,8 @@
+3214980 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a4740000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_linalg_concurrent_calls.mojo 
-    PASS [ 1297.659 ] test_qr_svd_concurrent
-    PASS [ 714.744 ] test_owners_interleaved
+    PASS [ 619.818 ] test_qr_svd_concurrent
+    PASS [ 137.494 ] test_owners_interleaved
 --------
-Summary [ 2012.404 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 757.312 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,15 +5,14 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
-1622260 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53fd40000000, nodemask=1)
-1622308 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b3f80000000, nodemask=2)
+3403995 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x789500000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_prophet_state.mojo 
-    PASS [ 513.622 ] test_recovers_structure
-    PASS [ 49.185 ] test_state
-    PASS [ 123.239 ] test_typed_entry_fit
+    PASS [ 319.553 ] test_recovers_structure
+    PASS [ 27.430 ] test_state
+    PASS [ 101.848 ] test_typed_entry_fit
 --------
-Summary [ 686.047 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 448.832 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

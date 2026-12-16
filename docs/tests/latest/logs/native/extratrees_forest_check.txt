@@ -5,7 +5,7 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 26624
 --- first error ---
      84 per-(row, class) cells
      1024 of 1024 rows have trees that disagree
@@ -18,7 +18,7 @@ forest:  218 cells
 forest_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_forest_check.mojo 
-    PASS [ 87.951 ] test_forest_check
+    PASS [ 52.818 ] test_forest_check
 --------
-Summary [ 87.951 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 52.818 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

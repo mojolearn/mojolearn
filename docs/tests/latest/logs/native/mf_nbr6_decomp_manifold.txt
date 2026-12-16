@@ -1,22 +1,22 @@
 check: mf_nbr6_decomp_manifold
 own_sha256: 93baa61ee20f473f96cdbfdd199bc66e930c7596c213b11749d9734f0b38d1e5
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 28672
 --- first error ---
-2393639 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x728200000000, nodemask=1)
-2393639 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1900c0000000, nodemask=2)
+3215289 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x186dc0000000, nodemask=2)
+3215289 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x708380000000, nodemask=1)
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_decomp_manifold.mojo 
-    PASS [ 0.194 ] test_ica_w_init_shape_refused
-    PASS [ 0.039 ] test_isomap_radius_text_words
-    PASS [ 0.037 ] test_lle_helper_needs_second_entry
-    PASS [ 0.116 ] test_umap_array_init_shape_refused
-    PASS [ 0.003 ] test_umap_random_needs_images
-    PASS [ 0.009 ] test_umap_takes_thirty_three_words
+    PASS [ 0.210 ] test_ica_w_init_shape_refused
+    PASS [ 0.036 ] test_isomap_radius_text_words
+    PASS [ 0.046 ] test_lle_helper_needs_second_entry
+    PASS [ 0.131 ] test_umap_array_init_shape_refused
+    PASS [ 0.004 ] test_umap_random_needs_images
+    PASS [ 0.005 ] test_umap_takes_thirty_three_words
 --------
-Summary [ 0.401 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.434 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

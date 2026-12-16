@@ -1,15 +1,17 @@
 check: generator_draw
 own_sha256: df57ed59b88a353f156a74ab768fd415de047c92318049a17449a3b7ccc698fb
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 28672
 --- first error ---
+3218331 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ae480000000, nodemask=2)
+3218334 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x705a80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_generator_draw.mojo 
-    PASS [ 11.578 ] test_generator_draw
+    PASS [ 1.829 ] test_generator_draw
 --------
-Summary [ 11.578 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.829 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

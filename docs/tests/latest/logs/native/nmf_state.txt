@@ -1,15 +1,17 @@
 check: nmf_state
 own_sha256: 37bf5b08f18726d3bb457dd3c2bd368adc48c716b67b53395d018b7022bc3fec
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 24576
 --- first error ---
+3215740 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a6e00000000, nodemask=2)
+3215748 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73c8c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_nmf_state.mojo 
-    PASS [ 18.133 ] test_fixtures
+    PASS [ 1.001 ] test_fixtures
 --------
-Summary [ 18.133 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.001 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

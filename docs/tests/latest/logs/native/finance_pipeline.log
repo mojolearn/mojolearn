@@ -1,8 +1,7 @@
-1606620 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30df00000000, nodemask=1)
-1606620 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a65c0000000, nodemask=2)
+3417787 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x301ec0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_finance_pipeline.mojo 
-    PASS [ 39.718 ] test_returns_to_weights
+    PASS [ 55.269 ] test_returns_to_weights
 --------
-Summary [ 39.718 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 55.269 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

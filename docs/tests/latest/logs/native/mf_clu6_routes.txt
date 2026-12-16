@@ -5,19 +5,19 @@ seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-1594590 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79edc0000000, nodemask=2)
+3402998 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x187280000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_mf_clu6_routes.mojo 
-    PASS [ 0.021 ] test_words_round_trip
-    PASS [ 0.175 ] test_kde_name_words
-    PASS [ 0.025 ] test_dbscan_no_prediction_data
-    PASS [ 0.129 ] test_hierarchy_connectivity_refusal
-    PASS [ 0.030 ] test_hierarchy_predict_rule
-    PASS [ 0.131 ] test_spectral_precomputed_square
-    PASS [ 0.104 ] test_mixture_init_name_words
-    PASS [ 0.205 ] test_gmm_plain_weights_shape
+    PASS [ 0.022 ] test_words_round_trip
+    PASS [ 0.130 ] test_kde_name_words
+    PASS [ 0.023 ] test_dbscan_no_prediction_data
+    PASS [ 0.100 ] test_hierarchy_connectivity_refusal
+    PASS [ 0.019 ] test_hierarchy_predict_rule
+    PASS [ 0.097 ] test_spectral_precomputed_square
+    PASS [ 0.075 ] test_mixture_init_name_words
+    PASS [ 0.157 ] test_gmm_plain_weights_shape
 --------
-Summary [ 0.824 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.627 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

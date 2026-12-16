@@ -1,11 +1,11 @@
-1596804 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x591780000000, nodemask=2)
+3413171 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x789600000000, nodemask=2)
 
 Running 5 tests for bin/tsstage/checks/native_tests/training_small_mlp.mojo 
-    PASS [ 0.937 ] test_adamw
-    PASS [ 0.127 ] test_loss_and_grads
+    PASS [ 1.142 ] test_adamw
+    PASS [ 0.170 ] test_loss_and_grads
     PASS [ 0.179 ] test_sessions
-    PASS [ 0.087 ] test_parallel_gradient
-    PASS [ 0.096 ] test_parallel_apply
+    PASS [ 0.681 ] test_parallel_gradient
+    PASS [ 0.100 ] test_parallel_apply
 --------
-Summary [ 1.427 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 2.273 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

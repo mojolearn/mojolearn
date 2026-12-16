@@ -1,15 +1,16 @@
 check: byte_lm_models_loader_f16
 own_sha256: 4801c425d70a8d8aaa01c771cca1366dc0c0ff065f22f190224658e1f7276710
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 24576
 --- first error ---
+3177189 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a5ec0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_byte_lm_models_loader_f16.mojo 
-    PASS [ 7.244 ] test_widen_every_half
+    PASS [ 2.206 ] test_widen_every_half
 --------
-Summary [ 7.244 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.206 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

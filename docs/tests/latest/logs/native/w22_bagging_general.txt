@@ -5,13 +5,13 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24576
 --- first error ---
-2079430 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x387400000000, nodemask=2)
-2079540 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x105000000000, nodemask=1)
+3729161 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x190d80000000, nodemask=2)
+3729347 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x529500000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/w22_bagging_general.mojo 
-    PASS [ 13.423 ] test_general_bagging
+    PASS [ 11.011 ] test_general_bagging
 --------
-Summary [ 13.423 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.011 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

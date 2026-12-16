@@ -1,15 +1,17 @@
 check: oracle_mcrisk
 own_sha256: a54707269061a64263f94a85dea6ad1934c0b5a6a3e8c2d07b73e2494a158c88
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 26624
 --- first error ---
+3236387 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x184a80000000, nodemask=2)
+3236449 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1139c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_mcrisk.mojo 
-    PASS [ 38.919 ] test_mcrisk_oracle
+    PASS [ 11.917 ] test_mcrisk_oracle
 --------
-Summary [ 38.919 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.917 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

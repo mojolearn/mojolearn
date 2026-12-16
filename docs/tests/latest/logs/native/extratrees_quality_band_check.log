@@ -1,3 +1,4 @@
+3171993 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x188b80000000, nodemask=2)
 sklearn quality band, read from src/extratrees/tools/sklearn_reference.txt -- REPORTED, not gated, except where noted
 
    hashed_cls  accuracy  0.31640625  sklearn [ 0.28515625 , 0.3515625 ]
@@ -22,7 +23,7 @@ quality_band:  11 asserted cells
 quality_band_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_quality_band_check.mojo 
-    PASS [ 698.401 ] test_quality_band_check
+    PASS [ 842.367 ] test_quality_band_check
 --------
-Summary [ 698.401 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 842.367 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

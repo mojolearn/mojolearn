@@ -1,4 +1,4 @@
-1617642 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x123280000000, nodemask=1)
+3415086 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a1380000000, nodemask=2)
 UMAP transform batch-determinism measurement, CPU host route
 BATCH_SCALARS full.nsr5 rows 8 mean_bits 4615822832926143283 mean 3.837114682048559 max_weight_bits 1061399533 max_weight 0.76434213
 BATCH_SCALARS full-again.nsr5 rows 8 mean_bits 4615822832926143283 mean 3.837114682048559 max_weight_bits 1061399533 max_weight 0.76434213
@@ -91,6 +91,7 @@ SAME ORDER.nsr5 query 7 component 0 bits 1090089325 value 7.795096
 SAME ORDER.nsr5 query 7 component 1 bits 1087820074 value 6.7130327
 ARM ORDER nsr5 reordering the same batch moves a row: False
 BATCH_SCALARS companyA.nsr5 rows 4 mean_bits 4603760002295922688 mean 0.6200354397296906 max_weight_bits 1061399533 max_weight 0.76434213
+3415086 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x137700000000, nodemask=1)
 BATCH_SCALARS companyB.nsr5 rows 4 mean_bits 4610342030207981978 mean 1.7015746667981149 max_weight_bits 1061271548 max_weight 0.7567136
 SAME COMPANY.nsr5 query 3 component 0 bits 1086377406 value 6.025115
 SAME COMPANY.nsr5 query 3 component 1 bits 3231717792 value -5.003128
@@ -277,8 +278,8 @@ SUMMARY nsr5 control 0.0 cliff 0.0 epochs-by-name 0.34588432
 UMAP epoch cliff measurement COMPLETE
 
 Running 2 tests for bin/tsgen/ts_umap_batch_checks.mojo 
-    PASS [ 1582.869 ] test_batch_determinism
-    PASS [ 93584.961 ] test_epoch_cliff
+    PASS [ 1167.894 ] test_batch_determinism
+    PASS [ 83337.696 ] test_epoch_cliff
 --------
-Summary [ 95167.831 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 84505.591 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

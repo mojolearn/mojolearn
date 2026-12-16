@@ -1,15 +1,17 @@
 check: solver_qn_objectives
 own_sha256: 75daa08198fa8065d2cf8d05b78bd8f59c6585dc97989f1f4a744871797cb9d3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28576
+maxrss_kb: 28672
 --- first error ---
+3211783 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a9500000000, nodemask=2)
+3211786 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32ab00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_solver_qn_objectives.mojo 
-    PASS [ 61.587 ] test_cases
+    PASS [ 48.228 ] test_cases
 --------
-Summary [ 61.587 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 48.228 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,25 @@
-1597869 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a87c0000000, nodemask=2)
+3416140 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a80c0000000, nodemask=2)
+3416140 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3035c0000000, nodemask=1)
 
 Running 18 tests for bin/tsgen/ts_x_prep_stats_tests_check.mojo 
-    PASS [ 1.475 ] test_mannwhitneyu_asymptotic
-    PASS [ 0.791 ] test_mannwhitneyu_exact
-    PASS [ 0.528 ] test_ranksums
-    PASS [ 0.539 ] test_rank_sum_nan_policy
-    PASS [ 0.062 ] test_wilcoxon_exact_and_asymptotic
-    PASS [ 0.032 ] test_wilcoxon_zero_methods
-    PASS [ 0.319 ] test_ttest_ind
-    PASS [ 0.044 ] test_ttest_one_and_paired
-    PASS [ 43.234 ] test_sample_route_known_values
-    PASS [ 0.037 ] test_student_quantile
-    PASS [ 0.072 ] test_word_bodies_match_the_host_set
-    PASS [ 896.117 ] test_multitest_stages_match_the_serial_rules
-    PASS [ 0.037 ] test_corrections
-    PASS [ 471.037 ] test_corrections_wide_equal_serial
-    PASS [ 23.378 ] test_permutation_mannwhitneyu_exact
-    PASS [ 19.390 ] test_permutation_wilcoxon_exact
-    PASS [ 12.662 ] test_permutation_ttest_exact
-    PASS [ 20.140 ] test_resampled_counts_and_seed
+    PASS [ 1.034 ] test_mannwhitneyu_asymptotic
+    PASS [ 0.328 ] test_mannwhitneyu_exact
+    PASS [ 0.725 ] test_ranksums
+    PASS [ 0.511 ] test_rank_sum_nan_policy
+    PASS [ 0.061 ] test_wilcoxon_exact_and_asymptotic
+    PASS [ 0.034 ] test_wilcoxon_zero_methods
+    PASS [ 0.314 ] test_ttest_ind
+    PASS [ 0.042 ] test_ttest_one_and_paired
+    PASS [ 77.734 ] test_sample_route_known_values
+    PASS [ 0.024 ] test_student_quantile
+    PASS [ 0.076 ] test_word_bodies_match_the_host_set
+    PASS [ 1299.002 ] test_multitest_stages_match_the_serial_rules
+    PASS [ 0.051 ] test_corrections
+    PASS [ 1061.897 ] test_corrections_wide_equal_serial
+    PASS [ 48.764 ] test_permutation_mannwhitneyu_exact
+    PASS [ 41.062 ] test_permutation_wilcoxon_exact
+    PASS [ 20.721 ] test_permutation_ttest_exact
+    PASS [ 32.845 ] test_resampled_counts_and_seed
 --------
-Summary [ 1489.902 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 2585.233 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

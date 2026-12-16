@@ -1,3 +1,4 @@
+3217903 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a6800000000, nodemask=2)
 PASS add_row/value elements 6 digest 5717611445040993950
 PASS add_row/x elements 6 digest 17171140001338094237
 PASS add_row/b elements 3 digest 14785745692312989455
@@ -334,8 +335,8 @@ PASS higher refusals=7
 PASS higher-order cases=50
 
 Running 2 tests for bin/tsgen/ts_autograd_gradients.mojo 
-    PASS [ 1.139 ] test_gradients_then_lifecycle
-    PASS [ 17.461 ] test_higher
+    PASS [ 1.320 ] test_gradients_then_lifecycle
+    PASS [ 3.077 ] test_higher
 --------
-Summary [ 18.601 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 4.397 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
-2409536 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5be140000000, nodemask=2)
+3212541 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79aac0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_pins.mojo 
-    PASS [ 2.267 ] test_host_fixtures
+    PASS [ 0.335 ] test_host_fixtures
 --------
-Summary [ 2.267 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.335 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

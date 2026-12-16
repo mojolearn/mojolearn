@@ -1,16 +1,17 @@
 check: oracle_kernel_methods
 own_sha256: e088dbee0170b803dce1d3c64638752f1cd742a2d95ec574c10c8b5e46f945ca
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 26624
 --- first error ---
+3191090 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a7800000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_oracle_kernel_methods.mojo 
-    PASS [ 14.008 ] test_kernel_methods_oracle
-    PASS [ 195.399 ] test_rbf_sampler_invariants
+    PASS [ 3.342 ] test_kernel_methods_oracle
+    PASS [ 39.398 ] test_rbf_sampler_invariants
 --------
-Summary [ 209.407 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 42.741 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

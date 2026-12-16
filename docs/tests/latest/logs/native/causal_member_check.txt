@@ -1,23 +1,23 @@
 check: causal_member_check
 own_sha256: 6ba0009d041798ef46957b24137684a899e54057cc01ecfca7eecb731c0f9e98
 rc: 0
-seconds: 0
+seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24576
 --- first error ---
-1605276 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a6b40000000, nodemask=2)
-1605619 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x521a40000000, nodemask=1)
+3417749 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x383280000000, nodemask=2)
+3417749 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x306900000000, nodemask=1)
 
 Running 7 tests for bin/tsgen/ts_causal_member_check.mojo 
-    PASS [ 3.999 ] test_propensity_intercept
-    PASS [ 0.272 ] test_ipw_horvitz_thompson
-    PASS [ 7.728 ] test_dr_intercept_without_x
-    PASS [ 0.208 ] test_match_pairs
-    PASS [ 7.514 ] test_s_learner_coef_row
-    PASS [ 6.737 ] test_t_learner_effect
-    PASS [ 2.989 ] test_x_learner_coef_rows
+    PASS [ 3.136 ] test_propensity_intercept
+    PASS [ 0.251 ] test_ipw_horvitz_thompson
+    PASS [ 10.693 ] test_dr_intercept_without_x
+    PASS [ 0.260 ] test_match_pairs
+    PASS [ 6.697 ] test_s_learner_coef_row
+    PASS [ 0.772 ] test_t_learner_effect
+    PASS [ 1.918 ] test_x_learner_coef_rows
 --------
-Summary [ 29.450 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 23.729 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

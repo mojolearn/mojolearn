@@ -1,11 +1,11 @@
 check: cluster_host_gemm_check
 own_sha256: 83fa60316bd58aabf25367dd9cf7e0b9e7139f9b40fe3b2d1fee7db40598f26b
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 24576
 --- first error ---
   NN one leaf, no tail: 12432 cells equal
   NN ragged leaves: 840 cells equal; 785 differ from the serial chain
@@ -18,7 +18,7 @@ maxrss_kb: 29184
 PASS cluster host_gemm_check
 
 Running 1 tests for bin/tsgen/ts_cluster_host_gemm_check.mojo 
-    PASS [ 580.791 ] test_host_gemm
+    PASS [ 462.856 ] test_host_gemm
 --------
-Summary [ 580.791 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 462.856 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

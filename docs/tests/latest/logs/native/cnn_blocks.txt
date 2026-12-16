@@ -1,15 +1,16 @@
 check: cnn_blocks
 own_sha256: 663531cbda64324e893f60f7036fc39d2c33c97693856ce31da85247d6500b7b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 26624
 --- first error ---
+3168383 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a3b00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_cnn_blocks.mojo 
-    PASS [ 8.080 ] test_case
+    PASS [ 6.224 ] test_case
 --------
-Summary [ 8.080 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.224 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

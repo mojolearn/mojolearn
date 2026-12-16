@@ -1,14 +1,15 @@
-1600740 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19cb40000000, nodemask=2)
+3419138 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x713fc0000000, nodemask=1)
+3419138 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aa780000000, nodemask=2)
 sparse_admit_suite: PASS
 labels_out_suite: PASS
 
 Running 6 tests for bin/tsgen/ts_core_member_smoke_cases.mojo 
-    PASS [ 1.283 ] test_scaler_member
-    PASS [ 0.463 ] test_kmeans_member
-    PASS [ 4.857 ] test_schema_reader
-    PASS [ 0.252 ] test_schema_reader_abi9
-    PASS [ 0.178 ] test_sparse_admission
-    PASS [ 0.072 ] test_labels_out
+    PASS [ 1.210 ] test_scaler_member
+    PASS [ 0.503 ] test_kmeans_member
+    PASS [ 8.035 ] test_schema_reader
+    PASS [ 0.295 ] test_schema_reader_abi9
+    PASS [ 0.208 ] test_sparse_admission
+    PASS [ 0.106 ] test_labels_out
 --------
-Summary [ 7.108 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 10.359 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

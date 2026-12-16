@@ -1,15 +1,16 @@
 check: oracle_randstreams
 own_sha256: be964cc4cb9dc1734692e2478c61ac9ebc763d970f2ff89d9eb9f7ad58736f4a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 24576
 --- first error ---
+3226192 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58a7c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_randstreams.mojo 
-    PASS [ 7.496 ] test_randstreams_oracle
+    PASS [ 2.739 ] test_randstreams_oracle
 --------
-Summary [ 7.496 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.739 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

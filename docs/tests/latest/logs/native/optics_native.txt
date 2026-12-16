@@ -1,15 +1,17 @@
 check: optics_native
 own_sha256: ac097732baa72fad6d6ae12f369fd2251fa2008212c9fa5fca2b197a6146cf26
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28672
 --- first error ---
+3171245 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7adf00000000, nodemask=2)
+3171254 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3229c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_optics_native.mojo 
-    PASS [ 2.264 ] test_optics_native
+    PASS [ 3.560 ] test_optics_native
 --------
-Summary [ 2.264 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.560 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

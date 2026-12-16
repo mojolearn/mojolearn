@@ -1,16 +1,16 @@
 check: ann_ops
 own_sha256: 95b9e636f07757b4860e0bb3cfbfac7510b2dcc1911c5bd34cd129f516bc8909
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-1593843 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79e9c0000000, nodemask=2)
+3402359 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39e6c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ann_ops.mojo 
-    PASS [ 2.356 ] test_ann_ops
+    PASS [ 1.323 ] test_ann_ops
 --------
-Summary [ 2.356 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.323 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

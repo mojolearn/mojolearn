@@ -1,3 +1,4 @@
+3221804 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a5580000000, nodemask=2)
 PROBE cox_ll_null sweep 0 case efron_ties ll -726.8905448708281 ll_null -733.8220041506622
 PROBE cox_ll_null sweep 0 case ridge ll -727.6984879232712 ll_null -733.8220041506622
 PROBE cox_ll_null sweep 0 case elastic_net ll -729.337297561359 ll_null -733.8220041506622
@@ -18,9 +19,9 @@ PROBE cox_ll_null sweep 1 case ridge ll -727.6984879232712 ll_null -733.82200415
 PROBE cox_ll_null sweep 1 case efron_ties ll -726.8905448708281 ll_null -733.8220041506622
 
 Running 3 tests for bin/tsgen/ts_oracle_survival.mojo 
-    PASS [ 42.260 ] test_cox_ll_null_probe
-    PASS [ 43.884 ] test_survival_oracle_serial_probe
-    PASS [ 14.692 ] test_survival_oracle
+    PASS [ 14.961 ] test_cox_ll_null_probe
+    PASS [ 14.551 ] test_survival_oracle_serial_probe
+    PASS [ 5.827 ] test_survival_oracle
 --------
-Summary [ 100.837 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 35.340 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

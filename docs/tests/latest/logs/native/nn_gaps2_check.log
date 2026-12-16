@@ -1,12 +1,12 @@
-1620885 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x391f00000000, nodemask=2)
+3436967 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x589200000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_nn_gaps2_check.mojo 
-    PASS [ 0.173 ] test_state_layers_profile_and_counters
-    PASS [ 0.798 ] test_param_group_keys_in_the_old_words
-    PASS [ 4.695 ] test_optimizer_keywords_in_the_old_words
-    PASS [ 0.012 ] test_grouped_short_gradient_list
-    PASS [ 0.024 ] test_schedule_from_config_device
-    PASS [ 0.006 ] test_dropout_key_p_and_scale
+    PASS [ 0.152 ] test_state_layers_profile_and_counters
+    PASS [ 0.760 ] test_param_group_keys_in_the_old_words
+    PASS [ 1.327 ] test_optimizer_keywords_in_the_old_words
+    PASS [ 0.006 ] test_grouped_short_gradient_list
+    PASS [ 0.019 ] test_schedule_from_config_device
+    PASS [ 0.004 ] test_dropout_key_p_and_scale
 --------
-Summary [ 5.708 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 2.270 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

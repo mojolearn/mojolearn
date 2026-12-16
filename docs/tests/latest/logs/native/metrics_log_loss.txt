@@ -1,17 +1,16 @@
 check: metrics_log_loss
 own_sha256: a0fc90b3373e6353354ce8b26fb42b9669d0dbf56d0915de78224d80ac0b9da6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 32768
 --- first error ---
-1606150 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bbe00000000, nodemask=2)
-1606456 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7018c0000000, nodemask=1)
+3420571 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ad680000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_metrics_log_loss.mojo 
-    PASS [ 2.620 ] test_log_loss
+    PASS [ 2.268 ] test_log_loss
 --------
-Summary [ 2.620 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.268 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

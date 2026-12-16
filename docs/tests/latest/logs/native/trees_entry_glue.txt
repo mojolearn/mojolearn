@@ -1,16 +1,17 @@
 check: trees_entry_glue
 own_sha256: 5286a7db4e10fc69462f797e56505f72c17514cf61569d7d927e08f6b8cc7c24
 rc: 0
-seconds: 2
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22384
+maxrss_kb: 24576
 --- first error ---
-3565716 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b3440000000, nodemask=2)
+3174045 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38aa00000000, nodemask=2)
+3174057 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1291c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_trees_entry_glue.mojo 
-    PASS [ 20.530 ] test_unpublished_then_published_operations
+    PASS [ 6.142 ] test_unpublished_then_published_operations
 --------
-Summary [ 20.530 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.142 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,8 +1,8 @@
-2076571 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b48c0000000, nodemask=2)
-2076571 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x307700000000, nodemask=1)
+3718847 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18ae40000000, nodemask=2)
+3719085 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50e540000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/onnx_ml_roundtrip.mojo 
-    PASS [ 182.015 ] test_onnx_ml_roundtrip
+    PASS [ 196.120 ] test_onnx_ml_roundtrip
 --------
-Summary [ 182.015 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 196.120 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

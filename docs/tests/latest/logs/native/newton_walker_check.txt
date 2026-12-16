@@ -5,12 +5,13 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 30720
 --- first error ---
+3173661 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b9840000000, nodemask=2)
 newton walker check: quadratic, cliff backtracking, no-backtracking control, shortcut+regularize, BLOCKED Hessian at rowSize 2/3/6 + 2 sabotages -- all match
 
 Running 1 tests for bin/tsgen/ts_newton_walker_check.mojo 
-    PASS [ 0.162 ] test_newton_walker
+    PASS [ 0.199 ] test_newton_walker
 --------
-Summary [ 0.162 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.199 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

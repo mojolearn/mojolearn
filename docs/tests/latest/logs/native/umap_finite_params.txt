@@ -1,16 +1,17 @@
 check: umap_finite_params
 own_sha256: 136f187effba0f255bbcec99c66ab26a397032373f88fd39af02ebc613cf14ae
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27680
+maxrss_kb: 24576
 --- first error ---
+3216155 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x392900000000, nodemask=2)
 UMAP non-finite parameter refusal PASS: 24 cases
 
 Running 1 tests for bin/tsgen/ts_umap_finite_params.mojo 
-    PASS [ 0.059 ] test_umap_finite_params
+    PASS [ 0.035 ] test_umap_finite_params
 --------
-Summary [ 0.059 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.035 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

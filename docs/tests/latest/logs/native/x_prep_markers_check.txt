@@ -1,22 +1,24 @@
 check: x_prep_markers_check
 own_sha256: 57082ce6a4db32aff5e59a2b9679e34b0e7550ccf79774513981500546c9ddec
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 26624
 --- first error ---
+3173100 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x798e80000000, nodemask=2)
+3173100 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x105e40000000, nodemask=1)
 
 Running 8 tests for bin/tsgen/ts_x_prep_markers_check.mojo 
-    PASS [ 0.034 ] test_float64_adjust
-    PASS [ 13.924 ] test_wilcoxon_hand_case
-    PASS [ 10.934 ] test_wilcoxon_tie_correction
-    PASS [ 5.125 ] test_wilcoxon_reference_group
-    PASS [ 6.561 ] test_welch_hand_case
-    PASS [ 2.841 ] test_benjamini_hochberg_and_bonferroni
-    PASS [ 1.321 ] test_sorted_layout
-    PASS [ 18.800 ] test_sorted_layout_total_order_on_ties
+    PASS [ 0.051 ] test_float64_adjust
+    PASS [ 10.070 ] test_wilcoxon_hand_case
+    PASS [ 5.122 ] test_wilcoxon_tie_correction
+    PASS [ 6.864 ] test_wilcoxon_reference_group
+    PASS [ 8.905 ] test_welch_hand_case
+    PASS [ 3.241 ] test_benjamini_hochberg_and_bonferroni
+    PASS [ 4.544 ] test_sorted_layout
+    PASS [ 26.401 ] test_sorted_layout_total_order_on_ties
 --------
-Summary [ 59.544 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 65.201 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

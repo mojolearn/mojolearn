@@ -5,12 +5,13 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
+3259577 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79b280000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_svr_native.mojo 
-    PASS [ 308.692 ] test_svr_native
-    PASS [ 0.056 ] test_svr_refit
+    PASS [ 371.208 ] test_svr_native
+    PASS [ 0.081 ] test_svr_refit
 --------
-Summary [ 308.748 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 371.289 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

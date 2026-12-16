@@ -1,11 +1,12 @@
-1607336 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a32c0000000, nodemask=2)
+3419949 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79b040000000, nodemask=2)
+3419949 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x128700000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_xneighbors_member_label_prop.mojo 
-    PASS [ 1.250 ] test_lp_knn_member_equals_run
-    PASS [ 1.013 ] test_ls_rbf_member_equals_run
-    PASS [ 0.184 ] test_lp_member_import_round_trip
-    PASS [ 0.014 ] test_lp_member_refuses_absent_class
-    PASS [ 0.299 ] test_lp_member_unlabeled_marker
+    PASS [ 1.955 ] test_lp_knn_member_equals_run
+    PASS [ 1.842 ] test_ls_rbf_member_equals_run
+    PASS [ 0.263 ] test_lp_member_import_round_trip
+    PASS [ 0.022 ] test_lp_member_refuses_absent_class
+    PASS [ 0.471 ] test_lp_member_unlabeled_marker
 --------
-Summary [ 2.762 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 4.554 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

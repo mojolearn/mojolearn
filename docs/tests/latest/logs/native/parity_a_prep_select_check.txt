@@ -1,18 +1,19 @@
 check: parity_a_prep_select_check
 own_sha256: 3e511401a0b1fa86465d62c34b6ce40216d778f1fbdd191f2c5af475899712f7
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24576
 --- first error ---
-1600996 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x788dc0000000, nodemask=2)
+3424459 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ad380000000, nodemask=2)
+3424459 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x716d80000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_parity_a_prep_select_check.mojo 
-    PASS [ 1.144 ] test_rfe_select_count
-    PASS [ 0.707 ] test_rfe_step_count
-    PASS [ 0.977 ] test_mi_discrete_masks
+    PASS [ 10.344 ] test_rfe_select_count
+    PASS [ 1.196 ] test_rfe_step_count
+    PASS [ 1.804 ] test_mi_discrete_masks
 --------
-Summary [ 2.829 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 13.345 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

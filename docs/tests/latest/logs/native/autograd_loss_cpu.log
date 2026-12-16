@@ -1,3 +1,4 @@
+3168094 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x382fc0000000, nodemask=2)
 PASS mse/mean/value elements 1 digest 10601347709077955615
 PASS mse/mean/prediction elements 6 digest 747656562092075546
 PASS mse/mean/target elements 6 digest 11853927851897973274
@@ -66,7 +67,7 @@ PASS roc_auc/refuses_one_class
 PASS loss_checks cases=15
 
 Running 1 tests for bin/tsgen/ts_autograd_loss_cpu.mojo 
-    PASS [ 132.567 ] test_loss_cpu
+    PASS [ 62.907 ] test_loss_cpu
 --------
-Summary [ 132.567 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 62.907 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

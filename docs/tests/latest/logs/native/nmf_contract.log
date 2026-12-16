@@ -1,7 +1,9 @@
+3175394 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50e880000000, nodemask=1)
+3175398 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a3880000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_nmf_contract.mojo 
-    PASS [ 28.712 ] test_fixtures
-    PASS [ 0.008 ] test_run_decisions
+    PASS [ 1.689 ] test_fixtures
+    PASS [ 0.021 ] test_run_decisions
 --------
-Summary [ 28.721 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.710 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

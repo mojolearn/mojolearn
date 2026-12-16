@@ -1,19 +1,20 @@
 check: pharmadev_check
 own_sha256: b18c2acf1aa10b6cb994b85f3a107da1fdad5264f38a6cc12565cfb647ecb61b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26972
+maxrss_kb: 26624
 --- first error ---
+3226514 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b2ec0000000, nodemask=2)
 pharmadev bioequivalence: all checks passed
 
 Running 4 tests for bin/tsgen/ts_pharmadev_check.mojo 
-    PASS [ 11.381 ] test_nca_and_bioequivalence
-    PASS [ 0.547 ] test_dose_response
-    PASS [ 33.407 ] test_pbpk
-    PASS [ 0.047 ] test_bioequivalence_columns
+    PASS [ 0.175 ] test_nca_and_bioequivalence
+    PASS [ 0.702 ] test_dose_response
+    PASS [ 13.754 ] test_pbpk
+    PASS [ 0.029 ] test_bioequivalence_columns
 --------
-Summary [ 45.385 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 14.662 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

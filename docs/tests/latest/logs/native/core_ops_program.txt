@@ -1,16 +1,16 @@
 check: core_ops_program
 own_sha256: 400f638e225f2109cb555e07ff2e2b34e8bd535c3d7161762a01fb03af9705bd
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 26624
 --- first error ---
-1618976 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a3740000000, nodemask=2)
+3409715 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bc700000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_ops_program.mojo 
-    PASS [ 3.990 ] test_ops_program
+    PASS [ 3.793 ] test_ops_program
 --------
-Summary [ 3.990 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.793 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

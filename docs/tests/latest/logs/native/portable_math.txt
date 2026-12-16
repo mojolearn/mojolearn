@@ -1,17 +1,18 @@
 check: portable_math
 own_sha256: 7b12f4b22ad4f5b58925ee6c125ec53e8a4fa4cf25f6848ea0590b5dee0fcabe
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
+3230828 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b8a40000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_portable_math.mojo 
-    PASS [ 0.024 ] test_erfc_matches_mpmath
+    PASS [ 0.031 ] test_erfc_matches_mpmath
     PASS [ 0.001 ] test_normal_cdf_is_half_erfc
-    PASS [ 0.003 ] test_normal_inv_cdf_inverts_the_cdf
+    PASS [ 0.004 ] test_normal_inv_cdf_inverts_the_cdf
 --------
-Summary [ 0.029 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.037 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,3 +1,4 @@
+3227182 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78cfc0000000, nodemask=2)
 PASS fused/act0_0_nobias_loss elements 54 digest 2988911614523187360
 PASS fused/act0_0_nobias_preact elements 54 digest 2988911614523187360
 PASS fused/act0_0_bias_loss elements 61 digest 14568699253412151045
@@ -71,7 +72,7 @@ PASS fused/linear_into/value elements 20 digest 10818046645160360518
 PASS fused_cases 54
 
 Running 1 tests for bin/tsgen/ts_autograd_fused_cpu.mojo 
-    PASS [ 2.783 ] test_fused_cpu
+    PASS [ 1.737 ] test_fused_cpu
 --------
-Summary [ 2.783 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.737 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

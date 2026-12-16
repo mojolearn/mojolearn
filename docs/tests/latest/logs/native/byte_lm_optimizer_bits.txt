@@ -1,17 +1,18 @@
 check: byte_lm_optimizer_bits
 own_sha256: 1f6eaae14e3f5ab1ef4fed083dd288d2e8c09115d89186081dad797a1740d305
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 28672
 --- first error ---
+3229050 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ba000000000, nodemask=2)
 PASS device-session optimizer admission by bits (signed zero, NaN payload, kind, nesterov)
 PASS host-session optimizer admission by bits (signed zero, length)
 
 Running 1 tests for bin/tsgen/ts_byte_lm_optimizer_bits.mojo 
-    PASS [ 0.056 ] test_optimizer_bits
+    PASS [ 0.048 ] test_optimizer_bits
 --------
-Summary [ 0.056 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.048 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

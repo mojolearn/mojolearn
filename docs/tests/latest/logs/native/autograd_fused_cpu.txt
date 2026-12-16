@@ -1,11 +1,11 @@
 check: autograd_fused_cpu
 own_sha256: f6e46545dba948bf90d9e3318037584ebd511dde843047bb441cd765cd94f920
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30720
 --- first error ---
 PASS fused/scaled/act11/w2 elements 12 digest 5020560795022865005
 PASS fused/scaled/act11/b2 elements 3 digest 6530175288889289316
@@ -18,7 +18,7 @@ PASS fused/linear_into/value elements 20 digest 10818046645160360518
 PASS fused_cases 54
 
 Running 1 tests for bin/tsgen/ts_autograd_fused_cpu.mojo 
-    PASS [ 2.783 ] test_fused_cpu
+    PASS [ 1.737 ] test_fused_cpu
 --------
-Summary [ 2.783 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.737 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

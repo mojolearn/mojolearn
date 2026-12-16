@@ -1,15 +1,16 @@
 check: ivf_host_brute_force
 own_sha256: a9c961f36928e3705b915bfa575f2a76ea86fc65c28f14a5fa9bca8f111eda9a
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 26624
 --- first error ---
+3216588 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bcc00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ivf_host_brute_force.mojo 
-    PASS [ 13.696 ] test_ivf_host_brute_force
+    PASS [ 3.159 ] test_ivf_host_brute_force
 --------
-Summary [ 13.696 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.159 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

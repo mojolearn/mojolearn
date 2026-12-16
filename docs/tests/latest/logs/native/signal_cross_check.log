@@ -1,13 +1,14 @@
+3239148 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59f5c0000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_signal_cross_check.mojo 
-    PASS [ 7.024 ] test_coherence_of_a_signal_with_itself
-    PASS [ 5.131 ] test_csd_hermitian
-    PASS [ 23.877 ] test_tfr_tone_peaks_at_its_frequency
-    PASS [ 5.033 ] test_jackknife_interval
+    PASS [ 2.170 ] test_coherence_of_a_signal_with_itself
+    PASS [ 1.076 ] test_csd_hermitian
+    PASS [ 7.056 ] test_tfr_tone_peaks_at_its_frequency
+    PASS [ 2.583 ] test_jackknife_interval
     PASS [ 0.023 ] test_covariances
-    PASS [ 68.678 ] test_tfr_complex_output_and_decimation
-    PASS [ 31.527 ] test_tfr_wavelet_length
-    PASS [ 35.745 ] test_csd_adaptive_nfft
+    PASS [ 8.363 ] test_tfr_complex_output_and_decimation
+    PASS [ 5.453 ] test_tfr_wavelet_length
+    PASS [ 6.642 ] test_csd_adaptive_nfft
 --------
-Summary [ 177.042 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 33.370 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

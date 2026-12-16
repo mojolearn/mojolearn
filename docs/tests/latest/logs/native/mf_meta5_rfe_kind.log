@@ -1,9 +1,9 @@
-2068672 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ad540000000, nodemask=2)
-2068672 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x513b80000000, nodemask=1)
+3431698 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x787780000000, nodemask=2)
+3431698 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x729800000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_mf_meta5_rfe_kind.mojo 
-    PASS [ 256.844 ] test_rfe_kind_equals_run
-    PASS [ 528.579 ] test_rfe_kind_over_meta_base
+    PASS [ 713.322 ] test_rfe_kind_equals_run
+    PASS [ 703.089 ] test_rfe_kind_over_meta_base
 --------
-Summary [ 785.424 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1416.411 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

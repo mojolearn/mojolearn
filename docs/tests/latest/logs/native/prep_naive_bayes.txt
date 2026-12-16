@@ -5,20 +5,20 @@ seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 26624
 --- first error ---
-1596748 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x396cc0000000, nodemask=2)
+3418233 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x104300000000, nodemask=1)
 
 Running 9 tests for bin/tsgen/ts_prep_naive_bayes.mojo 
-    PASS [ 33.714 ] test_gaussian
-    PASS [ 8.432 ] test_multinomial
-    PASS [ 12.653 ] test_bernoulli
-    PASS [ 10.294 ] test_complement
-    PASS [ 14.210 ] test_sample_weight
-    PASS [ 34.060 ] test_categorical
-    PASS [ 3.550 ] test_categorical_sample_weight
-    PASS [ 19.761 ] test_nb_partial_fit
-    PASS [ 5.886 ] test_categorical_member
+    PASS [ 43.785 ] test_gaussian
+    PASS [ 20.367 ] test_multinomial
+    PASS [ 17.543 ] test_bernoulli
+    PASS [ 16.720 ] test_complement
+    PASS [ 34.487 ] test_sample_weight
+    PASS [ 29.453 ] test_categorical
+    PASS [ 2.731 ] test_categorical_sample_weight
+    PASS [ 28.900 ] test_nb_partial_fit
+    PASS [ 7.901 ] test_categorical_member
 --------
-Summary [ 142.562 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 201.890 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

@@ -1,3 +1,4 @@
+3171698 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x798f40000000, nodemask=2)
 border selection (host, as theirs is):
     uniform 10000 values, budget 15 -> 15 borders
       bin sizes: min 625 max 625 total 10000
@@ -7,7 +8,7 @@ border selection (host, as theirs is):
   border selection behaves like GreedyLogSum
 
 Running 1 tests for bin/tsgen/ts_binarization_check.mojo 
-    PASS [ 3.957 ] test_binarization
+    PASS [ 1.318 ] test_binarization
 --------
-Summary [ 3.957 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.318 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 24576
 --- first error ---
+3169557 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72e6c0000000, nodemask=1)
+3169557 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b6d00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_training_moe_backward_ownership.mojo 
-    PASS [ 147.865 ] test_moe_backward_ownership
+    PASS [ 94.447 ] test_moe_backward_ownership
 --------
-Summary [ 147.865 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 94.447 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

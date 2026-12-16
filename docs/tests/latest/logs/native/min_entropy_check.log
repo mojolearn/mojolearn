@@ -1,3 +1,4 @@
+3213408 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1332c0000000, nodemask=1)
 MinEntropy borders vs CatBoost (bench/minentropy_oracle.txt):
   col 0 budget 7 : 7 borders exact
   col 0 budget 13 : 13 borders exact
@@ -12,7 +13,7 @@ MinEntropy borders vs CatBoost (bench/minentropy_oracle.txt):
   all 10 budgets match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_min_entropy_check.mojo 
-    PASS [ 34.487 ] test_min_entropy
+    PASS [ 26.457 ] test_min_entropy
 --------
-Summary [ 34.487 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 26.457 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

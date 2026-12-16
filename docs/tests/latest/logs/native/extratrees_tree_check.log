@@ -1,3 +1,4 @@
+3132157 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33d200000000, nodemask=1)
 [separable gap] every leaf must be pure, at every seed
     12 seeds, all leaves pure, 0 rows misclassified
 [regression step] leaves must be exactly the two constants
@@ -21,7 +22,7 @@ tree:  2321 cells
 tree_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_tree_check.mojo 
-    PASS [ 48.214 ] test_tree_check
+    PASS [ 20.714 ] test_tree_check
 --------
-Summary [ 48.214 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.714 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

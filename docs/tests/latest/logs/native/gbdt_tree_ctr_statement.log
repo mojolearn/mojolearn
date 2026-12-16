@@ -1,8 +1,10 @@
+3173352 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x106400000000, nodemask=1)
+3173356 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ab840000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_gbdt_tree_ctr_statement.mojo 
-    PASS [ 0.030 ] test_tensor_and_candidates
-    PASS [ 8.588 ] test_groups_and_columns
-    PASS [ 1.102 ] test_median_grid
+    PASS [ 0.053 ] test_tensor_and_candidates
+    PASS [ 4.590 ] test_groups_and_columns
+    PASS [ 3.547 ] test_median_grid
 --------
-Summary [ 9.722 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 8.192 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

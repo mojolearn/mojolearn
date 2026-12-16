@@ -1,11 +1,11 @@
 check: ctr_check
 own_sha256: 23422ba7e1e5b8b3e0da245f755b3d640572ce9cfc9cab0d6425c2d485c518da
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 26624
 --- first error ---
     max_ctr_complexity=4, CatBoost's own default, passes
     refused: max_ctr_complexity=0
@@ -18,7 +18,7 @@ maxrss_kb: 31488
   all five sections green
 
 Running 1 tests for bin/tsgen/ts_ctr_check.mojo 
-    PASS [ 266.705 ] test_ctrs
+    PASS [ 48.089 ] test_ctrs
 --------
-Summary [ 266.705 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 48.089 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

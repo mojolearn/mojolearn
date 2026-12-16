@@ -1,6 +1,8 @@
+3169881 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5096c0000000, nodemask=1)
+3169881 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19bf80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_x_neighbors_graph_check.mojo 
-    PASS [ 43.138 ] test_louvain
+    PASS [ 5.920 ] test_louvain
 --------
-Summary [ 43.138 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.920 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

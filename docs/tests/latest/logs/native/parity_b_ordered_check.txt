@@ -5,18 +5,18 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24576
 --- first error ---
-2079653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x734e40000000, nodemask=1)
-2079653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x585f40000000, nodemask=2)
+3729580 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x120200000000, nodemask=1)
+3729759 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1aba40000000, nodemask=2)
 
 Running 6 tests for bin/tslink-inc/native/parity_b_ordered_check.mojo 
-    PASS [ 8.273 ] test_ordered_fit
-    PASS [ 0.393 ] test_ordered_permutations
-    PASS [ 0.176 ] test_ordered_options
-    PASS [ 0.042 ] test_ordered_unsupported
-    PASS [ 0.248 ] test_ordered_weights
-    PASS [ 6.959 ] test_saved_scaler_default
+    PASS [ 8.363 ] test_ordered_fit
+    PASS [ 0.452 ] test_ordered_permutations
+    PASS [ 0.195 ] test_ordered_options
+    PASS [ 0.043 ] test_ordered_unsupported
+    PASS [ 0.276 ] test_ordered_weights
+    PASS [ 10.722 ] test_saved_scaler_default
 --------
-Summary [ 16.094 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 20.053 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

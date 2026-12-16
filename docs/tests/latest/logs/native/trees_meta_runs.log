@@ -1,8 +1,8 @@
-2078607 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bd180000000, nodemask=2)
-2078715 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73c280000000, nodemask=1)
+3432687 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x729440000000, nodemask=1)
+3432687 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x382b80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_meta_runs.mojo 
-    PASS [ 2.094 ] test_meta_runs
+    PASS [ 3.290 ] test_meta_runs
 --------
-Summary [ 2.094 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.290 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

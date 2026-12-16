@@ -1,3 +1,4 @@
+3217800 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a4740000000, nodemask=2)
 EMBTAPE plan0/pad-1/fresh/forward elements 1055 digest 7547887592596702552
 EMBTAPE plan0/pad-1/fresh/dW elements 185 digest 16996272126628917500
 EMBTAPE plan0/pad-1/carry/forward elements 1055 digest 7547887592596702552
@@ -36,7 +37,7 @@ EMBTAPE refusal handles REFUSED
 PASS embedding tape cases 35 summary 14102791142353403509
 
 Running 1 tests for bin/tsgen/ts_autograd_embedding_cpu.mojo 
-    PASS [ 1.295 ] test_embedding_cpu
+    PASS [ 1.508 ] test_embedding_cpu
 --------
-Summary [ 1.295 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.508 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,16 @@
+3224848 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51b300000000, nodemask=1)
 
 Running 10 tests for bin/tsgen/ts_geostat_check.mojo 
-    PASS [ 0.023 ] test_tree_fold
-    PASS [ 0.240 ] test_variogram_line
-    PASS [ 0.006 ] test_variogram_directions
-    PASS [ 0.005 ] test_pair_range
-    PASS [ 0.001 ] test_models
-    PASS [ 0.064 ] test_fit_recovers
-    PASS [ 0.048 ] test_ordinary_exact_and_far
-    PASS [ 0.017 ] test_simple_far_and_nugget
-    PASS [ 0.013 ] test_universal_linear
-    PASS [ 0.044 ] test_local_equals_global
+    PASS [ 0.034 ] test_tree_fold
+    PASS [ 0.266 ] test_variogram_line
+    PASS [ 0.016 ] test_variogram_directions
+    PASS [ 0.010 ] test_pair_range
+    PASS [ 0.002 ] test_models
+    PASS [ 0.128 ] test_fit_recovers
+    PASS [ 0.082 ] test_ordinary_exact_and_far
+    PASS [ 0.032 ] test_simple_far_and_nugget
+    PASS [ 0.025 ] test_universal_linear
+    PASS [ 0.078 ] test_local_equals_global
 --------
-Summary [ 0.467 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 0.677 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

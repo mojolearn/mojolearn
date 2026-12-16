@@ -1,15 +1,17 @@
 check: linalg_numpy_contract
 own_sha256: 2a1b5072e16051971906f31bd292fefc110cd54cceb697f916fc07c7a131d505
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 30720
 --- first error ---
+3175134 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x190b40000000, nodemask=2)
+3175140 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3363c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_linalg_numpy_contract.mojo 
-    PASS [ 31.536 ] test_numpy_contract
+    PASS [ 6.136 ] test_numpy_contract
 --------
-Summary [ 31.536 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.136 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

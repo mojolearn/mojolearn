@@ -5,11 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 26624
 --- first error ---
+3228459 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51eac0000000, nodemask=1)
+3228462 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a3480000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_training_neural_inference.mojo 
-    PASS [ 6.720 ] test_neural_inference
+    PASS [ 2.945 ] test_neural_inference
 --------
-Summary [ 6.720 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.945 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,20 +5,20 @@ seconds: 2
 cases: 15
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-    PASS [ 1.043 ] test_som_seed
-    PASS [ 0.697 ] test_som_refusals
-    PASS [ 5.657 ] test_flowsom_planted
-    PASS [ 0.745 ] test_flowsom_options
-    PASS [ 0.175 ] test_harmony_defaults
-    PASS [ 429.337 ] test_harmony_attributes
-    PASS [ 161.782 ] test_harmony_correction
-    PASS [ 81.708 ] test_harmony_covariates
-    PASS [ 267.740 ] test_harmony_seed
-    PASS [ 0.617 ] test_harmony_refusals
-    PASS [ 0.296 ] test_harmony_input_refusals
-    PASS [ 209.108 ] test_harmony_reference
+    PASS [ 0.956 ] test_som_seed
+    PASS [ 1.024 ] test_som_refusals
+    PASS [ 5.762 ] test_flowsom_planted
+    PASS [ 0.741 ] test_flowsom_options
+    PASS [ 0.170 ] test_harmony_defaults
+    PASS [ 537.055 ] test_harmony_attributes
+    PASS [ 213.819 ] test_harmony_correction
+    PASS [ 99.037 ] test_harmony_covariates
+    PASS [ 316.682 ] test_harmony_seed
+    PASS [ 0.910 ] test_harmony_refusals
+    PASS [ 0.451 ] test_harmony_input_refusals
+    PASS [ 224.211 ] test_harmony_reference
 --------
-Summary [ 1168.184 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+Summary [ 1414.157 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 26624
 --- first error ---
+3079155 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79ad80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_ordered_fold.mojo 
-    PASS [ 7.130 ] test_cross_vendor_ordered_fold
+    PASS [ 10.673 ] test_cross_vendor_ordered_fold
 --------
-Summary [ 7.130 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.673 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

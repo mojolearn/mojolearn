@@ -1,15 +1,16 @@
 check: oracle_lowbit
 own_sha256: 336b3d7841d6d07003559529f5875c50a7cb85b71e8882711abf249cb6f91a9b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27832
+maxrss_kb: 28672
 --- first error ---
+3193872 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x195480000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_lowbit.mojo 
-    PASS [ 19.146 ] test_lowbit_oracle
+    PASS [ 1.636 ] test_lowbit_oracle
 --------
-Summary [ 19.146 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.636 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

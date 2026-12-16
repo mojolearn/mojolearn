@@ -1,7 +1,7 @@
 check: autograd_lossblock_cpu
 own_sha256: fb18f495e955b4738578239c9ef12db3100ac4729a558568c06fa28b3d0ed36b
 rc: 0
-seconds: 0
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -18,7 +18,7 @@ LOSSBLOCK epoch_higgs batches 1954 epoch 0.60393477 ref 0.6039348585128784 rel 1
 PASS lossblock_cases 19
 
 Running 1 tests for bin/tsgen/ts_autograd_lossblock_cpu.mojo 
-    PASS [ 81.246 ] test_lossblock_cpu
+    PASS [ 369.776 ] test_lossblock_cpu
 --------
-Summary [ 81.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 369.776 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

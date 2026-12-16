@@ -5,16 +5,17 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30720
 --- first error ---
+3226726 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7863c0000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_survival_check.mojo 
-    PASS [ 0.001 ] test_normal_quantile
-    PASS [ 0.264 ] test_km_estimate_and_band
-    PASS [ 0.005 ] test_km_left_truncation
-    PASS [ 4.338 ] test_logrank_two_groups
-    PASS [ 7.527 ] test_logrank_three_groups
-    PASS [ 20.044 ] test_blocked_scans_many_times
+    PASS [ 0.004 ] test_normal_quantile
+    PASS [ 0.229 ] test_km_estimate_and_band
+    PASS [ 0.006 ] test_km_left_truncation
+    PASS [ 0.534 ] test_logrank_two_groups
+    PASS [ 0.243 ] test_logrank_three_groups
+    PASS [ 4.477 ] test_blocked_scans_many_times
 --------
-Summary [ 32.182 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 5.495 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

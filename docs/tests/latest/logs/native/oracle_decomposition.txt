@@ -1,15 +1,16 @@
 check: oracle_decomposition
 own_sha256: 04713eba0cca865210247b8eb96a836afdfe7cac7ede78c742b6245809ee4ddc
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30720
 --- first error ---
+3114448 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x789bc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_oracle_decomposition.mojo 
-    PASS [ 6.494 ] test_decomposition_oracle
+    PASS [ 0.413 ] test_decomposition_oracle
 --------
-Summary [ 6.494 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.413 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,25 +1,25 @@
-1603308 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b6540000000, nodemask=2)
-1603308 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x516740000000, nodemask=1)
+3420699 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79bdc0000000, nodemask=2)
+3420699 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x121100000000, nodemask=1)
 
 Running 18 tests for bin/tsgen/ts_admission_check.mojo 
-    PASS [ 0.049 ] test_rank_words
+    PASS [ 0.034 ] test_rank_words
     PASS [ 0.001 ] test_target_dtype
-    PASS [ 0.014 ] test_pointer_paths
-    PASS [ 0.226 ] test_negative_stride
-    PASS [ 0.007 ] test_bool_to_float
-    PASS [ 0.017 ] test_int_na_to_float
-    PASS [ 0.021 ] test_int_na_as_integers
-    PASS [ 0.018 ] test_datetime_units
-    PASS [ 0.004 ] test_datetime_rata_die_epoch
-    PASS [ 0.024 ] test_datetime_f64_seconds
-    PASS [ 0.003 ] test_kind_refusals
-    PASS [ 7.622 ] test_digest_record
-    PASS [ 0.014 ] test_device_word
-    PASS [ 0.021 ] test_result_object_check
-    PASS [ 0.025 ] test_names_order
-    PASS [ 0.001 ] test_names_exact
-    PASS [ 0.004 ] test_names_reorder
-    PASS [ 0.011 ] test_densify_limit_words
+    PASS [ 0.009 ] test_pointer_paths
+    PASS [ 0.176 ] test_negative_stride
+    PASS [ 0.004 ] test_bool_to_float
+    PASS [ 0.011 ] test_int_na_to_float
+    PASS [ 0.013 ] test_int_na_as_integers
+    PASS [ 0.010 ] test_datetime_units
+    PASS [ 0.002 ] test_datetime_rata_die_epoch
+    PASS [ 0.015 ] test_datetime_f64_seconds
+    PASS [ 0.001 ] test_kind_refusals
+    PASS [ 1.979 ] test_digest_record
+    PASS [ 0.015 ] test_device_word
+    PASS [ 0.026 ] test_result_object_check
+    PASS [ 0.031 ] test_names_order
+    PASS [ 0.002 ] test_names_exact
+    PASS [ 0.007 ] test_names_reorder
+    PASS [ 0.016 ] test_densify_limit_words
 --------
-Summary [ 8.089 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 2.360 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

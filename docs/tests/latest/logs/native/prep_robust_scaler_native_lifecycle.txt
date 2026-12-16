@@ -1,15 +1,17 @@
 check: prep_robust_scaler_native_lifecycle
 own_sha256: 412cb6967266f9859cd610e29585f02bfc435302ce2624132ac6776baf060c36
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 26624
 --- first error ---
+3240994 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18fbc0000000, nodemask=2)
+3241004 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x731480000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_prep_robust_scaler_native_lifecycle.mojo 
-    PASS [ 42.540 ] test_fixtures
+    PASS [ 22.236 ] test_fixtures
 --------
-Summary [ 42.540 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.236 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

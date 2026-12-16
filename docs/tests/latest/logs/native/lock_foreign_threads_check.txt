@@ -5,15 +5,15 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 22528
 --- first error ---
-1608043 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x797a40000000, nodemask=2)
-1608201 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x326840000000, nodemask=1)
+3418165 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1877c0000000, nodemask=2)
+3418165 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1088c0000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_lock_foreign_threads_check.mojo 
-    PASS [ 0.029 ] test_cpu_route_work_address
-    PASS [ 91.084 ] test_measured_shape
-    PASS [ 236.280 ] test_foreign_threads
+    PASS [ 0.042 ] test_cpu_route_work_address
+    PASS [ 81.402 ] test_measured_shape
+    PASS [ 190.714 ] test_foreign_threads
 --------
-Summary [ 327.395 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 272.159 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

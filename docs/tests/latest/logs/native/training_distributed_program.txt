@@ -1,17 +1,16 @@
 check: training_distributed_program
 own_sha256: 369290d099d82f9144f0deb656359d0dfdc127f76bc166e9cace209cfd2ef491
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 28672
 --- first error ---
-1620790 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73fb80000000, nodemask=1)
-1620790 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ac580000000, nodemask=2)
+3401738 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bb580000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_training_distributed_program.mojo 
-    PASS [ 16.045 ] test_distributed_program
+    PASS [ 8.923 ] test_distributed_program
 --------
-Summary [ 16.045 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.923 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

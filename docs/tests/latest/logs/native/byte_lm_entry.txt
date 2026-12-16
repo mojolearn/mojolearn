@@ -5,11 +5,13 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 26624
 --- first error ---
+3224172 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x736f40000000, nodemask=1)
+3224180 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b5300000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_byte_lm_entry.mojo 
-    PASS [ 6.575 ] test_unpublished_then_published_cases
+    PASS [ 2.164 ] test_unpublished_then_published_cases
 --------
-Summary [ 6.575 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.164 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

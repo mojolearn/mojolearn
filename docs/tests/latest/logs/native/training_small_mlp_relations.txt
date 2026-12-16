@@ -1,18 +1,18 @@
 check: training_small_mlp_relations
 own_sha256: cd7edb8de4156a4094c6bef9581518937744b26a6a858a648e4e0df4f9396db3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-1597785 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58c5c0000000, nodemask=2)
+3413016 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73c480000000, nodemask=1)
 
 Running 3 tests for bin/tsstage/checks/native_tests/training_small_mlp_relations.mojo 
-    PASS [ 0.854 ] test_predict
-    PASS [ 0.373 ] test_apply
-    PASS [ 0.371 ] test_steps
+    PASS [ 0.997 ] test_predict
+    PASS [ 0.359 ] test_apply
+    PASS [ 0.357 ] test_steps
 --------
-Summary [ 1.599 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1.714 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

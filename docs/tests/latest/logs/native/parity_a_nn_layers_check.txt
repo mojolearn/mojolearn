@@ -1,16 +1,17 @@
 check: parity_a_nn_layers_check
 own_sha256: 162a710e3a68ec15b5bc2d1660d968f800aa23a2df52f88b3423a430b3932b29
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 24576
 --- first error ---
-1591978 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7980c0000000, nodemask=2)
+3405172 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58bc80000000, nodemask=2)
+3405314 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x131340000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_nn_layers_check.mojo 
-    PASS [ 1.230 ] test_parity_nn_layers
+    PASS [ 5.099 ] test_parity_nn_layers
 --------
-Summary [ 1.230 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.099 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,29 +1,29 @@
-2079850 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x399a00000000, nodemask=2)
-2079850 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12f880000000, nodemask=1)
+3733337 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a0dc0000000, nodemask=2)
+3733547 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x127140000000, nodemask=1)
 
 Running 22 tests for bin/tslink-inc/native/parity_b_trees_check.mojo 
-    PASS [ 2.518 ] test_xgboost_predict
-    PASS [ 0.250 ] test_lightgbm_multiclass
-    PASS [ 0.213 ] test_device_cpu_matches
+    PASS [ 2.853 ] test_xgboost_predict
+    PASS [ 0.226 ] test_lightgbm_multiclass
+    PASS [ 0.168 ] test_device_cpu_matches
     PASS [ 0.200 ] test_construction_refusals
-    PASS [ 0.258 ] test_contributions
-    PASS [ 0.352 ] test_predict_refusals
-    PASS [ 0.217 ] test_feature_count
-    PASS [ 0.061 ] test_close
-    PASS [ 0.270 ] test_classes_and_names
-    PASS [ 1.513 ] test_lightgbm_linear
-    PASS [ 12.181 ] test_gbdt_symmetric
-    PASS [ 6.690 ] test_gbdt_needs_data
-    PASS [ 10.466 ] test_gbdt_depthwise
-    PASS [ 5.546 ] test_gbdt_multiclass
-    PASS [ 13.392 ] test_gbdt_adapters
-    PASS [ 17.538 ] test_gbdt_missing
-    PASS [ 4.274 ] test_gbdt_refusals_close
-    PASS [ 4.089 ] test_forest_interactions
-    PASS [ 1.234 ] test_forest_classifier_axis
-    PASS [ 7.151 ] test_forest_refusals_close
-    PASS [ 0.417 ] test_imported_background
-    PASS [ 0.187 ] test_imported_lightgbm
+    PASS [ 0.296 ] test_contributions
+    PASS [ 0.400 ] test_predict_refusals
+    PASS [ 0.201 ] test_feature_count
+    PASS [ 0.039 ] test_close
+    PASS [ 0.266 ] test_classes_and_names
+    PASS [ 1.352 ] test_lightgbm_linear
+    PASS [ 11.947 ] test_gbdt_symmetric
+    PASS [ 5.081 ] test_gbdt_needs_data
+    PASS [ 11.865 ] test_gbdt_depthwise
+    PASS [ 5.796 ] test_gbdt_multiclass
+    PASS [ 13.268 ] test_gbdt_adapters
+    PASS [ 23.542 ] test_gbdt_missing
+    PASS [ 5.671 ] test_gbdt_refusals_close
+    PASS [ 5.173 ] test_forest_interactions
+    PASS [ 1.383 ] test_forest_classifier_axis
+    PASS [ 8.733 ] test_forest_refusals_close
+    PASS [ 0.562 ] test_imported_background
+    PASS [ 0.271 ] test_imported_lightgbm
 --------
-Summary [ 89.028 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
+Summary [ 99.300 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
 

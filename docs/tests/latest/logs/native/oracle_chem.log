@@ -1,14 +1,15 @@
+3233063 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ba000000000, nodemask=2)
 
 Running 9 tests for bin/tsgen/ts_oracle_chem.mojo 
-    PASS [ 1.306 ] test_chem_oracle
-    PASS [ 2.360 ] test_chem_atom_order_and_kekule
-    PASS [ 0.049 ] test_chem_aromaticity_perception
-    PASS [ 0.022 ] test_chem_azulene_aromatic_spelling
-    PASS [ 0.082 ] test_chem_relevant_cycles
-    PASS [ 20.024 ] test_chem_fingerprint_invariants
-    PASS [ 0.146 ] test_chem_butina_brute
-    PASS [ 0.085 ] test_chem_maxmin_brute
-    PASS [ 0.002 ] test_chem_descriptor_names
+    PASS [ 1.873 ] test_chem_oracle
+    PASS [ 0.902 ] test_chem_atom_order_and_kekule
+    PASS [ 0.087 ] test_chem_aromaticity_perception
+    PASS [ 0.040 ] test_chem_azulene_aromatic_spelling
+    PASS [ 0.108 ] test_chem_relevant_cycles
+    PASS [ 19.627 ] test_chem_fingerprint_invariants
+    PASS [ 0.186 ] test_chem_butina_brute
+    PASS [ 0.096 ] test_chem_maxmin_brute
+    PASS [ 0.004 ] test_chem_descriptor_names
 --------
-Summary [ 24.080 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 22.925 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

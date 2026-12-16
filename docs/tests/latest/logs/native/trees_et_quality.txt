@@ -5,13 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 28672
 --- first error ---
-3553611 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x705040000000, nodemask=1)
-3553611 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x591640000000, nodemask=2)
+3213860 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7be280000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_et_quality.mojo 
-    PASS [ 394.050 ] test_et_quality
+    PASS [ 267.680 ] test_et_quality
 --------
-Summary [ 394.050 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 267.680 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

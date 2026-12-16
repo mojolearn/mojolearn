@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 28672
 --- first error ---
-1596291 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53c740000000, nodemask=1)
+3428598 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0080000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_p3_e0_meta_admit.mojo 
-    PASS [ 18.415 ] test_p3_e0_meta_admit
+    PASS [ 28.515 ] test_p3_e0_meta_admit
 --------
-Summary [ 18.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.515 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

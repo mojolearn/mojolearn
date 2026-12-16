@@ -5,20 +5,20 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 26624
 --- first error ---
-  5307 pivot tie (lowest row vs last): fixture separates (6 cells differ between the spellings)
-  5307 lu pivots host: == oracle, bit for bit
-  5307 lu factors host: == oracle, bit for bit
   5307 lu tie below the diagonal, pivots host: == oracle, bit for bit
   5307 lu tie below the diagonal, factors host: == oracle, bit for bit
   5308 lu_solve forward order: fixture separates (31 cells differ between the spellings)
   5308 lu_solve host: == oracle, bit for bit
   5308 lu_solve 'T' forward order: fixture separates (23 cells differ between the spellings)
   5308 lu_solve trans host: == oracle, bit for bit
+  host LU fused vs split trailing update: fixture separates (8126 cells differ between the spellings)
+  host LU factor n 100: == oracle, bit for bit
+  host LU pivots n 100: == oracle, bit for bit
 
 Running 1 tests for bin/tsgen/ts_x_decomp_host_lu_bits.mojo 
-    PASS [ 11.701 ] test_host_lu_bits
+    PASS [ 6.678 ] test_host_lu_bits
 --------
-Summary [ 11.701 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.678 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

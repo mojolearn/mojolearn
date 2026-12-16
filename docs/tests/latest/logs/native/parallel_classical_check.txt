@@ -1,16 +1,17 @@
 check: parallel_classical_check
 own_sha256: 6c72be5df611232dfbd889c12d7a695bc3e9cb56abc214ab264286ee21ab3d67
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 28672
 --- first error ---
+3088624 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x323b80000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_parallel_classical_check.mojo 
-    PASS [ 0.080 ] test_devices_admitted_in_order
-    PASS [ 0.014 ] test_devices_refused_in_the_pool_words
+    PASS [ 0.116 ] test_devices_admitted_in_order
+    PASS [ 0.024 ] test_devices_refused_in_the_pool_words
 --------
-Summary [ 0.094 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.141 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

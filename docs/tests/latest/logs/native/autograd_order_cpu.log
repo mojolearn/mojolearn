@@ -1,3 +1,4 @@
+3218006 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a4180000000, nodemask=2)
 ORDER order/3/013 digest 5098257871582119180
 ORDER order/3/310 digest 5100171044393438925
 ORDER order/3/103 digest 5100171044393438925
@@ -23,7 +24,7 @@ PASS after_mark_mutated elements 2 digest 15737926035469547771
 PASS alias refusals=13 seed_in_place=2 shared=1
 
 Running 1 tests for bin/tsgen/ts_autograd_order_cpu.mojo 
-    PASS [ 0.841 ] test_order_cpu
+    PASS [ 0.997 ] test_order_cpu
 --------
-Summary [ 0.841 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.997 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

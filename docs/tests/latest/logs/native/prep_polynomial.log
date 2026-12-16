@@ -1,8 +1,8 @@
-1597543 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x780400000000, nodemask=2)
-1597543 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x138300000000, nodemask=1)
+3416135 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11ba80000000, nodemask=1)
+3416372 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78ab00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_prep_polynomial.mojo 
-    PASS [ 4.314 ] test_poly
+    PASS [ 8.506 ] test_poly
 --------
-Summary [ 4.314 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.506 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

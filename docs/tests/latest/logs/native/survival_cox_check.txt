@@ -5,16 +5,17 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28672
 --- first error ---
+3222339 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79fb00000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_survival_cox_check.mojo 
-    PASS [ 0.022 ] test_tails
-    PASS [ 0.274 ] test_cox_step_at_zero
-    PASS [ 0.004 ] test_cox_ties
-    PASS [ 2.028 ] test_cox_large_tie_group
-    PASS [ 0.016 ] test_pairs
-    PASS [ 0.010 ] test_censoring_estimate
+    PASS [ 0.038 ] test_tails
+    PASS [ 0.216 ] test_cox_step_at_zero
+    PASS [ 0.005 ] test_cox_ties
+    PASS [ 0.560 ] test_cox_large_tie_group
+    PASS [ 0.021 ] test_pairs
+    PASS [ 0.005 ] test_censoring_estimate
 --------
-Summary [ 2.356 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.848 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

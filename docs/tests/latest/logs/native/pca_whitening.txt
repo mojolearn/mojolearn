@@ -5,12 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-1619914 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x530b80000000, nodemask=1)
+3412019 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x198540000000, nodemask=2)
+3412019 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12a140000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_pca_whitening.mojo 
-    PASS [ 1.253 ] test_pca_whitening
+    PASS [ 4.427 ] test_pca_whitening
 --------
-Summary [ 1.253 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.427 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

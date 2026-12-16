@@ -1,11 +1,12 @@
+3219424 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x393340000000, nodemask=2)
 PASS astro attitude: product, rotation, matrices, 24 Euler sequences, gimbal lock, slerp
 PASS astro geodesy: atan2, asin, geodetic <-> ECEF, local frames, haversine, Vincenty, rotation angle
 PASS astro orbits: elements, the circular closed form (Kepler, RK45, RK4, leapfrog, Yoshida 4), J2 node regression, drag decay, the parabola, ensemble independence
 
 Running 3 tests for bin/tsgen/ts_astro_check.mojo 
-    PASS [ 0.539 ] test_attitude
-    PASS [ 0.321 ] test_geodesy
-    PASS [ 12.308 ] test_orbits
+    PASS [ 0.654 ] test_attitude
+    PASS [ 0.382 ] test_geodesy
+    PASS [ 3.895 ] test_orbits
 --------
-Summary [ 13.168 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 4.931 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

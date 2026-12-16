@@ -7,9 +7,11 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 30720
 --- first error ---
+3233773 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x380780000000, nodemask=2)
+3233776 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13d400000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_embedding_check.mojo 
-    PASS [ 5.070 ] test_embedding_refuses_the_first_bad_input
+    PASS [ 0.968 ] test_embedding_refuses_the_first_bad_input
 --------
-Summary [ 5.070 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.968 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

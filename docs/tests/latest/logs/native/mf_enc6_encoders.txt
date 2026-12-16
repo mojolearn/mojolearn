@@ -1,17 +1,16 @@
 check: mf_enc6_encoders
 own_sha256: f1149363a15a1229d14e74271d45aef257104b5e3f0081779f619398a3e0e148
 rc: 0
-seconds: 0
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 30720
 --- first error ---
-1597794 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x132140000000, nodemask=1)
-1597794 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7abb00000000, nodemask=2)
+3428899 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x337ec0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_mf_enc6_encoders.mojo 
-    PASS [ 3.533 ] test_mf_enc6_encoders
+    PASS [ 7.346 ] test_mf_enc6_encoders
 --------
-Summary [ 3.533 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.346 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,20 +1,20 @@
 check: optim_member_check
 own_sha256: 8b3fbc3e1b361e4bdff97f66e3e2fd3494f0c3dd22c634df5d812ccfe8f99c48
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 18432
+maxrss_kb: 24576
 --- first error ---
-1610436 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58f3c0000000, nodemask=2)
+3437825 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a9a00000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_optim_member_check.mojo 
-    PASS [ 0.495 ] test_sgd_step_in_place
-    PASS [ 0.264 ] test_lion_step_in_place
-    PASS [ 0.012 ] test_import_shapes
-    PASS [ 0.029 ] test_from_config_words
+    PASS [ 0.450 ] test_sgd_step_in_place
+    PASS [ 0.271 ] test_lion_step_in_place
+    PASS [ 0.011 ] test_import_shapes
+    PASS [ 0.031 ] test_from_config_words
     PASS [ 0.007 ] test_compile_groups_decode
 --------
-Summary [ 0.809 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.771 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

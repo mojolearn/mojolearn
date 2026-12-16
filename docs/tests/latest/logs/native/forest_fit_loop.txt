@@ -5,13 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-3556348 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1acc40000000, nodemask=2)
-3556348 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33c7c0000000, nodemask=1)
+3172538 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7100c0000000, nodemask=1)
+3172543 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0fc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_forest_fit_loop.mojo 
-    PASS [ 191.991 ] test_forest_fit_loop
+    PASS [ 146.741 ] test_forest_fit_loop
 --------
-Summary [ 191.991 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 146.741 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,17 @@
 check: parity_a_pkpd_expm_check
 own_sha256: 62922a285535fcad9dabe7fc9804576715e14c1a29148776e3cc1f54bfd30ebe
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28672
 --- first error ---
+3226398 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1961c0000000, nodemask=2)
+3226405 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72a580000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_parity_a_pkpd_expm_check.mojo 
-    PASS [ 0.790 ] test_expm_against_float64_taylor_at_six_scales
+    PASS [ 3.192 ] test_expm_against_float64_taylor_at_six_scales
 --------
-Summary [ 0.790 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.192 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

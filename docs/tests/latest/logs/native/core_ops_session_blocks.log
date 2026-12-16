@@ -1,9 +1,9 @@
-1728366 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30ed00000000, nodemask=1)
-1728366 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x199dc0000000, nodemask=2)
-1728366 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x199e00000000, nodemask=2)
+3429964 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x533480000000, nodemask=1)
+3430150 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b5e40000000, nodemask=2)
+3429964 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b5e80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_ops_session_blocks.mojo 
-    PASS [ 1188.018 ] test_ops_session_blocks
+    PASS [ 1529.790 ] test_ops_session_blocks
 --------
-Summary [ 1188.018 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1529.790 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

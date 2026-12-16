@@ -1,8 +1,8 @@
-52196 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x108540000000, nodemask=1)
-52196 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ac500000000, nodemask=2)
+3239473 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13d040000000, nodemask=1)
+3239477 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ae200000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_tsa_holtwinters_initialization.mojo 
-    PASS [ 9.758 ] test_fits_then_records
+    PASS [ 6.939 ] test_fits_then_records
 --------
-Summary [ 9.758 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.939 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

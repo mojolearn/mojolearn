@@ -5,14 +5,16 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 28672
 --- first error ---
+3228562 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x100340000000, nodemask=1)
+3228567 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19b180000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_xcnn_graph_numeric.mojo 
-    PASS [ 3.691 ] test_gcn
-    PASS [ 1.452 ] test_sage
-    PASS [ 1.524 ] test_sage_max_normalize
-    PASS [ 0.834 ] test_sage_project
+    PASS [ 2.830 ] test_gcn
+    PASS [ 2.076 ] test_sage
+    PASS [ 1.174 ] test_sage_max_normalize
+    PASS [ 1.481 ] test_sage_project
 --------
-Summary [ 7.503 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 7.562 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,16 +1,17 @@
 check: oracle_tsa
 own_sha256: f953b2f69651453ffa5acb5660be5daff3bb56971ddd788d49dcdab06ab0faa2
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-1621443 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a87c0000000, nodemask=2)
+3401484 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3be000000000, nodemask=2)
+3401617 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x714f40000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_tsa.mojo 
-    PASS [ 17.129 ] test_tsa_oracle
+    PASS [ 14.043 ] test_tsa_oracle
 --------
-Summary [ 17.129 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

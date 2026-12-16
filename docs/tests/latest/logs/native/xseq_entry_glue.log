@@ -1,8 +1,7 @@
-1932936 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ba900000000, nodemask=2)
-1933169 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x127e00000000, nodemask=1)
+3427981 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x500040000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_xseq_entry_glue.mojo 
-    PASS [ 1.097 ] test_unpublished_then_published_cases
+    PASS [ 10.596 ] test_unpublished_then_published_cases
 --------
-Summary [ 1.097 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.596 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,17 @@
 check: core_all_finite
 own_sha256: 3499c75d9fe2f997a6a5cd5b2ee2bb8ac1b433b9b776af6ef657624ab310bc73
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 26624
 --- first error ---
+3231323 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31bec0000000, nodemask=1)
+3231329 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x58c400000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_core_all_finite.mojo 
-    PASS [ 2.182 ] test_cases
+    PASS [ 0.836 ] test_cases
 --------
-Summary [ 2.182 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.836 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

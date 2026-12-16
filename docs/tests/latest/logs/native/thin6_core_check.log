@@ -1,14 +1,14 @@
-1616367 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70d180000000, nodemask=1)
+3413974 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aa2c0000000, nodemask=2)
 
 Running 8 tests for bin/tsgen/ts_thin6_core_check.mojo 
-    PASS [ 0.811 ] test_fold_sizes_rows
-    PASS [ 0.067 ] test_fold_sizes_not_whole_rows_refused
-    PASS [ 0.358 ] test_band_tuple_leaf
-    PASS [ 0.064 ] test_butina_parts_are_tuples
-    PASS [ 0.188 ] test_npde_tests_named
-    PASS [ 16.883 ] test_scalar_flag_is_bool
-    PASS [ 0.243 ] test_empty_and_one_containers
+    PASS [ 0.714 ] test_fold_sizes_rows
+    PASS [ 0.049 ] test_fold_sizes_not_whole_rows_refused
+    PASS [ 0.332 ] test_band_tuple_leaf
+    PASS [ 0.056 ] test_butina_parts_are_tuples
+    PASS [ 0.176 ] test_npde_tests_named
+    PASS [ 0.468 ] test_scalar_flag_is_bool
+    PASS [ 0.266 ] test_empty_and_one_containers
     PASS [ 0.004 ] test_index_base_none_stays
 --------
-Summary [ 18.622 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 2.069 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

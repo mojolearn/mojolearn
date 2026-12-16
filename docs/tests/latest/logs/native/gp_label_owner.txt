@@ -5,12 +5,13 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30720
 --- first error ---
+3223185 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x394f00000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_gp_label_owner.mojo 
-    PASS [ 2.959 ] test_fixture
-    PASS [ 3.170 ] test_table_case
+    PASS [ 0.726 ] test_fixture
+    PASS [ 0.394 ] test_table_case
 --------
-Summary [ 6.129 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 1.121 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

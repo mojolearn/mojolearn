@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 24576
 --- first error ---
 VIEW loss_reduced/4/70x130/mean 0 digest 18277623325805154867
 VIEW loss_reduced/4/70x130/mean 1 digest 16099640026673090717
@@ -18,7 +18,7 @@ VIEW curve_word 70 x 130 digest 16291345476788927548
 PASS view cases 57 summary 429823989816210751
 
 Running 1 tests for bin/tsgen/ts_autograd_view_cpu.mojo 
-    PASS [ 71.455 ] test_view_cpu
+    PASS [ 24.812 ] test_view_cpu
 --------
-Summary [ 71.455 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 24.812 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

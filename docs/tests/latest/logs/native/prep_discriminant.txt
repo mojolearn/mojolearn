@@ -1,19 +1,19 @@
 check: prep_discriminant
 own_sha256: b72aad0d23ac7a80213c84e2fc593b4c3feff82911872e9b328de3c1fcc476fd
 rc: 0
-seconds: 1
+seconds: 2
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 30720
 --- first error ---
-1604041 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a5bc0000000, nodemask=2)
+3426750 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x183bc0000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_discriminant.mojo 
-    PASS [ 20.071 ] test_lda
-    PASS [ 10.524 ] test_qda
-    PASS [ 4.651 ] test_priors
-    PASS [ 42.678 ] test_solvers_and_shrinkage
+    PASS [ 36.779 ] test_lda
+    PASS [ 28.523 ] test_qda
+    PASS [ 10.341 ] test_priors
+    PASS [ 81.097 ] test_solvers_and_shrinkage
 --------
-Summary [ 77.925 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 156.742 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

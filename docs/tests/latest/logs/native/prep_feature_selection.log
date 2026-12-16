@@ -1,19 +1,18 @@
-1605307 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ac8c0000000, nodemask=2)
-1605307 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5377c0000000, nodemask=1)
+3426481 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19df80000000, nodemask=2)
 
 Running 12 tests for bin/tsgen/ts_prep_feature_selection.mojo 
-    PASS [ 5.913 ] test_variance_threshold
-    PASS [ 3.646 ] test_scores_and_kbest
-    PASS [ 1.262 ] test_chi2_negative_count
-    PASS [ 3.936 ] test_score_edges
-    PASS [ 11.897 ] test_mutual_info
-    PASS [ 123.614 ] test_mutual_info_discrete
-    PASS [ 6.730 ] test_rfe
-    PASS [ 4.306 ] test_rfe_getter
-    PASS [ 9.131 ] test_rfe_lda
-    PASS [ 7.859 ] test_rfe_fit_run
-    PASS [ 2.091 ] test_rfe_refusals
-    PASS [ 0.002 ] test_rfe_source_xneighbors
+    PASS [ 6.062 ] test_variance_threshold
+    PASS [ 11.262 ] test_scores_and_kbest
+    PASS [ 5.214 ] test_chi2_negative_count
+    PASS [ 2.828 ] test_score_edges
+    PASS [ 21.142 ] test_mutual_info
+    PASS [ 334.436 ] test_mutual_info_discrete
+    PASS [ 6.094 ] test_rfe
+    PASS [ 4.101 ] test_rfe_getter
+    PASS [ 10.671 ] test_rfe_lda
+    PASS [ 13.867 ] test_rfe_fit_run
+    PASS [ 0.807 ] test_rfe_refusals
+    PASS [ 0.001 ] test_rfe_source_xneighbors
 --------
-Summary [ 180.395 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 416.491 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

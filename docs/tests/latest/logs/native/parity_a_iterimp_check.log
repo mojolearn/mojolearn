@@ -1,10 +1,10 @@
-1598720 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x581c00000000, nodemask=2)
+3428255 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a6f80000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_parity_a_iterimp_check.mojo 
-    PASS [ 20.896 ] test_iterimp_orders
-    PASS [ 15.091 ] test_iterimp_max_iter_zero
-    PASS [ 262.825 ] test_iterimp_skip_complete
-    PASS [ 592.155 ] test_iterimp_missing_zero
+    PASS [ 25.546 ] test_iterimp_orders
+    PASS [ 13.894 ] test_iterimp_max_iter_zero
+    PASS [ 395.939 ] test_iterimp_skip_complete
+    PASS [ 1013.448 ] test_iterimp_missing_zero
 --------
-Summary [ 890.968 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1448.829 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

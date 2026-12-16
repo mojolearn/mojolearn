@@ -1,3 +1,5 @@
+3217581 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b3640000000, nodemask=2)
+3217588 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x72d740000000, nodemask=1)
    OK   knn_graph.ties.exact_is_cell
    OK   knn_graph.ties.ivf_all_probes_is_exact
    OK   knn_graph.ties.ivf_valid_rows
@@ -18,7 +20,7 @@
 knn_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_x_ann_knn_graph_host_check.mojo 
-    PASS [ 84.812 ] test_knn_graph_host
+    PASS [ 28.816 ] test_knn_graph_host
 --------
-Summary [ 84.812 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.816 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

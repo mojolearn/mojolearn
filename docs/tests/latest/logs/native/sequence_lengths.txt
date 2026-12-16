@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 451068
+maxrss_kb: 468420
 --- first error ---
 SEQ_LENGTHS lstm alone: 6 rows bit-equal padded vs unpadded (output + 1010 gradients); batch outputs bit-equal; batch gradient vs float64 sum of alone: max |diff| / sum|terms| 2.159803229896996e-07
 SEQ_LENGTHS lstm alone digest 11462252448795322985
@@ -18,7 +18,7 @@ SEQ_LENGTHS baseline lstm digest 12760364198490876278
 PASS SEQ_LENGTHS 6
 
 Running 1 tests for bin/tsgen/ts_sequence_lengths.mojo 
-    PASS [ 538.085 ] test_sequence_lengths
+    PASS [ 466.982 ] test_sequence_lengths
 --------
-Summary [ 538.085 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 466.982 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

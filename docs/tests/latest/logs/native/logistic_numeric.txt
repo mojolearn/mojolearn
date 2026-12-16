@@ -1,15 +1,16 @@
 check: logistic_numeric
 own_sha256: 3436c5ee35ad12113ba8f48a1c4e2636994ac6710cf8319938e87e188cb2007e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32256
+maxrss_kb: 26624
 --- first error ---
+3211419 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b9a80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_logistic_numeric.mojo 
-    PASS [ 7.481 ] test_logistic_numeric
+    PASS [ 5.778 ] test_logistic_numeric
 --------
-Summary [ 7.481 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.778 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

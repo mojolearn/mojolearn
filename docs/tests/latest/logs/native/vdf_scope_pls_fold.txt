@@ -1,16 +1,17 @@
 check: vdf_scope_pls_fold
 own_sha256: ecc0017032ad0a3335bbafb99359da2134cdb2a0c4faaab2decb630c820bc608
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 24576
 --- first error ---
+3216279 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bcc40000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_vdf_scope_pls_fold.mojo 
-    PASS [ 60.442 ] test_host_fixtures
+    PASS [ 7.884 ] test_host_fixtures
     PASS [ 0.001 ] test_device_fixtures
 --------
-Summary [ 60.442 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 7.884 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

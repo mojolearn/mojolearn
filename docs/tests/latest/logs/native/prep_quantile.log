@@ -1,8 +1,8 @@
-1601613 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x124880000000, nodemask=1)
-1601822 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x180500000000, nodemask=2)
+3422177 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3accc0000000, nodemask=2)
+3423009 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71a740000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_prep_quantile.mojo 
-    PASS [ 19.313 ] test_quantile
+    PASS [ 39.119 ] test_quantile
 --------
-Summary [ 19.313 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 39.119 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,3 +1,4 @@
+3126966 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x192bc0000000, nodemask=2)
    GreedyLogSum : 42 of 42 cases match CatBoost by bits
    Median : 42 of 42 cases match CatBoost by bits
    Uniform : 42 of 42 cases match CatBoost by bits
@@ -8,7 +9,7 @@
   all 294 cases match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_border_types_check.mojo 
-    PASS [ 646.140 ] test_border_types
+    PASS [ 418.487 ] test_border_types
 --------
-Summary [ 646.140 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 418.487 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

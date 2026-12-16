@@ -1,16 +1,17 @@
 check: holtwinters_hw_predict_ptr_check
 own_sha256: ed2742691752e26bf8f27f691de3341374fd36598b787c2f5e2b5d5d69125177
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30720
 --- first error ---
+3236738 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1aed00000000, nodemask=2)
 HOLTWINTERS PACKED POINTER PREDICT PASS
 
 Running 1 tests for bin/tsgen/ts_holtwinters_hw_predict_ptr_check.mojo 
-    PASS [ 0.309 ] test_hw_predict_ptr
+    PASS [ 0.227 ] test_hw_predict_ptr
 --------
-Summary [ 0.309 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.227 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

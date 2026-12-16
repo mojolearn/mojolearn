@@ -1,20 +1,21 @@
 check: x_neighbors_leiden_check
 own_sha256: ab2fdaa7d12973fb54a9babb0cc4e1e086bbb1660c876aa1095b9ccd16ff2070
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30720
 --- first error ---
+3075033 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b3a80000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_x_neighbors_leiden_check.mojo 
-    PASS [ 0.182 ] test_leiden_two_triangles
-    PASS [ 74.142 ] test_leiden_modularity_against_louvain
-    PASS [ 11.853 ] test_leiden_cpm_and_csr
-    PASS [ 2.741 ] test_leiden_rber_is_density_scaled_cpm
-    PASS [ 0.097 ] test_leiden_kl_two_triangles
-    PASS [ 16.607 ] test_leiden_kl_quality_of_labels
+    PASS [ 0.281 ] test_leiden_two_triangles
+    PASS [ 19.331 ] test_leiden_modularity_against_louvain
+    PASS [ 11.926 ] test_leiden_cpm_and_csr
+    PASS [ 4.981 ] test_leiden_rber_is_density_scaled_cpm
+    PASS [ 0.136 ] test_leiden_kl_two_triangles
+    PASS [ 11.249 ] test_leiden_kl_quality_of_labels
 --------
-Summary [ 105.625 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 47.908 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

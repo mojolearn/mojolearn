@@ -5,16 +5,16 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24576
 --- first error ---
-2068193 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x191e40000000, nodemask=2)
-2068445 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73e900000000, nodemask=1)
+3713918 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b24c0000000, nodemask=2)
+3713918 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1202c0000000, nodemask=1)
 
 Running 4 tests for bin/tslink-inc/native/lock_device_forecast_check.mojo 
-    PASS [ 7.315 ] test_theta_threads
-    PASS [ 5.014 ] test_auto_theta_threads
-    PASS [ 15.791 ] test_ets_threads
-    PASS [ 18.833 ] test_arima_threads
+    PASS [ 10.562 ] test_theta_threads
+    PASS [ 13.843 ] test_auto_theta_threads
+    PASS [ 24.844 ] test_ets_threads
+    PASS [ 38.807 ] test_arima_threads
 --------
-Summary [ 46.955 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 88.057 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

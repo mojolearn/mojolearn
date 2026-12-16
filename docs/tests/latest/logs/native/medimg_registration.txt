@@ -1,15 +1,16 @@
 check: medimg_registration
 own_sha256: 828b4665e274fe0beafc27fae7d93865a9b87b3ad491aa671661491c25572f54
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28672
 --- first error ---
+3237209 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59a1c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_medimg_registration.mojo 
-    PASS [ 331.517 ] test_medimg_registration
+    PASS [ 82.198 ] test_medimg_registration
 --------
-Summary [ 331.517 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 82.198 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

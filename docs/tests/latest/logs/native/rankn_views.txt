@@ -1,16 +1,16 @@
 check: rankn_views
 own_sha256: 9c09185198a68c49201ad6ce9f01ebf3fac53f8715f300107ef35bc787cd20a9
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 26624
 --- first error ---
-1610220 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aa7c0000000, nodemask=2)
+3430387 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18bb00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_rankn_views.mojo 
-    PASS [ 3.529 ] test_fixture
+    PASS [ 5.126 ] test_fixture
 --------
-Summary [ 3.529 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.126 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

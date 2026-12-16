@@ -1,11 +1,11 @@
 check: x_cluster_spectral_assign_check
 own_sha256: 2263daf0434ad0390a1613e25d5043413e5080eb50ee13f092491fc6c53b5cee
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 30720
 --- first error ---
   5119 df64 svd singular values fixture 5 (k 5): device == oracle, bit for bit
   5119 df64 svd v fixture 5 (k 5): device == oracle, bit for bit
@@ -18,7 +18,7 @@ maxrss_kb: 30336
 PASS x_cluster spectral_assign_check
 
 Running 1 tests for bin/tsgen/ts_x_cluster_spectral_assign_check.mojo 
-    PASS [ 34.478 ] test_spectral_assign
+    PASS [ 13.800 ] test_spectral_assign
 --------
-Summary [ 34.478 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.800 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

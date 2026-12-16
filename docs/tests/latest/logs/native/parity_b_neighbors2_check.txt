@@ -1,24 +1,24 @@
 check: parity_b_neighbors2_check
 own_sha256: 40574f7d95bcbbc37e00f66a4fb0d54768a81cdce2299ddb2ed8fbdcac9fb620
 rc: 0
-seconds: 0
+seconds: 1
 cases: 11
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 28672
 --- first error ---
 Running 11 tests for bin/tslink-inc/native/parity_b_neighbors2_check.mojo 
-    PASS [ 6.196 ] test_leiden_fit_predict
-    PASS [ 0.865 ] test_leiden_csr_twin
-    PASS [ 0.342 ] test_centroid_empty_query
-    PASS [ 20.907 ] test_saved_cluster_model
-    PASS [ 25.393 ] test_sparse_twins
-    PASS [ 0.384 ] test_radius_returned
-    PASS [ 8.395 ] test_radius_x_none
-    PASS [ 6.083 ] test_radius_multi_output
-    PASS [ 0.188 ] test_radius_text_labels
-    PASS [ 0.214 ] test_radius_fingerprint
-    PASS [ 25.338 ] test_text_form_after_load
+    PASS [ 3.240 ] test_leiden_fit_predict
+    PASS [ 0.776 ] test_leiden_csr_twin
+    PASS [ 0.265 ] test_centroid_empty_query
+    PASS [ 16.223 ] test_saved_cluster_model
+    PASS [ 18.520 ] test_sparse_twins
+    PASS [ 0.313 ] test_radius_returned
+    PASS [ 7.252 ] test_radius_x_none
+    PASS [ 4.594 ] test_radius_multi_output
+    PASS [ 0.166 ] test_radius_text_labels
+    PASS [ 0.173 ] test_radius_fingerprint
+    PASS [ 22.496 ] test_text_form_after_load
 --------
-Summary [ 94.310 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 74.024 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

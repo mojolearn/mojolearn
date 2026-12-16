@@ -1,13 +1,14 @@
+3172641 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b9980000000, nodemask=2)
   combination codes reproduce the fit's group ids
   unseen tuples take the unseen code; a non-code is refused
   tree-CTR model columns equal the simple table values
   combination map text round trip
 
 Running 4 tests for bin/tsgen/ts_gbdt_combination_map.mojo 
-    PASS [ 8.065 ] test_codes_reproduce_groups
-    PASS [ 0.155 ] test_unseen_and_refusals
-    PASS [ 0.330 ] test_columns_equal_table_values
-    PASS [ 0.174 ] test_text_round_trip
+    PASS [ 0.772 ] test_codes_reproduce_groups
+    PASS [ 0.503 ] test_unseen_and_refusals
+    PASS [ 0.366 ] test_columns_equal_table_values
+    PASS [ 0.203 ] test_text_round_trip
 --------
-Summary [ 8.726 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1.846 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

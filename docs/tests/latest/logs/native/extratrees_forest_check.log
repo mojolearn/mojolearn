@@ -1,3 +1,4 @@
+3212747 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39cc80000000, nodemask=2)
 [diversity] the trees must differ from each other
      66 pairs, 0 identical
 [vote] against an independently averaged tally
@@ -12,7 +13,7 @@ forest:  218 cells
 forest_check: PASS
 
 Running 1 tests for bin/tsgen/ts_extratrees_forest_check.mojo 
-    PASS [ 87.951 ] test_forest_check
+    PASS [ 52.818 ] test_forest_check
 --------
-Summary [ 87.951 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 52.818 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

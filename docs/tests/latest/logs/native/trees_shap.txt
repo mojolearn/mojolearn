@@ -1,24 +1,24 @@
 check: trees_shap
 own_sha256: 41698f564180032a94f96a486b1c5f80094e1474ec8ad4173b47fabc3e4a714a
 rc: 0
-seconds: 2
+seconds: 4
 cases: 20
 failed_cases: 0
 skipped: 0
-maxrss_kb: 46256
+maxrss_kb: 51200
 --- first error ---
-    PASS [ 4.330 ] test_agnostic_vote
-    PASS [ 3.471 ] test_agnostic_meta_hard_vote
-    PASS [ 3.743 ] test_agnostic_meta_bagging
-    PASS [ 4.003 ] test_agnostic_meta_stacking
-    PASS [ 3.197 ] test_agnostic_meta_ovr
-    PASS [ 3.079 ] test_agnostic_meta_calibrated
-    PASS [ 3.448 ] test_agnostic_meta_adaboost
-    PASS [ 4.607 ] test_agnostic_meta_regressor_shapes
-    PASS [ 3.628 ] test_agnostic_meta_stacking_labels
-    PASS [ 3.504 ] test_agnostic_select_member
-    PASS [ 2.589 ] test_agnostic_int_values
-    PASS [ 2.545 ] test_agnostic_label_propagation
+    PASS [ 11.009 ] test_agnostic_vote
+    PASS [ 10.104 ] test_agnostic_meta_hard_vote
+    PASS [ 12.884 ] test_agnostic_meta_bagging
+    PASS [ 14.826 ] test_agnostic_meta_stacking
+    PASS [ 19.065 ] test_agnostic_meta_ovr
+    PASS [ 12.714 ] test_agnostic_meta_calibrated
+    PASS [ 18.503 ] test_agnostic_meta_adaboost
+    PASS [ 20.802 ] test_agnostic_meta_regressor_shapes
+    PASS [ 17.272 ] test_agnostic_meta_stacking_labels
+    PASS [ 13.733 ] test_agnostic_select_member
+    PASS [ 15.405 ] test_agnostic_int_values
+    PASS [ 10.614 ] test_agnostic_label_propagation
 --------
-Summary [ 893.295 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 3045.229 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

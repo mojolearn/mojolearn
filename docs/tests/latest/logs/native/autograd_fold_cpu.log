@@ -1,3 +1,4 @@
+3167975 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ae900000000, nodemask=2)
 FOLD geometry v2
 FOLD 512x1/all/exact/direct extent 512 outputs 1 worst_rel 0.0 digest 4953162889575593881
 FOLD 512x1/all/exact/vjp extent 512 outputs 1 worst_rel 0.0 digest 5529623627510904729
@@ -45,6 +46,7 @@ FOLD 1x100000/all/round/direct extent 100000 outputs 1 worst_rel 9.3080603849657
 FOLD 1x100000/all/round/vjp extent 100000 outputs 1 worst_rel 3.822229692248106e-10 digest 8714526011737224010
 FOLD 1x100000/rows/round/direct extent 1 outputs 100000 worst_rel 0.0 digest 15409728781704379547
 FOLD 1x100000/rows/round/vjp extent 1 outputs 100000 worst_rel 0.0 digest 5826202723694992367
+3167975 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7176c0000000, nodemask=1)
 FOLD 1x100000/cols/round/direct extent 100000 outputs 1 worst_rel 9.308060384965735e-10 digest 17354677667575555633
 FOLD 1x100000/cols/round/vjp extent 100000 outputs 1 worst_rel 3.822229692248106e-10 digest 8714526011737224010
 FOLD 100000x1/all/exact/direct extent 100000 outputs 1 worst_rel 0.0 digest 11294231152825792409
@@ -62,7 +64,7 @@ FOLD 100000x1/cols/round/vjp extent 1 outputs 100000 worst_rel 0.0 digest 844820
 PASS fold cases 60 summary 1659107034270154872
 
 Running 1 tests for bin/tsgen/ts_autograd_fold_cpu.mojo 
-    PASS [ 6296.665 ] test_fold_cpu
+    PASS [ 3132.865 ] test_fold_cpu
 --------
-Summary [ 6296.665 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3132.865 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

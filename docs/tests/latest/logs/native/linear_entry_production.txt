@@ -1,17 +1,17 @@
 check: linear_entry_production
 own_sha256: 48382d5c9889f41b408339771c48ef1d47e2ac1c49f423d55f9e5d24bbd45d28
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 25704
 --- first error ---
-1595511 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x791040000000, nodemask=2)
-1595511 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51f240000000, nodemask=1)
+3419382 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7061c0000000, nodemask=1)
+3419382 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bcf00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_linear_entry_production.mojo 
-    PASS [ 1.811 ] test_rules_then_published_fixtures
+    PASS [ 1.246 ] test_rules_then_published_fixtures
 --------
-Summary [ 1.811 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

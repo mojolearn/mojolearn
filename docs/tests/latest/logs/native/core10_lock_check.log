@@ -1,13 +1,12 @@
-3541068 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x596580000000, nodemask=2)
-3541068 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3288c0000000, nodemask=1)
+3228727 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b1900000000, nodemask=2)
 
 Running 6 tests for bin/tsgen/ts_core10_lock_check.mojo 
-    PASS [ 0.002 ] test_the_bits_mirror
-    PASS [ 1.150 ] test_minted_state_has_its_own_lock
-    PASS [ 1.569 ] test_one_state_holds_run_at_once
-    PASS [ 0.017 ] test_two_state_hold_takes_the_process_lock_first
-    PASS [ 3.229 ] test_two_threads_on_one_state_lock
-    PASS [ 0.041 ] test_three_state_call_in_both_orders
+    PASS [ 0.003 ] test_the_bits_mirror
+    PASS [ 0.523 ] test_minted_state_has_its_own_lock
+    PASS [ 0.583 ] test_one_state_holds_run_at_once
+    PASS [ 0.005 ] test_two_state_hold_takes_the_process_lock_first
+    PASS [ 1.030 ] test_two_threads_on_one_state_lock
+    PASS [ 0.009 ] test_three_state_call_in_both_orders
 --------
-Summary [ 6.010 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 2.156 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

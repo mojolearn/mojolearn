@@ -1,24 +1,24 @@
 check: signal_spectral_check
 own_sha256: e4e40545d062d7b31d2275fe9952172d13194e7a83411e9480ec4aef400ef7b9
 rc: 0
-seconds: 1
+seconds: 0
 cases: 11
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28672
 --- first error ---
 Running 11 tests for bin/tsgen/ts_signal_spectral_check.mojo 
-    PASS [ 28.626 ] test_dpss
-    PASS [ 0.036 ] test_get_window_dpss
-    PASS [ 32.338 ] test_multitaper
-    PASS [ 4.346 ] test_ftest
-    PASS [ 0.055 ] test_lombscargle
-    PASS [ 0.005 ] test_fap
-    PASS [ 142.783 ] test_multitaper_adaptive
-    PASS [ 28.979 ] test_multitaper_complex
-    PASS [ 35.749 ] test_ftest_scale
-    PASS [ 2.910 ] test_lombscargle_weights_and_tau
-    PASS [ 0.016 ] test_fap_tails
+    PASS [ 1.842 ] test_dpss
+    PASS [ 0.057 ] test_get_window_dpss
+    PASS [ 1.890 ] test_multitaper
+    PASS [ 0.457 ] test_ftest
+    PASS [ 0.063 ] test_lombscargle
+    PASS [ 0.007 ] test_fap
+    PASS [ 8.906 ] test_multitaper_adaptive
+    PASS [ 2.163 ] test_multitaper_complex
+    PASS [ 5.173 ] test_ftest_scale
+    PASS [ 2.079 ] test_lombscargle_weights_and_tau
+    PASS [ 0.019 ] test_fap_tails
 --------
-Summary [ 275.849 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 22.661 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

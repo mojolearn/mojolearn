@@ -1,8 +1,7 @@
-1607354 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x104500000000, nodemask=1)
-1607535 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5824c0000000, nodemask=2)
+3433836 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7997c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_spectral_native.mojo 
-    PASS [ 36.884 ] test_graphs
+    PASS [ 75.593 ] test_graphs
 --------
-Summary [ 36.884 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 75.593 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

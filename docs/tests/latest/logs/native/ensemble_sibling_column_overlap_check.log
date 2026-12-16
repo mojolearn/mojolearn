@@ -1,3 +1,4 @@
+3232591 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5112c0000000, nodemask=1)
 PARENT/CHILD COLUMN OVERLAP, forest per-node feature sampler
 seed 7, treeid 0, sample_offset 0, 4096 parent nodes per shape
 
@@ -14,7 +15,7 @@ seed 7, treeid 0, sample_offset 0, 4096 parent nodes per shape
 LIVENESS: k == n == 28 row is exactly 28, the sampler is reached.
 
 Running 1 tests for bin/tsgen/ts_ensemble_sibling_column_overlap_check.mojo 
-    PASS [ 733.919 ] test_sibling_column_overlap_check
+    PASS [ 681.213 ] test_sibling_column_overlap_check
 --------
-Summary [ 733.919 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 681.213 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

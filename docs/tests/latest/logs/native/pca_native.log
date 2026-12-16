@@ -1,9 +1,9 @@
-1604848 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5905c0000000, nodemask=2)
-1605034 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31c5c0000000, nodemask=1)
+3421035 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x715240000000, nodemask=1)
+3421252 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79b500000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_pca_native.mojo 
-    PASS [ 4.025 ] test_pca_native
-    PASS [ 3.538 ] test_pca_randomized_options
+    PASS [ 2.656 ] test_pca_native
+    PASS [ 7.607 ] test_pca_randomized_options
 --------
-Summary [ 7.564 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 10.264 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

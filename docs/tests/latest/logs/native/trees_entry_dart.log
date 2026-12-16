@@ -1,8 +1,7 @@
-2080453 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x581ec0000000, nodemask=2)
-2080457 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x311f40000000, nodemask=1)
+3436004 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x390e80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_entry_dart.mojo 
-    PASS [ 13.564 ] test_unpublished_then_published_operations
+    PASS [ 63.284 ] test_unpublished_then_published_operations
 --------
-Summary [ 13.564 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 63.284 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

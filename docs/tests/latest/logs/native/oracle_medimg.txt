@@ -1,17 +1,18 @@
 check: oracle_medimg
 own_sha256: d07ae779f811983d835aa6097690c9deea3ab1502c6b71fbe9d2b713972a3f2b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 30720
 --- first error ---
+3237730 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a3a00000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_oracle_medimg.mojo 
-    PASS [ 22.057 ] test_medimg_oracle
-    PASS [ 71.533 ] test_register_identity_invariant
-    PASS [ 1.630 ] test_demons_equal_images_invariant
+    PASS [ 5.280 ] test_medimg_oracle
+    PASS [ 17.794 ] test_register_identity_invariant
+    PASS [ 1.775 ] test_demons_equal_images_invariant
 --------
-Summary [ 95.221 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 24.850 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

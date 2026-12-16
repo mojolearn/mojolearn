@@ -5,13 +5,14 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24576
 --- first error ---
-2066360 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18d2c0000000, nodemask=2)
+3711394 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79c300000000, nodemask=2)
+3711394 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x527940000000, nodemask=1)
 
 Running 2 tests for bin/tslink-inc/native/core10_lock_kinds_check.mojo 
-    PASS [ 6.990 ] test_freed_kinds_carry_the_bits
-    PASS [ 3.341 ] test_item6_traced_kinds_off_the_process_lock
+    PASS [ 7.951 ] test_freed_kinds_carry_the_bits
+    PASS [ 4.831 ] test_item6_traced_kinds_off_the_process_lock
 --------
-Summary [ 10.331 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 12.782 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

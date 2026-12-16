@@ -1,8 +1,7 @@
-1609423 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5b0400000000, nodemask=2)
-1609423 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x71c280000000, nodemask=1)
+3423457 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b4300000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_parity_a_batch_source_check.mojo 
-    PASS [ 22.459 ] test_batch_source_refusals
+    PASS [ 38.207 ] test_batch_source_refusals
 --------
-Summary [ 22.459 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 38.207 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

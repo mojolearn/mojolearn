@@ -1,8 +1,7 @@
-1621755 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18c7c0000000, nodemask=2)
-1621828 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x714640000000, nodemask=1)
+3412371 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a2d40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_neighbors_umap_surface.mojo 
-    PASS [ 105.723 ] test_fixtures
+    PASS [ 50.236 ] test_fixtures
 --------
-Summary [ 105.723 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 50.236 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

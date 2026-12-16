@@ -5,15 +5,15 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 28672
 --- first error ---
-2031183 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3ae800000000, nodemask=2)
+3405201 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x508b40000000, nodemask=1)
 PASS NN_LOSSES_IGNORE search and drop
 PASS NN_LOSSES_IGNORE 4 loss cases
 
 Running 2 tests for bin/tsgen/ts_nn_losses_ignore.mojo 
-    PASS [ 0.215 ] test_ignore_class_search_and_drop
-    PASS [ 0.250 ] test_masked_and_multi_margin
+    PASS [ 0.327 ] test_ignore_class_search_and_drop
+    PASS [ 0.336 ] test_masked_and_multi_margin
 --------
-Summary [ 0.465 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.664 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,21 @@
-2076031 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a96c0000000, nodemask=2)
-2076031 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x711680000000, nodemask=1)
+3720878 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18eec0000000, nodemask=2)
+3721130 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x327f80000000, nodemask=1)
 
 Running 14 tests for bin/tslink-inc/native/parity_b_prep2_check.mojo 
-    PASS [ 2.618 ] test_label_binarizer
-    PASS [ 1.522 ] test_label_encoder
-    PASS [ 41.970 ] test_lda_refusals
-    PASS [ 0.142 ] test_multilabel_binarizer
-    PASS [ 1.888 ] test_one_hot_refusals
-    PASS [ 2.643 ] test_ordinal_refusals
-    PASS [ 5.328 ] test_target_encoder_refusals
-    PASS [ 157.736 ] test_rfe_fit_transform
-    PASS [ 17.809 ] test_nb_partial_fit_refusals
-    PASS [ 212.827 ] test_iterative_imputer_refusals
-    PASS [ 16.968 ] test_kbins_refusals
-    PASS [ 25.892 ] test_scaler_save_load
-    PASS [ 9.494 ] test_infinity_and_parameters
-    PASS [ 0.320 ] test_support_unfitted
+    PASS [ 2.721 ] test_label_binarizer
+    PASS [ 0.472 ] test_label_encoder
+    PASS [ 55.387 ] test_lda_refusals
+    PASS [ 0.119 ] test_multilabel_binarizer
+    PASS [ 0.967 ] test_one_hot_refusals
+    PASS [ 1.754 ] test_ordinal_refusals
+    PASS [ 4.050 ] test_target_encoder_refusals
+    PASS [ 118.748 ] test_rfe_fit_transform
+    PASS [ 17.876 ] test_nb_partial_fit_refusals
+    PASS [ 282.985 ] test_iterative_imputer_refusals
+    PASS [ 18.098 ] test_kbins_refusals
+    PASS [ 30.144 ] test_scaler_save_load
+    PASS [ 18.354 ] test_infinity_and_parameters
+    PASS [ 0.267 ] test_support_unfitted
 --------
-Summary [ 497.161 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 551.949 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

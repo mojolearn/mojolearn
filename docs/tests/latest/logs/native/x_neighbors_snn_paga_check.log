@@ -1,9 +1,10 @@
+3240891 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x505480000000, nodemask=1)
 
 Running 4 tests for bin/tsgen/ts_x_neighbors_snn_paga_check.mojo 
-    PASS [ 0.160 ] test_snn_hand_checked
-    PASS [ 59.788 ] test_snn_against_brute_force
-    PASS [ 0.059 ] test_paga_hand_checked
-    PASS [ 0.009 ] test_labels_by_size
+    PASS [ 0.257 ] test_snn_hand_checked
+    PASS [ 13.989 ] test_snn_against_brute_force
+    PASS [ 0.097 ] test_paga_hand_checked
+    PASS [ 0.014 ] test_labels_by_size
 --------
-Summary [ 60.018 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 14.358 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

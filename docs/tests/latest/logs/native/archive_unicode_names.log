@@ -1,10 +1,10 @@
-1599765 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x328780000000, nodemask=1)
-1599765 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b0300000000, nodemask=2)
+3420622 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x395600000000, nodemask=2)
+3420802 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31e780000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_archive_unicode_names.mojo 
-    PASS [ 3.520 ] test_version
-    PASS [ 0.789 ] test_profile
-    PASS [ 0.461 ] test_refusal
+    PASS [ 2.393 ] test_version
+    PASS [ 0.820 ] test_profile
+    PASS [ 2.903 ] test_refusal
 --------
-Summary [ 4.771 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 6.117 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

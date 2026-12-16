@@ -1,18 +1,18 @@
-2078505 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a42c0000000, nodemask=2)
-2078518 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x701b80000000, nodemask=1)
+3724142 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x780d80000000, nodemask=2)
+3724142 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x707800000000, nodemask=1)
 
 Running 11 tests for bin/tslink-inc/native/parity_b_meta_check.mojo 
-    PASS [ 25.943 ] test_recurrent_classifier_score
-    PASS [ 19.137 ] test_recurrent_regressor_score
-    PASS [ 10.631 ] test_stacking_fit_transform
-    PASS [ 5.882 ] test_stacking_n_jobs
-    PASS [ 2.882 ] test_meta_device_default
-    PASS [ 1.200 ] test_meta_device_words
-    PASS [ 1.096 ] test_meta_device_cpu
-    PASS [ 4.898 ] test_search_hands_device
-    PASS [ 9.319 ] test_iterimp_one_step
-    PASS [ 94.116 ] test_iterimp_transform_repeats
-    PASS [ 12.428 ] test_iterimp_classifier_step
+    PASS [ 25.807 ] test_recurrent_classifier_score
+    PASS [ 25.475 ] test_recurrent_regressor_score
+    PASS [ 9.556 ] test_stacking_fit_transform
+    PASS [ 4.857 ] test_stacking_n_jobs
+    PASS [ 2.204 ] test_meta_device_default
+    PASS [ 0.803 ] test_meta_device_words
+    PASS [ 0.875 ] test_meta_device_cpu
+    PASS [ 3.443 ] test_search_hands_device
+    PASS [ 11.754 ] test_iterimp_one_step
+    PASS [ 166.440 ] test_iterimp_transform_repeats
+    PASS [ 16.462 ] test_iterimp_classifier_step
 --------
-Summary [ 187.539 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 267.681 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

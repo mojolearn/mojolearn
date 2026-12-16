@@ -1,18 +1,18 @@
 # Test evidence
 
-This directory shows that commit `3c31f4508c44b8398d65e569564be5d4d2b995b7` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `de09d677245e2e2b07bd79b9c91948b3300220c4` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
-- 912 native checks, 1 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
+- 913 native checks, 1 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
 - verification is recorded once, at the release: the release's table holds one verify row per library
   unit, each passed against its recorded reference. Between releases this table holds the verify smoke
   (`verify-smoke cpu`): the verify lanes of one unit (`nnscvi`: the smallest unit with a recorded reference, or with a lane when none has one), the verify command's
   refusals and
   the tamper check (a lane with one input value moved must differ), so the verify command is shown to
   work and to be able to fail (unit nnscvi: 5 lanes: 5 matched, 0 differ, 0 owed, 0 refused, 0 unstable; tamper differs (untampered matched); answers 4 correct, 0 wrong; answer tamper caught on 3 lanes)
-- written for: the merge to main of `3c31f4508c44b8398d65e569564be5d4d2b995b7`
-- the rows were proven at 15 commits
+- written for: the merge to main of `de09d677245e2e2b07bd79b9c91948b3300220c4`
+- the rows were proven at 8 commits
 
 ## How to read a row
 

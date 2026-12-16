@@ -1,6 +1,8 @@
+3236387 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x184a80000000, nodemask=2)
+3236449 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1139c0000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_mcrisk.mojo 
-    PASS [ 38.919 ] test_mcrisk_oracle
+    PASS [ 11.917 ] test_mcrisk_oracle
 --------
-Summary [ 38.919 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.917 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

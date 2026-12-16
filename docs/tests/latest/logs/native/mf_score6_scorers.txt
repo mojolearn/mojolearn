@@ -1,16 +1,17 @@
 check: mf_score6_scorers
 own_sha256: 7a20f31e875f2e677f27d5dc43ccd3964d8826df10de462c3181c499c7eec9f3
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 25904
+maxrss_kb: 28672
 --- first error ---
-1617428 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30a440000000, nodemask=1)
+3417796 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b4900000000, nodemask=2)
+3417950 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x119c80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_mf_score6_scorers.mojo 
-    PASS [ 12.300 ] test_mf_score6_scorers
+    PASS [ 3.258 ] test_mf_score6_scorers
 --------
-Summary [ 12.300 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.258 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

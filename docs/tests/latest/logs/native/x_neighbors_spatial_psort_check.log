@@ -1,6 +1,7 @@
+3240107 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a17c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_x_neighbors_spatial_psort_check.mojo 
-    PASS [ 0.656 ] test_pair_sort
+    PASS [ 0.482 ] test_pair_sort
 --------
-Summary [ 0.656 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.482 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

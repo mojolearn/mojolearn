@@ -5,11 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28672
 --- first error ---
+3175247 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196780000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mani_decomp_repeat.mojo 
-    PASS [ 931.427 ] test_cases
+    PASS [ 215.058 ] test_cases
 --------
-Summary [ 931.427 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 215.058 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

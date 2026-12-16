@@ -1,6 +1,8 @@
+3232700 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33dc00000000, nodemask=1)
+3232703 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a5540000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_ordered_gradient_sum_cpu.mojo 
-    PASS [ 5.772 ] test_ordered_gradient_sum_cpu
+    PASS [ 6.172 ] test_ordered_gradient_sum_cpu
 --------
-Summary [ 5.772 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.172 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

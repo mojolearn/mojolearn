@@ -1,5 +1,4 @@
-1594334 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x389c00000000, nodemask=2)
-1594334 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70d3c0000000, nodemask=1)
+3407144 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11b200000000, nodemask=1)
 OPS_PER_STEP weighted mse per-element mean : loss and gradient vs float64
 OPS_PER_STEP weighted mae per-element mean : loss and gradient vs float64
 OPS_PER_STEP weighted huber per-element mean : loss and gradient vs float64
@@ -12,17 +11,18 @@ OPS_PER_STEP weighted bce_with_logits per-row sum : loss and gradient vs float64
 OPS_PER_STEP weighted cross_entropy per-row sum : loss and gradient vs float64
 OPS_PER_STEP weighted: a zero total weight gives a loss of 0 and zero gradients
 OPS_PER_STEP refusals: weight count, loss code, reduction
+3407323 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b7940000000, nodemask=2)
 OPS_PER_STEP lengths: padded steps zeroed, valid steps kept
-OPS_PER_STEP initial state: cell 0 forward and reverse, the first state vs float64
-OPS_PER_STEP initial state: cell 2 forward and reverse, the first state vs float64
 OPS_PER_STEP initial state: cell 1 forward and reverse, the first state vs float64
-OPS_PER_STEP streaming: cell 2 , 6 one-step calls carrying the state equal one 6-step call
-OPS_PER_STEP streaming: cell 1 , 6 one-step calls carrying the state equal one 6-step call
+OPS_PER_STEP initial state: cell 2 forward and reverse, the first state vs float64
+OPS_PER_STEP initial state: cell 0 forward and reverse, the first state vs float64
 OPS_PER_STEP streaming: cell 0 , 6 one-step calls carrying the state equal one 6-step call
+OPS_PER_STEP streaming: cell 1 , 6 one-step calls carrying the state equal one 6-step call
+OPS_PER_STEP streaming: cell 2 , 6 one-step calls carrying the state equal one 6-step call
 PASS OPS_PER_STEP 19
 
 Running 1 tests for bin/tsgen/ts_ops_per_step.mojo 
-    PASS [ 162.143 ] test_ops_per_step
+    PASS [ 306.156 ] test_ops_per_step
 --------
-Summary [ 162.143 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 306.156 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

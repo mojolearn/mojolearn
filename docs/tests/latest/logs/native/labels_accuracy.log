@@ -1,7 +1,9 @@
+3182049 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18a7c0000000, nodemask=2)
+3182297 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53e800000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_labels_accuracy.mojo 
-    PASS [ 4.755 ] test_score
-    PASS [ 5.558 ] test_edge
+    PASS [ 2.821 ] test_score
+    PASS [ 0.335 ] test_edge
 --------
-Summary [ 10.314 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.157 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

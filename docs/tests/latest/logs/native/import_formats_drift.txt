@@ -1,19 +1,18 @@
 check: import_formats_drift
 own_sha256: e610b47f89327f4e724a14ccf34f5de6c0a73723e7fe4bc15cab1c2ef39e032d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
 maxrss_kb: 22528
 --- first error ---
-1608600 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39fb40000000, nodemask=2)
-1608600 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x33ed00000000, nodemask=1)
+3414880 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b3040000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_import_formats_drift.mojo 
-    PASS [ 3.133 ] test_onnx_rows_and_the_gate
-    PASS [ 4.235 ] test_tokenizer_rows_and_the_core_codes
-    PASS [ 4.159 ] test_lookups_invert_the_rows
+    PASS [ 3.533 ] test_onnx_rows_and_the_gate
+    PASS [ 0.334 ] test_tokenizer_rows_and_the_core_codes
+    PASS [ 2.332 ] test_lookups_invert_the_rows
 --------
-Summary [ 11.528 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 6.199 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,17 @@
 check: conformal_member_check
 own_sha256: 3a5720573900fd8de2470d1feb8cfde4107fcd2ef0a0d7cc7686667da0a031d2
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-1605491 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59bd00000000, nodemask=2)
-1605491 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x720040000000, nodemask=1)
+3420499 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78abc0000000, nodemask=2)
 
 Running 2 tests for bin/tsgen/ts_conformal_member_check.mojo 
-    PASS [ 11.593 ] test_scr_intervals_are_the_score_order_statistics
-    PASS [ 2.269 ] test_scr_conformity_scores_keep_the_rows_order
+    PASS [ 8.114 ] test_scr_intervals_are_the_score_order_statistics
+    PASS [ 3.837 ] test_scr_conformity_scores_keep_the_rows_order
 --------
-Summary [ 13.863 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11.952 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

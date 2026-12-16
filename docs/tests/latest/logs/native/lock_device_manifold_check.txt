@@ -1,17 +1,17 @@
 check: lock_device_manifold_check
 own_sha256: 9bb94de6039e113afc7777f6a071298004508bb4dd9cc172fafd6c5cfbfbde2d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
-2068797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7207c0000000, nodemask=1)
-2068797 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b5a00000000, nodemask=2)
+3715724 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x185180000000, nodemask=2)
+3715894 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10ef00000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/lock_device_manifold_check.mojo 
-    PASS [ 106.289 ] test_umap_threads
+    PASS [ 178.868 ] test_umap_threads
 --------
-Summary [ 106.289 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 178.868 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

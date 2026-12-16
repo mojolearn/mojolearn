@@ -1,15 +1,16 @@
 check: cluster_kmeans_query
 own_sha256: 74ba58e520c01bb2cbf4194f90901e8e546db0ff5452fabe1480394ee25b4c9c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 24576
 --- first error ---
+3216382 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59abc0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_cluster_kmeans_query.mojo 
-    PASS [ 43.417 ] test_cluster_kmeans_query
+    PASS [ 18.096 ] test_cluster_kmeans_query
 --------
-Summary [ 43.417 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.096 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

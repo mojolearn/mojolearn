@@ -1,15 +1,15 @@
-2069806 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x186d00000000, nodemask=2)
-2070135 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x326980000000, nodemask=1)
+3716983 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x394140000000, nodemask=2)
+3716983 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70c380000000, nodemask=1)
 
 Running 8 tests for bin/tslink-inc/native/lock_device_prep_check.mojo 
-    PASS [ 12.531 ] test_standard_scaler_threads
-    PASS [ 17.715 ] test_minmax_scaler_threads
-    PASS [ 22.076 ] test_robust_scaler_threads
-    PASS [ 14.037 ] test_maxabs_scaler_threads
-    PASS [ 24.971 ] test_variance_threshold_threads
-    PASS [ 36.741 ] test_gaussian_nb_threads
-    PASS [ 135.137 ] test_lda_threads
-    PASS [ 25.452 ] test_empirical_covariance_threads
+    PASS [ 16.753 ] test_standard_scaler_threads
+    PASS [ 14.275 ] test_minmax_scaler_threads
+    PASS [ 17.126 ] test_robust_scaler_threads
+    PASS [ 8.717 ] test_maxabs_scaler_threads
+    PASS [ 22.289 ] test_variance_threshold_threads
+    PASS [ 25.353 ] test_gaussian_nb_threads
+    PASS [ 53.667 ] test_lda_threads
+    PASS [ 20.282 ] test_empirical_covariance_threads
 --------
-Summary [ 288.664 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 178.464 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

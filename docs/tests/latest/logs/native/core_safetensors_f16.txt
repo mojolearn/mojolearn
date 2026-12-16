@@ -1,15 +1,17 @@
 check: core_safetensors_f16
 own_sha256: 8946cf46d5c0a81f9270c03c15f2c392d70960f255ed96780af9dafedab80c25
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28960
+maxrss_kb: 26624
 --- first error ---
+3174793 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5ba080000000, nodemask=2)
+3174796 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13d880000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_core_safetensors_f16.mojo 
-    PASS [ 44.886 ] test_widening
+    PASS [ 10.871 ] test_widening
 --------
-Summary [ 44.886 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.871 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

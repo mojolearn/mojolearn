@@ -5,13 +5,13 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 20480
 --- first error ---
-2069779 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x110d40000000, nodemask=1)
-2069779 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ab240000000, nodemask=2)
+3717022 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x591080000000, nodemask=2)
+3717391 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12a8c0000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/lock_device_pls_check.mojo 
-    PASS [ 14.156 ] test_pls_regression_threads
+    PASS [ 13.806 ] test_pls_regression_threads
 --------
-Summary [ 14.156 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.806 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

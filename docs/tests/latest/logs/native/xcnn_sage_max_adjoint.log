@@ -1,6 +1,7 @@
+3219321 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b3580000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xcnn_sage_max_adjoint.mojo 
-    PASS [ 3.858 ] test_case
+    PASS [ 1.297 ] test_case
 --------
-Summary [ 3.858 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.297 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

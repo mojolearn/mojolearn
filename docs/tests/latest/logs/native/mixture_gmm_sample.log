@@ -1,6 +1,7 @@
+3171028 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7ab3c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mixture_gmm_sample.mojo 
-    PASS [ 102.767 ] test_cases
+    PASS [ 17.303 ] test_cases
 --------
-Summary [ 102.767 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.303 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

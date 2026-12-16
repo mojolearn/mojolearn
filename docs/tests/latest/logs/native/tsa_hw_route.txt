@@ -5,16 +5,16 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 20480
+maxrss_kb: 30720
 --- first error ---
-52074 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x389c80000000, nodemask=2)
+3239576 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7aed80000000, nodemask=2)
 PASS tsa ops span rules
 PASS tsa device rules
 PASS tsa route refused before publication
 PASS tsa published route words and refusals
 
 Running 1 tests for bin/tsgen/ts_tsa_hw_route.mojo 
-    PASS [ 4.377 ] test_unpublished_then_published_route
+    PASS [ 1.354 ] test_unpublished_then_published_route
 --------
-Summary [ 4.377 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

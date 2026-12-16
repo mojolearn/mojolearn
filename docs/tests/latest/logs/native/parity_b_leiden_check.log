@@ -1,12 +1,12 @@
-2073745 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a2a00000000, nodemask=2)
-2073745 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x707cc0000000, nodemask=1)
+3723223 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a9b40000000, nodemask=2)
+3723223 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7382c0000000, nodemask=1)
 
 Running 5 tests for bin/tslink-inc/native/parity_b_leiden_check.mojo 
-    PASS [ 2.263 ] test_defaults
-    PASS [ 4.292 ] test_two_triangles
-    PASS [ 0.716 ] test_kl_partition_types
-    PASS [ 0.514 ] test_refusals
-    PASS [ 2.830 ] test_names_and_resolution
+    PASS [ 3.243 ] test_defaults
+    PASS [ 9.414 ] test_two_triangles
+    PASS [ 0.720 ] test_kl_partition_types
+    PASS [ 0.549 ] test_refusals
+    PASS [ 4.652 ] test_names_and_resolution
 --------
-Summary [ 10.617 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 18.580 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 
