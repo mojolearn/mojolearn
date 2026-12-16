@@ -1254,6 +1254,12 @@ class Release:
         git("tag", "v" + self.version, self.commit)
         git("tag", go_tag, self.commit)
         git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
+        # the GitHub release that holds the published files was created as a prerelease while it was a candidate (before
+        # the gates); it is the release now, and no public text states a stage (AGENTS.md part 7): clear the flag and
+        # retitle it. Its tag name stays: the Homebrew formula's URLs point at it. A failure here is reported, not fatal:
+        # the publication is already done and recorded
+        run(["gh", "release", "edit", self.candidate_tag, "--repo", REPO, "--prerelease=false", "--latest",
+             "--title", "Mojolearn %s" % self.version], self.rel / "logs" / "release-final.log", check=False)
         return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
                                                                           go_tag, self.commit[:12])
 
