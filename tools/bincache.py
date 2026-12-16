@@ -250,43 +250,44 @@ FROM_RE = re.compile(r"^\s*from\s+(\.*[A-Za-z_][\w.]*|\.+)\s+import\s+(.*)$")
 IMPORT_RE = re.compile(r"^\s*import\s+([A-Za-z_][\w.]*(?:\s+as\s+\w+)?(?:\s*,\s*[A-Za-z_][\w.]*(?:\s+as\s+\w+)?)*)\s*$")
 
 
+#: The comments and strings of Mojo source, longest form first: what is inside one is never an import.
+_QUIET_RE = re.compile(
+    r'"""[^"\\]*(?:(?:\\.|"(?!""))[^"\\]*)*"""'
+    r"|'''[^'\\]*(?:(?:\\.|'(?!''))[^'\\]*)*'''"
+    r'|"(?:\\.|[^"\\\n])*"'
+    r"|'(?:\\.|[^'\\\n])*'"
+    r"|#[^\n]*", re.S)
+#: A second statement on one line: after a `;`, or the body of a one-line branch (`comptime if X: from a import b`).
+_STATEMENT_RE = re.compile(r";|:(?=\s*(?:from|import)\s)")
+
+
 def parse_imports(text):
-    """(module, [names]) for every import statement outside a docstring, at ANY indentation: a fast-only module is
-    imported inside a function, under its `comptime if` (tools/ops/fast_only_lint.py), and the compiler reads it as it
-    reads one at module level. THE one reader of imports: every walk of a library's, a check's or a stage's imports
-    goes through it (tools/tests/test_import_walks.py holds each walk to it)."""
+    """(module, [names]) for every import statement outside a string or comment, at ANY indentation: a fast-only module
+    is imported inside a function, under its `comptime if` (tools/ops/fast_only_lint.py), and the compiler reads it as
+    it reads one at module level. Comments and strings are taken out over the whole text first, so a `\"\"\"` quoted in a
+    trailing comment or in a string hides no import after it; a list in parentheses or continued by a backslash and a
+    statement after a `;` or a `:` are read. THE one reader of imports: every walk of a library's, a check's or a
+    stage's imports goes through it (tools/tests/test_import_walks.py holds each walk to it)."""
     out = []
-    in_doc = False
-    lines = text.splitlines()
+    if "import" not in text:
+        return out
+    text = _QUIET_RE.sub(lambda m: " " if m.group(0)[0] == "#" else '""', text)
+    lines = [part for line in re.sub(r"\\\r?\n", " ", text).splitlines() for part in _STATEMENT_RE.split(line)]
     i = 0
     while i < len(lines):
         line = lines[i]
         i += 1
-        if not in_doc and line.lstrip().startswith("#"):
-            continue  # a comment line: a `"""` quoted in it opens no docstring (the imports after it were lost)
-        n_quotes = line.count('"""')
-        if in_doc:
-            if n_quotes % 2 == 1:
-                in_doc = False
-            continue
-        if n_quotes % 2 == 1:
-            in_doc = True
-            continue
-        code = line.split("#", 1)[0]
-        while code.rstrip().endswith("\\") and code.lstrip().startswith(("from ", "import ")) and i < len(lines):
-            code = code.rstrip()[:-1] + " " + lines[i].split("#", 1)[0]
-            i += 1
-        m = FROM_RE.match(code)
+        m = FROM_RE.match(line)
         if m:
             names = m.group(2).strip()
-            if names.startswith("(") and ")" not in names:
+            if names.startswith("("):
                 while i < len(lines) and ")" not in names:
-                    names += " " + lines[i].split("#", 1)[0]
+                    names += " " + lines[i]
                     i += 1
             names = names.strip("() \t")
             out.append((m.group(1), [n.split()[0] for n in names.split(",") if n.strip()]))
             continue
-        m = IMPORT_RE.match(code)
+        m = IMPORT_RE.match(line)
         if m:
             for part in m.group(1).split(","):
                 out.append((part.split()[0], []))
