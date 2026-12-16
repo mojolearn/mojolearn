@@ -3231,8 +3231,11 @@ def check_wave1_method(e, m, w):
         if not isinstance(pt, dict) or not all(isinstance(v, list) and v and all(x in own for x in v)
                                                for v in pt.values()):
             problem(w, "python_tuple_keyword is {<Python argument>: [the keywords its tuple items are]}")
+    # (2026-12-16, lane w407a: "list" / "lists" / "bytes_list", Python's list of a tokenizer's ids, of a batch's id
+    # lists cut by the counts output, of pretokenize's pieces cut at the RESULT's offsets, as 0.9.0 answered them)
     if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items", "flat_dict",
-                                                              "names_dict", "names_values", "names_items"):
+                                                              "names_dict", "names_values", "names_items",
+                                                              "list", "lists", "bytes_list"):
         # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
         # (lane integ2, nn2b2 W2: "flat_dict", the fields' dotted names nested back into Python's dict: a torch
         # optimizer's state_dict, rank-1 fields lists, betas / scalars tuples, a dict's leaves numbered ".k")

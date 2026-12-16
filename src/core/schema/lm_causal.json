@@ -349,7 +349,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where encoding and decoding run: None on this library's column; every device returns the same ids."}
       ],
       "methods": [
-        {"name": "encode", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "python_positional": ["text"], "python_required": ["text"],
+        {"name": "encode", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "python_result": "list", "python_positional": ["text"], "python_required": ["text"],
          "arrays": [{"name": "data", "dtypes": ["U8"], "rank": 1, "optional": true, "form_of": "text"}],
          "params": [
            {"name": "text", "type": "ignored", "default": null, "kind_texts": ["TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "", "", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes"], "stage": "call", "value": "str", "doc": "The text (NFC-normalized when the file says so, then UTF-8); a bytes-like text is the `data` array instead (no normalization)."},
@@ -357,7 +357,7 @@
            {"name": "allow_special", "type": "ignored", "default": true, "kind_texts": ["TypeError: allow_special requires an exact bool", "TypeError: allow_special requires an exact bool", "", "TypeError: allow_special requires an exact bool", "TypeError: allow_special requires an exact bool", "TypeError: allow_special requires an exact bool", "TypeError: allow_special requires an exact bool", "TypeError: allow_special requires an exact bool"], "stage": "call", "value": "bool", "doc": "Match the special added tokens in the text (default True, as Hugging Face's encode does: '<|im_start|>' in the text is its id); False reads their characters as ordinary text, for untrusted text. Added tokens the file marks not special are matched always."}
          ],
          "outputs": [{"name": "ids", "kind": "data", "dtype": "I64", "rank": [1, 1], "doc": "The ids."}]},
-        {"name": "encode_bytes", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 1, "inputs": [],
+        {"name": "encode_bytes", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 1, "inputs": [], "python_result": "list",
          "arrays": [{"name": "data", "dtypes": ["U8"], "rank": 1, "optional": true}],
          "params": [
            {"name": "text", "type": "ignored", "default": null, "form_of": "data", "kind_texts": ["TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "", "", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes"], "stage": "call", "value": "str", "doc": "A text given as str is taken as its UTF-8 bytes (Python's encode_bytes takes bytes); the `data` array is the bytes."},
@@ -372,7 +372,7 @@
          "arrays": [{"name": "ids", "dtypes": ["I32", "I64"], "rank": 1}],
          "params": [],
          "outputs": [{"name": "data", "kind": "data", "dtype": "U8", "rank": [1, 1], "doc": "The bytes; an added token renders its content; an id outside the vocabulary is refused by value and position."}]},
-        {"name": "pretokenize", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 4, "inputs": [],
+        {"name": "pretokenize", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 4, "inputs": [], "python_result": "bytes_list",
          "arrays": [{"name": "data", "dtypes": ["U8"], "rank": 1, "optional": true}],
          "params": [{"name": "text", "type": "ignored", "default": null, "form_of": "data", "kind_texts": ["TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "", "", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes"], "stage": "call", "value": "str", "doc": "The data as str (its UTF-8 bytes), or the `data` array."}],
          "outputs": [{"name": "bytes", "kind": "data", "dtype": "U8", "rank": [1, 1], "doc": "The data's bytes; the field `offsets` (I64, m + 1) cuts them into the m pre-tokens Python returns as a list of bytes."}]}

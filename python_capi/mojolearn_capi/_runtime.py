@@ -1905,7 +1905,8 @@ class Array:
         Parameters
         ----------
         nested : list
-            Nested lists of numbers.
+            Nested lists of numbers. A nested ``Array``, NumPy array or other integer / float buffer is taken as
+            its row, with the same dtype rules.
         dtype : str, default "<f8"
             Element type: ``"<f4"``, ``"<f8"``, ``"<f2"``, ``"<i4"``, ``"<i8"``, ``"|i1"``, ``"<u4"``, ``"|u1"``.
 
@@ -2219,16 +2220,30 @@ def _array_typestr(dtype):
     return typestr
 
 
+def _as_row(v):
+    """A nested item of `Array.from_list` as Python's values: an Array, a NumPy array, a memoryview, an
+    array.array or bytes (any integer / float buffer) is its list (`tolist`, exact Python numbers, so the dtype
+    rules of `_pack_values` still refuse a float for an integer dtype and an integer out of range); a list, a
+    tuple or a number stays as it is (2026-12-16, lane w407a: `Array.from_list([tok.encode(text)], "<i4")`)."""
+    if isinstance(v, (list, tuple, int, float, str)):
+        return v
+    if isinstance(v, (bytes, bytearray)):
+        return list(v)
+    tolist = getattr(v, "tolist", None)
+    return tolist() if tolist is not None else v
+
+
 def _nested_shape(nested):
-    """(shape, flat values in C order) of a rectangular nest of lists / tuples (a scalar: shape ())."""
+    """(shape, flat values in C order) of a rectangular nest of lists / tuples / arrays (`_as_row`; a scalar:
+    shape ())."""
     shape = []
-    level = [nested]
+    level = [_as_row(nested)]
     while level and isinstance(level[0], (list, tuple)):  # driver-loop: over the nesting depth
         n = len(level[0])
         if any(not isinstance(v, (list, tuple)) or len(v) != n for v in level):
             raise ValueError("Array.from_list: the nested lists are not rectangular")
         shape.append(n)
-        level = [x for v in level for x in v]
+        level = [_as_row(x) for v in level for x in v]
     if any(isinstance(v, (list, tuple)) for v in level):
         raise ValueError("Array.from_list: the nested lists are not rectangular")
     return tuple(shape), level
@@ -4670,6 +4685,30 @@ def _decode_text(value, form):
     return values[0] if len(values) == 1 else values
 
 
+def _python_list(form, fields, outputs):
+    """A method the manifest marks "python_result" "list" / "lists" / "bytes_list" answers Python's list, as 0.9.0
+    did (2026-12-16, lane w407a: `tok.encode(text) == [1, 2]` and `Array.from_list([tok.encode(text)], "<i4")`):
+    "list" its one output as a list of ints; "lists" its first output cut by its second (the counts) into one list
+    per item (encode_batch); "bytes_list" its U8 output cut at the RESULT's `offsets` field into a list of bytes
+    (pretokenize). A change of form only: the values are the core's, never computed here; one pass per call."""
+    first = fields.get(outputs[0]) if outputs else None
+    if first is None:
+        return None
+    if form == "list":
+        return first.tolist()
+    if form == "lists":
+        flat = first.tolist()
+        out = []
+        at = 0
+        for count in fields.get(outputs[1]).tolist():  # (the items, one slice each: a change of form)
+            out.append(flat[at:at + count])
+            at += count
+        return out
+    raw = first.tobytes() if hasattr(first, "tobytes") else bytes(first)
+    cuts = fields.get("offsets").tolist()
+    return [raw[cuts[k]:cuts[k + 1]] for k in range(len(cuts) - 1)]
+
+
 # ---- the method slots (generated, one per offered method; the core's words read ONCE at import)
 
 
@@ -4693,12 +4732,15 @@ class _Method:
                  "flat",
                  # lane adopt-py (core-forms B3): a grid's __iter__ / __getitem__ (the manifest's "grid_candidates"):
                  # the core answers each candidate's values
-                 "grid")
+                 "grid",
+                 # (2026-12-16, lane w407a: the manifest's method "python_result" "list" / "lists" / "bytes_list":
+                 # Python's list as 0.9.0 answered it, `_python_list`)
+                 "python_list")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, sparse_out=False,
-                 array_kw=None, absent=(), flat=False, grid=False):
+                 array_kw=None, absent=(), flat=False, grid=False, python_list=None):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -4737,6 +4779,7 @@ class _Method:
         self.absent = frozenset(absent)
         self.flat = flat
         self.grid = grid
+        self.python_list = python_list
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -6584,6 +6627,8 @@ class _Estimator:
             for name, form in slot.texts.items():
                 if name in fields:
                     fields[name] = _decode_text(fields[name], form)
+        if slot.python_list:
+            return _python_list(slot.python_list, fields, slot.outputs)
         return self._shape_result(slot, fields, value.value, gone)
 
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
@@ -6719,6 +6764,9 @@ class _Estimator:
                                 fields[name] = tree[name]
                             elif per:
                                 fields[name] = []  # no item: the RESULT has no "<name>" list (was `_list_fields`' [])
+                    if slot.python_list == "bytes_list" and "offsets" in present:
+                        # (lane w407a: pretokenize's cut points, the RESULT's field beside its bytes)
+                        fields["offsets"] = _result_field(result.value, "offsets", None, present)
             finally:
                 if result.value:
                     _result_free(result.value)
@@ -6726,6 +6774,8 @@ class _Estimator:
         del keep, akeep, dkeep
         _warn(notes, 4)
         _warn(found, 4)
+        if slot.python_list and not given_dst:
+            return _python_list(slot.python_list, fields, [s[0] for s in specs])
         out = []
         returns_self = False
         for k, s in enumerate(specs):
