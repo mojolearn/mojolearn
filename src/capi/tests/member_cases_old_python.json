@@ -909,6 +909,16 @@
     {"method": "fit", "arrays": [{"key": "X", "table": [["red", "green", "blue", "teal", "red", "green", "blue", "teal"], [0.5, -1.25, 2.0, 0.0, 1.5, -0.5, 3.25, "x"]]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [0, 1, 2, 3, 0, 1, 2, 3]}],
      "refusal": {"contains": "X[7][1] is not a number; only the cat_features columns may hold text"}}
    ]},
+  {"name": "py_gbdt_table_unseen_values_take_the_one_unseen_code",
+   "fixture": "test_gbdt_categorical_inputs.py test_predict_maps_unseen_values_through_the_stored_map (the core's half; the key of each form is interchange_check.mojo's test_a_category_is_one_key_whatever_piece_carries_it): GradientBoosting(n_estimators=8, max_depth=3, cat_features=[0]) fitted on a table of colours and numbers predicts a table holding a colour the fit never saw ('violet') through its stored map: three finite predictions, the same as for another unseen colour ('purple') in that row (both take the one unseen code), and its seen rows as the fitted rows' predictions",
+   "estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 8}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "cat_features", "kind": "integers", "value": [0]}],
+   "calls": [
+    {"method": "fit", "arrays": [{"key": "X", "table": [["red", "green", "blue", "teal", "red", "green", "blue", "teal"], [0.5, -1.25, 2.0, 0.0, 1.5, -0.5, 3.25, -2.0]]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [0, 1.1, 2, 3.2, 0.1, 1, 2.3, 3]}]},
+    {"method": "predict", "as": "$seen", "arrays": [{"key": "X", "table": [["red", "green", "blue"], [0.5, -1.25, 2.0]]}]},
+    {"method": "predict", "as": "$violet", "arrays": [{"key": "X", "table": [["red", "violet", "blue"], [0.5, -1.25, 2.0]]}], "expect": [{"count": 3, "finite": true}]},
+    {"method": "predict", "arrays": [{"key": "X", "table": [["red", "purple", "blue"], [0.5, -1.25, 2.0]]}], "expect": [{"same_as": "$violet"}]},
+    {"method": "predict", "arrays": [{"key": "X", "table": [["red", "violet", "blue"], [0.5, -1.25, 2.0]]}], "expect": [{"at": [0], "same_as": "$seen", "ref_at": [0]}, {"at": [2], "same_as": "$seen", "ref_at": [2]}]}
+   ]},
   {"name": "py_gbdt_table_numeric_categories_are_their_numbers", "fixture": "test_gbdt_categorical_inputs.py test_numeric_category_column_and_numeric_feature (the core's half): a category column whose values are all numbers is read as those numbers whatever piece carries them (capi/mojolearn_core.h MOJOLEARN_X_TABLE: 'the key of a value is the same whatever piece kind carried it'; 'every family reads a column whose values are all numbers as those numbers'): GradientBoosting(cat_features=[0]) fitted on a table of integer cells 0 .. 3 and float cells answers as the same model fitted on the same values as a float32 matrix",
    "estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 8}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "cat_features", "kind": "integers", "value": [0]}],
    "calls": [
