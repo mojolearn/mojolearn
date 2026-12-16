@@ -8,15 +8,26 @@ oracles of core/mojolearn_training_host_impl.mojo. No Python here;
 bindings/optimizer_public_host_pyapi.mojo is the door.
 
 The optimizer's state lives in a host slot here, allocated on the first
-step; there is no device, so there is no resident state and no
-device-parameter step (refused by name)."""
+step.
+
+THE RESIDENT PARAMETER ENTRIES (params_resident_available, params_to_device,
+params_to_host, grads_to_device, grads_to_host, step_device, param_device)
+run here as they run on a GPU column (training/optimizer_public.mojo
+`public_io` and `public_step`'s device-parameter arm), on the host form of
+that column's slot: the slot's own parameter and gradient words (`p`, `g`),
+sized at their first use. params_to_device copies the caller's parameters
+into `p`; a step then updates `p` and leaves the caller's arrays as they
+were until params_to_host copies `p` back, the order every GPU column keeps.
+The update is `optimizer_step_host_into`, the call the plain host step makes,
+on those words: the same numbers as `step` on this column, which the GPU
+columns' `step` and `step_device` (one kernel entry, transfers masked) equal."""
 from std.memory import unsafe_memcpy, UnsafePointer
 
 from training.mojolearn_training_host_impl import clip_grad_norm_host_into, optimizer_step_host_into
 from training.host.samba_ops_oracle import host_samba_accumulate
 from training.optimizer_public_common import (
-    F32P, I32P, Flat, GRADS_HOST, PublicStep, PublicStepOut, gather, registry_check, scatter,
-    stack_microbatches, step_lr,
+    F32P, I32P, Flat, GRADS_DEVICE, GRADS_HOST, OPT_IO_VMAX_DOWN, OPT_IO_VMAX_UP, PublicStep, PublicStepOut, gather,
+    registry_check, resident_entries_refusal, scatter, sizes_check, stack_microbatches, step_lr,
 )
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
@@ -33,16 +44,24 @@ struct HostOptPool(Defaultable, Movable):
     var v: List[List[Float32]]
     #: floats held by each slot; 0 marks a free slot
     var held: List[Int]
+    #: the slot's resident parameters and gradient (the host form of the GPU pool's `p` / `g` device buffers): empty
+    #: until the slot's first resident entry (`host_resident_pair`), then the slot's floats each and never moved
+    #: while the slot is open
+    var p: List[List[Float32]]
+    var g: List[List[Float32]]
 
     def __init__(out self):
         self.lock = RegistryLock()
         self.m = List[List[Float32]]()
         self.v = List[List[Float32]]()
         self.held = List[Int]()
+        self.p = List[List[Float32]]()
+        self.g = List[List[Float32]]()
 
 
-# V2 (lane lock-device): the lock joined the layout; name and version move together.
-comptime HOST_OPT_POOL = SharedSlot[HostOptPool, "MojolearnNeuralTrainingOptPoolHostV2", 2]
+# V3: the resident parameter and gradient words joined the layout (V2, lane lock-device: the lock); name and version
+# move together.
+comptime HOST_OPT_POOL = SharedSlot[HostOptPool, "MojolearnNeuralTrainingOptPoolHostV3", 3]
 
 
 def _slot_refusal(pool: UnsafePointer[HostOptPool, MutUntrackedOrigin], h: Int, want: Int) -> String:
@@ -95,10 +114,13 @@ def host_open(n: Int) raises -> Int:
     if h < 0:
         pool[].m.append(m^)
         pool[].v.append(v^)
+        pool[].p.append(List[Float32]())
+        pool[].g.append(List[Float32]())
         pool[].held.append(n)
         h = len(pool[].held) - 1
         hold.give()
         return h
+    # a reused slot's resident words were freed at its close (`host_close`)
     pool[].m[h] = m^
     pool[].v[h] = v^
     pool[].held[h] = n
@@ -115,13 +137,69 @@ def host_close(handle: Int) raises -> Int:
         raise Error(refusal)
     var m = List[Float32]()
     var v = List[Float32]()
+    var p = List[Float32]()
+    var g = List[Float32]()
     swap(pool[].m[handle], m)
     swap(pool[].v[handle], v)
+    swap(pool[].p[handle], p)
+    swap(pool[].g[handle], g)
     pool[].held[handle] = 0
     hold.give()
-    _ = m^  # the moments are freed after the registry step
+    _ = m^  # the moments and the resident words are freed after the registry step
     _ = v^
+    _ = p^
+    _ = g^
     return handle
+
+
+def host_resident_pair(h: Int, want: Int) raises -> Tuple[Int, Int]:
+    """The addresses of slot `h`'s resident parameter and gradient words (the slot's floats each; `want` > 0: the
+    slot must hold that many). Sized, zero filled, at the slot's first resident entry: made outside the lock and
+    swapped in under it (one slot is one optimizer state's, one state one thread), then never moved while the slot
+    is open. Every later call is one locked step: the check and the two addresses."""
+    var pool = HOST_OPT_POOL.get_or_create_ptr()
+    var hold = RegistryHold(pool[].lock.at())
+    var refusal = _slot_refusal(pool, h, want)
+    if refusal.byte_length() > 0:
+        hold.give()
+        raise Error(refusal)
+    var n = pool[].held[h]
+    if len(pool[].p[h]) == n and len(pool[].g[h]) == n:
+        var p_at = Int(pool[].p[h].unsafe_ptr())
+        var g_at = Int(pool[].g[h].unsafe_ptr())
+        hold.give()
+        return (p_at, g_at)
+    hold.give()
+    var p_new = List[Float32](length=n, fill=Float32(0.0))
+    var g_new = List[Float32](length=n, fill=Float32(0.0))
+    var again = RegistryHold(pool[].lock.at())
+    swap(pool[].p[h], p_new)
+    swap(pool[].g[h], g_new)
+    var p_made = Int(pool[].p[h].unsafe_ptr())
+    var g_made = Int(pool[].g[h].unsafe_ptr())
+    again.give()
+    _ = p_new^  # what the slot held before (empty), freed after the registry step
+    _ = g_new^
+    return (p_made, g_made)
+
+
+def host_resident_param_copy_to(handle: Int, off: Int, n: Int, dst: Int) raises:
+    """`n` floats of slot `handle`'s resident parameters at float offset `off` into the host words at `dst` (a new
+    tensor of a host session: `param_device`). The checks are the GPU column's (training/optimizer_public.mojo
+    `resident_param_copy_to`): an open slot whose resident parameters hold the range. One copy of the tensor's
+    floats; nothing is kept beside the slot's own words."""
+    var pool = HOST_OPT_POOL.get_or_create_ptr()
+    var hold = RegistryHold(pool[].lock.at())
+    var refusal = _slot_refusal(pool, handle, 0)
+    if refusal.byte_length() > 0:
+        hold.give()
+        raise Error(refusal)
+    var held = len(pool[].p[handle])
+    var src = Int(pool[].p[handle].unsafe_ptr()) if held > 0 else 0
+    hold.give()
+    if n < 1 or off < 0 or off + n > held:
+        raise Error("RuntimeError: optimizer.param_device: call params_to_device() first")
+    unsafe_memcpy(dest=F32P(unsafe_from_address=dst), src=F32P(unsafe_from_address=src) + off, count=n)
 
 
 def host_download(handle: Int, m_addr: Int, v_addr: Int, n: Int) raises -> Int:
@@ -144,12 +222,128 @@ def host_upload(handle: Int, m_addr: Int, v_addr: Int, n: Int) raises -> Int:
     return n
 
 
+def _host_open_slot(req: PublicStep) raises -> Int:
+    """The optimizer's slot, opened on its first use (the GPU half's `_open_slot`): a state the caller has touched
+    (a load_state_dict, an assignment, a read) is copied in; an untouched one is the slot's own zeros."""
+    if req.handle >= 0:
+        return req.handle
+    var h = host_open(req.n_total)
+    if not req.pristine and req.m_addr != 0 and req.v_addr != 0:
+        _ = host_upload(h, req.m_addr, req.v_addr, req.n_total)
+    return h
+
+
+def _resident_tensors_copy(addrs: List[Int], nbytes: List[Int], count: Int, words: F32P, up: Bool):
+    """The registry's `count` tensors (addrs / nbytes, in order) into the slot's resident words at `words` (`up`) or
+    those words back into the tensors: one memcpy per tensor, straight between the two (no packed copy)."""
+    var at = 0
+    for j in range(count):  # driver-loop: over the registry's tensors (one memcpy each)
+        var floats = nbytes[j] // 4
+        if floats > 0:
+            var tensor_words = F32P(unsafe_from_address=addrs[j])
+            if up:
+                unsafe_memcpy(dest=words + at, src=tensor_words, count=floats)
+            else:
+                unsafe_memcpy(dest=tensor_words, src=words + at, count=floats)
+        at += floats
+
+
+def _resident_step_host(req: PublicStep) raises -> PublicStepOut:
+    """A step on the slot's resident parameters (`step_device`, and `step` / `step_accumulated` after
+    params_to_device): the GPU half's device-parameter arm (training/optimizer_public.mojo `public_step`, `req.p_dev`)
+    in its order and words. The gradient is the caller's (copied into the slot's gradient words, where a later
+    gradient-less step_device and grads_to_host read it), the microbatch tree's result, or already in the slot; the
+    update is the plain host step's one call on the slot's words; a clipped host gradient is written back into the
+    caller's tensors. The caller's parameter arrays are not touched (params_to_host writes them)."""
+    var hy = req.hyper
+    if req.resident_wanted == 0 or req.handle < 0:
+        raise Error("RuntimeError: mojolearn optimizer: device-resident parameters need a "
+                    "device-resident optimizer (call params_to_device() first)")
+    var lr = Float32(step_lr(req))
+    var t = req.t + 1
+    var clip = hy.max_norm > 0.0
+    var op = I32P(unsafe_from_address=req.offsets)
+    var ip = I32P(unsafe_from_address=req.init)
+    var info = List[Float32](length=3, fill=Float32(0.0))
+    var fp = info.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var h = req.handle
+    var n = req.n_total
+    var pair = host_resident_pair(h, n)
+    var pw = F32P(unsafe_from_address=pair[0])
+    var gw = F32P(unsafe_from_address=pair[1])
+    var g_host = False
+    if req.a_count > 1:
+        # step_accumulated on resident parameters: the clause 9.2 tree of the host-given microbatches into the
+        # slot's gradient words; the caller's microbatches stay as given
+        var stacked = stack_microbatches(req)
+        var combined = host_samba_accumulate(stacked, n, req.a_count, req.tokens)
+        unsafe_memcpy(dest=gw, src=combined.unsafe_ptr(), count=n)
+        _ = stacked^
+        _ = combined^
+    elif req.g_mode == GRADS_HOST:
+        sizes_check(req.g_bytes, req.j, n)
+        _resident_tensors_copy(req.g_addr, req.g_bytes, req.j, gw, True)
+        g_host = True
+    elif not req.g_dev:
+        raise Error("RuntimeError: mojolearn optimizer step_device: no gradient on the device "
+                    "(pass grads or call grads_to_device)")
+    var moments = host_moments(h, 0)
+    _ = optimizer_step_host_into(
+        pw, gw, F32P(unsafe_from_address=moments[0]), F32P(unsafe_from_address=moments[1]), op, ip, fp, req.j,
+        hy.kind, t, hy.nesterov, lr, Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps),
+        Float32(hy.weight_decay), Float32(hy.momentum), Float32(hy.dampening),
+        Float32(hy.max_norm) if clip else Float32(0.0), hy.maximize,
+    )
+    if clip and g_host:
+        # the clipped gradient back into the caller's tensors (the GPU column's clipped-gradient download)
+        _resident_tensors_copy(req.g_addr, req.g_bytes, req.j, gw, False)
+    var ran = info[0] != Float32(0.0)
+    var out = PublicStepOut(
+        t, h, False, ran, info[1] if ran else Float32(0.0), info[2] if ran else Float32(0.0), lr, -1, True,
+    )
+    _ = info^
+    return out
+
+
+def public_io_host(req: PublicStep, op_code: Int, tensor: Int) raises -> Tuple[Int, Int]:
+    """`params_resident_available` (0), `params_to_device` (1), `params_to_host` (2), `grads_to_device` (3) and
+    `grads_to_host` (4) on the host: the GPU half's `public_io` on the slot's resident words. The tensors are
+    `req.g_addr` / `req.g_bytes` (parameters or gradients, the registry's tensors in order). Returns (handle,
+    result): 1 / 0 for the query, else the floats moved. An optimizer built with `resident=False` has no slot: the
+    query answers 0 and the transfers are refused in every column's words. One memcpy per tensor, straight between
+    the caller's tensor and the slot's words (no packed copy)."""
+    if op_code == OPT_IO_VMAX_DOWN or op_code == OPT_IO_VMAX_UP:
+        raise Error("RuntimeError: mojolearn optimizer: this CPU library has no amsgrad step")
+    var h = -1
+    var available = True
+    if req.handle >= 0:
+        h = host_slot(req.handle, 0)
+    elif req.resident_wanted != 0:
+        h = _host_open_slot(req)
+    else:
+        available = False
+    if op_code == 0:
+        return (h, 1 if available else 0)
+    if not available:
+        raise Error(resident_entries_refusal())
+    if op_code < 1 or op_code > 4:
+        raise Error("RuntimeError: mojolearn optimizer: this build has no training device arrays")
+    sizes_check(req.g_bytes, req.j, req.n_total)
+    var pair = host_resident_pair(h, req.n_total)
+    var words = F32P(unsafe_from_address=pair[0] if op_code <= 2 else pair[1])
+    _resident_tensors_copy(req.g_addr, req.g_bytes, req.j, words, op_code == 1 or op_code == 3)
+    return (h, req.n_total)
+
+
 def public_step_host(req: PublicStep) raises -> PublicStepOut:
-    """`step` and `step_accumulated` on the host (`step_device` and device
-    parameters are refused: a CPU install has no device)."""
-    if req.p_dev or req.device_op or req.g_mode != GRADS_HOST:
-        raise Error("RuntimeError: mojolearn optimizer: this build has no device-resident parameter entries "
-                    "(a CPU-only install)")
+    """`step`, `step_accumulated` and `step_device` on the host. Resident parameters (after params_to_device) step
+    in the slot (`_resident_step_host`); otherwise the caller's arrays are stepped in place."""
+    if req.g_mode == GRADS_DEVICE:
+        raise Error("RuntimeError: mojolearn optimizer: this build has no training device arrays")
+    if req.p_dev:
+        return _resident_step_host(req)
+    if req.device_op or req.g_mode != GRADS_HOST:
+        raise Error("RuntimeError: mojolearn optimizer: step_device: call params_to_device() first")
     var hy = req.hyper
     var lr = Float32(step_lr(req))
     var t = req.t + 1
@@ -177,12 +371,7 @@ def public_step_host(req: PublicStep) raises -> PublicStepOut:
     var mp: F32P
     var vp: F32P
     if req.resident_wanted != 0:
-        if req.handle >= 0:
-            h = req.handle
-        else:
-            h = host_open(req.n_total)
-            if not req.pristine and req.m_addr != 0 and req.v_addr != 0:
-                _ = host_upload(h, req.m_addr, req.v_addr, req.n_total)
+        h = _host_open_slot(req)
         # one locked step: the slot's check (was `host_slot`) and its two moment addresses
         var moments = host_moments(h, 0)
         mp = F32P(unsafe_from_address=moments[0])
