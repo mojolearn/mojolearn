@@ -7,7 +7,11 @@ Face tokenizers 0.22.2's rules; neither has options).
                 U+009F, and writes a space for U+0009, U+000A, U+000C,
                 U+000D, U+1680, U+200B..200F, U+2028, U+2029, U+2581, U+FEFF
                 and U+FFFD.
-  StripAccents  drops every character of General_Category Mark (Mn, Mc, Me).
+  StripAccents  drops every character of General_Category Mark (Mn, Mc, Me)
+                AS OF UNICODE 9.0.0: the library asks
+                unicode-normalization-alignments 0.1.12 `is_combining_mark`
+                (strip.rs:4 and :53), whose tables are Unicode 9.0.0
+                (its tables.rs:18), so a mark encoded later stays.
                 It decomposes nothing: an NFD or NFKD step before it does.
 
 Both append to the caller's list and answer False when the text's FIRST
@@ -16,7 +20,7 @@ character was dropped (tokenizer/step_types.mojo, the normalizer form).
 One pass each; ASCII costs a few compares per byte. Serial by nature: one
 text per call.
 """
-from tokenizer.impl.unicode_ranges import MARK_RANGES, unicode_ranges, in_unicode_ranges, utf8_char_at
+from tokenizer.impl.unicode_ranges import MARK_RANGES_UNICODE_9, unicode_ranges, in_unicode_ranges, utf8_char_at
 
 
 @always_inline
@@ -57,7 +61,7 @@ def nmt_apply(text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
 
 def strip_accents_marks() raises -> List[Int]:
     """The table `strip_accents_apply` reads, parsed once per load."""
-    return unicode_ranges(String(MARK_RANGES))
+    return unicode_ranges(String(MARK_RANGES_UNICODE_9))
 
 
 def strip_accents_apply(marks: List[Int], text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
