@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """Lane onnx-ops-5 (2026-11-29): the kernels it added. autograd/nms.mojo's bitmask form (autograd/nms_ops.mojo
 OP_NMS_EXTENTS, OP_NMS_MASK, OP_NMS_SCAN) and its float-value result (OP_NMS_WRITE_F); ScatterND's VJP for
 reductions none and add (autograd/nn_scatter.mojo nn_scatter_nd_vjp, tag 207 through ImportRules); the seeded

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The FFT family (lane fft-1, 2026-11-29; x_fft/) through RUN on this binary's column: the host column on the CPU
 build; on the GPU build the device column, whose words must equal the host column's bit for bit.
 

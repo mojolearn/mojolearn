@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """ONNX ScatterND and NonMaxSuppression of lane onnx-ops-4 (2026-11-29): autograd/nn_scatter.mojo nn_scatter_nd,
 autograd/nn_scatter_ops.mojo OP_SCT_ND_FOLD, autograd/nms.mojo and autograd/nms_ops.mojo.
 

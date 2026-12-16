@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """fp16 autocast inference (lane fp16-infer-1, 2026-11-29): the rounding point and the half instantiation of
 model_predict, against exact binary16 results worked by hand.
 

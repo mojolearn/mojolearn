@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The signal family's native checks through RUN on this binary's column (lane nf-signal, 2026-12-01): the host
 column on the CPU build; on the GPU build the device column, whose words must equal the host column's bit for bit.
 The checks themselves are signal/checks/signal_suite.mojo (its module note lists them); one test each here. Placed

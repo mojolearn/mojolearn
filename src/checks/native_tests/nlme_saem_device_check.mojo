@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# fast-check: compile only: its device fit must be the host column's, bit for bit
 """SAEM on the device column (lane saem-1, 2026-11-29; nlme/saem_device.mojo: one launch of one thread per unit per
 pass, the fixed-tree sums on the device).
 

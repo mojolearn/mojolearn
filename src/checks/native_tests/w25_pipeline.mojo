@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """THE PIPELINE KIND (lane w25-pipeline, 2026-12-12): scikit-learn's Pipeline made by name and driven through the
 core's C steps (core/member_state_ops.mojo `member_state_new_named` / `member_state_fit`, core/member_host_door.mojo
 `member_host_call_result`), its body ensemble/meta_pipeline_run.mojo. The cases run in parallel (one per host task),

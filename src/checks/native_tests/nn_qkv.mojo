@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """Attention over explicit q, k and v: `Session.attention` (lane nn-blocks-qkv, 2026-11-25; session code 122,
 autograd/nn_qkv.mojo, the row body autograd/nn_qkv_ops.mojo), through the call the Python door makes
 (`OpsSession.op(OPS_ATTENTION_QKV, [q, k, v, (mask)], [causal, scale given, mask kind], [scale])`).

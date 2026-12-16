@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The diffusion pseudotime (lane sc-dpt-1, 2026-11-28; spectral/diffmap_words.mojo `dpt_*`) through the spectral
 native ABI's SPECTRAL_DPT route of this binary's column (the host kernels on the CPU build, the device kernels on
 the GPU build, where the host kernels' words are compared with them bit for bit).

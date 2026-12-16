@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The per-step training blocks of `mojolearn.ops.Session` (lane rnn-parity-B, 2026-11-25): the weighted losses
 (autograd/per_step_ops.mojo weighted_loss, session code 95), the recurrent layer's given initial state, its
 final cell state and the padded-step zeroing (autograd/rules_recurrent.mojo rnn_scan_op h0 / c0 / c_last,

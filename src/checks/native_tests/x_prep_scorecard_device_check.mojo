@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The device column of woe_binning and psi (x_prep/scorecard_device.mojo, lane devices-gaps-a 2026-11-29: the rows
 sorted across the threads by the segmented radix sort, then the per-feature bodies) against the host column
 (x_prep/host/scorecard_host.mojo, the heap sort per feature), word for word, on small generated fixtures. The cases

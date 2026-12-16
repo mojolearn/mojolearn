@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
 """The generic training blocks of lane rnn-parity-c (2026-11-25): EpochMonitor (autograd/epoch_monitor.mojo) and
 LossFold (autograd/loss_fold.mojo).
 
