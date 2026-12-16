@@ -61,7 +61,6 @@ comptime OP_NOT_WORD_EDGE = 11
 comptime OP_LOOK = 12     # x: where to go on, y: 1 negative; the body follows, to its ACCEPT
 comptime OP_BEHIND = 13   # x, y as LOOK, z: how many characters back the body starts
 comptime OP_ATOMIC = 14   # x: where to go on; the body follows
-comptime OP_FAIL = 15
 
 # syntax tree nodes
 comptime _N_EMPTY = 0
@@ -722,7 +721,10 @@ struct _Compiler(Movable):
             self._wrong("a quantifier with nothing before it")
         self.at += 1
         if c == ord("."):
-            node = self._set_node([0, _TOP] if self.dotall else set_not([10, 10]))
+            if self.dotall:
+                node = self._set_node([0, _TOP])
+            else:
+                node = self._set_node(set_not([10, 10]))
         elif c == ord("^"):
             node = self._node(_Node(_N_ASSERT, OP_LINE_START))
         elif c == ord("$"):
@@ -791,7 +793,7 @@ struct _Compiler(Movable):
             first = False
             if c == ord("&") and self._peek(1) == ord("&"):
                 self.at += 2
-                left = set_and(left, have) if joined else have^
+                left = set_and(left, have) if joined else have.copy()
                 have = List[Int]()
                 joined = True
                 continue
@@ -930,7 +932,7 @@ struct _Compiler(Movable):
             return self._nullable(node.a)
         return True
 
-    def _length(self, n: Int, tables: StepTables) -> Int:
+    def _length(self, n: Int, tables: StepTables) raises -> Int:
         """How many characters the node matches, -1 when that varies."""
         ref node = self.nodes[n]
         var k = node.kind
@@ -1154,7 +1156,8 @@ def word_ranges(mut tables: StepTables) raises -> List[Int]:
 def _plain_name(name: String) -> String:
     """A property name as it is compared: lower case, without space, - and _."""
     var kept = String("")
-    for c in name.lower().codepoint_slices():  # small-loop(one name)
+    var lowered = name.lower()
+    for c in lowered.codepoint_slices():  # small-loop(one name)
         if c != " " and c != "-" and c != "_":
             kept += String(c)
     return kept^
@@ -1363,7 +1366,7 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
             if found == (r.y[pc] == 0):
                 pc = r.x[pc]
                 on = True
-        elif op != OP_FAIL and _holds(r, text, op, pos):
+        elif _holds(r, text, op, pos):
             pc += 1
             on = True
         if on:
