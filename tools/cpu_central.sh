@@ -426,7 +426,7 @@ check)
         [ $(( $(date +%s) - t0 )) -lt 600 ] || die "another check holds $NVC_HOME/seed.lock for 10 minutes"
         sleep 2
     done
-    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null; rm -rf "$TMPD"' EXIT
+    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true; rm -rf "$TMPD"' EXIT
     "$DEVPOD" seed "$CPC_KEY" "$sha" "$CPC_HOME_BOX/src" > "$TMPD/seed.log" 2>&1 || { cat "$TMPD/seed.log" >&2; die "could not seed $sha on the box"; }
     rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true
     id=$(central_submit "$CPC_LANE" --cap "$cap" --note "check ${sha:0:10} $suite $tier" --env "CPU_CHECK_SHA=$sha" \
@@ -495,7 +495,7 @@ build)
         [ $(( $(date +%s) - t0 )) -lt 600 ] || die "another job holds $NVC_HOME/seed.lock for 10 minutes"
         sleep 2
     done
-    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null; rm -rf "$TMPD"' EXIT
+    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true; rm -rf "$TMPD"' EXIT
     "$DEVPOD" seed "$CPC_KEY" "$sha" "$CPC_HOME_BOX/src" > "$TMPD/seed.log" 2>&1 || { cat "$TMPD/seed.log" >&2; die "could not seed $sha on the box"; }
     rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true
     id=$(central_submit "$CPC_LANE" --cap "$cap" --note "capi build ${sha:0:10}" --env "CAPI_SHA=$sha" \
@@ -535,7 +535,7 @@ census)
         [ $(( $(date +%s) - t0 )) -lt 600 ] || die "another job holds $NVC_HOME/seed.lock for 10 minutes"
         sleep 2
     done
-    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null; rm -rf "$TMPD"' EXIT
+    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true; rm -rf "$TMPD"' EXIT
     "$DEVPOD" seed "$CPC_KEY" "$sha" "$CPC_HOME_BOX/src" > "$TMPD/seed.log" 2>&1 || { cat "$TMPD/seed.log" >&2; die "could not seed $sha on the box"; }
     rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true
     id=$(central_submit "$CPC_LANE" --cap "$cap" --note "contraction census ${sha:0:10}" --env "CENSUS_SHA=$sha" \

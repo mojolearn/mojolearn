@@ -115,7 +115,7 @@ struct PretrainedCase(Movable):
         self.shape = _ints_after(text, prepared, String("input_shape"))
         self.dtype = _value_after(text, prepared, String("input_dtype"))
         var shapes_at = text.find("\"shapes\": ", prepared)
-        if shapes_at >= 0 and text[byte=shapes_at + 10:shapes_at + 14] != "null":
+        if shapes_at >= 0 and String(text[byte=shapes_at + 10:shapes_at + 14]) != "null":
             self.data_shape = _ints_after(text, shapes_at, String("data"))
         else:
             self.data_shape = List[Int]()

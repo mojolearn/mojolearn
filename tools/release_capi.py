@@ -365,10 +365,12 @@ class Release:
             return "frozen at %s" % self.commit
         # (lane w11-release-gate) the release run's repository copy is written after the freeze and committed by the
         # record step: it is neither a change that stops the freeze nor part of the frozen commit
+        # (git() strips its output, so the first line has lost its leading status blank: take the path as the text
+        # after the status word, never by column)
         dirty = [line for line in git("status", "--porcelain", "--untracked-files=no").splitlines()
-                 if not line[3:].startswith(LATEST_DIR + "/")]
+                 if not line.split(None, 1)[-1].startswith(LATEST_DIR + "/")]
         if dirty:
-            changed = [line[3:] for line in dirty]
+            changed = [line.split(None, 1)[-1] for line in dirty]
             allowed = {str(version_file().relative_to(ROOT)), "src/capi/mojolearn_api.json"}
             if any(not (c in allowed or c.startswith(("python_capi/", "r/", "julia/", "rust/", "go/", "cpp/",
                                                        "matlab/", "lean/", "src/mojo_api/", "src/core/", "src/capi/")))
