@@ -1817,15 +1817,22 @@ def _shell_code_bytes(data):
     return _KEY_CODE_FORM + b"shell\n" + "\n".join(kept).encode("utf-8")
 
 
-def _closure_digest(tree, rel, skip=()):
-    """sha256 over the staged modules `rel` reaches (path and raw bytes, in path order), less `skip`."""
+def _closure_rels(tree, rel):
+    """The staged modules `rel` reaches, tree-relative, in path order."""
     order, _missing = closure(tree, rel)
+    return sorted(p.relative_to(tree).as_posix() for p in order)
+
+
+def _closure_digest(tree, rel, skip=(), rels=None):
+    """sha256 over the staged modules `rel` reaches (path and raw bytes, in path order), less `skip`, and how many it
+    reaches. `rels`: `_closure_rels` of it when the caller has walked already."""
+    rels = _closure_rels(tree, rel) if rels is None else rels
     h = hashlib.sha256()
-    for path in sorted(p.relative_to(tree).as_posix() for p in order):
+    for path in rels:
         if path in skip:
             continue
         h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
-    return h.hexdigest(), len(order)
+    return h.hexdigest(), len(rels)
 
 
 def _cc_identity():
@@ -1850,12 +1857,15 @@ def verify_keys(m, target, mode, flags=None):
     equal keys ran the same source with the same compiler and flags against the same references: the operator may
     reuse the earlier verdict (tools/release_changed.py decides it, with the bytes under test bound to these keys).
     Staged once; the closure walks (the front's and one per unit) run side by side on a thread pool sized from the
-    cores (lane changed-only). Returns {unit: {"key", "source_key", "modules", "reaches", "front_less_version"}}
-    (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact only)."""
+    cores (lane changed-only). Returns {unit: {"key", "source_key", "modules", "reaches", "seam_reach",
+    "front_less_version"}} (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact
+    only; `seam_reach`: the units whose code its lanes can run, tools/ops/check_tiers.py THE SEAM REACH, read from this
+    staging so that the keys of a build carry the reach of THAT build's tree: tools/release_changed.py reads it)."""
     flags = list(flags) if flags is not None else target_flags(target, mode)
     tree = Path(tempfile.mkdtemp(prefix="capi_split_keys_"))
     try:
         roots = stage(m, tree)
+        written = [n for n, _ in roots]  # a unit with no root yet is walked from its rows only: it reaches every unit
         for u in m["units"]:
             if not any(n == u["unit"] for n, _ in roots):
                 probe = "capi/split/_plan_%s.mojo" % u["unit"]
@@ -1869,10 +1879,14 @@ def verify_keys(m, target, mode, flags=None):
         # audit changed-only (D1): the front is keyed without the version's literal only when its proof holds
         front_skip = KEY_FRONT_SKIP + ((KEY_VERSION_MODULE,) if _version_skip_holds(tree) else ())
         fast_only = identical_key_skip(tree, mode, flags)
+
+        def walk(named_root):
+            name, root = named_root
+            rels = _closure_rels(tree, root)
+            return rels, _closure_digest(tree, root, fast_only | set(front_skip if name == "front" else ()), rels)
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            walked = dict(zip([n for n, _ in roots], pool.map(
-                lambda nr: _closure_digest(tree, nr[1], fast_only | set(front_skip if nr[0] == "front" else ())),
-                roots)))
+            both = dict(zip([n for n, _ in roots], pool.map(walk, roots)))
+        walked = {name: digest for name, (_rels, digest) in both.items()}
         front_digest, _n = walked["front"]
         # THE SOURCE KEY's common part (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): what
         # the key holds that does not depend on the column (the front's closure less the version and the index, the
@@ -1933,6 +1947,12 @@ def verify_keys(m, target, mode, flags=None):
             # audit changed-only (D1): whether the front was keyed without the version's literal (KEY_VERSION_MODULE)
             out[name] = {"key": h.hexdigest(), "source_key": s.hexdigest(), "modules": modules,
                          "reaches": sorted(reached), "front_less_version": KEY_VERSION_MODULE in front_skip}
+        # THE SEAM REACH of this staging, recorded with the keys (docstring); `reaches` (the class reach) joins it
+        import check_tiers  # tools/ops
+        reach = check_tiers.unit_reach(m, sorted(out), {n: set(both[n][0]) for n in written},
+                                       {name: row["reaches"] for name, row in out.items()})
+        for name, row in out.items():
+            row["seam_reach"] = reach[name]
         return out
     finally:
         shutil.rmtree(tree, ignore_errors=True)

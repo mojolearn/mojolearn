@@ -521,6 +521,7 @@ def test_the_release_takes_a_moved_key_only_when_every_reached_library_and_the_f
     def keys(key, gamma, front):
         # (every raw sha256 differs between the two builds, as in two job worktrees: only the digests can agree)
         units = {u: {"key": key if u == "alpha" else "key-" + u, "reaches": ["beta"] if u == "alpha" else [],
+                     "seam_reach": ["beta", "gamma"] if u == "alpha" else [],
                      "library_sha256": "raw-%s-%s" % (u, key),
                      "code_sha256": gamma if u == "gamma" else "v2:" + {"alpha": "a", "beta": "b"}[u] * 64}
                  for u in ("alpha", "beta", "gamma")}
@@ -529,8 +530,8 @@ def test_the_release_takes_a_moved_key_only_when_every_reached_library_and_the_f
                 "units": units}
 
     def why(now_keys, prior_keys):
-        # alpha's lanes reach beta by a class (the keys' "reaches") and gamma through beta's seam (the seam reach)
-        now = {"keys": now_keys, "form": "split form", "seam_reach": {"alpha": ["beta", "gamma"]}}
+        # alpha reaches beta by a class (the keys' "reaches") and gamma through beta's seam (the keys' "seam_reach")
+        now = {"keys": now_keys, "form": "split form"}
         prior = {"keys": prior_keys, "library_form": "split form", "units": {}, "label": "prior"}
         return R._unit_against("alpha", now, prior, {}, False)
     none_of_the_bytes = ["the prior holds no record of unit alpha"]     # (the next check: nothing before it objected)

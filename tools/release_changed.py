@@ -43,7 +43,7 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
   3. BYTES BOUND AT VERIFY TIME. Every file the keys name (the library, libMojolearnMath, each unit library of a split
      build) must hash to the keys' sha256 in the directory under test, else no unit of it is reused. And THE SAME
      BYTES as the prior: a split unit's own library and the libraries of every unit its lanes reach (by a class its
-     table names, the keys' "reaches", and through a seam, tools/ops/check_tiers.py THE SEAM REACH), and
+     table names, the keys' "reaches", and through a seam, their "seam_reach": tools/ops/check_tiers.py), and
      libMojolearnMath, byte-equal to the prior's; a single library byte-equal as a whole (one compile holds every
      family, so a unit's machine code is not separable from the others': any byte moved re-runs every unit). The
      split FRONT (the hubs and the verify runner every lane passes through) is held by its key, which is in every
@@ -466,14 +466,22 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
         if (nk.get("libraries") or {}).get(f) != (pk.get("libraries") or {}).get(f):
             why.append("%s is not the prior's bytes" % f)
     if nk.get("form") == "split":
-        # AUDIT w80a-tools (2026-12-14): and THE SEAM REACH (`seam_reach`): the units whose code the lanes run through a
+        # AUDIT w80a-tools (2026-12-14): and THE SEAM REACH ("seam_reach"): the units whose code the lanes run through a
         # seam (a stack unit: linalg, nnrt, nnseq, nnkern, nntrain, prep, nbr; a function-only unit the front calls).
         # The keys' "reaches" are the class reach only, and a caller's library compiles the callee's split form, never
         # its code: a stack-only edit moved neither the caller's key nor its bytes, so the caller's stale record was
-        # taken
-        seam = set((now.get("seam_reach") or {}).get(unit) or [])
+        # taken. THE REACH IS THE BUILD'S (2026-12-16): it is read from the keys the build wrote (tools/ops/capi_split.py
+        # verify_keys, from the tree it staged), never from the checkout this tool runs in, which need not be the built
+        # commit. Keys without it say nothing of what the lanes run, so nothing is taken on them
+        if not isinstance(nu.get("seam_reach"), list):
+            why.append("the build's keys record no seam reach for unit %s (written by a tools/ops/capi_split.py older than "
+                       "the record): build the library again" % unit)
+            return why
+        reached = set(nu["seam_reach"]) | set(nu.get("reaches") or [])
+        for row in (pu.get("seam_reach"), pu.get("reaches")):
+            reached |= set(row or [])
         same_all = True
-        for u in [unit] + sorted(set(nu.get("reaches") or []) | set(pu.get("reaches") or []) | seam - {unit}):
+        for u in [unit] + sorted(reached - {unit}):
             if not same_unit_bytes(nk, pk, u):
                 same_all = False
                 why.append("the library of unit %s is not the prior's bytes" % u if u != unit
@@ -767,25 +775,9 @@ def store(out_dir, column, store_dir=STORE):
 
 
 # ---------------------------------------------------------------------------------------- command line
-def seam_reach(keys):
-    """{unit: the units its lanes reach through a seam} for the units of a split build's KEYS (tools/ops/check_tiers.py
-    checkout_reach over this checkout, the one function of THE SEAM REACH; the keys' class reach joins it); {} for a
-    single library (its bytes are checked whole). Read once per decision, before the units are decided."""
-    units = (keys or {}).get("units") or {}
-    if (keys or {}).get("form") != "split" or not units:
-        return {}
-    if str(ROOT / "tools" / "ops") not in sys.path:
-        sys.path.insert(0, str(ROOT / "tools" / "ops"))
-    import check_tiers
-    return check_tiers.checkout_reach({u: (row.get("reaches") or []) if isinstance(row, dict) else []
-                                       for u, row in units.items()})
-
-
 def _now(args):
     b = bind(args.lib_dir, args.name)
     b["form"] = form_line(args.lib_dir, args.name)
-    # the seam reach of the bound keys' units (`_unit_against`); unbound keys take no unit, so nothing to read
-    b["seam_reach"] = seam_reach(b["keys"]) if b["bound"] else {}
     return b
 
 
