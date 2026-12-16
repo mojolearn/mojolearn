@@ -1,0 +1,54 @@
+{
+  "source": "the text rule for what enters from a file or as bytes (src/core/text_utf8.mojo: a text is checked as valid UTF-8 once, where it enters the core, and refused in words) and the two generic input words these cases need (tools/ops/conformance_cases.py V2_WORDS text_hex, int_na; src/capi/tests/member_cases_run.h mc_text_hex, mc_strided_word). Every expected refusal is the text the code raises, read from the source named in the case; none was taken from an execution. A file is written into {case_dir} from its hex, so it can hold the byte ff, which begins no UTF-8 sequence.",
+  "cases": [
+    {"name": "text_rule_labels_given_as_bytes_not_utf8",
+     "fixture": "src/core/member_labels.mojo `_text_table` (the labels checked once at fit): BernoulliNB().fit on four rows with the TEXT labels 'egg', the one byte ff, 'egg', 'ham' given as bytes (text_hex 656767 / ff / 656767 / 68616d): label 1 (counted from 0) is not UTF-8 at its byte 0; refused, never replaced (a replacement could merge two labels)",
+     "estimator": "BernoulliNB",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 0, 1]},
+                                    {"key": "y", "dtype": "TEXT", "shape": [4], "text_hex": ["656767", "ff", "656767", "68616d"]}],
+        "refusal": {"contains": "text label 1 is not valid UTF-8 (its byte 0)"}}
+     ]},
+    {"name": "text_rule_labels_given_as_bytes_served",
+     "fixture": "the same fit with every label valid UTF-8 given as bytes (text_hex 656767 'egg', c3a9 the two bytes of U+00E9, 656767, c3a9): served, classes_ the two labels in code point order ('egg' before U+00E9): the bytes reach the core as a caller's texts do",
+     "estimator": "BernoulliNB",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 0, 1]},
+                                    {"key": "y", "dtype": "TEXT", "shape": [4], "text_hex": ["656767", "c3a9", "656767", "c3a9"]}]},
+       {"attribute": "classes_", "expect": [{"dtype": "TEXT", "contains": "egg\né\n"}]}
+     ]},
+    {"name": "text_rule_integer_array_lent_with_missing_word_served",
+     "fixture": "src/core/admission_array.mojo ADMIT_STRIDED_INT_NA: StandardScaler().fit on the int32 column 1, 2, 3 lent as a strided descriptor with MOJOLEARN_STRIDED_INT_NA (int_na) and holding no missing value: taken as any caller's int32 array; mean_ = (1 + 2 + 3) / 3 = 2 exactly",
+     "estimator": "StandardScaler",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "I32", "rows": 3, "cols": 1, "data": [1, 2, 3], "int_na": true}]},
+       {"attribute": "mean_", "expect": [{"values": [2.0]}]}
+     ]},
+    {"name": "text_rule_integer_array_missing_value_is_nan_to_a_fit",
+     "fixture": "src/core/admission_array.mojo `_admit_int_na` (a member X cast to float32: INT32_MIN is the missing value, converted once as NaN) then SVC's finite check of X (src/core/member_host_surface.mojo: 'Input X contains NaN or infinity (SVC).'): SVC().fit on the int32 column 0, NA, 1, 1 (element 1 the word -2147483648) with labels 0, 1, 0, 1 is refused for the NaN; without int_na the same word is the number -2147483648 and the fit is served",
+     "estimator": "SVC",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "I32", "rows": 4, "cols": 1, "data": [0, -2147483648, 1, 1], "int_na": true},
+                                    {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}],
+        "refusal": {"contains": "NaN"}}
+     ]},
+    {"name": "text_rule_tree_model_file_not_utf8",
+     "fixture": "src/xtrees/tree_import.mojo `imported_forest_read` (the model file read as text, checked once: src/core/text_utf8.mojo `text_of_file`): ImportedTreeModel(model_file=<a file of the 15 bytes {\"learner\":\" ff \"}>) is refused naming the file and the byte ff, which is byte 12 of the file (the twelve bytes before it are {\"learner\":\")",
+     "estimator": "ImportedTreeModel",
+     "files": [{"name": "text_rule_tree_model.json", "hex": "7b226c6561726e6572223a22ff227d"}],
+     "construct": [{"param": "model_file", "kind": "str", "value": "{case_dir}/text_rule_tree_model.json"}],
+     "refusal": {"contains": ["text_rule_tree_model.json: the model file is not valid UTF-8 text (its byte 12)"]}},
+    {"name": "text_rule_safetensors_header_name_not_utf8",
+     "fixture": "src/transformer/safetensors_core.mojo `st_file_open` (the header is JSON, read by src/core/native_json_value.mojo `_json_text`, which checks each string that holds a byte above 127): SafetensorsFile(path=<a file whose 54-byte header {\"<ff>\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]}} names its one tensor with the byte ff, then four data bytes>) is refused at the name: the string's closing quote is byte 3 of the header, so the reader stands at byte 4",
+     "estimator": "SafetensorsFile",
+     "files": [{"name": "text_rule_name.safetensors", "hex": "36000000000000007b22ff223a7b226474797065223a22463332222c227368617065223a5b315d2c22646174615f6f666673657473223a5b302c345d7d7d00000000"}],
+     "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/text_rule_name.safetensors"}],
+     "refusal": {"contains": "JSON: a string that is not valid UTF-8 text ends at 4"}},
+    {"name": "text_rule_rank_file_not_utf8",
+     "fixture": "src/tokenizer/impl/ranks.mojo `load_rank_table` (the rank file read as text, checked once: `text_of_file`): BpeTokenizer(ranks_file=<a file of the two bytes ff 0a>) is refused naming the file and its byte 0, before any line of it is parsed",
+     "estimator": "BpeTokenizer",
+     "files": [{"name": "text_rule_ranks.tsv", "hex": "ff0a"}],
+     "construct": [{"param": "ranks_file", "kind": "str", "value": "{case_dir}/text_rule_ranks.tsv"}],
+     "refusal": {"contains": "text_rule_ranks.tsv: the rank file is not valid UTF-8 text (its byte 0)"}}
+  ]
+}
