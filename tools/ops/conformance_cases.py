@@ -349,7 +349,12 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # one mojolearn_table of one MOJOLEARN_COLUMN_CELLS piece per column, each cell's exact kind as given
             # (`_table`; member_cases_run.h mc_table_of): mixed numbers and UTF-8 texts reach the core as a caller's
             # data frame does
-            "table")
+            "table",
+            # A STRIDED ARRAY (generic input form): an array of dtype / shape / data (or bits / fill) with "strides", one
+            # ELEMENT stride per axis (0: a broadcast axis), is its elements laid at those strides in a buffer of their
+            # own and passed as a mojolearn_strided descriptor, dtype word MOJOLEARN_LAYOUT_STRIDED (`_strides`;
+            # member_cases_run.h mc_strided_word): a caller's strided view, column-major or zero-stride array
+            "strides")
 #: the field word of EVERY_FIELD ("$k.*")
 EVERY_FIELD = "*"
 EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
@@ -422,7 +427,7 @@ REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column", "
 REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
               "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes", "flags"}
-ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse", "table"}
+ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse", "table", "strides"}
 #: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
 #: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
 CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys", "nodes"}
@@ -1052,6 +1057,8 @@ def _arrays(case, items, method, call, lenient=False, function=None):
                               call)
             else:
                 n["fill"] = _fill(case, a["fill"], dtype, count, key, call)
+            if "strides" in a:
+                n["strides"] = _strides(case, a["strides"], shape, dtype, key, call)
             out.append(n)
             continue
         if "shape" in a:
@@ -1078,8 +1085,22 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             if dtype in INT_DTYPES and not all(_is_int(x) for x in data):
                 case.fail("array %s's data are integers (dtype %s)" % (key, dtype), call)
         case.elements += len(data)
-        out.append({"key": key, "to": to, "dtype": dtype, "shape": shape, "data": data, "ref": ""})
+        n = {"key": key, "to": to, "dtype": dtype, "shape": shape, "data": data, "ref": ""}
+        if "strides" in a:
+            n["strides"] = _strides(case, a["strides"], shape, dtype, key, call)
+        out.append(n)
     return out
+
+
+def _strides(case, given, shape, dtype, key, call):
+    """A STRIDED ARRAY's element strides (V2_WORDS "strides"): one non-negative integer per axis of a numeric array of
+    rank 1 .. 8. Layout only: the runner lays the C-order elements at them (member_cases_run.h mc_strided_word)."""
+    if dtype == "TEXT" or not isinstance(given, list) or len(given) != len(shape) or not 1 <= len(shape) <= 8 or \
+            not all(_is_int(s) and s >= 0 for s in given):
+        case.fail("array %s's strides are one element stride (an integer >= 0) per axis of a numeric array" % key,
+                  call)
+    case.words.add("strides")
+    return list(given)
 
 
 def _out_ref(case, ref, what, call):

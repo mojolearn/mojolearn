@@ -540,6 +540,30 @@ def test_a_table_x_is_refused_unless_its_columns_hold_cells(table):
     assert "table array ids" in str(err.value)
 
 
+def test_a_strided_array_names_its_word_and_keeps_its_strides():
+    # (a strided, column-major or zero-stride array: its C-order data and one element stride per axis, laid out by
+    # member_cases_run.h mc_strided_word)
+    given = {"key": "ids", "dtype": "I32", "shape": [2, 1, 5], "data": list(range(10)), "strides": [10, 10, 2]}
+    filled = {"key": "ids", "dtype": "F32", "shape": [2, 3], "fill": {"rule": "lcg", "seed": 1, "lo": 0, "hi": 1},
+              "strides": [0, 1]}
+    case = {"name": "c", "fixture": "f", "estimator": "Net",
+            "calls": [{"method": "forward", "arrays": [given]}, {"method": "forward", "arrays": [filled]}]}
+    rec = cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)[0]
+    assert "strides" in rec["words"]
+    assert rec["calls"][0]["arrays"][0]["strides"] == [10, 10, 2]
+    assert rec["calls"][1]["arrays"][0]["strides"] == [0, 1]
+
+
+@pytest.mark.parametrize("strides", [[1], [1, -1], [1, 1.5], "1"])
+def test_a_strided_array_is_refused_unless_one_whole_stride_per_axis(strides):
+    case = {"name": "c", "fixture": "f", "estimator": "Net",
+            "calls": [{"method": "forward", "arrays": [{"key": "ids", "dtype": "F32", "shape": [2, 2],
+                                                         "data": [1, 2, 3, 4], "strides": strides}]}]}
+    with pytest.raises(cc.MemberCaseError) as err:
+        cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)
+    assert "array ids's strides" in str(err.value)
+
+
 @pytest.mark.parametrize("call, words", [
     ({"method": "forward", "arrays": [{"key": "ids", "ref": "$a.*"}]}, "whose arrays the caller names"),
     ({"method": "load_state_dict", "arrays": [{"key": "", "ref": "$zz.*"}]}, "whose arrays the caller names"),
