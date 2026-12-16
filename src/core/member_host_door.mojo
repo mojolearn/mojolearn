@@ -138,6 +138,7 @@ from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a 
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
+from core.member_present import member_present_label_dtype  # a RESULT predict in the fit's label dtype
 from core.member_present import member_present_text_form  # lane w14-core item 1: the labels' TEXT form
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
@@ -3671,7 +3672,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
     var dtype = ask.out_dtype
     if operation == MEMBER_OP_PREDICT and query < 0 and _labelled(record):
-        dtype = record.labels[0].output_dtype()
+        # the labels in the dtype the fit's y had (int32 labels predict int32), as the presented form gives a dst
+        # (core/member_present_entry.mojo, `member_present_label_dtype`) and the old adapters answered; was the labels'
+        # stored dtype, so a RESULT predict of a fit on int32 labels answered int64 (replay
+        # py_text_and_numeric_labels_through_a_fit_and_its_state_blob). One call for a labelled predict only
+        var stored = record.labels[0].output_dtype()
+        var shown = member_present_label_dtype(record.y_dtype, stored)
+        dtype = stored if shown == SCHEMA_DTYPE_TEXT else shown  # (TEXT labels: `text_coded` below decides)
     if dtype < 0:
         dtype = method.out_dtypes[0] if len(method.out_dtypes) > 0 and method.out_dtypes[0] >= 0 else (
             method.output_dtype if method.output_dtype >= 0 else MEMBER_F32)
