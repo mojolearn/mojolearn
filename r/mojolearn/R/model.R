@@ -2813,7 +2813,7 @@ print.mojolearn_float <- function(x, ...) {
     # finalizer; handle 0, a failed fit: NULL). (thin3-g2: the families output and its pairing are gone)
     rows <- out[[k]]
     if (is.null(rows)) next
-    given_rows <- rows  # (its exact words, attr "ml_words", in its own order: column-major for a matrix)
+    given_rows <- rows  # (the carrier: its exact words, attr "ml_int64", in its own order: column-major for a matrix)
     if (!is.matrix(rows)) rows <- matrix(as.vector(rows), ncol = 2L, byrow = TRUE)  # (one row read as a vector)
     n_rows <- nrow(rows)
     out[[k]] <- lapply(seq_len(n_rows), function(i) {
