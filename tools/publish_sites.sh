@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publish docs.mojolearn.org and mojolearn.org: one command, run by hand (nothing schedules it).
 #
-#   tools/publish_sites.sh [--dry-run [--wheel-dir <dir>]]
+#   tools/publish_sites.sh [--site-only] [--dry-run [--wheel-dir <dir>]]
+# --site-only: build and deploy mojolearn.org without changing docs.mojolearn.org.
 #
 # --wheel-dir <dir> (with --dry-run only): build the docs against a local build's wheels in <dir> (for example
 # the wheels of tools/release.py candidate) instead of the PyPI release, so the documentation of a release can
@@ -29,10 +30,12 @@
 set -euo pipefail
 
 usage() { sed -n 2,28p "$0"; }
+SITE_ONLY=0
 DRY=0
 WHEEL_DIR=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --site-only) SITE_ONLY=1 ;;
     --dry-run) DRY=1 ;;
     --wheel-dir) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; WHEEL_DIR="$2"; shift ;;
     --wheel-dir=*) WHEEL_DIR="${1#--wheel-dir=}" ;;
@@ -42,6 +45,7 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 if [ -n "$WHEEL_DIR" ]; then
+  [ "$SITE_ONLY" = 0 ] || { echo "--wheel-dir needs the docs build" >&2; exit 2; }
   [ "$DRY" = 1 ] || { echo "publish_sites: --wheel-dir builds unpublished wheels and is allowed with --dry-run only" >&2; exit 2; }
   [ -d "$WHEEL_DIR" ] || { echo "publish_sites: no wheel directory $WHEEL_DIR" >&2; exit 2; }
   WHEEL_DIR="$(cd "$WHEEL_DIR" && pwd)"
@@ -167,10 +171,12 @@ docs_venv() {
   got="$("$VENV/bin/python" -I -c 'import mojolearn; print(mojolearn.__version__)')"
   [ "$got" = "$VERSION" ] || { echo "docs venv has mojolearn $got, expected $VERSION"; return 1; }
 }
-step docs-venv docs_venv
-step docs-build bash "$ML_WT/docs-site/tools/build.sh" "$VENV/bin/python"
-cp "$WORK/build.json" "$ML_WT/docs-site/_site/build.json"
-echo "   docs: $(find "$ML_WT/docs-site/_site" -type f | wc -l | tr -d ' ') files; Sphinx warnings: $(wc -l < "$ML_WT/docs-site/_build/warnings.log" | tr -d ' ') ($ML_WT/docs-site/_build/warnings.log)"
+if [ "$SITE_ONLY" = 0 ]; then
+  step docs-venv docs_venv
+  step docs-build bash "$ML_WT/docs-site/tools/build.sh" "$VENV/bin/python"
+  cp "$WORK/build.json" "$ML_WT/docs-site/_site/build.json"
+  echo "   docs: $(find "$ML_WT/docs-site/_site" -type f | wc -l | tr -d ' ') files; Sphinx warnings: $(wc -l < "$ML_WT/docs-site/_build/warnings.log" | tr -d ' ') ($ML_WT/docs-site/_build/warnings.log)"
+fi
 step site-build bash "$ORG_WT/tools/build.sh" "$ML_WT" "$ML_SHA" "$WORK/build.json"
 grep -h -i -E 'warn' "$LOGS/site-build.log" | grep -v -i -E 'npm warn (deprecated|config)' | head -n 5 | cut -c1-240 || true
 
@@ -179,52 +185,48 @@ grep -h -i -E 'warn' "$LOGS/site-build.log" | grep -v -i -E 'npm warn (deprecate
 # https://github.com/mojolearn/mojolearn": the repository's root is mojolearn.org, and the module is its subdirectory
 # go/mojolearn, tagged go/mojolearn/v<version>. Because that prefix is shorter than the path asked, the go command
 # checks the prefix's own page (https://mojolearn.org/?go-get=1) for the same tag, and a `go get` of the path also asks
-# the shorter candidates (mojolearn.org/go): every one answers the same tag. The pages are in this repository
-# (docs-site/mojolearn_org/: go.html and go/mojolearn.html, served at /go and /go/mojolearn with no redirect by the
-# Worker's static assets) and the tag is put into the built home page's <head>; the static host ignores ?go-get=1, so
-# the page is the answer. Refuses to replace a page the mojolearn.org build already has, and checks all three.
+# the shorter candidates (mojolearn.org/go). Keep the Astro Go guide intact and put the same tag in
+# its head and the home page's head. Only the module-specific discovery file is copied.
 go_import() {
   python3 -I - "$ML_WT/docs-site/mojolearn_org" "$ORG_WT/dist" <<'PY'
 import pathlib, re, shutil, sys
 src, dist = (pathlib.Path(a) for a in sys.argv[1:])
-PAGES = ("go.html", "go/mojolearn.html")
-TAG = re.compile(r'<meta name="go-import" content="[^"]*">')
-tags = {rel: TAG.findall((src / rel).read_text(encoding="utf-8")) for rel in PAGES}
-if any(len(t) != 1 for t in tags.values()) or len({t[0] for t in tags.values()}) != 1:
-    sys.exit("go-import: %s must each hold one and the same go-import tag (%s)" % (", ".join(PAGES), tags))
-meta = tags[PAGES[0]][0]
-for rel in PAGES:
-    if (dist / rel).exists():
-        sys.exit("go-import: the mojolearn.org build already has %s; it would be replaced" % rel)
-    (dist / rel).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src / rel, dist / rel)
-index = dist / "index.html"
-html = index.read_text(encoding="utf-8")
-if TAG.search(html):
-    sys.exit("go-import: the built home page already has a go-import tag; it must come from docs-site/mojolearn_org")
-head = re.search(r"<head(\s[^>]*)?>", html, re.I)
-if not head:
-    sys.exit("go-import: no <head> in %s" % index)
-index.write_text(html[:head.end()] + meta + html[head.end():], encoding="utf-8")
-for rel in ("index.html",) + PAGES:
-    text = (dist / rel).read_text(encoding="utf-8")
-    body = re.search(r"<body[\s>]", text, re.I)
-    found = TAG.findall(text)
-    if found != [meta] or (body and text.index(meta) > body.start()):
-        sys.exit("go-import: %s does not carry the tag once in its <head>" % rel)
+module = "go/mojolearn.html"
+tag = re.compile(r'<meta name="go-import" content="[^"]*">')
+tags = tag.findall((src / module).read_text(encoding="utf-8"))
+if len(tags) != 1:
+    sys.exit(f"go-import: expected one discovery tag in {module}")
+meta = tags[0]
+if (dist / module).exists() or (dist / "go.html").exists():
+    sys.exit("go-import: conflicting Go route in the site build")
+shutil.copyfile(src / module, dist / module)
+for rel in ("index.html", "go/index.html", module):
+    path = dist / rel
+    html = path.read_text(encoding="utf-8")
+    if rel != module:
+        if tag.search(html):
+            sys.exit(f"go-import: {rel} already contains a discovery tag")
+        html, count = re.subn(r"<head(?:\s[^>]*)?>", lambda m: m[0] + meta, html, flags=re.I)
+        if count != 1:
+            sys.exit(f"go-import: expected one head in {rel}")
+        path.write_text(html, encoding="utf-8")
+    if tag.findall(html) != [meta] or meta not in html.partition("</head>")[0]:
+        sys.exit(f"go-import: {rel} must carry the discovery tag once in its head")
 print("go-import: %s on /, /go and /go/mojolearn" % meta)
 PY
 }
 step go-import go_import
 
 if [ "$DRY" = 1 ]; then
-  echo "publish_sites: dry run done, nothing deployed. Outputs: $ML_WT/docs-site/_site and $ORG_WT/dist; record $LOGS/build.json"
+  echo "publish_sites: dry run done, nothing deployed. Site: $ORG_WT/dist; record $LOGS/build.json"
   exit 0
 fi
 
 WRANGLER="$ORG_WT/node_modules/.bin/wrangler"
-step deploy-docs bash -c "cd '$ML_WT/docs-site' && '$WRANGLER' deploy"
+if [ "$SITE_ONLY" = 0 ]; then
+  step deploy-docs bash -c "cd '$ML_WT/docs-site' && '$WRANGLER' deploy"
+fi
 step deploy-site bash -c "cd '$ORG_WT' && '$WRANGLER' deploy"
-grep -h -m 1 'Current Version ID' "$LOGS/deploy-docs.log" "$LOGS/deploy-site.log" | sed 's/^/   /' || true
-echo "publish_sites: deployed mojolearn $VERSION (mojolearn $ML_SHA, mojolearn.org $ORG_SHA)."
+grep -h -m 1 'Current Version ID' "$LOGS"/deploy-*.log | sed 's/^/   /' || true
+echo "publish_sites: deployed website (PyPI $VERSION, mojolearn $ML_SHA, mojolearn.org $ORG_SHA)."
 echo "   https://docs.mojolearn.org/build.json and https://mojolearn.org/build.json carry the record; logs: $LOGS"

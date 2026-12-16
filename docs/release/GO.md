@@ -30,17 +30,15 @@ if under the proxy's 500 MB): harmless, and nothing imports it.
 | request | page | made by |
 |---|---|---|
 | `https://mojolearn.org/?go-get=1` | the site's home page, the tag put into its `<head>` | `tools/publish_sites.sh` step `go-import` |
-| `https://mojolearn.org/go?go-get=1` | `docs-site/mojolearn_org/go.html` served as `/go` | the same step copies it into the site |
+| `https://mojolearn.org/go?go-get=1` | the Astro language guide at `/go/` | the same step adds the tag to the guide |
 | `https://mojolearn.org/go/mojolearn?go-get=1` | `docs-site/mojolearn_org/go/mojolearn.html` served as `/go/mojolearn` | the same |
 
 The host: mojolearn.org is the Cloudflare Worker `mojolearn-org`, static assets from the mojolearn.org repository's
 `dist/` (its `wrangler.jsonc`, `not_found_handling: 404-page`), built and deployed by `tools/publish_sites.sh`, the one
 publish command, run only when Andrew says. A static host ignores the query `?go-get=1`: each path answers its page
-with HTTP 200, and an unknown path the 404 page with status 404. The pages are `go.html` and `go/mojolearn.html`, not
-`go/mojolearn/index.html`, because the assets' default HTML handling (auto-trailing-slash) answers `/go/mojolearn`
-from `go/mojolearn.html` directly and would redirect it to `/go/mojolearn/` for an `index.html` (the go command
-follows that redirect, so either works; from memory, checked by the curl lines below). The step refuses to replace a
-page the mojolearn.org build already has and checks the tag, once, in the `<head>` of all three.
+with HTTP 200, and an unknown path the 404 page with status 404. The Go guide lives at `go/index.html`, so a request for
+`/go` can redirect to `/go/`. The module discovery page stays at `go/mojolearn.html`. Its tag is the source for
+the home page and Go guide. The publish step checks all three before deployment.
 
 ## Tags and what is cached for ever
 
