@@ -77,6 +77,22 @@ def test_check_filter_takes_globs_and_comma_lists(tmp_path):
     assert no_box_rented(tmp_path)
 
 
+def test_record_references_is_the_orchestrators_native_filtered_run_only(tmp_path):
+    # the release checks' CPU-column recording run (tests/native/release_common.mojo): refused by name before any box
+    # is touched unless the orchestrator asks it of the native suite for named checks; then it reaches the box lookup
+    want = "--record-references: MOJOLEARN_ORCHESTRATOR=1 check <sha> native --filter"
+    for args, extra in ((["native", "--filter", "release_byte_lm_check", "--record-references"], {}),
+                        (["native", "--record-references"], {"MOJOLEARN_ORCHESTRATOR": "1"}),
+                        (["release", "--filter", "release_*", "--record-references"], {"MOJOLEARN_ORCHESTRATOR": "1"}),
+                        (["--filter", "release_*", "--record-references"], {"MOJOLEARN_ORCHESTRATOR": "1"})):
+        got = run(tmp_path, "check", "HEAD", *args, **extra)
+        assert got.returncode != 0 and want in got.stderr, (args, got.stderr)
+    got = run(tmp_path, "check", "HEAD", "native", "--filter", "release_byte_lm_check", "--record-references",
+              MOJOLEARN_ORCHESTRATOR="1")
+    assert got.returncode != 0 and want not in got.stderr and "the CPU check box is not up" in got.stderr, got.stderr
+    assert no_box_rented(tmp_path)
+
+
 def test_job_filter_reads_percent_as_star_over_comma_globs():
     sys.path.insert(0, str(ROOT / "tools/ops"))
     import native_checks_report as ncr
