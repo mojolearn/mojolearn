@@ -21,9 +21,11 @@ Cases (one row each, run across the host cores by `check_cases`):
   3 the Gbdt kinds (core/gbdt_member.mojo): kind 4 (OrderedRMSE) mints from its config, five settings and tail,
     fits (MEMBER_CAN_FIT, MEMBER_CAN_SAMPLE_WEIGHT), has no predict_proba, answers one float32 predict column,
     and its FIT without a permutation raises Python's missing-argument words before any work; kind 5 (HostGBDT)
-    has no fit (MEMBER_CAN_FIT absent, FIT raises "'HostGBDT' object has no attribute 'fit'"), predict_proba only
-    for Logloss / CrossEntropy, and a MultiClass proba raises HostGBDT's own words. Fail-proof: drop the
-    `_KIND_HOST` branch of `_capabilities` (MEMBER_CAN_FIT appears), or the permutation test of `_fit_ordered`.
+    has no fit (MEMBER_CAN_FIT absent, FIT raises "'HostGBDT' object has no attribute 'fit'"), predict_proba for
+    Logloss / CrossEntropy and MultiClass / MultiClassOneVsAll (GradientBoosting's own body: a MultiClass state
+    with no model answers its fitted check), none for RMSE (GradientBoosting's refusal words). Fail-proof: drop the
+    `_KIND_HOST` branch of `_capabilities` (MEMBER_CAN_FIT appears), or the permutation test of `_fit_ordered`, or
+    refuse a multiclass loss in `_proba` again (the MultiClass row fails).
   4 the forest kinds 2 / 3 (core/forest_member_run.mojo, the words `forest_member_host_admit` writes): no fit, no
     score, a classifier's predict_proba and MEMBER_CAN_CLASSIFIER; FIT and SCORE raise HostForest's missing
     attribute words; OUTPUTS with no state answers int32 codes for kind 2 and float32 values for kind 3.
@@ -204,16 +206,25 @@ def check_gbdt_kinds() raises:
     var host_mask = _gbdt_mask(multi)
     require((host_mask & MEMBER_CAN_FIT) == 0 and (host_mask & MEMBER_CAN_SAMPLE_WEIGHT) == 0, "HostGBDT has no fit")
     require((host_mask & MEMBER_CAN_PREDICT) != 0 and (host_mask & MEMBER_CAN_IMPORT) != 0, "HostGBDT predicts imported")
-    require((host_mask & MEMBER_CAN_PREDICT_PROBA) == 0, "a MultiClass HostGBDT has no predict_proba")
+    require((host_mask & MEMBER_CAN_PREDICT_PROBA) != 0, "a MultiClass HostGBDT has predict_proba")
     require(_gbdt_ask(multi, MEMBER_OP_FIT) == "AttributeError: 'HostGBDT' object has no attribute 'fit'",
             "a HostGBDT fit: its missing attribute")
+    # A MultiClass HostGBDT reaches GradientBoosting's own predict_proba body: with no saved model it is the fitted
+    # check that answers (before, a refusal of every multiclass model through a flag no caller set).
     require(_gbdt_ask(multi, MEMBER_OP_PREDICT_PROBA)
-            == "NotImplementedError: HostGBDT.predict_proba has no qualified multiclass transform",
-            "a MultiClass HostGBDT proba: its words")
+            == "NotFittedError: mojolearn: predict_proba() before fit(): this member is not fitted yet",
+            "a MultiClass HostGBDT proba without its model: the fitted check")
     _gbdt_free(multi)
     var binary = _gbdt_new(_gbdt_words(5.0, "Logloss", List[Float64]()))
     require((_gbdt_mask(binary) & MEMBER_CAN_PREDICT_PROBA) != 0, "a Logloss HostGBDT has predict_proba")
     _gbdt_free(binary)
+    var regression = _gbdt_new(_gbdt_words(5.0, "RMSE", List[Float64]()))
+    require((_gbdt_mask(regression) & MEMBER_CAN_PREDICT_PROBA) == 0, "an RMSE HostGBDT has no predict_proba")
+    require(_gbdt_ask(regression, MEMBER_OP_PREDICT_PROBA)
+            == ("mojolearn: predict_proba is defined for Logloss, CrossEntropy, MultiClass and MultiClassOneVsAll; this "
+                + "model was fitted with 'RMSE'. Use predict() and apply the link yourself."),
+            "an RMSE HostGBDT proba: GradientBoosting's words")
+    _gbdt_free(regression)
 
 
 def _forest_words(kind: Float64, et: Bool) -> List[Float64]:

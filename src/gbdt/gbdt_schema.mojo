@@ -1524,6 +1524,7 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
     var parsed_dim = 0
     var parsed_bias = 0.0
     var parsed = False
+    var model_classes = 0
     var map_words = List[UInt64]()
     try:
         if estimator.kind != SCHEMA_VALUE_TEXT or not (estimator.text == "GradientBoosting"
@@ -1551,8 +1552,16 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             raise Error("archive approx_dim disagrees with model text")
         if not _is_none(bias) and _py_float(bias) != parsed_bias:
             raise Error("archive bias disagrees with model text")
+        # The class count of a multi-output classification model is fixed by its text (MultiClass keeps one score per
+        # class but the last, MultiClassOneVsAll one per class: gbdt/gbdt_member.mojo's fit sets classes so): given,
+        # it must agree; None, it is read from the text, so HostGBDT.predict_proba answers one column per class.
+        var text_classes = parsed_dim + 1 if loss == "MultiClass" else (parsed_dim if loss == "MultiClassOneVsAll" else 0)
         if not _is_none(classes):
-            _ = _py_int(classes)
+            model_classes = _py_int(classes)
+            if text_classes > 0 and model_classes != text_classes:
+                raise Error("archive n_classes disagrees with model text")
+        else:
+            model_classes = text_classes
         map_words = _category_map_words(category_map)
     except error:
         if validate:
@@ -1581,7 +1590,7 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             k += 4
         model.append(Float64(parsed_features))
         model.append(Float64(parsed_dim))
-        model.append(Float64(_int_or(classes, 0)) if not _is_none(classes) else 0.0)
+        model.append(Float64(max(model_classes, 0)))
         model.append(parsed_bias)
         # the map's M words, each as two exact 32-bit halves (low, high): a key is a 64-bit word far above 2**53
         # (gbdt/data/category_map.mojo THE KEY: v + 2**61, or a hash with the top bit set), which one float64
