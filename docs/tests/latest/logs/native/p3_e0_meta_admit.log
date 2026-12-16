@@ -1,7 +1,8 @@
-2382096 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59c6c0000000, nodemask=2)
+1899100 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ad280000000, nodemask=2)
+1899100 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x311a00000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_p3_e0_meta_admit.mojo 
-    PASS [ 20.890 ] test_p3_e0_meta_admit
+    PASS [ 19.227 ] test_p3_e0_meta_admit
 --------
-Summary [ 20.890 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.227 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

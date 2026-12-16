@@ -1,11 +1,11 @@
-2614669 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b8240000000, nodemask=2)
-2614861 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x123380000000, nodemask=1)
+2509410 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a25c0000000, nodemask=2)
+2509410 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73d2c0000000, nodemask=1)
 
 Running 4 tests for bin/tslink-inc/native/fn_gaps_members_check.mojo 
-    PASS [ 15.226 ] test_sht_defaults_and_shapes
-    PASS [ 9.433 ] test_sht_refusals
-    PASS [ 0.496 ] test_pelt
-    PASS [ 0.312 ] test_wavelet_packet
+    PASS [ 13.640 ] test_sht_defaults_and_shapes
+    PASS [ 8.608 ] test_sht_refusals
+    PASS [ 0.681 ] test_pelt
+    PASS [ 0.512 ] test_wavelet_packet
 --------
-Summary [ 25.469 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 23.442 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

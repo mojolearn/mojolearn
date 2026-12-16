@@ -1,17 +1,17 @@
 check: model_sha256_check
 own_sha256: 3d81e19f42f9219850605a2d95433ab64d66663200aa258038c353e77ebddeda
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-2619584 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bcb80000000, nodemask=2)
+2512787 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a9500000000, nodemask=2)
 
 Running 2 tests for bin/tslink-inc/native/model_sha256_check.mojo 
-    PASS [ 17.286 ] test_model_sha256_is_the_file_digest
-    PASS [ 0.086 ] test_model_sha256_refuses_an_unfitted_state
+    PASS [ 19.981 ] test_model_sha256_is_the_file_digest
+    PASS [ 0.058 ] test_model_sha256_refuses_an_unfitted_state
 --------
-Summary [ 17.372 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 20.039 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

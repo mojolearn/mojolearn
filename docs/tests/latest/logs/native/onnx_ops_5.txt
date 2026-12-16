@@ -1,24 +1,24 @@
 check: onnx_ops_5
 own_sha256: 04842f1bf1732ecc4fb0bda547483eedf2990b8617ff48b81f7c7641dc0e46f0
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-2362851 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5837c0000000, nodemask=2)
-2362991 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x310a80000000, nodemask=1)
+1896098 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13a640000000, nodemask=1)
+1896296 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a0b00000000, nodemask=2)
 ONNX_OPS_5 scatter_grad digest 2802399735519616787
-ONNX_OPS_5 unit 1 seconds 0.00034935200000000004
+ONNX_OPS_5 unit 1 seconds 0.00045814600000000004
 ONNX_OPS_5 bernoulli digest 5145735781052134275
-ONNX_OPS_5 unit 2 seconds 0.000707314
+ONNX_OPS_5 unit 2 seconds 0.000454457
 ONNX_OPS_5 nms digest 15073991016364028176
-ONNX_OPS_5 unit 0 seconds 0.00643434
+ONNX_OPS_5 unit 0 seconds 0.007434322
 PASS ONNX_OPS_5 units 3
 
 Running 1 tests for bin/tsgen/ts_onnx_ops_5.mojo 
-    PASS [ 6.946 ] test_onnx_ops_5
+    PASS [ 8.535 ] test_onnx_ops_5
 --------
-Summary [ 6.946 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.535 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

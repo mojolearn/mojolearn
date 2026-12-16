@@ -5,12 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-2371700 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bafc0000000, nodemask=2)
+1895913 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x385c40000000, nodemask=2)
+1895913 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x724b80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_ops_optimizer_requests.mojo 
-    PASS [ 2.182 ] test_optimizer_requests
+    PASS [ 4.351 ] test_optimizer_requests
 --------
-Summary [ 2.182 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.351 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

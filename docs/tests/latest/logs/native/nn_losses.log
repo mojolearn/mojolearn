@@ -1,4 +1,4 @@
-2362985 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70e700000000, nodemask=1)
+1895016 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1ad1c0000000, nodemask=2)
 NN_LOSSES l1/mean digest 6789938002298306363
 NN_LOSSES smooth_l1_b0.5/mean digest 17561120204583938093
 NN_LOSSES smooth_l1_b2/mean digest 5271468880916271900
@@ -30,8 +30,8 @@ NN_LOSSES tape_fit_10 digest 126689270136654276
 PASS NN_LOSSES fits 5
 
 Running 2 tests for bin/tsgen/ts_nn_losses.mojo 
-    PASS [ 1.669 ] test_nn_losses_tape
-    PASS [ 35.900 ] test_nn_losses_fit
+    PASS [ 1.128 ] test_nn_losses_tape
+    PASS [ 33.327 ] test_nn_losses_fit
 --------
-Summary [ 37.570 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 34.456 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,8 +1,8 @@
-2378324 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x187940000000, nodemask=2)
-2378324 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70b040000000, nodemask=1)
+1919395 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51edc0000000, nodemask=1)
+1919398 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a7f00000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mamba3_output_coverage.mojo 
-    PASS [ 37.246 ] test_output_coverage
+    PASS [ 25.077 ] test_output_coverage
 --------
-Summary [ 37.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 25.077 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,18 @@
 check: training_autograd_usability
 own_sha256: 23736d5b3df9bbfb1f6ec9dd99243261dceacca5e9004be29a6cd267985236c5
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 32768
 --- first error ---
-2363201 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a1d00000000, nodemask=2)
+2079536 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18ca00000000, nodemask=2)
+2079623 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x314f40000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_training_autograd_usability.mojo 
-    PASS [ 2.769 ] test_sequential_usability
-    PASS [ 1.203 ] test_program_usability
+    PASS [ 2.998 ] test_sequential_usability
+    PASS [ 1.971 ] test_program_usability
 --------
-Summary [ 3.973 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 4.969 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

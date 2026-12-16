@@ -7,10 +7,10 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-2367834 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b3000000000, nodemask=2)
+1886428 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b3500000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_trees2b_fold.mojo 
-    PASS [ 0.151 ] test_host_fixtures
+    PASS [ 0.128 ] test_host_fixtures
 --------
-Summary [ 0.151 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.128 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

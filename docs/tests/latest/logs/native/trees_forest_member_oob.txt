@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-2366057 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x594d40000000, nodemask=2)
+2505837 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a9d80000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_trees_forest_member_oob.mojo 
-    PASS [ 15.343 ] test_forest_member_oob_matches_the_forest_fit
+    PASS [ 10.259 ] test_forest_member_oob_matches_the_forest_fit
 --------
-Summary [ 15.343 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.259 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

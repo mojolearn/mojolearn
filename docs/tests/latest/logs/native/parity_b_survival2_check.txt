@@ -5,20 +5,20 @@ seconds: 0
 cases: 20
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-    PASS [ 0.292 ] test_aj_refusals
-    PASS [ 2.801 ] test_cause_specific
-    PASS [ 0.479 ] test_finegray_fit_predict
-    PASS [ 0.161 ] test_finegray_refusals
-    PASS [ 1.518 ] test_aft_attributes
-    PASS [ 0.402 ] test_aft_refusals
-    PASS [ 2.237 ] test_rsf_shapes
-    PASS [ 0.207 ] test_rsf_params
-    PASS [ 8.490 ] test_rsf_refit_device
-    PASS [ 1.475 ] test_rsf_refused_data
-    PASS [ 0.328 ] test_rsf_refused_settings
-    PASS [ 11.229 ] test_rsf_refit_and_clone
+    PASS [ 0.876 ] test_aj_refusals
+    PASS [ 1.009 ] test_cause_specific
+    PASS [ 0.651 ] test_finegray_fit_predict
+    PASS [ 0.167 ] test_finegray_refusals
+    PASS [ 1.628 ] test_aft_attributes
+    PASS [ 0.412 ] test_aft_refusals
+    PASS [ 2.986 ] test_rsf_shapes
+    PASS [ 0.239 ] test_rsf_params
+    PASS [ 10.987 ] test_rsf_refit_device
+    PASS [ 3.350 ] test_rsf_refused_data
+    PASS [ 0.297 ] test_rsf_refused_settings
+    PASS [ 10.299 ] test_rsf_refit_and_clone
 --------
-Summary [ 38.066 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 41.825 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

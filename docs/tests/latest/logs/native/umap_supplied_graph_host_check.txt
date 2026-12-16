@@ -5,20 +5,20 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
+   OK   supplied.row.column_past_n
    OK   supplied.row.negative_distance
    OK   supplied.row.nan_distance
    OK   supplied.row.too_few
    OK   supplied.row.offsets
    OK   supplied.knn.unsupervised.is_the_fit
    OK   supplied.conn.is_the_layout
-2376776 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73ae40000000, nodemask=1)
    OK   supplied.knn.categorical.is_the_fit
 supplied_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_umap_supplied_graph_host_check.mojo 
-    PASS [ 88.803 ] test_supplied_graph_host
+    PASS [ 88.188 ] test_supplied_graph_host
 --------
-Summary [ 88.803 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 88.188 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

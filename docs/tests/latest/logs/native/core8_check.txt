@@ -5,18 +5,18 @@ seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30700
+maxrss_kb: 28672
 --- first error ---
-2389370 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7909c0000000, nodemask=2)
+1914674 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bc0c0000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_core8_check.mojo 
     PASS [ 0.008 ] test_extras_keep_the_given_id_dtypes
-    PASS [ 0.244 ] test_extras_table_eval_x
+    PASS [ 0.228 ] test_extras_table_eval_x
     PASS [ 0.021 ] test_label_sets_numbers
-    PASS [ 0.014 ] test_label_sets_texts_and_refusals
+    PASS [ 0.015 ] test_label_sets_texts_and_refusals
     PASS [ 0.006 ] test_label_sets_one_set_and_empty_sets
-    PASS [ 0.365 ] test_tree_depth_one_and_the_maximum
+    PASS [ 0.496 ] test_tree_depth_one_and_the_maximum
     PASS [ 0.006 ] test_untyped_tree_leaf_stays_marked
 --------
-Summary [ 0.667 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.783 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

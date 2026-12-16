@@ -1,11 +1,10 @@
-2365828 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x390cc0000000, nodemask=2)
-2365828 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53d300000000, nodemask=1)
+1888136 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x186480000000, nodemask=2)
 PASS NN_LOSSES_IGNORE search and drop
 PASS NN_LOSSES_IGNORE 4 loss cases
 
 Running 2 tests for bin/tsgen/ts_nn_losses_ignore.mojo 
-    PASS [ 0.306 ] test_ignore_class_search_and_drop
-    PASS [ 0.310 ] test_masked_and_multi_margin
+    PASS [ 0.338 ] test_ignore_class_search_and_drop
+    PASS [ 0.294 ] test_masked_and_multi_margin
 --------
-Summary [ 0.617 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.632 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,17 @@
 check: nn_pg
 own_sha256: 81003d16bb9966cf7d1b23cfcea2ba50ee5f4bf12e9409158aa258ccd9b53a42
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-2393517 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7be6c0000000, nodemask=2)
-2393517 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x513980000000, nodemask=1)
+1897301 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3006c0000000, nodemask=1)
+1897515 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x792780000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_nn_pg.mojo 
-    PASS [ 12.015 ] test_nn_pg
+    PASS [ 6.228 ] test_nn_pg
 --------
-Summary [ 12.015 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.228 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

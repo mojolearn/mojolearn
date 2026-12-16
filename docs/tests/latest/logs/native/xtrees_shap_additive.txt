@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-2368469 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a3dc0000000, nodemask=2)
+1887927 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1831c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_xtrees_shap_additive.mojo 
-    PASS [ 24.879 ] test_dart_tree_explainer_is_additive
+    PASS [ 6.723 ] test_dart_tree_explainer_is_additive
 --------
-Summary [ 24.879 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.723 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,17 +5,16 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 28672
 --- first error ---
-2377224 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a2cc0000000, nodemask=2)
-2377413 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10ce00000000, nodemask=1)
+1913542 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a0b40000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_parity_a_nn_seq_check.mojo 
-    PASS [ 2.674 ] test_recurrent_description
-    PASS [ 0.865 ] test_projected_lengths_refused
-    PASS [ 1.300 ] test_projected_padding
-    PASS [ 0.833 ] test_scan_final_state_words
-    PASS [ 0.037 ] test_segment_negative_id
+    PASS [ 3.666 ] test_recurrent_description
+    PASS [ 0.973 ] test_projected_lengths_refused
+    PASS [ 4.527 ] test_projected_padding
+    PASS [ 0.755 ] test_scan_final_state_words
+    PASS [ 0.031 ] test_segment_negative_id
 --------
-Summary [ 5.712 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 9.955 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

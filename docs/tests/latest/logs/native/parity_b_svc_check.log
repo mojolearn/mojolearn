@@ -1,19 +1,19 @@
-2624393 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18ffc0000000, nodemask=2)
-2624612 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12dfc0000000, nodemask=1)
+2516542 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b71c0000000, nodemask=2)
+2516542 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x718c80000000, nodemask=1)
 
 Running 12 tests for bin/tslink-inc/native/parity_b_svc_check.mojo 
-    PASS [ 13.833 ] test_ovo_pairs
-    PASS [ 0.496 ] test_gamma_scale
-    PASS [ 19.058 ] test_layout
-    PASS [ 1.966 ] test_linear_coef_shape
-    PASS [ 21.031 ] test_labels_and_weights
-    PASS [ 24.874 ] test_repeat_and_save_load
-    PASS [ 23.288 ] test_precomputed_save_load
-    PASS [ 9.402 ] test_poly_repeat
-    PASS [ 19.488 ] test_poly_save_load
-    PASS [ 0.134 ] test_random_state_rule
-    PASS [ 30.949 ] test_probability_save_load
-    PASS [ 18.068 ] test_ovo_save_load
+    PASS [ 14.045 ] test_ovo_pairs
+    PASS [ 0.602 ] test_gamma_scale
+    PASS [ 26.697 ] test_layout
+    PASS [ 2.892 ] test_linear_coef_shape
+    PASS [ 24.497 ] test_labels_and_weights
+    PASS [ 27.620 ] test_repeat_and_save_load
+    PASS [ 27.260 ] test_precomputed_save_load
+    PASS [ 7.987 ] test_poly_repeat
+    PASS [ 16.509 ] test_poly_save_load
+    PASS [ 0.100 ] test_random_state_rule
+    PASS [ 30.831 ] test_probability_save_load
+    PASS [ 12.923 ] test_ovo_save_load
 --------
-Summary [ 182.590 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 191.967 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

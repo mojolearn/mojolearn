@@ -1,19 +1,19 @@
-2621706 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x390840000000, nodemask=2)
-2621706 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x112a80000000, nodemask=1)
+1893303 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x528500000000, nodemask=1)
+1893638 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x185180000000, nodemask=2)
 
 Running 12 tests for bin/tsgen/ts_prep_iterative_imputer.mojo 
-    PASS [ 24.092 ] test_iterative
-    PASS [ 4.772 ] test_iterative_single_feature
-    PASS [ 11.189 ] test_iterative_empty_kept
-    PASS [ 247.339 ] test_iterative_class_labels
-    PASS [ 4.965 ] test_iterative_classifier
-    PASS [ 272.751 ] test_iterative_logistic_classifier
-    PASS [ 615.421 ] test_iterative_indicator
-    PASS [ 61.508 ] test_iterative_random
-    PASS [ 73.641 ] test_iterative_posterior
-    PASS [ 21.144 ] test_iterative_estimator
-    PASS [ 21.484 ] test_iterative_estimator_transform
-    PASS [ 47.128 ] test_iterative_estimator_posterior
+    PASS [ 49.594 ] test_iterative
+    PASS [ 6.455 ] test_iterative_single_feature
+    PASS [ 28.161 ] test_iterative_empty_kept
+    PASS [ 385.046 ] test_iterative_class_labels
+    PASS [ 4.581 ] test_iterative_classifier
+    PASS [ 414.615 ] test_iterative_logistic_classifier
+    PASS [ 807.207 ] test_iterative_indicator
+    PASS [ 72.436 ] test_iterative_random
+    PASS [ 159.513 ] test_iterative_posterior
+    PASS [ 43.181 ] test_iterative_estimator
+    PASS [ 45.812 ] test_iterative_estimator_transform
+    PASS [ 100.027 ] test_iterative_estimator_posterior
 --------
-Summary [ 1405.441 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 2116.634 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

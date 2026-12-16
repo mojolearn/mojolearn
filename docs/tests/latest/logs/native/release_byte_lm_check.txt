@@ -1,0 +1,18 @@
+check: release_byte_lm_check
+own_sha256: b6d5fcf3acd4d8a3d4491e0529f932c9f0f1049c904150be418235e7f7f42ac8
+rc: 0
+seconds: 7
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 30720
+--- first error ---
+2520085 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x509b80000000, nodemask=1)
+2520096 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x792cc0000000, nodemask=2)
+release reference tests/native/fixtures/release_references/byte_lm.tsv: 770 digests equal on the cpu column (a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct)
+
+Running 1 tests for bin/tslink-inc/native/release_byte_lm_check.mojo 
+    PASS [ 5764.188 ] test_byte_lm_128_steps
+--------
+Summary [ 5764.188 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -5,13 +5,14 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24352
 --- first error ---
-2393965 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x793980000000, nodemask=2)
+1917280 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5991c0000000, nodemask=2)
+1917341 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x311500000000, nodemask=1)
 PASS Mamba-3 prefix + step (CPU) 1
 
 Running 1 tests for bin/tsgen/ts_mamba3_prefix_step.mojo 
-    PASS [ 20.285 ] test_prefix_step
+    PASS [ 26.797 ] test_prefix_step
 --------
-Summary [ 20.285 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 26.797 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

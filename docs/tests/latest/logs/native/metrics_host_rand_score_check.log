@@ -1,9 +1,8 @@
-2385955 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70c280000000, nodemask=1)
-2385955 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x590e80000000, nodemask=2)
+1904697 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7909c0000000, nodemask=2)
 PASS host rand_score: exact pair numerator, negative labels, 0..257 rows
 
 Running 1 tests for bin/tsgen/ts_metrics_host_rand_score_check.mojo 
-    PASS [ 9.188 ] test_run_checks
+    PASS [ 9.815 ] test_run_checks
 --------
-Summary [ 9.188 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.815 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

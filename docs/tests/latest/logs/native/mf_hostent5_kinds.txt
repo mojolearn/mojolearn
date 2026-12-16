@@ -5,13 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 22528
 --- first error ---
-2392771 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x525b00000000, nodemask=1)
-2392771 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b7e80000000, nodemask=2)
+1885587 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x313840000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_mf_hostent5_kinds.mojo 
-    PASS [ 5.022 ] test_mf_hostent5_kinds
+    PASS [ 1.874 ] test_mf_hostent5_kinds
 --------
-Summary [ 5.022 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.874 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -7,17 +7,16 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 28672
 --- first error ---
-2373262 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x125900000000, nodemask=1)
-2373262 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x580740000000, nodemask=2)
+1887177 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b2e80000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_recipe_data_numpy.mojo 
-    PASS [ 0.107 ] test_raw_words
-    PASS [ 0.016 ] test_standard_normal_bits
-    PASS [ 0.013 ] test_integers
-    PASS [ 8.641 ] test_shipped_generator_data
-    PASS [ 0.099 ] test_recipe_sha256
-    PASS [ 0.050 ] test_check_refuses_fast
-    PASS [ 0.662 ] test_compare_divergent
+    PASS [ 0.076 ] test_raw_words
+    PASS [ 0.012 ] test_standard_normal_bits
+    PASS [ 0.010 ] test_integers
+    PASS [ 5.809 ] test_shipped_generator_data
+    PASS [ 0.094 ] test_recipe_sha256
+    PASS [ 0.047 ] test_check_refuses_fast
+    PASS [ 0.446 ] test_compare_divergent
 --------
-Summary [ 9.590 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 6.497 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

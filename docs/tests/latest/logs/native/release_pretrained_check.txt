@@ -1,0 +1,24 @@
+check: release_pretrained_check
+own_sha256: be3b53aaa3b5e648a236772e53a3dedf1cd25942d8f1e63444f945f2989f4d43
+rc: 0
+seconds: 22
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 3689696
+--- first error ---
+release pretrained resnet18: saved, verify_model MATCH against its sidecar
+release pretrained resnet50: 4000 output bytes, prepared file 6866e397b292b5cf7d678e15b85f44e2369ddf818d88a951db392a79a3d908d2
+2518850 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51dec0000000, nodemask=1)
+2518850 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51df00000000, nodemask=1)
+2518850 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51df40000000, nodemask=1)
+2518850 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x51dfc0000000, nodemask=1)
+release pretrained smollm2_135m: 6291456 output bytes, prepared file de98b896b5c1d2f4771cf99aec1a8aced85122334704d5cd75e3a78609116df1
+release pretrained squeezenet1_1: 4000 output bytes, prepared file 66e9bb7dd6892db16b54fc872303290744a4fd53e4385049d930f7f7a7352188
+release reference tests/native/fixtures/release_references/pretrained.tsv: 7 digests equal on the cpu column (a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct)
+
+Running 1 tests for bin/tslink-inc/native/release_pretrained_check.mojo 
+    PASS [ 21514.081 ] test_six_pretrained_networks
+--------
+Summary [ 21514.081 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-2391062 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59cf80000000, nodemask=2)
+1905711 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3be440000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_ens6_words.mojo 
-    PASS [ 1.504 ] test_mf_ens6_words
+    PASS [ 1.218 ] test_mf_ens6_words
 --------
-Summary [ 1.504 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.218 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

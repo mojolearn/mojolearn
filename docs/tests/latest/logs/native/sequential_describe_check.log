@@ -1,8 +1,7 @@
-2364326 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x183300000000, nodemask=2)
-2364326 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x320b00000000, nodemask=1)
+1905440 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bbd40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_sequential_describe_check.mojo 
-    PASS [ 0.239 ] test_sequential_describe
+    PASS [ 0.252 ] test_sequential_describe
 --------
-Summary [ 0.239 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.252 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

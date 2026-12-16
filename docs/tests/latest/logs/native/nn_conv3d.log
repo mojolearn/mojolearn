@@ -1,30 +1,30 @@
-2362606 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a7bc0000000, nodemask=2)
-2362606 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x115e40000000, nodemask=1)
-NN_CONV3D adaptive_avg_pool3d 1 digest 7510207362918934417
-NN_CONV3D avg_pool3d k2 s2 digest 7866431543070200067
-NN_CONV3D adaptive_avg_pool3d (2,2,1) digest 10863577891687860575
-NN_CONV3D avg_pool3d k(2,2,3) s1 divisor 5 digest 9024093868603406427
+1894247 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3af440000000, nodemask=2)
+1894474 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x30e680000000, nodemask=1)
 NN_CONV3D max_pool3d k2 s2 digest 18240643395179548931
+NN_CONV3D avg_pool3d k2 s2 digest 7866431543070200067
+NN_CONV3D avg_pool3d k(2,2,3) s1 divisor 5 digest 9024093868603406427
+NN_CONV3D avg_pool3d k3 s2 p1 digest 1127189009692681557
+NN_CONV3D adaptive_avg_pool3d 1 digest 7510207362918934417
+NN_CONV3D adaptive_avg_pool3d (2,2,1) digest 10863577891687860575
 NN_CONV3D max_pool3d k(2,3,3) s2 p(0,1,1) ceil digest 8793398029084400067
 NN_CONV3D max_pool3d k3 s(1,2,2) p1 d(1,1,2) digest 14115172790221501987
-NN_CONV3D avg_pool3d k3 s2 p1 digest 1127189009692681557
 NN_CONV3D avg_pool3d k3 s2 p1 exclude pad ceil digest 18409124065514043884
-NN_CONV3D conv3d k(2,3,1) s(2,1,2) p(1,0,0) d(1,2,1) digest 2127042621425779235
 NN_CONV3D conv3d depthwise k(3,1,1) d2 digest 14603999896546395123
+NN_CONV3D conv3d k(2,3,1) s(2,1,2) p(1,0,0) d(1,2,1) digest 2127042621425779235
 NN_CONV3D conv3d groups2 bias digest 15061414954895709011
 NN_CONV3D conv3d k3 p1 bias digest 645426567256918729
 PASS NN_CONV3D ops 13
-NN_CONV3D baseline cnn3d-avg loss 0.7147536 -> 0.06368245 held-out accuracy 1.0
-NN_CONV3D baseline cnn3d-avg digest 6998214839747103841
 NN_CONV3D baseline cnn3d-max loss 0.6991387 -> 0.002087717 held-out accuracy 1.0
 NN_CONV3D baseline cnn3d-max digest 10566298565401579510
+NN_CONV3D baseline cnn3d-avg loss 0.7147536 -> 0.06368245 held-out accuracy 1.0
+NN_CONV3D baseline cnn3d-avg digest 6998214839747103841
 PASS NN_CONV3D baselines 2
 PASS NN_CONV3D state_dict round trip 6 tensors 1002 parameters
 
 Running 3 tests for bin/tsgen/ts_nn_conv3d.mojo 
-    PASS [ 648.114 ] test_nn_conv3d_ops
-    PASS [ 672.028 ] test_nn_conv3d_baselines
-    PASS [ 0.167 ] test_nn_conv3d_state_dict_round_trip
+    PASS [ 585.257 ] test_nn_conv3d_ops
+    PASS [ 1127.152 ] test_nn_conv3d_baselines
+    PASS [ 0.155 ] test_nn_conv3d_state_dict_round_trip
 --------
-Summary [ 1320.310 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1712.564 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

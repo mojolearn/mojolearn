@@ -5,20 +5,20 @@ seconds: 1
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
-    PASS [ 3.688 ] test_variance_threshold
-    PASS [ 3.774 ] test_scores_and_kbest
-    PASS [ 1.673 ] test_chi2_negative_count
-    PASS [ 3.385 ] test_score_edges
-    PASS [ 16.939 ] test_mutual_info
-    PASS [ 203.723 ] test_mutual_info_discrete
-    PASS [ 13.372 ] test_rfe
-    PASS [ 6.056 ] test_rfe_getter
-    PASS [ 9.482 ] test_rfe_lda
-    PASS [ 11.459 ] test_rfe_fit_run
-    PASS [ 2.759 ] test_rfe_refusals
-    PASS [ 0.002 ] test_rfe_source_xneighbors
+    PASS [ 3.973 ] test_variance_threshold
+    PASS [ 7.166 ] test_scores_and_kbest
+    PASS [ 3.800 ] test_chi2_negative_count
+    PASS [ 3.874 ] test_score_edges
+    PASS [ 13.513 ] test_mutual_info
+    PASS [ 290.738 ] test_mutual_info_discrete
+    PASS [ 11.889 ] test_rfe
+    PASS [ 3.975 ] test_rfe_getter
+    PASS [ 17.357 ] test_rfe_lda
+    PASS [ 16.934 ] test_rfe_fit_run
+    PASS [ 4.257 ] test_rfe_refusals
+    PASS [ 0.001 ] test_rfe_source_xneighbors
 --------
-Summary [ 276.318 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 377.483 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

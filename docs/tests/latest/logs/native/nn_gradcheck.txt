@@ -1,16 +1,16 @@
 check: nn_gradcheck
 own_sha256: 180f76a24c75330ce98c7eafd935abbf712e20e286c2921f377aa118de298ed6
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
-2372741 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13e800000000, nodemask=1)
+1891051 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x705440000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_nn_gradcheck.mojo 
-    PASS [ 7.184 ] test_nn_gradcheck
+    PASS [ 7.527 ] test_nn_gradcheck
 --------
-Summary [ 7.184 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.527 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

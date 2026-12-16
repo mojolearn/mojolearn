@@ -1,8 +1,8 @@
-2370126 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1b3200000000, nodemask=2)
-2370126 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1070c0000000, nodemask=1)
+1893653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x722740000000, nodemask=1)
+1893653 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b4480000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_program_periodic_check.mojo 
-    PASS [ 6.272 ] test_program_periodic
+    PASS [ 8.774 ] test_program_periodic
 --------
-Summary [ 6.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.774 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

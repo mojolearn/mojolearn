@@ -1,13 +1,14 @@
-2367502 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79f740000000, nodemask=2)
-NN3D unit 0 digest 11936465899250676963 seconds 0.00026719900000000003
-NN3D unit 1 digest 1023087491693826531 seconds 1.3300000000000001e-05
-NN3D unit 2 digest 7702773339363519225 seconds 2.2491000000000002e-05
-NN3D unit 3 digest 6171782340427023659 seconds 0.000151785
-NN3D unit 4 digest 9155055965454677283 seconds 8.0443e-05
+1892039 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x52cc40000000, nodemask=1)
+1892360 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b6ac0000000, nodemask=2)
+NN3D unit 2 digest 7702773339363519225 seconds 9.8794e-05
+NN3D unit 1 digest 1023087491693826531 seconds 2.6041e-05
+NN3D unit 4 digest 9155055965454677283 seconds 0.000121905
+NN3D unit 0 digest 11936465899250676963 seconds 0.00022702800000000002
+NN3D unit 3 digest 6171782340427023659 seconds 0.00018433700000000002
 PASS NN3D units 5
 
 Running 1 tests for bin/tsgen/ts_nn_3d_infer.mojo 
-    PASS [ 2.153 ] test_nn_3d_infer
+    PASS [ 1.920 ] test_nn_3d_infer
 --------
-Summary [ 2.153 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.920 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

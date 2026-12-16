@@ -1,4 +1,4 @@
-2371276 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x303700000000, nodemask=1)
+1898208 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b3bc0000000, nodemask=2)
 SESSION_OPS_RESIZE interpolate nearest x2 digest 11210346636585741267
 SESSION_OPS_RESIZE interpolate bilinear x1.5 digest 1566768621648707319
 SESSION_OPS_RESIZE interpolate bilinear align size 5x7 digest 11733124163498482609
@@ -14,8 +14,8 @@ SESSION_OPS_RESIZE pad replicate 2d digest 13928732600957417547
 SESSION_OPS_RESIZE pad replicate 1d digest 11323736214343090107
 
 Running 2 tests for bin/tsgen/ts_session_ops_resize.mojo 
-    PASS [ 3.373 ] test_session_ops_resize_cases
-    PASS [ 0.038 ] test_session_ops_resize_refusals
+    PASS [ 4.940 ] test_session_ops_resize_cases
+    PASS [ 0.028 ] test_session_ops_resize_refusals
 --------
-Summary [ 3.412 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 4.968 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

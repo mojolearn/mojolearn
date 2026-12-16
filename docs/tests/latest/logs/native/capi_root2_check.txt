@@ -1,21 +1,20 @@
 check: capi_root2_check
 own_sha256: 22dd80f3843cf4473dcb636751702b151c975a9e0068125fd695f2c5e0e9d95d
 rc: 0
-seconds: 1
+seconds: 2
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
-2497133 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11ac00000000, nodemask=1)
-2497133 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a44c0000000, nodemask=2)
+1911861 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79e2c0000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_capi_root2_check.mojo 
-    PASS [ 1.475 ] test_common_block_is_the_callers_words
-    PASS [ 0.035 ] test_by_name_and_unknown_name
-    PASS [ 0.012 ] test_dtype_and_missing_refused
-    PASS [ 0.786 ] test_float32_only_weight_given_float64_is_refused_by_name
-    PASS [ 0.003 ] test_device_method
+    PASS [ 1.774 ] test_common_block_is_the_callers_words
+    PASS [ 0.036 ] test_by_name_and_unknown_name
+    PASS [ 0.011 ] test_dtype_and_missing_refused
+    PASS [ 0.687 ] test_float32_only_weight_given_float64_is_refused_by_name
+    PASS [ 0.002 ] test_device_method
 --------
-Summary [ 2.313 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 2.512 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

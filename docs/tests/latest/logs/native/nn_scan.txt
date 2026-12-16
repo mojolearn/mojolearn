@@ -1,17 +1,17 @@
 check: nn_scan
 own_sha256: 28319182ee169ae93bd97250cb27deddc1de8fc368ad869df59006024c509689
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 26340
 --- first error ---
-2374806 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x585e40000000, nodemask=2)
-2374942 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73cd40000000, nodemask=1)
+1914213 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x739bc0000000, nodemask=1)
+1914374 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59f540000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_nn_scan.mojo 
-    PASS [ 18.690 ] test_nn_scan
+    PASS [ 30.895 ] test_nn_scan
 --------
-Summary [ 18.690 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 30.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

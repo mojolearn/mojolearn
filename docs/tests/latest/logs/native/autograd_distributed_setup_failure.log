@@ -1,8 +1,8 @@
-2378409 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x38c800000000, nodemask=2)
+1913606 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a8dc0000000, nodemask=2)
 PASS distributed setup exception ownership 21 fault cases
 
 Running 1 tests for bin/tsgen/ts_autograd_distributed_setup_failure.mojo 
-    PASS [ 0.665 ] test_distributed_setup_failure
+    PASS [ 0.747 ] test_distributed_setup_failure
 --------
-Summary [ 0.665 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.747 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
