@@ -40,6 +40,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_archive_write import ArchiveLibraries, archive_zlib
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32
+from core.text_utf8 import text_utf8_first_invalid  # the text rule: a file's string elements checked where they enter
 from formats.hdf5_file import (
     H5File, H5Type, H5_UNDEF, H5U8P, h5_pad8, H5T_FIXED, H5T_FLOAT, H5T_STRING, H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
     h5_class_name,
@@ -886,8 +887,12 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
     var out = List[UInt8](unsafe_uninit_length=max(places[n], 1))
     var dst = Int(out.unsafe_ptr())
     var places_at = Int(places.unsafe_ptr())
+    # THE TEXT RULE (core/text_utf8.mojo): each value is checked as UTF-8 once, here, where the file's text enters, by
+    # the worker that copies it (its bytes just written); a worker keeps the first of its elements that is not text
+    var flagged = List[Int](length=max(tasks, 1), fill=-1)
+    var flagged_at = Int(flagged.unsafe_ptr())
 
-    def copy(worker: Int) {imm chunk, imm n, imm starts_at, imm lengths_at, imm places_at, imm dst}:
+    def copy(worker: Int) {imm chunk, imm n, imm starts_at, imm lengths_at, imm places_at, imm dst, imm flagged_at}:
         var begin = worker * chunk
         var end = min(begin + chunk, n)
         for i in range(begin, end):
@@ -896,6 +901,8 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
             if m > 0:
                 unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + at),
                               src=H5U8P(unsafe_from_address=_IntP(unsafe_from_address=starts_at)[i]), count=m)
+                if text_utf8_first_invalid(dst + at, m) >= 0 and _IntP(unsafe_from_address=flagged_at)[worker] < 0:
+                    _IntP(unsafe_from_address=flagged_at)[worker] = i
             H5U8P(unsafe_from_address=dst + at + m)[0] = 0
 
     host_parallelize(copy, tasks)
@@ -904,6 +911,10 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
     _ = places.unsafe_ptr()
     _ = d.owned.unsafe_ptr()
     _ = f.data.unsafe_ptr()
+    for w in range(len(flagged)):  # small-loop(the workers, in element order: the first element that is not text)
+        if flagged[w] >= 0:
+            raise Error("ValueError: " + f.path + ": string element " + String(flagged[w])
+                + " is not valid UTF-8 text")
     if n == 0:
         out.resize(0, UInt8(0))
     else:
@@ -1038,7 +1049,8 @@ def h5_texts(f: H5File, d: H5Data, type_index: Int) raises -> List[String]:
             if k > start:
                 var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](
                     unsafe_from_address=Int(bytes.unsafe_ptr()) + start), length=k - start)
-                out.append(String(from_utf8=span))
+                # (checked as UTF-8 by `h5_text_bytes` above, once: the checking constructor here read it twice)
+                out.append(String(StringSlice(unsafe_from_utf8=span)))
             else:
                 out.append(String(""))
             start = k + 1
