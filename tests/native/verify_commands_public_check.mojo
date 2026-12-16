@@ -229,11 +229,11 @@ def _kw2(k1: String, v1: String, k2: String, v2: String) -> Kw:
     return kw^
 
 
-def _lanes_doc(lanes: String, out: String) raises -> String:
-    """verify_lanes(lanes, out): the document written (its text); a fast library's refusal raised."""
-    var run = _answer(String("verify_lanes"), _kw2(String("lanes"), lanes, String("out"), out))
-    require(exists(out), "verify_lanes(out=) wrote no document: " + _head(run))
-    return _read(out)
+def _lanes_doc(lanes: String, path: String) raises -> String:
+    """verify_lanes(lanes, out=path): the document written (its text); a fast library's refusal raised."""
+    var run = _answer(String("verify_lanes"), _kw2(String("lanes"), lanes, String("out"), path))
+    require(exists(path), "verify_lanes(out=) wrote no document: " + _head(run))
+    return _read(path)
 
 
 def _fast_refusal(answer: String) raises:

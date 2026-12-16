@@ -448,8 +448,8 @@ def _write_refusal(function: String, labels: List[Int32], shape: List[Int], like
 def _nifti_write(d: String) raises:
     var image = d + "/image.nii"
     write_bytes(image, _nifti([2, 3, 4], NII_INT16, _c_volume(2, 3, 4), False))
-    var read = _read(String("read_image"), image, -1)
-    var like = geometry(read)
+    var image_read = _read(String("read_image"), image, -1)
+    var like = geometry(image_read)
     # labels (4, 2, 3): slice z, row x, column y, as read_image(slice_axis=2) answered the image
     var labels = List[Int32]()
     for z in range(4):  # small-loop(slices)
@@ -469,7 +469,7 @@ def _nifti_write(d: String) raises:
     require(len(got) == len(labels), "the written mask is not (4, 2, 3)")
     for i in range(len(labels)):  # small-loop(voxels)
         require(got[i] == Float64(labels[i]), "the written mask's label changed at " + String(i))
-    require(same_f64(back.get(String("affine")), read.get(String("affine"))), "the written mask lost the image's affine")
+    require(same_f64(back.get(String("affine")), image_read.get(String("affine"))), "the written mask lost the image's affine")
     var stored = back.text(String("dtype"))
     require(len(stored) == 1 and stored[0] == "int16", "write_mask's dtype='int16' is not the stored type")
     # write_nifti's own default dtype is 'uint8'
@@ -502,9 +502,9 @@ def _dicom_write(d: String) raises:
     write_bytes(d + "/s1.dcm", _slice(px1, 2, 2, 2, String("1.2.3.4.1"), String("1.2.3.4.1.2"), String("1"),
                                       String("0")))
     var paths: List[String] = [d + "/s0.dcm", d + "/s1.dcm"]
-    var read = call(String("adapters.medimage.read_image"), one_key(String("source")), one_value(named_texts(paths)),
+    var image_read = call(String("adapters.medimage.read_image"), one_key(String("source")), one_value(named_texts(paths)),
                     List[String](), List[FunctionArray]())
-    var like = geometry(read)
+    var like = geometry(image_read)
     var labels: List[Int32] = [0, 1, 2, 3, 3, 2, 1, 0]
     var shape: List[Int] = [2, 2, 2]
     var keys: List[String] = ["destination", "series_description"]

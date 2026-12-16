@@ -94,6 +94,10 @@
 #             line that is not the exact marker at its place; a marked file and a module it imports importing each
 #             other; a row of the lint's condition table whose proof no longer holds. It reads only; 2026-12-16;
 #             tools/tests/test_fast_only_lint.py)
+#   mojonames tools/mojo_name_lint.py       count = NAMELINT FAIL lines (compile errors a reading finds: a reserved word
+#             as a name, an unresolved name or import, a raise out of a function without `raises`, ... outside
+#             tools/mojo_name_lint_allow.txt). The lint existed and nothing ran it: a parameter named `out` in a native
+#             check cost the box run cpc1-0008 (2026-12-16; tools/tests/test_mojo_name_lint.py)
 set -u
 
 # the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
@@ -109,7 +113,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -135,6 +139,7 @@ script_of() {
         placeh) echo tools/ops/merge_checks.sh ;;
         stage) echo tools/ops/merge_checks.sh ;;
         fastonly) echo tools/ops/fast_only_lint.py ;;
+        mojonames) echo tools/mojo_name_lint.py ;;
     esac
 }
 
@@ -163,6 +168,7 @@ run_one() {
         budget) python3 tools/ops/core_reach.py --budget check ;;
         cprov) python3 tools/ops/check_c_provenance.py ;;
         fastonly) python3 tools/ops/fast_only_lint.py ;;
+        mojonames) python3 tools/mojo_name_lint.py ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
                     -- src docs/apple-fast/EXPERIMENTS.md > "$logdir/placeh.hits"
@@ -223,6 +229,7 @@ for name in "${names[@]}"; do
         placeh) count=$(grep -c '^PLACEHOLDER ' "$log") ;;
         stage) count=$(grep -c '^STAGE ' "$log") ;;
         fastonly) count=$(grep -c '^FASTONLY REFUSE ' "$log") ;;
+        mojonames) count=$(grep -c '^NAMELINT FAIL ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac

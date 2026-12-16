@@ -1179,17 +1179,17 @@ def _read_by_name(path: String, keys: List[String], given: Bool) raises -> Tuple
         names.append(String("keys"))
         values.append(v^)
     var handle = plan_run(plan, names, values, List[String](), List[FunctionView](), List[FunctionView]())
-    var read = List[String]()
+    var keys_read = List[String]()
     var fields = List[String]()
     try:
         var r = result_at(handle)
         for f in range(len(r[].arrays)):  # small-loop(the answer's fields)
             fields.append(r[].arrays[f].name.copy())
             if r[].arrays[f].name == "keys":
-                read = _nul_texts(r[].arrays[f].data)
+                keys_read = _nul_texts(r[].arrays[f].data)
     finally:
         result_release(handle)
-    return (read^, fields^)
+    return (keys_read^, fields^)
 
 
 def _holds(items: List[String], word: String) -> Bool:
