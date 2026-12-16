@@ -575,6 +575,7 @@ def fit_regression_device_f32(
         dataset = upload_dataset_labels_quantized(
             ctx, x_col_major, y, n_rows, n_cols, scale, x_addr=x_addr,
             x_row_major=x_row_major, x_dev_rows=x_dev_rows, y_dev=y_dev,
+            draws=bootstrap_draws(n_rows, bootstrap, n_sampled_rows),
         )
     var n_sampled = resolve_n_sampled_rows(
         dataset.n_rows, bootstrap, n_sampled_rows

@@ -73,6 +73,8 @@ here rather than discovered later.
 
 from std.testing import assert_true
 
+from checks.fixed_point import scale_for_drawn_total
+
 
 comptime SLOT_BITS = 30
 """The hard cap on a scaled sum's magnitude, `2^SLOT_BITS`.
@@ -202,50 +204,23 @@ def choose_scale(sum_of_magnitudes: Float64, row_count: Int) raises -> Float64:
     return snapped
 
 
-def _drawn_total_fits(total_units: Int, max_units: Int, rows: Int, draws: Int, limit: Int) -> Bool:
-    """Whether the units a tree's `draws` bootstrap rows sum to stay at or below `limit` (`choose_scale_drawn`).
-    `total_units` and `max_units`: all rows' units summed (at least) and the largest row's. Integers below 2^63
-    throughout: `draws` and `rows` are Int32 counts, both unit words are at most 2^30, and the last line runs only
-    when `mean + 32 * max_units <= limit < 2^30` (its products are then below 2^61)."""
-    if draws * max_units <= limit:
-        return True  # every draw the largest row: the bound that needs no probability
-    var mean = total_units * draws // rows + 1
-    var room = limit - mean - 32 * max_units
-    if room < 0:
-        return False
-    return room * room >= 96 * mean * max_units
-
-
 def choose_scale_drawn(
     sum_of_magnitudes: Float64, row_count: Int, draws: Int, max_magnitude: Float64
 ) raises -> Float64:
-    """`choose_scale` for a plane a BOOTSTRAP sums: a tree's `draws` rows are drawn with replacement, so a row's
-    units enter a sum as often as it was drawn and the sum over the DISTINCT rows no longer bounds a node's. With one
-    row holding most of the total, four draws of it already pass Int32 and the wrapped sum may well be positive, so
-    no later look at the word can tell. The scale is therefore halved until the drawn total fits the same
-    `accumulator_bits_for` limit every sum, sibling subtraction and exact comparison of the fit is sized for.
+    """`choose_scale` for a plane a BOOTSTRAP sums (the labels, the weights or their product): a tree's `draws` rows
+    are drawn uniformly with replacement, so a row's units enter a sum as often as it was drawn and the sum over the
+    DISTINCT rows no longer bounds a node's. The rule, its bound and its cost are `checks/fixed_point.mojo`'s
+    (`scale_for_drawn_total`, shared with the random forests); here the limit is the `accumulator_bits_for` limit
+    every sum, sibling subtraction and exact comparison of an ExtraTrees fit is sized for.
 
-    THE BOUND (`_drawn_total_fits`). Either `draws * max` fits, which holds for any draw; or Bernstein's inequality
-    for `draws` independent uniform draws of values in [0, max] with mean total M:
-
-        P(total >= M + t) <= exp(-L)   at   t = (2/3) L max + sqrt(2 L M max),   L = 48
-
-    that is `t = 32 max + sqrt(96 M max)` and a chance below 1.5e-21 a tree and plane. (Bounding by `draws * max`
-    alone would cost a plane with one dominant row log2(rows) bits, and the light rows their weight.) The cost in
-    resolution: none or one bit when no row dominates, at most six when one row holds everything.
-
-    `draws` 0 (no bootstrap): `choose_scale`'s word, `max_magnitude` unread. All steps are integer or exact
-    power-of-two operations on the same inputs, so the host column and every device fit choose the same scale."""
+    `draws` 0 (no bootstrap): `choose_scale`'s word, `max_magnitude` unread."""
     var scale = choose_scale(sum_of_magnitudes, row_count)
-    if draws <= 0 or not (scale > 0.0) or sum_of_magnitudes == 0.0:
+    if draws <= 0 or sum_of_magnitudes == 0.0:
         return scale
     var widest = row_count if row_count > draws else draws
     var limit = (1 << accumulator_bits_for(widest)) - 1
-    while not _drawn_total_fits(
-        Int(sum_of_magnitudes * scale) + 1, Int(max_magnitude * scale), row_count, draws, limit
-    ):
-        scale /= 2.0
-    return scale
+    var drawn = sum_of_magnitudes * Float64(draws)
+    return scale_for_drawn_total(scale, drawn / Float64(row_count), max_magnitude, draws, limit)
 
 
 def quantize(value: Float64, scale: Float64) -> Int64:

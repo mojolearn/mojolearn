@@ -33,7 +33,6 @@ nature: the admission (a few words per fit).
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from checks.fixed_point import choose_scale
 
 #: The most class planes a leaf holds: the leaf kernel's shared histogram (`LEAF_SMEM_MAX_OUTPUTS` = 1024,
 #: ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo). Change both together.
@@ -256,19 +255,6 @@ def multi_output_compact[wide: Bool](src: Int, dst: Int, rows: Int, shape: Multi
 
     host_parallelize(task, tasks)
     _ = len(counts)  # read through `count_words` by the tasks above
-
-
-def rf_multi_reg_scales(mag: List[Float64], n_rows: Int, weighted: Bool, weight_max: Float64) raises -> List[Float32]:
-    """A multi-output regressor's fixed-point label scale per output (lane trees-multi2) from its sum of magnitudes
-    over the fit's `n_rows` original rows: the single-output regressor's rule per output (`choose_scale(mag, rows)`,
-    the weighted objective's `choose_scale(mag * max w, rows)`). Shared by both columns (ensemble/
-    mojolearn_rf_multi_run.mojo, ensemble/mojolearn_rf_host_run.mojo, the ExtraTrees images). Once per fit, one word
-    per output (serial by nature: a few words)."""
-    var scales = List[Float32](capacity=len(mag))
-    for o in range(len(mag)):  # small-loop(the outputs, once per fit)
-        var bound = mag[o] * max(weight_max, Float64(0)) if weighted else mag[o]
-        scales.append(Float32(choose_scale(bound, n_rows)))
-    return scales^
 
 
 def multi_output_columns_host(src: Int, dst: Int, rows: Int, n_outputs: Int):
