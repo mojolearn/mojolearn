@@ -26,6 +26,7 @@ from cluster.impl.detail.kmeans import (
 )
 from cluster.impl.detail.min_cluster_distance_compute import compute_centroid_norms
 from cluster.impl.kmeans_params import KMeansParams
+from cluster.multi_gpu import kmeans_device_plan
 
 
 def _mix(x_in: UInt32) -> UInt32:
@@ -47,6 +48,9 @@ def _val(i: Int, f: Int, seed: Int) -> Float32:
 def main() raises:
     comptime assert KMEANS_FAST_INCR_INIT, "build on a column where the incremental path is on"
     var ctx = DeviceContext()
+    # the device plan the fit reads once (kmeans.mojo init_scalable_kmeans_plus_plus): the incremental fold takes it
+    # first, as the fit's own call does; the full reassignment takes the same plan so both arms run one route
+    var dplan = kmeans_device_plan()
     var params = KMeansParams.default()
     var total_bad = 0
     var total_cells = 0
@@ -93,11 +97,11 @@ def main() raises:
             count += s
             var cand = dc.create_sub_buffer[DType.float32](0, count * d)
             assigned = _assign_to_candidates_fast(
-                ctx, dx, xn, cand, dist, l_inc, m_inc, l_new, m_new,
+                dplan, ctx, dx, xn, cand, dist, l_inc, m_inc, l_new, m_new,
                 params, n, d, assigned, count,
             )
             _assign_to_candidates(
-                ctx, dx, xn, cand, dist, l_full, m_full, params, n, d, count,
+                dplan, ctx, dx, xn, cand, dist, l_full, m_full, params, n, d, count,
             )
             ctx.synchronize()
             var a1 = List[UInt32](length=n, fill=0)

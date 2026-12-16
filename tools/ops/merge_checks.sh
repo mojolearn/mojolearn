@@ -19,10 +19,10 @@
 #   pyfree    tools/python_free_dirs.sh                         count = '-' (pass/fail only)
 #   (admitted, tools/check_admitted_call.py, and keys, tools/gen_keys_table.py, checked the old Python package's
 #   doors; deleted with them, old-python-core r3, held at 59f6732427)
-#   imports   tools/ops/check_imports_defined.py ROOT           count = unresolved, new = not in
-#             (base tools/ops/check_imports_defined.base.txt)           the base
-#   names     tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt
-#             --kinds acdef                                     count = findings not in the base
+#   imports   tools/ops/check_imports_defined.py ROOT           count = unresolved (no base list: a module a build
+#             writes resolves from its generator, lane w406-merge-checks 2026-12-16; the base lists went then)
+#   names     tools/ops/check_names_used_defined.py --kinds acdef
+#                                                               count = findings (no base list, w406)
 #   hand      tools/ops/check_hand_numbers.py                   count = problems
 #   adapter   tools/ops/check_python_only_in_adapter.py --adapter-imports
 #                                                               count = offending lines (no allow list:
@@ -137,7 +137,6 @@ script_of() {
         fastonly) echo tools/ops/fast_only_lint.py ;;
     esac
 }
-imports_base=tools/ops/check_imports_defined.base.txt
 
 run_one() {
     # $1 = check name; writes LOGDIR/<name>.log and LOGDIR/<name>.rc
@@ -145,8 +144,7 @@ run_one() {
     case $name in
         pyfree) bash tools/python_free_dirs.sh ;;
         imports) python3 tools/ops/check_imports_defined.py "$root" ;;
-        names) python3 tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt \
-                   --kinds acdef ;;
+        names) python3 tools/ops/check_names_used_defined.py --kinds acdef ;;
         hand) python3 tools/ops/check_hand_numbers.py ;;
         adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
         core) bash tools/ops/core_only_build.sh --stage-only core/tests/core_member_smoke.mojo ;;
@@ -203,11 +201,6 @@ for name in "${names[@]}"; do
     case $name in
         imports)
             count=$(sed -n 's/^check_imports_defined: \([0-9][0-9]*\) unresolved.*/\1/p' "$log" | tail -n 1)
-            grep -v '^check_imports_defined: ' "$log" | grep -vxF -f "$imports_base" > "$logdir/imports.new"
-            new=$(grep -c . "$logdir/imports.new")
-            extra=" new=$new"
-            # the import check fails only on lines its base lacks (its raw rc is kept in the line)
-            if [ "$rc" -le 1 ]; then failed=$(( new > 0 ? 1 : 0 )); fi
             ;;
         names) count=$(sed -n 's/.*(not in base: \([0-9][0-9]*\)).*/\1/p' "$log" | tail -n 1) ;;
         hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;

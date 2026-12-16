@@ -9020,7 +9020,7 @@ def verify_publish_c_entries() raises:
     """THE VERIFY'S C ENTRIES (lane w110-verify-c-interface; core/verify_c.mojo WHERE THE ENTRIES COME FROM): the
     addresses of this library's own exported entries a verify lane calls, as any caller calls them, published into
     this library's slot (the core imports nothing of capi/). In a split library these are the FRONT's entries. A
-    program that imports the core and this root without loading the library (checks/native_tests/verify_lane_faults.mojo)
+    program that imports the core and this root without loading the library (capi/tests/verify_lane_faults.mojo)
     calls it before its first lane. A repeat is one slot fetch and one acquire load."""
     # the C words core/verify_c.mojo restates (the core imports nothing of capi/): asserted equal here, at compile time
     comptime assert VERIFY_C_OK == CAPI_OK, "core/verify_c.mojo VERIFY_C_OK is CAPI_OK"

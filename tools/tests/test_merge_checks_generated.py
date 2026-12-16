@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the two merge checks' GENERATED MODULES (lane w406-merge-checks, 2026-12-16): a module or a file a
+generator completes at build time resolves from what that generator writes, and a name the generator does NOT write is
+still refused.
+
+  * tools/ops/check_imports_defined.py: the split stage's modules (tools/ops/capi_split.py: core.split_unit_names from
+    the unit map, core.split_hooks_<unit> for a unit the map lists) and a fixed-name table
+    (tools/tokenizer/gen_unicode_categories.py);
+  * tools/ops/check_names_used_defined.py: the stand-in engine's H_<NAME> header words (tools/ops/gen_stand_in.py).
+
+Each case builds a small git tree under pytest's tmp_path and runs the checker on it as merge_checks.sh does (a
+subprocess). No compile, no box.
+
+    python3 -m pytest -q tools/tests/test_merge_checks_generated.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+IMPORTS = ROOT / "tools" / "ops" / "check_imports_defined.py"
+NAMES = ROOT / "tools" / "ops" / "check_names_used_defined.py"
+UNIT = {"unit": "alpha", "families": [], "kind_families": [], "words_families": [], "function_rows": [],
+        "hook_modules": []}
+
+
+def tree(tmp_path, files):
+    for rel, text in files.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+    return tmp_path
+
+
+def split_tree(tmp_path, importer):
+    t = tree(tmp_path, {"tools/ops/capi_units.json": json.dumps({"front": {}, "units": [UNIT]}),
+                        "src/core/user.mojo": importer})
+    gen = t / "tools" / "tokenizer" / "gen_unicode_categories.py"
+    gen.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / "tools" / "tokenizer" / "gen_unicode_categories.py", gen)
+    return t
+
+
+def imports(t):
+    return subprocess.run([sys.executable, str(IMPORTS), str(t)], capture_output=True, text=True)
+
+
+def test_split_names_resolve_from_the_unit_map(tmp_path):
+    t = split_tree(tmp_path, "from core.split_unit_names import SPLIT_UNIT_COUNT, SPLIT_UNIT_ALPHA, split_unit_name\n"
+                             "from core.split_hooks_alpha import split_hooks_answer\n")
+    r = imports(t)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "check_imports_defined: 0 unresolved" in r.stdout
+
+
+def test_a_name_the_split_generator_does_not_write_is_refused(tmp_path):
+    t = split_tree(tmp_path, "from core.split_unit_names import SPLIT_UNIT_BETA\n")
+    r = imports(t)
+    assert r.returncode == 1 and "core/user.mojo: core.split_unit_names has no SPLIT_UNIT_BETA" in r.stdout, r.stdout
+
+
+def test_the_hooks_of_a_unit_the_map_lacks_are_refused(tmp_path):
+    t = split_tree(tmp_path, "from core.split_hooks_beta import split_hooks_answer\n")
+    r = imports(t)
+    assert r.returncode == 1, r.stdout
+    assert "core/user.mojo: generated module core.split_hooks_beta: " in r.stdout and "no unit 'beta'" in r.stdout
+
+
+def test_a_fixed_name_table_resolves_from_its_generator_text(tmp_path):
+    t = split_tree(tmp_path, "from tokenizer.impl.unicode_table_generated import UNICODE_TABLE_TEXT, "
+                             "UNICODE_TABLE_SHA256\n")
+    r = imports(t)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_a_name_the_table_generator_only_reads_is_refused(tmp_path):
+    # UNICODE_VERSION_PINNED is a name the generator READS from the pin file (its regex), never one it writes
+    t = split_tree(tmp_path, "from tokenizer.impl.unicode_table_generated import UNICODE_VERSION_PINNED\n")
+    r = imports(t)
+    assert r.returncode == 1 and "has no UNICODE_VERSION_PINNED" in r.stdout, r.stdout
+
+
+ENGINE = ("# @stand-in-generated-header-words (the header's numbers)\n"
+          "comptime _K = H_FOO | H_BAR\n\n\n"
+          "def stand_in_k() -> Int:\n"
+          "    return _K\n\n\n"
+          "# @stand-in-generated-tables (the tables)\n")
+
+
+def stand_in_tree(tmp_path, header):
+    return tree(tmp_path, {"src/capi/mojolearn_core.h": header,
+                           "src/capi/tests/stand_in/stand_in.mojo": ENGINE,
+                           "src/capi/tests/stand_in/canned.json": "{}",
+                           "src/capi/tests/stand_in/expected_calls.json": "{}",
+                           "src/capi/tests/stand_in/shells.json": "{}"})
+
+
+def names(t):
+    return subprocess.run([sys.executable, str(NAMES), str(t), "--kinds", "a", "--jobs", "2"], capture_output=True,
+                          text=True)
+
+
+def test_stand_in_header_words_resolve_from_the_generator(tmp_path):
+    r = names(stand_in_tree(tmp_path, "#define MOJOLEARN_FOO 1\n#define MOJOLEARN_BAR 2\n"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "H_FOO" not in r.stdout and "H_BAR" not in r.stdout
+
+
+def test_a_header_word_the_header_lacks_is_refused(tmp_path):
+    r = names(stand_in_tree(tmp_path, "#define MOJOLEARN_FOO 1\n"))
+    assert r.returncode == 1, r.stdout
+    assert "capi/tests/stand_in/stand_in.mojo:0: a - its generator refuses it:" in r.stdout, r.stdout
+    assert "a H_BAR used, not defined or imported" in r.stdout

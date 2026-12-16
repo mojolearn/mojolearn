@@ -27,7 +27,7 @@ the CPU column's forward uses). So the core imports nothing of capi/, and in a S
 FRONT's entries, whose calls reach a lane's family through the front's resolver and seams exactly as a caller's call
 does (the evidence unit, which compiles this module too, reads the same slot by its name). A process whose image holds
 no C root never published the table: every wrapper refuses in words (no core fallback), so every lane of such a
-program reads REFUSED with those words until it publishes (checks/native_tests/verify_lane_faults.mojo does).
+program reads REFUSED with those words until it publishes (capi/tests/verify_lane_faults.mojo does).
 
 THE SLOT. One process-wide named slot per (vendor, numeric mode) of the library (core/shared_slot.mojo: a name is
 shared by every module of the process, so a CPU and a GPU library, or an identical and a fast one, each keep their own

@@ -914,6 +914,8 @@ def run_llama(
                 List[UInt32](),
                 off,
                 "speed",
+                # the product path: no eager stages kept for a read-back (the plain decoder entry passes False too)
+                False,
             )
         elif lane == "mlp":
             llama_mlp_forward(ctx, stages, dw, m, off, "speed")

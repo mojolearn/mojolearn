@@ -34,9 +34,6 @@ gbdt/lapack/linear_system.mojo:solve_linear_system_cholesky:sqrt  # SAFE-EXACT: 
 gbdt/methods/random_score_bodies.mojo:std_dev_of_sums:sqrt  # SAFE-EXACT: binary64 sqrt of a folded sum of squares on the host (after the download, as the four sites it replaced: compute_std_dev, compute_score_std_dev_planes, compute_target_std_dev, fit_ordered); IEEE correctly rounded on every host (lane gbdt-leaf-body's one body; nn-integrate)
 gbdt/targets/pointwise_bodies.mojo:routed_exp:exp  # SAFE-FAST: routed_exp: raw exp only after comptime IDENTICAL arm returns identical_exp (pointwise_bodies.mojo:56)
 gbdt/targets/pointwise_bodies.mojo:routed_log:log  # SAFE-FAST: routed_log: raw log only after comptime IDENTICAL arm returns identical_log (pointwise_bodies.mojo:78)
-gemm/afn_apple_fast.mojo:_afn_epilogue:erf  # SAFE-FAST: same AFN_GEMM_APPLE gate (afn_apple_fast.mojo:105)
-gemm/afn_apple_fast.mojo:_afn_epilogue:exp  # SAFE-FAST: whole file compiled only under AFN_GEMM_APPLE = NUMERIC_FAST and Apple GPU column (afn_apple_fast.mojo:105-109)
-gemm/afn_apple_fast.mojo:_afn_store_swiglu_bwd:exp  # SAFE-FAST: same AFN_GEMM_APPLE gate (afn_apple_fast.mojo:105)
 glm/impl/qn/simple_mat/dense.mojo:nrm2:sqrt  # SAFE-EXACT: nrm2 runs on the host after _read_scalar (dense.mojo:256-267); Float32 host sqrt is IEEE correctly rounded (sqrtss/fsqrt); not in a kernel
 hierarchy/impl/cluster/detail/fast_boruvka.mojo:fb_nearest_other_kernel:sqrt  # SAFE-FAST: fast_euclidean_mst reached only under SL_FAST_BORUVKA = FAST and Apple GPU (hierarchy/.../single_linkage.mojo:53,109; hdbscan/.../single_linkage.mojo:189 use_fast)
 hierarchy/impl/cluster/detail/fast_boruvka.mojo:fbr_gather_edges_kernel:sqrt  # SAFE-FAST: same file, same gate SL_FAST_BORUVKA (single_linkage.mojo:53)
