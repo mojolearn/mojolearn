@@ -53,7 +53,7 @@ _H_USED = re.compile(r"\bH_([A-Z0-9_]+)\b")
 #: the answer words of a class's own method (stand_in.mojo `_method_answer`; also "state:<class>")
 METHOD_ANSWERS = ("mint", "tensor", "values", "scalar", "canned", "none")
 #: the value kind flag words (not kinds)
-KIND_FLAGS =("VALUE_STRIDED", "VALUE_BOOLS", "VALUE_LENT", "VALUE_BASE1", "VALUE_UNTYPED")
+KIND_FLAGS = ("VALUE_STRIDED", "VALUE_BOOLS", "VALUE_LENT", "VALUE_BASE1", "VALUE_UNTYPED")
 #: struct formats of one element (a complex element: its two parts)
 PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "F16": "<e", "I8": "<b", "I16": "<h",
         "U16": "<H", "U32": "<I", "U64": "<Q", "BOOL": "<B", "C64": "<ff", "C128": "<dd", "DATETIME": "<q",
