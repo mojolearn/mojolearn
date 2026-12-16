@@ -1,0 +1,10 @@
+# the six pretrained networks (tests/native/release_pretrained.mojo): the SHA-256 of each one's first output on its fixed input
+# a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct
+# recorded on the CPU column by MOJOLEARN_RELEASE_RECORD=1 (tests/native/release_common.mojo)
+mnist_12.output0	e5863e45fc43ee12a42d76e1d166debbee2d496706f865f35844918895c934dc
+mobilenet_v3_small.output0	631ab2dd2e03fe31bbc3e203724f4d73cb332cc62399832afcc1382c34ab5818
+resnet18.output0	db59194d177785e47eee26e7bee01ff502dda385d2a02ead5a9704114e14fedb
+resnet18.sidecar_output	d9cfebdae4b911a9
+resnet50.output0	bae7296e41be02cef45458d74a8e70d4a7eac7d474615118cc662533d08df0b1
+smollm2_135m.output0	000568826aa858664dfb0d9607e967653d941ee164815dc214b42a749943b638
+squeezenet1_1.output0	024cad0849347407693d67656bf3d6c0709df6bb0953e14641b8ec66f5f08445
