@@ -12,6 +12,17 @@ every text the core keeps, and therefore every text it answers, is valid and no 
         read as TABLE_CELL_BAD_TEXT, refused in that cell's words, as Python's str that cannot be encoded
   a model file's names (sequence/model_file_dispatch.mojo `_file_text`, core/packed_rows.mojo `_text_here`)
         refused in words: the file is not one the core wrote
+  a file read as text (`text_of_file`: a tree model's JSON or text, a control stream, a rank table, config.json)
+        refused in words naming the file and the byte: one read of the file's bytes where the file enters
+  a JSON document's strings and member names (core/native_json_value.mojo `_json_text`: a safetensors header, a
+  tokenizer's JSON, a weights index)
+        refused at the string's place in the document; a string of ASCII bytes is not read a second time
+  a file's text elements answered as a TEXT field (formats/hdf5_data.mojo `h5_text_bytes`), a generation
+  checkpoint's text (transformer/causal_lm_core.mojo `text`), a DICOM element's two-letter value representation
+        refused in words naming the file or the field
+  already checked by their own reader: ONNX strings (core/onnx_proto.mojo, strict or replaced), and every text made
+  with the standard library's checking constructor `String(from_utf8=...)` (HDF5 and NetCDF names and attributes,
+  the archive readers, the transport header)
 
 A text the core creates (its words, a number's spelling, a name of its own) is valid by construction. A byte string
 (MOJOLEARN_TREE_BYTES, a BYTES value) is bytes, never checked as text. Was: every TEXT field of every RESULT scanned at
@@ -96,6 +107,19 @@ def text_utf8_valid(mut data: List[UInt8]):
             i -= step
     _ = len(data)  # read through `src` above
     data = fixed^
+
+
+def text_of_file(bytes: List[UInt8], path: String, what: String) raises -> String:
+    """A file's bytes as the text the core keeps: checked as valid UTF-8 once, here, where the file enters, and refused
+    in words naming the file (`path`), what it is (`what`: "the model file") and the first byte that is not text.
+    One read of the bytes and one copy (the String); the refusal's words are built only on the refusal."""
+    var n = len(bytes)
+    var bad = text_utf8_first_invalid(Int(bytes.unsafe_ptr()), n)
+    if bad >= 0:
+        raise Error("ValueError: " + path + ": " + what + " is not valid UTF-8 text (its byte " + String(bad) + ")")
+    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    _ = len(bytes)  # named again after the copy (AGENTS.md part 6)
+    return result^
 
 
 def text_admitted(var bytes: List[UInt8]) -> String:
