@@ -62,20 +62,25 @@ comptime NAN_CANON_BITS: UInt32 = 0x7FC00000
 # the row's other base in the job is 61.74, so the row's own spread is 19 %: no cost readable), transformer-decode
 # 1,086.0 -> 1,095.6 (1.009; the row's three bases in the job are 1,086.0 to 1,086.8 and an arm that does not touch
 # it reads 1,089.4, so +0.9 % is above the row's base spread: a cost of at most 9.6 ms a call, one reading). DEFAULT
-# as the identity fix it is: no cost on the GEMM row, under 1 % on the decode row. OWED: name the door the decode row
-# passes (lane fx-nan-canon read the decode rows as returning tokens through no canon door) and drop the pass there
-# if its buffer cannot hold a computed NaN. BITS CHANGE on every column together, only in results that hold a NaN:
-# NVIDIA 0x7fffffff, AMD and x86 host 0xffc00000 -> 0x7fc00000.
+# as the identity fix it is: no cost on the GEMM row, under 1 % on the decode row. (The decode row's answer is token
+# ids, an integer output: the publishing pass below reads none of it, one dtype compare.) BITS CHANGE on every column
+# together, only in results that hold a NaN: NVIDIA 0x7fffffff, AMD and x86 host 0xffc00000 -> 0x7fc00000.
 # TOMBSTONE: MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF (old path beside the 2026-11-20 default, EXP:4733 KEPT; kept until
 # the release's one verification recorded the columns, which 0.9.1 did) deleted 2026-12-03 by lane/purge-classical;
 # code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
-# OWED, doors that still return the vendor's NaN word (lane fx-nan-canon's list, each needs its buffer confirmed to
-# hold floats): the dequantize and widening doors gemm/host/linalg_native.mojo (a passed-through input NaN); qr /
-# svdvals / eigen (decomposition/linalg_door_impl.mojo); estimator outputs that leave through a raw
-# `enqueue_copy(dst_ptr=...)` or a private `download_f32` (kernel_methods, mixture, gaussian_process, cholesky,
-# x_cnn, x_ann distances, resample statistics, embedding); the cross-entropy gradient training/estimator.mojo;
-# state exports through plain `download_f32_into` (byte-LM state and gradients).
+# The doors lane fx-nan-canon listed as still returning the vendor's word are covered by THE PUBLISHING PASS below
+# (2026-12-17), never door by door: the dequantize and widening functions of gemm/host/linalg_native.mojo, qr /
+# svdvals / eigen and the cross-entropy gradient are FUNCTION outputs (core/function_call.mojo: the caller's dst
+# written by the entry, a converted dst, an in-place array, a RESULT field); the estimator outputs that leave through
+# a raw `enqueue_copy(dst_ptr=...)` or a private download (kernel_methods, mixture, gaussian_process, cholesky,
+# x_cnn, x_ann distances, resample statistics, embedding) are MEMBER outputs (core/member_host_door.mojo `_apply`:
+# `member_publish_view` or the published conversion) or RESULT fields (core/result_store.mojo `result_mint`); state
+# exports (byte-LM state and gradients) reach a caller as fitted attributes (core/member_schema_run.mojo) or saved
+# bytes (core/native_archive_write.mojo `prepare`, core/member_meta_archive.mojo `_save_view`). The passes some
+# writers already run over their own download (gemm/host_transport.mojo `_down_canon`, gemm/host/linalg_native.mojo,
+# sequence/mlp_fit.mojo, sequence/cnn_classifier_program.mojo, sequence/seq_tensor.mojo) leave the words the
+# publishing pass then only reads.
 comptime NAN_CANON_ON = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
