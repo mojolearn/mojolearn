@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_refuse5_door_words.mojo 
-    PASS [ 1.735 ] test_mf_refuse5_door_words
+    PASS [ 2.942 ] test_mf_refuse5_door_words
 --------
-Summary [ 1.735 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.942 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

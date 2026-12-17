@@ -1,15 +1,15 @@
 check: prep_power
 own_sha256: f88609c7d7db0d59a08cad61d7bb48b75f00ceea840e2c5ac5e2f3dbacdd8b6f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_power.mojo 
-    PASS [ 12.936 ] test_power
+    PASS [ 77.632 ] test_power
 --------
-Summary [ 12.936 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 77.632 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

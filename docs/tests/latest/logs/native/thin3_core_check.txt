@@ -1,20 +1,20 @@
 check: thin3_core_check
 own_sha256: ff3916b8bc98f0c60851ec4068c0e76732ebbfe21a8d5e000bd596be43f2db6b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_thin3_core_check.mojo 
-    PASS [ 0.017 ] test_ragged_items_are_joined_with_their_lengths
-    PASS [ 0.012 ] test_ragged_item_of_another_dtype_is_refused
+    PASS [ 0.023 ] test_ragged_items_are_joined_with_their_lengths
+    PASS [ 0.013 ] test_ragged_item_of_another_dtype_is_refused
     PASS [ 0.005 ] test_list_dsts_checked_before_the_call
-    PASS [ 0.072 ] test_rank3_column_major_read_converts_in_one_pass
+    PASS [ 0.076 ] test_rank3_column_major_read_converts_in_one_pass
     PASS [ 0.001 ] test_rank3_uint8_first_extent_one_reads_column_major
-    PASS [ 0.854 ] test_pairs_across_tasks_match_the_flat_rows
+    PASS [ 9.924 ] test_pairs_across_tasks_match_the_flat_rows
 --------
-Summary [ 0.964 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 10.044 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

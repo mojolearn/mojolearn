@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequence_theta.mojo 
-    PASS [ 2.136 ] test_theta
+    PASS [ 4.697 ] test_theta
 --------
-Summary [ 2.136 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.697 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

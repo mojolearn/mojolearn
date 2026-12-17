@@ -1,7 +1,7 @@
 check: member_class_weight
 own_sha256: 6277f71207ace5c1faf2e4ce7f79cc40fda7908812a95c639b2a1ed7a721db8f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_member_class_weight.mojo 
-    PASS [ 2.717 ] test_member_class_weight
+    PASS [ 18.349 ] test_member_class_weight
 --------
-Summary [ 2.717 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.349 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

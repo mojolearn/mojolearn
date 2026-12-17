@@ -1,15 +1,15 @@
 check: parity_a_program_check_suite
 own_sha256: 0299ab800bca5a82b9d09c5ced36499a2c96da080858c72ba870b2b37d12a3f1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 27648
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_program_check_suite.mojo 
-    PASS [ 65.685 ] test_programs_sessions_and_streamed_training
+    PASS [ 112.443 ] test_programs_sessions_and_streamed_training
 --------
-Summary [ 65.685 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 112.443 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

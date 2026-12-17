@@ -1,19 +1,19 @@
 check: parity_b_misc_check
 own_sha256: a5fd4973410d3c18eadb37318cfb70fc310b3f33dba4e4beca77ceaa081baa04
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/parity_b_misc_check.mojo 
-    PASS [ 6.056 ] test_leave_p_out_order
-    PASS [ 0.129 ] test_kfold_too_many_splits
-    PASS [ 4.633 ] test_classical_mds_refusal
-    PASS [ 1.299 ] test_sgd_fit_loop_after
-    PASS [ 0.329 ] test_sgd_fit_loop_before
+    PASS [ 8.401 ] test_leave_p_out_order
+    PASS [ 0.148 ] test_kfold_too_many_splits
+    PASS [ 6.903 ] test_classical_mds_refusal
+    PASS [ 2.048 ] test_sgd_fit_loop_after
+    PASS [ 0.177 ] test_sgd_fit_loop_before
 --------
-Summary [ 12.447 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 17.679 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

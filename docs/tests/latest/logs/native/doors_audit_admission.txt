@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_doors_audit_admission.mojo 
-    PASS [ 0.128 ] test_ocsvm_x_finite
-    PASS [ 0.008 ] test_names_kept
+    PASS [ 0.242 ] test_ocsvm_x_finite
+    PASS [ 0.013 ] test_names_kept
 --------
-Summary [ 0.137 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.256 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

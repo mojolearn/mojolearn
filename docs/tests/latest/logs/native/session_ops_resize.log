@@ -13,8 +13,8 @@ SESSION_OPS_RESIZE pad replicate 2d digest 13928732600957417547
 SESSION_OPS_RESIZE pad replicate 1d digest 11323736214343090107
 
 Running 2 tests for bin/tsgen/ts_session_ops_resize.mojo 
-    PASS [ 1.939 ] test_session_ops_resize_cases
-    PASS [ 0.022 ] test_session_ops_resize_refusals
+    PASS [ 2.724 ] test_session_ops_resize_cases
+    PASS [ 0.024 ] test_session_ops_resize_refusals
 --------
-Summary [ 1.962 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2.749 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

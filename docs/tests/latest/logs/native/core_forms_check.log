@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_core_forms_check.mojo 
-    PASS [ 0.039 ] test_b3_grid_candidates_are_their_values
+    PASS [ 0.043 ] test_b3_grid_candidates_are_their_values
     PASS [ 0.020 ] test_b5_untyped_containers_read_by_the_stated_type
-    PASS [ 0.073 ] test_b7_complex_two_planes_in_and_out
-    PASS [ 0.646 ] test_t1_row_independence_is_stated_only_where_proven
+    PASS [ 0.089 ] test_b7_complex_two_planes_in_and_out
+    PASS [ 0.698 ] test_t1_row_independence_is_stated_only_where_proven
     PASS [ 0.006 ] test_r17_the_given_handle_is_marked
-    PASS [ 0.013 ] test_key_segments_and_the_empty_mapping
+    PASS [ 0.012 ] test_key_segments_and_the_empty_mapping
 --------
-Summary [ 0.799 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.870 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

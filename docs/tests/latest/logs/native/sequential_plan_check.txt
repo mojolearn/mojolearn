@@ -1,15 +1,15 @@
 check: sequential_plan_check
 own_sha256: f0e902279d05ac64d1984742e91536ca3a55bd98d3933b1860179fd81e870b02
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequential_plan_check.mojo 
-    PASS [ 21.394 ] test_sequential_plan
+    PASS [ 34.994 ] test_sequential_plan
 --------
-Summary [ 21.394 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 34.994 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

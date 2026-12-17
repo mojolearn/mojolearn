@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_medimage_check_suite.mojo 
-    PASS [ 15.191 ] test_medical_image_files
+    PASS [ 16.353 ] test_medical_image_files
 --------
-Summary [ 15.191 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.353 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

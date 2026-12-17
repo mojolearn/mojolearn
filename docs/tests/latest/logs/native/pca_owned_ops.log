@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_pca_owned_ops.mojo 
-    PASS [ 0.174 ] test_pca_owned_ops
+    PASS [ 1.255 ] test_pca_owned_ops
 --------
-Summary [ 0.174 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.255 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

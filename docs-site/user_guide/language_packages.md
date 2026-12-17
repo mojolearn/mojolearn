@@ -122,7 +122,7 @@ println!("{} {}", labels.rows(), km.digest()?);
 **Go**
 
 ```go
-km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(2), RandomState: mojolearn.Some(7)})
+km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(2), RandomState: mojolearn.Some(mojolearn.Int(7))})
 if err != nil { log.Fatal(err) }
 defer km.Release()
 if err := km.Fit(x); err != nil { log.Fatal(err) }

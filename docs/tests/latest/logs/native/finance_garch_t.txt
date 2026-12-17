@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_finance_garch_t.mojo 
-    PASS [ 0.177 ] test_term
+    PASS [ 0.159 ] test_term
     PASS [ 0.008 ] test_nu_start
-    PASS [ 58.115 ] test_host_t_fit
+    PASS [ 58.064 ] test_host_t_fit
 --------
-Summary [ 58.302 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 58.231 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

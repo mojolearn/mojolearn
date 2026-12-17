@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/release_tree_import_check.mojo 
-    PASS [ 1.158 ] test_xgboost
-    PASS [ 0.239 ] test_lightgbm
-    PASS [ 0.257 ] test_catboost
+    PASS [ 1.159 ] test_xgboost
+    PASS [ 0.176 ] test_lightgbm
+    PASS [ 0.325 ] test_catboost
 --------
-Summary [ 1.655 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1.660 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

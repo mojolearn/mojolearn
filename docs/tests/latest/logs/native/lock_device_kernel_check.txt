@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/lock_device_kernel_check.mojo 
-    PASS [ 33.227 ] test_gaussian_process_regressor_threads
-    PASS [ 11.563 ] test_kernel_ridge_threads
-    PASS [ 30.222 ] test_rbf_sampler_threads
-    PASS [ 12.539 ] test_nystroem_threads
+    PASS [ 22.991 ] test_gaussian_process_regressor_threads
+    PASS [ 5.243 ] test_kernel_ridge_threads
+    PASS [ 11.805 ] test_rbf_sampler_threads
+    PASS [ 12.149 ] test_nystroem_threads
 --------
-Summary [ 87.553 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 52.190 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

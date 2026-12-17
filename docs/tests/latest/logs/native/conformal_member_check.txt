@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_conformal_member_check.mojo 
-    PASS [ 1.540 ] test_scr_intervals_are_the_score_order_statistics
-    PASS [ 0.145 ] test_scr_conformity_scores_keep_the_rows_order
+    PASS [ 2.106 ] test_scr_intervals_are_the_score_order_statistics
+    PASS [ 0.317 ] test_scr_conformity_scores_keep_the_rows_order
 --------
-Summary [ 1.686 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2.424 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

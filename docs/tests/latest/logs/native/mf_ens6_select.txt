@@ -1,7 +1,7 @@
 check: mf_ens6_select
 own_sha256: 8bba8cae971fee0a8c22c09bd9da12751ee216b9da8072f0fb79b0f101434965
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_ens6_select.mojo 
-    PASS [ 4.231 ] test_mf_ens6_select
+    PASS [ 21.995 ] test_mf_ens6_select
 --------
-Summary [ 4.231 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.995 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

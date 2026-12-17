@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_training_autograd_usability.mojo 
-    PASS [ 0.838 ] test_sequential_usability
-    PASS [ 0.491 ] test_program_usability
+    PASS [ 8.716 ] test_sequential_usability
+    PASS [ 0.523 ] test_program_usability
 --------
-Summary [ 1.330 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 9.240 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

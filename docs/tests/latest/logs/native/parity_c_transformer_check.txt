@@ -1,17 +1,17 @@
 check: parity_c_transformer_check
 own_sha256: ec02439528739b7380c3f0ba44d32b1fcedb714a9f95b4621a436c819da5f51c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 26624
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/parity_c_transformer_check.mojo 
-    PASS [ 3.128 ] test_surface_refusals
-    PASS [ 0.926 ] test_state_and_session
-    PASS [ 0.504 ] test_state_refusals
+    PASS [ 2.937 ] test_surface_refusals
+    PASS [ 1.135 ] test_state_and_session
+    PASS [ 0.699 ] test_state_refusals
 --------
-Summary [ 4.559 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 4.771 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

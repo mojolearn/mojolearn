@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_c_check.mojo 
-    PASS [ 0.294 ] test_cross_vendor_c
+    PASS [ 11.268 ] test_cross_vendor_c
 --------
-Summary [ 0.294 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.268 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_runtime_misc_b.mojo 
-    PASS [ 0.036 ] test_digest_rank
-    PASS [ 0.007 ] test_set_numeric_mode
-    PASS [ 0.056 ] test_verdict_shape
+    PASS [ 0.052 ] test_digest_rank
+    PASS [ 0.009 ] test_set_numeric_mode
+    PASS [ 0.083 ] test_verdict_shape
 --------
-Summary [ 0.100 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.145 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

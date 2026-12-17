@@ -1,23 +1,23 @@
 check: archive_minmax
 own_sha256: 0a6bc727c56740ad0e0666e659afd268044d73e182f1bf69c927ea9658e036ac
 rc: 0
-seconds: 0
+seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_archive_minmax.mojo 
-    PASS [ 0.191 ] test_valid_direct
-    PASS [ 0.454 ] test_refusal
-    PASS [ 0.260 ] test_direct_statistic_refusal
-    PASS [ 0.014 ] test_saved_members
-    PASS [ 0.021 ] test_save_refusal
-    PASS [ 0.015 ] test_view
-    PASS [ 0.034 ] test_valid_generic
-    PASS [ 0.468 ] test_generic_refusal
-    PASS [ 0.678 ] test_generic_statistic_refusal
+    PASS [ 2.433 ] test_valid_direct
+    PASS [ 3.361 ] test_refusal
+    PASS [ 1.120 ] test_direct_statistic_refusal
+    PASS [ 0.020 ] test_saved_members
+    PASS [ 0.835 ] test_save_refusal
+    PASS [ 0.205 ] test_view
+    PASS [ 0.632 ] test_valid_generic
+    PASS [ 1.344 ] test_generic_refusal
+    PASS [ 2.129 ] test_generic_statistic_refusal
 --------
-Summary [ 2.140 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 12.084 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

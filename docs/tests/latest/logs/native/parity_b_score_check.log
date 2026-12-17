@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/parity_b_score_check.mojo 
-    PASS [ 320.168 ] test_regressor_score_is_r2
-    PASS [ 643.452 ] test_classifier_score_is_accuracy
-    PASS [ 12.723 ] test_score_refusals
-    PASS [ 0.182 ] test_ridgecv
+    PASS [ 281.746 ] test_regressor_score_is_r2
+    PASS [ 681.229 ] test_classifier_score_is_accuracy
+    PASS [ 12.288 ] test_score_refusals
+    PASS [ 0.284 ] test_ridgecv
 --------
-Summary [ 976.526 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 975.549 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: w28_compose
 own_sha256: 443aba6fba7d80128dcaae1c8ae41fbae6f8b37f994d885e3712f7b645ed2ae3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_w28_compose.mojo 
-    PASS [ 9.281 ] test_compose_cases
+    PASS [ 20.285 ] test_compose_cases
 --------
-Summary [ 9.281 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.285 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

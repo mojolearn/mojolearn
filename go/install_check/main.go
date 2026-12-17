@@ -20,7 +20,7 @@ import (
 func main() {
 	x := mojolearn.NewMatrix[float32](6, 2)
 	copy(x.Data, []float32{0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10})
-	km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(2), RandomState: mojolearn.Some(0)})
+	km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(2), RandomState: mojolearn.Some(mojolearn.Int(0))})
 	if err != nil {
 		fail(err)
 	}

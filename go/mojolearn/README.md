@@ -14,7 +14,7 @@ required.
 
 ```go
 x := mojolearn.NewMatrix[float32](100, 3) // fill x.Data, row after row
-km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(0)})
+km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(mojolearn.Int(0))})
 if err != nil {
 	log.Fatal(err)
 }
@@ -40,7 +40,7 @@ steps) is a typed argument of `New<Name>` before the struct. A method's keywords
 
 | Python | Go |
 |---|---|
-| `KMeans(n_clusters=3, random_state=0)` | `NewKMeans(KMeansParams{NClusters: Some(3), RandomState: Some(0)})` |
+| `KMeans(n_clusters=3, random_state=0)` | `NewKMeans(KMeansParams{NClusters: Some(3), RandomState: Some(Int(0))})` |
 | `KMeans(random_state=None)` | `NewKMeans(KMeansParams{RandomState: NoneOf[int]()})` |
 | `KMeans()` | `NewKMeans(KMeansParams{})` |
 | `km.set_params(n_clusters=4)` | `km.SetParams(Set("n_clusters", 4))` |

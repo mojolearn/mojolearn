@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tslink-inc/native/resident_scope_kept_check.mojo 
-    PASS [ 5.448 ] test_kappa_codes_kept
-    PASS [ 7.315 ] test_stacking_fit_kept
-    PASS [ 0.318 ] test_regression_f64_kept
-    PASS [ 0.101 ] test_accuracy_kept
-    PASS [ 0.119 ] test_confusion_kept
-    PASS [ 0.226 ] test_cluster_kept
-    PASS [ 0.126 ] test_ranking_kept
-    PASS [ 0.114 ] test_log_loss_kept
-    PASS [ 22.226 ] test_voting_predict_kept
+    PASS [ 5.833 ] test_kappa_codes_kept
+    PASS [ 8.645 ] test_stacking_fit_kept
+    PASS [ 0.275 ] test_regression_f64_kept
+    PASS [ 0.084 ] test_accuracy_kept
+    PASS [ 0.117 ] test_confusion_kept
+    PASS [ 0.219 ] test_cluster_kept
+    PASS [ 0.111 ] test_ranking_kept
+    PASS [ 0.102 ] test_log_loss_kept
+    PASS [ 23.677 ] test_voting_predict_kept
 --------
-Summary [ 35.997 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 39.066 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

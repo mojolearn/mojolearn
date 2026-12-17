@@ -1,7 +1,7 @@
 check: spectral_assignment
 own_sha256: 935221b29d4762ab70e3c95513d5177f8cded6678f3be0834b07f635ab12b96e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -11,7 +11,7 @@ assignment method 0: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.043033148
 assignment method 1: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
 
 Running 1 tests for bin/tsgen/ts_spectral_assignment.mojo 
-    PASS [ 2.427 ] test_assignment
+    PASS [ 6.797 ] test_assignment
 --------
-Summary [ 2.427 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.797 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_iterimp7_marker.mojo 
-    PASS [ 0.203 ] test_mf_iterimp7_marker
+    PASS [ 6.353 ] test_mf_iterimp7_marker
 --------
-Summary [ 0.203 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.353 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

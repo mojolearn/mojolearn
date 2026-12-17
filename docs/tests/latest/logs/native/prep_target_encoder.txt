@@ -1,7 +1,7 @@
 check: prep_target_encoder
 own_sha256: ce71eaf90f6ca23e8c89a63a13f957f5991045313804ef62e08337a1719261c9
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
@@ -9,10 +9,10 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_target_encoder.mojo 
-    PASS [ 3.629 ] test_fit_transform_like_reference
-    PASS [ 1.050 ] test_cross_fit_uses_fold_encodings
-    PASS [ 4.130 ] test_stratified_folds_unshuffled_are_the_reference
-    PASS [ 0.574 ] test_target_encoder_cv_categories
+    PASS [ 20.690 ] test_fit_transform_like_reference
+    PASS [ 2.209 ] test_cross_fit_uses_fold_encodings
+    PASS [ 16.740 ] test_stratified_folds_unshuffled_are_the_reference
+    PASS [ 5.213 ] test_target_encoder_cv_categories
 --------
-Summary [ 9.385 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 44.853 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -9,8 +9,8 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_archive_reader.mojo 
-    PASS [ 0.813 ] test_fixture
-    PASS [ 0.028 ] test_warning_before_failure
+    PASS [ 6.109 ] test_fixture
+    PASS [ 2.003 ] test_warning_before_failure
 --------
-Summary [ 0.842 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8.112 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

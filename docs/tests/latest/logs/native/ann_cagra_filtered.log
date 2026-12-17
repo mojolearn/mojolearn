@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ann_cagra_filtered.mojo 
-    PASS [ 2.528 ] test_cagra_filtered
+    PASS [ 4.214 ] test_cagra_filtered
 --------
-Summary [ 2.528 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.214 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

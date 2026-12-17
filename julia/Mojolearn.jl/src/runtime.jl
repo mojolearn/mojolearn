@@ -415,7 +415,9 @@ end
 # image, so an artifact reinstalled or a depot moved is found again at the next load. Windows, Intel macOS and Linux
 # with musl or on Arm have no artifact: the release builds none, and the refusal below names what it builds.
 function _artifact_lib_dir()
-    toml = joinpath(pkgdir(@__MODULE__), "Artifacts.toml")
+    # pkgdir is nothing while a precompiled package is being loaded on Julia 1.11 (its origin is recorded after __init__):
+    # then the directory above this file's
+    toml = joinpath(something(pkgdir(@__MODULE__), dirname(@__DIR__)), "Artifacts.toml")
     isfile(toml) || _load_error("this copy of the package has no Artifacts.toml (a release writes it; a checkout " *
                                 "between releases may have none) and MOJOLEARN_LIB_DIR is not set")
     core = _artifact_lib(toml, _CORE_ARTIFACT)

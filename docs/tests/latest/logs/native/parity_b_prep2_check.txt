@@ -5,20 +5,20 @@ seconds: 1
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
-    PASS [ 57.052 ] test_lda_refusals
-    PASS [ 0.070 ] test_multilabel_binarizer
-    PASS [ 0.835 ] test_one_hot_refusals
-    PASS [ 1.173 ] test_ordinal_refusals
-    PASS [ 4.958 ] test_target_encoder_refusals
-    PASS [ 115.518 ] test_rfe_fit_transform
-    PASS [ 13.479 ] test_nb_partial_fit_refusals
-    PASS [ 201.987 ] test_iterative_imputer_refusals
-    PASS [ 8.778 ] test_kbins_refusals
-    PASS [ 23.657 ] test_scaler_save_load
-    PASS [ 18.507 ] test_infinity_and_parameters
-    PASS [ 0.129 ] test_support_unfitted
+    PASS [ 37.840 ] test_lda_refusals
+    PASS [ 0.096 ] test_multilabel_binarizer
+    PASS [ 3.000 ] test_one_hot_refusals
+    PASS [ 4.705 ] test_ordinal_refusals
+    PASS [ 9.880 ] test_target_encoder_refusals
+    PASS [ 146.452 ] test_rfe_fit_transform
+    PASS [ 23.105 ] test_nb_partial_fit_refusals
+    PASS [ 160.268 ] test_iterative_imputer_refusals
+    PASS [ 7.554 ] test_kbins_refusals
+    PASS [ 13.838 ] test_scaler_save_load
+    PASS [ 8.958 ] test_infinity_and_parameters
+    PASS [ 0.116 ] test_support_unfitted
 --------
-Summary [ 448.150 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 419.715 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

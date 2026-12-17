@@ -5,18 +5,18 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 28672
 --- first error ---
-SESSION_OPS_EXTRA unit 2 digest 7472480254844203257
-SESSION_OPS_EXTRA unit 4 digest 17804746399912113030
 SESSION_OPS_EXTRA unit 0 digest 17666425569970039875
+SESSION_OPS_EXTRA unit 2 digest 7472480254844203257
 SESSION_OPS_EXTRA unit 3 digest 3406428637542561228
 SESSION_OPS_EXTRA unit 5 digest 14176535105233549209
+SESSION_OPS_EXTRA unit 4 digest 17804746399912113030
 SESSION_OPS_EXTRA unit 1 digest 13466416952338852971
 PASS SESSION_OPS_EXTRA units 6
 
 Running 1 tests for bin/tsgen/ts_session_ops_extra.mojo 
-    PASS [ 0.816 ] test_session_ops_extra
+    PASS [ 1.156 ] test_session_ops_extra
 --------
-Summary [ 0.816 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.156 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

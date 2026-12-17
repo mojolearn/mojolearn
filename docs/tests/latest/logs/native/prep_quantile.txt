@@ -1,7 +1,7 @@
 check: prep_quantile
 own_sha256: 7144705992ae08ef4c020e3aff8150ba75f09b0ec91370944ab5402ad66a3c4e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_quantile.mojo 
-    PASS [ 4.608 ] test_quantile
+    PASS [ 27.448 ] test_quantile
 --------
-Summary [ 4.608 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 27.448 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

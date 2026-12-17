@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tslink-inc/native/nested_meta_exports.mojo 
-    PASS [ 9.382 ] test_exports_outlive_their_meta
-    PASS [ 12.955 ] test_fitted_copies_answer_their_shape
-    PASS [ 10.302 ] test_fingerprint_gp_copy_answers_bits
+    PASS [ 8.641 ] test_exports_outlive_their_meta
+    PASS [ 15.719 ] test_fitted_copies_answer_their_shape
+    PASS [ 10.762 ] test_fingerprint_gp_copy_answers_bits
 --------
-Summary [ 32.640 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 35.123 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

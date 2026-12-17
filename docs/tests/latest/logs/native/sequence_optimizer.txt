@@ -1,15 +1,15 @@
 check: sequence_optimizer
 own_sha256: bf462caad7cee8dd851b091c17dd3c445cc4eef85048760674961e48fe3fdbc2
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_optimizer.mojo 
-    PASS [ 0.389 ] test_cases
+    PASS [ 4.716 ] test_cases
 --------
-Summary [ 0.389 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.716 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

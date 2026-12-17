@@ -14,7 +14,7 @@ PASS pass1/core/accumulate/reshape_operand elements 12 digest 399904006550703507
 PASS pass1_cases 5
 
 Running 1 tests for bin/tsgen/ts_autograd_pass1_cpu.mojo 
-    PASS [ 0.245 ] test_pass1_cpu
+    PASS [ 0.338 ] test_pass1_cpu
 --------
-Summary [ 0.245 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.338 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

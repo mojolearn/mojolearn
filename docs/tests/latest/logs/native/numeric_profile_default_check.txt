@@ -1,15 +1,15 @@
 check: numeric_profile_default_check
 own_sha256: 402378010c5912f841a4471a84a95f563b1c0b6cf858951d4af97617c2f4fe90
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_numeric_profile_default_check.mojo 
-    PASS [ 0.710 ] test_default_selects_the_profile
+    PASS [ 6.491 ] test_default_selects_the_profile
 --------
-Summary [ 0.710 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.491 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

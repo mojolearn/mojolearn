@@ -26,7 +26,7 @@
 // parameter's doc and its default; Set(name, v) gives a parameter by its Python name instead.
 //
 //	x := mojolearn.NewMatrix[float32](100, 3) // fill x.Data, row after row
-//	km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(0)})
+//	km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(mojolearn.Int(0))})
 //	if err != nil {
 //		log.Fatal(err)
 //	}

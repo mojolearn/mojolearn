@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_del5_cv.mojo 
-    PASS [ 0.444 ] test_mf_del5_cv
+    PASS [ 3.071 ] test_mf_del5_cv
 --------
-Summary [ 0.444 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.071 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

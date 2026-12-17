@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_session_admit_check.mojo 
-    PASS [ 0.214 ] test_session_admit_linear
-    PASS [ 0.014 ] test_session_admit_refusals
-    PASS [ 0.023 ] test_session_admit_mse_values
-    PASS [ 0.003 ] test_session_sink_no_dst_output_beside_a_dst_block
+    PASS [ 0.252 ] test_session_admit_linear
+    PASS [ 0.018 ] test_session_admit_refusals
+    PASS [ 0.031 ] test_session_admit_mse_values
+    PASS [ 0.004 ] test_session_sink_no_dst_output_beside_a_dst_block
 --------
-Summary [ 0.256 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.306 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

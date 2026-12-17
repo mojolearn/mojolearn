@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_resample_cv_row_order.mojo 
-    PASS [ 1.401 ] test_cv_row_order
+    PASS [ 4.925 ] test_cv_row_order
 --------
-Summary [ 1.401 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.925 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

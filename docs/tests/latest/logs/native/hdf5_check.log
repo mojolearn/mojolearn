@@ -1,22 +1,22 @@
 
 Running 17 tests for bin/tsgen/ts_hdf5_check.mojo 
-    PASS [ 0.225 ] test_superblock0_contiguous
-    PASS [ 0.251 ] test_chunked_deflate_shuffle
-    PASS [ 0.068 ] test_chunk_ratio_refused
-    PASS [ 0.070 ] test_superblock2_vlen_attrs
-    PASS [ 0.126 ] test_minc2_volume
-    PASS [ 0.093 ] test_minc2_dimorder_short
-    PASS [ 0.089 ] test_minc1_volume
-    PASS [ 0.133 ] test_h5ad_read
-    PASS [ 0.600 ] test_read_h5ad_by_name
-    PASS [ 0.119 ] test_refusals_by_name
-    PASS [ 0.001 ] test_lookup3_known_answers
-    PASS [ 0.109 ] test_fixed_array_paged
-    PASS [ 0.129 ] test_dense_links
-    PASS [ 0.083 ] test_btree2_two_levels
-    PASS [ 0.042 ] test_group_btree_cycle
-    PASS [ 0.039 ] test_superblock2_checksum
+    PASS [ 0.424 ] test_superblock0_contiguous
+    PASS [ 0.384 ] test_chunked_deflate_shuffle
+    PASS [ 2.657 ] test_chunk_ratio_refused
+    PASS [ 0.119 ] test_superblock2_vlen_attrs
+    PASS [ 0.201 ] test_minc2_volume
+    PASS [ 0.147 ] test_minc2_dimorder_short
+    PASS [ 0.132 ] test_minc1_volume
+    PASS [ 0.216 ] test_h5ad_read
+    PASS [ 0.697 ] test_read_h5ad_by_name
+    PASS [ 0.171 ] test_refusals_by_name
+    PASS [ 0.002 ] test_lookup3_known_answers
+    PASS [ 0.190 ] test_fixed_array_paged
+    PASS [ 0.185 ] test_dense_links
+    PASS [ 0.156 ] test_btree2_two_levels
+    PASS [ 0.080 ] test_group_btree_cycle
+    PASS [ 0.079 ] test_superblock2_checksum
     PASS [ 0.001 ] test_h5ad_keys_one_str
 --------
-Summary [ 2.185 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 5.849 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
 

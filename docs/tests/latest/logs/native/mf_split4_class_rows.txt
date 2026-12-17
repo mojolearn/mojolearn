@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_mf_split4_class_rows.mojo 
-    PASS [ 0.109 ] test_balanced_rows
-    PASS [ 0.002 ] test_dict_rows
+    PASS [ 0.087 ] test_balanced_rows
+    PASS [ 0.001 ] test_dict_rows
     PASS [ 0.001 ] test_all_one_and_none
-    PASS [ 0.012 ] test_pending_and_size_refusals
+    PASS [ 0.009 ] test_pending_and_size_refusals
 --------
-Summary [ 0.125 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 0.098 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

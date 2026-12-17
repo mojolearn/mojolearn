@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_causal_lm_check.mojo 
-    PASS [ 0.633 ] test_causal_lm_device
+    PASS [ 3.005 ] test_causal_lm_device
 --------
-Summary [ 0.633 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.005 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

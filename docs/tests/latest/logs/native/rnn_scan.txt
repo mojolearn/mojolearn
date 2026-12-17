@@ -5,20 +5,20 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 50176
+maxrss_kb: 37888
 --- first error ---
-RNN_SCAN unit 31 cell 2 B 16 T 2 H 160 masked reverse : scan == chain, forward and backward (fold forward 64 backward 64 )
-RNN_SCAN unit 6 cell 0 B 16 T 2 H 256 masked : scan == chain, forward and backward (fold forward 64 backward 0 )
-RNN_SCAN unit 20 cell 3 B 2 T 2 H 300 : scan == chain, forward and backward (fold forward 0 backward 0 )
-RNN_SCAN unit 32 cell 2 B 2 T 2 H 300 : scan == chain, forward and backward (fold forward 0 backward 0 )
+RNN_SCAN unit 29 cell 2 B 16 T 2 H 160 reverse : scan == chain, forward and backward (fold forward 64 backward 64 )
+RNN_SCAN unit 4 cell 0 B 16 T 2 H 256 : scan == chain, forward and backward (fold forward 64 backward 0 )
+RNN_SCAN unit 5 cell 0 B 16 T 2 H 256 reverse : scan == chain, forward and backward (fold forward 64 backward 0 )
+RNN_SCAN unit 19 cell 3 B 16 T 2 H 160 masked reverse : scan == chain, forward and backward (fold forward 64 backward 0 )
 RNN_SCAN unit 33 cell 2 B 2 T 2 H 300 reverse : scan == chain, forward and backward (fold forward 0 backward 0 )
 RNN_SCAN unit 35 cell 2 B 2 T 2 H 300 masked reverse : scan == chain, forward and backward (fold forward 0 backward 0 )
-RNN_SCAN unit 21 cell 3 B 2 T 2 H 300 reverse : scan == chain, forward and backward (fold forward 0 backward 0 )
-RNN_SCAN unit 34 cell 2 B 2 T 2 H 300 masked : scan == chain, forward and backward (fold forward 0 backward 0 )
+RNN_SCAN unit 31 cell 2 B 16 T 2 H 160 masked reverse : scan == chain, forward and backward (fold forward 64 backward 64 )
+RNN_SCAN unit 30 cell 2 B 16 T 2 H 160 masked : scan == chain, forward and backward (fold forward 64 backward 64 )
 PASS RNN_SCAN 36
 
 Running 1 tests for bin/tsgen/ts_rnn_scan.mojo 
-    PASS [ 33.104 ] test_rnn_scan
+    PASS [ 95.904 ] test_rnn_scan
 --------
-Summary [ 33.104 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 95.904 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

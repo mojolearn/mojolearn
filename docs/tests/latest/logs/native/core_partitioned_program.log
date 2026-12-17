@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_partitioned_program.mojo 
-    PASS [ 0.759 ] test_partitioned_program
+    PASS [ 0.877 ] test_partitioned_program
 --------
-Summary [ 0.759 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.877 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

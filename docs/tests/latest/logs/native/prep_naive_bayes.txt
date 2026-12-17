@@ -5,19 +5,19 @@ seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_prep_naive_bayes.mojo 
-    PASS [ 5.117 ] test_gaussian
-    PASS [ 2.355 ] test_multinomial
-    PASS [ 2.335 ] test_bernoulli
-    PASS [ 2.182 ] test_complement
-    PASS [ 3.884 ] test_sample_weight
-    PASS [ 3.483 ] test_categorical
-    PASS [ 0.431 ] test_categorical_sample_weight
-    PASS [ 4.522 ] test_nb_partial_fit
-    PASS [ 1.091 ] test_categorical_member
+    PASS [ 58.426 ] test_gaussian
+    PASS [ 8.848 ] test_multinomial
+    PASS [ 7.907 ] test_bernoulli
+    PASS [ 7.765 ] test_complement
+    PASS [ 16.823 ] test_sample_weight
+    PASS [ 51.263 ] test_categorical
+    PASS [ 4.428 ] test_categorical_sample_weight
+    PASS [ 23.682 ] test_nb_partial_fit
+    PASS [ 6.730 ] test_categorical_member
 --------
-Summary [ 25.405 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 185.876 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

@@ -5,13 +5,13 @@ seconds: 2
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_trees_boost_quality.mojo 
-    PASS [ 81.546 ] test_random_trees_embedding
-    PASS [ 295.983 ] test_dart
-    PASS [ 731.699 ] test_dart_options
+    PASS [ 131.907 ] test_random_trees_embedding
+    PASS [ 384.309 ] test_dart
+    PASS [ 784.259 ] test_dart_options
 --------
-Summary [ 1109.228 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1300.476 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

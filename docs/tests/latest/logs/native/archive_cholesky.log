@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_archive_cholesky.mojo 
-    PASS [ 0.224 ] test_valid
-    PASS [ 0.266 ] test_refusal
-    PASS [ 0.024 ] test_save_check
-    PASS [ 0.039 ] test_writer
-    PASS [ 0.228 ] test_copy
-    PASS [ 0.740 ] test_large_copy_case
+    PASS [ 6.080 ] test_valid
+    PASS [ 5.994 ] test_refusal
+    PASS [ 3.197 ] test_save_check
+    PASS [ 5.000 ] test_writer
+    PASS [ 5.997 ] test_copy
+    PASS [ 1.617 ] test_large_copy_case
 --------
-Summary [ 1.525 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 27.888 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

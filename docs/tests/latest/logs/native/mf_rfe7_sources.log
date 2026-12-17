@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_rfe7_sources.mojo 
-    PASS [ 2.290 ] test_mf_rfe7_sources
+    PASS [ 2.128 ] test_mf_rfe7_sources
 --------
-Summary [ 2.290 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.128 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
