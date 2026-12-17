@@ -12,7 +12,8 @@
 
 What ships: `pip install mojolearn` / `import mojolearn` is the generated Python adapter (python_capi/, installed as
 `mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column, sm_80 / sm_89 / gfx942 on Linux,
-Metal on macOS, each in `identical` and `fast`). The Linux projects are the old split ones, so their Trusted
+Metal on macOS, each in `identical` and `fast` but sm_89, which is `identical` only: NVIDIA's `fast` library is the
+sm_80 one on every card, tools/ops/capi_wheel.py MODES_OF). The Linux projects are the old split ones, so their Trusted
 Publishers stay: mojolearn-core (the adapter and the CPU library), mojolearn-nvidia, mojolearn-amd, and the file-free
 Linux mojolearn; macOS is one mojolearn wheel. NOTHING of the old package (bindings/mojolearn, its Python doors,
 bindings/merged_build.sh, the per-binding legs, the identity tables) is built, packed, installed, audited or smoked:
@@ -197,8 +198,9 @@ COLUMNS = {
     "hip": ("gate-amd", "mojolearn_core_gfx942_identical"),
 }
 GATE_COLUMNS = {
-    "nvidia": ("mojolearn_core_sm_89_identical", "mojolearn_core_sm_80_identical",
-               "mojolearn_core_sm_89_fast", "mojolearn_core_sm_80_fast"),
+    # (NVIDIA's one fast library is sm_80's, on the L40S too: tools/ops/capi_wheel.py MODES_OF; the gate runs the fast
+    # checks beside the one *_fast name here, tools/ops/capi_gpu_gate_job.sh)
+    "nvidia": ("mojolearn_core_sm_89_identical", "mojolearn_core_sm_80_identical", "mojolearn_core_sm_80_fast"),
     "amd": ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast"),
 }
 #: the linked languages' install checks on a GPU gate (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): the

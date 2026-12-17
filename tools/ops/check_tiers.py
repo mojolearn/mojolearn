@@ -1322,7 +1322,9 @@ def _lib(a, claim) -> int:
 # which checks are picked and make no proof stale. `--all` picks every check that can run (a hand run).
 # Parallel: one parse of the import graph across the cores (check_sources.SourceGraph), the files read on a thread pool.
 
-FAST_TARGETS = ("sm_89", "gfx942")
+#: the fast GPU libraries a release ships (tools/ops/capi_wheel.py MODES_OF): NVIDIA's is sm_80's PTX on every card of
+#: sm_80 or newer (the release ships no sm_89 fast library since 2026-12-16), so the L40S's gate runs the sm_80 one
+FAST_TARGETS = ("sm_80", "gfx942")
 #: what a refusal says of a fast file nothing stands for
 FAST_LIST = "`tools/ops/check_tiers.py fast --out DIR` names the check that does"
 FAST_LINE_HEAD = "# fast-check:"

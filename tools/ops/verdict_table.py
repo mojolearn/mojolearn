@@ -183,7 +183,8 @@ checked out over it, synced dirty, submitted with NC_KEYS_ONLY=1 (which records 
 writes); `import` refuses unless that tree is the commit byte for byte but SEED_OVERLAY, the compiler line, GPU model and
 driver are the run's, and the run was a clean sync.
 
-THE FAST COLUMNS (2026-12-16). `sm_89_fast` and `gfx942_fast` are device columns like the others, of the same device job
+THE FAST COLUMNS (2026-12-16). `sm_80_fast` (NVIDIA's one fast library, run on the L40S: tools/ops/capi_wheel.py
+MODES_OF) and `gfx942_fast` are device columns like the others, of the same device job
 with NC_MODE=fast: their rows are the cover of tools/ops/check_tiers.py THE FAST CHECKS, keyed with the fast flags and
 the fast library's build keys, in docs/tests/latest/verdicts-<target>_fast.tsv. The GPU gates run them
 (tools/ops/capi_gpu_gate_job.sh CAPI_FAST_CHECKS) and the publish gate requires that the passed rows of each stand for
@@ -298,7 +299,7 @@ DEVICE_COLUMN = re.compile(r"^(sm_[0-9]+[a-z]?|gfx[0-9a-z]+|metal)(_fast)?$")
 
 
 def column_build(column: str) -> tuple[str, str]:
-    """(the library target, the numeric mode) of a device column's name: `sm_89_fast` is ("sm_89", "fast")."""
+    """(the library target, the numeric mode) of a device column's name: `sm_80_fast` is ("sm_80", "fast")."""
     m = DEVICE_COLUMN.fullmatch(column)
     if not m:
         raise ValueError(f"{column} is no device column")

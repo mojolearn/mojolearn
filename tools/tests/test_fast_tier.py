@@ -155,14 +155,14 @@ def test_the_seconds_are_the_nearest_columns_last_passed_run(tmp_path):
         VT.write_table(dest, {("native", n): _row(n, seconds=s) for n, s in secs.items()}, VT.column_table(column), sha=SHA)
     table("cpu", a="90", b="7", c="")
     table("sm_89", a="30")
-    table("sm_89_fast", a="3")
+    table("sm_80_fast", a="3")
     assert CT.recorded_seconds(tmp_path) == {"a": 3.0, "b": 7.0, "c": 0.5}
 
 
 # ---------------------------------------------------------------- the gate
 
 def test_a_fast_column_is_the_targets_fast_library():
-    assert VT.column_build("sm_89_fast") == ("sm_89", "fast") and VT.column_build("gfx942") == ("gfx942", "identical")
+    assert VT.column_build("sm_80_fast") == ("sm_80", "fast") and VT.column_build("gfx942") == ("gfx942", "identical")
     assert VT.DEVICE_COLUMN.fullmatch("metal_fast") and not VT.DEVICE_COLUMN.fullmatch("fast")
     assert VT.column_table("gfx942_fast") == "verdicts-gfx942_fast.tsv"
 
@@ -174,10 +174,10 @@ def test_the_publish_gate_wants_the_fast_files_covered_on_both_gpus_by_any_check
         VT.write_table(dest, {("native", n): _row(n, verdict) for n in names}, VT.column_table(column), sha=sha,
                        column=column, gpu="g", driver="d")
     gate = lambda cols=("cpu", "cuda", "ptx", "hip"): VT.release_fast_gate(tmp_path, SHA, cols, tier)  # noqa: E731
-    assert [p.split(":")[0] for p in gate()] == ["device sm_89_fast", "device gfx942_fast"]
+    assert [p.split(":")[0] for p in gate()] == ["device sm_80_fast", "device gfx942_fast"]
     assert "gate-nvidia" in gate()[0] and "gate-amd" in gate()[1]
     assert gate(("cpu", "metal")) == []                 # neither GPU vendor named
-    table("sm_89_fast", "wide")
+    table("sm_80_fast", "wide")
     table("gfx942_fast", "wide", sha="0" * 40)          # another commit's
     assert [p.split(":")[0] for p in gate()] == ["device gfx942_fast"]
     table("gfx942_fast", "left", "right")               # other checks, the same files
@@ -193,8 +193,8 @@ def test_the_publish_gate_wants_the_fast_files_covered_on_both_gpus_by_any_check
 def test_a_fast_table_never_stands_for_a_device_columns_release_checks(tmp_path):
     (tmp_path / "tests/native").mkdir(parents=True)
     (tmp_path / "tests/native/rm.mojo").write_text(SPDX + "# native-check: cpu gpu release\n")
-    VT.write_table(tmp_path / VT.LATEST, {("native", "rm"): _row("rm")}, VT.column_table("sm_89_fast"), sha=SHA,
-                   column="sm_89_fast", gpu="g", driver="d")
+    VT.write_table(tmp_path / VT.LATEST, {("native", "rm"): _row("rm")}, VT.column_table("sm_80_fast"), sha=SHA,
+                   column="sm_80_fast", gpu="g", driver="d")
     assert VT.release_device_gate(tmp_path, SHA, ("cuda",))[0].startswith("device sm_*: no device table")
 
 
@@ -230,14 +230,14 @@ def test_programs_built_elsewhere_get_their_run_directories_beside_this_machines
     (bindir / "ts").mkdir(parents=True)
     (bindir / "tsg").mkdir()
     lib.mkdir()
-    front = "libmojolearn_core_sm_89_fast." + ("dylib" if sys.platform == "darwin" else "so")
+    front = "libmojolearn_core_sm_80_fast." + ("dylib" if sys.platform == "darwin" else "so")
     (lib / front).write_text("the library")
     (bindir / "tsg/group_k").write_text("a program")
     (bindir / "tsg/group_plain").write_text("opens no unit")
     for name, program in (("a", f"tsu/group_k/{front}"), ("b", f"tsu/group_k/{front}"), ("c", "tsg/group_plain")):
         (bindir / "ts" / name).write_text('#!/bin/sh\nexec "$(cd "$(dirname "$0")/.." && pwd)/%s" "$@"\n' % program)
     (bindir / "ts/own").write_text("\x7fELF")
-    env = dict(os.environ, NC_MODE="fast", NC_LIB_TARGET="sm_89", MOJOLEARN_LIB_DIR=str(lib))
+    env = dict(os.environ, NC_MODE="fast", NC_LIB_TARGET="sm_80", MOJOLEARN_LIB_DIR=str(lib))
     env.pop("MOJOLEARN_LIB_NAME", None)
 
     def place():
@@ -247,7 +247,7 @@ def test_programs_built_elsewhere_get_their_run_directories_beside_this_machines
     assert res.returncode == 0 and "1 programs beside " + front in res.stdout, res.stdout + res.stderr
     run = bindir / "tsu/group_k"
     assert (run / front).read_text() == "a program"
-    units = [p for p in run.iterdir() if p.name.startswith("libmojolearn_unit_") and "_sm_89_fast" in p.name]
+    units = [p for p in run.iterdir() if p.name.startswith("libmojolearn_unit_") and "_sm_80_fast" in p.name]
     assert units and all(os.readlink(p) == str(lib.resolve() / p.name) for p in units)
     assert not (bindir / "tsu/group_plain").exists()
     (lib / front).unlink()

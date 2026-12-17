@@ -7,7 +7,8 @@
 #
 #   env CAPI_CANDIDATE_TAG  the GitHub release holding the candidate wheels and SHA256SUMS (tools/release_capi.py
 #                           candidate); every file is checked against SHA256SUMS before it is installed
-#       CAPI_COLUMNS        comma list of core library names to verify (mojolearn_core_sm_89_identical, ...)
+#       CAPI_COLUMNS        comma list of core library names to verify (mojolearn_core_sm_89_identical, ...); its one
+#                           *_fast name is the library the fast checks run beside (NVIDIA: mojolearn_core_sm_80_fast)
 #       CAPI_VERIFY         full (default: every lane, the release's one verification) or quick
 #       CAPI_REPO           owner/name (default mojolearn/mojolearn)
 #       CAPI_EXPECT_AUTO    the library the installed package must choose with no MOJOLEARN_LIB_NAME on this box
@@ -132,12 +133,15 @@ fast_programs() {  # <target> <dir>: the candidate's programs for the target, ch
         || { echo "$name holds programs of $(cut -c1-12 "$2/commit" 2> /dev/null), not of ${CAPI_FAST_CHECKS:0:12}"; return 1; }
 }
 if [ -n "${CAPI_FAST_CHECKS:-}" ]; then
-    ftarget=$(printf '%s\n' "${CAPI_EXPECT_AUTO:-}" | sed -n 's/^mojolearn_core_\(.*\)_identical$/\1/p')
+    # the target of this vendor's ONE fast library among the columns (CAPI_COLUMNS' *_fast name): on NVIDIA the sm_80
+    # one on every card (an L40S included: the release ships no sm_89 fast library, tools/ops/capi_wheel.py MODES_OF),
+    # so never the target of CAPI_EXPECT_AUTO's identical library
+    ftarget=$(printf '%s\n' "${CS[@]}" | sed -n 's/^mojolearn_core_\(.*\)_fast$/\1/p')
     mkdir -p "$RES.work"
     if [ "$fail" != 0 ]; then
         FAST_RESULT="not run: the downloads, the smoke or the linked languages are not green"
-    elif [ -z "$ftarget" ]; then
-        FAST_RED="CAPI_EXPECT_AUTO (${CAPI_EXPECT_AUTO:-unset}) names no GPU library of this box"
+    elif [ "$(printf '%s\n' "$ftarget" | grep -c .)" != 1 ]; then
+        FAST_RED="CAPI_COLUMNS ($COLUMNS) names $(printf '%s\n' "$ftarget" | grep -c .) fast libraries, not one: the fast checks run beside this vendor's one fast library"
     elif ! "$PY" "$TREE/tools/release_core_columns.py" unpack --wheels "$RES/dist" --out "$RES.work/fast-lib" \
             > "$RES/fast-unpack.log" 2>&1 || [ ! -f "$RES.work/fast-lib/libmojolearn_core_${ftarget}_fast.so" ]; then
         FAST_RED="the candidate's wheels hold no libmojolearn_core_${ftarget}_fast.so (fast-unpack.log)"

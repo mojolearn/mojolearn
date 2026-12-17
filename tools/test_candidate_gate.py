@@ -129,7 +129,7 @@ def test_candidate_install_passes_local_files_and_checks_interpreter_tags(tmp_pa
 CAPI_TAG = 'py3-none-manylinux_2_35_x86_64'
 CAPI_LIBS = {P.CORE: ('libmojolearn_core.so',),
              'mojolearn-nvidia': ('libmojolearn_core_sm_80_identical.so', 'libmojolearn_core_sm_89_identical.so',
-                                  'libmojolearn_core_sm_80_fast.so', 'libmojolearn_core_sm_89_fast.so'),
+                                  'libmojolearn_core_sm_80_fast.so'),   # no sm_89 fast (capi_wheel.py MODES_OF)
              'mojolearn-amd': ('libmojolearn_core_gfx942_identical.so', 'libmojolearn_core_gfx942_fast.so')}
 
 
