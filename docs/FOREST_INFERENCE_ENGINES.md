@@ -167,19 +167,18 @@ Metal speed under the packed default is not measured.
 ## Host inference with no GPU
 
 A forest saved by `save` predicts on a CPU with no GPU through
-`mojolearn.HostForest`, the `sequential` algorithm in the C library's CPU
-column (`tools/ops/capi_build.sh --target host`, `libmojolearn_core`, IDENTICAL
-only). The GPU path and its defaults are unchanged; this is a second
-door onto a saved file.
+`mojolearn.load_model(path, device="cpu")`, the C library's CPU column
+(`tools/ops/capi_build.sh --target host`, `libmojolearn_core`). The loaded model is the
+class that saved it; `device="gpu"` loads the same file on a GPU. (`HostForest` and
+`host_predict`, a second door onto the file that ran on the CPU only, were deleted
+2026-12-17: one name per feature.)
 
 ```python
 import mojolearn
 
-model = mojolearn.HostForest.from_file("forest.npz")   # any of the four estimators
-labels = model.predict(X_test)                          # what the GPU class returns
-probabilities = model.predict_proba(X_test)             # classifiers only
-
-mojolearn.host_predict("forest.npz", X_test)            # the one-call form
+model = mojolearn.load_model("forest.npz", device="cpu")   # any of the four estimators
+labels = model.predict(X_test)                            # what the GPU class returns
+probabilities = model.predict_proba(X_test)               # classifiers only
 ```
 
 `predict` and `predict_proba` return the dtypes the GPU classes return for the
@@ -194,8 +193,8 @@ binding is built (DEVIATION 2615 widened), `mojolearn.vendor()` answers
 ### The `parallel_groves` engine on the CPU (lane/forest-groves-cpu-and-speed, 2026-09-17)
 
 Both engines are features of a saved forest, and each has a public CPU door.
-`HostForest.from_file` reads the engine from the archive's format tag and
-`host.inference_engine` answers it: a `mojolearn-randomforest-1` or
+`load_model` reads the engine from the archive's format tag and
+`model.inference_engine_` answers it: a `mojolearn-randomforest-1` or
 `mojolearn-extratrees-1` archive runs the sequential walk above, and a
 `-parallel-groves-1` archive runs `src/ensemble/forest_host_groves.mojo`, the host
 restatement of the GPU grove kernels (`src/ensemble/forest_inference.mojo`): the same
@@ -238,8 +237,8 @@ contiguous row range and every row's arithmetic is the reference loop
 unchanged (zero, add every tree's leaf in increasing tree order, divide by
 the tree count; for GBDT one float32 add per tree in tree order into a
 cursor seeded with `Float32(bias)`), so no output bit depends on the count.
-The same functions now serve the GPU classes' `sequential` engine, the CPU
-training column and `HostForest`, so the columns share the walk by
+The same functions now serve the GPU classes' `sequential` engine and the CPU
+training column, so the columns share the walk by
 construction. GBDT host quantization bisects a non-decreasing border list
 for the count the linear scan produced; a border list that is not
 non-decreasing keeps the linear count. Logloss and CrossEntropy

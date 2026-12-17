@@ -80,6 +80,6 @@ the project's recorded references. See [Verify on your hardware](../user_guide/v
 
 ## Can a model trained on one machine be used on another?
 
-Yes. Save it with `save(path)` and load it on any supported device, or predict from it on a CPU with
-`mojolearn.host_model(path)`. Under `identical`, the loaded model predicts the same bits. See
+Yes. Save it with `save(path)` and load it on any supported device, or on the CPU with
+`mojolearn.load_model(path, device="cpu")`. Under `identical`, the loaded model predicts the same bits. See
 [Saving and loading models](../user_guide/saving_models.md).

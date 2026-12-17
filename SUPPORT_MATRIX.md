@@ -108,7 +108,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 |---|---|
 | Gradient boosting | `GradientBoosting`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `OrderedRMSE`, `ExperimentalTwoLevelFeatureFreq` |
 | Random forests and Extra Trees | `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor`, `IsolationForest` |
-| Saved-model tree inference | `HostForest`, `HostGBDT`, `host_model`, `host_predict`, `host_predict_proba` |
+| Saved-model tree inference | `load_model(path, device="cpu")`, `GradientBoosting.from_text`, the forests' `from_arrays` |
 | Neighbors | `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighbors` |
 | Clustering | `KMeans` (including `metric=` and `oversampling_factor=`), `DBSCAN`, `AgglomerativeClustering`, `SpectralClustering`, `HDBSCAN`, `hdbscan.approximate_predict`, `hdbscan.membership_vector`, `hdbscan.all_points_membership_vectors` |
 | Mixture models | `GaussianMixture` |
@@ -128,7 +128,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Neural building blocks | `Embedding`, `TransformerBlock`, `Mamba1Block`, `Mamba2Block`, `Mamba3Block`, with their state classes |
 | Neural inference | the blocks with `device="cpu"` |
 | Training | `SGD`, `Adam`, `AdamW`, `clip_grad_norm_`, `cross_entropy`, and the `training` primitives `embedding_forward`, `embedding_backward`, `rms_norm_forward`, `rms_norm_backward`, `linear_forward`, `linear_backward` |
-| Language models | `LanguageModelTrainer`, `LanguageModelConfig`, `LanguageModelInference`, `SmallByteLanguageModelTrainer`, `ByteLanguageModelConfig`, `ParallelByteLanguageModelTrainer` (`schedule="replica"`, `"model_pool"` or `"offload"`) |
+| Language models | `LanguageModelTrainer`, `LanguageModelConfig`, `SmallByteLanguageModelTrainer` (and its `for_inference`), `ByteLanguageModelConfig`, `ParallelByteLanguageModelTrainer` (`schedule="replica"`, `"model_pool"` or `"offload"`) |
 | Tokenizers | `BpeTokenizer` (the user supplies the vocabulary), `lm_corpus` |
 | Multi-GPU | `parallel_classical`, `parallel_ensemble`, `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph`, `parallel_ivf`, `parallel_model_selection`, `parallel_neighbors`, `parallel_neighbors_reference`, `parallel_preprocessing` |
 | Cross-vendor training (experimental) | `mojolearn.cross_vendor` |
@@ -152,7 +152,7 @@ or function the CPU column does not serve refuses by name.
 
 <!--fact:cpu_surface_counts-->954 of the 984 estimators and functions run on both the CPU and the GPU, 23 on the GPU only and 7 on the CPU only<!--/fact-->.
 
-**Byte-level language model.** `LanguageModelInference` runs the forward pass
+**Byte-level language model.** `SmallByteLanguageModelTrainer.for_inference(..., device="cpu")` runs the forward pass
 ([docs/BYTE_LM_CPU_INFERENCE.md](docs/BYTE_LM_CPU_INFERENCE.md)) and
 `LanguageModelTrainer(device="cpu")` runs training steps, forward, backward and the
 AdamW update, reproducing the recorded GPU bytes. Identity is

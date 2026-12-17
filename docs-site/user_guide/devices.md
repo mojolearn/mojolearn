@@ -98,7 +98,7 @@ Every installation carries the CPU library, so a machine with no GPU still impor
 |---|---|
 | Training | `fit` trains on the CPU for every estimator the CPU column serves. Others refuse by name. |
 | Prediction from a saved model | Forests, gradient boosting, neighbors, linear models, PCA and SVD, scalers, kernel methods, SVMs, Gaussian mixtures and processes, HDBSCAN, UMAP transform, IVF-Flat search, ARIMA and Holt-Winters forecasts, among others. |
-| Language models | `LanguageModelInference` runs the forward pass. |
+| Language models | `SmallByteLanguageModelTrainer.for_inference` runs the forward pass; the trainer trains on the CPU too. |
 | Numeric mode | The CPU column computes `identical` bits. |
 
 The CPU column gives the same bits as the GPU columns. A model trained on any supported GPU can therefore be

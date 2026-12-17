@@ -7,8 +7,7 @@ first step. The names are listed in the [language model API reference](../api/la
 | Class | Runs on | Purpose |
 |---|---|---|
 | `LanguageModelConfig` | - | Model shape: batch, length, width, heads, layers, vocabulary |
-| `LanguageModelTrainer` | GPU | Forward, backward and AdamW update; logits, greedy next tokens, checkpoints |
-| `LanguageModelInference` | CPU | Forward only: `logits`, `loss`, `loss_bits`, greedy `next_bytes` |
+| `LanguageModelTrainer` | GPU or CPU | Forward, backward and AdamW update; logits, `evaluate`, `loss_bits`, greedy next tokens, checkpoints; `for_inference` for a model that only runs |
 | `BpeTokenizer` | CPU | Byte-level BPE `encode` and `decode` in the GPT-2 format |
 | `lm_corpus` | CPU | Tokenize a corpus once and serve training batches |
 | `models.CausalLM` | GPU or CPU | Loader for Hugging Face-format checkpoints |
@@ -69,20 +68,22 @@ A checkpoint holds the parameters, both AdamW moments, the step count and the da
 training resumes where it stopped. In `identical` mode a checkpoint written on one supported GPU resumes
 on another vendor's GPU with the same bits; see [Moving training between vendors](cross_vendor_training.md).
 
-## Inference on the CPU
+## Running a trained model
 
-`LanguageModelInference` runs the forward pass on a CPU, with no GPU:
+`SmallByteLanguageModelTrainer.for_inference_from_checkpoint` loads a trained model that only runs: it holds
+no optimizer state, and training methods raise. `device=` chooses the CPU or a GPU; the answers are the same:
 
 ```python
-model = mojolearn.LanguageModelInference.from_checkpoint("final.checkpoint.json")
+model = mojolearn.SmallByteLanguageModelTrainer.for_inference_from_checkpoint("final.checkpoint.json", device="cpu")
 logits = model.logits(ids[:, :32])              # float32 (batch, length, vocab_size)
 next_ids = model.next_bytes(ids[:, :32])        # greedy; ties go to the lowest id
 logits = model.logits(ids[:, :32], lengths=[32, 17])   # ragged, right-padded rows
 ```
 
-`LanguageModelInference(parameters, shape=shape)` builds the same model from a parameter array.
-By default calls split batch rows across threads (`threaded=True`); `threaded=False` runs the
-single-threaded reference path. Both give the same bits.
+`SmallByteLanguageModelTrainer.for_inference(parameters, shape=shape, device=...)` builds the same model from a
+parameter array. `evaluate(ids)` and `loss_bits(ids)` give the mean loss and its float32 bits. On the CPU, calls
+split batch rows across threads (`threaded=True`, the default); `threaded=False` runs the single-threaded
+reference path. Both give the same bits as the GPU. On a GPU leave `threaded` and `threads` at their defaults.
 
 ## Tokenizers and corpora
 
@@ -173,7 +174,7 @@ names and methods (see [Language packages](language_packages.md)):
 
 | Purpose | Classes |
 |---|---|
-| Train and infer a decoder model | `LanguageModelConfig`, `LanguageModelTrainer`, `LanguageModelInference` |
+| Train and infer a decoder model | `LanguageModelConfig`, `LanguageModelTrainer` (and `for_inference`) |
 | Load a Hugging Face-format checkpoint | `CausalLM`, `CausalLMState`, `GenerationStream`, `Checkpoint`, `SafetensorsFile`, `HFConfig`, `ModelPlan` |
 | Tokenize | `Tokenizer` (a `tokenizer.json`), `BpeTokenizer` (your own vocabulary), `BpeVocabularyTrainer` and `TrainedBpeVocabulary` (train one) |
 | Prepare a corpus | `TokenizedCorpus`, `TokenBatches` |

@@ -53,39 +53,32 @@ Estimators with `save` and `load` in {{release}}:
 For forests and k-means, the file's bytes are a pure function of the model, so the same model saved
 on two machines gives the same file hash.
 
-## Predict on the CPU
+## Load on the CPU or a GPU
 
-`host_model` opens a saved file on the CPU, choosing the right host model from the file's format tag:
+`load_model` opens any supported saved file as the class that saved it. `device=` chooses where the loaded
+model runs; the class and the answers are the same on both:
 
 ```python
 import mojolearn
 
-host = mojolearn.host_model("gbdt.npz")        # a HostGBDT for a gradient boosting file
-print(host.predict_proba(X[:5]))
+model = mojolearn.load_model("gbdt.npz", device="cpu")   # a GradientBoosting, predicting on the CPU
+print(model.predict_proba(X[:5]))
 
-# one-call forms
-labels = mojolearn.host_predict("forest.npz", X)
-proba = mojolearn.host_predict_proba("forest.npz", X)
+forest = mojolearn.load_model("forest.npz", device="gpu")
+labels = forest.predict(X)
 ```
 
-| Function or class | Use |
+A model can also be made from its parts, with the same `device=`:
+
+| Constructor | Makes |
 |---|---|
-| `mojolearn.host_model(path)` | Open any supported saved file on the CPU |
-| `mojolearn.host_predict(path, X)` | `host_model(path).predict(X)` |
-| `mojolearn.host_predict_proba(path, X)` | `host_model(path).predict_proba(X)` |
-| `mojolearn.HostForest.from_file(path)` | A saved random forest or Extra Trees model |
-| `mojolearn.HostGBDT.from_file(path)` | A saved `GradientBoosting` model |
+| `GradientBoosting.from_text(loss=..., text=..., n_features_in=..., approx_dim=..., device=...)` | A fitted `GradientBoosting` from a saved model's text (its `model_`) |
+| `RandomForestClassifier.from_arrays(offsets=..., colid=..., quesval=..., left_child=..., leaves=..., ..., device=...)` | A fitted forest from its model arrays; also `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` |
 
-`HostForest` and `HostGBDT` have `predict`, `predict_proba`, `n_trees`, `inference_engine` and
-`model_sha256`, a SHA-256 over the model's arrays that you can record to name the model a prediction
-came from. `host_model` also opens linear, ridge, logistic, PCA, truncated SVD, neighbors, scaler,
-lasso, elastic net, kernel ridge, Nystroem and random Fourier feature files. A format it does not serve
-is refused with the format tag the file carries.
-
-The CPU column computes `identical` bits only. They return the same dtypes the GPU estimators return
-for the same file. On a CPU-only install, `Estimator.load(path)` followed by `predict` also runs on the
-CPU for the families listed under "Prediction from a saved model" in
-[Devices and the CPU](devices.md#the-cpu-surface).
+Forests and `GradientBoosting` have `n_trees` and `model_sha256`, a SHA-256 over the model's arrays or
+text that you can record to name the model a prediction came from. A format `load_model` does not serve
+is refused with the format tag the file carries. Under `identical`, a model loaded on the CPU returns the
+same bits and dtypes as the same model on a GPU.
 
 ## Forest inference engines
 
@@ -108,14 +101,13 @@ clf.inference_engine = "sequential"
 p_seq = clf.predict_proba(X[:5])
 ```
 
-A saved forest keeps its engine. `HostForest` serves both on the CPU; a `parallel_groves` archive saved
-under a mode other than `identical` is refused by the CPU binding.
+A saved forest keeps its engine, on the CPU and on a GPU.
 
 ## Language-model checkpoints
 
 The byte-level language model saves and resumes through its own checkpoint methods:
 `LanguageModelTrainer.save_checkpoint(path)` and `LanguageModelTrainer.from_checkpoint(path)` for
-training, and `LanguageModelInference.from_checkpoint(path)` for CPU inference. See
+training, and `SmallByteLanguageModelTrainer.for_inference_from_checkpoint(path)` for a model that only runs. See
 [Language models](language_models.md).
 
 ## See also
