@@ -9,6 +9,8 @@ No Python (lane entangled-decompkit, 2026-11-12)."""
 from std.math import inf
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
+from core.host_parallel import host_parallelize
+from x_decomp.api import topn_desc_run
 from x_decomp.decomp_kit_run import DKit, DK_ABS, DK_ADD, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
 from x_decomp.descriptor_schema import XD_ALS_FIT, XD_TOPN_DESC, XD_GATHER
 
@@ -204,32 +206,37 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, 
             unsafe_memcpy(dest=scores_out + r0 * w, src=kit.ptr(vals), count=n)
             r0 = r1
         return
-    # the host column: each row's `topn_desc` and its gathered scores (the single query's host route, per row)
-    var order = kit.istore(w)
-    var order_address = kit.iaddr(order)
-    var gathered = kit.zeros(w, 1)
+    # the host column: each row's `topn_desc` (the single query's order and words) and its scores, one task a row across
+    # the host's cores: a row reads its own scores and writes its own w answers
     var s_at = kit.at(s)
     var skip_at = 0 if skip_mode == 0 else kit.at(skip)
-    for r in range(rows):  # the host column: one requested id's row each, as the single query orders its one row
+    var refused = List[Int32](length=rows, fill=Int32(0))
+    var bad = refused.unsafe_ptr()
+
+    def task(r: Int) {imm s_at, imm skip_at, imm skip_mode, imm m, imm w, imm ids_out, imm scores_out, imm neg_inf, imm bad}:
         var row_skip = 0
         if skip_mode == 1:
             row_skip = skip_at + 4 * r * m
         elif skip_mode == 2:
             row_skip = skip_at
-        var top: List[Int] = [s_at + 4 * r * m, row_skip, order_address]
-        var c = kit.xd(XD_TOPN_DESC, top, [m, w], List[Float64]())
-        if c > 0:
-            var moved: List[Int] = [s_at + 4 * r * m, order_address, kit.at(gathered)]
-            _ = kit.xd(XD_GATHER, moved, [c], List[Float64]())
-        var op = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=order_address)
-        var gp = kit.ptr(gathered)
+        var row_at = s_at + 4 * r * m
+        var c = 0
+        try:
+            c = topn_desc_run(row_at, m, row_skip, w, Int(ids_out + r * w))
+        except:
+            bad.unsafe_store(r, Int32(1))
+        var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row_at)
         for j in range(w):  # small-loop(one row's w answers)
             if j < c:
-                ids_out[r * w + j] = op[j]
-                scores_out[r * w + j] = gp[j]
+                scores_out[r * w + j] = row[Int(ids_out[r * w + j])]
             else:
                 ids_out[r * w + j] = Int32(-1)
                 scores_out[r * w + j] = neg_inf
+
+    host_parallelize(task, rows)
+    for r in range(rows):  # small-loop(the requested ids: one flag each)
+        if refused[r] != 0:
+            raise Error("RuntimeError: the scores of requested id " + String(r) + " could not be ordered")
 
 
 def als_recommend_rows_run(mut kit: DKit, users: Int, items: Int, userids: List[Int], w: Int, r: Int,
