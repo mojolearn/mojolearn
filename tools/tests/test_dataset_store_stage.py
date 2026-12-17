@@ -228,10 +228,12 @@ def test_the_release_keys_are_every_file_of_the_two_tables_and_each_is_pinned():
     cases = json.loads((ROOT / "tests/custom_models/cases.json").read_text())
     hf = json.loads((ROOT / "tests/custom_models/hf_tokenizers.json").read_text())
     files = [m["prepared"]["file"] for m in cases["pretrained"].values() if isinstance(m, dict) and "prepared" in m]
-    files += [hf["reference"]["file"]] + [m["file"] for m in hf["models"].values()]
+    references = [v["file"] for k, v in hf.items() if k.startswith("reference")]
+    assert len(references) == 2
+    files += references + [m["file"] for m in hf["models"].values()]
     assert sorted(keys) == sorted({"models/custom_models/" + f for f in files})
     assert len([k for k in keys if k.endswith(".onnx")]) == 6
-    assert len([k for k in keys if "/hf_tokenizers/" in k]) == len(hf["models"]) + 1
+    assert len([k for k in keys if "/hf_tokenizers/" in k]) == len(hf["models"]) + len(references)
     pinned = {line.split("\t")[0] for line in
               (ROOT / "bench/results/dataset_store/manifest.tsv").read_text().splitlines() if line}
     missing = [k for k in keys if k not in pinned]
