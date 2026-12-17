@@ -1030,8 +1030,8 @@ def _kalman_into(
                 "batched_kalman_filter: series " + String(b)
                 + ": innovation variance F <= 0 at DIFFUSE step " + String(-info1[b] - 1)
                 + " (before it >= n_diff = " + String(n_diff) + ", so it contributes no term to the "
-                + "log-likelihood); refused by name rather than carrying 1/F = inf into the gain "
-                + "(DEVIATION 677)"
+                + "log-likelihood); refused rather than carrying 1/F = inf into the gain; check the "
+                + "series for constant or degenerate stretches, or lower the differencing order"
             )
 
 
@@ -1835,7 +1835,7 @@ def arima_host_fit(
                 "batched_fit: the initial parameter vector has a non-finite"
                 " value at index " + String(i)
                 + "; estimate_x0 produced a parameter the inverse Jones"
-                " transform could not map (arima/README.md, DEVIATION 678)"
+                " transform could not map; check the series for NaN, infinity or a constant stretch"
             )
 
     # 3. difference once, then optimize on the differenced series

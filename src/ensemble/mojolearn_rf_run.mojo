@@ -278,8 +278,7 @@ def _check_criterion(
         + criterion_name(criterion)
         + " ("
         + String(criterion)
-        + ") has no arm in this objective's GainPerSplit"
-        + " (objectives.mojo, DEVIATION 407); accepted: "
+        + ") does not apply to this kind of forest; pass one of "
         + names
     )
 

@@ -609,7 +609,7 @@ def fast_euclidean_mst(
                 + String(bad)
                 + " is NaN or overflows Float32 (a non-finite input"
                 " row, or rows whose squared difference overflows);"
-                " refused by name (DEVIATION 623, IDENTITY_PATHS row 39)"
+                " remove the non-finite rows or rescale the data"
             )
         # The kept edges in discovery order, then the merged labels.
         ctx.enqueue_function[fbr_keep_kernel](

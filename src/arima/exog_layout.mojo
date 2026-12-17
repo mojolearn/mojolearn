@@ -53,8 +53,8 @@ def exog_filter_layout(
                     raise Error(
                         "ARIMA: " + name + " contains a non-finite value at series "
                         + String(b) + ", row " + String(t) + ", regressor " + String(i)
-                        + "; exogenous regressors have no missing-value arm and a"
-                        + " non-finite one is refused by name (DEVIATION 997)"
+                        + "; exogenous regressors may not have missing values: fill or drop"
+                        + " the NaN and infinite entries first"
                     )
                 out[b * n_exog * n_rows + i * n_rows + t] = v
     return out^

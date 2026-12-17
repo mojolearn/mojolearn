@@ -1214,7 +1214,7 @@ def _predict(slot: _Slot, call: _Call) raises:
     if not slot[].keep_state or no_rows:
         raise Error("mojolearn SpectralClustering.predict: prediction data was not stored. Fit with"
             + " SpectralClustering(prediction_data=True), which keeps the eigenpairs, degrees and"
-            + " centroids the Nystrom extension needs (DEVIATION 2860)")
+            + " centroids that predict on new rows needs")
     # Under a row index (lane vdf-scope-cluster4) the queries are the index's rows, gathered on the host cores;
     # a state holding THE FITTED-ROWS SLOT under the caller's scope with X's pin takes them ON THE DEVICE out of
     # the scope's one copy of X instead (lane vdf-scope-cluster8): the predict entry's k-NN search reads both

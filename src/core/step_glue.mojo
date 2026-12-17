@@ -176,7 +176,7 @@ def step_glue_arm_parse(name: String) raises -> Int:
     raise Error(
         "step glue arm '" + name + "' is not a valid name: shipped, or the"
         + " tokens optskip, noshadow, then one of rows16, rows8, rows4, in"
-        + " that order, joined by '_' (DEVIATIONS 2645 to 2647)"
+        + " that order, joined by '_'"
     )
 
 

@@ -228,8 +228,8 @@ def _mamba3_run(a: List[Int], b: Int, l: Int, dm: Int, q0: Int, pend: Int, fresh
         raise Error(
             String("mamba3: buf_len must be in [0, ")
             + String(M3_CHUNK_SIZE)
-            + "] (INCLUSIVE -- the buffer never empties, DEVIATION"
-            " 832(i): r in [1, Q] after every call, 0 only before the"
+            + "] (inclusive: the buffer never empties; it holds 1 to"
+            " the chunk size after every call, 0 only before the"
             " first token), got "
             + String(q0)
             + "; the two sides of this boundary disagree about the state"

@@ -2425,9 +2425,8 @@ def _rbc_refuse_p(estimator: String, p: Float64) raises:
     if p < 1.0:
         raise Error("mojolearn " + estimator + ": metric='minkowski' with p=" + shown + " is "
             + "REFUSED on the random ball cover. The pruning here IS THE "
-            + "TRIANGLE INEQUALITY on the landmark radii "
-            + "(neighbors/impl/ball_cover/common.mojo, "
-            + "DEVIATION 564), and |x|^p is not subadditive below p = 1, "
+            + "TRIANGLE INEQUALITY on the landmark radii, "
+            + "and |x|^p is not subadditive below p = 1, "
             + "so Lp at p < 1 is not a metric at all: at p = 1/2 the "
             + "points (0,0), (1,0), (1,1) give a direct distance of 4 "
             + "against a two-leg path of 1 + 1. p >= 1 is admitted and "

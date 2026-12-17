@@ -216,9 +216,8 @@ def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) r
     if key == "sqeuclidean":
         raise Error(head + "metric='sqeuclidean' is REFUSED on the "
             + "random ball cover. The pruning here IS THE TRIANGLE "
-            + "INEQUALITY on the landmark radii "
-            + "(neighbors/impl/ball_cover/common.mojo, DEVIATION "
-            + "565), and SQUARED Euclidean distance does not satisfy it even "
+            + "INEQUALITY on the landmark radii, "
+            + "and SQUARED Euclidean distance does not satisfy it even "
             + "though Euclidean distance does: on three collinear points at "
             + "unit spacing it gives 4 against 1 + 1. A cover built on it "
             + "would prune away true neighbours silently. Ask for "

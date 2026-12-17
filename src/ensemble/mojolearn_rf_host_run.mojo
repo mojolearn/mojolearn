@@ -94,8 +94,7 @@ def _check_criterion(who: String, criterion: Int, classification: Bool) raises:
             return
         raise Error(
             who + ": split criterion " + String(criterion)
-            + " has no arm in this objective's GainPerSplit"
-            " (objectives.mojo, DEVIATION 407); accepted: GINI/ENTROPY"
+            + " is not a classification criterion; pass GINI or ENTROPY"
         )
     if (
         criterion == RF_MSE
@@ -106,9 +105,7 @@ def _check_criterion(who: String, criterion: Int, classification: Bool) raises:
         return
     raise Error(
         who + ": split criterion " + String(criterion)
-        + " has no arm in this objective's GainPerSplit"
-        " (objectives.mojo, DEVIATION 407); accepted:"
-        " MSE/POISSON/GAMMA/INVERSE_GAUSSIAN"
+        + " is not a regression criterion; pass MSE, POISSON, GAMMA or INVERSE_GAUSSIAN"
     )
 
 

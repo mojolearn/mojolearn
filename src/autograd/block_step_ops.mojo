@@ -520,8 +520,8 @@ def _m3_check_words(words: List[Int]) raises:
     var q0 = words[0]
     var pend = words[1]
     if q0 < 0 or q0 > M3_CHUNK_SIZE:
-        raise Error("ValueError: mamba3: buf_len must be in [0, " + String(M3_CHUNK_SIZE) + "] (INCLUSIVE -- the "
-                    + "buffer never empties, DEVIATION 832(i)), got " + String(q0)
+        raise Error("ValueError: mamba3: buf_len must be in [0, " + String(M3_CHUNK_SIZE) + "] (inclusive: the "
+                    + "buffer never empties), got " + String(q0)
                     + "; the two sides of this boundary disagree about the state")
     if pend != 0 and pend != 1:
         raise Error("ValueError: mamba3: pending must be 0 or 1, got " + String(pend)

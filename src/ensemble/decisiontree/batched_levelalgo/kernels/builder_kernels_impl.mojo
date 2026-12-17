@@ -2279,7 +2279,7 @@ def launch_leaf_kernel[
             + String(smem_size)
             + " exceeds LEAF_SMEM_BIN_SLOTS * size_of[BinT] = "
             + String(LEAF_SMEM_BIN_SLOTS * size_of[O.BinT]())
-            + " (DEVIATION 103c/1894)"
+            + ": the leaf holds one slot per class or output, so a forest has at most that many classes"
         )
     comptime k = leaf_kernel[
         O, TPB, LEAF_SMEM_BIN_SLOTS, sabotage, zero_fill, sampled_labels, cover

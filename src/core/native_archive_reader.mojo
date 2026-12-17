@@ -1408,11 +1408,12 @@ def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Boo
                     + ". A callable or another kernel name builds the affinity outside every identity column.")
     if archive_text_equal(affinity, "rbf") or archive_text_equal(affinity, "precomputed_nearest_neighbors"):
         raise Error("NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity="
-                    + archive_repr_text("affinity") + " is refused; the Nystrom predict (DEVIATION 2860) carries the "
-                    + "'nearest_neighbors' and 'precomputed' affinities only")
+                    + archive_repr_text("affinity") + " is refused; predict on new rows supports the "
+                    + "'nearest_neighbors' and 'precomputed' affinities only, so pass one of them")
     if not tol > 0.0:
         raise Error("mojolearn SpectralClustering: eigen_tol must be positive, got "
-                    + archive_repr_float(tol) + " (DEVIATION 890; see the 'auto' note)")
+                    + archive_repr_float(tol)
+                    + "; 0 turns off the eigensolver's convergence test (1e-05 is the default)")
     if not seed_none and (seed < 0 or seed >= 4294967296):
         raise Error("mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got "
                     + String(seed) + " (cuML's check_random_seed refuses the same range)")

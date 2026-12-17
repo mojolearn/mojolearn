@@ -106,7 +106,7 @@ def spectral_predict_mu(eigenvalues: List[Float32]) raises -> List[Float32]:
             raise Error(
                 "spectral_predict: embedding column " + String(c)
                 + " has normalized affinity eigenvalue 1 + theta = " + String(mu)
-                + ", |value| below the DEVIATION 2860 threshold "
+                + ", |value| below the threshold "
                 + String(SPECTRAL_PREDICT_MIN_ABS_EIGENVALUE)
                 + "; the Nystrom extension would divide by it, so predict is refused by name"
             )
