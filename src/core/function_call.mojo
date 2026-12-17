@@ -103,6 +103,8 @@ from core.member_abi import (
     MEMBER_C64, MEMBER_C128,
 )
 from core.member_convert import member_convert
+from core.member_convert import member_convert_published  # 2026-12-17: an output's conversion, the one NaN word
+from core.nan_canon import NAN_CANON_ON, nan_canon_words, nan_canon_value_f64
 from core.member_labels import member_labels_encode_text
 from core.admitted_input import admitted_cast_f32_words, admitted_cast_f64, admitted_f64_overflow_refuse, ADMITTED_ALL_FINITE
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED
@@ -126,6 +128,7 @@ comptime _GIVEN_TEXT_DTYPE = 5
 from core.result_store import (
     ResultArray, result_mint, result_item_bytes, RESULT_LAYOUT_COLUMN_MAJOR, result_at, result_notices_append,
 )
+from core.result_store import result_fields_publish  # the one NaN word of the call's own fields, before the digest
 # interface version 14 (lane wire5-core): the strided descriptor (lane core-admission W-ADM3) and the JSON text of a
 # "json_text" param's structured value (lane core-params W8). No cycle: neither module (nor what they import) imports
 # this one (the importers of core/function_call.mojo are the route rows, function_route, the function table, core_verify
@@ -2575,7 +2578,8 @@ def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaVal
     for d in range(len(declared)):  # small-loop(the three nesting fields)
         joined.append(declared[d].copy())
     result_notices_append(joined, notice_texts, notice_categories)
-    var minted = result_mint(plan.id, joined^)
+    # every joined field was published at its key's own mint (moved, not copied): not read again
+    var minted = result_mint(plan.id, joined^, published=True)
     if len(owned_states) > 0:
         result_hold_states(minted, owned_states)
     return minted
@@ -3349,6 +3353,15 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             continue
         member_convert(held.back[k], held.back[k + 1], 1, held.back[k + 2], held.back[k + 3], held.back[k + 4], 1,
                        False)
+    comptime if NAN_CANON_ON:
+        # an IN-PLACE array (fft's out=, clip_grad_norm_'s gradients) is an output too: the entry wrote the caller's
+        # buffer (or the write-back above did); the publishing pass over it (core/nan_canon.mojo). One Bool test per
+        # array of the function; a pass only over an in-place float array
+        for a in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
+            var slot = lay.arrays[a].unchanged_slot
+            # (an array the entry marked unchanged keeps the caller's own words bit for bit: not read)
+            if lay.arrays[a].inplace and view_of[a] >= 0 and (slot < 0 or _get_int(packed.words, slot) == 0):
+                _ = nan_canon_words(arrays[view_of[a]].data, arrays[view_of[a]].dtype, arrays[view_of[a]].count())
     # lane caps2-core: a TEXT item's output bytes, as the entry wrote them back into its capacity word (one read per
     # such buffer; -1 for every other)
     var item_used = List[Int](length=len(item_buffers), fill=-1)
@@ -3437,7 +3450,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 raw_dtype = MEMBER_I64
             else:
                 raw = frame[plan.scratch_at[i]]
-                value = _scalar_word(raw, o.dtype)
+                value = nan_canon_value_f64(_scalar_word(raw, o.dtype))  # `values`: the one float64 NaN word
             if lay.result_object:
                 # the field in its own dtype, as the Python result object holds it (audit P3-F0-AUDIT: the lane kept
                 # every scalar field as float64, so an int field such as OptimizeResult.nit read back as a double)
@@ -3482,7 +3495,11 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             else:
                 rows = counted
         if buffer_of[i] < 0:
-            continue  # written into the caller's dst by the entry
+            # written into the caller's dst by the entry itself: the publishing pass over it (core/nan_canon.mojo; an
+            # integer dst pays one dtype compare, `fast` nothing)
+            if dst_of[i] >= 0:
+                _ = nan_canon_words(dsts[dst_of[i]].data, dsts[dst_of[i]].dtype, dsts[dst_of[i]].count())
+            continue
         if o.kind == FUNCTION_OUTPUT_DATA and o.dtype == _FUNCTION_DTYPE_TEXT:
             # a TEXT data output (audit-p3-f8 R2-F8d', decision (a)'s form): its bound is BYTES and its count the BYTES
             # written; the field holds the values NUL-ended, rows = their count, cols 0, rank 1
@@ -3509,8 +3526,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 rows = dsts[k].rows
                 cols = dsts[k].cols
             var column_major = (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) != 0 and rows > 1 and cols > 1
-            member_convert(Int(buffers[buffer_of[i]].unsafe_ptr()), _out_dtype(out_dtype, i, o.dtype), cols,
-                           dsts[k].data, dst_dtype, rows, cols, column_major)
+            # published: a float NaN written as its format's one word in this copy (core/nan_canon.mojo)
+            member_convert_published(Int(buffers[buffer_of[i]].unsafe_ptr()), _out_dtype(out_dtype, i, o.dtype), cols,
+                                     dsts[k].data, dst_dtype, rows, cols, column_major)
             continue
         var moved = List[UInt8]()
         swap(moved, buffers[buffer_of[i]])  # the buffer moves into the result: no copy
@@ -3555,6 +3573,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     _ = len(item_buffers)
     _ = frame
     _ = empty_text
+    # the call's own fields, published here (core/result_store.mojo `result_fields_publish`: the one NaN word of each
+    # float format) BEFORE the digest outputs hash them; the mint below is then told so and does not read them again.
+    # An entry-minted RESULT's own fields were published at its mint
+    result_fields_publish(kept)
     if lay.entry_result:
         # THE ENTRY MINTED ITS RESULT (audit-p3-f3b SN2): its result word is the handle (0: it kept none); what the call
         # kept itself (its own outputs, a result word's notices) joins that RESULT, or is minted alone
@@ -3584,7 +3606,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
         return 0
-    return result_mint(plan.id, kept^)
+    return result_mint(plan.id, kept^, published=True)  # published above, before the digest outputs
 
 
 def _given_marks(lay: FunctionLayout, keys: List[String], values: List[SchemaValue],
