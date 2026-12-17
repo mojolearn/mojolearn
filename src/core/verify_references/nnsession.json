@@ -2,18 +2,18 @@
   "unit": "nnsession",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT nnsession (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-16",
+    "date": "2026-12-17",
     "reports": [
-      "run.log"
+      "rel16-c.log"
     ],
-    "commit": "08d67f04b7",
+    "commit": "af4c9a54a4",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 222608987830716404,
+    "schema_hash": 995309779197692004,
     "new_version": true,
-    "explained": "w387-digests-moving.txt",
+    "explained": "differs16.txt",
     "unit": "nnsession",
-    "lanes": 479
+    "lanes": 487
   },
   "lanes": {
     "estimator:Adafactor": "df6fc2ca7592b550de7deab745cc20cabebffadbe0ca97a499872251a5f0f7cc",
@@ -377,6 +377,8 @@
     "estimator:identity.ops-spectral.rfft": "fca051f5b2a27fc0634e80acc247687fb2398afdd69af45f1e4b73c7dfce7cec",
     "estimator:identity.optim-adam-clip": "10f7be0cc7418ab618336a07fd8415bd84489c00c540196597019237bc73f684",
     "estimator:identity.optim-io-capability.cpu-refused": "aed098be7e9658d171884e74734fad2fa7448335a90e4f98b71879837ebb244c",
+    "estimator:identity.optim-io-capability.round-trip": "196f2ec24ec9bd0bb3f75e16f857fd5ac7b2af8649c5036b1dcac2f69099d656",
+    "estimator:identity.optim-io-capability.step-device": "49b943ab999c699d7704c291beddbcc7a6d48b719d216050625244c16503effa",
     "estimator:identity.optim-maximize.adam": "e8a64d9af9c890ac76357ff65e16a76081e5b7da7007646a53c53f17e9fe51ea",
     "estimator:identity.optim-maximize.adamw": "9d59a59f4ecbf075c3ee67c1ee6bf2b412d4709dded343c5186ed266a16158c3",
     "estimator:identity.optim-maximize.sgd": "89e2fcd6d7bf0db4879feb88ecdd129233095386ff7efad857a366c85a7decc2",
@@ -429,6 +431,12 @@
     "estimator:identity.sequence-rmsprop": "f3c41d276c0334d540790efa6228504aeec88145de6999ffe12efa1e461304cb",
     "estimator:identity.sequence-rmsprop.scheduled": "21da54ea3795b0fdf7aa411a40134fe5915347d8bc64a13c13d35a14cec9afed",
     "estimator:identity.sequence-tape-program": "da256d7703fccbfb8f61e089c7a30c276e5cee9598f07f4970df07b42a2474a3",
+    "estimator:identity.session-options.attention-mask": "2a7c4e9f80962b25d77e5cba01810d8324a145b4b373ed3d91740166f88474f4",
+    "estimator:identity.session-options.class-losses": "8b107165a5682b70260e40ac31235e691be30ca6661671ce47aa640a67279dff",
+    "estimator:identity.session-options.dmpnn-batch-norm": "b3c6db4dec94cd7cdf1c61aeed9956b681e69eb333e2c88b2b20ee9663ff8f0f",
+    "estimator:identity.session-options.elementwise-losses": "6520e6c1c50c5bc74a9e4d634cf810f4e304dbd7d9bc856cb872fcb687557cb0",
+    "estimator:identity.session-options.layout": "704bea4e691d6f3e3b8840147cd2dcc40d3483067b28271a39808ecd385771ca",
+    "estimator:identity.session-options.mha-value": "4873e918fbe7f2b6df13e98d1534bfac93b150ed858e44abfbf75c6cab3c496c",
     "estimator:identity.session.upload-in-place": "ab76a41b135b14838cce7f28a9594ffcda2bea952fc24fb335203d76c7534793",
     "estimator:identity.session.upload-in-place.shape-refused": "5d5b8577a06654c6dd4e77468025995c2388cab4024661a0941bb5413538c214",
     "estimator:identity.tape-layout.split": "f394808ec96c5614bb75fc7af54fab758f27a92beaa5d8796ea6a94bf600cb6d",
@@ -443,6 +451,7 @@
     "estimator:identity.training-param-groups.SGD-two-equal-groups": "87f515b347a363fd0f722d7789a369a88b81c655ea6f297cf5383ff29790a2a6",
     "estimator:identity.training-param-groups.SGD-two-groups": "be2debe45fd934b0e05fb7bf2ed521bc39b75e3c8e69bb525eea006743089214",
     "estimator:identity.transformer-bf16w": "2a57541dfde003eb388ef106099a29eec23561e1504ee04449104157124bd373",
+    "estimator:identity.transformer-decode-fixed15": "48d68b79d13d47ee95cd2e936eda3239e06c264e68bddf84d80730b6f85562fd",
     "estimator:identity.transformer-decode-load-state.fresh": "00d34704f8150a2cd048de0d8802cba0f0c95a2ea0da3f6ac3e8afb55bf85b9c",
     "estimator:identity.transformer-decode-load-state.load-state": "00d34704f8150a2cd048de0d8802cba0f0c95a2ea0da3f6ac3e8afb55bf85b9c",
     "estimator:identity.transformer-int8w": "2a57541dfde003eb388ef106099a29eec23561e1504ee04449104157124bd373",

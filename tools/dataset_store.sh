@@ -624,7 +624,7 @@ cmd_release_keys() {
 import json, sys
 cases, hf = (json.load(open(p)) for p in sys.argv[1:3])
 files = [m["prepared"]["file"] for m in cases["pretrained"].values() if isinstance(m, dict) and "prepared" in m]
-files += [hf["reference"]["file"]] + [m["file"] for m in hf["models"].values()]
+files += [v["file"] for k, v in hf.items() if k.startswith("reference")] + [m["file"] for m in hf["models"].values()]
 for f in dict.fromkeys(files):
     # a table's file is a path inside the models directory: never absolute, never through ..
     if not f or f.startswith("/") or ".." in f.split("/") or any(c.isspace() for c in f):

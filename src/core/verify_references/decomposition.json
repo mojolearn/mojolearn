@@ -2,18 +2,18 @@
   "unit": "decomposition",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT decomposition (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-16",
+    "date": "2026-12-17",
     "reports": [
-      "run.log"
+      "rel16-c.log"
     ],
-    "commit": "08d67f04b7",
+    "commit": "af4c9a54a4",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 222608987830716404,
+    "schema_hash": 995309779197692004,
     "new_version": true,
-    "explained": "w387-digests-moving.txt",
+    "explained": "differs16.txt",
     "unit": "decomposition",
-    "lanes": 266
+    "lanes": 267
   },
   "lanes": {
     "estimator:AlternatingLeastSquares": "db95135ad7dd2c931fae443e935b587b58285fb85abb5b50ead3f22ab78ea662",
@@ -86,6 +86,7 @@
     "estimator:identity.x-ann-tsne": "98b381b29b00a496e1ba0133cd10765da55c8910a278e4e0a7e19ea8d5165d35",
     "estimator:identity.x-decomp-als": "fadfd8b9664205cedd9700505067304424a066c4670a17e1bd91707e2fe143f4",
     "estimator:identity.x-decomp-als.cg": "76cee3aa73d7fd50baf438eec07499ce65b31d45ba1893e5ec94ac54a32c28bb",
+    "estimator:identity.x-decomp-als.recommend-batch": "67e2c9a45ef39560812097e4201c3710ef3caded1a79fad0f94d1f4a00101681",
     "estimator:identity.x-decomp-dict-learning": "93eea0419279437819b5557a48fb5c1ba11c1b935c5bf0771fca9e9e93d99b20",
     "estimator:identity.x-decomp-dict-learning-inverse": "cf16ee4293cb8966fcbec1d46f368dba04b58bed2f32af3197b34e512e25d6a4",
     "estimator:identity.x-decomp-dict-learning-inverse.coder": "7422fe234fce0919f261bed8a2df658ec43ae3eb85fe7d42bccdf928caebd1fd",

@@ -2,18 +2,18 @@
   "unit": "nnmodels",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT nnmodels (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-16",
+    "date": "2026-12-17",
     "reports": [
-      "run.log"
+      "rel16-c.log"
     ],
-    "commit": "08d67f04b7",
+    "commit": "af4c9a54a4",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 222608987830716404,
+    "schema_hash": 995309779197692004,
     "new_version": true,
-    "explained": "w387-digests-moving.txt",
+    "explained": "differs16.txt",
     "unit": "nnmodels",
-    "lanes": 89
+    "lanes": 92
   },
   "lanes": {
     "estimator:ARIMA": "425f61b3376a7aed18dc40553e86329edf70f627ab93a59efc0b7d4734b631ed",
@@ -87,6 +87,9 @@
     "estimator:identity.sequence-rnn-partial-step.RNNClassifier": "0a1eaf132719c87f7e6ea06f0f4d5bd607f5cfc5452ebac70ed68d9c99abc559",
     "estimator:identity.sequence-rnn-partial-step.RNNRegressor": "07f9fd155ae6eb9e63305c060d9000011dd03ee995c57e500d944deb3e9f693e",
     "estimator:identity.sequence-rnn-partial-step.RNNRegressor-y-width-refused": "91aeacd775c9ef53aa6849e8a47ce3f3ad83f5584fd87c09edddf61cb361fa7b",
+    "estimator:identity.sequence-rnn-step-labels.coded": "5583a9a9d12b0ba5efec4a8cfcc886b24289fe05213140c0b2ccc7396c9111c6",
+    "estimator:identity.sequence-rnn-step-labels.padded": "0781c67af63c17e6107662a4287506e4a18280edef1ec6b2955aa3e93930f80a",
+    "estimator:identity.sequence-rnn-step-labels.shape-refused": "9dd4c8807504bb0cec556c9bc399994f888628bab75f695f32f4f33c28a65237",
     "estimator:identity.sequence-rnn-step-widths.h300": "f12637923f19171dfad3ac3f6911f010f39f626bbc714b5ec1aa298fef629e12",
     "estimator:identity.sequence-rnn-step-widths.h64": "ed9556785c99497f1216a454b4e99454c2e8e7c66a36abacf746b3da6e7fcdd2",
     "estimator:identity.sequence-rnn-step-widths.h65": "48970bf2317d9c7d6f1cfe9ff2c5eead00fb75c02cd170953bd3c356d14283f4",

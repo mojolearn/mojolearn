@@ -2,16 +2,16 @@
   "unit": "stats",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT stats (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-16",
+    "date": "2026-12-17",
     "reports": [
-      "run.log"
+      "rel16-c.log"
     ],
-    "commit": "08d67f04b7",
+    "commit": "af4c9a54a4",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 222608987830716404,
+    "schema_hash": 995309779197692004,
     "new_version": true,
-    "explained": "w387-digests-moving.txt",
+    "explained": "differs16.txt",
     "unit": "stats",
     "lanes": 472
   },
@@ -240,7 +240,7 @@
     "function:causal.trim_propensity": "83347eed2055c7d52760cabbe0711951267f696aaefbe0b779783136dcbbdfff",
     "function:causal.uplift_auc_score": "b3651bc3a2879e0ea060faf86b69688f66b3fe76584ddc08e70e91d284c0247b",
     "function:causal.uplift_curve": "d6a3867fa35095395f6429d6f73d6e96c131cee0452a2a9c1d86bb69af29ab50",
-    "function:characteristic_stability_index": "d132ef9b1794286e0d1367017c7a37b8267fcc4406e538e2d974ad5b9c15a9fb",
+    "function:characteristic_stability_index": "1411a4bcca429f41ffdcdfa5bb5a6c61f9ce92d466f28d77baacf92da0a2fa06",
     "function:chem.butina_clustering": "3e1d17d12a0da9a6e68bdc45c6dbd3bea57835b3422c5e5ac13f2da5f1419a20",
     "function:chem.maxmin_pick": "7425a114a30b5148a86755e77ada91c54ebaa3c94f5b162833c81afb76bf94b2",
     "function:chem.molecular_descriptors": "1930c7dcc4547883ea97b9894fbbaac8f36da5abc60ea1694365e4611b7e8d2f",
@@ -459,7 +459,7 @@
     "function:pharmadev.drm": "414cb407bd1462da3dd504514f5848eeeb3c7710aef34ba8eedcbeb637672853",
     "function:pharmadev.nca": "d9f7155bb3609ddb2b5ec3cdcec4bbefc7f538829457564b465715c0b43364ad",
     "function:pharmadev.pbpk_simulate": "4b6cfba96e5060971a796e1f9c6c58a3d0b1acf9b5e44fae8fdbcc71a86ad8e6",
-    "function:population_stability_index": "878b7a417b492be8139f3992c2941b4716791c566d168ed7e4c9f91336a75bbe",
+    "function:population_stability_index": "b13b459ea18ced261f2b1f57743b86d49e07c89f2d3ab32e1a7992c1e02947ae",
     "function:portfolio.cvar_efficient_frontier": "244102686db8c0f849dec95c96af9fc8930712b117bbf1834d7d369bf25bfe1b",
     "function:portfolio.cvar_efficient_return": "945b754c327362bb32112ef93281846a4a61074302dced548e66210fa05ced54",
     "function:portfolio.cvar_efficient_risk": "1142ea9e3f8d154ef67b0815cf5afe8f30ba4c905aebaaa86cb5a02fc6c4491a",

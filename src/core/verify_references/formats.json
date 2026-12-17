@@ -2,21 +2,22 @@
   "unit": "formats",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT formats (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-16",
+    "date": "2026-12-17",
     "reports": [
-      "run.log"
+      "rel16-c.log"
     ],
-    "commit": "08d67f04b7",
+    "commit": "af4c9a54a4",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 222608987830716404,
+    "schema_hash": 995309779197692004,
     "new_version": true,
-    "explained": "w387-digests-moving.txt",
+    "explained": "differs16.txt",
     "unit": "formats",
-    "lanes": 11
+    "lanes": 12
   },
   "lanes": {
     "function:adapters.medimage.one_hot": "53700f8a44736fd4bed18e20fdba889c5a955b0069afa1daad6c460071a5bc86",
+    "function:identity.extras-category-codes.names": "71c43b92ddb1116c9de51c463a2200e75ff1ae05851e9666721cf4023184d60a",
     "function:identity.extras-intersect-names.three": "8162994d91d224dc65f90bf4fa46aa43be152278ca4a359e253ce77127dd55d8",
     "function:identity.extras-long-frame.ripley": "85cc8eff7bbfb36fde55653c885e6d6006a1cb8da4c77cb2d0ca8422944a55d1",
     "function:identity.extras-name-positions.mask": "fd2ab065016d13f66b2492eb081ad27d955ce06d99f144105a2677b194ab4d26",

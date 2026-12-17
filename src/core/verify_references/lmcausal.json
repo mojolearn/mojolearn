@@ -2,18 +2,18 @@
   "unit": "lmcausal",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT lmcausal (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-16",
+    "date": "2026-12-17",
     "reports": [
-      "run.log"
+      "rel16-c.log"
     ],
-    "commit": "08d67f04b7",
+    "commit": "af4c9a54a4",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 222608987830716404,
+    "schema_hash": 995309779197692004,
     "new_version": true,
-    "explained": "w387-digests-moving.txt",
+    "explained": "differs16.txt",
     "unit": "lmcausal",
-    "lanes": 25
+    "lanes": 31
   },
   "lanes": {
     "estimator:HFConfig": "c254d34dde004d9e35febfabbf67dcd4fe23fb3efec5a382a5219b738eab397b",
@@ -35,6 +35,12 @@
     "estimator:identity.psd-causal-lm-text.generate-text": "091afa8a4ff5bc36390a650f68cfcdb3b2a4de053c3e290ec5024814e93a4e7f",
     "estimator:identity.psd-causal-lm.forward": "add3ba7e21a52b2c0c1608aae7aab3d67b43cbc10bcb0ee557fce0a9dd7d7603",
     "estimator:identity.psd-causal-lm.generate": "c3c56c3af8debf17f12f0521d23b53accadbd88384473259a92dee8b32f0c3cc",
+    "estimator:identity.tokenizer-json.bpe-byte-fallback": "365826775432c29aea8b10ed64c97384fb75a42e66f77134c98761dee775e81c",
+    "estimator:identity.tokenizer-json.digits-added-holes": "2fb7e87ce81d7566f707f15efa4ed25cd76f664a9061be5874041f0068dc129f",
+    "estimator:identity.tokenizer-json.encode-batch": "269ba499e15bf082717c4a164fe28fd6e153f9a5cd8c9ef3a7d08dac9c7f6be9",
+    "estimator:identity.tokenizer-json.long-word": "6dff098ccaf3bd5005560074195d5b3e0a7a58b2605560a5b455a8741f628bab",
+    "estimator:identity.tokenizer-json.unigram-metaspace": "da68b411cd4b865419b9784495100b433acf0e44365657dabbe3bf1c7cd98b11",
+    "estimator:identity.tokenizer-json.wordpiece-bert": "5bb20b9a8d876f54d3eea2f2f15b8c8119a96ef535f71a410f594e39d38d3084",
     "function:identity.hf-tokenizer.llama3": "7de10b5b3f1a0f4d707b10a33f92045cff8d31cecb812d49c99d132603adadc2",
     "function:identity.hf-tokenizer.qwen2": "9dbecfa7fab8125c2528ebd6e7f0b66fc8515eee44e96f55f853f85849753303",
     "function:models.catalog": "29a7c14536d9163fd21cbe7badb616290df356e3754b05e645d0b6c2dd2b2b5f",

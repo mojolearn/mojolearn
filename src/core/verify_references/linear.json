@@ -2,16 +2,16 @@
   "unit": "linear",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT linear (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-16",
+    "date": "2026-12-17",
     "reports": [
-      "run.log"
+      "rel16-c.log"
     ],
-    "commit": "08d67f04b7",
+    "commit": "af4c9a54a4",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 222608987830716404,
+    "schema_hash": 995309779197692004,
     "new_version": true,
-    "explained": "w387-digests-moving.txt",
+    "explained": "differs16.txt",
     "unit": "linear",
     "lanes": 191
   },
@@ -53,7 +53,7 @@
     "estimator:identity.api.LogisticRegression.predict_log_proba": "b9b88fdb209f8e2b550967b077026c130568572162d5bcd98fcfe26c08586f1b",
     "estimator:identity.classical-float64-admission.f32": "16910ea6a4aae778ecc8ad658dc73186559e59ba5b1655ab98d692592b972b19",
     "estimator:identity.classical-float64-admission.f64": "16910ea6a4aae778ecc8ad658dc73186559e59ba5b1655ab98d692592b972b19",
-    "estimator:identity.cover2.medimage.read-image": "f954d8c3f9f4ba3ba04d042ad01fe299c6fe89e61c54006ed24f84f964c3e135",
+    "estimator:identity.cover2.medimage.read-image": "c56eb86feeb909fe1d32542ef1ef9eb2cbb5022d049e88a12601dd26292a3e5e",
     "estimator:identity.cover2.onnx-read.import": "ceecacb694cc5d837fa783d169cddcbb53f993b8cbeb7d778d3b3366e6da8cad",
     "estimator:identity.doors.lassocv-splitter": "cdfd8999f941c6018140928f910a6d90814a98d7c92ba2d249afa7c923fb4a87",
     "estimator:identity.doors.logisticcv-splitter": "49c9fad6a6573bd64be3bd1893223370b6c150963720c83d4a7ac826e0f8411a",
