@@ -305,7 +305,7 @@
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "_max_components", "axis": 0},
          "note": "lane lack-a, decision (a): the core's names form (op NAMES, no member call): `lineardiscriminantanalysis<i>` for i below _max_components (old mojolearn._prep_classify names_rule(PREFIXED, \"_max_components\", 0); old door feature_names_pack `_prefixed`); input_features is checked against n_features_in_ and not used",
          "doc": "The names of the output columns of transform: lineardiscriminantanalysis0, lineardiscriminantanalysis1, ..., one per discriminant direction. input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit.",
-         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {

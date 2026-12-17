@@ -40,7 +40,7 @@
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
          "note": "lane w28-compose: scikit-learn's FeatureUnion.get_feature_names_out: each entry that is not 'drop' asked with the input names ('passthrough': the input names), then '<name>__<feature>' (verbose_feature_names_out) or the names as they are, refused when not unique (ensemble/meta_names_run.mojo)",
          "doc": "The names of the output columns of transform, in order: each transformer that is not 'drop' gives the names of its own outputs for the input names ('passthrough' gives the input names), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit.",
-         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
@@ -92,7 +92,7 @@
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
          "note": "lane w28-compose: scikit-learn's ColumnTransformer.get_feature_names_out: each fitted entry (the remainder last, named 'remainder') asked with the names of its own columns (an entry with no column skipped; 'passthrough': those names), then the prefix rule of FeatureUnion (ensemble/meta_names_run.mojo)",
          "doc": "The names of the output columns of transform, in order: each fitted entry gives the names of its own outputs for the names of its columns ('passthrough' gives those names; the remainder is the entry named 'remainder', last), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit.",
-         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "The input feature names; None: feature_names_in_, else x0 .. x{n-1}."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},

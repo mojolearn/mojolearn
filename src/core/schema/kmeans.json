@@ -339,7 +339,7 @@
           ],
           "output": "F64"
         },
-        {"name": "get_feature_names_out", "op": "NAMES", "doc": "The names of the columns transform returns: 'kmeans0', 'kmeans1', and so on, one per cluster centre, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises an error before fit.", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `kmeans<i>` for i below cluster_centers_.shape[0] (old mojolearn.cluster)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "doc": "The names of the columns transform returns: 'kmeans0', 'kmeans1', and so on, one per cluster centre, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises an error before fit.", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `kmeans<i>` for i below cluster_centers_.shape[0] (old mojolearn.cluster)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {

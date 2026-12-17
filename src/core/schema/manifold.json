@@ -152,7 +152,7 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "get_feature_names_out", "doc": "The names of the embedding's columns, `umap0`, `umap1`, ... up to n_components - 1, as an array of str. `input_features` is only checked against the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
          "note": "lane lack-a, decision (a): the core's names form (op NAMES, no member call): `umap<i>` for i below embedding_.shape[1] (old mojolearn._umap_impl names_rule(PREFIXED, \"embedding_\", 1); old door feature_names_pack `_prefixed`); input_features is checked against n_features_in_ and not used",
-         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},

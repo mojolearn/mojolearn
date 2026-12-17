@@ -114,7 +114,7 @@
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "doc": "The names of the output columns of transform: the class name in lower case followed by the column number from 0, one per row of components_ (pca0, pca1, ... for PCA). input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit.",
-         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (old door decomp_inputs_unpack `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
@@ -227,7 +227,7 @@
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "doc": "The names of the output columns of transform: the class name in lower case followed by the column number from 0, one per row of components_ (pca0, pca1, ... for PCA). input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit.",
-         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (old door decomp_inputs_unpack `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
