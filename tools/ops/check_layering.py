@@ -28,13 +28,15 @@ string literals of every `Error(` call in a Mojo file under src/ (a `raise Error
 pieces of a concatenation across lines; comments, docstrings and `comptime assert` texts are not read), and every
 string under a schema key ending in `text` / `texts` or named `refused` / `refusal` in src/core/schema/**/*.json, may
 not hold: a record number (DEVIATION n), an IDENTITY_PATHS row, an agent task word ("lane"), RUN OWED, TODO,
-"audit", a date (YYYY-MM-DD) or a rung number. Check and test programs (a path through checks/ or tests/, or any
+"audit", a date (YYYY-MM-DD), a rung number, or a source file name: a name ending in .mojo, .py, .pyx, .cu, .cuh,
+.cpp, .hpp, .rs, .tsv or .md (`knn.mojo`, `arima.pyx:310`, `NOT_IMPLEMENTED.tsv`), or a path with a slash to a file or
+directory of the checkout, read from the checkout or its src/ (`neighbors/impl/ball_cover/`, `tools/ops/capi_units.json`;
+`n_samples/n_features` names nothing and is kept). Check and test programs (a path through checks/ or tests/, or any
 module with a `def main(`: a library module has none) are read by their authors, not by users, and are not scanned.
 Verify names its unit a lane in its own interface (verify is protected): the lane word is allowed in a file whose
 path holds `verify`, in core/multi_gpu_evidence.mojo and so in the verify schemas (verify_lanes*,
 functions/verify_commands.json). A text built
-in a named constant and raised by name is not seen (only literals inside the call are). Source file names are not in
-the word list: several hundred existing texts still name one (not yet rewritten).
+in a named constant and raised by name is not seen (only literals inside the call are).
 
 THE THREE LAYERS OF THE FLOOR (lane w55-layers, 2026-12-13; Andrew: "should we have an inner core and outer core?";
 "i think this should be the true core no? [the files every unit compiles]"). The floor is one directory of 500 files;
@@ -676,6 +678,10 @@ def walk(root, starts, workers):
 WORDS_RE = re.compile(r"\bDEVIATIONS?\b|IDENTITY_PATHS|\b[Ll]anes?\b|RUN OWED|\bTODO\b|\b[Aa]udit|"
                       r"\b20\d\d-\d\d-\d\d\b|\brung \d")
 _LANE_RE = re.compile(r"^[Ll]anes?$")
+#: a source file name (THE ERROR WORDS): a name with one of the source extensions, alone or at the end of a path
+FILE_RE = re.compile(r"(?<![\w./-])[\w./-]*\w\.(?:mojo|py|pyx|cu|cuh|cpp|hpp|rs|tsv|md)\b")
+#: a path with a slash: refused when it names a file or directory of the checkout (`_path_hits`)
+_PATH_RE = re.compile(r"(?<![\w./-])[A-Za-z_][\w.-]*(?:/[\w.-]+)+/?")
 #: the schema keys whose strings a user reads as a refusal (a key ending in text / texts, or refused / refusal)
 _TEXT_KEY_RE = re.compile(r"(?:^|_)texts?$|^refus(?:ed|al)$")
 SCHEMA_DIR = "src/core/schema"
@@ -759,17 +765,33 @@ def schema_texts(obj, inside=False, out=None):
     return out
 
 
-def _word_hits(text, lane_ok):
-    """The internal words of one text, the lane word dropped where it is allowed."""
-    return [w for w in WORDS_RE.findall(text) if not (lane_ok and _LANE_RE.match(w))]
+def _path_hits(text, root):
+    """The paths with a slash in `text` that name a file or directory of the checkout at `root` (or of its src/)."""
+    hits = []
+    for p in _PATH_RE.findall(text):
+        rel = p.rstrip("/")
+        if (root / rel).exists() or (root / SRC / rel).exists():
+            hits.append(p)
+    return hits
+
+
+def _word_hits(text, lane_ok, root=None):
+    """The internal words of one text, the lane word dropped where it is allowed; then its source file names, and,
+    with the checkout's `root`, its paths to a file or directory of the checkout."""
+    hits = [w for w in WORDS_RE.findall(text) if not (lane_ok and _LANE_RE.match(w))]
+    hits += FILE_RE.findall(text)
+    if root is not None:
+        hits += [p for p in _path_hits(text, root) if p not in hits]
+    return hits
 
 
 def _words_of(job):
     """One chunk of files: (rule, file:line, word and text) triples (a worker's unit)."""
     root, rels = job
+    root = Path(root)
     found = []
     for rel in rels:
-        path = Path(root) / rel
+        path = root / rel
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -785,7 +807,7 @@ def _words_of(job):
             except ValueError:
                 continue  # a file that is not JSON is the schema generator's finding, not this one
         for line, literal in items:
-            hits = _word_hits(literal, lane_ok)
+            hits = _word_hits(literal, lane_ok, root)
             if hits:
                 if line == 0:
                     at = text.find(hits[0])

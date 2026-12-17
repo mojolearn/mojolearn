@@ -629,6 +629,25 @@ def test_error_words_reads_the_schema_refusal_texts_only(tmp_path):
     assert words == ["2026-12-01", "DEVIATION", "lane"], words
 
 
+def test_error_words_refuses_a_source_file_name_and_a_path_of_the_checkout(tmp_path):
+    _write(tmp_path, "src/fam/impl/knn.mojo", "def h():\n    pass\n")
+    _write(tmp_path, "src/fam/run.mojo", 'def g(x: Int) raises:\n'
+           '    if x == 0:\n        raise Error("ValueError: k must be >= 1 (knn.mojo:12)")\n'
+           '    if x == 1:\n        raise Error("refused by name (arima.pyx:310)")\n'
+           '    if x == 2:\n        raise Error("see the ball cover in fam/impl/")\n'
+           '    if x == 3:\n        raise Error("n_samples/n_features must be > 1; read tokenizer.json, v1.5")\n'
+           '    if x == 4:\n        raise Error("listed in NOT_IMPLEMENTED.tsv")\n')
+    _write(tmp_path, "src/core/schema/fam.json",
+           json.dumps({"refuse_text": "p is refused (tools/ops/gen.py --record)", "doc": "x.mojo is not read"}))
+    found = [lay.line_of(v) for v in lay.error_words(tmp_path, 1)]
+    assert [f.split(" in ")[0] for f in found] == [
+        "LAYERING words src/core/schema/fam.json:1 -> tools/ops/gen.py",
+        "LAYERING words src/fam/run.mojo:3 -> knn.mojo",
+        "LAYERING words src/fam/run.mojo:5 -> arima.pyx",
+        "LAYERING words src/fam/run.mojo:7 -> fam/impl/",
+        "LAYERING words src/fam/run.mojo:11 -> NOT_IMPLEMENTED.tsv"], found
+
+
 def test_error_words_splits_files_across_workers_with_the_same_answer(tmp_path):
     for k in range(lay.WORDS_CHUNK + 3):
         _write(tmp_path, "src/fam/m%03d.mojo" % k, 'def g() raises:\n    raise Error("audit %d")\n' % k)
