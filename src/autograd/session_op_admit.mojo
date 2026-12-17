@@ -87,7 +87,7 @@ from autograd.nn_scatter import OPS_SCATTER_ADD, OPS_SEGMENT_SUM, OPS_SCATTER_ND
 from autograd.nms import OPS_NMS, OPS_NMS_COUNT
 from autograd.session_ops_resize import (
     OPS_INTERPOLATE, OPS_PIXEL_SHUFFLE, OPS_PIXEL_UNSHUFFLE, OPS_PAD_MODE, RSZ_NEAREST, RSZ_LINEAR, RSZ_BILINEAR,
-    RSZ_PAD_REFLECT, RSZ_PAD_REPLICATE,
+    RSZ_PAD_REFLECT, RSZ_PAD_REPLICATE, RSZ_PAD_CIRCULAR,
 )
 from autograd.session_resample import (
     OPS_RESAMPLE, RS_LINEAR, RS_LINEAR_AA, RS_CUBIC, RS_CUBIC_AA, RS_NEAREST_EXACT, RS_AREA,
@@ -922,9 +922,10 @@ def _pad_mode(a: SessionArgs, mode: Int, value: Int) raises -> Int:
     elif name == "replicate":
         word = RSZ_PAD_REPLICATE
     elif name == "circular":
-        raise Error("ValueError: pad: mode 'circular' is not available; use 'constant', 'reflect' or 'replicate'")
+        word = RSZ_PAD_CIRCULAR
     else:
-        raise Error("ValueError: pad: unknown mode '" + name + "'; use 'constant', 'reflect' or 'replicate'")
+        raise Error("ValueError: pad: unknown mode '" + name + "'; use 'constant', 'reflect', 'replicate' or "
+                    + "'circular'")
     var kind = a.kind(value)
     if not (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL) or a.real(
             value, "") != 0.0:

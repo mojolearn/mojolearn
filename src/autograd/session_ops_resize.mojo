@@ -28,6 +28,7 @@ from autograd.rankn_api import rn_shape
 from autograd.nn_conv import nn_upsample3d
 from autograd.nn_conv import nn_pad, nn_upsample, nn_pixel_shuffle, up_scale, NNC_PAD_REFLECT, NNC_PAD_REPLICATE
 from autograd.nn_conv_blocks import _up_out
+from autograd.rankn_layout import rankn_narrow, rankn_concat
 from autograd.session_ops_layer_sabotage import SOL_SABOTAGE_PIXEL_SHUFFLE, SOL_SABOTAGE_PIXEL_SHUFFLE_HOST
 
 comptime OPS_INTERPOLATE = 150
@@ -43,6 +44,7 @@ comptime RSZ_BILINEAR = 2
 # the pad mode words (recorded in Programs; mapped to x_cnn's words below, so a Program does not depend on them)
 comptime RSZ_PAD_REFLECT = 1
 comptime RSZ_PAD_REPLICATE = 2
+comptime RSZ_PAD_CIRCULAR = 3   # 2026-12-16: torch's 'circular' (narrow + concat, any rank)
 
 
 def _axis_value(kind: Int, axis: Int, spatial: Int, v0: Int, v1: Int, what: String) raises -> Int:
@@ -164,6 +166,35 @@ def session_pixel_shuffle[E: Exec](
         return nn_pixel_shuffle(tape, ex, x, r, unshuffle)
 
 
+def _pad_circular[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, ints: List[Int]) raises -> Tensor:
+    """torch's pad(mode='circular') over any rank (2026-12-16): along each padded axis, the last `before` slices,
+    x, then the first `after` slices (each count at most the axis's length, as torch), joined by the tape's
+    narrow and concat (one copy an axis), so the gradient of every copied slice returns to its source. ints:
+    [mode, the begin counts of every axis, the end counts] (Session.pad's ONNX order). Copies, no arithmetic: the
+    same words on every column."""
+    var nd = tape.ndim(x)
+    if len(ints) != 1 + 2 * nd:
+        raise Error("ValueError: pad: pads must list two counts for each of the tensor's " + String(nd) + " axes")
+    var y = x
+    for k in range(nd):  # driver-loop: over the tensor's axes (at most 8)
+        var before = ints[1 + k]
+        var after = ints[1 + nd + k]
+        if before == 0 and after == 0:
+            continue
+        var size = tape.dim(y, k)
+        if before < 0 or after < 0 or before > size or after > size:
+            raise Error("ValueError: pad: a 'circular' count must be between 0 and the length of the axis it pads ("
+                        + String(size) + "), got " + String(before) + " and " + String(after))
+        var parts = List[Tensor]()
+        if before > 0:
+            parts.append(rankn_narrow(tape, ex, y, k, size - before, before))
+        parts.append(y)
+        if after > 0:
+            parts.append(rankn_narrow(tape, ex, y, k, 0, after))
+        y = rankn_concat(tape, ex, parts, k)
+    return y
+
+
 def session_pad_mode[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, ints: List[Int],
 ) raises -> Tensor:
@@ -173,6 +204,8 @@ def session_pad_mode[E: Exec](
     if len(ints) < 1:
         raise Error("ops: pad takes one tensor, its mode and its pads")
     var mode = ints[0]
+    if mode == RSZ_PAD_CIRCULAR:
+        return _pad_circular(tape, ex, x, ints)
     if mode != RSZ_PAD_REFLECT and mode != RSZ_PAD_REPLICATE:
         raise Error("ValueError: pad: unknown mode word " + String(mode))
     var name = String("'reflect'") if mode == RSZ_PAD_REFLECT else String("'replicate'")
