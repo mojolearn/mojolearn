@@ -165,7 +165,7 @@ NOT_MEASURED = (
     # name and the row was dead; API_NOT_MEASURED keeps its reason for --api)
     # (the `mojolearn.Host*` row left 2026-12-17: HostForest and HostGBDT were deleted; one name per feature)
     # (the `mojolearn.host_*` row left 2026-12-17 too: no public name matches it)
-    ("mojolearn.Host*Scaler", "a scaler on the CPU; the board never times a CPU route (AGENTS.md)"),
+    # (the `mojolearn.Host*Scaler` row left 2026-12-17, lane w470: HostStandardScaler and HostMinMaxScaler were deleted)
     ("mojolearn.*.from_arrays", "makes a model from its saved arrays: loading, no fit or predict to race"),
     ("mojolearn.*.from_text", "makes a model from its text: loading, no fit or predict to race"),
     ("mojolearn.SmallByteLanguageModelTrainer.for_inference*", "makes a model from trained parameters: loading, no fit "
