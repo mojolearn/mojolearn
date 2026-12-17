@@ -118,7 +118,8 @@ def test_several_outputs_and_x_less_rows_are_read_from_a_result():
 def test_names_method_uses_the_result_names_field():
     names = method("get_feature_names_out", op="NAMES", inputs=(), form="result",
                    outputs=[{"name": "names", "kind": "data", "dtype": "text"}],
-                   params=[param("input_features", None, value="list|None", keyword_only=True, stage="call")])
+                   params=[param("input_features", None, value="list|None", keyword_only=True, stage="call",
+                                 items="text")])
     text = estimators_text(manifest(estimator(methods=[method(), names])))
     assert "_Method('T', 'get_feature_names_out', 0, outputs=('names',))" in text
     assert "return self._named(_M_T_get_feature_names_out, None, None, None, _given(" in text
@@ -684,7 +685,7 @@ def test_python_star_on_an_admission_method():
     # api-parity2-c row 1: Session.einsum(equation, *operands)
     einsum = method("einsum", op="PREDICT", inputs=(), form="result", call="admit", python_star="operands",
                     params=[param("equation", None, value="str", required=True, stage="call"),
-                            param("operands", None, value="list", required=True, stage="call")],
+                            param("operands", None, value="list", required=True, stage="call", items="any")],
                     outputs=[{"name": "result", "kind": "tensor"}])
     text = estimators_text(manifest(estimator("Session", role="spec", methods=[einsum])))
     assert "    def einsum(self, equation, *operands):" in text

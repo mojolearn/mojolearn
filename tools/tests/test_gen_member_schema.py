@@ -760,7 +760,47 @@ MOJO_TYPES = [
 
 @pytest.mark.parametrize("value,want", MOJO_TYPES, ids=[c[0] for c in MOJO_TYPES])
 def test_mojo_param_types(value, want):
-    assert mojo_template.param_type({"name": "p", "value": value}) == want
+    # (2026-12-17: a list states its items; "number" here, ignored for every other value)
+    assert mojo_template.param_type({"name": "p", "value": value, "items": "number"}) == want
+
+
+#: (2026-12-17) a list param's Mojo type by its schema items
+MOJO_LIST_TYPES = [
+    ("number", (mojo_template.LIST, "named_numbers")),
+    ("text", ("List[String]", "named_texts")),
+    ("integer_lists", ("List[List[Int64]]", "named_integer_lists")),
+    ("any", (mojo_template.MULTI, None)),
+]
+
+
+@pytest.mark.parametrize("items,want", MOJO_LIST_TYPES, ids=[c[0] for c in MOJO_LIST_TYPES])
+def test_mojo_list_types_by_items(items, want):
+    assert mojo_template.param_type({"name": "p", "value": "list", "items": items}) == want
+    assert mojo_template.param_type({"name": "p", "value": "list|None", "items": items}) == want
+
+
+def test_list_items_are_required_on_every_list_param():
+    """(2026-12-17) check_list_items: a list param states its items (one of LIST_ITEMS); a list of tensor ids, bytes
+    or tuples states them by its own key and takes none; "items" anywhere else is refused."""
+    def problems(p, t="ignored"):
+        gen._PROBLEMS.clear()
+        gen.check_list_items(p, t, "w")
+        found = list(gen._PROBLEMS)
+        gen._PROBLEMS.clear()
+        return found
+    assert problems({"value": "list", "items": "text"}) == []
+    assert problems({"value": "list|None", "items": "number"}) == []
+    assert problems({"value": "list", "items": "integer_lists"}) == []
+    assert any("states its items" in x for x in problems({"value": "list"}))            # PLANTED FAULT: none given
+    assert any("states its items" in x for x in problems({"value": "list", "items": "texts"}))  # not a word
+    assert problems({"value": "list", "list": True}, "tensor") == []
+    assert problems({"value": "list", "bytes": True}) == []
+    assert problems({"value": "list", "tuple_items": ["int", "str"]}) == []
+    assert any("items belongs" in x for x in problems({"value": "int|list", "items": "number"}))
+    assert any("items belongs" in x for x in problems({"value": "list", "bytes": True, "items": "text"}))
+    # the manifest carries them, and a list of tuples' item types
+    entry = gen.manifest_param(dict(param(), value="list", items="text", tuple_items=["int", "str"]), True)
+    assert entry["items"] == "text" and entry["tuple_items"] == ["int", "str"]
 
 
 def test_mojo_literal_fits():
@@ -1385,7 +1425,7 @@ def test_w1_method_keyword_packs():
     # option words counted by method_options; a constructor-only pack stays refused
     m = {"name": "sample", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[n]", "params": [
         param("seed", pack={"split32": 0}), param("ks", type="int_list", value="list|None", default=None,
-                                                  length=-1, pack={"count_tail": 2}),
+                                                  length=-1, pack={"count_tail": 2}, items="number"),
         param("W", type="array", value="array|None", default=None, pack={"matrix_words": 3})]}
     found = method_problems(est([]), m)
     assert not any("method keyword packs" in x for x in found), found
@@ -1460,7 +1500,8 @@ def test_w1_const_name_keeps_a_case_twin_apart():
 
 NAMES_METHOD = {"name": "get_feature_names_out", "op": "NAMES", "inputs": [],
                 "names": {"attribute": "components_", "axis": 0},
-                "params": [param("input_features", type="ignored", stage="call", value="list|None", default=None)]}
+                "params": [param("input_features", type="ignored", stage="call", value="list|None", default=None,
+                                 items="text")]}
 
 
 def test_w1_names_method():
@@ -1553,7 +1594,7 @@ def test_w2_param_keys():
     assert ('SchemaParam("psill", SCHEMA_NUMBER, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_STAGE_UNFITTED_CALL)'
             in emitted(e, 0))  # (lane schema-compact: the stages with the constructor)
     lst = param("groups", type="number_list", value="list|None", default=None, pack={"count_tail": 2}, cols_word=3,
-                datetime_word=4)
+                datetime_word=4, items="number")
     e = est([lst])
     assert problems(e) == []
     text = emitted(e)
@@ -1655,7 +1696,7 @@ def test_w2_methods_ranks_sizes_and_names():
     # audit-p3-n-autoarima B (ii): a method with a tail counts its union forms' words
     search = {"name": "search", "op": "PARTIAL_FIT", "inputs": [], "output": "self", "params": [
         param("d", type="union", value="int|None", default=None, forms=[{"accept": "int", "words": {"24": "value"}}]),
-        param("p", type="number_list", value="list", default=None, pack={"count_tail": 0})]}
+        param("p", type="number_list", value="list", default=None, pack={"count_tail": 0}, items="number")]}
     assert gen.method_options(search) == 25
 
 
@@ -1859,7 +1900,7 @@ def test_wave1_names_kinds_one_rule():
     m = {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_",
                                                                                "kind": "rule_of_old"},
          "params": [{"name": "input_features", "type": "ignored", "default": None, "kind_texts": list(NONE5),
-                     "stage": "call", "value": "list|None", "doc": "F."}]}
+                     "stage": "call", "value": "list|None", "items": "text", "doc": "F."}]}
     assert any("names kind 'rule_of_old'" in x for x in method_problems(est([], attributes=[a]), m))
 
 

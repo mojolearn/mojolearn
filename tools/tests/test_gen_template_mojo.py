@@ -907,7 +907,8 @@ def test_a_constructors_union_of_structured_forms_is_a_value():
     e = estimator(params=[_kw("centers", "array|list", required=True), _kw("only_none", "None")])
     text = render(manifest([e]))[OUT]
     assert "centers: Optional[Value] = None" in text
-    assert "only_none" not in text.split("def __init__(out self", 1)[1].split(")", 1)[0]
+    assert 'put(keys, values, "centers", centers.value().named())' in text
+    assert "only_none: " not in text   # only None is taken: no argument, the core's default holds
 
 
 def test_a_typed_method_leaving_out_a_required_parameter_fails_generation():
