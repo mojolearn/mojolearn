@@ -1,0 +1,13 @@
+diff --git a/core/archive_member_common.mojo b/core/archive_member_common.mojo
+index c0bc93f933..7fcf83cd94 100644
+--- a/core/archive_member_common.mojo
++++ b/core/archive_member_common.mojo
+@@ -473,7 +473,7 @@ def archive_value_whole(value: SchemaValue) raises:
+     core/member_param_tree.mojo `tree_check`.)"""
+     var whole = True
+     if value.kind == SCHEMA_VALUE_ARRAY:
+-        whole = (value.cols >= 0 and (value.cols == 0 or len(value.numbers) % value.cols == 0)
++        whole = (value.cols >= 0  # SABOTAGE faults-safe-input-value-whole (lane w460, 2026-12-17): an array of broken rows is taken (both columns)
+                  and (len(value.exact) == 0 or len(value.exact) == len(value.numbers)))
+     elif value.kind == SCHEMA_VALUE_DICT:
+         whole = (len(value.keys) <= len(value.numbers) and (len(value.texts) == 0 or len(value.texts) >= len(value.keys)))

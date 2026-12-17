@@ -57,7 +57,7 @@
    "modules": ["core/native_archive_unicode_names.mojo"]},
   {"service": "host-kernels",
    "doc": "small host bodies the archive codec calls (declared so that the codec can be closed; not closed themselves)",
-   "modules": ["core/hotpath_impl.mojo", "core/sequence_array_format.mojo", "core/host_archive_impl.mojo", "core/host_archive_native_run.mojo"]},
+   "modules": ["core/hotpath_impl.mojo", "core/sequence_array_format.mojo", "core/host_archive_impl.mojo", "core/host_archive_native_run.mojo", "core/checked_size.mojo"]},
   {"service": "model-file",
    "doc": "what every format's save and load BODY imports (the reader, the writer, ArchiveLoad). The load TAIL, which calls the host door, is core/archive_load_state.mojo and is imported only by the modules that run a load",
    "modules": ["core/archive_member_common.mojo"],

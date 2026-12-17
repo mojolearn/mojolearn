@@ -176,6 +176,7 @@ from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_t
 from core.member_present import MEMBER_TEXT_OBJECTS  # lane w15-audit (item 2): the TEXT classes' form in LABELS
 from core.member_lent import lent_len, lent_f64_ptr  # a LENT value's elements, saved where they are (lane care-members)
 from core.member_lent import lent_is_f32  # lane parity-wiring (PW-4): a float32 view
+from core.member_lent import lent_family_reads  # a nested state's words never name memory (`_words_own_memory`)
 from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
@@ -211,6 +212,10 @@ from core.archive_member_common import (
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text, archive_named_value,
 )
 from core.archive_member_common import archive_schema_has  # lane w90a-forward: a class that takes no device
+from core.archive_member_common import archive_value_whole, archive_shape_whole
+from core.checked_size import checked_indices
+from core.member_param_tree import SCHEMA_VALUE_TREE, tree_check
+from core.member_schema_types import SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_MATRIX_WORDS
 # lane meta-rest (THE FOREIGN CHILD): the other library's bytes of a foreign nested META, and the pairs that name it
 from core.column_forward import (
     column_forward_owned, column_forward_bytes, column_forward_load, column_forward_free,
@@ -244,6 +249,8 @@ comptime META_LABELS_DTYPE_FROM = 3
 #: The deepest nesting a file may hold (a NAMED's nested settings and a MEMBER's nested states each count one level
 #: per CHILD; a Pipeline-free three-deep meta-estimator needs five).
 comptime META_ARCHIVE_DEPTH_CAP = 10
+#: The most FOREIGN nodes inside one another (`_foreign_inside`: no library writes more than two).
+comptime META_FOREIGN_DEPTH_CAP = 4
 comptime _MARK_DROP = -1
 comptime _MARK_PASSTHROUGH = -2
 comptime _MARK_NONE = 0
@@ -333,11 +340,12 @@ def meta_model_file_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: I
     return meta_archive_save(plan, record, state)
 
 
-def meta_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
+def meta_model_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) raises -> MemberNamed:
     """mojolearn_model_load's body: a META file (its first 16 bytes) is loaded here (`meta_archive_load`), any other
-    format by core/archive_member_entry.mojo `archive_model_load`. The caller mints the state's handle."""
+    format by core/archive_member_entry.mojo `archive_model_load`. The caller mints the state's handle. `foreign`: the FOREIGN
+    nodes the bytes are inside of (`_foreign_inside`)."""
     if _tagged(bytes, length):
-        return meta_archive_load(bytes, length, device)
+        return meta_archive_load(bytes, length, device, foreign)
     return archive_model_load(bytes, length, device)
 
 
@@ -552,7 +560,8 @@ def meta_state_class(bytes: Int, length: Int) raises -> String:
     return r.text("the class")
 
 
-def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi: Int) raises -> MemberNamed:
+def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi: Int,
+                    foreign: Int = 0) raises -> MemberNamed:
     """A state from a STATE BLOB (`meta_state_bytes`; borrowed for the call), made on `device` (MOJOLEARN_DEVICE_*;
     ARCHIVE_DEVICE_DEFAULT: the device the saved state's own `device` setting named, as Python's unpickle made it
     from its parameters). `expected`: the class the caller restores into ("" any class): a blob of another class is
@@ -563,6 +572,7 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
         raise Error("ValueError: mojolearn: the bytes are not a mojolearn state blob (they start with "
             + "\"mojolearn-state1\" and hold at least 80 bytes; got " + String(length) + ")")
     var r = _Reader(bytes, 16, length)
+    r.foreign = foreign
     var version = r.word("the version")
     if version != STATE_BLOB_VERSION:
         raise Error("ValueError: mojolearn: the state blob is version " + String(version) + "; this library reads "
@@ -595,7 +605,7 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     var dev = device
     if dev == ARCHIVE_DEVICE_DEFAULT and (saved_device == ARCHIVE_DEVICE_GPU or saved_device == ARCHIVE_DEVICE_CPU):
         dev = saved_device
-    var made = meta_model_load(inner, n, dev)
+    var made = meta_model_load(inner, n, dev, foreign)
     if member_host_class(made.record) != name:
         var held = member_host_class(made.record)
         _free_made(made)
@@ -1200,12 +1210,14 @@ struct _Reader(Movable):
     var pos: Int
     var end: Int
     var version: Int
+    var foreign: Int  # how many FOREIGN nodes the bytes are inside of (`_foreign_inside`)
 
     def __init__(out self, base: Int, pos: Int, end: Int):
         self.base = base
         self.pos = pos
         self.end = end
         self.version = META_ARCHIVE_VERSION
+        self.foreign = 0
 
     def need(self, count: Int, what: String) raises:
         if count < 0 or count > self.end - self.pos:
@@ -1294,6 +1306,7 @@ struct _Reader(Movable):
                 + String(at) + " says " + String(length) + " bytes, " + String(self.end - self.pos) + " remain")
         var sub = _Reader(self.base, self.pos, self.pos + length)
         sub.version = self.version
+        sub.foreign = self.foreign
         self.pos += length
         return sub^
 
@@ -1302,6 +1315,17 @@ def _depth(depth: Int) raises:
     if depth > META_ARCHIVE_DEPTH_CAP:
         raise Error("ValueError: mojolearn: the model bytes nest deeper than " + String(META_ARCHIVE_DEPTH_CAP)
             + " levels of nested estimators (a damaged or hostile file)")
+
+
+def _foreign_inside(r: _Reader) raises -> Int:
+    """The FOREIGN nodes the bytes of the node just read are inside of. A FOREIGN node holds a whole file, whose depth
+    starts at 0 again, so the nodes are counted on their own: a library writes one only for a library it forwards to
+    (fast GPU, then identical GPU, then CPU: core/column_forward.mojo), so a saved file holds at most two inside one
+    another, and a file nested past META_FOREIGN_DEPTH_CAP is refused before the stack grows with it."""
+    if r.foreign >= META_FOREIGN_DEPTH_CAP:
+        raise Error("ValueError: mojolearn: the model bytes nest more than " + String(META_FOREIGN_DEPTH_CAP)
+            + " nested estimators of other libraries inside one another (a damaged or hostile file)")
+    return r.foreign + 1
 
 
 # ------------------------------------------------------------------ THE SAVE
@@ -1918,7 +1942,7 @@ def _save_view(mut w: _Writer, block: MemberMatrix, plan: MemberPlan, name: Int)
 # ------------------------------------------------------------------ THE LOAD
 
 
-def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
+def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) raises -> MemberNamed:
     """A fitted META state from "mojolearn-meta-1" bytes (borrowed for the call: every block is copied in by its
     member's IMPORT), made on `device` (MOJOLEARN_DEVICE_*, as mojolearn_model_load takes it: given to the top
     estimator as its `device` parameter). The caller mints its handle. Refused in words (module note); a refusal frees
@@ -1933,6 +1957,7 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
             + "; this library reads versions " + String(META_ARCHIVE_VERSION_OLDEST) + " to "
             + String(META_ARCHIVE_VERSION))
     r.version = version  # a version 2 file's fitted NAMEDs hold no label dtype word (`_load_fit`)
+    r.foreign = foreign
     var total = r.word("the file length")
     if total != length:
         raise Error("ValueError: mojolearn: the model bytes hold " + String(length) + " bytes; the file says "
@@ -1999,6 +2024,8 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
         var head = _read_head(r, depth)
         if not head.present:
             raise Error("ValueError: mojolearn: the model bytes hold no fitted state for the " + made.record.name)
+        _labels_whole(made.record.name, labels, head)
+        archive_shape_whole(shape)
         _load_member(r, head, made.plan, made.state, depth)
         made.record.forget_fit()
         made.record.fitted = True
@@ -2018,6 +2045,24 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
     except error:
         _free_made(made)
         raise error^
+
+
+def _labels_whole(name: String, labels: List[MemberLabels], head: _Head) raises:
+    """The saved class labels name every class the saved state has: predict reads label `code` for a class code below
+    the state's class count, with no test a row. One output: `head.classes`; several with their own counts
+    (`head.counts`): one table each. (A META of several outputs keeps its counts in its own walk, not in the head.)
+    A few compares, once per fitted node of a load."""
+    var whole = True
+    if len(labels) == 1:
+        whole = labels[0].count() >= head.classes
+    elif len(labels) > 1 and len(head.counts) > 0:
+        whole = len(labels) == len(head.counts)
+        if whole:
+            for j in range(len(labels)):  # small-loop(the outputs)
+                whole = whole and labels[j].count() >= head.counts[j]
+    if not whole:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: the " + name + " holds fewer class labels than "
+            + "classes")
 
 
 def _held_family(family: Int) -> Bool:
@@ -2135,7 +2180,12 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
             s.values.append(value^)
         var g = r.count("the grid entries", 8)
         for _ in range(g):  # small-loop(the grid entries of one search)
-            s.grid_dicts.append(r.word("a grid dict index"))
+            var d = r.word("a grid dict index")
+            if d < 0 or d > r.end:
+                # a grid is laid out dict by dict up to its greatest index (model_selection/split_grid.mojo; an index
+                # no entry names is an empty dict): never more of them than the file has bytes
+                raise Error("ValueError: mojolearn: the model bytes are malformed: grid dict index " + String(d))
+            s.grid_dicts.append(d)
             s.grid_keys.append(r.text("a grid key"))
             var c = r.count("a grid entry's values", 8)
             s.grid_counts.append(c)
@@ -2149,10 +2199,30 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
         if len(s.fold_train_ends) != len(s.fold_test_ends):
             raise Error("ValueError: mojolearn: the model bytes are malformed: the folds need a train and a test side "
                 + "each")
+        _folds_whole(s.fold_train, s.fold_train_ends)
+        _folds_whole(s.fold_test, s.fold_test_ends)
     except error:
         _free_handles(s.children)
         raise error^
     return s^
+
+
+def _folds_whole(rows: List[Int64], ends: List[Int]) raises:
+    """One side of the saved folds: each fold ends at or after the one before, the last at the last row, and no row
+    number is negative (what core/member_host_door.mojo `member_host_folds` refuses of a caller's folds), so a fit
+    slices the rows by these ends freely. Once per load: one pass over the ends, one over the rows (`checked_indices`)."""
+    var at = 0
+    for k in range(len(ends)):  # small-loop(the saved folds)
+        if ends[k] < at or ends[k] > len(rows):
+            raise Error("ValueError: mojolearn: the model bytes are malformed: fold " + String(k) + " ends at row "
+                + String(ends[k]) + " of " + String(len(rows)) + ", after " + String(at))
+        at = ends[k]
+    if at != len(rows):
+        raise Error("ValueError: mojolearn: the model bytes are malformed: the folds hold " + String(at) + " of "
+            + String(len(rows)) + " saved rows")
+    checked_indices[DType.int64](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(rows.unsafe_ptr())),
+                                 len(rows), 0, Int.MAX, "a saved fold")
+    _ = len(rows)  # read through its address above
 
 
 def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators: Bool,
@@ -2199,10 +2269,14 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
             v.nested.append(_nested_of(handle))
         else:
             raise Error("ValueError: mojolearn: the model bytes are malformed: nested estimator mark " + String(mark))
-    if kind == SCHEMA_VALUE_ESTIMATOR and len(v.handles) > 0:
-        v.integer = v.handles[0]
+    if kind == SCHEMA_VALUE_ESTIMATOR:
+        # the state made here, never a handle number of the file
+        v.integer = v.handles[0] if len(v.handles) > 0 else Int64(0)
     elif kind == SCHEMA_VALUE_ESTIMATOR_LIST:
         v.integer = Int64(len(v.handles))
+    elif kind == SCHEMA_VALUE_TREE:
+        tree_check(v)
+    archive_value_whole(v)
     return v^
 
 
@@ -2251,16 +2325,17 @@ def _load_foreign_value(mut r: _Reader) raises -> Int:
     the library that wrote it (forwarded mojolearn_state_load; this library's own `meta_state_load` when the word is its
     own); its handle (freed with the parent's other children, `_free_handles`). Once per such nested estimator."""
     var node = _Foreign(r)
+    var inside = _foreign_inside(r)
     node.reachable()
     if not node.own():
         return column_forward_load(node.library, COLUMN_FORWARD_STATE_LOAD_ENTRY, node.address, node.length)
-    return _own_blob_state(node.address, node.length)
+    return _own_blob_state(node.address, node.length, inside)
 
 
-def _own_blob_state(address: Int, length: Int) raises -> Int:
+def _own_blob_state(address: Int, length: Int, foreign: Int = 0) raises -> Int:
     """A state blob of THIS library made back into a minted C state (`meta_state_load`, then the mint); its handle.
     Once per such nested estimator."""
-    var made = meta_state_load(address, length, ARCHIVE_DEVICE_DEFAULT, String(""), COLUMN_FORWARD_ABI_VERSION)
+    var made = meta_state_load(address, length, ARCHIVE_DEVICE_DEFAULT, String(""), COLUMN_FORWARD_ABI_VERSION, foreign)
     return _mint_kept(made^)  # lane w60a-live-state: the nested states a load kept held by the minted state
 
 
@@ -2320,6 +2395,7 @@ def _load_foreign_nested(mut r: _Reader, state: Int, u: Int, mut plan: MemberPla
     and that state freed in its library. Answers the fitted member state: the META's IMPORT takes it. A refusal frees
     what it made. Once per such nested state of a load."""
     var node = _Foreign(r)
+    var inside = _foreign_inside(r)
     node.reachable()
     if node.family != MEMBER_FAMILY_ENSEMBLE:
         raise Error("ValueError: mojolearn: the model bytes are malformed: a nested state of another library is member "
@@ -2334,7 +2410,7 @@ def _load_foreign_nested(mut r: _Reader, state: Int, u: Int, mut plan: MemberPla
         plan = seam_meta_state_nested_plan(state, u, node.family, node.kind)
     var kept = 0
     if node.own():
-        var made = meta_archive_load(node.address, node.length, ARCHIVE_DEVICE_DEFAULT)
+        var made = meta_archive_load(node.address, node.length, ARCHIVE_DEVICE_DEFAULT, inside)
         try:
             _same_member(made.plan, plan)
             var spare = member_call_of(made.plan)
@@ -2654,6 +2730,28 @@ struct _Head(Movable):
         self.present = False
 
 
+def _words_own_memory(head: _Head) raises:
+    """A nested state's NEW words come from the file, so they may not be words a member reads as the ADDRESS of a
+    caller's array (core/member_lent.mojo: the mixed models, state-space, kriging and neural-block families). A class
+    of those families that takes an array at construction is not fitted inside a meta-estimator (its data are its
+    constructor's, its fit takes no X), so no saved file holds one there; one that takes none (VariogramModel) has no such
+    word. Two compares per nested state, once per load; a scan of the class's parameters for those families only."""
+    if not (lent_family_reads(head.family, SCHEMA_PACK_COUNT_TAIL)
+            or lent_family_reads(head.family, SCHEMA_PACK_MATRIX_WORDS)):
+        return
+    var index = schema_find(head.name) if head.name.byte_length() > 0 else -1
+    var arrays = index < 0
+    if index >= 0:
+        ref e = schema_estimator_ref(index)[]
+        for p in range(len(e.params)):  # small-loop(the parameters of one class)
+            if e.params[p].pack == SCHEMA_PACK_COUNT_TAIL or e.params[p].pack == SCHEMA_PACK_MATRIX_WORDS:
+                arrays = True
+                break
+    if arrays:
+        raise Error("ValueError: mojolearn: the model bytes hold a nested state of member family " + String(head.family)
+            + ", which no meta-estimator fits (a damaged or hostile file)")
+
+
 def _read_head(mut r: _Reader, depth: Int) raises -> _Head:
     """A MEMBER's head, its class checked FIRST: a named class must be one this library describes, of the family and
     kind the file names."""
@@ -2697,6 +2795,10 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
         raise Error("ValueError: mojolearn: the model bytes hold a state with no fitted block")
     var nested_words = List[List[Float64]]()
     var counts = head.counts.copy()
+    if len(counts) > 0:
+        # a closing 0: a member reads as many counts as ITS blocks say it has outputs and refuses a count below 1, so a
+        # file whose blocks say more outputs than it has counts ends there
+        counts.append(0)
     for i in range(count):  # small-loop(the fitted blocks of one state)
         var name = r.word("a block name")
         var form = r.word("a block form")
@@ -2747,6 +2849,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                             + String(mark))
                     var sub = r.child("a nested state", depth + 1)
                     var child = _read_head(sub, depth + 1)
+                    _words_own_memory(child)
                     nested_words.append(child.words.copy())
                     if not child.present:
                         # no state (a search fitted with refit=False): the META takes handle 0 there

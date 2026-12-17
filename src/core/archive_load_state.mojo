@@ -149,6 +149,10 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 raise Error(failed)
         else:
             var count = len(load.blocks)
+            # each output's class count and a closing 0: a member reads as many as ITS blocks say it has outputs and
+            # refuses a count below 1, so a file whose blocks say more outputs than it has counts ends there
+            var handed_counts = load.class_counts.copy()
+            handed_counts.append(0)
             for i in range(count):  # driver-loop: over the format's fitted blocks (a handful), in import order
                 ref item = load.blocks[i]
                 var call = MemberCall(made.plan.route, made.state)
@@ -156,10 +160,10 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 call.flags = (MEMBER_IMPORT_DONE | load.done_flags) if i == count - 1 else 0
                 call.classes = load.classes if i == count - 1 else 0
                 if i == count - 1 and len(load.class_counts) > 0:
-                    call.class_counts = Int(load.class_counts.unsafe_ptr())  # several outputs (labels-2d)
+                    call.class_counts = Int(handed_counts.unsafe_ptr())  # several outputs (labels-2d)
                 call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
                 _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
-            _ = len(load.class_counts)  # read by the completing import through its address
+            _ = len(handed_counts)  # read by the completing import through its address
             for i in range(len(load.after)):  # driver-loop: over the words imported after completion (none or one)
                 ref item = load.after[i]
                 var call = MemberCall(made.plan.route, made.state)
@@ -183,6 +187,9 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
             var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(load.labels.unsafe_ptr()))
             var at = 0
             for j in range(len(load.class_counts)):  # small-loop(the saved outputs)
+                if load.class_counts[j] < 0 or load.class_counts[j] > load.labels_count - at:  # once an output
+                    raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count)
+                        + " labels, fewer than their saved classes")
                 var one = List[UInt64](capacity=load.class_counts[j])
                 for c in range(load.class_counts[j]):  # small-loop(one output's classes, once per load)
                     one.append(words[at + c])
