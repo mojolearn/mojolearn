@@ -155,7 +155,9 @@ from core.sha256_file import sha256_file
 # lane w58-finish (2026-12-13): the leaf of the two unpacks (was x_decomp/linalg_host_impl.mojo, which made this module's
 # unit compile the Cholesky, QR, SVD, GEMM and int15 host entries for two functions; the same functions, direct calls)
 from x_decomp.lowbit_host_run import from_bf16_host_run, dequantize_int8_host_run
-from training.byte_lm_config import ByteConfig
+from training.byte_lm_config import ByteConfig, byte_nonfinite_logit_text
+from core.nan_canon import NAN_CANON_BITS, NAN_CANON_ON  # audit w452a: the loss's one NaN word
+from core.host_finite_scan import host_all_finite_f32  # audit w452a: the CPU column's non-finite logit refusal
 from training.byte_lm_host_dispatch import byte_host_operation
 from training.byte_lm_glue_abi import (
     BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, BG_VENDOR, byte_lm_glue_read_text, byte_lm_glue_read_int,
@@ -846,7 +848,10 @@ def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch:
 def _token_refusal(error: Error, vocab: Int) -> Error:
     """One text on every route (the door's lane gs-fix-2 rule)."""
     var text = String(error)
-    if not text.startswith("ValueError:") and text.find(BYTE_CORE_TOKEN_REFUSAL) >= 0:
+    # audit w452a: the CPU column's host session refuses the same ids (a -100 target too: a training step admits no
+    # ignored target on either column) in its own words, "token id outside [0, vocab)"; both now give the one text
+    if not text.startswith("ValueError:") and (text.find(BYTE_CORE_TOKEN_REFUSAL) >= 0
+                                                or text.find("byte LM: token id outside [0, vocab)") >= 0):
         return Error("ValueError: byte LM: token id outside [0, vocab), vocab = " + String(vocab))
     # the door's ladder answers a bare core text as ValueError (the host session's "byte LM: token id outside
     # [0, vocab)"); a refusal of the C library names its class first
@@ -1780,7 +1785,12 @@ def _inference_method(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     if query == LM_Q_INF_LOSS_BITS or query == LM_Q_INF_SHA256:
         return _inference_query(state, call, query)
     if query == LM_Q_CLOSE:
-        return 0.0  # nothing is open: no session, no device state between calls
+        # audit w452a: a GPU column keeps the parameters on the device (training/byte_lm_inference.mojo); close
+        # releases them, as a trainer's close releases its session, and the next call uploads them once again (was
+        # "nothing is open", which the kept parameters made untrue). Nothing on the CPU column
+        var c = _InferencePtr(unsafe_from_address=_cell(state)[].address)
+        byte_core_inference_close(c[].entries, c[].device)
+        return 0.0
     raise Error("AttributeError: query " + String(query) + _NO_OPTIMIZER)
 
 
@@ -1860,6 +1870,12 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
             # the loss on the kept device parameters: a forward and the loss, no moments (operation 15)
             bits = Int(bitcast[DType.uint32](byte_core_inference_loss(
                 c[].entries, c[].device, words, Int(c[].parameters.unsafe_ptr()), token_address)))
+        # audit w452a (Andrew, 2026-12-17): a NaN loss (every target ignored, or a non-finite forward) is an answer on
+        # every column, as PyTorch's; its word is the one NaN word (core/nan_canon.mojo), in loss_bits too (an integer
+        # the publishing pass never reads). One compare a loss
+        comptime if NAN_CANON_ON:
+            if (UInt32(bits) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+                bits = Int(NAN_CANON_BITS)
         if query == LM_Q_INF_LOSS:
             result = Float64(bitcast[DType.float32](UInt32(bits)))
         else:
@@ -1897,11 +1913,11 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
                                                     BYTE_LM_ANSWER_NEXT, batch, length)
             if picked != batch:
                 raise Error("RuntimeError: byte LM wrote an unexpected number of next bytes")
-            var chosen = byte_core_next_indices(Int(c[].next.unsafe_ptr()), True, sizes, batch, length, vocab)
+            # audit w452a (hot path): the picked int32 words widened straight into the kept block (was a List[Int64]
+            # built per call by `byte_core_next_indices`, then copied into the block)
             var base_next = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
-            unsafe_memcpy(dest=_I64P(unsafe_from_address=base_next),
-                          src=_I64P(unsafe_from_address=Int(chosen.unsafe_ptr())), count=batch)
-            _ = chosen^
+            for row in range(batch):  # small-loop(batch: the device's greedy output as int64)
+                _I64P(unsafe_from_address=base_next)[row] = Int64(c[].next[row])
             return result
         var block = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
         c[].blocks.steps[LM_B_LOGITS] = length
@@ -1927,6 +1943,15 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         var written = byte_host_operation(0, addresses, words, List[Float64]())
         if written != expected:
             raise Error("RuntimeError: byte LM wrote an unexpected number of logits")
+        # audit w452a: a non-finite logit is refused, as every GPU route refuses it (its device scan of the whole
+        # [batch, length, vocab] before the answer, training/byte_lm_logits.mojo `_logits_answer`) and as the CPU
+        # column's trainer dispatch refuses it; was answered here, so the columns differed. The same text and flat
+        # index. A scan over the host's cores, then a walk for the index on the refusal path only
+        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=target), expected):
+            var logits_at = _F32P(unsafe_from_address=target)
+            for i in range(expected):  # small-loop(refusal path only: the first non-finite logit's index)
+                if (bitcast[DType.uint32](logits_at[i]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
+                    raise Error(byte_nonfinite_logit_text(i))  # (the GPU routes' bare text)
         if query == LM_Q_INF_NEXT_BYTES:
             var indices = byte_core_next_indices(Int(c[].logits.unsafe_ptr()), False, sizes, batch, length, vocab)
             var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)

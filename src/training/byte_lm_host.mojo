@@ -62,7 +62,8 @@ from embedding.checks.embedding_oracle import EmbConfig, emb_forward_oracle, ref
 from gemm.host.neural_gemm import GhrPtr
 from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE, OP_NT
 from gemm.host.neural_gemm import gemm_oracle
-from training.byte_lm_config import ByteConfig
+from training.byte_lm_config import ByteConfig, byte_loss_unignored, byte_nonfinite_logit_text
+from core.nan_canon import NAN_CANON_BITS  # audit w452a: an all-ignored loss is the one NaN word
 from training.chunked_lm_head_gemm_host import byte_chunked_head_forward
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
@@ -886,6 +887,11 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
                 row_ids_ts[t] = inputs[r * length + t]
             var hidden_ts = hidden_par(held, ropes, row_ids_ts, length, dims_ts, layers, workers_nb)
             gemm_w(hidden_ts, held[0][head_index], vocab, config.d_model, length - 1, length, last_ts, reverse)
+            # audit w452a: a non-finite logit of the row's last position is refused, in the GPU's words and flat index
+            # (the logits this route skips are not computed: see the result note of lane w452a)
+            for j in range(vocab):  # small-loop(the row's last logits, one compare each)
+                if (bitcast[DType.uint32](last_ts[j]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
+                    raise Error(byte_nonfinite_logit_text((r * length + length - 1) * vocab + j))
             var best = 0
             for j in range(1, vocab):
                 if last_ts[j] > last_ts[best]:
@@ -923,6 +929,15 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
                 var hidden = hidden_fast(tp[], rp[], row_ids, length, dims, layers)
                 gemm_w(hidden, tp[][head_index], vocab, c_dm,
                              length - 1, length, last, reverse)
+                # audit w452a: a non-finite last logit: 2 + its flat index for the join to refuse in the GPU's words
+                var bad = -1
+                for j in range(vocab):  # small-loop(the row's last logits, one compare each)
+                    if (bitcast[DType.uint32](last[j]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
+                        bad = (r * length + length - 1) * vocab + j
+                        break
+                if bad >= 0:
+                    fp.unsafe_store(c, 2 + bad)
+                    return
                 var best = 0
                 for j in range(1, vocab):
                     if last[j] > last[best]:
@@ -937,7 +952,9 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
         host_parallelize(_row_task, tasks)
     _ = held^
     _ = ropes^
-    for c in range(tasks):
+    for c in range(tasks):  # small-loop(the chunks, in row order: the first refusal is the lowest flat index)
+        if failed[c] >= 2:
+            raise Error(byte_nonfinite_logit_text(failed[c] - 2))
         if failed[c] != 0:
             raise Error("byte LM host: threaded next-byte chunk " + String(c) + " raised")
     return out^
@@ -967,6 +984,12 @@ def byte_host_loss(params: List[Float32], ids: List[Int32], config: ByteConfig,
         for li in range(l):
             inputs.append(ids[bi * (l + 1) + li])
             targets.append(ids[bi * (l + 1) + li + 1])
+    # audit w452a (Andrew, 2026-12-17): a batch whose every target is ignored (-100) has the loss NaN on every column,
+    # as PyTorch answers, published as the one NaN word; was `ce_divisor`'s MEAN refusal on the CPU column while the GPU
+    # refused it as non-finite. The GPU's inference loss answers the same (training/byte_lm_inference.mojo). A training
+    # step never gets here with -100 (its token admission refuses every id outside [0, vocab) on both columns)
+    if byte_loss_unignored(ids, b, l) == 0:
+        return bitcast[DType.float32](NAN_CANON_BITS)
     if config.chunked_lm_head_v2:
         _validate_logits_inputs(params,inputs,b,l,config)
         var hidden = _byte_host_hidden(params,inputs,b,l,config)
