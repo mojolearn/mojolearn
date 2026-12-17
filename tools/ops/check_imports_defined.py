@@ -30,7 +30,8 @@ SRC = 'src'
 HOOKS_PREFIX = 'core.split_hooks_'
 #: generated tables whose names are fixed in the generator's text: module -> generator (repository-relative)
 STATIC_GENERATORS = dict({mod: gs.GENERATED[rel][0] for mod, rel in gs.GENERATED_MODULES.items()},
-                         **{'core.unicode_printable_generated': 'tools/tokenizer/gen_unicode_printable.py'})
+                         **{'core.unicode_printable_generated': 'tools/tokenizer/gen_unicode_printable.py',
+                            'tokenizer.impl.unicode_steps_generated': 'tools/tokenizer/gen_unicode_steps.py'})
 #: the split build's three map modules (capi_split.py SPLIT_NAMES, SPLIT_FAMILIES, SPLIT_TABLES)
 SPLIT_MODULES = ('core.split_unit_names', 'core.split_unit_map_families', 'core.split_unit_map_tables')
 FRAMEWORK_TABLES = 'formats.framework_tables_data'

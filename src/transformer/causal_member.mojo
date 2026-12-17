@@ -2060,7 +2060,7 @@ def _export_tokenizer(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
     if k == 0:
         _text_view(slot, call, t[].pattern, True)
     elif k == 1:
-        _text_view(slot, call, String("NFC"), t[].nfc)
+        _text_view(slot, call, t[].normalizer, t[].normalizer.byte_length() > 0)
     elif k == 2:
         _text_view(slot, call, t[].source, True)
     elif k == 3:

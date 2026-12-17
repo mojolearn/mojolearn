@@ -167,6 +167,36 @@ def test_a_long_text_matches_the_host_column() raises:
         vocab_gpu_free(handle)
 
 
+def test_long_whitespace_beside_added_tokens_matches_the_host_column() raises:
+    """Runs of thousands of whitespace characters of one to three bytes around tokens that take the whitespace before
+    them (`<m>`), after them (`<r>`) or both (`<lr>`): a run is read from scans, never walked by a thread. Beside a run
+    cut short by another token, a letter, and the ends of the text; words of more than 512 letters between them."""
+    var gaps: List[String] = [" ", chr(0x3000), chr(0xA0) + "\n", "\t " + chr(0x2003)]
+    var parts: List[String] = ["the", "<m>", "<r>", "x<lr>", "<m><lr>", "aa", "<r>he"]
+    var text = List[UInt8]()
+    for g in range(len(gaps)):
+        var gap = string_bytes(gaps[g])
+        for p in range(len(parts)):
+            for _ in range(700 + 100 * p):
+                for i in range(len(gap)):
+                    text.append(gap[i])
+            var part = string_bytes(parts[p])
+            for i in range(len(part)):
+                text.append(part[i])
+        for i in range(900):
+            text.append(UInt8(104 if i % 3 == 1 else (101 if i % 3 == 2 else 116)))
+    for _ in range(3000):
+        text.append(UInt8(0x20))
+    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    for p in range(len(patterns)):
+        for d in range(2):
+            var tok = _tokenizer(patterns[p], DIGITS_INDIVIDUAL if d == 1 else DIGITS_NONE)
+            var handle = _load(tok)
+            _check(tok, handle, text, False)
+            _check(tok, handle, text, True)
+            vocab_gpu_free(handle)
+
+
 def test_the_pair_rule_matches_the_host_column() raises:
     """THE PAIR RULE (tokenizer/impl/ranks.mojo `RankTable.prio`, a tokenizer.json whose ids do not follow its merges:
     FacebookAI/roberta-base): the merged tokens' merge positions REVERSED against their ids (the later id merges

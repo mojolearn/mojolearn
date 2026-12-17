@@ -47,7 +47,7 @@ from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWE
 from tokenizer.fast.bpe_device import BPE_TPB, S_LEN, S_TOTAL
 from tokenizer.gpu.bpe_gpu import (
     CL_L, CL_N, CL_O, CL_S, CL_X, I32P, I64P, U8P, BpeGpuClasses, bpe_gpu_ctx, gpu_unit_kernel,
-    gpu_start_kernel, _gtid, _blocks, _doc_of, _decode_cp, _width, _prev_unit, _up8, _up64, _p8, _p32, _p64, _scan,
+    gpu_start_kernel, gpu_cut_runpos_kernel, _gtid, _blocks, _doc_of, _decode_cp, _width, _prev_unit, _up8, _up64, _p8, _p32, _p64, _scan,
 )
 
 
@@ -69,15 +69,6 @@ def gpu_cut_runflag_kernel(ustart: U8P, ucls: U8P, offs: I64P, ndocs: Int64, n: 
     var k = Int(ucls[b])
     var start = q < 0 or k == CL_X or Int(ucls[q]) != k
     flag.unsafe_store(b, Int32(1) if start else Int32(0))
-
-
-def gpu_cut_runpos_kernel(flag: I32P, pfx: I32P, n: Int64, runpos: I32P):
-    """One thread per byte: run r's first byte at runpos[r]."""
-    var b = _gtid()
-    if b >= Int(n):
-        return
-    if flag[b] != 0:
-        runpos.unsafe_store(Int(pfx[b]), Int32(b))
 
 
 def gpu_cut_runinfo_kernel(

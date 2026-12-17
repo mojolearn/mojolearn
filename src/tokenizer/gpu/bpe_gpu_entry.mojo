@@ -23,6 +23,8 @@ document lengths and offsets (driver loops before the upload) and the longest-to
 vocabulary once per tokenizer.
 """
 from std.memory import alloc
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_workers
 from tokenizer.encoding import BpeTokenizer
 from tokenizer.impl.ranks import parse_rank_table
 from tokenizer.impl.unicode_class import builtin_unicode_classes
@@ -41,11 +43,15 @@ struct BpeGpuState(Movable):
     var tok: Optional[BpeTokenizer]
     var table: Optional[BpeGpuTable]
     var max_token_bytes: Int
+    var ranks_rise: Bool
+    """tokenizer/impl/ranks.mojo `ranks_rise`, read once at load: False, encode runs on the host's cores (the GPU's
+    rounds over a long word are bounded only for a table with it); decode stays on the device."""
 
     def __init__(out self):
         self.tok = Optional[BpeTokenizer]()
         self.table = Optional[BpeGpuTable]()
         self.max_token_bytes = 0
+        self.ranks_rise = True
 
 
 struct BpeGpuTrained(Movable):
@@ -95,6 +101,7 @@ def bpe_gpu_handle_load(text_address: Int, nbytes: Int) raises -> Int:
     for k in range(len(tok.ranks.length)):  # driver-loop: over vocabulary entries, once per tokenizer
         longest = max(longest, tok.ranks.length[k])
     handle.max_token_bytes = longest
+    handle.ranks_rise = tok.ranks.ranks_rise()
     handle.table = BpeGpuTable(bpe_gpu_ctx(), tok)
     handle.tok = tok^
     var slot = alloc[BpeGpuState](1)
@@ -136,9 +143,70 @@ def bpe_gpu_handle_encode(handle: Int, text_addr: Int, lengths_addr: Int, ids_ad
     if Int(offs[n_docs]) != n:
         raise Error("bpe_encode_batch: document lengths must sum to n_bytes " + String(n) + ", got 0 and "
             + String(Int(offs[n_docs])))
+    if not owner[].ranks_rise:
+        return _host_encode_batch(owner[].tok.value(), text_address, offs, allow, ids_address, counts_address)
     var eot_id = owner[].tok.value().eot_id()
     return bpe_gpu_encode_batch_into(owner[].table.value(), text_address, n, offs, allow, eot_id,
                                      ids_address, counts_address)
+
+
+def _host_encode_batch(tok: BpeTokenizer, text_address: Int, offs: List[Int64], allow: Bool, ids_address: Int,
+                       counts_address: Int) raises -> Int:
+    """The documents encoded on the host's cores, each alone (the host column's body, impl/bpe.mojo's heap for a long
+    word), for a table whose merges do not rank above the merges their parts need: the same ids and counts the device
+    would write. Documents are shared among the workers by their order; each writes its ids at its own byte offset
+    (a document has at most one id per byte), then one pass packs them."""
+    var n_docs = len(offs) - 1
+    var n = Int(offs[n_docs])
+    var staged = List[Int32](length=max(n, 1), fill=Int32(0))
+    var counts = List[Int](length=n_docs, fill=0)
+    var failed = List[String](length=n_docs, fill=String())
+    var tasks = max(1, min(host_predict_workers(), n_docs)) if n >= 16384 else 1
+    var tok_at = UnsafePointer(to=tok)
+    var offs_at = offs.unsafe_ptr()
+    var staged_at = staged.unsafe_ptr()
+    var counts_at = counts.unsafe_ptr()
+    var failed_at = Int(failed.unsafe_ptr())
+
+    def _documents(task: Int) {imm tok_at, imm offs_at, imm staged_at, imm counts_at, imm failed_at, imm tasks,
+                               imm n_docs, imm text_address, imm allow}:
+        var k = task
+        while k < n_docs:  # small-loop(one worker's documents)
+            var a = Int(offs_at[k])
+            var m = Int(offs_at[k + 1]) - a
+            try:
+                var doc = List[UInt8](capacity=max(m, 1))
+                var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text_address + a)
+                for i in range(m):  # small-loop(one document's bytes: the copy)
+                    doc.append(src[i])
+                var ids = tok_at[].encode_bytes(doc, allow)
+                counts_at[k] = len(ids)
+                for j in range(len(ids)):  # small-loop(one document's ids)
+                    staged_at[a + j] = Int32(ids[j])
+            except error:
+                var mine = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=failed_at) + k
+                mine[] = String(error)
+            k += tasks
+
+    if tasks == 1:
+        _documents(0)
+    else:
+        host_parallelize(_documents, tasks)
+    var ids_out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ids_address)
+    var counts_out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=counts_address)
+    var total = 0
+    for k in range(n_docs):  # driver-loop: over the documents, one pack
+        if failed[k].byte_length() > 0:
+            raise Error(failed[k])
+        var a = Int(offs[k])
+        for j in range(counts[k]):  # small-loop(one document's ids)
+            ids_out[total + j] = staged[a + j]
+        total += counts[k]
+        counts_out[k] = Int64(counts[k])
+    _ = len(staged)
+    _ = len(counts)
+    _ = len(failed)
+    return total
 
 
 def bpe_gpu_handle_decode(handle: Int, ids_addr: Int, offsets_addr: Int, out_addr: Int, lens_addr: Int,

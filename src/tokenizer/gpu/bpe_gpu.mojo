@@ -34,6 +34,47 @@ possessive runs that scan has a LOCAL characterization, which three per-byte ker
   pieces (`gpu_merge_kernel`): a start's pre-token runs to the next start or the document end; one
          thread per pre-token runs the host `bpe_append` loop (merge the lowest-rank adjacent pair
          until none has a rank) over the device rank table (the host `RankTable` hash and probe).
+  words  (`_encode_long_words`): a pre-token of more than PIECE_WALK bytes is left out of that launch and
+         merged by many threads (next section).
+
+NO THREAD'S WORK GROWS WITH THE TEXT. Whatever the bytes are (a genome, base64, one repeated byte), a launch is
+short: a thread looks at a few neighbours of its byte, merges one pre-token of at most PIECE_WALK bytes, or walks one
+part of WORD_PART bytes of a long word; the one-threadgroup passes read the parts' (or blocks') few words each.
+
+ONE LONG WORD IN PARTS. The pieces that start in one part of the word are one thread's. The scan of `bpe_append` merges
+the pair of the lowest rank r, the leftmost of them; a round here does in one step every merge the scan would do before
+its choice becomes a pair of another rank:
+  1. While the pairs of rank r are merged left to right, a pair that a merge makes is longer than the token r stands for,
+     so it never has rank r itself: the pairs of rank r are those of the round's start, less the ones whose left piece a
+     merge has just taken. Which are taken is the three-state machine of train/bpe_rule.mojo (ONE WORD IN MANY PARTS), a
+     pair of rank r in the place of the pair (left, right): a scan over the parts gives each its state.
+  2. The scan goes on to the next pair of rank r unless a merge made a pair of a LOWER rank, which it would then take
+     first. So each merge's two new pairs are looked up (`gpu_word_cut_kernel`), the leftmost merge that made a lower one
+     is found IN ITS WORD, and that word's round stops behind it (`gpu_word_merge_kernel`). In a table whose ranks rise
+     with its merges there is none, and a round does every merge of its rank.
+WHY THE IDS ARE THE SCAN'S, also where parts and runs meet:
+  a. Runs. Two pairs of rank r overlap when they share a piece (`aaa`, or x y z with xy = yz = token r). The scan takes the
+     left one and the right one has lost its left piece: in a run of k pairs of rank r in a row it merges the 1st, 3rd,
+     5th ... pair, the parity of the pair's place in the run, wherever the parts cut the run. That is the machine's
+     LINK_OPEN / LINK_DONE: a piece opens a merge when its pair has rank r and the piece before it does not.
+  b. Borders. The pair of a part's last piece with the first piece of the next part that holds one is the left part's
+     (`gpu_word_rank_kernel` looks it up across the border). A part's map of the three states is constant once a pair
+     of another rank breaks its last run, else the run's parity (`gpu_word_links_kernel`); maps compose associatively,
+     so the state before every part is their prefix in any grouping (`gpu_links_kernel`). A merge whose halves lie in
+     two parts is written by the left one, and the right one drops its first piece when the state before it is
+     LINK_OPEN; a part that holds nothing maps every state to itself and is passed over.
+  c. A lower rank made. A merge makes two pairs: with the piece before it as the scan then has it (the round's token
+     when the merge before ended there, else the piece as it was; across a border, the tail of the part before) and
+     with the piece after it as it stood. Every merge's two are looked up; the smallest start of a merge that made one
+     below r is the word's cut. Merges up to the cut are the scan's (nothing below r existed before them), the scan's
+     next choice is that lower pair, and it is the word's lowest at the next round, which takes it. No other word is
+     held back: words are encoded alone, so the order across words does not reach the ids.
+THE ROUNDS END. A round with a rank merges at least the leftmost pair of that rank in the word that holds it (no cut
+lies before it). In a table whose ranks rise with its merges (a pair a merge makes ranks above the token it made, as in
+every trained table) no cut happens and each round's rank is above the last, so the rounds are at most the distinct
+ranks the long words merge, never more than the table's tokens. In a table whose ranks do not rise a round may stop at
+its first merge: the rounds are then at most the merges, at most the long words' bytes. A round is six launches; the
+state is read back after 8, 16, 32 and then every 64 rounds.
 
 SEGMENTS. A document is encoded alone (`encode_batch`); with `allow_endoftext=True` every
 `<|endoftext|>` inside a document is its own piece (the eot id) and ends the text before it, as the
@@ -43,8 +84,10 @@ search finds the same set); a match never crosses a document end.
 
 PACKING. Per-byte id counts, an integer exclusive scan (the scan kernels of
 `tokenizer/fast/bpe_device.mojo`, shared, not copied), then one thread per pre-token copies its ids
-to its place: every document's ids back to back, each document's count, the total. The host knows
-only the byte and document counts, so nothing is read back before the result.
+to its place: every document's ids back to back, each document's count, the total. Whether the
+merge kernel met a long word is one word, copied back with the call's last wait; only a text that
+holds one then merges its parts (their sizes and the end of their rounds are read back too) and
+packs again. Each part of a long word packs like a pre-token.
 
 DECODE is a gather: per id its byte length (the eot literal for the eot id; an id outside
 [0, n_vocab) is recorded, the FIRST such position by an atomic min, and refused after the call in
@@ -60,12 +103,18 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.neural_context import process_ctx
+from std.memory import stack_allocation
+from max.gpu.memory import AddressSpace
+from max.gpu.sync import barrier
 from tokenizer.encoding import BpeTokenizer
 from tokenizer.impl.ranks import pair_priority
 from tokenizer.impl.unicode_class import UnicodeClasses
 from tokenizer.fast.bpe_device import (
     BPE_TPB, BPE_RT, S_FAIL, S_TOTAL, S_LEN, FNV_OFFSET64, FNV_PRIME64, bpe_scan_block_kernel, bpe_scan_sums_kernel,
     bpe_scan_add_kernel,
+)
+from tokenizer.train.bpe_rule import (
+    LINKS_ALWAYS, LINKS_SAME, LINK_DONE, LINK_NONE, LINK_OPEN, WORD_PART, links_apply, links_from_start, links_then,
 )
 
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -84,6 +133,20 @@ comptime CL_SPAN = 5  # a byte of an `<|endoftext|>` occurrence (allow_endoftext
 #: the merge kernel S_FAIL; slot 6 is free in this path's state words)
 comptime G_BAD = 6
 comptime G_NONE = Int32(2147483647)
+
+#: The longest pre-token one thread merges; a longer one is a long word. The walk over L bytes is at most L - 1 merges,
+#: each a scan of at most L kept ranks, a shift of at most 2 L words and two look-ups of at most L bytes: under 3 L^2
+#: steps, 790,000 at 512, a few ms on one GPU thread in the worst case, and a launch whose every thread holds such a
+#: piece still ends in a fraction of a second. At 4096 it would be 50 million steps on one thread. Below the bound the
+#: walk is also the cheaper way: a long word's rounds cost six launches of some microseconds each per rank it merges,
+#: whatever its length. Every token of more bytes than this is looked up by the ids of its two parts
+#: (`RankTable.wide_joins`), never by its bytes.
+comptime PIECE_WALK: Int = 512
+#: The bytes of a token one thread copies in one launch of decode: some microseconds a thread, and a vocabulary whose
+#: tokens are all shorter (a trained one) decodes in one launch; a token of a megabyte takes 256 launches, each as short.
+comptime DECODE_WALK: Int = 4096
+#: tflag of a long word's first byte, set by the merge kernel (1 a pre-token, 2 an `<|endoftext|>` or an added token).
+comptime T_LONG: Int = 3
 
 
 # ------------------------------------------------------------------ device helpers
@@ -279,9 +342,12 @@ def _contraction_end(text: U8P, ustart: U8P, ucls: U8P, mflag: U8P, allow: Bool,
 
 
 @always_inline
-def _rank(text: U8P, at: Int, cnt: Int, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P, tmask: Int) -> Int:
-    """`RankTable.rank` on the device: the same FNV-1a hash, the same linear probe."""
-    if cnt <= 0:
+def _rank(
+    text: U8P, at: Int, cnt: Int, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P, tmask: Int, longest: Int,
+) -> Int:
+    """`RankTable.rank` on the device: the same FNV-1a hash, the same linear probe, the same answer for a key longer
+    than every token."""
+    if cnt <= 0 or cnt > longest:
         return -1
     var h = FNV_OFFSET64
     for i in range(cnt):
@@ -304,6 +370,19 @@ def _rank(text: U8P, at: Int, cnt: Int, arena: U8P, toff: I64P, tlen: I64P, buck
                 return id
         s = (s + 1) & tmask
         probes += 1
+    return -1
+
+
+@always_inline
+def _merge_rank(r: Int, x_len: Int, prio: I64P, left: I64P, pstart: I64P, pairs: Int64) -> Int:
+    """`RankTable.pair_rank` on the device: the rank at which a piece of `x_len` bytes and the one after it merge, whose
+    join is token `r` (-1: none). Without the pair rule the token's id is its rank."""
+    if pairs == 0 or r < 0:
+        return r
+    for q in range(Int(pstart[r]), Int(pstart[r + 1])):
+        var p = pair_priority(r, x_len, Int(left[q]), Int(prio[q]))
+        if p >= 0:
+            return p
     return -1
 
 
@@ -428,13 +507,13 @@ def gpu_start_kernel(
 
 @always_inline
 def _merge_run(
-    src: U8P, lo0: Int, hi0: Int, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P, tm: Int, prio: I64P,
+    src: U8P, lo0: Int, hi0: Int, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P, tm: Int, longest: Int, prio: I64P,
     left: I64P, pstart: I64P, pairs: Int64, bnd: I32P, outi: I32P, at: Int, st: I32P,
 ) -> Int:
-    """The merge loop of `bpe_append` over the bytes [lo0, hi0) of `src` (the lowest-rank adjacent pair merged
-    until none has a rank; with `pairs` the pair rule, tokenizer/impl/ranks.mojo `pair_priority` over the id's
-    merges pstart[id] .. pstart[id + 1]): its ids written at outi[at ...], their count returned. The boundary list
-    lives at bnd[2 lo0 ...]."""
+    """The merge loop of `bpe_append` over the bytes [lo0, hi0) of `src`, at most PIECE_WALK of them (the lowest-rank
+    adjacent pair merged until none has a rank; with `pairs` the pair rule, `_merge_rank`): its ids written at
+    outi[at ...], their count returned. At bnd[2 lo0 ...] live the plen + 1 boundaries, then the rank of each pair of
+    neighbours (at most plen - 1), kept until a merge beside it changes it."""
     var bo = 2 * lo0
     var plen = hi0 - lo0
     if plen <= 0:
@@ -442,19 +521,15 @@ def _merge_run(
     for i in range(plen + 1):
         bnd.unsafe_store(bo + i, Int32(lo0 + i))
     var nb = plen + 1
+    var ro = bo + nb
+    for k in range(nb - 2):
+        var r = _rank(src, lo0 + k, 2, arena, toff, tlen, buckets, tm, longest)
+        bnd.unsafe_store(ro + k, Int32(_merge_rank(r, 1, prio, left, pstart, pairs)))
     while nb > 2:
         var best_rank = -1
         var best_at = -1
         for k in range(nb - 2):
-            var lo = Int(bnd[bo + k])
-            var r = _rank(src, lo, Int(bnd[bo + k + 2]) - lo, arena, toff, tlen, buckets, tm)
-            if pairs != 0 and r >= 0:
-                var p = -1
-                for q in range(Int(pstart[r]), Int(pstart[r + 1])):
-                    p = pair_priority(r, Int(bnd[bo + k + 1]) - lo, Int(left[q]), Int(prio[q]))
-                    if p >= 0:
-                        break
-                r = p
+            var r = Int(bnd[ro + k])
             if r >= 0 and (best_at < 0 or r < best_rank):
                 best_rank = r
                 best_at = k
@@ -462,10 +537,16 @@ def _merge_run(
             break
         for k in range(best_at + 1, nb - 1):
             bnd.unsafe_store(bo + k, bnd[bo + k + 1])
+        for k in range(best_at + 1, nb - 3):
+            bnd.unsafe_store(ro + k, bnd[ro + k + 1])
         nb -= 1
+        for k in range(max(best_at - 1, 0), min(best_at + 1, nb - 2)):  # the pairs on the merged piece's two sides
+            var lo = Int(bnd[bo + k])
+            var r = _rank(src, lo, Int(bnd[bo + k + 2]) - lo, arena, toff, tlen, buckets, tm, longest)
+            bnd.unsafe_store(ro + k, Int32(_merge_rank(r, Int(bnd[bo + k + 1]) - lo, prio, left, pstart, pairs)))
     for k in range(nb - 1):
         var lo = Int(bnd[bo + k])
-        var id = _rank(src, lo, Int(bnd[bo + k + 1]) - lo, arena, toff, tlen, buckets, tm)
+        var id = _rank(src, lo, Int(bnd[bo + k + 1]) - lo, arena, toff, tlen, buckets, tm, longest)
         if id < 0:
             st.unsafe_store(S_FAIL, Int32(1))
             id = 0
@@ -477,7 +558,7 @@ def gpu_merge_kernel(
     text: U8P, offs: I64P, ndocs: Int64, n: Int64, tflag: U8P, arena: U8P, toff: I64P, tlen: I64P,
     buckets: I64P, tmask: Int64, eot_id: Int64, bnd: I32P, outi: I32P, cnt: I32P, st: I32P,
     prio: I64P, left: I64P, pstart: I64P, pairs: Int64, whole_first: Int64, byte_id: I64P, cbuf: U8P,
-    missing: Int64, unk: Int64,
+    missing: Int64, unk: Int64, longest: Int64, long: I32P,
 ):
     """One thread per byte; a thread whose byte starts a piece runs `bpe_append` over it (the
     lowest-rank adjacent pair merged until none has a rank) and writes its ids at outi[b ...] and
@@ -490,7 +571,9 @@ def gpu_merge_kernel(
     `byte_id` the single bytes' ids, -1 for none): 1 dropped, the bytes either side joining (the piece's
     known bytes packed at cbuf[b ...], a range no other piece touches); 2 the `unk` id for each such
     byte, 3 one `unk` id for each run of them (fuse_unk), the known runs between merged alone. 0: every
-    byte has a token and `byte_id` / `cbuf` are never read."""
+    byte has a token and `byte_id` / `cbuf` are never read. A piece of more than PIECE_WALK bytes is only
+    marked: its first byte T_LONG in `tflag`, and 1 in `long` (`_encode_long_words` merges it); `longest` is
+    the bytes of the longest token."""
     var b = _gtid()
     if b >= Int(n):
         return
@@ -505,18 +588,25 @@ def gpu_merge_kernel(
     var d = _doc_of(offs, Int(ndocs), b)
     var hi = Int(offs[d + 1])
     var e = b + 1
-    while e < hi and tflag[e] == 0:
+    while e < hi and tflag[e] == 0 and e - b <= PIECE_WALK:
         e += 1
     var plen = e - b
+    if plen > PIECE_WALK:
+        tflag.unsafe_store(b, UInt8(T_LONG))  # still a start to the threads that read it meanwhile
+        cnt.unsafe_store(b, Int32(0))
+        long.unsafe_store(0, Int32(1))
+        return
     var tm = Int(tmask)
+    var top = Int(longest)
     if whole_first != 0:
-        var whole = _rank(text, b, plen, arena, toff, tlen, buckets, tm)
+        var whole = _rank(text, b, plen, arena, toff, tlen, buckets, tm, top)
         if whole >= 0:
             outi.unsafe_store(b, Int32(whole))
             cnt.unsafe_store(b, Int32(1))
             return
     if missing == 0:
-        var c0 = _merge_run(text, b, e, arena, toff, tlen, buckets, tm, prio, left, pstart, pairs, bnd, outi, b, st)
+        var c0 = _merge_run(text, b, e, arena, toff, tlen, buckets, tm, top, prio, left, pstart, pairs, bnd, outi, b,
+                            st)
         cnt.unsafe_store(b, Int32(c0))
         return
     if missing == 1:
@@ -525,8 +615,8 @@ def gpu_merge_kernel(
             if byte_id[Int(text[i])] >= 0:
                 cbuf.unsafe_store(b + k, text[i])
                 k += 1
-        var c1 = _merge_run(cbuf, b, b + k, arena, toff, tlen, buckets, tm, prio, left, pstart, pairs, bnd, outi, b,
-                            st)
+        var c1 = _merge_run(cbuf, b, b + k, arena, toff, tlen, buckets, tm, top, prio, left, pstart, pairs, bnd, outi,
+                            b, st)
         cnt.unsafe_store(b, Int32(c1))
         return
     var total = 0
@@ -536,7 +626,7 @@ def gpu_merge_kernel(
             var j = i + 1
             while j < e and byte_id[Int(text[j])] >= 0:
                 j += 1
-            total += _merge_run(text, i, j, arena, toff, tlen, buckets, tm, prio, left, pstart, pairs, bnd, outi,
+            total += _merge_run(text, i, j, arena, toff, tlen, buckets, tm, top, prio, left, pstart, pairs, bnd, outi,
                                 b + total, st)
             i = j
         else:
@@ -571,6 +661,594 @@ def gpu_doc_counts_kernel(offs: I64P, pfx: I32P, counts: I64P, ndocs: Int64):
     counts.unsafe_store(d, Int64(pfx[Int(offs[d + 1])] - pfx[Int(offs[d])]))
 
 
+# ------------------------------------------------------------------ one long word in parts (module note)
+#
+# A part is WORD_PART bytes of a long word. The trainer (bpe_train_gpu.mojo) splits its long pre-tokens with the same
+# list and joins the parts' states with the same kernel (`split_words`, `gpu_links_kernel`).
+
+#: `ends` bits of a part.
+comptime PART_FIRST: Int = 1
+comptime PART_LAST: Int = 2
+
+
+def gpu_cut_runpos_kernel(flag: I32P, pfx: I32P, n: Int64, runpos: I32P):
+    """One thread per byte: run r's first byte at runpos[r]."""
+    var b = _gtid()
+    if b >= Int(n):
+        return
+    if flag[b] != 0:
+        runpos.unsafe_store(Int(pfx[b]), Int32(b))
+
+
+def gpu_split_count_kernel(lens: I32P, m: Int64, over: Int64, cnt: I32P):
+    """One thread per item: the parts it is split into; 0 for one of at most `over` bytes, which is not."""
+    var k = _gtid()
+    if k >= Int(m):
+        return
+    var n = Int(lens[k])
+    cnt.unsafe_store(k, Int32((n + WORD_PART - 1) // WORD_PART) if n > Int(over) else Int32(0))
+
+
+def gpu_split_list_kernel(
+    pfx: I32P, off: I64P, lens: I32P, m: Int64, parts: Int64, item: I32P, at: I32P, plen: I32P, ends: I32P,
+):
+    """One thread per part: its item (the last whose first part is not behind it), its bytes, its place in the item."""
+    var c = _gtid()
+    if c >= Int(parts):
+        return
+    var lo = 0
+    var hi = Int(m) - 1
+    while lo < hi:
+        var mid = (lo + hi + 1) // 2
+        if Int(pfx[mid]) <= c:
+            lo = mid
+        else:
+            hi = mid - 1
+    var skip = (c - Int(pfx[lo])) * WORD_PART
+    var left = Int(lens[lo]) - skip
+    item.unsafe_store(c, Int32(lo))
+    at.unsafe_store(c, Int32(Int(off[lo]) + skip))
+    plen.unsafe_store(c, Int32(min(left, WORD_PART)))
+    ends.unsafe_store(c, Int32((PART_FIRST if skip == 0 else 0) | (PART_LAST if left <= WORD_PART else 0)))
+
+
+def gpu_links_kernel(
+    held: I32P, ends: I32P, links: I32P, link: I32P, before: I32P, after: I32P, go: I32P, gate: Int64, parts: Int64,
+):
+    """ONE threadgroup of BPE_RT threads over the parts (`held[c]` the pieces part c holds now, `links[c]` its map of
+    states): `link[c]` the state before part c, `before[c]` / `after[c]` the nearest parts of its word on each side
+    that hold a piece, -1 for none. Nothing is done when go[gate] is 0. Each thread joins a stretch of parts, the
+    stretches are joined in threadgroup memory from the left (states, last part seen) and from the right (first part
+    seen; -2 where a word ends before one), and each thread walks its stretch again. A word's first part always holds
+    a piece, so what is seen from the left never comes from the word before."""
+    var tid = Int(thread_idx.x)
+    if go[Int(gate)] == 0:
+        return
+    var np = Int(parts)
+    var per = (np + BPE_RT - 1) // BPE_RT
+    var lo = min(tid * per, np)
+    var hi = min(lo + per, np)
+    var sm = stack_allocation[BPE_RT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
+    var sb = stack_allocation[BPE_RT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
+    var sa = stack_allocation[BPE_RT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
+    var m = LINKS_SAME
+    var b = -1
+    var a = -1
+    for c in range(lo, hi):
+        m = links_then(m, Int(links[c]))
+        if held[c] != 0:
+            b = c
+            if a == -1:
+                a = c
+        elif a == -1 and (Int(ends[c]) & PART_LAST) != 0:
+            a = -2
+    sm[tid] = Int32(m)
+    sb[tid] = Int32(b)
+    sa[tid] = Int32(a)
+    barrier()
+    var off = 1
+    while off < BPE_RT:
+        var nm = Int(sm[tid])
+        var nb = Int(sb[tid])
+        var na = Int(sa[tid])
+        if tid >= off:
+            nm = links_then(Int(sm[tid - off]), nm)
+            if nb < 0:
+                nb = Int(sb[tid - off])
+        if na == -1 and tid + off < BPE_RT:
+            na = Int(sa[tid + off])
+        barrier()
+        sm[tid] = Int32(nm)
+        sb[tid] = Int32(nb)
+        sa[tid] = Int32(na)
+        barrier()
+        off *= 2
+    var state = LINK_NONE
+    b = -1
+    if tid > 0:
+        state = links_apply(Int(sm[tid - 1]), LINK_NONE)
+        b = Int(sb[tid - 1])
+    for c in range(lo, hi):
+        var first = (Int(ends[c]) & PART_FIRST) != 0
+        link.unsafe_store(c, Int32(LINK_NONE if first else state))
+        before.unsafe_store(c, Int32(-1 if first else b))
+        state = links_apply(Int(links[c]), state)
+        if held[c] != 0:
+            b = c
+    a = -1
+    if tid + 1 < BPE_RT:
+        a = Int(sa[tid + 1])
+    var c = hi - 1
+    while c >= lo:
+        var last = (Int(ends[c]) & PART_LAST) != 0
+        after.unsafe_store(c, Int32(-1 if last or a < 0 else a))
+        if held[c] != 0:
+            a = c
+        elif last:
+            a = -2
+        c -= 1
+
+
+# The encoder's long words. Part c of a word starts at byte at[c] and is blen[c] bytes. The nt[c] pieces that start in it:
+# the ends of their bytes at bnd[2 at[c] ...], the rank of each with the piece after it (-1: they do not merge, -2: to be
+# looked up) at bnd[2 at[c] + blen[c] ...], their ids at outi[at[c] ...]; the first piece starts at head[c].
+
+# state words of the rounds
+comptime W_GO: Int = 0  # 1 while a pair may merge
+comptime W_RANK: Int = 1  # the round's rank
+comptime W_TOKEN: Int = 2  # the token the round's rank makes
+# Where, in each word, the leftmost merge that made a pair of a lower rank starts (G_NONE: no such merge) is the word's
+# entry of `wcut`: a cut holds back only its own word.
+
+
+@always_inline
+def _wide_token(x: Int, y: Int, joins: I64P, njoins: Int) -> Int:
+    """The token of more than PIECE_WALK bytes whose two parts are the tokens x and y, -1 when there is none
+    (`RankTable.wide_joins`, by binary search)."""
+    var key = (Int64(x) << 32) | Int64(y)
+    var lo = 0
+    var hi = njoins
+    while lo < hi:
+        var mid = (lo + hi) // 2
+        if joins[2 * mid] < key:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo < njoins and joins[2 * lo] == key:
+        return Int(joins[2 * lo + 1])
+    return -1
+
+
+@always_inline
+def _joined(
+    src: U8P, lo: Int, mid: Int, hi: Int, x: Int, y: Int, byte_id: I64P, missing: Int64, arena: U8P, toff: I64P,
+    tlen: I64P, buckets: I64P, tm: Int, longest: Int, joins: I64P, njoins: Int,
+) -> Int:
+    """The token the pieces [lo, mid) (id x) and [mid, hi) (id y) of `src` make together, -1 for none. With `missing` 2
+    or 3 a byte with no token is a piece of its own that never merges."""
+    if hi - lo > longest:
+        return -1
+    if missing >= 2 and (byte_id[Int(src[lo])] < 0 or byte_id[Int(src[mid])] < 0):
+        return -1
+    if hi - lo > PIECE_WALK:
+        return _wide_token(x, y, joins, njoins)
+    return _rank(src, lo, hi - lo, arena, toff, tlen, buckets, tm, longest)
+
+
+def gpu_word_flag_kernel(tflag: U8P, want: Int64, n: Int64, flag: I32P):
+    """One thread per byte: 1 where `tflag` is `want`, or is set at all with `want` 0."""
+    var b = _gtid()
+    if b >= Int(n):
+        return
+    var t = Int(tflag[b])
+    var on = t == Int(want) if want != 0 else t != 0
+    flag.unsafe_store(b, Int32(1) if on else Int32(0))
+
+
+def gpu_word_list_kernel(
+    tflag: U8P, all_pfx: I32P, all_pos: I32P, long_pfx: I32P, n: Int64, woff: I64P, wlen: I32P,
+):
+    """One thread per byte: the long word that starts here, its first byte and its length (to the next piece's start)."""
+    var b = _gtid()
+    var m = Int(n)
+    if b >= m or Int(tflag[b]) != T_LONG:
+        return
+    var next = Int(all_pfx[b]) + 1
+    var end = Int(all_pos[next]) if next < Int(all_pfx[m]) else m
+    var i = Int(long_pfx[b])
+    woff.unsafe_store(i, Int64(b))
+    wlen.unsafe_store(i, Int32(end - b))
+
+
+def gpu_word_differs_kernel(
+    text: U8P, arena: U8P, toff: I64P, tlen: I64P, token: Int64, item: I32P, at: I32P, blen: I32P, woff: I64P,
+    wlen: I32P, parts: Int64, differs: U8P,
+):
+    """One thread per part of a word as long as `token`: 1 for the word when a byte differs from the token's."""
+    var c = _gtid()
+    if c >= Int(parts):
+        return
+    var w = Int(item[c])
+    var t = Int(token)
+    if Int(wlen[w]) != Int(tlen[t]):
+        return
+    var from_byte = Int(at[c])
+    var token_at = Int(toff[t]) + from_byte - Int(woff[w])
+    for i in range(Int(blen[c])):
+        if text[from_byte + i] != arena[token_at + i]:
+            differs.unsafe_store(w, UInt8(1))
+            return
+
+
+def gpu_word_whole_kernel(
+    tlen: I64P, token: Int64, woff: I64P, wlen: I32P, words: Int64, differs: U8P, outi: I32P, cnt: I32P,
+):
+    """One thread per word: a word that is `token` gets its id and is done (length 0)."""
+    var w = _gtid()
+    if w >= Int(words) or Int(wlen[w]) != Int(tlen[Int(token)]):
+        return
+    if differs[w] != 0:
+        differs.unsafe_store(w, UInt8(0))
+        return
+    var b = Int(woff[w])
+    outi.unsafe_store(b, Int32(token))
+    cnt.unsafe_store(b, Int32(1))
+    wlen.unsafe_store(w, Int32(0))
+
+
+def gpu_word_keep_kernel(
+    text: U8P, tflag: U8P, all_pfx: I32P, all_pos: I32P, byte_id: I64P, n: Int64, keep: I32P,
+):
+    """One thread per byte: 1 for a byte of a long word that has a token."""
+    var b = _gtid()
+    if b >= Int(n):
+        return
+    var o = Int(all_pfx[b + 1]) - 1
+    var on = o >= 0 and Int(tflag[Int(all_pos[o])]) == T_LONG and byte_id[Int(text[b])] >= 0
+    keep.unsafe_store(b, Int32(1) if on else Int32(0))
+
+
+def gpu_word_drop_kernel(
+    text: U8P, keep: I32P, kpfx: I32P, all_pfx: I32P, all_pos: I32P, n: Int64, cbuf: U8P,
+):
+    """One thread per byte: the kept bytes of a long word back to back from the word's first byte on."""
+    var b = _gtid()
+    if b >= Int(n) or keep[b] == 0:
+        return
+    var w = Int(all_pos[Int(all_pfx[b + 1]) - 1])
+    cbuf.unsafe_store(w + Int(kpfx[b]) - Int(kpfx[w]), text[b])
+
+
+def gpu_word_kept_kernel(woff: I64P, kpfx: I32P, words: Int64, wlen: I32P):
+    """One thread per word: its length without the dropped bytes."""
+    var w = _gtid()
+    if w >= Int(words):
+        return
+    var b = Int(woff[w])
+    wlen.unsafe_store(w, kpfx[b + Int(wlen[w])] - kpfx[b])
+
+
+def gpu_word_pieces_kernel(
+    src: U8P, item: I32P, at: I32P, blen: I32P, woff: I64P, parts: Int64, byte_id: I64P, missing: Int64, unk: Int64,
+    arena: U8P, toff: I64P, tlen: I64P, buckets: I64P, tmask: Int64, longest: Int64, bnd: I32P, outi: I32P, head: I32P,
+    nt: I32P, st: I32P,
+):
+    """One thread per part: its bytes as pieces of one byte, every rank to be looked up. A byte with no token is the
+    `unk` id; with `missing` 3 only the first of a run of them is a piece, and it covers the others."""
+    var c = _gtid()
+    if c >= Int(parts):
+        return
+    var a = Int(at[c])
+    var bl = Int(blen[c])
+    var word = Int(woff[Int(item[c])])
+    var base = 2 * a
+    var w = 0
+    for i in range(a, a + bl):
+        var id: Int
+        if missing >= 2 and byte_id[Int(src[i])] < 0:
+            if missing == 3 and i > word and byte_id[Int(src[i - 1])] < 0:
+                if w > 0:
+                    bnd.unsafe_store(base + w - 1, Int32(i + 1))
+                continue
+            id = Int(unk)
+        else:
+            id = _rank(src, i, 1, arena, toff, tlen, buckets, Int(tmask), Int(longest))
+            if id < 0:
+                st.unsafe_store(S_FAIL, Int32(1))
+                id = 0
+        if w == 0:
+            head.unsafe_store(c, Int32(i))
+        bnd.unsafe_store(base + w, Int32(i + 1))
+        bnd.unsafe_store(base + bl + w, Int32(-2))
+        outi.unsafe_store(a + w, Int32(id))
+        w += 1
+    nt.unsafe_store(c, Int32(w))
+
+
+def gpu_word_rank_kernel(
+    src: U8P, at: I32P, blen: I32P, parts: Int64, bnd: I32P, outi: I32P, head: I32P, nt: I32P, after: I32P, seen: I32P,
+    touched: I32P, low: I32P, ws: I32P, byte_id: I64P, missing: Int64, arena: U8P, toff: I64P, tlen: I64P,
+    buckets: I64P, tmask: Int64, longest: Int64, joins: I64P, njoins: Int64, prio: I64P, left: I64P, pstart: I64P,
+    pairs: Int64,
+):
+    """One thread per part: the ranks the last round changed, and the part's lowest in low[c] (G_NONE: no pair merges).
+    The pair of the last piece with the next part's first is this part's; `seen[c]` is where that next piece ended when
+    the rank was looked up. A part nothing happened to keeps its answer. `after` is of the last round's start, and a
+    part that lost its only piece then is followed by one that kept its first (the piece after a merge's second half
+    is never one itself), so one step further is enough."""
+    var c = _gtid()
+    if c >= Int(parts) or ws[W_GO] == 0:
+        return
+    var n = Int(nt[c])
+    if n == 0:
+        low.unsafe_store(c, G_NONE)
+        return
+    var a = Int(after[c])
+    if a >= 0 and nt[a] == 0:
+        a = Int(after[a])
+    var next_end = -1
+    if a >= 0:
+        next_end = Int(bnd[2 * Int(at[a])])
+    if touched[c] == 0 and Int(seen[c]) == next_end:
+        return
+    var ids = Int(at[c])
+    var e0 = 2 * ids
+    var r0 = e0 + Int(blen[c])
+    var best = G_NONE
+    var lo = Int(head[c])
+    for j in range(n):
+        var mid = Int(bnd[e0 + j])
+        var r = Int(bnd[r0 + j])
+        var last = j + 1 == n
+        if r == -2 or (last and Int(seen[c]) != next_end):
+            r = -1
+            var hi = next_end if last else Int(bnd[e0 + j + 1])
+            if hi >= 0:
+                var y = Int(outi[Int(at[a])]) if last else Int(outi[ids + j + 1])
+                r = _merge_rank(
+                    _joined(src, lo, mid, hi, Int(outi[ids + j]), y, byte_id, missing, arena, toff, tlen, buckets,
+                            Int(tmask), Int(longest), joins, Int(njoins)),
+                    mid - lo, prio, left, pstart, pairs)
+            bnd.unsafe_store(r0 + j, Int32(r))
+        if r >= 0 and Int32(r) < best:
+            best = Int32(r)
+        lo = mid
+    seen.unsafe_store(c, Int32(next_end))
+    touched.unsafe_store(c, Int32(0))
+    low.unsafe_store(c, best)
+
+
+def gpu_word_round_kernel(low: I32P, ws: I32P, parts: Int64, wcut: I32P, words: Int64):
+    """ONE threadgroup of BPE_RT threads: the round's rank, the lowest of all parts; none left ends the rounds. Every
+    word's cut is set to none. A thread reads parts / BPE_RT words and writes words / BPE_RT: below 2^31 bytes of text
+    (positions are int32) at most 8192 and 16384."""
+    var tid = Int(thread_idx.x)
+    if ws[W_GO] == 0:
+        return
+    var nw = Int(words)
+    var wper = (nw + BPE_RT - 1) // BPE_RT
+    for w in range(min(tid * wper, nw), min(tid * wper + wper, nw)):
+        wcut.unsafe_store(w, G_NONE)
+    var np = Int(parts)
+    var per = (np + BPE_RT - 1) // BPE_RT
+    var lo = min(tid * per, np)
+    var sh = stack_allocation[BPE_RT, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
+    var best = G_NONE
+    for c in range(lo, min(lo + per, np)):
+        if low[c] < best:
+            best = low[c]
+    sh[tid] = best
+    barrier()
+    var half = BPE_RT // 2
+    while half > 0:
+        if tid < half and sh[tid + half] < sh[tid]:
+            sh[tid] = sh[tid + half]
+        barrier()
+        half //= 2
+    if tid != 0:
+        return
+    if sh[0] == G_NONE:
+        ws.unsafe_store(W_GO, Int32(0))
+        return
+    ws.unsafe_store(W_RANK, sh[0])
+
+
+@always_inline
+def _rank_state(ranks: I32P, r0: Int, first: Int, n: Int, r: Int32, start: Int) -> Int:
+    """The state after the pieces first .. n - 1 of a part, `start` the one before them: a piece after an open one is the
+    second half of a merge; any other is open when its pair with the next has the round's rank."""
+    var state = start
+    for j in range(first, n):
+        if state == LINK_OPEN:
+            state = LINK_DONE
+        elif ranks[r0 + j] == r:
+            state = LINK_OPEN
+        else:
+            state = LINK_NONE
+    return state
+
+
+def gpu_word_links_kernel(
+    src: U8P, at: I32P, blen: I32P, ends: I32P, parts: Int64, bnd: I32P, outi: I32P, head: I32P, nt: I32P, after: I32P,
+    low: I32P, ws: I32P, links: I32P, tail: I32P, tail_id: I32P, byte_id: I64P, missing: Int64, arena: U8P, toff: I64P,
+    tlen: I64P, buckets: I64P, tmask: Int64, longest: Int64, joins: I64P, njoins: Int64,
+):
+    """One thread per part: its map of states for the round's rank, its last piece as the next part must see it, and,
+    from a part that holds the rank, the token it makes (every such part finds the same one)."""
+    var c = _gtid()
+    if c >= Int(parts) or ws[W_GO] == 0:
+        return
+    var n = Int(nt[c])
+    if n == 0:
+        links.unsafe_store(c, Int32(LINKS_SAME))
+        return
+    var ids = Int(at[c])
+    var e0 = 2 * ids
+    var r0 = e0 + Int(blen[c])
+    tail.unsafe_store(c, bnd[e0 + n - 2] if n > 1 else head[c])
+    tail_id.unsafe_store(c, outi[ids + n - 1])
+    var r = ws[W_RANK]
+    var k = n - 1  # the pairs before piece k's down to here have the rank
+    var map: Int
+    if low[c] == r:
+        while k > 0 and bnd[r0 + k - 1] == r:
+            k -= 1
+    var free = _rank_state(bnd, r0, k, n, r, LINK_NONE)
+    if k > 0:
+        map = free * LINKS_ALWAYS
+    else:
+        map = free | (_rank_state(bnd, r0, 0, n, r, LINK_OPEN) << 2) | (free << 4)
+    if (Int(ends[c]) & PART_FIRST) != 0:
+        map = links_from_start(map)
+    links.unsafe_store(c, Int32(map))
+    if low[c] != r:
+        return
+    var lo = Int(head[c])
+    for j in range(n):
+        var mid = Int(bnd[e0 + j])
+        if bnd[r0 + j] == r:
+            var hi: Int
+            var y: Int
+            if j + 1 < n:
+                hi = Int(bnd[e0 + j + 1])
+                y = Int(outi[ids + j + 1])
+            else:
+                var a = Int(after[c])
+                if nt[a] == 0:
+                    a = Int(after[a])
+                hi = Int(bnd[2 * Int(at[a])])
+                y = Int(outi[Int(at[a])])
+            ws.unsafe_store(W_TOKEN, Int32(
+                _joined(src, lo, mid, hi, Int(outi[ids + j]), y, byte_id, missing, arena, toff, tlen, buckets,
+                        Int(tmask), Int(longest), joins, Int(njoins))))
+            return
+        lo = mid
+
+
+def gpu_word_cut_kernel(
+    src: U8P, at: I32P, blen: I32P, parts: Int64, bnd: I32P, outi: I32P, head: I32P, nt: I32P, link: I32P, before: I32P,
+    low: I32P, ws: I32P, tail: I32P, tail_id: I32P, byte_id: I64P, missing: Int64, arena: U8P, toff: I64P, tlen: I64P,
+    buckets: I64P, tmask: Int64, longest: Int64, joins: I64P, njoins: Int64, prio: I64P, left: I64P, pstart: I64P,
+    pairs: Int64, item: I32P, wcut: I32P,
+):
+    """One thread per part: the two pairs each merge of the round makes, as the scan would meet them: with the piece
+    before it (the round's token itself when the merge before ended there), and with the piece after it as it stood. A
+    rank below the round's marks that merge: the smallest start of such a one in its word's `wcut` (an atomic min)."""
+    var c = _gtid()
+    if c >= Int(parts) or ws[W_GO] == 0:
+        return
+    var cut_at = wcut + Int(item[c])
+    var n = Int(nt[c])
+    var r = ws[W_RANK]
+    var state = Int(link[c])
+    if n == 0 or (low[c] != r and state == LINK_NONE):
+        return
+    var ids = Int(at[c])
+    var e0 = 2 * ids
+    var r0 = e0 + Int(blen[c])
+    var token = Int(ws[W_TOKEN])
+    var size = Int(tlen[token])
+    var tm = Int(tmask)
+    var top = Int(longest)
+    var nj = Int(njoins)
+    var old_lo = -1  # the piece before, as it was
+    var old_id = -1
+    if before[c] >= 0:
+        old_lo = Int(tail[Int(before[c])])
+        old_id = Int(tail_id[Int(before[c])])
+    var lo = Int(head[c])
+    for j in range(n):
+        var hi = Int(bnd[e0 + j])
+        var id = Int(outi[ids + j])
+        if state == LINK_OPEN:
+            state = LINK_DONE
+        else:
+            if state == LINK_DONE:
+                var t = _joined(src, lo - size, lo, hi, token, id, byte_id, missing, arena, toff, tlen, buckets, tm, top,
+                                joins, nj)
+                var q = _merge_rank(t, size, prio, left, pstart, pairs)
+                if q >= 0 and Int32(q) < r:
+                    _ = Atomic.min(cut_at, Int32(lo - size))
+            if bnd[r0 + j] == r:
+                var x_lo = old_lo
+                var x = old_id
+                if state == LINK_DONE:
+                    x_lo = lo - size
+                    x = token
+                if x_lo >= 0:
+                    var t = _joined(src, x_lo, lo, lo + size, x, token, byte_id, missing, arena, toff, tlen, buckets, tm,
+                                    top, joins, nj)
+                    var q = _merge_rank(t, lo - x_lo, prio, left, pstart, pairs)
+                    if q >= 0 and Int32(q) < r:
+                        _ = Atomic.min(cut_at, Int32(lo))
+                state = LINK_OPEN
+            else:
+                state = LINK_NONE
+        if low[c] != r and state == LINK_NONE:
+            return
+        old_lo = lo
+        old_id = id
+        lo = hi
+
+
+def gpu_word_merge_kernel(
+    at: I32P, blen: I32P, parts: Int64, bnd: I32P, outi: I32P, head: I32P, nt: I32P, link: I32P, low: I32P,
+    touched: I32P, ws: I32P, tlen: I64P, item: I32P, wcut: I32P,
+):
+    """One thread per part: the round's merges that start at or before its word's cut, in place. The merged piece stays
+    in the part of its first half; the ranks beside a merge are to be looked up again."""
+    var c = _gtid()
+    if c >= Int(parts) or ws[W_GO] == 0:
+        return
+    var n = Int(nt[c])
+    if n == 0:
+        return
+    var r = ws[W_RANK]
+    var cut = Int(wcut[Int(item[c])])
+    var token = ws[W_TOKEN]
+    var size = Int(tlen[Int(token)])
+    var ids = Int(at[c])
+    var e0 = 2 * ids
+    var r0 = e0 + Int(blen[c])
+    # The state before the part counts every merge of the rank; one that starts behind the cut is not made.
+    var open = Int(link[c]) == LINK_OPEN and Int(bnd[e0]) - size <= cut
+    if low[c] != r and not open:
+        return
+    var lo = Int(head[c])
+    var w = 0
+    for j in range(n):
+        var hi = Int(bnd[e0 + j])
+        if open:
+            open = False
+            if w == 0:
+                head.unsafe_store(c, Int32(hi))
+        else:
+            var rank = bnd[r0 + j]
+            if rank == r and lo <= cut:
+                if w > 0:
+                    bnd.unsafe_store(r0 + w - 1, Int32(-2))
+                bnd.unsafe_store(e0 + w, Int32(lo + size))
+                bnd.unsafe_store(r0 + w, Int32(-2))
+                outi.unsafe_store(ids + w, token)
+                open = True
+            else:
+                bnd.unsafe_store(e0 + w, Int32(hi))
+                bnd.unsafe_store(r0 + w, rank)
+                outi.unsafe_store(ids + w, outi[ids + j])
+            w += 1
+        lo = hi
+    nt.unsafe_store(c, Int32(w))
+    touched.unsafe_store(c, Int32(1))
+
+
+def gpu_word_counts_kernel(at: I32P, nt: I32P, parts: Int64, cnt: I32P):
+    """One thread per part: its ids stand at outi[at[c] ...], so its count goes to its first byte and the packing copies a
+    long word part by part."""
+    var c = _gtid()
+    if c < Int(parts):
+        cnt.unsafe_store(Int(at[c]), nt[c])
+
+
 # ------------------------------------------------------------------ decode kernels
 
 
@@ -595,20 +1273,22 @@ def gpu_decode_len_kernel(
 
 def gpu_decode_copy_kernel(
     ids: I64P, nids: Int64, arena: U8P, toff: I64P, tlen: I64P, ntok: Int64, eot_id: Int64, eot: U8P,
-    elen: Int64, pfx: I32P, out_bytes: U8P,
+    elen: Int64, pfx: I32P, out_bytes: U8P, skip: Int64,
 ):
-    """One thread per id: its bytes (the eot literal for the eot id) at its scanned offset."""
+    """One thread per id: its bytes (the eot literal for the eot id) at its scanned offset; of a token longer than
+    DECODE_WALK the ones from `skip` on, DECODE_WALK of them (the caller launches once for each such stretch)."""
     var i = _gtid()
     if i >= Int(nids):
         return
     var id = Int(ids[i])
     var at = Int(pfx[i])
+    var first = Int(skip)
     if id == Int(eot_id):
-        for k in range(Int(elen)):
+        for k in range(first, min(Int(elen), first + DECODE_WALK)):
             out_bytes.unsafe_store(at + k, eot[k])
     elif id >= 0 and id < Int(ntok):
         var o = Int(toff[id])
-        for k in range(Int(tlen[id])):
+        for k in range(first, min(Int(tlen[id]), first + DECODE_WALK)):
             out_bytes.unsafe_store(at + k, arena[o + k])
 
 
@@ -647,6 +1327,12 @@ struct BpeGpuTable(Movable):
     var numbers: DeviceBuffer[DType.int64]
     var spaces: DeviceBuffer[DType.int64]
     var eot: DeviceBuffer[DType.uint8]
+    var joins: DeviceBuffer[DType.int64]
+    """`RankTable.wide_joins` of the tokens of more than PIECE_WALK bytes."""
+    var njoins: Int
+    var wide: List[Int]
+    """The ids of those tokens."""
+    var longest: Int
     var mask: Int
     var ntok: Int
     var nl: Int
@@ -657,6 +1343,12 @@ struct BpeGpuTable(Movable):
     def __init__(out self, ctx: DeviceContext, tok: BpeTokenizer) raises:
         ref ranks = tok.ranks
         ref classes = tok.classes
+        self.longest = ranks.longest
+        self.wide = ranks.wide_tokens(PIECE_WALK)
+        var joins = ranks.wide_joins(PIECE_WALK)
+        self.njoins = len(joins) // 2
+        self.joins = ctx.enqueue_create_buffer[DType.int64](max(len(joins), 1))
+        _up64(ctx, self.joins, Int(joins.unsafe_ptr()), len(joins))
         self.mask = ranks.mask
         self.ntok = len(ranks.offset)
         self.nl = len(classes.letters) // 2
@@ -681,6 +1373,7 @@ struct BpeGpuTable(Movable):
         _up8(ctx, self.eot, Int(tok.eot.unsafe_ptr()), self.elen)
         # The host lists are read by the copies above until the context runs them.
         ctx.synchronize()
+        _ = len(joins)
 
 
 def _up8(ctx: DeviceContext, buf: DeviceBuffer[DType.uint8], src_addr: Int, count: Int) raises:
@@ -723,6 +1416,217 @@ def _scan(ctx: DeviceContext, cnt: I32P, pfx: I32P, st: I32P, count: Int) raises
     _ = bsum^
 
 
+def _read_state(ctx: DeviceContext, st: DeviceBuffer[DType.int32]) raises -> List[Int32]:
+    """The state words, after everything enqueued so far has run."""
+    var words = List[Int32](length=S_LEN, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(words.unsafe_ptr())), src_buf=st)
+    ctx.synchronize()
+    return words^
+
+
+struct WordParts(Movable):
+    """The parts of the long ones of some items, in the items' order: per part its item, its first byte, its bytes and
+    the PART_ bits."""
+
+    var n: Int
+    var item: DeviceBuffer[DType.int32]
+    var at: DeviceBuffer[DType.int32]
+    var lens: DeviceBuffer[DType.int32]
+    var ends: DeviceBuffer[DType.int32]
+
+    def __init__(out self, ctx: DeviceContext, n: Int) raises:
+        self.n = n
+        self.item = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        self.at = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        self.lens = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        self.ends = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+
+
+def split_words(ctx: DeviceContext, off: I64P, lens: I32P, m: Int, over: Int) raises -> WordParts:
+    """The items of more than `over` bytes among m > 0 (item k: lens[k] bytes from off[k], below 2^31) in parts of
+    WORD_PART bytes. Returns synchronized: the items' buffers may change."""
+    var cnt = ctx.enqueue_create_buffer[DType.int32](m)
+    var pfx = ctx.enqueue_create_buffer[DType.int32](m + 1)
+    var st = ctx.enqueue_create_buffer[DType.int32](S_LEN)
+    st.enqueue_fill(Int32(0))
+    ctx.enqueue_function[gpu_split_count_kernel](lens, Int64(m), Int64(over), _p32(cnt), grid_dim=_blocks(m), block_dim=BPE_TPB)
+    _scan(ctx, _p32(cnt), _p32(pfx), _p32(st), m)
+    var parts = WordParts(ctx, Int(_read_state(ctx, st)[S_TOTAL]))
+    if parts.n > 0:
+        ctx.enqueue_function[gpu_split_list_kernel](
+            _p32(pfx), off, lens, Int64(m), Int64(parts.n), _p32(parts.item), _p32(parts.at), _p32(parts.lens),
+            _p32(parts.ends), grid_dim=_blocks(parts.n), block_dim=BPE_TPB,
+        )
+    ctx.synchronize()
+    _ = cnt^
+    _ = pfx^
+    _ = st^
+    return parts^
+
+
+def _encode_long_words(
+    ctx: DeviceContext, text: U8P, n: Int, tflag: U8P, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P, mask: Int,
+    longest: Int, wide: List[Int], joins: I64P, njoins: Int, prio: I64P, left: I64P, pstart: I64P, pairs: Int64,
+    whole_first: Bool, byte_id: I64P, cbuf: U8P, missing: Int, unk: Int, bnd: I32P, outi: I32P, cnt: I32P, st: I32P,
+) raises:
+    """The pieces the merge kernel marked T_LONG, merged in parts (module note, ONE LONG WORD IN PARTS): the ids of the
+    ones that start in part c at outi[at[c] ...] and their count at cnt[at[c]], where the packing finds them. The other
+    arguments are `gpu_merge_kernel`'s, with the tokens of more than PIECE_WALK bytes (`wide`) and their halves
+    (`joins`). Returns synchronized."""
+    var nblk = _blocks(n)
+    var all_on = ctx.enqueue_create_buffer[DType.int32](n)
+    var all_pfx = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var all_pos = ctx.enqueue_create_buffer[DType.int32](n)
+    var on = ctx.enqueue_create_buffer[DType.int32](n)
+    var pfx = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var ws = ctx.enqueue_create_buffer[DType.int32](S_LEN)
+    ws.enqueue_fill(Int32(0))
+    ctx.enqueue_function[gpu_word_flag_kernel](tflag, Int64(0), Int64(n), _p32(all_on), grid_dim=nblk, block_dim=BPE_TPB)
+    _scan(ctx, _p32(all_on), _p32(all_pfx), _p32(ws), n)
+    ctx.enqueue_function[gpu_cut_runpos_kernel](_p32(all_on), _p32(all_pfx), Int64(n), _p32(all_pos),
+                                                grid_dim=nblk, block_dim=BPE_TPB)
+    ctx.enqueue_function[gpu_word_flag_kernel](tflag, Int64(T_LONG), Int64(n), _p32(on), grid_dim=nblk, block_dim=BPE_TPB)
+    _scan(ctx, _p32(on), _p32(pfx), _p32(ws), n)
+    var words = Int(_read_state(ctx, ws)[S_TOTAL])
+    var woff = ctx.enqueue_create_buffer[DType.int64](max(words, 1))
+    var wlen = ctx.enqueue_create_buffer[DType.int32](max(words, 1))
+    ctx.enqueue_function[gpu_word_list_kernel](
+        tflag, _p32(all_pfx), _p32(all_pos), _p32(pfx), Int64(n), _p64(woff), _p32(wlen), grid_dim=nblk, block_dim=BPE_TPB,
+    )
+    var wblk = _blocks(words)
+    if whole_first and len(wide) > 0:
+        # A word that is itself a token is that token, whatever the merges would make of it.
+        var raw = split_words(ctx, _p64(woff), _p32(wlen), words, 0)
+        var differs = ctx.enqueue_create_buffer[DType.uint8](words)
+        differs.enqueue_fill(UInt8(0))
+        for k in range(len(wide)):  # driver-loop: over the vocabulary's tokens of more than PIECE_WALK bytes
+            ctx.enqueue_function[gpu_word_differs_kernel](
+                text, arena, toff, tlen, Int64(wide[k]), _p32(raw.item), _p32(raw.at), _p32(raw.lens), _p64(woff),
+                _p32(wlen), Int64(raw.n), _p8(differs), grid_dim=_blocks(raw.n), block_dim=BPE_TPB,
+            )
+            ctx.enqueue_function[gpu_word_whole_kernel](
+                tlen, Int64(wide[k]), _p64(woff), _p32(wlen), Int64(words), _p8(differs), outi, cnt, grid_dim=wblk,
+                block_dim=BPE_TPB,
+            )
+        ctx.synchronize()
+        _ = raw^
+        _ = differs^
+    var src = text
+    if missing == 1:
+        ctx.enqueue_function[gpu_word_keep_kernel](
+            text, tflag, _p32(all_pfx), _p32(all_pos), byte_id, Int64(n), _p32(on), grid_dim=nblk, block_dim=BPE_TPB,
+        )
+        _scan(ctx, _p32(on), _p32(pfx), _p32(ws), n)
+        ctx.enqueue_function[gpu_word_drop_kernel](
+            text, _p32(on), _p32(pfx), _p32(all_pfx), _p32(all_pos), Int64(n), cbuf, grid_dim=nblk, block_dim=BPE_TPB,
+        )
+        ctx.enqueue_function[gpu_word_kept_kernel](
+            _p64(woff), _p32(pfx), Int64(words), _p32(wlen), grid_dim=wblk, block_dim=BPE_TPB,
+        )
+        src = cbuf
+    var parts = split_words(ctx, _p64(woff), _p32(wlen), words, 0)
+    _ = all_on^
+    _ = all_pfx^
+    _ = all_pos^
+    _ = on^
+    _ = pfx^
+    if parts.n > 0:
+        _merge_long_words(ctx, src, parts, _p64(woff), arena, toff, tlen, buckets, mask, longest, joins, njoins, prio, left,
+                          pstart, pairs, byte_id, missing, unk, bnd, outi, cnt, st, words)
+    _ = parts^
+    _ = woff^
+    _ = wlen^
+    _ = ws^
+
+
+def _merge_long_words(
+    ctx: DeviceContext, src: U8P, parts: WordParts, woff: I64P, arena: U8P, toff: I64P, tlen: I64P, buckets: I64P,
+    mask: Int, longest: Int, joins: I64P, njoins: Int, prio: I64P, left: I64P, pstart: I64P, pairs: Int64, byte_id: I64P,
+    missing: Int, unk: Int, bnd: I32P, outi: I32P, cnt: I32P, st: I32P, words: Int,
+) raises:
+    """The rounds of `_encode_long_words` over the parts of its `words` long words."""
+    var np = parts.n
+    var pblk = _blocks(np)
+    var head = ctx.enqueue_create_buffer[DType.int32](np)
+    var nt = ctx.enqueue_create_buffer[DType.int32](np)
+    var seen = ctx.enqueue_create_buffer[DType.int32](np)
+    var touched = ctx.enqueue_create_buffer[DType.int32](np)
+    var low = ctx.enqueue_create_buffer[DType.int32](np)
+    var links = ctx.enqueue_create_buffer[DType.int32](np)
+    var link = ctx.enqueue_create_buffer[DType.int32](np)
+    var before = ctx.enqueue_create_buffer[DType.int32](np)
+    var after = ctx.enqueue_create_buffer[DType.int32](np)
+    var tail = ctx.enqueue_create_buffer[DType.int32](np)
+    var tail_id = ctx.enqueue_create_buffer[DType.int32](np)
+    var ws = ctx.enqueue_create_buffer[DType.int32](S_LEN)
+    var wcut = ctx.enqueue_create_buffer[DType.int32](max(words, 1))
+    var start: List[Int32] = [1, 0, 0, 0, 0, 0, 0, 0]  # W_GO is on
+    ctx.enqueue_copy(dst_buf=ws, src_ptr=I32P(unsafe_from_address=Int(start.unsafe_ptr())))
+    wcut.enqueue_fill(G_NONE)
+    seen.enqueue_fill(Int32(-1))
+    touched.enqueue_fill(Int32(1))
+    links.enqueue_fill(Int32(LINKS_SAME))
+    ctx.enqueue_function[gpu_word_pieces_kernel](
+        src, _p32(parts.item), _p32(parts.at), _p32(parts.lens), woff, Int64(np), byte_id, Int64(missing), Int64(unk),
+        arena, toff, tlen, buckets, Int64(mask), Int64(longest), bnd, outi, _p32(head), _p32(nt), st,
+        grid_dim=pblk, block_dim=BPE_TPB,
+    )
+    ctx.enqueue_function[gpu_links_kernel](  # small-launch(one threadgroup over the parts, in BPE_RT stretches)
+        _p32(nt), _p32(parts.ends), _p32(links), _p32(link), _p32(before), _p32(after), _p32(ws), Int64(W_GO), Int64(np),
+        grid_dim=1, block_dim=BPE_RT,
+    )
+    var rounds = 8
+    while True:  # driver-loop: over the rounds, read back after 8, 16, 32, then every 64 (a round after the last is a no-op)
+        for _ in range(rounds):  # driver-loop: over the rounds of one read-back
+            ctx.enqueue_function[gpu_word_rank_kernel](
+                src, _p32(parts.at), _p32(parts.lens), Int64(np), bnd, outi, _p32(head), _p32(nt), _p32(after), _p32(seen),
+                _p32(touched), _p32(low), _p32(ws), byte_id, Int64(missing), arena, toff, tlen, buckets, Int64(mask),
+                Int64(longest), joins, Int64(njoins), prio, left, pstart, pairs, grid_dim=pblk, block_dim=BPE_TPB,
+            )
+            ctx.enqueue_function[gpu_word_round_kernel](  # small-launch(one threadgroup over the parts' lowest ranks)
+                _p32(low), _p32(ws), Int64(np), _p32(wcut), Int64(words), grid_dim=1, block_dim=BPE_RT,
+            )
+            ctx.enqueue_function[gpu_word_links_kernel](
+                src, _p32(parts.at), _p32(parts.lens), _p32(parts.ends), Int64(np), bnd, outi, _p32(head), _p32(nt),
+                _p32(after), _p32(low), _p32(ws), _p32(links), _p32(tail), _p32(tail_id), byte_id, Int64(missing), arena,
+                toff, tlen, buckets, Int64(mask), Int64(longest), joins, Int64(njoins), grid_dim=pblk, block_dim=BPE_TPB,
+            )
+            ctx.enqueue_function[gpu_links_kernel](  # small-launch(one threadgroup over the parts' maps)
+                _p32(nt), _p32(parts.ends), _p32(links), _p32(link), _p32(before), _p32(after), _p32(ws), Int64(W_GO),
+                Int64(np), grid_dim=1, block_dim=BPE_RT,
+            )
+            ctx.enqueue_function[gpu_word_cut_kernel](
+                src, _p32(parts.at), _p32(parts.lens), Int64(np), bnd, outi, _p32(head), _p32(nt), _p32(link), _p32(before),
+                _p32(low), _p32(ws), _p32(tail), _p32(tail_id), byte_id, Int64(missing), arena, toff, tlen, buckets,
+                Int64(mask), Int64(longest), joins, Int64(njoins), prio, left, pstart, pairs, _p32(parts.item), _p32(wcut),
+                grid_dim=pblk, block_dim=BPE_TPB,
+            )
+            ctx.enqueue_function[gpu_word_merge_kernel](
+                _p32(parts.at), _p32(parts.lens), Int64(np), bnd, outi, _p32(head), _p32(nt), _p32(link), _p32(low),
+                _p32(touched), _p32(ws), tlen, _p32(parts.item), _p32(wcut), grid_dim=pblk, block_dim=BPE_TPB,
+            )
+        if _read_state(ctx, ws)[W_GO] == Int32(0):
+            break
+        rounds = min(2 * rounds, 64)
+    ctx.enqueue_function[gpu_word_counts_kernel](_p32(parts.at), _p32(nt), Int64(np), cnt, grid_dim=pblk, block_dim=BPE_TPB)
+    ctx.synchronize()
+    _ = len(start)
+    _ = parts.n
+    _ = head^
+    _ = nt^
+    _ = seen^
+    _ = touched^
+    _ = low^
+    _ = links^
+    _ = link^
+    _ = before^
+    _ = after^
+    _ = tail^
+    _ = tail_id^
+    _ = ws^
+    _ = wcut^
+
+
 def bpe_gpu_encode_device(
     ctx: DeviceContext, table: BpeGpuTable, text: U8P, offs: I64P, ndocs: Int, n: Int, allow: Bool,
     eot_id: Int, packed: I32P, counts: I64P, st: I32P,
@@ -743,6 +1647,8 @@ def bpe_gpu_encode_device(
     var outi = ctx.enqueue_create_buffer[DType.int32](n)
     var cnt = ctx.enqueue_create_buffer[DType.int32](n)
     var pfx = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var long = ctx.enqueue_create_buffer[DType.int32](1)
+    long.enqueue_fill(Int32(0))
     var allow_word = Int64(1) if allow else Int64(0)
     if allow:
         ctx.enqueue_function[gpu_eot_match_kernel](
@@ -765,12 +1671,30 @@ def bpe_gpu_encode_device(
         _p64(table.buckets), Int64(table.mask), Int64(eot_id), _p32(bnd), _p32(outi), _p32(cnt), st,
         _p64(table.toff), _p64(table.toff), _p64(table.toff), Int64(0), Int64(1), _p64(table.toff), text, Int64(0),
         Int64(-1),  # ranks are ids and every byte has a token here: the pair and missing-byte words are never read
-        grid_dim=nblk, block_dim=BPE_TPB,
+        Int64(table.longest), _p32(long), grid_dim=nblk, block_dim=BPE_TPB,
     )
-    _scan(ctx, _p32(cnt), _p32(pfx), st, n)
-    ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n), grid_dim=nblk, block_dim=BPE_TPB)
-    ctx.enqueue_function[gpu_doc_counts_kernel](offs, _p32(pfx), counts, Int64(ndocs), grid_dim=_blocks(ndocs), block_dim=BPE_TPB)
-    ctx.synchronize()
+    # Whether a long word was met comes back with the call's last wait. Only a text that holds one then merges its parts
+    # and packs again, so a text without one waits no more often than if long words did not exist.
+    var met = List[Int32](length=1, fill=Int32(0))
+    for again in range(2):  # driver-loop: over the packings (the second only after a long word)
+        if again == 1:
+            if met[0] == Int32(0):
+                break
+            _encode_long_words(
+                ctx, text, n, _p8(tflag), _p8(table.arena), _p64(table.toff), _p64(table.tlen), _p64(table.buckets),
+                table.mask, table.longest, table.wide, _p64(table.joins), table.njoins, _p64(table.toff),
+                _p64(table.toff), _p64(table.toff), Int64(0), True, _p64(table.toff), text, 0, -1, _p32(bnd), _p32(outi),
+                _p32(cnt), st,
+            )
+        _scan(ctx, _p32(cnt), _p32(pfx), st, n)
+        ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n), grid_dim=nblk,
+                                              block_dim=BPE_TPB)
+        ctx.enqueue_function[gpu_doc_counts_kernel](offs, _p32(pfx), counts, Int64(ndocs), grid_dim=_blocks(ndocs),
+                                                    block_dim=BPE_TPB)
+        if again == 0:
+            ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(met.unsafe_ptr())), src_buf=long)
+        ctx.synchronize()
+    _ = len(met)
     _ = mflag^
     _ = ustart^
     _ = ulen^
@@ -780,6 +1704,7 @@ def bpe_gpu_encode_device(
     _ = outi^
     _ = cnt^
     _ = pfx^
+    _ = long^
 
 
 def bpe_gpu_encode_batch_into(
@@ -839,10 +1764,11 @@ def bpe_gpu_decode_device(
         grid_dim=nblk, block_dim=BPE_TPB,
     )
     _scan(ctx, _p32(lens), _p32(pfx), st, nids)
-    ctx.enqueue_function[gpu_decode_copy_kernel](
-        ids, Int64(nids), _p8(table.arena), _p64(table.toff), _p64(table.tlen), Int64(table.ntok), Int64(eot_id),
-        _p8(table.eot), Int64(table.elen), _p32(pfx), _p8(out_bytes), grid_dim=nblk, block_dim=BPE_TPB,
-    )
+    for skip in range(0, max(table.longest, table.elen), DECODE_WALK):  # driver-loop: over the stretches of the longest token
+        ctx.enqueue_function[gpu_decode_copy_kernel](
+            ids, Int64(nids), _p8(table.arena), _p64(table.toff), _p64(table.tlen), Int64(table.ntok), Int64(eot_id),
+            _p8(table.eot), Int64(table.elen), _p32(pfx), _p8(out_bytes), Int64(skip), grid_dim=nblk, block_dim=BPE_TPB,
+        )
     ctx.enqueue_function[gpu_seq_lens_kernel](soffs, _p32(pfx), seq_lens, Int64(nseq), grid_dim=_blocks(nseq), block_dim=BPE_TPB)
     ctx.synchronize()
     _ = lens^
