@@ -8499,9 +8499,10 @@ def _field_of(entry, given=None):
         made = [(given or {}).get(h, h) for h in cells]  # driver-loop: over the field's handles (one, or a few)
         return made[0] if n == 1 else made
     if dtype == DTYPE_TEXT:
-        values = _texts_of(ctypes.string_at(addr, nbytes)) if (addr and nbytes) else []
+        raw = ctypes.string_at(addr, nbytes) if (addr and nbytes) else b""
         if rank == 0:
-            return values[0] if values else ""
+            return raw[:-1].decode("utf-8")  # (one value: its bytes before the NUL that ends it, a NUL inside kept)
+        values = _texts_of(raw) if raw else []
         if _np is None:
             return values
         # lane w14-core item 1: the field's TEXT form word (its unit word): labels of a fit on a fixed-width text y are a
