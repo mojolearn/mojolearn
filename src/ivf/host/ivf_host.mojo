@@ -223,14 +223,11 @@ def host_select_top_k(
         )
     if k > length:
         raise Error(
-            "ivf_flat: a selection of k = "
+            "IVF-Flat search: k = "
             + String(k)
-            + " over a row of "
+            + " is more than the "
             + String(length)
-            + " elements. The implemented radix selector cannot take k > len --"
-            " no bucket satisfies `prev_count < k <= cur_count`, every"
-            " later pass drops every element, and last_filter reads a"
-            " buffer nothing wrote (knn_brute_force.mojo's own note)."
+            + " candidates it selects from; pass a smaller k"
         )
     var taken = List[Bool](length=length, fill=False)
     var out = List[UInt32](capacity=k)

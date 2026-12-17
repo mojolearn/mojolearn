@@ -33,8 +33,8 @@ def _archive_unicode_table() raises -> ArchiveUnicodeDataPtr:
     if not shared_slot_published(word, len(data[].lock)):
         seam_unicode_table_fill()
         if not shared_slot_published(word, len(data[].lock)):
-            raise Error("RuntimeError: mojolearn core: the archive Unicode table was not filled "
-                + "(core/native_archive_unicode_names.mojo archive_unicode_table_fill)")
+            raise Error("RuntimeError: mojolearn core: internal error while reading an archive: the Unicode "
+                + "name table was not filled; please report it")
     return data
 
 

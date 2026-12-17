@@ -206,7 +206,7 @@ def fit_forest_exact(
             + String(DEVICE_MAX_ACC)
             + " classes; got "
             + String(num_outputs)
-            + " (DEVIATION 172: shared sizing is comptime here)"
+            + " (its shared memory is sized when it is compiled); use fewer classes"
         )
     # lane trees-multi2: a multi-output classifier's label plane is rows x n_out codes
     if len(labels_q) != Int(n_rows) * n_out or len(labels) != Int(n_rows):

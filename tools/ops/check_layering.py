@@ -20,6 +20,24 @@ hook module capi_units.json gives a unit (derived). Every direct import edge is 
   inner    the inner core is not closed, or grew without a reason (THE THREE LAYERS below)
   service  a declared shared service imports outside what it declares, or reaches a module it never compiles
   map   the data does not hold: a directory in no group, a unit in no family or in two, a stale row
+  words a text a user reads holds an internal word (THE ERROR WORDS below): one line per text,
+        `LAYERING words <file>:<line> -> <word> in "<text>"`
+
+THE ERROR WORDS (2026-12-16). An error says what was wrong with the call and what to do instead, in plain words. The
+string literals of every `Error(` call in a Mojo file under src/ (a `raise Error(...)`, a `return Error(...)`, the
+pieces of a concatenation across lines; comments, docstrings and `comptime assert` texts are not read), and every
+string under a schema key ending in `text` / `texts` or named `refused` / `refusal` in src/core/schema/**/*.json, may
+not hold: a record number (DEVIATION n), an IDENTITY_PATHS row, an agent task word ("lane"), RUN OWED, TODO,
+"audit", a date (YYYY-MM-DD), a rung number, or a source file name: a name ending in .mojo, .py, .pyx, .cu, .cuh,
+.cpp, .hpp, .h, .rs, .tsv or .md (`knn.mojo`, `arima.pyx:310`, `NOT_IMPLEMENTED.tsv`), or a path with a slash to a file or
+directory of the checkout, read from the checkout or its src/ (`neighbors/impl/ball_cover/`, `tools/ops/capi_units.json`;
+`n_samples/n_features` names nothing and is kept; a verify schema's text values are fixture data, so file names pass
+there). Check and test programs (a path through checks/ or tests/, or any
+module with a `def main(`: a library module has none) are read by their authors, not by users, and are not scanned.
+Verify names its unit a lane in its own interface (verify is protected): the lane word is allowed in a file whose
+path holds `verify`, in core/multi_gpu_evidence.mojo and so in the verify schemas (verify_lanes*,
+functions/verify_commands.json). A text built
+in a named constant and raised by name is not seen (only literals inside the call are).
 
 THE THREE LAYERS OF THE FLOOR (lane w55-layers, 2026-12-13; Andrew: "should we have an inner core and outer core?";
 "i think this should be the true core no? [the files every unit compiles]"). The floor is one directory of 500 files;
@@ -71,11 +89,14 @@ Parallel plan (AGENTS.md hard rules). The walk is breadth first; each level's fi
 across the cores this process may use (`capi_fanout_check.cores_allowed`; each worker holds one file's text, a few
 MiB at most), serially only for a level under SERIAL_BELOW files, where starting the workers costs more than the
 reading. Judging the edges is one pass over a dictionary (well under a second for the ~3,500 modules of the library).
+The error-word scan reads each Mojo and schema file once; the files are independent and are split in chunks across
+the same workers (`error_words`), each worker holding one file's text at a time.
 """
 import argparse
 import collections
 import concurrent.futures
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -92,7 +113,7 @@ FRONT_SPLIT = "capi/split/front/"
 #: the Mojo import root under the checkout (2026-12-09, the move under src/): the walk, every module path of the data
 #: and the unit map, and every printed path are relative to it; the data and the map stay at <checkout>/tools/ops
 SRC = "src"
-RULES = ("a", "b", "c", "d", "leaf", "inner", "service", "map")
+RULES = ("a", "b", "c", "d", "leaf", "inner", "service", "map", "words")
 #: the rules whose violation is one import edge (importer -> imported): each is printed with its chain
 EDGE_RULES = ("a", "b", "d", "leaf", "inner", "service")
 SERIAL_BELOW = 64  # a BFS level smaller than this is parsed in this process
@@ -654,6 +675,180 @@ def walk(root, starts, workers):
     return edges
 
 
+#: THE ERROR WORDS (module note): the internal words an error text may not hold
+WORDS_RE = re.compile(r"\bDEVIATIONS?\b|IDENTITY_PATHS|\b[Ll]anes?\b|RUN OWED|\bTODO\b|\b[Aa]udit|"
+                      r"\b20\d\d-\d\d-\d\d\b|\brung \d")
+_LANE_RE = re.compile(r"^[Ll]anes?$")
+#: a source file name (THE ERROR WORDS): a name with one of the source extensions, alone or at the end of a path
+FILE_RE = re.compile(r"(?<![\w./-])[\w./-]*\w\.(?:mojo|py|pyx|cu|cuh|cpp|hpp|h|rs|tsv|md)\b")
+#: a path with a slash: refused when it names a file or directory of the checkout (`_path_hits`)
+_PATH_RE = re.compile(r"(?<![\w./-])[A-Za-z_][\w.-]*(?:/[\w.-]+)+/?")
+#: the schema keys whose strings a user reads as a refusal (a key ending in text / texts, or refused / refusal)
+_TEXT_KEY_RE = re.compile(r"(?:^|_)texts?$|^refus(?:ed|al)$")
+SCHEMA_DIR = "src/core/schema"
+WORDS_CHUNK = 64  # files per worker task: thousands of small files, so the pool's per-task cost stays small
+
+
+_MAIN_RE = re.compile(r"^def main\(", re.M)
+
+
+def words_scanned(rel):
+    """Whether the file `rel` (relative to the checkout) is scanned: one under a checks/ or tests/ directory is a
+    check or test program and is not (a program elsewhere is skipped by its `def main(`: `_words_of`)."""
+    return "/checks/" not in "/" + rel and "/tests/" not in "/" + rel
+
+
+def lane_word_allowed(rel):
+    """Verify's own files and schemas, whose interface names its unit a lane (verify is protected)."""
+    return "verify" in rel or rel.endswith("/multi_gpu_evidence.mojo")
+
+
+def error_literals(text):
+    """[(line, literal)] of every string literal inside an `Error(` call of Mojo source `text`: a call opened by
+    `Error(` not preceded by a name character or a dot, closed by its matching parenthesis. Comments are skipped; a
+    string outside such a call (a docstring, a `comptime assert` text) is not returned. One pass over the text."""
+    found = []
+    depth = 0
+    calls = []  # the parenthesis depths at which an Error( call is open
+    line = 1
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\n":
+            line += 1
+            i += 1
+            continue
+        if c == "#":
+            k = text.find("\n", i)
+            i = n if k < 0 else k
+            continue
+        if c == '"' or c == "'":
+            q = text[i:i + 3] if text[i:i + 3] in ('"""', "'''") else c
+            k = i + len(q)
+            while k < n and not text.startswith(q, k):
+                if text[k] == "\\":
+                    k += 1
+                elif len(q) == 1 and text[k] == "\n":
+                    break
+                k += 1
+            body = text[i + len(q):k]
+            if calls:
+                found.append((line, body))
+            line += body.count("\n")
+            i = k + len(q) if k < n and text.startswith(q, k) else k
+            continue
+        if c == "(":
+            depth += 1
+            if i >= 5 and text[i - 5:i] == "Error" and (i == 5 or not (text[i - 6].isalnum() or text[i - 6] in "_.")):
+                calls.append(depth)
+        elif c == ")":
+            if calls and calls[-1] == depth:
+                calls.pop()
+            depth -= 1
+        i += 1
+    return found
+
+
+def schema_texts(obj, inside=False, out=None):
+    """Every string of a parsed schema that sits under a refusal-text key (`_TEXT_KEY_RE`), in document order."""
+    if out is None:
+        out = []
+    if isinstance(obj, str):
+        if inside:
+            out.append(obj)
+    elif isinstance(obj, dict):
+        for key, value in obj.items():
+            schema_texts(value, inside or bool(_TEXT_KEY_RE.search(key)), out)
+    elif isinstance(obj, list):
+        for value in obj:
+            schema_texts(value, inside, out)
+    return out
+
+
+def _path_hits(text, root):
+    """The paths with a slash in `text` that name a file or directory of the checkout at `root` (or of its src/)."""
+    hits = []
+    for p in _PATH_RE.findall(text):
+        rel = p.rstrip("/")
+        if (root / rel).exists() or (root / SRC / rel).exists():
+            hits.append(p)
+    return hits
+
+
+def _word_hits(text, lane_ok, root=None, files=True):
+    """The internal words of one text, the lane word dropped where it is allowed; then, with `files`, its source file
+    names, and, with the checkout's `root`, its paths to a file or directory of the checkout."""
+    hits = [w for w in WORDS_RE.findall(text) if not (lane_ok and _LANE_RE.match(w))]
+    if not files:
+        return hits
+    hits += FILE_RE.findall(text)
+    if root is not None:
+        hits += [p for p in _path_hits(text, root) if p not in hits]
+    return hits
+
+
+def _words_of(job):
+    """One chunk of files: (rule, file:line, word and text) triples (a worker's unit)."""
+    root, rels = job
+    root = Path(root)
+    found = []
+    for rel in rels:
+        path = root / rel
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        lane_ok = lane_word_allowed(rel)
+        # a verify schema's "text" values are its fixtures' data (a rank file's path), not refusals: file names pass
+        files = not (lane_ok and rel.endswith(".json"))
+        if rel.endswith(".mojo"):
+            if _MAIN_RE.search(text):
+                continue  # a program (a check, a gate, a trace writer): its words are read by its author
+            items = error_literals(text)
+        else:
+            try:
+                items = [(0, s) for s in schema_texts(json.loads(text))]
+            except ValueError:
+                continue  # a file that is not JSON is the schema generator's finding, not this one
+        for line, literal in items:
+            hits = _word_hits(literal, lane_ok, root, files)
+            if hits:
+                if line == 0:
+                    at = text.find(hits[0])
+                    line = text.count("\n", 0, at) + 1 if at >= 0 else 0
+                snippet = " ".join(literal.split())[:100]
+                found.append(("words", "%s:%d" % (rel, line), '%s in "%s"' % (hits[0], snippet)))
+    return found
+
+
+def error_words(root, workers=1):
+    """The error-word violations of the checkout at `root` (module note), sorted by file and line. The files are
+    split in chunks of WORDS_CHUNK across `workers` processes (serially for a single chunk)."""
+    root = Path(root).resolve()
+    rels = []
+    src = root / SRC
+    if src.is_dir():
+        rels += sorted(p.relative_to(root).as_posix() for p in src.rglob("*.mojo"))
+    schema = root / SCHEMA_DIR
+    if schema.is_dir():
+        rels += sorted(p.relative_to(root).as_posix() for p in schema.rglob("*.json"))
+    rels = [rel for rel in rels if words_scanned(rel)]
+    jobs = [(str(root), rels[k:k + WORDS_CHUNK]) for k in range(0, len(rels), WORDS_CHUNK)]
+    if workers > 1 and len(jobs) > 1:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+            parts = list(pool.map(_words_of, jobs))
+    else:
+        parts = [_words_of(job) for job in jobs]
+    found = [v for part in parts for v in part]
+
+    def order(v):
+        path, _, line = v[1].rpartition(":")
+        return (path, int(line))
+
+    return sorted(found, key=order)
+
+
 def load(root, data_path=None, units_path=None, classes=()):
     root = Path(root).resolve()
     data = json.loads(Path(data_path or root / DATA).read_text())
@@ -745,6 +940,7 @@ def report(violations, lay, modules):
         "inner": lambda v: v[1],
         "service": lambda v: lay.service_of.get(v[1], v[1]),
         "map": lambda v: v[1],
+        "words": lambda v: v[1].rpartition(":")[0],
     }
     if lay.inner_declared:
         lines.append("  inner core: %d modules declared; %d declared services over %d modules"
@@ -819,7 +1015,7 @@ def main(argv=None):
     classes = read_classes(args.classes) if args.classes else ()
     lay = load(args.root, args.data or None, args.units or None, classes)
     edges = walk(lay.root, lay.starts(), workers)
-    violations = lay.judge(edges)
+    violations = lay.judge(edges) + error_words(args.root, workers)
     if args.layers:
         Path(args.layers).write_text("\n".join(layers_table(lay, edges)) + "\n")
     if args.report:

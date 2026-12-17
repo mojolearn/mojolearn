@@ -415,7 +415,7 @@ def _fit_major(slot: _SlotP, call: _CallP) raises:
     _ = len(no_exog)  # read through its address by the fit above
     if written != total:
         raise Error("RuntimeError: mojolearn ARIMA: the fit wrote " + String(written) + " parameters, batch_size * N is "
-            + String(total) + "; this side and arima/estimator.mojo disagree about ARIMAOrder.complexity()")
+            + String(total) + " (an internal error: the parameter count of the order disagrees; please report it)")
     slot[].series_at = call[].y.data
     slot[].series_count = batch * n_obs
     if n_exog > 0:

@@ -97,8 +97,7 @@ def knn_refuse_algorithm(algorithm_repr: String) raises:
                 + "on exactly the workloads it claims to help. If what you "
                 + "want is an index instead of a full scan, that is 'rbc': "
                 + "it is EXACT, not approximate, it has no per-query stack, "
-                + "and it is the same structure RadiusNeighbors uses "
-                + "(neighbors/impl/ball_cover/knn.mojo).")
+                + "and it is the same structure RadiusNeighbors uses.")
 
 
 # ------------------------------------------------------------------ metric
@@ -216,9 +215,8 @@ def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) r
     if key == "sqeuclidean":
         raise Error(head + "metric='sqeuclidean' is REFUSED on the "
             + "random ball cover. The pruning here IS THE TRIANGLE "
-            + "INEQUALITY on the landmark radii "
-            + "(neighbors/impl/ball_cover/common.mojo, DEVIATION "
-            + "565), and SQUARED Euclidean distance does not satisfy it even "
+            + "INEQUALITY on the landmark radii, "
+            + "and SQUARED Euclidean distance does not satisfy it even "
             + "though Euclidean distance does: on three collinear points at "
             + "unit spacing it gives 4 against 1 + 1. A cover built on it "
             + "would prune away true neighbours silently. Ask for "
@@ -237,8 +235,7 @@ def knn_rbc_metric_resolve(cls_name: String, key: String, metric_repr: String) r
             + "inequality and honors every implemented metric.")
     if knn_metric_unsupported(key):
         raise Error(head + "metric=" + metric_repr + " is in cuML's "
-            + "VALID_METRICS['brute'] but is NOT IMPLEMENTED "
-            + "(neighbors/NOT_IMPLEMENTED.tsv)")
+            + "VALID_METRICS['brute'] but is not implemented")
     var value = knn_rbc_metric_code(key)
     # lane chem-graph-2: the fingerprint metrics are brute force too (asked
     # only after the older table missed, on this refusal path).
@@ -261,8 +258,7 @@ def knn_refuse_metric_name(cls_name: String, metric_repr: String) raises:
 
 def knn_refuse_metric_unimplemented(cls_name: String, metric_repr: String, implemented: String) raises:
     raise Error("mojolearn " + cls_name + ": metric=" + metric_repr + " is in cuML's "
-                + "VALID_METRICS['brute'] but is NOT IMPLEMENTED "
-                + "(neighbors/NOT_IMPLEMENTED.tsv). Implemented: " + implemented)
+                + "VALID_METRICS['brute'] but is not implemented. Implemented: " + implemented)
 
 
 def knn_refuse_metric_unknown(cls_name: String, metric_repr: String, implemented: String) raises:
@@ -295,7 +291,7 @@ def knn_refuse_minkowski(cls_name: String, status: Int, p_repr: String) raises:
     if status == KNN_MINKOWSKI_SUBNORMAL:
         raise Error("mojolearn " + cls_name + ": metric='minkowski' p=" + p_repr + " is "
                     + "subnormal in float32; the flush policy differs by vendor "
-                    + "so this cannot be one arithmetic (DEVIATION 552)")
+                    + "so this cannot be one arithmetic; pass a larger p")
 
 
 def knn_check_metric_input(cls_name: String, metric: Int, x_address: Int, count: Int) raises:

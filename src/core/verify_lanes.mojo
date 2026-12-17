@@ -78,6 +78,6 @@ def verify_lanes_answer(table: Int, addresses: List[Int]) raises:
         verify_formats_answer(aa, na)
     else:
         raise Error("RuntimeError: mojolearn core verify: no verify table " + String(table)
-            + " (run python3 tools/ops/gen_verify_table.py)")
+            + " (an internal error: the tables of this build disagree; please report it)")
     _ = len(addresses)  # read through `aa` by the table's answer
 

@@ -153,8 +153,8 @@ def _mamba2_run(a: List[Int], b: Int, l: Int, dm: Int, q0: Int, dt_lo: Float32, 
             + "), got "
             + String(q0)
             + "; the open-chunk buffer holds at most CHUNK_SIZE - 1 rows"
-            " between calls (contract section 5), so the two sides of this"
-            " boundary disagree about the state"
+            " between calls, so the two sides of this boundary disagree about"
+            " the state (an internal error; please report it)"
         )
     if b <= 0 or l <= 0:
         raise Error("mamba2: B and L must be positive")
@@ -228,8 +228,8 @@ def _mamba3_run(a: List[Int], b: Int, l: Int, dm: Int, q0: Int, pend: Int, fresh
         raise Error(
             String("mamba3: buf_len must be in [0, ")
             + String(M3_CHUNK_SIZE)
-            + "] (INCLUSIVE -- the buffer never empties, DEVIATION"
-            " 832(i): r in [1, Q] after every call, 0 only before the"
+            + "] (inclusive: the buffer never empties; it holds 1 to"
+            " the chunk size after every call, 0 only before the"
             " first token), got "
             + String(q0)
             + "; the two sides of this boundary disagree about the state"

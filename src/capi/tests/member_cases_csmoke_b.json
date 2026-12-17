@@ -573,7 +573,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:159-160 p3gbdt_rules R9 (:1897)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "subsample", "kind": "float", "value": 0.5}],
-     "refusal": {"text": "mojolearn: the default bootstrap_type='Bayesian' (CatBoost's GPU default, bootstrap_options.h:18) does not support subsample; pass bootstrap_type='Bernoulli' or 'Poisson' with it"}},
+     "refusal": {"text": "mojolearn: the default bootstrap_type='Bayesian' (CatBoost's GPU default) does not support subsample; pass bootstrap_type='Bernoulli' or 'Poisson' with it"}},
 
     {"name": "p3gbdt_rules_r10_bagging_temperature",
      "fixture": "capi/tests/smoke_p3gbdt.h:161-162 p3gbdt_rules R10 (:1904)",
@@ -597,7 +597,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:167-168 p3gbdt_rules R13 (:1916)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "grow_policy", "kind": "str", "value": "Region"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: grow_policy='Region' is EGrowPolicy::Region, which no lane implements (greedy_search_helper.cpp:325-350); reachable values are ('SymmetricTree', 'Depthwise', 'Lossguide')"}},
+     "refusal": {"text": "NotImplementedError: mojolearn: grow_policy='Region' is not implemented; the values it takes are ('SymmetricTree', 'Depthwise', 'Lossguide')"}},
 
     {"name": "p3gbdt_rules_r14_grow_policy",
      "fixture": "capi/tests/smoke_p3gbdt.h:169-170 p3gbdt_rules R14 (:1920)",
@@ -639,19 +639,19 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:181-182 p3gbdt_rules R20 (:1964)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "max_leaves", "kind": "int", "value": 8}],
-     "refusal": {"text": "mojolearn: max_leaves option works only with lossguide tree growing (catboost_options.cpp:998); under grow_policy='SymmetricTree' CatBoost pins it to 2 ** max_depth == 64, got 8"}},
+     "refusal": {"text": "mojolearn: max_leaves option works only with lossguide tree growing; under grow_policy='SymmetricTree' CatBoost pins it to 2 ** max_depth == 64, got 8"}},
 
     {"name": "p3gbdt_rules_r21_min_data_in_leaf",
      "fixture": "capi/tests/smoke_p3gbdt.h:183-184 p3gbdt_rules R21 (:1976)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "min_data_in_leaf", "kind": "int", "value": 5}],
-     "refusal": {"text": "mojolearn: min_data_in_leaf=5 does nothing under grow_policy='SymmetricTree' -- CatBoost's IsTerminalLeaf tests the leaf size only for Depthwise and Lossguide (greedy_search_helper.cpp:685) and discards the value on oblivious trees. Use a non-symmetric grow_policy or leave it at 1."}},
+     "refusal": {"text": "mojolearn: min_data_in_leaf=5 does nothing under grow_policy='SymmetricTree': the leaf size is tested only under Depthwise and Lossguide. Use one of them or leave it at 1."}},
 
     {"name": "p3gbdt_rules_r22_score_function",
      "fixture": "capi/tests/smoke_p3gbdt.h:185-186 p3gbdt_rules R22 (:1989)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "score_function", "kind": "str", "value": "SolarL2"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Its calcer exists only on the pointwise searcher (pointwise_scores.mojo:1569). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
+     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine, so the fit would silently be a Cosine fit. It is scored only by the pointwise searcher (use_pointwise_searcher=True). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
 
     {"name": "p3gbdt_rules_r23_min_child_hessian",
      "fixture": "capi/tests/smoke_p3gbdt.h:187-188 p3gbdt_rules R23 (:2000)",
@@ -699,7 +699,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:201-202 p3gbdt_rules R30 (RUN:77)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "boosting_type", "kind": "str", "value": "Ordered"}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}],
-     "refusal": {"text": "mojolearn: Ordered boosting is not supported for nonsymmetric trees. (catboost_options.cpp:757-759)"}},
+     "refusal": {"text": "mojolearn: Ordered boosting is not supported for nonsymmetric trees. Pass grow_policy='SymmetricTree' or boosting_type='Plain'"}},
 
     {"name": "p3gbdt_rules_r31_fold_len_multiplier",
      "fixture": "capi/tests/smoke_p3gbdt.h:203-204 p3gbdt_rules R31 (:2061)",
@@ -717,13 +717,13 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:207-208 p3gbdt_rules R33 (:2070)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "boosting_type", "kind": "str", "value": "Plain"}, {"param": "fold_len_multiplier", "kind": "float", "value": 3.0}],
-     "refusal": {"text": "mojolearn: fold_len_multiplier and fold_permutation_block are read only by Ordered boosting (dynamic_boosting.h:115-223); with boosting_type='Plain' they would be accepted and ignored"}},
+     "refusal": {"text": "mojolearn: fold_len_multiplier and fold_permutation_block are read only by Ordered boosting; with boosting_type='Plain' they would be accepted and ignored"}},
 
     {"name": "p3gbdt_rules_r34_plain_permutation_count",
      "fixture": "capi/tests/smoke_p3gbdt.h:209-210 p3gbdt_rules R34 (:2082)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "boosting_type", "kind": "str", "value": "Plain"}, {"param": "permutation_count", "kind": "int", "value": 2}],
-     "refusal": {"text": "mojolearn: permutation_count is read only by the categorical path (doc_parallel_dataset_builder.cpp:190-262) and by Ordered boosting; with no cat_features it would be accepted and ignored. Pass cat_features= or leave it unset."}},
+     "refusal": {"text": "mojolearn: permutation_count is read only by the categorical path and by Ordered boosting; with no cat_features it would be accepted and ignored. Pass cat_features= or leave it unset."}},
 
     {"name": "p3gbdt_rules_r35_max_ctr_complexity",
      "fixture": "capi/tests/smoke_p3gbdt.h:211-212 p3gbdt_rules R35 (:2097)",
@@ -946,11 +946,11 @@
         "refusal": {"text": "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int"}},
        {"method": "sample_y", "values": [{"key": "random_state", "kind": "int", "integer": -1}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "refusal": {"text": "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got -1; it is the key of every draw (DEVIATION 2793)"}},
+        "refusal": {"text": "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got -1; it seeds every draw"}},
        {"attribute": "log_marginal_likelihood_value_", "as": "$stored"},
        {"method": "log_marginal_likelihood", "expect": [{"of": "log_likelihood", "same_as": "$stored.log_marginal_likelihood_value_"}]},
        {"method": "log_marginal_likelihood", "values": [{"key": "eval_gradient", "kind": "bool", "integer": 1}],
-        "refusal": {"text": "mojolearn GaussianProcessRegressor: eval_gradient=True needs a theta, scikit-learn's rule (_gpr.py:582)"}},
+        "refusal": {"text": "mojolearn GaussianProcessRegressor: eval_gradient=True needs a theta (the gradient is taken at the theta you pass), as in scikit-learn"}},
        {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "numbers", "tuple": [0.0]}],
         "refusal": {"text": "mojolearn GaussianProcessRegressor: theta has 1 entries, kernel_ has 0 free hyperparameters"}},
        {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "str", "text": "abc"}],
@@ -968,7 +968,7 @@
        {"attribute": "log_marginal_likelihood_value_", "as": "$stored"},
        {"method": "log_marginal_likelihood", "expect": [{"of": "log_likelihood", "same_as": "$stored.log_marginal_likelihood_value_"}]},
        {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "numbers", "tuple": [0.0]}],
-        "refusal": {"text": "NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other hyperparameters is refused; it serves the optimizer, which is refused (DEVIATION 1761)"}},
+        "refusal": {"text": "NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other hyperparameters is refused; it serves the optimizer, and only optimizer=None runs"}},
        {"attribute": "y_train_", "expect": [{"values": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
      ]},
 
@@ -1271,7 +1271,7 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"method": "approximate_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "refusal": {"text": "mojolearn approximate_predict: Prediction data not yet generated. Fit with HDBSCAN(prediction_data=True); cuML refuses the same call the same way (hdbscan.pyx:1104-1108)"}}
+        "refusal": {"text": "mojolearn approximate_predict: Prediction data not yet generated. Fit with HDBSCAN(prediction_data=True), as cuML requires"}}
      ]},
 
     {"name": "p3hdb_unfitted_queries",

@@ -179,8 +179,8 @@
             "eig": 0
           },
           "refused": {
-            "svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv",
-            "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv"
+            "svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented; pass solver='eig' (the default, cuML's 'auto')",
+            "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented; pass solver='eig' (the default, cuML's 'auto')"
           },
           "enum_text": "TypeError: solver {repr} is not supported",
           "kind_texts": [
@@ -199,7 +199,7 @@
           "type": "refuse_unless_default",
           "refuse_if": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: mojolearn Ridge: normalize is not implemented (preprocess.cuh:76-108, the meanvar arm of preProcessData; glm/NOT_IMPLEMENTED.tsv)",
+          "refuse_text": "NotImplementedError: mojolearn Ridge: normalize is not implemented; scale X before the fit and pass normalize=False",
           "kind_texts": [
             "",
             "",

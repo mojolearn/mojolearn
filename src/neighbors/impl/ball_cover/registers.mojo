@@ -1501,11 +1501,10 @@ def rbc_eps_pass_max_k(
                 + " against max_k "
                 + String(max_k)
                 + ". A truncated row keeps the FIRST max_k columns in EMISSION"
-                " order, and emission order is lane-width dependent"
-                " (IDENTITY_PATHS row 61), so the truncated SET, not only its"
-                " order, differs between a 32-lane and a 64-lane column."
-                " DEVIATION 551 canonicalizes an order; it cannot repair a"
-                " set. Re-run with max_k >= the counted longest row."
+                " order, and emission order depends on the GPU's warp width,"
+                " so the truncated SET, not only its order, differs between"
+                " a 32-wide and a 64-wide GPU. Sorting fixes an order; it"
+                " cannot repair a set. Re-run with max_k >= the counted longest row."
             )
         var h_nnz2 = ctx.enqueue_create_host_buffer[DType.int32](1)
         ctx.enqueue_copy(

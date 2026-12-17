@@ -130,9 +130,9 @@ def km_kernel_code(name: String, where: String, precomputed: Bool) raises -> Int
     if name == "precomputed":
         if precomputed:
             return KM_KERNEL_PRECOMPUTED
-        raise Error("mojolearn " + where + ": kernel='precomputed' is refused by name; the "
-                    + "lane forms the kernel matrix on the device and takes no matrix "
-                    + "from the caller (kernel_methods/NOT_IMPLEMENTED.tsv)")
+        raise Error("mojolearn " + where + ": kernel='precomputed' is refused; this "
+                    + "estimator forms the kernel matrix on the device and takes no matrix "
+                    + "from the caller. Pass X and a kernel name")
     if name == "linear":
         return 0
     if name == "poly" or name == "polynomial":

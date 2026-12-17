@@ -206,9 +206,9 @@ struct StepTables(Copyable, Movable):
         if self.characters_loaded:
             return
         if String(UNICODE_STEPS_VERSION) != String(UNICODE_VERSION_PINNED):
-            raise Error("RuntimeError: tokenizer/impl/unicode_steps_generated.mojo is unicodedata "
-                        + String(UNICODE_STEPS_VERSION) + ", the tokenizer pins " + String(UNICODE_VERSION_PINNED)
-                        + "; run tools/tokenizer/gen_unicode_table.sh")
+            raise Error("RuntimeError: mojolearn: internal error in the tokenizer: its Unicode step table is "
+                        + "unicodedata " + String(UNICODE_STEPS_VERSION) + ", the tokenizer pins "
+                        + String(UNICODE_VERSION_PINNED) + "; please report it")
         var text = String(UNICODE_STEPS_TEXT)
         var b = text.as_bytes()
         var names = String(UC_NAMES)
@@ -268,9 +268,9 @@ struct StepTables(Copyable, Movable):
         if self.properties_loaded:
             return
         if String(UNICODE_PROPERTIES_VERSION) != String(UNICODE_VERSION_PINNED):
-            raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo is Unicode "
-                        + String(UNICODE_PROPERTIES_VERSION) + ", the tokenizer pins "
-                        + String(UNICODE_VERSION_PINNED) + "; run tools/tokenizer/gen_unicode_properties.py")
+            raise Error("RuntimeError: mojolearn: internal error in the tokenizer: its Unicode properties table is "
+                        + "Unicode " + String(UNICODE_PROPERTIES_VERSION) + ", the tokenizer pins "
+                        + String(UNICODE_VERSION_PINNED) + "; please report it")
         var place = Dict[String, Int]()
         var text = String(UNICODE_PROPERTIES_TEXT)
         for part in text.split("\n"):  # small-loop(the table's lines, once per load)

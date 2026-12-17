@@ -551,8 +551,8 @@ def model_text(tm: TrainedModel) raises -> String:
             if is_one_hot:
                 raise Error(
                     "column " + String(f) + " is flagged one-hot AND carries"
-                    " a CTR table; their dispatch gives a one-hot feature no"
-                    " CTRs at all (binarizations_manager.cpp:106-109)"
+                    " a CTR table; a one-hot feature has no CTRs, so the"
+                    " model text is damaged"
                 )
             kind = String("ctr")
         elif is_one_hot:
@@ -1019,8 +1019,8 @@ def load_model_text(text: String) raises -> TrainedModel:
                     raise Error(
                         "ctr_table declares " + String(n_classes)
                         + " target classes; it is 0 on a FeatureFreq table"
-                        " and at least 2 on a Borders one"
-                        " (libs/model/target_classifier.h:32-34)"
+                        " and at least 2 on a Borders one; the model text is"
+                        " damaged"
                     )
                 ctr_classes.append(n_classes)
                 var border_idx = Int(t[19])

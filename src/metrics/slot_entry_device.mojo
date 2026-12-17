@@ -361,9 +361,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
             # the door's X refusal (mcls_cluster_door.mojo `_silhouette`) for an X it never saw on the host
             inputs.scan_f32(dx, rows * cols, False, 0)
             var caller = "silhouette_score" if ints[4] == 1 else "silhouette_samples"
-            _refuse(inputs.flags(), 0, "mojolearn " + caller + ": X contains NaN or infinity; refused here "
-                    + "(metrics/README.md HAND-OFF ask 3), because a NaN distance "
-                    + "reaches sil_op as +0.0 (DEVIATION 656) rather than as an error")
+            _refuse(inputs.flags(), 0, "mojolearn " + caller + ": X contains NaN or infinity; remove or impute "
+                    + "those values first (a NaN distance would otherwise count as zero instead of failing)")
         var dl = _labels_in(inputs, addrs[1], slots[1], rows)
         var ds = ctx.enqueue_create_buffer[DType.float32](rows)
         ctx.synchronize()
@@ -387,8 +386,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
         if ints[5] != 0:
             # the door's X refusal (mcls_cluster_door.mojo `_trustworthiness`) for an X it never saw on the host
             inputs.scan_f32(dx, n * m, False, 0)
-            _refuse(inputs.flags(), 0, "mojolearn trustworthiness: X contains NaN or infinity; refused here "
-                    + "(metrics/README.md HAND-OFF ask 3)")
+            _refuse(inputs.flags(), 0, "mojolearn trustworthiness: X contains NaN or infinity; remove or replace "
+                    + "the non-finite values first")
         var trace = IdentityTrace()
         var emb = List[Float32]()
         var r: Tuple[Int64, List[UInt32]]
@@ -397,8 +396,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
             # (`emb_dev_addr`), refused here when not finite, as the door refuses a host one
             var de = _floats_in(inputs, 0, slots[1], n * d)
             inputs.scan_f32(de, n * d, False, 1)
-            _refuse(inputs.flags(), 1, "mojolearn trustworthiness: X_embedded contains NaN or infinity; refused here "
-                    + "(metrics/README.md HAND-OFF ask 3)")
+            _refuse(inputs.flags(), 1, "mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or "
+                    + "replace the non-finite values first")
             r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False,
                                             Int(de.unsafe_ptr()))
             _ = de^

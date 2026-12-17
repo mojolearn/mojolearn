@@ -259,10 +259,8 @@ def generate_prediction_data_host(
             var off = Int(exemplar_label_offsets[c])
             if off >= n_exemplars:
                 raise Error(
-                    "hdbscan.generate_prediction_data: selected cluster "
-                    + String(c) + " has no exemplar, and their transform at"
-                    " prediction_data.cu:228-234 would read past"
-                    " exemplar_labels; refused by name"
+                    "mojolearn: internal error in the HDBSCAN prediction data: selected cluster "
+                    + String(c) + " has no exemplar; please report it"
                 )
             selected_clusters[c] = exemplar_labels[off] + Int32(n_leaves)
         # `:236-237` build_index_into_children (`:60-79`)
@@ -534,14 +532,13 @@ def generate_prediction_data_device(
             )
         if code == PD_ERR_NO_EXEMPLAR:
             raise Error(
-                "hdbscan.generate_prediction_data: a selected cluster has no"
-                " exemplar, and their transform at prediction_data.cu:228-234"
-                " would read past exemplar_labels; refused by name"
+                "mojolearn: internal error in the HDBSCAN prediction data: a"
+                " selected cluster has no exemplar; please report it"
             )
         if code == PD_ERR_CHILD:
             raise Error(
-                "hdbscan.generate_prediction_data: a child is outside [0,"
-                " n_edges]; refused by name"
+                "mojolearn: internal error in the HDBSCAN prediction data: a"
+                " child is outside [0, n_edges]; please report it"
             )
         # cpu3-neighbors: the exemplar row ids (each below n_leaves < 2^31,
         # so their uint32 words ARE the int32 words) are copied straight
@@ -588,16 +585,16 @@ def prediction_neighborhood(min_samples: Int, n_rows: Int) raises -> Int:
     brute-force k-NN has fewer points than neighbors."""
     if min_samples < 2:
         raise Error(
-            "hdbscan.approximate_predict: min_samples=" + String(min_samples)
-            + " refused by name; the prediction neighborhood (min_samples - 1)"
-            " * 2 (predict.cuh:161) is empty below 2"
+            "HDBSCAN.approximate_predict: min_samples=" + String(min_samples)
+            + " is refused; the prediction neighborhood (min_samples - 1)"
+            " * 2 is empty below 2, so fit with min_samples >= 2"
         )
     var k = (min_samples - 1) * 2
     if k > n_rows:
         raise Error(
-            "hdbscan.approximate_predict: the prediction neighborhood "
+            "HDBSCAN.approximate_predict: the prediction neighborhood "
             + String(k) + " = (min_samples - 1) * 2 exceeds the "
-            + String(n_rows) + " training rows; refused by name"
+            + String(n_rows) + " training rows; fit with a smaller min_samples"
         )
     return k
 
@@ -689,13 +686,13 @@ def refuse_soft_clustering_inputs(
         if not isfinite(lambdas[e]):
             raise Error(
                 where + ": condensed lambda " + String(e) + " is not finite;"
-                " refused by name (DEVIATION 1607)"
+                " refit on finite data"
             )
     for c in range(nc):
         if not isfinite(pd.deaths[c]):
             raise Error(
-                where + ": death " + String(c) + " is not finite; refused by"
-                " name (DEVIATION 1607)"
+                where + ": death " + String(c) + " is not finite; refit on"
+                " finite data"
             )
     for x in range(ne + 1):
         if x == nl:
@@ -726,5 +723,5 @@ def refuse_nonfinite_queries(q: List[Float32], n_q: Int, d: Int) raises:
     raise Error(
         "hdbscan.approximate_predict: points_to_predict has a NaN or"
         " infinite value at row " + String(i // d) + ", column "
-        + String(i % d) + "; refused by name (DEVIATION 1607)"
+        + String(i % d) + "; remove or impute it first"
     )

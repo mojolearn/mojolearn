@@ -60,8 +60,8 @@ def kde_check_metric_params_count(count: Int) raises:
     VALUE is taken regardless of its key."""
     if count != 1:
         raise Error("mojolearn KernelDensity: only metrics with a single "
-                    + "argument are supported (cuML raises the same, "
-                    + "kernel_density.py:304-306)")
+                    + "argument are supported, as in cuML; pass metric_params "
+                    + "with one entry")
 
 
 def kde_minkowski_supported(p: Float64) -> Bool:
@@ -72,17 +72,9 @@ def kde_minkowski_supported(p: Float64) -> Bool:
 def kde_refuse_minkowski(params_repr: String, p_repr: String) raises:
     raise Error("NotImplementedError: mojolearn KernelDensity: metric_params=" + params_repr
                 + " asks for "
-                + "Minkowski p=" + p_repr + ". The KERNEL computes any finite "
-                + "positive normal p (kde/impl/distance/distance.mojo, "
-                + "DEVIATION 552) and kde/estimator.mojo takes it as "
-                + "`metric_arg`; what is missing is a SLOT IN THE "
-                + "BINDING -- kde_score_samples_binding length-checks "
-                + "its params list at exactly 5 entries "
-                + "(bindings/_mojolearn_estimators.mojo:647, and the same "
-                + "check in bindings/_mojolearn_estimators_host.mojo:213). "
-                + "Pass p=2, "
-                + "or apply the two-line binding change in "
-                + "kde/README.md's HAND-OFF.")
+                + "Minkowski p=" + p_repr + ". KernelDensity serves Minkowski "
+                + "p=2 only; pass p=2, or metric='manhattan' or 'chebyshev' "
+                + "for p=1 or p=infinity.")
 
 
 # ------------------------------------------------------------ fit and scores

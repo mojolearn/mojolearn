@@ -146,4 +146,4 @@ def schema_rows_linear(index: Int) raises -> PackedText:
         return packed_text(_R431, _P0)
     if index == 432:
         return packed_text(_R432, _P0)
-    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the linear rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")
+    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the linear rows (an internal error: the tables of this build disagree; please report it)")

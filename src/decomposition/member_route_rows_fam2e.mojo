@@ -471,7 +471,7 @@ def fam2e_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: 
         return refusal^
     if kind < 0 and fam2e_route_needs_kind(family):
         return ("ValueError: mojolearn core: the " + member_family_name(family) + " member family's route depends "
-            + "on the estimator's kind (core/member_route_rows_fam2e.mojo `fam2e_route_kind`), and none was given")
+            + "on the estimator's kind, and none was given; pass the kind")
     return String("")
 
 

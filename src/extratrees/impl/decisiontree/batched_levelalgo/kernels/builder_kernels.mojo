@@ -283,9 +283,8 @@ def plan_feature_sampling(n: Int, k: Int) raises -> FeatureSamplerPlan:
                 k,
                 " n=",
                 n,
-                ". cuML's max_features clamp makes this unreachable there,"
-                " so there is no upstream behaviour to mirror -- DEVIATION"
-                " 159.",
+                "; pass a max_features that selects at least one and at"
+                " most n features.",
             )
         )
     if k == n:
@@ -387,8 +386,8 @@ def excess_sample_with_replacement_host(
                         n,
                         " in ",
                         EXCESS_MAX_ITERATIONS,
-                        " iterations. Theirs has no such bound and would"
-                        " hang; DEVIATION 159.",
+                        " iterations; the sampler stops here rather than"
+                        " run without bound.",
                     )
                 )
 
@@ -1061,12 +1060,11 @@ def sample_features_device[
         raise Error(
             String(
                 "the algo-L reservoir arm has no device path on this target:"
-                " cuML's algo_L_sample_kernel carries W, log(1 - W) and the"
-                " truncated jump in DOUBLE (builder_kernels.cuh:291, :306),"
-                " and this backend refuses the type. Refused by name rather"
-                " than silently substituted in float32, which at k/n=",
+                " the sampler carries W, log(1 - W) and the truncated jump in"
+                " double precision, which this GPU does not support. It is"
+                " refused rather than run in float32, which at k/n=",
                 Float64(k) / Float64(n),
-                " loses 1 - W to cancellation. DEVIATION 199. n=",
+                " loses 1 - W to cancellation. n=",
                 n,
                 " k=",
                 k,

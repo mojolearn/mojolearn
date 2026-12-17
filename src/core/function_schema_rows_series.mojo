@@ -868,4 +868,4 @@ def function_schema_rows_series(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E541, _P0)
         return packed_text(_L541, _P0)
-    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the series rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_function_schema.py)")
+    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the series rows (an internal error: the tables of this build disagree; please report it)")

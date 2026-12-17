@@ -153,7 +153,7 @@ comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 
 
 #: Python's gpu_arch_how of a CPU-only install (bindings/backend_public_native_door.mojo `_gpu_arch`): the CPU column's
 #: library is that install's case.
-comptime RUNTIME_CPU_ARCH_HOW = "no GPU binary set loaded (CPU-only install, DEVIATION 2615)"
+comptime RUNTIME_CPU_ARCH_HOW = "no GPU binary set loaded (CPU-only install)"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -201,8 +201,7 @@ def _vendor_how() -> String:
     comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_VENDOR == VENDOR_CPU:
         return String("no GPU binary set loaded; the CPU column's core library (libmojolearn_core)")
     else:
-        return String("read back from this core library's compiled accelerator target (checks/vendor.mojo "
-            + "COMPILED_VENDOR)")
+        return String("read back from this core library's compiled accelerator target")
 
 
 def runtime_report_json() raises -> String:

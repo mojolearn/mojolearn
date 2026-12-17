@@ -27,7 +27,7 @@ from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import validate_forest_export_destinations, forest_export_counts_address
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major
-from xtrees.mojolearn_trees_host_impl import et_export_into, et_forest_lists
+from xtrees.mojolearn_trees_host_impl import et_export_into
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from ensemble.forest_host_strict_run import (
     forest_host_strict_predict, forest_strict_prepare_host_native, forest_strict_release_host_native,
@@ -35,7 +35,7 @@ from ensemble.forest_host_strict_run import (
 from ensemble.forest_host_groves_run import (
     forest_prepare_host_native, forest_predict_resident_host_native, forest_release_host_native,
 )
-from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, forest_export_verify_lists, fit_loop_put
+from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, fit_loop_put
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
 from ensemble.forest_entry_table import FOREST_TABLE_ET
 from core.native_descriptor_abi import NativeDescriptorError
@@ -317,42 +317,6 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
         raise Error(words)
 
 
-def et_host_export_verify(id: Int, dst: List[Int]) raises -> Int:
-    """XF_EXPORT_VERIFY (MOJOLEARN_FOREST_EXPORT=verify): the diagnostic
-    lists `forest_export_legacy` returns, against the exported arrays."""
-    var registry = ET_HOST_EXPORTS.get_or_create_ptr()
-    # THE LOCK (ensemble/forest_export_run.mojo): the entry is taken out, read with
-    # no lock held and put back on every path.
-    var entry = registry[].take(id)
-    var offsets = List[Int64]()
-    var colid = List[Int64]()
-    var quesval = List[Float64]()
-    var left_child = List[Int64]()
-    var leaves = List[Float64]()
-    var same = True
-    var failed = False
-    var words = String("")
-    try:
-        var legacy = et_legacy_meta(entry.model)
-        if len(legacy) != len(entry.meta):
-            same = False
-        else:
-            for k in range(len(legacy)):  # small-loop(meta: six export metadata words)
-                if legacy[k] != entry.meta[k]:
-                    same = False
-        if same:
-            et_forest_lists(entry.model, offsets, colid, quesval, left_child, leaves)
-    except problem:
-        failed = True
-        words = String(problem)
-    registry[].put_back(id, entry^)
-    if failed:
-        raise Error(words)
-    if not same:
-        return -1
-    return forest_export_verify_lists(offsets, colid, quesval, left_child, leaves, dst)
-
-
 def et_host_predict_walk(model: List[Int], x_address: Int, out_addr: Int, n_rows: Int, n_features: Int,
                          n_trees: Int, num_outputs: Int) raises -> Int:
     """`et_predict`'s contract (XF_PREDICT): the forest's averaged vote per
@@ -420,10 +384,6 @@ struct EtHostForest(ForestImage):
     @staticmethod
     def export_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
         et_host_export_into(handle, dst, trees, nodes, outputs)
-
-    @staticmethod
-    def export_verify(handle: Int, dst: List[Int]) raises -> Int:
-        return et_host_export_verify(handle, dst)
 
     @staticmethod
     def export_release(handle: Int) raises:

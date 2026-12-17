@@ -1413,7 +1413,8 @@ def mojolearn_core_version_probe(word: Int) abi("C") -> Int:
             + "version " + String(PACKAGE_VERSION) + ", got '" + text + "'")
     if String(getenv("MOJOLEARN_VERSION_PROBE", "")) != text:
         return _arguments("mojolearn_core_version_probe: an internal entry of the verify tool "
-            + "(tools/ops/core_verify_probe.py); refused unless MOJOLEARN_VERSION_PROBE holds the same word")
+            + "(it checks how the library reads its version); refused unless MOJOLEARN_VERSION_PROBE holds the same "
+            + "word")
     var refused = package_version_probe(text)
     if refused.byte_length() > 0:
         return _arguments("mojolearn_core_version_probe: " + refused)
@@ -10299,7 +10300,7 @@ def mojolearn_verify_name(lane: Int, buf: Int, cap: Int, length: Int, kind: Int)
     try:
         var name = verify_lane_name(lane)
         _put_or_skip(length, name.byte_length())
-        _copy_name(name, buf, cap, "the lane name")
+        _copy_name(name, buf, cap, "the verify test name")
         _put_or_skip(kind, verify_lane_kind(lane))
         return CAPI_OK
     except error:

@@ -753,16 +753,12 @@ def rbc_knn_query_scaled(
         )
     if k > RBC_KNN_MAX_K:
         raise Error(
-            "rbc_knn_query: k = "
+            "algorithm='rbc': k = "
             + String(k)
-            + " exceeds RBC_KNN_MAX_K = "
+            + " exceeds the most it answers, "
             + String(RBC_KNN_MAX_K)
-            + ", which is what one block's shared answer array holds"
-            " (neighbors/impl/ball_cover/knn.mojo). This is"
-            " refused rather than truncated: a truncated k-NN looks exactly"
-            " like a complete one. Use NearestNeighbors, whose selector is"
-            " sized per launch, or raise RBC_KNN_MAX_K and re-measure the"
-            " shared-memory footprint against the 32 KB wall."
+            + "; pass a smaller n_neighbors, or use algorithm='brute', which"
+            " takes any k"
         )
     if n_queries <= 0 or n_cols <= 0 or n_landmarks <= 0:
         raise Error(

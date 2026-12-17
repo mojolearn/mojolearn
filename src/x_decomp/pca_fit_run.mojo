@@ -64,8 +64,7 @@ def pca_check_shape(route: PCAFitRoute, rows: Int, cols: Int, mode: Int) raises:
     if route.dense and rows < cols and mode != 1:
         raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs at least as many samples as "
                     + "features and got " + String(rows) + " x " + String(cols) + ". The dense route is an R-SVD, "
-                    + "which needs a tall matrix; svd_solver='covariance_eigh' handles this shape "
-                    + "(decomposition/NOT_IMPLEMENTED.tsv, DEVIATION 593)")
+                    + "which needs a tall matrix; pass svd_solver='covariance_eigh', which handles this shape")
 
 
 @always_inline

@@ -20,23 +20,10 @@ def archive_pending(tag: String) -> String:
     if tag == "mojolearn-gp-1" or tag == "mojolearn.gpc.v1":
         return ("NotImplementedError: mojolearn core C API: " + tag + " files are not read or written through the C "
             + "library yet: a saved Gaussian process carries its fitted kernel as a postfix node table (kinds, params, "
-            + "ls_len, ls) that a construction by name cannot take until kernel objects are values of the C library "
-            + "(core/schema/gp.json `kernel`: the GP pass, SCHEMA_READER_SPEC 4.2)")
+            + "ls_len, ls) that a construction by name cannot take until kernel objects are values of the C library; "
+            + "refit the model in this version instead of loading the file")
     return ("NotImplementedError: mojolearn core C API: the model file is " + tag + ", whose estimator has no C "
-        + "state yet (docs/plans/C_LIBRARY_PASS3_SPEC.md section 7: " + _owner(tag) + " serves the class and its "
-        + "file through core/archive_member_entry.mojo)")
-
-
-def _owner(tag: String) -> String:
-    """The pass-3 lane (spec 7.1 / 7.2) whose class a not-yet-served format belongs to."""
-    # (lane lack-a3) arima-1 / -2, gbdt-1 (lane lack-a2), holtwinters-1 and hdbscan-2 are served by `_load_of`: their
-    # branches here, unreachable since, are removed (merge, wire-gen2: radius-1 / ivf-flat-1 are lane lack-b2's,
-    # served too)
-    if (tag == "mojolearn-cagra-2"
-            or tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-ivf-rabitq-1" or tag == "mojolearn-ivf-sq-1"):
-        return String("lane M-NBR (RadiusNeighbors*, IVFIndex and the four ANN index kinds)")
-    # (lane nn-graph2) embedding-1 is served by `_load_of` / `_save_members` (core/archive_member_embedding.mojo)
-    return String("the lane that serves its class")
+        + "state yet, so the file cannot be read; refit the model in this version instead of loading the file")
 
 
 def _not_held(saved: String, tag: String) -> Error:

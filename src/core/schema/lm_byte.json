@@ -66,7 +66,7 @@
          "stage": "construct", "value": "bool", "doc": "Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies)."}
       ],
       "methods": [
-        {"name": "to_dict", "op": "TRANSFORM", "query": 30, "inputs": [],
+        {"name": "to_dict", "op": "TRANSFORM", "query": 30, "doc": "The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.", "inputs": [],
          "outputs": [
            {"name": "batch", "kind": "data", "dtype": "I64", "block": "FAMILY+30", "doc": "Sequences per training step."},
            {"name": "length", "kind": "data", "dtype": "I64", "block": "FAMILY+31", "doc": "Tokens per sequence."},
@@ -80,7 +80,7 @@
            {"name": "chunked_lm_head_v2", "kind": "data", "dtype": "I64", "block": "FAMILY+39", "doc": "1 with the chunked head, else 0 (Python's bool)."}
          ],
          "note": "The fields as a dict, suitable for ByteLanguageModelConfig(**d) (old door byte_lm_metadata_pyapi_door config_dict). X is not read."},
-        {"name": "parameter_registry", "op": "TRANSFORM", "query": 31, "inputs": [],
+        {"name": "parameter_registry", "op": "TRANSFORM", "query": 31, "doc": "The layout of the flat parameter vector of a model of this configuration: one record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut by shape_ends). Takes no input.", "inputs": [],
          "outputs": [
            {"name": "names", "kind": "data", "dtype": "TEXT", "block": "FAMILY+22", "doc": "Every tensor's name, in packing order (NUL-ended values)."},
            {"name": "offsets", "kind": "data", "dtype": "I64", "block": "FAMILY+23", "doc": "Each tensor's start in the flat parameter vector."},
@@ -164,7 +164,7 @@
          "stage": "construct", "value": "str|None", "doc": "Where the trainer runs: None this library's column; another column is refused naming the library that serves it."}
       ],
       "methods": [
-        {"name": "train_step", "op": "TRANSFORM", "query": 1, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
+        {"name": "train_step", "op": "TRANSFORM", "query": 1, "doc": "Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token ids below vocab_size: each row's first length tokens predict its next ones, the mean cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the completed step count (step, completed_steps and next_batch_index hold the same count), and, as step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32 vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or a token id outside the vocabulary.", "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "outputs": [
            {"name": "loss", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The step's mean cross-entropy (float32, as a float)."},
            {"name": "step", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Completed steps after this one."},
@@ -174,7 +174,7 @@
            {"name": "flat_gradients", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The pre-update gradient, flat (full); empty with 'lean'."}
          ],
          "note": "X: int32 ids (batch, length + 1). One native call (training/byte_lm_trainer_core.mojo `byte_core_step` / `byte_core_stateless_step`). Python's `gradients` dict is flat_gradients split by parameter_registry's offsets."},
-        {"name": "train_steps", "op": "TRANSFORM", "query": 2, "inputs": ["X:given[s,b,l]"], "input_names": {"X": "ids"},
+        {"name": "train_steps", "op": "TRANSFORM", "query": 2, "doc": "Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps, batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in order), the last step's loss and the completed step count, with the last step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and ValueError for another shape, no step, or a token id outside the vocabulary.", "inputs": ["X:given[s,b,l]"], "input_names": {"X": "ids"},
          "outputs": [
            {"name": "losses", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "doc": "One loss per step."},
            {"name": "loss", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The last step's loss."},
@@ -185,24 +185,24 @@
            {"name": "flat_gradients", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The last step's gradient (full)."}
          ],
          "note": "X: int32 ids (n_steps, batch, length + 1), rank 3 (x.steps = batch). One native call on a resident trainer (operation 1 with the step count)."},
-        {"name": "evaluate", "op": "SCORE", "query": 3, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"}, "output": "F64",
+        {"name": "evaluate", "op": "SCORE", "query": 3, "doc": "The mean cross-entropy of the model on `ids`, an int32 array of shape (batch, length + 1) as train_step takes, returned as a float. Nothing is updated: parameters, moments and the step count stay as they were.", "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"}, "output": "F64",
          "note": "Mean loss on the ids without changing any state."},
-        {"name": "logits", "op": "TRANSFORM", "query": 4, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
+        {"name": "logits", "op": "TRANSFORM", "query": 4, "doc": "The model's next-token logits at every position of `ids`, an integer array of shape (batch, length) with batch from 1 to 1024 and length from 1 to the configured length: float32 of shape (batch, length, vocab_size). With lengths, row i is real at positions [0, lengths[i]) and its padding positions get +0.0. No state changes. Raises ValueError for another shape or a length outside [1, length].", "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [{"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
            "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"],
            "stage": "call", "value": "list|None", "doc": "Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0."}],
          "outputs": [{"name": "logits", "kind": "data", "dtype": "F32", "block": "FAMILY+7", "shape": "member", "doc": "Float32 logits (batch, length, vocab_size)."}],
          "note": "X: integer ids (batch, length), batch in [1, 1024], length in [1, shape.length]. The resident forward (operation 2) or the stateless one (7); no state changes."},
-        {"name": "next_bytes", "op": "TRANSFORM", "query": 5, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
+        {"name": "next_bytes", "op": "TRANSFORM", "query": 5, "doc": "The greedy next token of each row of `ids` (an integer array of shape (batch, length), as logits takes): the id with the largest logit at the row's last real position (lengths[i] - 1 with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. No state changes.", "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [{"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
            "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"],
            "stage": "call", "value": "list|None", "doc": "Ragged row lengths, as for logits."}],
          "outputs": [{"name": "next", "kind": "data", "dtype": "I64", "block": "FAMILY+8", "doc": "One token id per row (the greedy pick, ties to the lowest id)."}]},
-        {"name": "export_gradients", "op": "TRANSFORM", "query": 6, "inputs": [], "python_positional": ["named"],
+        {"name": "export_gradients", "op": "TRANSFORM", "query": 6, "doc": "The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input.", "inputs": [], "python_positional": ["named"],
          "params": [{"name": "named", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets)."}],
          "outputs": [{"name": "flat_gradients", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The pre-update gradient of the last completed step."}],
          "note": "X is not read."},
-        {"name": "export_state", "op": "TRANSFORM", "query": 7, "inputs": [], "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
+        {"name": "export_state", "op": "TRANSFORM", "query": 7, "doc": "The whole training state, enough to resume exactly: its metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape) and four arrays, the flat float32 parameters, AdamW's first and second moments, and the int32 per-tensor flags. load_state_dict takes the same. Takes no input.", "inputs": [], "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
          "outputs": [
            {"name": "state", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+9", "doc": "The state's metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape)."},
            {"name": "parameters", "kind": "data", "dtype": "F32", "block": "FAMILY+10", "doc": "The flat parameters."},
@@ -211,7 +211,7 @@
            {"name": "flags", "kind": "data", "dtype": "I32", "block": "FAMILY+13", "doc": "Per-tensor flags."}
          ],
          "note": "Python's dict as its metadata text and its four arrays (load_state_dict takes the same). X is not read."},
-        {"name": "state_dict", "op": "TRANSFORM", "query": 7, "inputs": [], "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
+        {"name": "state_dict", "op": "TRANSFORM", "query": 7, "doc": "The same as export_state: the training state's metadata as canonical JSON and its parameters, AdamW moments and per-tensor flags, which load_state_dict takes back.", "inputs": [], "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
          "outputs": [
            {"name": "state", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+9", "doc": "The state's metadata as canonical JSON."},
            {"name": "parameters", "kind": "data", "dtype": "F32", "block": "FAMILY+10", "doc": "The flat parameters."},
@@ -220,19 +220,19 @@
            {"name": "flags", "kind": "data", "dtype": "I32", "block": "FAMILY+13", "doc": "Per-tensor flags."}
          ],
          "note": "The same as export_state."},
-        {"name": "close", "op": "TRANSFORM", "query": 8, "inputs": [], "output": "self",
+        {"name": "close", "op": "TRANSFORM", "query": 8, "doc": "Copy the device state (parameters, moments, counters) to the host and release the device session; the next training call opens a new session from that state. Returns the trainer.", "inputs": [], "output": "self",
          "note": "Copy the device state to the host and release the device (the door's `_suspend`). X is not read."},
-        {"name": "attention_stage_report", "op": "TRANSFORM", "query": 9, "inputs": [],
+        {"name": "attention_stage_report", "op": "TRANSFORM", "query": 9, "doc": "The memory the open session's attention stages hold, as canonical JSON; empty (None) when no session is open. Takes no input and changes nothing.", "inputs": [],
          "outputs": [{"name": "report", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+14", "doc": "The open session's attention stage memory as canonical JSON; empty when no session is open (Python's None)."}]},
-        {"name": "run_metadata", "op": "TRANSFORM", "query": 10, "inputs": [],
+        {"name": "run_metadata", "op": "TRANSFORM", "query": 10, "doc": "A record of the run as canonical JSON: the training profile, the configuration, the data schedule, the library's build options, and binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256. Raises RuntimeError when the library's own file cannot be located.", "inputs": [],
          "outputs": [{"name": "metadata", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+15", "doc": "Profile, configuration, schedule and the library's build arms as canonical JSON, with binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256."}],
          "note": "lane lm2b: the door's four image keys are filled from the C library's own file (its path by dladdr, its SHA-256 hashed once per trainer: training/byte_lm_member.mojo `_library_keys`)."},
-        {"name": "load_parameters", "op": "PREDICT", "query": 14, "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+        {"name": "load_parameters", "op": "PREDICT", "query": 14, "doc": "Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "arrays": [], "named": true, "c_only": true,
          "params": [],
          "outputs": [{"name": "self", "kind": "self", "doc": "The object itself, changed in place (Python's return self)."}],
          "note": "lane lm2b: the C form of SmallByteLanguageModelTrainer(parameters={name: tensor}) (Python takes the dict at construction): the state made with parameters a DICT of the tensors' names (leftovers3; None is refused as Python refuses it) takes the dict here, once, as the named array block (each tensor under its registry name, float32, its registry shape), before any other call. The door's checks in its order and words (old door byte_lm_trainer_native_door; training/byte_lm_member.mojo `byte_lm_trainer_load_parameters`). The static parameter_registry(shape) is the function SmallByteLanguageModelTrainer.parameter_registry (core/schema/functions/lm_byte.json)."},
-        {"name": "load_state_dict", "op": "PREDICT", "query": 11, "admit": "training/byte_lm_member.mojo byte_lm_member_v2", "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
+        {"name": "load_state_dict", "op": "PREDICT", "query": 11, "doc": "Replace the training state with one export_state returned: its metadata text and its parameters, first and second moments and flags. The whole state is checked before anything changes, and any open device session is released without being exported. Raises ValueError for missing or unknown fields, another shape or a value that is not finite. Returns the trainer.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2", "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
          "params": [{"name": "state", "type": "ignored", "required": true, "default": null,
            "kind_texts": ["ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields"],
            "stage": "call", "value": "str", "doc": "The state's metadata (export_state's `state` text: every field but the four arrays)."}],
@@ -244,19 +244,19 @@
          ],
          "outputs": [{"name": "self", "kind": "self", "doc": "The object itself, changed in place (Python's return self)."}],
          "note": "Python's state dict is the text and the four arrays (export_state's RESULT fields). Validated whole before anything changes (training/byte_lm_member.mojo `byte_lm_trainer_load_state`, the door's `byte_state_unpack`); any resident session is released without export."},
-        {"name": "save_checkpoint", "op": "PREDICT", "query": 12, "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+        {"name": "save_checkpoint", "op": "PREDICT", "query": 12, "doc": "Write the training state to `path` as a JSON checkpoint, the same file export_checkpoint writes (at most 2 MiB; use export_checkpoint_binary for a larger model). The file is replaced atomically. Returns None.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
            "stage": "call", "value": "str", "doc": "Destination file."}],
          "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}],
          "note": "Same as export_checkpoint."},
-        {"name": "export_checkpoint", "op": "PREDICT", "query": 12, "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+        {"name": "export_checkpoint", "op": "PREDICT", "query": 12, "doc": "Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
            "stage": "call", "value": "str", "doc": "Destination file."}],
          "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}],
          "note": "The JSON checkpoint (2 MiB bound), written atomically (training/byte_lm_checkpoint_codec.mojo `byte_json_checkpoint_bytes`, training/byte_checkpoint_native_run.mojo `byte_file_write`); the same bytes as mojolearn_model_save."},
-        {"name": "export_checkpoint_binary", "op": "PREDICT", "query": 13, "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+        {"name": "export_checkpoint_binary", "op": "PREDICT", "query": 13, "doc": "Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
            "stage": "call", "value": "str", "doc": "Destination file."}],
@@ -388,35 +388,35 @@
          "stage": "construct", "value": "int|None", "doc": "Thread count; None means one per physical core."}
       ],
       "methods": [
-        {"name": "logits", "op": "TRANSFORM", "query": 20, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
+        {"name": "logits", "op": "TRANSFORM", "query": 20, "doc": "The model's next-token logits at every position of `ids`, an integer array of shape (batch, length) with length at most the configured length, computed on the CPU: float32 of shape (batch, length, vocab_size). With lengths, row i is real at positions [0, lengths[i]) and its padding positions get +0.0. threaded and threads override the instance settings for this call only; the threaded and single-threaded paths give the same bits. Raises ValueError for another shape or a length outside [1, length].", "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"], "stage": "call", "value": "list|None", "doc": "Ragged row lengths: padding positions get +0.0."},
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
            {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ],
          "outputs": [{"name": "logits", "kind": "data", "dtype": "F32", "block": "FAMILY+7", "shape": "member", "doc": "Float32 logits (batch, length, vocab_size)."}]},
-        {"name": "loss_bits", "op": "TRANSFORM", "query": 21, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
+        {"name": "loss_bits", "op": "TRANSFORM", "query": 21, "doc": "The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1): each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. Returned as one int64 holding the 32 bits, for comparing losses exactly. threaded and threads override the instance settings for this call only.", "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
            {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+17", "doc": "The float32 loss's IEEE-754 bits."}],
          "note": "X: (shape.batch, shape.length + 1); the last column is only a target and -100 there is ignored."},
-        {"name": "loss", "op": "SCORE", "query": 22, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"}, "output": "F64",
+        {"name": "loss", "op": "SCORE", "query": 22, "doc": "The mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as loss_bits computes it, returned as a float (the float32 value widened). threaded and threads override the instance settings for this call only.", "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"}, "output": "F64",
          "params": [
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
            {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ]},
-        {"name": "next_bytes", "op": "TRANSFORM", "query": 23, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
+        {"name": "next_bytes", "op": "TRANSFORM", "query": 23, "doc": "The greedy next token of each row of `ids` (an integer array of shape (batch, length), as logits takes): the id with the largest logit at the row's last real position (lengths[i] - 1 with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. threaded and threads override the instance settings for this call only.", "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"], "stage": "call", "value": "list|None", "doc": "Ragged row lengths, as for logits."},
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
            {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ],
          "outputs": [{"name": "next", "kind": "data", "dtype": "I64", "block": "FAMILY+8", "doc": "One token id per row."}]},
-        {"name": "parameters_sha256", "op": "TRANSFORM", "query": 24, "inputs": [],
+        {"name": "parameters_sha256", "op": "TRANSFORM", "query": 24, "doc": "The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.", "inputs": [],
          "outputs": [{"name": "sha256", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+18", "doc": "SHA-256 of the parameters' little-endian float32 bytes."}]},
-        {"name": "load_parameters", "op": "PREDICT", "query": 25, "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+        {"name": "load_parameters", "op": "PREDICT", "query": 25, "doc": "Give a model made with named parameters its tensors, once, before any other call: one tensor per name of the trainer's parameter_registry, in its shape. A float tensor may have any float dtype (cast to float32 once); a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row) is expanded exactly, and all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or formats are mixed. Returns the model.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "arrays": [], "named": true, "c_only": true,
          "params": [],
          "outputs": [{"name": "self", "kind": "self", "doc": "The object itself, changed in place (Python's return self)."}],

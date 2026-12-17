@@ -441,4 +441,4 @@ def function_schema_rows_decomposition(index: Int, params: Bool) raises -> Packe
         if params:
             return packed_text(_E469, _P0)
         return packed_text(_L469, _P0)
-    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the decomposition rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_function_schema.py)")
+    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the decomposition rows (an internal error: the tables of this build disagree; please report it)")

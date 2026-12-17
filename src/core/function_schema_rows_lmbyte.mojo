@@ -28,4 +28,4 @@ def function_schema_rows_lmbyte(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E171, _P0)
         return packed_text(_L171, _P0)
-    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmbyte rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_function_schema.py)")
+    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmbyte rows (an internal error: the tables of this build disagree; please report it)")

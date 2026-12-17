@@ -186,7 +186,7 @@ comptime _ORDERED_MIN_ITERATIONS = 500
 #: `_LEAF_ESTIMATION_NAMES["Newton"]`
 comptime _NEWTON_CODE = 1
 #: `_UNSUPPORTED_SCORE_FUNCTIONS`' reasons (T17), the two shapes of text
-comptime _SCORE_FALLS_THROUGH = " arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit"
+comptime _SCORE_FALLS_THROUGH = " arm and falls through to Cosine, so the fit would silently be a Cosine fit"
 
 
 # ---------------------------------------------------------------- values, as Python reads them
@@ -497,7 +497,7 @@ def _unsupported_score(v: SchemaValue) -> String:
     """`_UNSUPPORTED_SCORE_FUNCTIONS.get(v)`: the reason, "" for a score it does not list."""
     if _is(v, "SolarL2"):
         return ("the greedy searcher this implementation runs has no SolarL2" + _SCORE_FALLS_THROUGH
-            + ". Its calcer exists only on the pointwise searcher (pointwise_scores.mojo:1569)")
+            + ". It is scored only by the pointwise searcher (use_pointwise_searcher=True)")
     if _is(v, "LOOL2"):
         return "the greedy searcher this implementation runs has no LOOL2" + _SCORE_FALLS_THROUGH
     if _is(v, "SatL2"):
@@ -891,7 +891,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if _is(bootstrap, "Bayesian") and not _is_none(subsample):  # R9 :1896
         if bootstrap_defaulted:
             raise Error("ValueError: mojolearn: the default bootstrap_type='Bayesian' "
-                + "(CatBoost's GPU default, bootstrap_options.h:18) does "
+                + "(CatBoost's GPU default) does "
                 + "not support subsample; pass bootstrap_type='Bernoulli' "
                 + "or 'Poisson' with it")
         raise Error("ValueError: mojolearn: bootstrap_type='Bayesian' does not support "
@@ -908,9 +908,8 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if not _is_none(method) and _leaf_code(method) < 0:  # R12 :1913
         raise Error("ValueError: mojolearn: leaf_estimation_method must be one of " + _LEAF_REPR + ", got " + _repr(method))
     if _is(grow, "Region"):  # R13 :1916
-        raise Error("NotImplementedError: mojolearn: grow_policy='Region' is EGrowPolicy::Region, "
-            + "which no lane implements (greedy_search_helper.cpp:325-350); "
-            + "reachable values are " + _GROW_REPR)
+        raise Error("NotImplementedError: mojolearn: grow_policy='Region' is not implemented; "
+            + "the values it takes are " + _GROW_REPR)
     if _grow_code(grow) < 0:  # R14 :1920
         raise Error("ValueError: mojolearn: grow_policy must be one of " + _GROW_REPR + ", got " + _repr(grow))
     var fraction = _parsed_real(v[_FRACTION])
@@ -948,7 +947,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
         var pinned = 1 << shift if shift >= 0 and shift < 63 else 0
         if not _is(grow, "Lossguide") and leaves != pinned:
             raise Error("ValueError: mojolearn: max_leaves option works only with lossguide "
-                + "tree growing (catboost_options.cpp:998); under "
+                + "tree growing; under "
                 + "grow_policy=" + _repr(grow) + " CatBoost pins it to "
                 + "2 ** max_depth == " + String(pinned) + ", got " + _str(max_leaves))
         if _is(grow, "Lossguide") and leaves > 65536:
@@ -960,10 +959,8 @@ def gbdt_store(v: List[SchemaValue]) raises:
         raise Error("ValueError: mojolearn: min_data_in_leaf must be >= 0, got " + _str(min_data))
     if symmetric and min_data_int != 1:
         raise Error("ValueError: mojolearn: min_data_in_leaf=" + _str(min_data) + " does "
-            + "nothing under grow_policy='SymmetricTree' -- CatBoost's "
-            + "IsTerminalLeaf tests the leaf size only for Depthwise and "
-            + "Lossguide (greedy_search_helper.cpp:685) and discards the "
-            + "value on oblivious trees. Use a non-symmetric grow_policy "
+            + "nothing under grow_policy='SymmetricTree': the leaf size is "
+            + "tested only under Depthwise and Lossguide. Use one of them "
             + "or leave it at 1.")
     var score = _score_resolved(v[_SCORE], loss, grow, kind)
     var unsupported = _unsupported_score(score)
@@ -1027,7 +1024,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
                 + "0..256 or None, got " + _repr(block))
     if _is(boosting, "Plain") and (fold_len.number != 2.0 or not _is_none(block)):  # R33 :2070
         raise Error("ValueError: mojolearn: fold_len_multiplier and fold_permutation_block are "
-            + "read only by Ordered boosting (dynamic_boosting.h:115-223); "
+            + "read only by Ordered boosting; "
             + "with boosting_type='Plain' they would be accepted and ignored")
     for i in range(2):  # small-loop(the two permutation arguments) R34 :2075
         var name = String("permutation_count") if i == 0 else String("ctr_estimation_permutation_id")
@@ -1040,7 +1037,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
         var may_be_ordered = i == 0 and not _is(boosting, "Plain") and symmetric
         if not _truthy(cat) and not may_be_ordered:
             raise Error("ValueError: mojolearn: " + name + " is read only by the categorical "
-                + "path (doc_parallel_dataset_builder.cpp:190-262)"
+                + "path"
                 + (" and by Ordered boosting" if i == 0 else "")
                 + "; with no cat_features it would be accepted and "
                 + "ignored. Pass cat_features= or leave it unset.")
@@ -1292,9 +1289,9 @@ def _multi_target_refusals(v: List[SchemaValue]) raises:
             + "binarization reads one target per row")
     if _truthy(v[_BFA]):
         raise Error("NotImplementedError: mojolearn: boost_from_average=True with loss="
-            + _repr(loss) + " is not carried: its StartingPoint is "
-            + "per-dimension (optimal_const_for_loss.h:230-239) and "
-            + "this model's bias is one value (DEVIATION 5951)")
+            + _repr(loss) + " is not supported: that loss's starting point is "
+            + "one value per dimension and this model's bias is one value; "
+            + "pass boost_from_average=False")
 
 
 def gbdt_fit_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
@@ -1524,6 +1521,7 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
     var parsed_dim = 0
     var parsed_bias = 0.0
     var parsed = False
+    var model_classes = 0
     var map_words = List[UInt64]()
     try:
         if estimator.kind != SCHEMA_VALUE_TEXT or not (estimator.text == "GradientBoosting"
@@ -1551,8 +1549,16 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             raise Error("archive approx_dim disagrees with model text")
         if not _is_none(bias) and _py_float(bias) != parsed_bias:
             raise Error("archive bias disagrees with model text")
+        # The class count of a multi-output classification model is fixed by its text (MultiClass keeps one score per
+        # class but the last, MultiClassOneVsAll one per class: gbdt/gbdt_member.mojo's fit sets classes so): given,
+        # it must agree; None, it is read from the text, so HostGBDT.predict_proba answers one column per class.
+        var text_classes = parsed_dim + 1 if loss == "MultiClass" else (parsed_dim if loss == "MultiClassOneVsAll" else 0)
         if not _is_none(classes):
-            _ = _py_int(classes)
+            model_classes = _py_int(classes)
+            if text_classes > 0 and model_classes != text_classes:
+                raise Error("archive n_classes disagrees with model text")
+        else:
+            model_classes = text_classes
         map_words = _category_map_words(category_map)
     except error:
         if validate:
@@ -1581,7 +1587,7 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             k += 4
         model.append(Float64(parsed_features))
         model.append(Float64(parsed_dim))
-        model.append(Float64(_int_or(classes, 0)) if not _is_none(classes) else 0.0)
+        model.append(Float64(max(model_classes, 0)))
         model.append(parsed_bias)
         # the map's M words, each as two exact 32-bit halves (low, high): a key is a 64-bit word far above 2**53
         # (gbdt/data/category_map.mojo THE KEY: v + 2**61, or a hash with the top bit set), which one float64

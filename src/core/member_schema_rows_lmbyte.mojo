@@ -50,4 +50,4 @@ def schema_rows_lmbyte(index: Int) raises -> PackedText:
         return packed_text(_R154, _P0)
     if index == 155:
         return packed_text(_R155, _P0)
-    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the lmbyte rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")
+    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the lmbyte rows (an internal error: the tables of this build disagree; please report it)")

@@ -2829,7 +2829,7 @@ class LanePacking:
             "    if stamp != VERIFY_LANE_LAYOUT:",
             '        raise Error("RuntimeError: mojolearn core verify: a lane\'s packed row is of layout " + String(stamp)',
             '            + " and this library\'s decoder of layout " + String(VERIFY_LANE_LAYOUT)',
-            '            + " (a unit built from other sources: run python3 tools/ops/gen_verify_table.py and rebuild)")',
+            '            + " (an internal error: the parts of this library are of different builds; please report it)")',
             '    return _lane(r, String(""))',
             ""]
         return "\n".join(out) + "\n"
@@ -3719,7 +3719,7 @@ def lanes_single_text(units):
         out += ["    %s table == %d:" % ("if" if t == 0 else "elif", t), "        verify_%s_answer(aa, na)" % u]
     out += ["    else:",
             '        raise Error("RuntimeError: mojolearn core verify: no verify table " + String(table)',
-            '            + " (run python3 tools/ops/gen_verify_table.py)")',
+            '            + " (an internal error: the tables of this build disagree; please report it)")',
             "    _ = len(addresses)  # read through `aa` by the table's answer",
             ""]
     return "\n".join(out) + "\n"
@@ -3745,7 +3745,7 @@ def lanes_split_text(units):
     for t, u in enumerate(units):
         out += ["    if table == %d:" % t, "        return SPLIT_UNIT_%s" % u.upper()]
     out += ['    raise Error("RuntimeError: mojolearn core verify: no verify table " + String(table)',
-            '        + " (run python3 tools/ops/gen_verify_table.py)")', "", "",
+            '        + " (an internal error: the tables of this build disagree; please report it)")', "", "",
             "def verify_lanes_answer(table: Int, addresses: List[Int]) raises:",
             '    """Table `table`\'s answer to the ask at `addresses`, asked of its unit."""',
             "    var ints = List[Int]()",

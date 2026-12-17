@@ -254,9 +254,8 @@ comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 #: (lane parity-large-c: nested `a__b` keys are served by `_nested_apply`; this is the refusal of a META base whose
 #: kind has no per-candidate admission here; lane w50-core: a GridSearchCV / RandomizedSearchCV base is admitted per
 #: candidate by `_search_candidate`, an RFE by `meta_admit_select`)
-comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over this meta-estimator base is not served yet (owed: "
-    + "its kind's per-candidate admission, core/meta_admit_search.mojo `_meta_candidate`); give no grid, or search "
-    + "its nested estimator with a leaf base")
+comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over this meta-estimator base is not supported yet; "
+    + "give no grid, or search its nested estimator with a leaf base")
 # (lane w50-core, wave49-core-causes.md entry 6: _META_GRID_FREED, "keep the nested handles until the search's fit", is
 # gone with its check: the search owns copies of its META base's nested estimators, core/member_state_ops.mojo
 # `_meta_nested_copies`, and a freed nested handle is read from the base's construction copies, `_meta_candidate_made`;

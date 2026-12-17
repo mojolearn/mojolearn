@@ -58,7 +58,7 @@ def _zeros(mut r: PackedReader) raises -> List[Float64]:
     var n = r.next_int()
     if n < 0:
         raise Error("RuntimeError: " + _WORDS + "a packed lane holds a zero vector of " + String(n)
-            + " elements (run python3 tools/ops/gen_verify_table.py and rebuild)")
+            + " elements (an internal error: the parts of this library are of different builds; please report it)")
     return List[Float64](length=n, fill=0.0)
 
 
@@ -150,7 +150,7 @@ def verify_value_decode(mut r: PackedReader, owner: String) raises -> SchemaValu
     if form == VERIFY_VALUE_ZERO_ARRAY:
         return SchemaValue(SCHEMA_VALUE_ARRAY, _zeros(r), 0, List[String]())
     raise Error("RuntimeError: " + _WORDS + "a packed lane holds a value of form " + String(form)
-        + " (the table is of another generator: run python3 tools/ops/gen_verify_table.py and rebuild)")
+        + " (an internal error: the parts of this library are of different builds; please report it)")
 
 
 def _part(mut r: PackedReader) raises -> List[UInt8]:

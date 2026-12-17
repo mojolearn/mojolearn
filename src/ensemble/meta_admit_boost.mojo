@@ -132,7 +132,7 @@ comptime META_BOOST_SERVED = "BaggingClassifier, BaggingRegressor, AdaBoostClass
 #: `meta_seed`'s words (bindings/trees_meta_validate_unpack.mojo:193), a Python Error with no class prefix.
 comptime _SEED_WORDS = (
     "random_state must be None or a nonnegative int (a RandomState object is refused:"
-    " draws come from the lane's own counter RNG, xtrees/ops.mojo)"
+    " draws come from the library's own counter-based generator)"
 )
 #: AdaBoostRegressor._LOSSES (bindings/mojolearn/_trees_adaboost.py:248), its order and codes.
 comptime _LOSS_WORDS = "loss must be one of ('linear', 'square', 'exponential'), got "
@@ -453,8 +453,7 @@ def _unserved(mut nested: List[MetaNested], e: SchemaEstimator, why: String) rai
     """A base the C path does not serve (module note C_PENDING): the clones go and the construction is refused."""
     var base = nested[0].name.copy() if len(nested) > 0 else String("estimator")
     _release_all(nested)
-    raise Error(_UNSERVED + e.name + " over " + base + " is not served by the C path yet (" + why
-        + "; c_pending, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.2 item 4)")
+    raise Error(_UNSERVED + e.name + " over " + base + " is not served by the C path yet (" + why + ")")
 
 
 def _refused_first(kind: Int, cap: Int, var words: String, mut nested: List[MetaNested]) raises -> MemberPlan:
@@ -572,7 +571,8 @@ def meta_admit_boost(e: SchemaEstimator, keys: List[String], values: List[Schema
         return _admit_bagging(e, keys, values, nested)
     if e.kind == META_ADA_CLASSIFIER or e.kind == META_ADA_REGRESSOR:
         return _admit_ada(e, keys, values, nested)
-    raise Error("mojolearn core: " + e.name + " is not a Bagging or AdaBoost estimator (core/meta_admit_boost.mojo)")
+    raise Error("mojolearn core: internal error: " + e.name + " reached the Bagging and AdaBoost admission; "
+        + "please report it")
 
 
 # ---------------------------------------------------------------- Bagging (kinds 6 / 7)

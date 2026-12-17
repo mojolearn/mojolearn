@@ -527,10 +527,10 @@ def arma_least_squares(
 
     if p + q + k > LS_MAX_COLS or p_ar > LS_MAX_COLS:
         raise Error(
-            "estimate_x0: the least-squares system has "
+            "ARIMA: the starting values need a least-squares fit of "
             + String(max(p + q + k, p_ar))
-            + " columns, above LS_MAX_COLS = " + String(LS_MAX_COLS)
-            + "; refused by name (arima/NOT_IMPLEMENTED.tsv)"
+            + " columns (the AR and MA orders plus the exogenous regressors), above the limit of "
+            + String(LS_MAX_COLS) + "; lower the orders or the number of exogenous regressors"
         )
 
     # TOMBSTONE: MOJOLEARN_IDN_X0_PAR_LS (opt-in IDENTICAL arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 8c2c6d7d01.

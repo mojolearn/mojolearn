@@ -182,4 +182,4 @@ def function_schema_rows_nnsession(index: Int, params: Bool) raises -> PackedTex
         if params:
             return packed_text(_E364, _P0)
         return packed_text(_L364, _P0)
-    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the nnsession rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_function_schema.py)")
+    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the nnsession rows (an internal error: the tables of this build disagree; please report it)")

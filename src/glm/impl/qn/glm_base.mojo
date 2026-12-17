@@ -2046,8 +2046,8 @@ struct GLMWithData(Movable):
             )
         else:
             raise Error(
-                "qn: loss id " + String(self.loss) + " has no getLossAndDZ"
-                " here (glm/NOT_IMPLEMENTED.tsv)"
+                "QN solver: unknown loss function type (id = " + String(self.loss)
+                + "); the ids are 0 to 7"
             )
         if self.weighted:
             # the weighted arm (`glm_base.cuh`, `add_sample_weights`): the

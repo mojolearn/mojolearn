@@ -44,7 +44,7 @@
         },
         {
           "name": "penalized_intercept", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (the reference appends a column of ones to X and fits without a bias, linear.cu:150-163); the intercept is never penalized here",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (cuML appends a column of ones to X and fits without a bias); the intercept is never penalized here, so pass penalized_intercept=False",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "Only False is supported; True raises `NotImplementedError`."
         },
@@ -108,7 +108,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "decision_function", "op": "DECISION", "doc": "The confidence score of each row of `X`: X times coef_ transposed plus intercept_, float32. With two classes it is one value per row, positive for classes_[1]; with more classes it has one column per class in the order of classes_, the largest for the predicted class. Raises NotFittedError before fit.", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
@@ -164,7 +164,7 @@
         },
         {
           "name": "penalized_intercept", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (the reference appends a column of ones to X and fits without a bias, linear.cu:150-163); the intercept is never penalized here",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (cuML appends a column of ones to X and fits without a bias); the intercept is never penalized here, so pass penalized_intercept=False",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "Only False is supported; True raises `NotImplementedError`."
         },

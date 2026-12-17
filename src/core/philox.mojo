@@ -236,7 +236,7 @@ def uniform_int_host(
     """The same mapping on the host, thread by thread, for a CPU fallback and for the check's non-device layers."""
     if end <= start:
         raise Error(
-            "uniform_int: 'end' must be greater than 'start' (rng_impl.cuh:93);"
+            "random integers: 'end' must be greater than 'start';"
             " got start=" + String(start) + " end=" + String(end)
         )
     var diff = (end.cast[DType.uint32]() - start.cast[DType.uint32]())
@@ -269,15 +269,14 @@ def launch_uniform_int_ex(
     """`raft::random::uniformInt<int>` with the launch geometry exposed."""
     if end <= start:
         raise Error(
-            "uniformInt: 'end' must be greater than 'start' (rng_impl.cuh:93);"
+            "random integers: 'end' must be greater than 'start';"
             " got start=" + String(start) + " end=" + String(end)
         )
     if stride % RNG_BLOCK_THREADS != 0 or stride <= 0:
         raise Error(
-            "uniform_int: stride must be a positive multiple of "
-            + String(RNG_BLOCK_THREADS)
-            + " (it is gridDim.x * blockDim.x, rng_device.cuh:683); got "
-            + String(stride)
+            "mojolearn: internal error in the random integer draw: the thread count must be a"
+            " positive multiple of " + String(RNG_BLOCK_THREADS) + ", got "
+            + String(stride) + "; please report it"
         )
     if n <= 0:
         return

@@ -127,8 +127,8 @@ def _rebuild_kernel_spec(
                 + String(t)
                 + " has unknown kind "
                 + String(k)
-                + ". The GP_K_* codes are 0 CONST, 1 WHITE, 2 RBF,"
-                " 3 MATERN, 4 SUM, 5 PROD, 6 TANIMOTO, 7 MINMAX, mirrored in _gp_impl.py"
+                + "; the kernel kinds are 0 constant, 1 white, 2 RBF,"
+                " 3 Matern, 4 sum, 5 product, 6 Tanimoto, 7 MinMax"
             )
     if len(stack) != 1:
         raise Error(

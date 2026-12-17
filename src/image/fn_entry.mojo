@@ -498,7 +498,7 @@ def _pil_filter(q: FnIntPtr, where: String) raises -> Int:
     var code = fn_word_int(q, _Q_RESAMPLE)
     if form == _RESAMPLE_NAME:
         if code == 106 or code == 107:
-            raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters (PIL/Image.py:153-164) are"
+            raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters are"
                         + " not supported; use 'lanczos' or 'bicubic'")
         return code
     if code == 6 or code == 7:

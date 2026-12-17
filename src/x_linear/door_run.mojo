@@ -891,13 +891,11 @@ def xl_r2_run(r2: NativeDescriptorCall, helpers: EntryRef, y_true: Int, y_pred: 
     call over the same words. The weights are rows of weights the fit
     already admitted, so they are finite and not negative."""
     if first and not host_all_finite_f32(_F32P(unsafe_from_address=y_true), n):
-        raise Error("mojolearn metrics: y_true contains NaN or infinity; refused "
-                    + "here (metrics/README.md HAND-OFF ask 3) rather than letting it "
-                    + "reach a kernel whose answer for it is a washed sentinel")
+        raise Error("mojolearn metrics: y_true contains NaN or infinity; remove or "
+                    + "replace the non-finite values first")
     if not host_all_finite_f32(_F32P(unsafe_from_address=y_pred), n):
-        raise Error("mojolearn metrics: y_pred contains NaN or infinity; refused "
-                    + "here (metrics/README.md HAND-OFF ask 3) rather than letting it "
-                    + "reach a kernel whose answer for it is a washed sentinel")
+        raise Error("mojolearn metrics: y_pred contains NaN or infinity; remove or "
+                    + "replace the non-finite values first")
     var value = List[Float64](length=1, fill=0.0)
     var words: List[Int] = [n]
     if weights != 0:

@@ -237,7 +237,7 @@ def host_distance_weights(
                 " distance "
                 + String(dist[base])
                 + "), so the row's normalizer is zero on an FTZ column and"
-                " not on a denormal-honoring one (DEVIATION 555)"
+                " not on a denormal-honoring one; rescale the data or use weights='uniform'"
             )
     return w^
 

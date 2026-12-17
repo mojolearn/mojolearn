@@ -271,13 +271,9 @@ def compute_core_dists(
     # accepted metric.
     if metric != DISTANCE_L2_SQRT_EXPANDED:
         raise Error(
-            "hdbscan.compute_core_dists: metric=" + String(metric)
-            + " refused by name; Currently only L2 expanded distance is"
-            " supported (their RAFT_EXPECTS at reachability.cuh:109). To"
-            " close this refusal, implementation the metric into"
-            " hierarchy/impl/cluster/detail/connectivities.mojo's"
-            " distance step first, because the dense mutual reachability"
-            " graph reads that matrix"
+            "HDBSCAN: metric=" + String(metric)
+            + " is refused; Currently only L2 expanded distance is"
+            " supported: pass metric='euclidean'"
         )
     # TOMBSTONE: MOJOLEARN_HDB_CORE_TILE (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
     # Tried: compute_core_dists_tile here instead of the k-NN route.
@@ -298,39 +294,5 @@ def compute_core_dists(
     )
 
 
-def mutual_reachability_knn_l2() raises:
-    """`reachability.cuh:151-188`. NOT IMPLEMENTED; raises by name."""
-    raise Error(
-        "hdbscan.mutual_reachability_knn_l2: NOT IMPLEMENTED (DEVIATION 1600)."
-        " It runs cuvs::neighbors::detail::tiled_brute_force_knn with the"
-        " ReachabilityPostProcess epilogue so the k-selection happens IN"
-        " mutual reachability space, and"
-        " neighbors/impl/detail/knn_brute_force.mojo carries no"
-        " DistanceEpilogue template parameter. The epilogue is not"
-        " optional: max(core[col], max(core[row], alpha*d)) is not monotone"
-        " in d alone, so the mutual-reachability neighbours are not the"
-        " plain neighbours reordered. To close this refusal, the neighbors"
-        " lane threads an epilogue through the tiled arm; until then the"
-        " dense arm (DEVIATION 1600) is the graph"
-    )
-
-
-def mutual_reachability_graph(n_components_hint: Int) raises:
-    """`reachability.cuh:190-256`. NOT IMPLEMENTED; raises by name."""
-    raise Error(
-        "hdbscan.mutual_reachability_graph: NOT IMPLEMENTED (DEVIATION 1600)."
-        " Their sparse graph is a symmetrized min_samples-nearest-neighbour"
-        " COO, which is DISCONNECTED whenever the data has more than one"
-        " well-separated cluster -- the case HDBSCAN exists for -- so"
-        " build_sorted_mst returns a forest and enters its fix-up loop."
-        " That loop needs connect_knn_graph / cross_component_nn /"
-        " merge_msts, which is NOT IMPLEMENTED"
-        " and hierarchy/impl/cluster/detail/mst.mojo raises by name. It"
-        " also needs mutual_reachability_knn_l2, refused above. To close"
-        " this refusal, implementation the cross-component fix-up in the hierarchy"
-        " lane (pinning the host overload's std::mt19937 random vertex"
-        " choice, mst.cuh:167-190) and the k-NN epilogue in the neighbors"
-        " lane; until then use the dense arm, which is the complete graph"
-        " and cannot be disconnected (hint: "
-        + String(n_components_hint) + " components)"
-    )
+# cuVS's mutual_reachability_knn_l2 and mutual_reachability_graph (the sparse k-NN mutual reachability graph) have no
+# counterpart here: the dense graph is the one built (hdbscan/NOT_IMPLEMENTED.tsv).

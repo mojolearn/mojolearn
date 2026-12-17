@@ -470,9 +470,8 @@ def _parse_model(text: String) raises -> _HostModelArrays:
 
 def _refuse_predict(what: String) raises:
     raise Error(
-        "no CPU implementation of _mojolearn_gbdt.gbdt_predict for " + what
-        + "; the gbdt host binding reads float-only models (HostGBDT"
-        " in python/mojolearn/_gbdt_host.py serves the rest)"
+        "GradientBoosting predict on the CPU is not implemented for " + what
+        + "; the CPU predict reads models of numeric features only"
     )
 
 

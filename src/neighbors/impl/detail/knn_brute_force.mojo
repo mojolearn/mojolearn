@@ -705,10 +705,10 @@ def resolve_metric(metric: Int, is_sqrt: Bool) raises -> Int:
         return DIST_L2_SQRT_EXPANDED if is_sqrt else DIST_L2_EXPANDED
     if not metric_is_known(metric):
         raise Error(
-            "brute_force_knn: DistanceType value "
+            "nearest neighbors: distance code "
             + String(metric)
-            + " is not one of the eight this tree computes; see"
-            " neighbors/impl/distance/detail/distance_ops.mojo"
+            + " is not one of the distances this library computes; pass a"
+            " metric name the estimator lists"
         )
     return metric
 
@@ -2032,9 +2032,8 @@ def brute_force_knn_impl(
     # two-axis tiling needs; both are in the lane file as one open item.
     if k > n_index:
         raise Error(
-            "brute_force_knn_impl: k > n_index. Their `n < k` short-fill at"
-            " knn_brute_force.cuh:157-166 is not implemented and the implemented radix"
-            " selector cannot take k > len; see the lane file."
+            "nearest neighbors: k is more than the number of index rows;"
+            " pass k <= the number of index rows."
         )
 
     # Their four conditions, unchanged, AND our own method switch. The
@@ -2253,13 +2252,10 @@ def brute_force_knn_impl(
     # the FAISS queue.
     if knn_method == KNN_METHOD_FUSED and not fused_arm_carries:
         raise Error(
-            "brute_force_knn_impl: KNN_METHOD_FUSED was asked for with"
-            " metric "
+            "mojolearn: internal error in the brute-force k-NN: the fused"
+            " search was asked for with distance code "
             + String(mtr)
-            + "; fusedL2Knn covers only the L2 expanded pair"
-            " (knn_brute_force.cuh:444-447 admits four L2 tags and cuVS"
-            " itself never fuses cosine or Lp). Use KNN_METHOD_AUTO or"
-            " KNN_METHOD_TILED."
+            + ", and it covers only the Euclidean distances; please report it"
         )
     if not metric_is_fusable or not fused_arm_carries:
         want_fused = False

@@ -12,7 +12,7 @@ from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_w
 from ensemble.forest_entry_table import ForestEntryKey, forest_table_entry
 from ensemble.forest_fit_request import (
     ForestFitArgs, FOREST_ENTRY_ABI, XF_OP_COUNT, XF_CAPS, XF_NUMERIC_MODE, XF_DT_DEFAULT_BINS, XF_FIT, XF_FIT_DART,
-    XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_VERIFY, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
+    XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
     XF_RESIDENT_PREDICT, XF_RESIDENT_LABELS, XF_RESIDENT_RELEASE, XF_STRICT_PREPARE, XF_STRICT_PREDICT,
     XF_STRICT_RELEASE, XF_SESSION_OPEN, XF_SESSION_CLOSE, XF_FIT_SESSION, XF_ADA_OPEN, XF_FIT_ADA_ROUND,
     XF_STAGE_INPUT, XF_UNSTAGE_INPUT, XF_FIT_ROWS, XF_RESIDENT_ROWS, XF_META_MAX, XF_SHAPE_CLASSIFIER, XF_SHAPE_ROWMAJOR, forest_fit_words,
@@ -107,13 +107,6 @@ def xf_export_into(key: EntryRef, export: ForestExport, dst: List[Int]) raises:
         addrs.append(dst[5])
     var ints: List[Int] = [export.trees, export.nodes, export.outputs]
     _ = _call(key, XF_EXPORT_INTO, addrs, ints)
-
-
-def xf_export_verify(key: EntryRef, handle: Int, dst: List[Int]) raises -> Int:
-    """The former `forest_export_legacy` comparison, in the image."""
-    var addrs: List[Int] = [handle, dst[0], dst[1], dst[2], dst[3], dst[4]]
-    var none = List[Int]()
-    return _call(key, XF_EXPORT_VERIFY, addrs, none)
 
 
 def xf_export_release(key: EntryRef, handle: Int) raises:

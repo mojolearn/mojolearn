@@ -1344,17 +1344,15 @@ def cd_fit_traced(
         )
     if has_sample_weight:
         raise Error(
-            "Parameter sample_weight: REFUSED BY NAME. cd.cuh:136-163 and"
-            " :240-251 (the weighted preprocess, the sqrt-weight scaling of"
-            " input and labels, and their undo) are not implemented"
+            "Parameter sample_weight: REFUSED BY NAME; the weighted coordinate"
+            " descent is not implemented, so fit without sample_weight"
         )
     if shuffle:
         raise Error(
             "Parameter shuffle: REFUSED BY NAME (cuML selection='random')."
-            " std::shuffle's algorithm is unspecified by the C++ standard,"
-            " so cuML's permutation is not a pure function of its seed; only"
-            " the cyclic order (shuffle=false, selection='cyclic') is implemented."
-            " See solver/impl/shuffle.mojo"
+            " A random coordinate order would not give the same result on"
+            " every machine; only the cyclic order (shuffle=False,"
+            " selection='cyclic') is implemented, so pass shuffle=False."
         )
     if alpha < Float32(0.0):
         raise Error("Expected alpha >= 0, got " + String(alpha))

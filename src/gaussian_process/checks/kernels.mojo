@@ -735,14 +735,13 @@ def gp_validate_kernel(spec: GPKernelSpec, n_features: Int) raises:
         var off = Int(spec.ls_off[t])
         if ln != 1 and ln != n_features:
             raise Error(
-                "gp_validate_kernel: node "
+                "Gaussian process kernel: node "
                 + String(t)
                 + " has a length scale of "
                 + String(ln)
-                + " entries; scikit-learn's _check_length_scale"
-                " (kernels.py:34-48) accepts 1 (isotropic) or n_features="
+                + " entries; pass 1 (isotropic) or n_features="
                 + String(n_features)
-                + " (ARD) and nothing between"
+                + " (one per feature), as scikit-learn requires"
             )
         if off < 0 or off + ln > len(spec.length_scales):
             raise Error(

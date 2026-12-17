@@ -188,8 +188,8 @@ def split_subsets_mirror(
             + String(depth)
             + " would write bit "
             + String(depth)
-            + " of a ui32 bin; CatBoost's ReorderBins asserts"
-            " (offset + bits) <= 32 (cuda_util/sort.cpp:557)"
+            + " of a 32-bit bin index; the depth plus the fold bits must stay"
+            " below 32 (an internal error; please report it)"
         )
 
     # `UpdateBins(subsets->Bins, nextLevelDocBins, docMap, CurrentDepth,

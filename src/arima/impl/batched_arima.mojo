@@ -253,9 +253,9 @@ def _refuse_non_finite(
     _ = view^
     if i >= 0:
         raise Error(
-            "batched_loglike: " + name + " contains a non-finite value at index "
+            "ARIMA: " + name + " contains a non-finite value at index "
             + String(i)
-            + "; missing observations are not implemented and are refused by name (arima/NOT_IMPLEMENTED.tsv)"
+            + "; missing observations are not supported: fill or drop them before the call"
         )
 
 

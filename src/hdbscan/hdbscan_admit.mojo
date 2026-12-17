@@ -99,8 +99,8 @@ def hdbscan_query_not_fitted(method: String) -> String:
 def hdbscan_query_no_prediction_data(method: String) -> String:
     """A query of a clusterer fitted without prediction_data=True (bindings/hdbscan_public_lifecycle_pyapi_unpack.mojo
     :283, cuML's refusal)."""
-    return ("mojolearn " + method + ": Prediction data not yet generated. Fit with HDBSCAN(prediction_data=True); "
-        + "cuML refuses the same call the same way (hdbscan.pyx:1104-1108)")
+    return ("mojolearn " + method + ": Prediction data not yet generated. Fit with HDBSCAN(prediction_data=True), "
+        + "as cuML requires")
 
 
 def hdbscan_query_batch(method: String, batch: Int) raises:

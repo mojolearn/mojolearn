@@ -279,11 +279,11 @@ def host_resolve_metric(metric: Int, is_sqrt: Bool) raises -> Int:
     ):
         return metric
     raise Error(
-        "knn host: no CPU implementation of cuVS DistanceType value "
+        "nearest neighbors on the CPU: distance code "
         + String(metric)
-        + " yet; the host computes sqeuclidean (0), euclidean/l2 (1),"
-        " cosine (2), manhattan (3), chebyshev (7) and minkowski (9)"
-        " only (core/knn_host_predict.mojo)"
+        + " is not implemented on the CPU yet; it computes sqeuclidean (0),"
+        " euclidean/l2 (1), cosine (2), manhattan (3), chebyshev (7) and"
+        " minkowski (9)"
     )
 
 
@@ -911,7 +911,7 @@ def host_knn_search(
                 "knn_search: metric='cosine' but index row "
                 + String(zi)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
         var zq = cosine_zero_norm_row(queries, n_queries, d)
         if zq >= 0:
@@ -919,7 +919,7 @@ def host_knn_search(
                 "knn_search: metric='cosine' but query row "
                 + String(zq)
                 + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin (DEVIATION 553)"
+                " undefined at the origin; drop the zero rows or use another metric"
             )
     # DEVIATION 2920 (lane/infer-speed-classical, 2026-09-17): the query
     # rows are split into contiguous tasks (`core/host_predict_threads.
@@ -1148,7 +1148,7 @@ def host_distance_weights(
                 " distance "
                 + String(dist[base])
                 + "), so the row's normalizer is zero on an FTZ column and"
-                " not on a denormal-honoring one (DEVIATION 555)"
+                " not on a denormal-honoring one; rescale the data or use weights='uniform'"
             )
     return w^
 

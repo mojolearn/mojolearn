@@ -53,13 +53,13 @@ def _kpss_flags_host(
     if d != 0 or D != 0:
         if d + D > 2:
             raise Error(
-                "prepare_data: d + D must be <= 2 (d=" + String(d) + ", D="
-                + String(D) + "), refused by name (arima.pyx:313)"
+                "differencing: d + D must be at most 2 (got d=" + String(d) + ", D="
+                + String(D) + "); lower d or the seasonal D"
             )
         if D > 0 and s < 2:
             raise Error(
-                "prepare_data: seasonal differencing needs s >= 2 (s=" + String(s)
-                + "), refused by name (arima.pyx:310)"
+                "differencing: seasonal differencing needs a season length s >= 2 (got s="
+                + String(s) + "); pass s >= 2 or D=0"
             )
     var st = kpss_host_f32(y, batch_size, n_obs, d, D, s, pval)
     for b in range(batch_size):

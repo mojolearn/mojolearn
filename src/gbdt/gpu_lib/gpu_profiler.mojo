@@ -264,9 +264,8 @@ struct TProfilerState(Movable):
         `cuda_profiler.h:114`). See DEVIATION 3."""
         if not self.ctx:
             raise Error(
-                "EProfileMode.ImplicitLabelSync needs a DeviceContext to"
-                " drain: construct the profiler with one, or stay on"
-                " LabelAsync, which is their default (cuda_manager.cpp:13)."
+                "mojolearn: internal error in the GPU profiler: the implicit"
+                " label sync mode needs a device context; please report it"
             )
         self.ctx.value().synchronize()
 

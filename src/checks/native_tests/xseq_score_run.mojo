@@ -53,9 +53,8 @@ def run_case(unit: Int) raises:
             xseq_run_vector_finite(Int(values.unsafe_ptr()), 3, "y_true")
             require(False, "infinite target accepted")
         except problem:
-            _refuses(problem, "ValueError: mojolearn metrics: y_true contains NaN or infinity; refused here "
-                     + "(metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer "
-                     + "for it is a washed sentinel")
+            _refuses(problem, "ValueError: mojolearn metrics: y_true contains NaN or infinity; remove or "
+                     + "replace the non-finite values first")
         _ = values
     elif unit == 2:
         xseq_run_lengths_check(3, 3)

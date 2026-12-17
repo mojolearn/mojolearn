@@ -46,25 +46,22 @@ def linkage_fit_host_into(
     if use_knn:
         raise Error(
             "hierarchy.get_distance_graph: Linkage::KNN_GRAPH (connectivity="
-            "'knn', c=15) refused by name: the knn-graph"
-            " connectivity (connectivities.cuh:60-108, knn_graph.cuh) and"
-            " the cross-component connection it needs (mst.cuh:75-123,"
-            " cross_component_nn.cuh) are rung 2 and not implemented;"
+            "'knn', c=15) refused: the knn-graph connectivity and the"
+            " cross-component connection it needs are not implemented;"
             " use connectivity='pairwise'"
         )
     if n_rows > PAIRWISE_MAX_ROWS:
         raise Error(
-            "hierarchy.pairwise_distances: n_rows=" + String(n_rows)
+            "AgglomerativeClustering: n_rows=" + String(n_rows)
             + " > " + String(PAIRWISE_MAX_ROWS)
-            + "; their `int nnz = m * m` (connectivities.cuh:145) overflows"
-            " and the dense connectivity matrix is refused by name"
+            + "; the dense n x n connectivity matrix overflows its 32-bit"
+            " index past that. Fit at most " + String(PAIRWISE_MAX_ROWS) + " rows"
         )
     if metric != DISTANCE_L2_SQRT_EXPANDED and metric != DISTANCE_L2_EXPANDED:
         raise Error(
-            "hierarchy.pairwise_distances: metric=" + String(metric)
-            + " refused by name; only L2SqrtExpanded (1, cuML's 'euclidean'/"
-            "'l2') and L2Expanded (0) are implemented (pairwise_distance_kmeans"
-            " raises on every other metric too, kmeans_common.cuh:320)"
+            "AgglomerativeClustering: metric=" + String(metric)
+            + " is refused; only the Euclidean distance (1, 'euclidean' or"
+            " 'l2') and its square (0) are implemented"
         )
     var x = read_f32(x_address, n_rows * n_cols)
     # THE FIT: the oracle's four stages, in the oracle's order.

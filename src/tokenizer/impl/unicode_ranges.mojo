@@ -158,12 +158,13 @@ def unicode_ranges(table: String) raises -> List[Int]:
             continue
         if value >= 0:
             if len(bounds) > 0 and bounds[len(bounds) - 1] >= value:
-                raise Error("RuntimeError: tokenizer/impl/unicode_ranges.mojo: a table is not ascending at "
-                            + String(value))
+                raise Error("RuntimeError: mojolearn: internal error in the tokenizer's Unicode ranges: a table is "
+                            + "not ascending at " + String(value) + "; please report it")
             bounds.append(value)
             value = -1
     if len(bounds) == 0 or len(bounds) % 2 != 0:
-        raise Error("RuntimeError: tokenizer/impl/unicode_ranges.mojo: a table has an odd number of bounds")
+        raise Error("RuntimeError: mojolearn: internal error in the tokenizer's Unicode ranges: a table has an "
+            + "odd number of bounds; please report it")
     return bounds^
 
 

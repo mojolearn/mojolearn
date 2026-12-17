@@ -379,15 +379,14 @@ def ivf_metric_from_name(name: String) raises -> Int:
         return METRIC_L2_SQRT_EXPANDED
     if name == "cosine" or name == "cosine_expanded":
         raise Error(
-            "ivf_flat: metric 'cosine' is CosineExpanded, which is"
-            " ivf_flat_search.cuh:130-141's own arm (a per-cell divide by"
-            " the norm product) and is NOT IMPLEMENTED. See ivf/NOT_IMPLEMENTED.tsv."
+            "ivf_flat: metric 'cosine' (a per-cell divide by the norm"
+            " product) is NOT IMPLEMENTED; normalize the rows to unit length"
+            " and use metric 'l2', which ranks neighbours the same way."
         )
     if name == "inner_product" or name == "ip":
         raise Error(
-            "ivf_flat: metric 'inner_product' takes ivf_flat_search.cuh"
-            ":142-145's default arm (alpha=1, beta=0, select_max) and is"
-            " NOT IMPLEMENTED. See ivf/NOT_IMPLEMENTED.tsv."
+            "ivf_flat: metric 'inner_product' is NOT IMPLEMENTED; use"
+            " metric 'l2' or 'l2_expanded'."
         )
     raise Error(
         "ivf_flat: unknown metric '"
@@ -404,43 +403,36 @@ def ivf_refuse_algorithm(name: String) raises:
     instead of an attribute error four layers down.
     """
     if name == "hnsw":
-        # the one HNSW sentence (ivf/NOT_IMPLEMENTED.tsv, neighbors/NOT_IMPLEMENTED.tsv; lane sc-ann-1)
+        # the one HNSW sentence (ivf/NOT_IMPLEMENTED.tsv, neighbors/NOT_IMPLEMENTED.tsv)
         raise Error("hnsw: HNSW is not implemented and not planned: its graph is built by sequential inserts at random levels, so the graph depends on the insertion order and the build is serial, which the parallel GPU path and the same-bits contract rule out. The approximate all-rows graph is mojolearn.knn_graph(method='ivf'); the approximate index is CagraIndex.")
     if name == "ivf_pq" or name == "ivfpq":
         raise Error(
-            "ivf_pq: NOT IMPLEMENTED. cuvs/src/neighbors/ivf_pq/ is a different"
-            " algorithm (product quantization, a codebook per subspace and"
-            " a LUT scan), out of this lane's scope by its brief. See"
-            " ivf/NOT_IMPLEMENTED.tsv."
+            "ivf_pq: NOT IMPLEMENTED (product quantization, a codebook per"
+            " subspace and a lookup-table scan); use ivf_flat."
         )
     if name == "cagra":
         raise Error(
-            "cagra: NOT IMPLEMENTED. cuvs/src/neighbors/cagra.cuh is a graph"
-            " index, out of this lane's scope by its brief. See"
-            " ivf/NOT_IMPLEMENTED.tsv."
+            "cagra: this IVF entry does not build a graph index; use CagraIndex."
         )
     if name == "ivf_sq":
         raise Error(
-            "ivf_sq: NOT IMPLEMENTED (cuvs/src/neighbors/ivf_sq/, scalar"
-            " quantization over an IVF index). See ivf/NOT_IMPLEMENTED.tsv."
+            "ivf_sq: NOT IMPLEMENTED (scalar quantization over an IVF index);"
+            " use ivf_flat."
         )
     if name == "ivf_rabitq":
-        raise Error(
-            "ivf_rabitq: NOT IMPLEMENTED (cuvs/src/neighbors/ivf_rabitq/). See"
-            " ivf/NOT_IMPLEMENTED.tsv."
-        )
+        raise Error("ivf_rabitq: NOT IMPLEMENTED; use ivf_flat.")
     if name == "scann":
-        raise Error("scann: NOT IMPLEMENTED. See ivf/NOT_IMPLEMENTED.tsv.")
+        raise Error("scann: NOT IMPLEMENTED; use ivf_flat or CagraIndex.")
     if name == "vamana":
-        raise Error("vamana: NOT IMPLEMENTED. See ivf/NOT_IMPLEMENTED.tsv.")
+        raise Error("vamana: NOT IMPLEMENTED; use ivf_flat or CagraIndex.")
     if name == "nn_descent":
-        raise Error("nn_descent: NOT IMPLEMENTED. See ivf/NOT_IMPLEMENTED.tsv.")
+        raise Error("nn_descent: NOT IMPLEMENTED; use ivf_flat or CagraIndex.")
     if name == "ivf_flat":
         return
     raise Error(
         "ivf_flat: unknown algorithm '"
         + name
-        + "'. This lane implements ivf_flat and refuses the rest by name."
+        + "'; this index implements ivf_flat."
     )
 
 
@@ -509,9 +501,7 @@ def ivf_validate_data(
                 + String(i // dim)
                 + ", column "
                 + String(i % dim)
-                + ") is not finite. Every stage here is a card stage and a"
-                " computed NaN carries the vendor's payload"
-                " (IDENTITY_PATHS row 39)."
+                + ") is not finite; remove or impute it first."
             )
         if abs(v) >= IVF_MAGNITUDE_BOUND:
             raise Error(
@@ -607,7 +597,7 @@ def ivf_validate_index_arrays(
                 raise Error(
                     "ivf_flat index: list " + String(l)
                     + " does not carry its ids ascending at slot " + String(s)
-                    + " (DEVIATION 1783)"
+                    + "; the index is damaged: rebuild it"
                 )
 
 
@@ -636,7 +626,7 @@ def ivf_index_params_validate(
             + String(n_rows)
             + ", dim="
             + String(dim)
-            + "), their RAFT_EXPECTS at ivf_flat_build.cuh:403"
+            + ")"
         )
     if params.n_lists < 1:
         raise Error(
@@ -649,7 +639,7 @@ def ivf_index_params_validate(
             + String(n_rows)
             + ") can't be less than n_lists ("
             + String(params.n_lists)
-            + "), their RAFT_EXPECTS at ivf_flat_build.cuh:404"
+            + ")"
         )
     if params.kmeans_n_iters < 1:
         raise Error(
@@ -662,8 +652,7 @@ def ivf_index_params_validate(
         raise Error(
             "ivf_flat build: metric "
             + ivf_metric_name(params.metric)
-            + " is not implemented; this implementation carries L2Expanded and"
-            " L2SqrtExpanded (ivf_flat_search.cuh:110-129's arm)."
+            + " is not implemented; use L2Expanded or L2SqrtExpanded."
         )
     if params.kmeans_trainset_fraction != Float64(1.0):
         # DEVIATION 1781. Their trainset is a STRIDED SUBSAMPLE whose row
@@ -677,35 +666,29 @@ def ivf_index_params_validate(
         raise Error(
             "ivf_flat build: kmeans_trainset_fraction = "
             + String(params.kmeans_trainset_fraction)
-            + " is REFUSED (DEVIATION 1781). Their trainset row count"
-            " (ivf_flat_build.cuh:416-418) is a truncated float product,"
-            " so near an integer boundary two hosts train the quantizer on"
-            " DIFFERENT ROWS and the whole index differs. Only 1.0 (the"
-            " whole dataset, no truncation) is accepted. Closure: implementation"
-            " their stride as exact integer arithmetic, the way"
-            " IDENTITY_PATHS row 18 closed compute_max_features."
+            + " is REFUSED. cuVS's trainset row count is a truncated float"
+            " product, so near an integer boundary two hosts train the"
+            " quantizer on DIFFERENT ROWS and the whole index differs. Pass"
+            " 1.0 (the whole dataset, no truncation)."
         )
     if params.adaptive_centers:
         raise Error(
-            "ivf_flat build: adaptive_centers=True is NOT IMPLEMENTED"
-            " (DEVIATION 1793). Their own header says it makes the"
-            " centroids depend on the ORDER new data is added in"
-            " (ivf_flat.hpp:41-46); that is an order dependence in the"
-            " index itself, and extend() is not implemented either."
+            "ivf_flat build: adaptive_centers=True is NOT IMPLEMENTED:"
+            " it makes the centroids depend on the ORDER new data is added"
+            " in, an order dependence in the index itself, and extend() is"
+            " not implemented either. Pass adaptive_centers=False."
         )
     if params.conservative_memory_allocation:
         raise Error(
-            "ivf_flat build: conservative_memory_allocation is NOT IMPLEMENTED"
-            " (DEVIATION 1782). It selects `align_max` for their"
-            " per-list allocation (ivf_flat.hpp:96-100); this implementation lays the"
-            " lists out CSR and has no per-list allocation to align."
+            "ivf_flat build: conservative_memory_allocation is NOT IMPLEMENTED:"
+            " this index lays the lists out back to back and has no per-list"
+            " allocation to size. Pass conservative_memory_allocation=False."
         )
     if not params.add_data_on_build:
         raise Error(
-            "ivf_flat build: add_data_on_build=False is NOT IMPLEMENTED"
-            " (DEVIATION 1793). It leaves the index trained and empty for a"
-            " later extend(), and extend() is not implemented. See"
-            " ivf/NOT_IMPLEMENTED.tsv."
+            "ivf_flat build: add_data_on_build=False is NOT IMPLEMENTED:"
+            " it leaves the index trained and empty for a later extend(),"
+            " and extend() is not implemented. Pass add_data_on_build=True."
         )
 
 
@@ -726,7 +709,7 @@ def ivf_search_params_validate(
     if sp.n_probes <= 0:
         raise Error(
             "ivf_flat search: n_probes (number of clusters to probe) must"
-            " be positive, their RAFT_EXPECTS at ivf_flat_search.cuh:329"
+            " be positive"
         )
     if sp.n_probes > n_lists:
         raise Error(
@@ -734,10 +717,9 @@ def ivf_search_params_validate(
             + String(sp.n_probes)
             + ") exceeds n_lists ("
             + String(n_lists)
-            + "). Theirs clamps at ivf_flat_search.cuh:331; this implementation"
-            " REFUSES, because n_probes is a numeric parameter"
-            " (DEVIATION 1787) and a clamped one is a card that does not"
-            " say which computation ran."
+            + "). cuVS clamps it; this index refuses, because a clamped"
+            " n_probes would not say which computation ran. Pass n_probes"
+            " <= n_lists."
         )
     if n_queries <= 0:
         raise Error(

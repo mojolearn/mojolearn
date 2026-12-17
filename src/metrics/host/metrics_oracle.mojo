@@ -982,8 +982,8 @@ def host_silhouette(
         raise Error(
             "ValueError: silhouette_score: metric "
             + String(metric)
-            + " is refused; only DistanceType::L2SqrtUnexpanded (5, cuML"
-            " 'euclidean'/'l2') is implemented (NOT_IMPLEMENTED.tsv)"
+            + " is refused; only the Euclidean distance (5, 'euclidean' or"
+            " 'l2') is implemented, so pass metric='euclidean'"
         )
     if chunk < 1:
         raise Error(

@@ -291,12 +291,11 @@ def _to_ui16(value: Int, what: String) raises -> UInt16:
     """
     if value < 0 or value > 65535:
         raise Error(
-            String("TTreeNode.")
+            String("mojolearn: internal error in the tree build: the node's ")
             + what
-            + " does not fit in ui16: "
+            + " does not fit in 16 bits: "
             + String(value)
-            + " (CatBoost's TTreeNode is four ui16 fields,"
-            " gpu_structures.h:167)"
+            + "; please report it"
         )
     return UInt16(value)
 

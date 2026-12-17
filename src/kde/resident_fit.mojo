@@ -165,7 +165,7 @@ def kde_device_row_rules(ctx: DeviceContext, mut rows: DeviceBuffer[DType.float3
         raise Error(
             "kde: metric='cosine' but " + what + " row " + String(zero_row)
             + " is all zeros; cosine distance divides by ||x|| and is"
-            " undefined at the origin (DEVIATION 553)"
+            " undefined at the origin; drop the zero rows or use another metric"
         )
     if hit == Int(_RULES_NO_HIT):
         return
@@ -180,13 +180,14 @@ def kde_device_row_rules(ctx: DeviceContext, mut rows: DeviceBuffer[DType.float3
         raise Error(
             "kde: " + what + " contains " + ("NaN" if isnan(v) else "infinity")
             + " at row " + String(hit // n_features) + ", column "
-            + String(hit % n_features) + " (DEVIATION 604)"
+            + String(hit % n_features) + "; remove or impute it first"
         )
     raise Error(
         "kde: metric='sqeuclidean' needs |" + what + "| < 2^63/sqrt("
         + String(n_features) + ") so the expanded identity cannot form"
         " inf - inf; row " + String(hit // n_features) + ", column "
-        + String(hit % n_features) + " is " + String(v) + " (DEVIATION 604)"
+        + String(hit % n_features) + " is " + String(v)
+        + "; rescale the data or use metric='euclidean'"
     )
 
 

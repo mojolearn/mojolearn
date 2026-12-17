@@ -400,15 +400,13 @@ def ridge_fit_traced(
         raise Error("ridgeFit: number of rows cannot be less than two")
     if fit_intercept:
         raise Error(
-            "ridgeFit: fit_intercept is not implemented at this layer. It needs"
-            " preProcessData and postProcessData from cuml glm/preprocess.cuh;"
-            " python/mojolearn/linear_model.py centers on the host instead"
-            " (DEVIATION 517's note). See glm/NOT_IMPLEMENTED.tsv"
+            "ridgeFit: fit_intercept is not implemented at this layer; center X"
+            " and y before the call (the Ridge estimator does)"
         )
     if normalize:
         raise Error(
-            "ridgeFit: normalize is not implemented, and theirs is only reachable"
-            " with fit_intercept; see glm/NOT_IMPLEMENTED.tsv"
+            "ridgeFit: normalize is not implemented, and cuML's is only reachable"
+            " with fit_intercept; scale the columns before the call"
         )
     if alpha < Float32(0.0):
         # `ridge.pyx:296-297`: "alpha must be non-negative". Their C++ layer
@@ -424,14 +422,11 @@ def ridge_fit_traced(
     if algo == RIDGE_ALGO_SVD or n_cols == 1:
         if n_cols == 1:
             raise Error(
-                "ridgeFit: n_cols == 1 selects ridgeSVD (ridge.cuh:210),"
-                " which is NOT IMPLEMENTED (raft svdQR is cuSOLVER gesvd, no"
-                " equivalent). cuML's Python layer forces the same switch"
-                " (ridge.pyx:355). See glm/NOT_IMPLEMENTED.tsv"
+                "Ridge: X with one column (n_cols == 1) needs the SVD solver,"
+                " which is not implemented; pass X with at least two columns"
             )
         raise Error(
-            "ridgeFit: algo 0 is ridgeSVD (raft::linalg::svdQR), which is"
-            " NOT IMPLEMENTED; solver='eig' is the implemented arm. See glm/NOT_IMPLEMENTED.tsv"
+            "Ridge: solver 'svd' is not implemented; pass solver='eig'"
         )
     elif algo == RIDGE_ALGO_EIG:
         ridge_eig_traced(ctx, a, n_rows, n_cols, b, alpha, w, trace)

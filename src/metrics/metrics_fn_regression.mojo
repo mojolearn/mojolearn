@@ -52,7 +52,7 @@ from metrics.metrics_fn_request import (
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
-comptime _NOT_FINITE = " contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel"
+comptime _NOT_FINITE = " contains NaN or infinity; remove or replace the non-finite values first"
 
 
 def _caller(op: Int) -> String:

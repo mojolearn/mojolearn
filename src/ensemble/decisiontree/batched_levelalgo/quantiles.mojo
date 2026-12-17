@@ -608,8 +608,7 @@ def compute_quantiles(
     # DEVIATION 108: the arm that is not implemented refuses to be entered.
     if comm_size != 1 or rank != 0:
         raise Error(
-            "DEVIATION 108: the distributed arm of computeQuantiles"
-            " (quantiles.cuh:175-182, :227-238) is NOT IMPLEMENTED; comm_size"
+            "the quantiles are computed on one process only (no distributed form); comm_size"
             " must be 1 and rank 0, got comm_size="
             + String(comm_size)
             + " rank="

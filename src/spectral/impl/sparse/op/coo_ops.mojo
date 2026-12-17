@@ -158,7 +158,7 @@ def refuse_repeated_keys(g: CooGraph) raises:
                 + String(g.rows[i])
                 + ", "
                 + String(g.cols[i])
-                + ") -- refused by name (DEVIATION 775)"
+                + "); give each (row, col) pair once, summing the duplicates first"
             )
 
 

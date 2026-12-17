@@ -595,11 +595,9 @@ def fit_oblivious_tree_structure_levels(
     """
     if bootstrapped_observations:
         raise Error(
-            "DEVIATION 105: this searcher takes the identity observation"
-            " list. Their `Gather(groupedByBinObservations, observations,"
-            " subsets.Indices)` needs the bootstrapped doc list, and no"
-            " bootstrap runs here yet; wire ComputeWeakTarget's filter"
-            " before passing True."
+            "this searcher takes the identity observation list: no bootstrap"
+            " of the observations runs here, so pass"
+            " bootstrapped_observations=False."
         )
 
     # ---------------------------------------------------------------
@@ -646,10 +644,8 @@ def fit_oblivious_tree_structure_levels(
             raise Error(
                 "ordered boosting (fold_count "
                 + String(fold_count)
-                + ") supports only SolarL2, Cosine and NewtonCosine:"
-                " `FindOptimalSplitDynamic` (`pointwise_scores.cu:469`)"
-                " throws for every other score function. Got score"
-                " function "
+                + ") supports only the score functions SolarL2, Cosine and"
+                " NewtonCosine; got score function "
                 + String(score_function)
             )
         if len(permutation) != 0 and len(permutation) != n_rows:
@@ -837,16 +833,12 @@ def fit_oblivious_tree_structure_levels(
     for i in range(len(calcer.helpers)):  # small-loop(helpers: policy helpers, at most three): configuration check that only raises
         if calcer.helpers[i].hist_helper.fold_count != fold_count:
             raise Error(
-                "DEVIATION 126: the fold layout has FoldCount "
+                "the fold layout has FoldCount "
                 + String(fold_count)
-                + " but `PolicyScoreHelper` was built at "
+                + " but the policy score helper was built at "
                 + String(calcer.helpers[i].hist_helper.fold_count)
-                + ". `TScoreHelper` takes foldCount"
-                " (`histograms_helper.h:361`) and this implementation hard-codes 1"
-                " at `pointwise_scores_calcer.mojo`\'s"
-                " `ComputeHistogramsHelper(policy, 1, max_depth)`,"
-                " `compute_hist2(..., plan.part_count, 1, ...)` and"
-                " `find_optimal_split(..., part_count, 1, ...)`."
+                + "; the pointwise score calcer builds its histograms at one"
+                " fold, so pass a layout with one fold."
             )
 
     # `Gather(observationIndices, docIndices, subsets.Indices)` (`:120`,
@@ -1199,8 +1191,8 @@ def fit_oblivious_tree_structure_levels(
                     raise Error(
                         String("Split at depth ") + String(bin_depth)
                         + " would write bit " + String(bin_depth)
-                        + " of a ui32 bin; CatBoost's ReorderBins asserts"
-                        " (offset + bits) <= 32 (cuda_util/sort.cpp:557)"
+                        + " of a 32-bit bin index; the depth plus the fold bits must stay"
+                        " below 32 (an internal error; please report it)"
                     )
                 # the live helpers in calcer order, the fold order of
                 # `resolve_optimal_split`; an absent slot folds 0 records

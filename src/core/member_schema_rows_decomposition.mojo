@@ -122,4 +122,4 @@ def schema_rows_decomposition(index: Int) raises -> PackedText:
         return packed_text(_R416, _P0)
     if index == 417:
         return packed_text(_R417, _P0)
-    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the decomposition rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")
+    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the decomposition rows (an internal error: the tables of this build disagree; please report it)")

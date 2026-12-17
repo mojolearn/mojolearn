@@ -2951,7 +2951,7 @@ struct DevExec(Exec):
                 "eigh: the round-robin Jacobi did not converge in " + String(RR_EIGH_SWEEPS)
                 + " sweeps at n = " + String(n) + " (off-diagonal mass " + String(off_last)
                 + " of " + String(fro_now) + "). An unconverged decomposition is not returned as if"
-                " it were one (DEVIATION 590)."
+                " it were one; check the input for NaN or infinity and rescale columns of very different size."
             )
         ctx.enqueue_function[sign_flip_kernel](
             dvr.unsafe_ptr(), Int32(n), grid_dim=(n, 1, 1), block_dim=(SIGNFLIP_TPB, 1, 1)
@@ -2995,7 +2995,7 @@ struct DevExec(Exec):
             raise Error(
                 "eigh: " + String(bad) + " solve(s) at n = " + String(n) + " did not converge in "
                 + String(RR_EIGH_SWEEPS) + " sweeps. An unconverged decomposition is not returned as if"
-                " it were one (DEVIATION 590)."
+                " it were one; check the input for NaN or infinity and rescale columns of very different size."
             )
 
     @staticmethod
@@ -3438,7 +3438,7 @@ struct DevExec(Exec):
             raise Error(
                 "x_decomp svd: the round-robin one-sided Jacobi did not converge in " + String(X_DECOMP_SVD_SWEEPS)
                 + " sweeps at n_cols = " + String(n) + ". An unconverged decomposition is not returned as if it"
-                " were one; see DEVIATION 590."
+                " were one; check the input for NaN or infinity and rescale columns of very different size."
             )
         ctx.enqueue_function[rs_norm_kernel](_p(rt), _p(s_buf), Int32(n), grid_dim=n, block_dim=RS_TPB)
         enqueue_es_unscale(ctx, _p(s_buf), dfac, 1, n)

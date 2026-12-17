@@ -276,7 +276,7 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     if spanned != sized[0] * sized[1]:
         raise Error("ValueError: mojolearn core: the presented form of rank " + String(rank) + " spans "
             + String(spanned) + " elements, the member writes " + String(sized[0]) + " x " + String(sized[1])
-            + " (a defect in core/member_present.mojo's rank rule)")
+            + " (an internal error in the result's shape rule; please report it)")
     var form = PRESENT_CALL_RESULT if dtype == SCHEMA_DTYPE_TEXT else PRESENT_CALL_DST
     if not fit_ask and word >= 0 and ((word >> 48) & 4095) > 0:
         # lane adapters-thin (row 1): THE LIST FORM: a fit of several outputs (the counts attribute the word names is not

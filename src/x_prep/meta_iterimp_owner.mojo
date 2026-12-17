@@ -354,7 +354,8 @@ def _new(call: _CallPtr) raises:
     META_ITERIMP state of core/ensemble_member.mojo on the call's x_prep route. Once per construction."""
     var count = call[].param_count
     if count < II_OWNER_HEAD + 1 or not call[].params:
-        raise Error("member ABI: an IterativeImputer owner takes its admission's words (core/meta_admit_select.mojo)")
+        raise Error("member ABI: an IterativeImputer owner takes the words its admission wrote (an internal error; "
+            + "please report it)")
     var src = _F64P(unsafe_from_address=call[].params)
     var words = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the NEW words, once per construction)
@@ -387,7 +388,7 @@ def _new(call: _CallPtr) raises:
             # that entry's plan on this library's META route (`member_route` of ENSEMBLE: `meta_route`), as Bagging's
             # units over a nested Pipeline. Anything else is not an admission's words
             raise Error("member ABI: an IterativeImputer owner's meta-estimator words are held by the plan store entry "
-                + "its plan owns (core/meta_admit_select.mojo `_admit_iterimp`)")
+                + "its plan owns (an internal error; please report it)")
         var nested = member_route(family, Int(slot.words[II_OWNER_NESTED_KIND]), MEMBER_ROUTE_DEVICE_DEFAULT,
                                   MEMBER_ROUTE_MODE_DEFAULT, -1)
         nested.kind = Int(slot.words[II_OWNER_NESTED_KIND])

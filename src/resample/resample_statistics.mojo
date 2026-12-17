@@ -228,11 +228,8 @@ def stat_from_name(name: String) raises -> Int:
         "resample: unknown statistic '"
         + name
         + "'. The supplied statistics are mean, std, quantile (median is"
-        " quantile at q=0.5), pearson, diff_means and trimmed_mean. A"
-        " statistic this lane does not supply cannot be passed as a"
-        " callable: every fold in resample/ is pinned at compile time"
-        " (statistics.mojo's header), and a caller-supplied reduction would"
-        " put the summation order back where nothing can pin it."
+        " quantile at q=0.5), pearson, diff_means and trimmed_mean; a"
+        " statistic cannot be passed as a callable."
     )
 
 

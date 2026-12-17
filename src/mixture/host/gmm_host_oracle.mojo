@@ -126,8 +126,7 @@ def gmmh_covariance_type_from_name(name: String) raises -> Int:
         raise Error(
             "GaussianMixture: covariance_type='"
             + name
-            + "' is NOT IMPLEMENTED. Only 'full' is implemented here;"
-            " mixture/NOT_IMPLEMENTED.tsv carries it"
+            + "' is NOT IMPLEMENTED; use covariance_type='full'"
         )
     raise Error(
         "GaussianMixture: covariance_type='"
@@ -147,8 +146,7 @@ def gmmh_init_params_from_name(name: String) raises -> Int:
         raise Error(
             "GaussianMixture: init_params='"
             + name
-            + "' is NOT IMPLEMENTED. 'kmeans' and 'random' are implemented"
-            " here; mixture/NOT_IMPLEMENTED.tsv carries it"
+            + "' is NOT IMPLEMENTED; use init_params='kmeans' or 'random'"
         )
     raise Error(
         "GaussianMixture: init_params='"
@@ -218,8 +216,8 @@ def gmmh_validate_params(params: GmmHostParams, n_samples: Int) raises:
             + " exceeds n_samples="
             + String(n_samples)
             + ". Every component would need at least one point to have a"
-            " covariance at all, so the fit is guaranteed to collapse"
-            " (DEVIATION 1723)"
+            " covariance at all, so the fit is guaranteed to collapse;"
+            " pass n_components <= n_samples"
         )
     if params.max_iter < 0:
         raise Error(
@@ -278,7 +276,7 @@ def gmmh_validate_data(x: List[Float32], n_samples: Int, n_features: Int) raises
                 + String(i // n_features)
                 + " column "
                 + String(i % n_features)
-                + "; refused by name before any upload (DEVIATION 1738)"
+                + "; remove or impute it first"
             )
         var u = bitcast[DType.uint32](v) & UInt32(0x7FFFFFFF)
         if u == UInt32(0x7F800000):
@@ -289,7 +287,7 @@ def gmmh_validate_data(x: List[Float32], n_samples: Int, n_features: Int) raises
                 + String(i % n_features)
                 + " ("
                 + gmmh_hex32(v)
-                + "); refused by name before any upload (DEVIATION 1738)"
+                + "); remove or impute it first"
             )
 
 
@@ -639,8 +637,9 @@ def _collapse_message(it: Int, info: Int, comp: Int, reg_covar: Float32) -> Stri
         + String(info)
         + ". reg_covar was "
         + gmmh_hex32(reg_covar)
-        + ". THE COMPONENT IS NOT RESET AND THE FIT IS NOT CONTINUED"
-        " (DEVIATION 1723)"
+        + ". The component is not reset and the fit is not continued: this"
+        " refusal is the same on every vendor, and a silent reset would"
+        " turn that same decision into answers that differ"
     )
 
 

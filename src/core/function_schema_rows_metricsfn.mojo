@@ -742,4 +742,4 @@ def function_schema_rows_metricsfn(index: Int, params: Bool) raises -> PackedTex
         if params:
             return packed_text(_E531, _P0)
         return packed_text(_L531, _P0)
-    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the metricsfn rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_function_schema.py)")
+    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the metricsfn rows (an internal error: the tables of this build disagree; please report it)")

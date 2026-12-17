@@ -248,9 +248,8 @@ def to_split(
         raise Error("Need best split properties")
     if is_feature_bundle:
         raise Error(
-            "ToSplit: feature bundles are not implemented. Theirs calls"
-            " TranslateFeatureBundleSplitToBinarySplit (helpers.cpp:159-161);"
-            " see DEVIATION 99"
+            "ToSplit: a split on a feature bundle is not implemented; use"
+            " a model whose splits are on single features"
         )
     if is_cat:
         var capped = bin_id

@@ -42,8 +42,8 @@ def launch_count(grid: Tuple[Int, Int, Int], block: Tuple[Int, Int, Int]) raises
     first axis only."""
     if grid[1] != 1 or grid[2] != 1 or block[1] != 1 or block[2] != 1:
         raise Error(
-            "mamba host column: a launch with a second or third grid or block"
-            " axis has no host loop (core/host_column.mojo)"
+            "mojolearn: internal error in the Mamba CPU path: a launch with a second"
+            " or third grid or block axis has no CPU loop; please report it"
         )
     return grid[0] * block[0]
 

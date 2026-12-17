@@ -924,9 +924,8 @@ def launch_pointwise_target_kernel[
         or objective == OBJECTIVE_MULTIRMSE
     ):
         raise Error(
-            "the multiclass family does not reach PointwiseTargetKernel:"
-            " it is TMultiClassificationTargets, whose kernels are"
-            " targets/kernel/multilogit.cu"
+            "mojolearn: internal error: a multiclass loss reached the"
+            " one-output target kernel; please report it"
         )
     else:
         raise Error(

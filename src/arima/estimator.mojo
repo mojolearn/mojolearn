@@ -141,17 +141,14 @@ def _refuse_method(method: Int) raises:
     if method == ARIMA_METHOD_CSS:
         raise Error(
             "ARIMA: method='css' is not implemented; the conditional sum of"
-            " squares log-likelihood (batched_arima.cu:271-391,"
-            " conditional_sum_of_squares and sum_of_squares_kernel) and its"
-            " `truncate` parameter have no implementation. Only MLE is offered;"
-            " refused by name (arima/NOT_IMPLEMENTED.tsv)"
+            " squares log-likelihood and its `truncate` parameter have no"
+            " implementation. Pass method='ml' (maximum likelihood)"
         )
     if method == ARIMA_METHOD_CSS_ML:
         raise Error(
             "ARIMA: method='css-ml' is not implemented; it starts the maximum"
-            " likelihood fit from the CSS optimum, and the CSS"
-            " log-likelihood (batched_arima.cu:271-391) has no implementation. Only"
-            " MLE is offered; refused by name (arima/NOT_IMPLEMENTED.tsv)"
+            " likelihood fit from the conditional sum of squares optimum, which"
+            " has no implementation. Pass method='ml' (maximum likelihood)"
         )
     raise Error(
         "ARIMA: method code " + String(method) + " is not one of MLE ("

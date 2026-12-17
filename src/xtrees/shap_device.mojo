@@ -364,7 +364,8 @@ def _check_meta(ctx: DeviceContext, meta: DeviceBuffer[DType.int32], out_addr: I
     ctx.synchronize()
     var bad = Int(h.unsafe_ptr()[unsafe_offset=SHAP_META_BAD])
     if bad != 0:
-        raise Error("x_trees tree_shap: malformed tree (reason " + String(bad) + ", xtrees/shap.mojo meta words)")
+        raise Error("mojolearn: internal error in the tree SHAP values: a malformed tree (reason " + String(bad)
+            + "); please report it")
     if out_addr != 0:
         var o = I32P(unsafe_from_address=out_addr)
         for i in range(SHAP_META_WORDS):

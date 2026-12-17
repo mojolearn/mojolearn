@@ -158,11 +158,11 @@ def _kl(a: FnWords, q: FnWords) raises -> Int:
     var pa = a[FA_TRUE]
     var qa = a[FA_PRED]
     if Float64(family_min_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pa), n)) < 0:
-        raise Error("ValueError: mojolearn kl_divergence: P has a negative entry; refused here (metrics/README.md "
-                    + "HAND-OFF ask 3) rather than letting log of a negative reach the fold")
+        raise Error("ValueError: mojolearn kl_divergence: P has a negative entry; pass probabilities that "
+                    + "are all >= 0")
     if Float64(family_min_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=qa), n)) < 0:
-        raise Error("ValueError: mojolearn kl_divergence: Q has a negative entry; refused here (metrics/README.md "
-                    + "HAND-OFF ask 3) rather than letting log of a negative reach the fold")
+        raise Error("ValueError: mojolearn kl_divergence: Q has a negative entry; pass probabilities that "
+                    + "are all >= 0")
     var entry = _table(a)
     var value = cluster_scalar_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0)
     fn_scalar(a, FA_OUT0, value)
@@ -270,8 +270,8 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if has_eps and sparse:
         raise Error("ValueError: Cannot set 'eps' when sparse=True")
     if sparse:
-        raise Error("NotImplementedError: mojolearn contingency_matrix: sparse=True is NOT IMPLEMENTED; this "
-                    + "package has no sparse matrix type (metrics/NOT_IMPLEMENTED.tsv)")
+        raise Error("NotImplementedError: mojolearn contingency_matrix: sparse=True is not implemented; this "
+                    + "package has no sparse matrix type, so leave sparse=False")
     var ca = _empty_lab()
     var cb = _empty_lab()
     _clusterings(a, q, "contingency_matrix", ca, cb)

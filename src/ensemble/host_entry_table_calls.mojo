@@ -17,7 +17,7 @@ from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from ensemble.host_entry_table import (
     HostEntryKey, host_table_entry, HOST_TABLE_FOREST_HOST, FOREST_HOST_ABI, FH_OP_COUNT,
     FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT, FH_GROVES_PREPARE, FH_GROVES_PREDICT,
-    FH_GBDT_EXPAND_CTR, FH_GBDT_PREDICT, FH_GBDT_SIGMOID_PAIR, FH_GROVES_RELEASE,
+    FH_GROVES_RELEASE,
 )
 
 
@@ -67,28 +67,3 @@ def fh_groves_release(entry: EntryRef, handle: Int, family: Int) raises:
     var ints: List[Int] = [handle, family]
     var floats = List[Float64](length=len(ints), fill=0.0)
     _ = fh_call(entry, FH_GROVES_RELEASE, addrs, ints, floats)
-
-
-def fh_gbdt_expand_ctr(entry: EntryRef, addrs: List[Int], params: List[Int]) raises -> Int:
-    """The CTR expansion: ten addresses, eleven words. Returns columns."""
-    var floats = List[Float64](length=len(params), fill=0.0)
-    return fh_call(entry, FH_GBDT_EXPAND_CTR, addrs, params, floats)
-
-
-def fh_gbdt_predict(entry: EntryRef, addrs: List[Int], params: List[Int], bias: Float64) raises -> Int:
-    """The raw GBDT approxes: fifteen addresses, eight or nine words and the
-    float64 bias. Returns rows."""
-    var floats = List[Float64](length=len(params), fill=0.0)
-    if len(floats) == 0:
-        floats.append(bias)
-    else:
-        floats[0] = bias
-    return fh_call(entry, FH_GBDT_PREDICT, addrs, params, floats)
-
-
-def fh_gbdt_sigmoid_pair(entry: EntryRef, raw: Int, dst: Int, n: Int) raises -> Int:
-    """The two float64 Logloss probability columns of n raw approxes. Returns n."""
-    var addrs: Array[Int, 2] = [raw, dst]
-    var ints: Array[Int, 1] = [n]
-    var floats: Array[Float64, 1] = [0.0]
-    return entry_ref_call(entry, FH_GBDT_SIGMOID_PAIR, addrs, ints, floats)

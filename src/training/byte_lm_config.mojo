@@ -94,9 +94,8 @@ struct ByteConfig(Copyable, Movable):
                 + String(self.length)
                 + " exceeds the absolute-position ceiling "
                 + String(BYTE_MAX_ABS_POSITION)
-                + " (DEVIATION 812: the Cody-Waite domain of"
-                + " _cephes_sincosf_core, shared by portable_sinf and"
-                + " portable_cosf)"
+                + " (the range on which the rotary sine and cosine are"
+                + " exact); pass a shorter length"
             )
         if self.d_model != _byte_product(self.n_heads, self.head_dim):
             raise Error("byte LM: d_model must equal n_heads*head_dim")

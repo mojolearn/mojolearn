@@ -724,8 +724,8 @@ struct ByteBuffers(Movable):
                 + String(scratch)
                 + " ints and counts+run_begin+perm is "
                 + String(V + (V + 1) + M)
-                + ". The embedding lane changed its run structure and this"
-                + " harness would hand it three buffers of the wrong size."
+                + ". The embedding step's run structure no longer matches this"
+                + " trainer's buffers (an internal fault; please report it)."
             )
         self.emb_counts = _zeros_i32(ctx, V)
         self.emb_run_begin = _zeros_i32(ctx, V + 1)

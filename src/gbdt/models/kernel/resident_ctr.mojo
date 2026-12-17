@@ -529,8 +529,7 @@ struct ResidentCtrPlan(Movable):
                         raise Error(
                             "a Borders table needs at least two target classes and"
                             " has " + String(classes)
-                            + "; their TargetClassesCount is Borders.size() + 1"
-                            " (libs/model/target_classifier.h:32-34)"
+                            + "; the model file is damaged"
                         )
                     if tab.target_border_idx < 0 or (
                         tab.target_border_idx >= classes
@@ -544,9 +543,8 @@ struct ResidentCtrPlan(Movable):
                     raise Error(
                         "no apply-time table arithmetic is implemented for ctr type "
                         + ctr_type_name(tab.ctr_type)
-                        + "; TCatFeatureParams.check() admits only Borders and"
-                        " FeatureFreq (catboost_options.mojo), so a table of any other"
-                        " type is a corrupt file rather than a missing feature"
+                        + "; only Borders and FeatureFreq tables are written,"
+                        " so the model file is damaged"
                     )
                 mi.append(tab.ctr_type)
                 mi.append(tab.target_classes_count)

@@ -23,9 +23,7 @@ after its arguments were unpacked: the same checks, kernels and refusals.
   FH_GROVES_PREPARE     a [offsets, colid, quesval, left, leaves]
                         p [n_trees, n_cols, num_outputs, n_nodes, family] -> handle
   FH_GROVES_PREDICT     a [x, out] p [handle, n_rows, n_cols, num_outputs, family] -> rows
-  FH_GBDT_EXPAND_CTR    a [10 addresses] p [11 words]                    -> columns
-  FH_GBDT_PREDICT       a [15 addresses] p [8 or 9 words], f[0] the bias -> rows
-  FH_GBDT_SIGMOID_PAIR  a [raw f64, out f64] p [n]                      -> n
+  (5, 6, 7 unused)      refused as unknown operations
   FH_GROVES_RELEASE     a [] p [handle, family]                          -> 0
                         (wave 4h: the Forest member's saved-model route owns its grove
                         snapshot and drops it at free / re-import, as the HostForest
@@ -50,9 +48,9 @@ comptime FH_RF_PREDICT_REG = 1
 comptime FH_ET_PREDICT = 2
 comptime FH_GROVES_PREPARE = 3
 comptime FH_GROVES_PREDICT = 4
-comptime FH_GBDT_EXPAND_CTR = 5
-comptime FH_GBDT_PREDICT = 6
-comptime FH_GBDT_SIGMOID_PAIR = 7
+# 5, 6 and 7 are unused: they were the GBDT CTR expansion, raw predict and sigmoid pair, whose only caller (the GBDT
+# member's CPU CTR route) is gone; the op numbers cross the entry's C interface (FOREST_HOST_ABI), so the others keep
+# their numbers.
 comptime FH_GROVES_RELEASE = 8
 comptime FH_OP_COUNT = 9
 

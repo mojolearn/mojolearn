@@ -32,11 +32,10 @@ from ensemble.host_entry_table import (
 )
 from ensemble.host_entry_table_forest import publish_forest_host_entries
 from ensemble.host_entry_table_calls import (
-    fh_ref, fh_call, fh_vote, fh_groves_prepare, fh_groves_predict, fh_gbdt_expand_ctr, fh_gbdt_predict,
-    fh_gbdt_sigmoid_pair,
+    fh_ref, fh_call, fh_vote, fh_groves_prepare, fh_groves_predict,
 )
 
-comptime HOST_FOREST_CASES = 7
+comptime HOST_FOREST_CASES = 5
 
 
 def _key() -> HostEntryKey:
@@ -83,15 +82,24 @@ def _is_one_hot_pair(values: List[Float32]) -> Bool:
     return values[0] == 1.0 and values[1] == 0.0 and values[2] == 0.0 and values[3] == 1.0
 
 
+def _probe_vote(key: HostEntryKey) raises:
+    """A valid RF probability vote over the fixture through the entry `key` names: it answers when the key resolves
+    to a published entry, so a refusal comes from the key."""
+    var f = Fixture(2)
+    var out = List[Float32](length=4, fill=Float32(-1.0))
+    var addrs = f.model()
+    addrs.append(f.x_addr())
+    addrs.append(Int(out.unsafe_ptr()))
+    _ = fh_vote(fh_ref(key), FH_RF_PREDICT_PROBA, addrs, 2, 1, 1, 2, 3)
+    _ = out^
+    _ = f^
+
+
 def precondition_unpublished() raises:
-    var raw: List[Float64] = [0.0]
-    var out: List[Float64] = [0.0, 0.0]
     try:
-        _ = fh_gbdt_sigmoid_pair(fh_ref(_key()), Int(raw.unsafe_ptr()), Int(out.unsafe_ptr()), 1)
+        _probe_vote(_key())
     except problem:
         _refuses(problem, "provider is not published")
-        _ = raw
-        _ = out
         return
     raise Error("an unpublished host table did not refuse")
 
@@ -113,17 +121,13 @@ def ref_resolution() raises:
 
 def preconditions_published() raises:
     ref_resolution()
-    var raw: List[Float64] = [0.0]
-    var out: List[Float64] = [0.0, 0.0]
     try:
-        _ = fh_gbdt_sigmoid_pair(fh_ref(HostEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0)), Int(raw.unsafe_ptr()),
-                                 Int(out.unsafe_ptr()), 1)
+        _probe_vote(HostEntryKey(1 - Int(GLOBAL_NUMERIC_MODE), 0))
         raise Error("a mismatched tier key did not refuse")
     except problem:
         require("did not refuse" not in String(problem), String(problem))
     try:
-        _ = fh_gbdt_sigmoid_pair(fh_ref(HostEntryKey(Int(GLOBAL_NUMERIC_MODE), 2)), Int(raw.unsafe_ptr()),
-                                 Int(out.unsafe_ptr()), 1)
+        _probe_vote(HostEntryKey(Int(GLOBAL_NUMERIC_MODE), 2))
         raise Error("a GPU vendor key did not refuse")
     except problem:
         _refuses(problem, "invalid tier/vendor key")
@@ -138,8 +142,6 @@ def preconditions_published() raises:
         raise Error("an unknown operation did not refuse")
     except problem:
         _refuses(problem, "unknown operation")
-    _ = raw
-    _ = out
 
 
 def grove_cases() raises:
@@ -205,47 +207,16 @@ def run_case(unit: Int) raises:
         _ = out^
         _ = f^
     elif unit == 3:
-        # The expansion refuses an empty raw width before it reads a buffer.
-        var addrs = List[Int](length=10, fill=0)
-        var params: List[Int] = [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
-        try:
-            _ = fh_gbdt_expand_ctr(k, addrs, params)
-            raise Error("an empty raw width did not refuse")
-        except problem:
-            _refuses(problem, "forest_host_gbdt_expand_ctr: n_raw must be positive and n_cols in [n_raw, 65536]")
-        var short: List[Int] = [1, 1, 1]
-        try:
-            _ = fh_gbdt_expand_ctr(k, addrs, short)
-            raise Error("a short parameter list did not refuse")
-        except problem:
-            _refuses(problem, "forest_host_gbdt_expand_ctr: expected 10 addresses and 11 params")
-    elif unit == 4:
-        # The prediction refuses dim 0 before it reads a buffer.
-        var addrs = List[Int](length=15, fill=0)
-        var params: List[Int] = [1, 1, 0, 0, 0, 0, 0, 0, 1]
-        try:
-            _ = fh_gbdt_predict(k, addrs, params, 0.25)
-            raise Error("dim 0 did not refuse")
-        except problem:
-            _refuses(problem, "forest_host_gbdt_predict: dim must be in [1, 65536]")
-        var short = List[Int](length=7, fill=0)
-        try:
-            _ = fh_gbdt_predict(k, short, params, 0.25)
-            raise Error("a short address list did not refuse")
-        except problem:
-            _refuses(problem, "forest_host_gbdt_predict: expected 15 addresses and 8 or 9 params")
-    elif unit == 5:
-        var raw: List[Float64] = [0.0, 0.0]
-        var out: List[Float64] = [-1.0, -1.0, -1.0, -1.0]
-        require(fh_gbdt_sigmoid_pair(k, Int(raw.unsafe_ptr()), Int(out.unsafe_ptr()), 2) == 2
-                and out[0] == 0.5 and out[1] == 0.5 and out[2] == 0.5 and out[3] == 0.5, "sigmoid pair")
-        try:
-            _ = fh_gbdt_sigmoid_pair(k, Int(raw.unsafe_ptr()), Int(out.unsafe_ptr()), -1)
-            raise Error("a negative row count did not refuse")
-        except problem:
-            _refuses(problem, "forest_host_gbdt_sigmoid_pair: n must be non-negative")
-        _ = raw
-        _ = out
+        # Operations 5, 6 and 7 are unused (the GBDT CTR expansion, raw predict and sigmoid pair no caller reached
+        # were deleted): each is refused by number, never routed to another body. Planted fault: the dispatch's old
+        # fall-through to the GBDT predict answers op 6 with its own refusal text and this check fails.
+        var none = List[Int]()
+        for op in range(5, 8):  # small-loop(the three retired operation numbers)
+            try:
+                _ = fh_call(k, op, none, none, List[Float64]())
+                raise Error("retired operation " + String(op) + " was answered")
+            except problem:
+                _refuses(problem, "unknown operation " + String(op))
     else:
         # A vote over a null x refuses through the run's pointer check.
         var f = Fixture(2)

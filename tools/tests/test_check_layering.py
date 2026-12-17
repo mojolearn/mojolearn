@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """tools/ops/check_layering.py: each rule fails on a small tree and passes on its clean form; an allowed leaf of a
 stack may be linked directly; the data's own problems are reported (lane split-build round 3, sub-lane
-split-layering)."""
+split-layering). The `words` rule: an internal word in an Error( text or a schema refusal text is found, a comment, a
+docstring, a build message, a check program and a verify file's lane word are not, and the checkout holds none."""
 import json
 import sys
 from pathlib import Path
@@ -573,3 +574,93 @@ def test_the_repository_data_holds_its_own_shape():
     for row in json.loads((ROOT / lay.DATA).read_text())["stacks"]:
         for leaf in row["leaves"]:
             assert leaf["reason"], leaf
+
+
+# THE ERROR WORDS (the `words` rule): the literals of an Error( call and the schema's refusal texts.
+
+_MOJO_WORDS = '''
+def f(x: Int) raises:
+    # a comment may say DEVIATION 12 and lane x
+    """A docstring may say DEVIATION 13, IDENTITY_PATHS row 2 and lane y."""
+    comptime assert x > 0, "a build message may say DEVIATION 14"
+    if x == 1:
+        raise Error(
+            "f: x is one"
+            + String(x) + " (DEVIATION 15)"
+        )
+    if x == 2:
+        raise Error("f: the " + "lane is wrong")
+    var e = NativeDescriptorError("not an Error( call: DEVIATION 16")
+    return
+'''
+
+
+def _write(root, rel, text):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def test_error_literals_reads_only_the_strings_of_error_calls():
+    found = lay.error_literals(_MOJO_WORDS)
+    texts = [t for _line, t in found]
+    assert texts == ["f: x is one", " (DEVIATION 15)", "f: the ", "lane is wrong"], found
+    assert [line for line, _t in found] == [8, 9, 12, 12], found
+
+
+def test_error_words_names_the_file_line_and_word(tmp_path):
+    _write(tmp_path, "src/fam/run.mojo", _MOJO_WORDS)
+    _write(tmp_path, "src/fam/checks/prog.mojo", 'def g() raises:\n    raise Error("DEVIATION 1")\n')
+    _write(tmp_path, "src/fam/gate.mojo", 'def main() raises:\n    raise Error("lane 2 RUN OWED")\n')
+    found = [lay.line_of(v) for v in lay.error_words(tmp_path, 1)]
+    assert found == ['LAYERING words src/fam/run.mojo:9 -> DEVIATION in "(DEVIATION 15)"',
+                     'LAYERING words src/fam/run.mojo:12 -> lane in "lane is wrong"'], found
+
+
+def test_error_words_reads_the_schema_refusal_texts_only(tmp_path):
+    schema = {"params": [{"name": "p", "note": "lane x, DEVIATION 3 (a note is not read)", "text_read": "float",
+                          "refuse_text": "p is refused (DEVIATION 4)",
+                          "kind_texts": ["", "TypeError: p must be an int (2026-12-01)"],
+                          "refused": {"auto": "auto is refused; this lane has none"},
+                          "min": {"value": 0, "text": "p must be >= 0"}}]}
+    _write(tmp_path, "src/core/schema/fam.json", json.dumps(schema, indent=1))
+    _write(tmp_path, "src/core/schema/verify_lanes.d/G1.json", json.dumps({"text": "the lane ran (verify's unit)"}))
+    words = sorted(v[2].split(" in ")[0] for v in lay.error_words(tmp_path, 1))
+    assert words == ["2026-12-01", "DEVIATION", "lane"], words
+
+
+def test_error_words_refuses_a_source_file_name_and_a_path_of_the_checkout(tmp_path):
+    _write(tmp_path, "src/fam/impl/knn.mojo", "def h():\n    pass\n")
+    _write(tmp_path, "src/fam/run.mojo", 'def g(x: Int) raises:\n'
+           '    if x == 0:\n        raise Error("ValueError: k must be >= 1 (knn.mojo:12)")\n'
+           '    if x == 1:\n        raise Error("refused by name (arima.pyx:310)")\n'
+           '    if x == 2:\n        raise Error("see the ball cover in fam/impl/")\n'
+           '    if x == 3:\n        raise Error("n_samples/n_features must be > 1; read tokenizer.json, v1.5")\n'
+           '    if x == 4:\n        raise Error("listed in NOT_IMPLEMENTED.tsv")\n'
+           '    if x == 5:\n        raise Error("qn.h: softmax invalid C; self.c and e.g. are words")\n')
+    _write(tmp_path, "src/core/schema/fam.json",
+           json.dumps({"refuse_text": "p is refused (tools/ops/gen.py --record)", "doc": "x.mojo is not read"}))
+    # a verify schema's text value is its fixture's data: a file name there passes
+    _write(tmp_path, "src/core/schema/verify_lanes.d/G2.json", json.dumps({"text": "{verify_dir}/ranks.tsv"}))
+    found = [lay.line_of(v) for v in lay.error_words(tmp_path, 1)]
+    assert [f.split(" in ")[0] for f in found] == [
+        "LAYERING words src/core/schema/fam.json:1 -> tools/ops/gen.py",
+        "LAYERING words src/fam/run.mojo:3 -> knn.mojo",
+        "LAYERING words src/fam/run.mojo:5 -> arima.pyx",
+        "LAYERING words src/fam/run.mojo:7 -> fam/impl/",
+        "LAYERING words src/fam/run.mojo:11 -> NOT_IMPLEMENTED.tsv",
+        "LAYERING words src/fam/run.mojo:13 -> qn.h"], found
+
+
+def test_error_words_splits_files_across_workers_with_the_same_answer(tmp_path):
+    for k in range(lay.WORDS_CHUNK + 3):
+        _write(tmp_path, "src/fam/m%03d.mojo" % k, 'def g() raises:\n    raise Error("audit %d")\n' % k)
+    one = lay.error_words(tmp_path, 1)
+    two = lay.error_words(tmp_path, 2)
+    assert one == two and len(one) == lay.WORDS_CHUNK + 3, (len(one), len(two))
+
+
+def test_the_repository_has_no_error_words():
+    # the merge check's own verdict on this checkout: a raise text or a schema refusal with an internal word fails
+    found = [lay.line_of(v) for v in lay.error_words(ROOT, 1)]
+    assert not found, "\n".join(found[:40])

@@ -534,7 +534,7 @@ def _export(slot: _Slot, call: _Call) raises:
         # (lane lack-a3) the owned state's prediction data and training rows (its model file's members)
         if not slot[].owned or len(slot[].prediction_plan) == 0:
             raise Error("ValueError: mojolearn HDBSCAN.save: Prediction data not yet generated. Fit with "
-                + "HDBSCAN(prediction_data=True); cuML refuses the same call the same way (hdbscan.pyx:1104-1108)")
+                + "HDBSCAN(prediction_data=True), as cuML requires")
         if block == HDB_BLOCK_RAW:
             call[].dst = MemberMatrix(Int(slot[].raw.unsafe_ptr()), slot[].rows, slot[].features, MEMBER_F32)
         elif block == HDB_BLOCK_DEATHS:

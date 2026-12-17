@@ -562,7 +562,7 @@ def compute_graph_laplacian_device_input(
         raise Error(
             "connectivity_graph: repeated (row, col) pair ("
             + String(rep_r) + ", " + String(rep_c)
-            + ") -- refused by name (DEVIATION 775)"
+            + "); give each (row, col) pair once, summing the duplicates first"
         )
     return laplacian_from_sorted_device(ctx, n, m, rows^, cols^, vals^, indptr^, tpb)
 

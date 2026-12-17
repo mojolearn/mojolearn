@@ -6917,7 +6917,7 @@ def rows_text(owner, pools, rows, estimators):
     for i, _row, g in rows:
         out += ["    if index == %d:" % i, "        return packed_text(_R%d, _P%d)" % (i, g)]
     out.append('    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the %s '
-               'rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")'
+               'rows (an internal error: the tables of this build disagree; please report it)")'
                % owner)
     return "\n".join(out) + "\n"
 

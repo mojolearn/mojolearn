@@ -714,7 +714,7 @@ def batched_fit_x(
                 "batched_fit: the initial parameter vector has a non-finite"
                 " value at index " + String(i)
                 + "; estimate_x0 produced a parameter the inverse Jones"
-                " transform could not map (arima/README.md, DEVIATION 678)"
+                " transform could not map; check the series for NaN, infinity or a constant stretch"
             )
 
     # 3. difference ONCE, then optimize on the differenced series

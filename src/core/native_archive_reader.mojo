@@ -1148,8 +1148,8 @@ def native_archive_agglomerative_plan(members: List[NativeArchiveDecoded], numpy
     var metric = archive_text_points(members, "metric", numpy, print_mode)
     if not _archive_listed(metric, metrics):
         raise Error("NotImplementedError: mojolearn AgglomerativeClustering: metric=" + archive_repr_text("metric")
-                    + " is refused by name; one of " + archive_sorted_table(0) + ". A callable metric would "
-                    + "compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv")
+                    + " is refused by name; one of " + archive_sorted_table(0) + ". A callable metric is not "
+                    + "supported; compute the dissimilarities first and pass them with metric='precomputed'")
     archive_ancestry(members, ancestry, numpy, print_mode)
     plan.flags = archive_mode(members, numpy, print_mode)
     var x = archive_exact(members, "x", "<f4")
@@ -1408,11 +1408,12 @@ def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Boo
                     + ". A callable or another kernel name builds the affinity outside every identity column.")
     if archive_text_equal(affinity, "rbf") or archive_text_equal(affinity, "precomputed_nearest_neighbors"):
         raise Error("NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity="
-                    + archive_repr_text("affinity") + " is refused; the Nystrom predict (DEVIATION 2860) carries the "
-                    + "'nearest_neighbors' and 'precomputed' affinities only")
+                    + archive_repr_text("affinity") + " is refused; predict on new rows supports the "
+                    + "'nearest_neighbors' and 'precomputed' affinities only, so pass one of them")
     if not tol > 0.0:
         raise Error("mojolearn SpectralClustering: eigen_tol must be positive, got "
-                    + archive_repr_float(tol) + " (DEVIATION 890; see the 'auto' note)")
+                    + archive_repr_float(tol)
+                    + "; 0 turns off the eigensolver's convergence test (1e-05 is the default)")
     if not seed_none and (seed < 0 or seed >= 4294967296):
         raise Error("mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got "
                     + String(seed) + " (cuML's check_random_seed refuses the same range)")
@@ -2246,7 +2247,7 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
     if (not archive_text_equal(seasonal, "additive") and not archive_text_equal(seasonal, "add")
             and not archive_text_equal(seasonal, "multiplicative") and not archive_text_equal(seasonal, "mul")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: seasonal=" + archive_repr_text("seasonal")
-                    + " is refused; it must be 'additive'/'add' or 'multiplicative'/'mul' (holtwinters.pyx:197)")
+                    + " is refused; it must be 'additive'/'add' or 'multiplicative'/'mul'")
     if saved_init and (not archive_text_equal(initialization, "estimated")
             and not archive_text_equal(initialization, "heuristic") and not archive_text_equal(initialization, "cuml")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: initialization_method="

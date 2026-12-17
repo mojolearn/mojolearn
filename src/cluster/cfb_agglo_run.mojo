@@ -33,7 +33,7 @@ comptime AGGLO_CLUSTER_MINKOWSKI = 2.0
 #: (DEVIATION 2740 is single linkage's nearest-training-row criterion), so both texts name the supported setting.
 comptime AGGLO_PREDICT_RULE_TEXT = (
     "NotImplementedError: mojolearn AgglomerativeClustering.predict: only linkage='single' with metric='euclidean'"
-    " or 'l2' has a predict rule (the cluster of the nearest training row, DEVIATION 2740); fit with"
+    " or 'l2' has a predict rule (the cluster of the nearest training row); fit with"
     " AgglomerativeClustering(linkage='single', prediction_data=True) to predict"
 )
 comptime AGGLO_NO_PREDICTION_DATA_TEXT = (
@@ -47,8 +47,8 @@ comptime AGGLO_NO_PREDICTION_DATA_TEXT = (
 #: prediction_data's refuse_when, the same words). Before: accepted; the fit kept no rows and predict / save refused.
 comptime AGGLO_PREDICTION_DATA_RULE_TEXT = (
     "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs linkage='single' with"
-    " metric='euclidean' or 'l2', the only settings with a predict rule (the cluster of the nearest training row,"
-    " DEVIATION 2740); fit with AgglomerativeClustering(linkage='single', prediction_data=True), or leave"
+    " metric='euclidean' or 'l2', the only settings with a predict rule (the cluster of the nearest training row);"
+    " fit with AgglomerativeClustering(linkage='single', prediction_data=True), or leave"
     " prediction_data=False"
 )
 
@@ -64,23 +64,20 @@ def agglo_check_connectivity(name: String) raises:
                     + "a connectivity matrix or a callable")
     if name == "knn":
         raise Error("NotImplementedError: mojolearn AgglomerativeClustering: connectivity='knn' is "
-                    + "REFUSED BY NAME. The Linkage::KNN_GRAPH specialization "
-                    + "(connectivities.cuh:49), the cross-component fix-up its "
-                    + "forest MST needs (connect_knn_graph, mst.cuh:67 and :131) "
-                    + "and merge_msts are rung 2 and NOT IMPLEMENTED -- and their host "
-                    + "overload picks a RANDOM vertex per component from "
-                    + "std::mt19937(std::random_device()), which would have to be "
-                    + "pinned first. Use connectivity='pairwise' (cuML's C++ "
-                    + "default and scikit-learn's dense tree), or pass the k-NN "
-                    + "graph itself as a connectivity matrix (scikit-learn's "
-                    + "kneighbors_graph). See hierarchy/NOT_IMPLEMENTED.tsv")
+                    + "REFUSED BY NAME. The k-NN graph connectivity and the "
+                    + "cross-component fix-up its forest needs are NOT IMPLEMENTED, "
+                    + "and cuML's version picks a random vertex per component "
+                    + "from an unseeded generator. Use connectivity='pairwise' "
+                    + "(cuML's C++ default and scikit-learn's dense tree), or pass "
+                    + "the k-NN graph itself as a connectivity matrix "
+                    + "(scikit-learn's kneighbors_graph).")
 
 
 def agglo_metric_refusal(metric_repr: String) -> Error:
     return Error("NotImplementedError: mojolearn AgglomerativeClustering: metric=" + metric_repr + " is "
                  + "refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable "
-                 + "metric would compute the dissimilarities outside every "
-                 + "identity column. See x_cluster/NOT_IMPLEMENTED.tsv")
+                 + "metric is not supported; compute the dissimilarities first and pass them with "
+                 + "metric='precomputed'")
 
 
 def agglo_ward_accepts(linkage: Int, metric: Int) -> Bool:
@@ -119,10 +116,9 @@ def agglo_check_solver_rows(rows: Int, features: Int, fast_mst: Bool) raises:
                     + String(features) + ")) while a minimum of 2 is required.")
     if rows > AGGLO_PAIRWISE_MAX_ROWS and not fast_mst:
         raise Error("mojolearn AgglomerativeClustering: n_rows=" + String(rows) + " > "
-                    + String(AGGLO_PAIRWISE_MAX_ROWS) + "; the dense connectivity matrix is "
-                    + "m * m of cuVS's int and overflows past that "
-                    + "(hierarchy/impl/cluster/detail/connectivities.mojo "
-                    + "refuses it by name too)")
+                    + String(AGGLO_PAIRWISE_MAX_ROWS) + "; the dense n x n connectivity matrix "
+                    + "overflows its 32-bit index past that. Fit at most "
+                    + String(AGGLO_PAIRWISE_MAX_ROWS) + " rows (a sample of X)")
 
 
 def agglo_check_solver_clusters(clusters: Int, rows: Int) raises:
@@ -166,8 +162,8 @@ def agglo_check_tree_rows(rows: Int, linkage: Int) raises:
         raise Error("mojolearn AgglomerativeClustering: n_rows=" + String(rows) + " > "
                     + String(AGGLO_PAIRWISE_MAX_ROWS) + "; linkage='" + agglo_linkage_name(linkage) + "' builds its "
                     + "tree from the dense n x n float32 dissimilarity matrix (" + String(tenths // 10) + "."
-                    + String(tenths % 10) + " GiB at this n), whose 32-bit index overflows past that "
-                    + "(x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at most "
+                    + String(tenths % 10) + " GiB at this n), whose 32-bit index overflows past that. "
+                    + "Fit at most "
                     + String(AGGLO_PAIRWISE_MAX_ROWS) + " rows (a sample of X), or use a clustering that keeps no "
                     + "n x n matrix (KMeans, MiniBatchKMeans, BisectingKMeans or HDBSCAN)")
 

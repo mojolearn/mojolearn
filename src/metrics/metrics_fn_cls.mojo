@@ -64,7 +64,7 @@ comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _ZD_TEXT = "ValueError: zero_division must be 'warn', 0.0, 1.0 or np.nan"
 #: The precision door's unweighted words (bindings/mcls_classify_door.mojo:603-607).
 comptime _ZD_TEXT_01 = "ValueError: zero_division must be 'warn', 0 or 1"
-comptime _SAMPLES = ": average='samples' applies to multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)"
+comptime _SAMPLES = ": average='samples' applies to multilabel targets, which are not implemented; pass another average"
 #: The two precision routes' average words (mcls_classify_door.mojo:509 the weighted `_set_wise_labels`, :602 the
 #: unweighted `_prf`): the schema marks any other value (FF_PARAM2 1.0) and the op refuses it in its route's words.
 comptime _AVG_TEXT_SET_WISE = "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"

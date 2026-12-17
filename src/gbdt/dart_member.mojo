@@ -149,7 +149,7 @@ comptime DART_BLOCK_NODE_COUNTS = MEMBER_BLOCK_FAMILY + 9
 comptime DART_FLAG_LEND = 140737488355328   # 2^47
 comptime DART_LEND_WORDS = 10
 comptime _SEED_REFUSAL = ("random_state must be None or a nonnegative int (a RandomState object is refused:"
-    + " draws come from the lane's own counter RNG, xtrees/ops.mojo)")
+    + " draws come from the library's own counter-based generator)")
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

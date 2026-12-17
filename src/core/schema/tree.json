@@ -187,9 +187,9 @@
             "log_loss": 1
           },
           "refused": {
-            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
-            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
-            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored."
+            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML refuses absolute-error splits too. Pass another criterion; it is refused rather than accepted and ignored.",
+            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML refuses absolute-error splits too. Pass another criterion; it is refused rather than accepted and ignored.",
+            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: it has no cuML counterpart. Pass another criterion; it is refused rather than accepted and ignored."
           },
           "enum_text": "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
           "kind_texts": [
@@ -716,9 +716,9 @@
             "inverse_gaussian": 6
           },
           "refused": {
-            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
-            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
-            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored."
+            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML refuses absolute-error splits too. Pass another criterion; it is refused rather than accepted and ignored.",
+            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML refuses absolute-error splits too. Pass another criterion; it is refused rather than accepted and ignored.",
+            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: it has no cuML counterpart. Pass another criterion; it is refused rather than accepted and ignored."
           },
           "enum_text": "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
           "kind_texts": [

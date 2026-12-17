@@ -78,7 +78,7 @@ comptime SVM_MAX_POLY_DEGREE = 32
 #: at theirs. Ours by name; upstream's advice (fp64, gamma='scale') is not
 #: offered, because the fit is float32 by contract and the linear kernel has
 #: no gamma.
-comptime SVM_NAN_FIT_REFUSAL = "svm: NaN found during fitting (DEVIATION 637: floating point overflow in the kernel matrix or the gradient f; scale X so its kernel values are finite in float32)"
+comptime SVM_NAN_FIT_REFUSAL = "svm: NaN found during fitting (floating point overflow in the kernel matrix or the gradient f); scale X so its kernel values are finite in float32"
 
 
 @fieldwise_init
@@ -187,7 +187,7 @@ def check_rung1_scope(
         if not isfinite(param.epsilon):
             raise Error(
                 "svm: epsilon must be finite for EPSILON_SVR, got "
-                + String(param.epsilon) + " (DEVIATION 636)"
+                + String(param.epsilon)
             )
         if param.epsilon < 0.0:
             raise Error(
@@ -197,8 +197,8 @@ def check_rung1_scope(
     if param.cache_size != 0.0:
         raise Error(
             "svm: cache_size=" + String(param.cache_size)
-            + " MiB: the raft::cache LRU is not implemented in rung 1; pass 0 (their"
-            + " n_cache_sets == 0 path, taken exactly). See svm/NOT_IMPLEMENTED.tsv"
+            + " MiB: this solver keeps no kernel cache; pass 0, which computes every"
+            + " kernel column exactly when it is needed"
         )
     if kp.kernel != KERNEL_LINEAR and kp.kernel != KERNEL_RBF and kp.kernel != KERNEL_POLYNOMIAL and kp.kernel != KERNEL_TANH and kp.kernel != KERNEL_PRECOMPUTED:
         raise Error("svm: unknown kernel " + String(kp.kernel))
@@ -208,12 +208,12 @@ def check_rung1_scope(
         if not isfinite(kp.gamma) or kp.gamma < 0.0:
             raise Error(
                 "svm: gamma must be finite and >= 0 for the TANH kernel, got "
-                + String(kp.gamma) + " (DEVIATION 636)"
+                + String(kp.gamma)
             )
         if not isfinite(kp.coef0):
             raise Error(
                 "svm: coef0 must be finite for the TANH kernel, got "
-                + String(kp.coef0) + " (DEVIATION 636)"
+                + String(kp.coef0)
             )
     if kp.kernel == KERNEL_POLYNOMIAL:
         # DEVIATION 1663 (kernel_methods): the power is an ascending repeated
@@ -222,34 +222,35 @@ def check_rung1_scope(
             raise Error(
                 "svm: degree must be an integer in [0, " + String(SVM_MAX_POLY_DEGREE)
                 + "] for the POLYNOMIAL kernel, got " + String(kp.degree)
-                + " (DEVIATION 1663: an ascending repeated product)"
+                + " (the power is an ascending repeated product)"
             )
         if not isfinite(kp.gamma) or kp.gamma < 0.0:
             raise Error(
                 "svm: gamma must be finite and >= 0 for the POLYNOMIAL kernel, got "
-                + String(kp.gamma) + " (DEVIATION 636)"
+                + String(kp.gamma)
             )
         if not isfinite(kp.coef0):
             raise Error(
                 "svm: coef0 must be finite for the POLYNOMIAL kernel, got "
-                + String(kp.coef0) + " (DEVIATION 636)"
+                + String(kp.coef0)
             )
     if has_sample_weight:
-        raise Error("svm: sample_weight is not implemented in rung 1 (InitPenalty's weighted arm)")
+        raise Error("svm: sample_weight is not implemented on this solver; fit without it, or repeat"
+                    + " rows to weight them")
     # DEVIATION 636: NaN fails `<= 0.0` and would pass; ask for finite first.
     if not isfinite(param.C):
-        raise Error("svm: C must be finite, got " + String(param.C) + " (DEVIATION 636)")
+        raise Error("svm: C must be finite, got " + String(param.C))
     if param.C <= 0.0:
         raise Error("svm: C must be positive, got " + String(param.C))
     if not isfinite(param.tol):
-        raise Error("svm: tol must be finite, got " + String(param.tol) + " (DEVIATION 636)")
+        raise Error("svm: tol must be finite, got " + String(param.tol))
     if param.tol <= 0.0:
         raise Error("svm: tol must be positive, got " + String(param.tol))
     if kp.kernel == KERNEL_RBF:
         if not isfinite(kp.gamma) or kp.gamma < 0.0:
             raise Error(
                 "svm: gamma must be finite and >= 0 for the RBF kernel, got "
-                + String(kp.gamma) + " (DEVIATION 636)"
+                + String(kp.gamma)
             )
 
 
@@ -277,8 +278,8 @@ def check_finite_list(values: List[Float32], what: String) raises:
         return
     raise Error(
         "svm: " + what + " contains a non-finite value at flat index "
-        + String(host_first_nonfinite_f32(cells, n)) + " (DEVIATION 636: a NaN or inf input cannot be"
-        " fitted; a computed NaN has a vendor-specific payload)"
+        + String(host_first_nonfinite_f32(cells, n)) + "; a NaN or inf input cannot be"
+        " fitted: remove or impute it first"
     )
 
 

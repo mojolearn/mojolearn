@@ -54,7 +54,10 @@
 #             core/schema/imports/*.json (core/import_formats_table.mojo, capi/mojolearn_import_formats.json,
 #             the docs-site and R pages), with any rule-zero problem, DRIFT
 #             between the data and the code that decides support, or excluded name on the page (lane FORMATS)
-#   layering  tools/ops/check_layering.py   count = violations (shared code never imports family code; lane split-layering)
+#   layering  tools/ops/check_layering.py   count = violations (shared code never imports family code; lane split-layering;
+#             and the `words` rule, 2026-12-16: no Error( text under src/ and no schema refusal text holds an internal
+#             word: DEVIATION n, IDENTITY_PATHS, lane, RUN OWED, TODO, audit, a date, a rung number;
+#             tools/tests/test_check_layering.py)
 #   versions  tools/ops/check_versions.py   count = places whose package version differs from capi/VERSION.txt
 #   guards    tools/experiment_guards.py roots   count = problems (every experiment-guard module is asserted by the C
 #             root and by a split unit root, so a removed or illegal -D MOJOLEARN_* set is refused in every build;

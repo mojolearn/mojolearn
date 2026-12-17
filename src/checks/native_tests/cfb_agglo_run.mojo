@@ -125,8 +125,8 @@ def fixture(unit: Int) raises:
             except e:
                 require(String(e) == "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; linkage='"
                         + agglo_linkage_name(linkage) + "' builds its tree from the dense n x n float32 dissimilarity"
-                        + " matrix (8.0 GiB at this n), whose 32-bit index overflows past that"
-                        + " (x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at most 46340 rows"
+                        + " matrix (8.0 GiB at this n), whose 32-bit index overflows past that."
+                        + " Fit at most 46340 rows"
                         + " (a sample of X), or use a clustering that keeps no n x n matrix (KMeans, MiniBatchKMeans,"
                         + " BisectingKMeans or HDBSCAN)", "tree dense bound refusal wording")
         require(agglo_linkage_name(0) == "ward" and agglo_linkage_name(1) == "complete"
@@ -193,7 +193,7 @@ def fixture(unit: Int) raises:
             except e:
                 require(String(e) == "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs"
                         + " linkage='single' with metric='euclidean' or 'l2', the only settings with a predict rule (the"
-                        + " cluster of the nearest training row, DEVIATION 2740); fit with"
+                        + " cluster of the nearest training row); fit with"
                         + " AgglomerativeClustering(linkage='single', prediction_data=True), or leave prediction_data=False",
                         "prediction_data refusal wording")
     elif unit == 12:

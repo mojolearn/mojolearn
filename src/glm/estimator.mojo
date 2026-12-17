@@ -392,10 +392,8 @@ def ridge_fit_resident_host(
         raise Error("ridgeFit: number of rows cannot be less than two")
     if n_features == 1:
         raise Error(
-            "ridgeFit: n_cols == 1 selects ridgeSVD (ridge.cuh:210),"
-            " which is NOT IMPLEMENTED (raft svdQR is cuSOLVER gesvd, no"
-            " equivalent). cuML's Python layer forces the same switch"
-            " (ridge.pyx:355). See glm/NOT_IMPLEMENTED.tsv"
+            "Ridge: X with one column (n_cols == 1) needs the SVD solver,"
+            " which is not implemented; pass X with at least two columns"
         )
     if alpha < Float32(0.0):
         raise Error("ridgeFit: alpha must be non-negative")

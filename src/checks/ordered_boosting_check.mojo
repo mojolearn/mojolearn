@@ -1037,7 +1037,7 @@ def test_ordered_boosting() raises:
         nsplits_c = len(sp_c)
     except e:
         msg_c = String(e)
-    if msg_c.find("ordered boosting") >= 0 or msg_c.find("DEVIATION 126") >= 0:
+    if msg_c.find("ordered boosting") >= 0 or msg_c.find("fold layout has FoldCount") >= 0:
         print(
             "FAIL O7: the single-task arm hit a FOLD guard, so neither"
             " guard is fold-gated; got:", msg_c,

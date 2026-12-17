@@ -230,8 +230,7 @@ def _entry(which: Int) raises -> Int:
     if address == 0:
         raise Error("RuntimeError: " + _WORDS + "a verify lane runs through the C library's functions, and this "
             + "process's C library published none (run the verify through mojolearn_verify_run or a verify command "
-            + "of the C library; a program that imports the core without its C root calls "
-            + "capi/mojolearn_core_capi.mojo verify_publish_c_entries first)")
+            + "of the C library)")
     return address
 
 

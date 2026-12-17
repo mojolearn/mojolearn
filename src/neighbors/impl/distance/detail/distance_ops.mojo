@@ -380,27 +380,25 @@ def validate_metric_arg(metric: Int, metric_arg: Float32) raises:
     if metric_arg != metric_arg:
         raise Error(
             "mojolearn distance: metric='minkowski' needs a finite positive"
-            " p, got NaN (DEVIATION 552)"
+            " p, got NaN"
         )
     if metric_arg <= Float32(0.0):
         raise Error(
             "mojolearn distance: metric='minkowski' needs p > 0, got "
             + String(metric_arg)
-            + " (DEVIATION 552; p = 0 makes 1/p infinite and p < 0 is not a"
-            " metric)"
+            + " (p = 0 makes 1/p infinite and p < 0 is not a metric)"
         )
     if metric_arg == bitcast[DType.float32](UInt32(0x7F800000)):
         raise Error(
             "mojolearn distance: metric='minkowski' needs a finite p; p ="
-            " infinity is Chebyshev, which is metric='chebyshev'"
-            " (DEVIATION 552)"
+            " infinity is Chebyshev: pass metric='chebyshev'"
         )
     if metric_arg < Float32(1.1754943508222875e-38):
         raise Error(
             "mojolearn distance: metric='minkowski' p = "
             + String(metric_arg)
             + " is subnormal; the flush policy differs by vendor so this"
-            " cannot be one arithmetic (DEVIATION 552)"
+            " cannot be one arithmetic; pass a larger p"
         )
 
 

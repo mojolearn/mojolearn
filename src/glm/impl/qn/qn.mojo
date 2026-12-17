@@ -122,7 +122,7 @@ def qn_fit_x(
 
     if pams.loss == QN_LOSS_LOGISTIC:
         if n_classes != 2:
-            raise Error("qn.h: logistic loss invalid C")
+            raise Error("QN solver: logistic loss invalid C: the class count C must be 2")
         var dims = GLMDims.make(1, n_cols, pams.fit_intercept)
         var obj = GLMWithData(ctx, x^, y^, n_rows, dims, QN_LOSS_LOGISTIC, l2)
         if sample_weight:
@@ -138,56 +138,56 @@ def qn_fit_x(
         return ret
     elif pams.loss == QN_LOSS_SQUARED:
         if n_classes != 1:
-            raise Error("qn.h: squared loss invalid C")
+            raise Error("QN solver: squared loss invalid C: the class count C must be 1")
         return _qn_fit_loss(
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
             trace, QN_LOSS_SQUARED, "QN_LOSS_SQUARED", l2, svr_eps, sample_weight^,
         )
     elif pams.loss == QN_LOSS_SOFTMAX:
         if not (n_classes > 2):
-            raise Error("qn.h: softmax invalid C")
+            raise Error("QN solver: softmax invalid C: the class count C must be above 2")
         return _qn_fit_loss(
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
             trace, QN_LOSS_SOFTMAX, "QN_LOSS_SOFTMAX", l2, svr_eps, sample_weight^,
         )
     elif pams.loss == QN_LOSS_SVC_L1:
         if n_classes != 2:
-            raise Error("qn.h: SVC-L1 loss invalid C")
+            raise Error("QN solver: SVC-L1 loss invalid C: the class count C must be 2")
         return _qn_fit_loss(
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
             trace, QN_LOSS_SVC_L1, "QN_LOSS_SVC_L1", l2, svr_eps, sample_weight^,
         )
     elif pams.loss == QN_LOSS_SVC_L2:
         if n_classes != 2:
-            raise Error("qn.h: SVC-L2 loss invalid C")
+            raise Error("QN solver: SVC-L2 loss invalid C: the class count C must be 2")
         return _qn_fit_loss(
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
             trace, QN_LOSS_SVC_L2, "QN_LOSS_SVC_L2", l2, svr_eps, sample_weight^,
         )
     elif pams.loss == QN_LOSS_SVR_L1:
         if n_classes != 1:
-            raise Error("qn.h: SVR-L1 loss invalid C")
+            raise Error("QN solver: SVR-L1 loss invalid C: the class count C must be 1")
         return _qn_fit_loss(
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
             trace, QN_LOSS_SVR_L1, "QN_LOSS_SVR_L1", l2, svr_eps, sample_weight^,
         )
     elif pams.loss == QN_LOSS_SVR_L2:
         if n_classes != 1:
-            raise Error("qn.h: SVR-L2 loss invalid C")
+            raise Error("QN solver: SVR-L2 loss invalid C: the class count C must be 1")
         return _qn_fit_loss(
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
             trace, QN_LOSS_SVR_L2, "QN_LOSS_SVR_L2", l2, svr_eps, sample_weight^,
         )
     elif pams.loss == QN_LOSS_ABS:
         if n_classes != 1:
-            raise Error("qn.h: abs loss (L1) invalid C")
+            raise Error("QN solver: abs loss (L1) invalid C: the class count C must be 1")
         return _qn_fit_loss(
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
             trace, QN_LOSS_ABS, "QN_LOSS_ABS", l2, svr_eps, sample_weight^,
         )
     else:
         raise Error(
-            "qn.h: unknown loss function type (id = " + String(pams.loss) + ")."
+            "QN solver: unknown loss function type (id = " + String(pams.loss) + "); the ids are 0 to 7"
         )
 
 

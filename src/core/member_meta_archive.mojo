@@ -1033,7 +1033,7 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
                                                                  cluster/archive_member_cluster.mojo (fit without
                                                                  prediction_data)
       HDBSCAN.save: Prediction data not yet generated            hdbscan/hdbscan_member.mojo (fit without it)
-      AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save (DEVIATION 2740)
+      AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save
                                                                  cluster/archive_member_cluster.mojo
       GaussianMixture.save: the model file holds a fit of the default options only (WIRING fix-classical AUDIT: 2 lanes)
                                                                  cluster/archive_member_cluster.mojo `archive_save_gmm`
@@ -1055,7 +1055,7 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
             return True
     if name == "AgglomerativeClustering":
         if (words.startswith("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=")
-                and words.find(" has no predict rule to save (DEVIATION 2740); ") >= 0):
+                and words.find(" has no predict rule to save; ") >= 0):
             return True
     if name == "GaussianMixture":
         if words.startswith("NotImplementedError: mojolearn GaussianMixture.save: the model file holds a fit of the "
@@ -1510,7 +1510,7 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
         return
     if not children:
         raise Error("NotImplementedError: mojolearn core C API: a parameter grid value that is an estimator is not "
-            + "saved to bytes (lane META-SAVE: grid over estimators)")
+            + "saved to bytes")
     w.word(len(v.handles))
     for i in range(len(v.handles)):  # small-loop(the handles of one estimator value)
         var h = Int(v.handles[i])
@@ -2273,8 +2273,8 @@ struct _Foreign(Movable):
         if not self.own() and not column_forward_owned(self.library):
             raise Error("ValueError: mojolearn: the model bytes hold a nested estimator made by "
                 + column_forward_library_words(self.library) + ", which this " + member_route_column_name()
-                + " library cannot load it with: install that library beside this one (the build's "
-                + "tools/ops/capi_build.sh), or load the file where it is installed")
+                + " library cannot load it with: install that library of the same Mojolearn version beside "
+                + "this one, or load the file where it is installed")
 
 
 def _load_foreign_value(mut r: _Reader) raises -> Int:

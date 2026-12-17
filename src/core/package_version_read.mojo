@@ -213,7 +213,7 @@ def package_version_probe(text: String) -> String:
         if Atomic.load[ordering=Ordering.SEQUENTIAL](words + _TAKEN) != 0:
             Atomic.store[ordering=Ordering.SEQUENTIAL](words + 1, was)
             shared_slot_unlock(words)
-            return String("the version was already read in this process (a lane, a save, a report, a citation or an "
+            return String("the version was already read in this process (a verify test, a save, a report, a citation or an "
                 + "earlier probe): the probe runs first, once, or not at all")
         slot[].text[0] = text.copy()
         Atomic.store[ordering=Ordering.SEQUENTIAL](words + _TAKEN, Int64(1))

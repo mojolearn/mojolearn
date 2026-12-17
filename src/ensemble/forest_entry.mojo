@@ -25,7 +25,7 @@ from gbdt.gbdt_entry_table import gbdt_vendor_word
 from ensemble.forest_entry_table import ForestEntryKey, forest_table_publish
 from ensemble.forest_fit_request import (
     ForestFitArgs, FOREST_ENTRY_ABI, XF_OP_COUNT, XF_CAPS, XF_NUMERIC_MODE, XF_DT_DEFAULT_BINS, XF_FIT, XF_FIT_DART,
-    XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_VERIFY, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
+    XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
     XF_RESIDENT_PREDICT, XF_RESIDENT_LABELS, XF_RESIDENT_RELEASE, XF_STRICT_PREPARE, XF_STRICT_PREDICT,
     XF_STRICT_RELEASE, XF_SESSION_OPEN, XF_SESSION_CLOSE, XF_FIT_SESSION, XF_ADA_OPEN, XF_FIT_ADA_ROUND,
     XF_STAGE_INPUT, XF_UNSTAGE_INPUT, XF_FIT_ROWS, XF_RESIDENT_ROWS, XF_W_SHAPE, XF_SHAPE_CLASSIFIER, XF_SHAPE_ROWMAJOR, forest_fit_args_at,
@@ -57,10 +57,6 @@ trait ForestImage:
 
     @staticmethod
     def export_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
-        ...
-
-    @staticmethod
-    def export_verify(handle: Int, dst: List[Int]) raises -> Int:
         ...
 
     @staticmethod
@@ -233,9 +229,6 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
             _need(na, np, 7, 3, "forest_export")
         I.export_into(a[0], _sub(a, 1, na), p[0], p[1], p[2])
         return 0
-    if op == XF_EXPORT_VERIFY:
-        _need(na, np, 6, 0, "forest export verify")
-        return I.export_verify(a[0], _sub(a, 1, 6))
     if op == XF_EXPORT_RELEASE:
         _need(na, np, 1, 0, "forest_export_release")
         I.export_release(a[0])

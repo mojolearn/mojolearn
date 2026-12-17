@@ -467,7 +467,8 @@ struct HostExec(Exec):
             raise Error(
                 "eigh_batch: " + String(bad) + " of " + String(batch) + " problems (n = " + String(n)
                 + ") did not converge in " + String(RR_EIGH_SWEEPS) + " sweeps. An unconverged"
-                " decomposition is not returned as if it were one (DEVIATION 590)."
+                " decomposition is not returned as if it were one; check the input for NaN or infinity and"
+                " rescale columns of very different size."
             )
 
     @staticmethod
@@ -903,5 +904,5 @@ def _eigh_unconverged(n: Int) -> String:
     return (
         "eigh: the round-robin Jacobi did not converge in " + String(RR_EIGH_SWEEPS)
         + " sweeps at n = " + String(n) + ". An unconverged decomposition is not returned"
-        " as if it were one (DEVIATION 590)."
+        " as if it were one; check the input for NaN or infinity and rescale columns of very different size."
     )

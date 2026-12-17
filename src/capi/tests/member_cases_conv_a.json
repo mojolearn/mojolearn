@@ -193,7 +193,7 @@
      "estimator": "AgglomerativeClustering",
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [46341, 1], "fill": {"rule": "tile", "values": [0]}}],
-        "refusal": {"text": "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; linkage='ward' builds its tree from the dense n x n float32 dissimilarity matrix (8.0 GiB at this n), whose 32-bit index overflows past that (x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at most 46340 rows (a sample of X), or use a clustering that keeps no n x n matrix (KMeans, MiniBatchKMeans, BisectingKMeans or HDBSCAN)"}}
+        "refusal": {"text": "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; linkage='ward' builds its tree from the dense n x n float32 dissimilarity matrix (8.0 GiB at this n), whose 32-bit index overflows past that. Fit at most 46340 rows (a sample of X), or use a clustering that keeps no n x n matrix (KMeans, MiniBatchKMeans, BisectingKMeans or HDBSCAN)"}}
      ]},
     {"name": "fam2d_hdbscan_bare_make", "fixture": "capi/tests/smoke_fam2d.h:598-603 (5962180d95) smoke_fam2d: HDBSCAN() with no parameters constructs (a served class, not a refusal) (version 2 make_only)",
      "estimator": "HDBSCAN"},
@@ -681,7 +681,7 @@
        {"make": {"estimator": "GaussianProcessRegressor"}, "as": "$inner"},
        {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$inner"}]}, "as": "$g"},
        {"method": "fit", "on": "$g", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-        "refusal": {"text": "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel (a scikit-learn kernel object carries bounds and a theta this implementation deliberately has no use for; DEVIATION 1761)"}}
+        "refusal": {"text": "TypeError: mojolearn GaussianProcessRegressor: kernel must be a composition of mojolearn's RBF, Matern, ConstantKernel and WhiteKernel; a scikit-learn kernel object is not accepted"}}
      ]},
     {"name": "p3gp_regressor_case_cov_and_clamped", "fixture": "capi/tests/smoke_p3gp.h:281-326 (5962180d95) gp3_regressor_case: GaussianProcessRegressor(alpha 2**-20) fitted on the shared fixture: predict_cov's cov (12 x 12) is exactly symmetric (_gp_impl.py:767-768); predict_std leaves clamped_ (one flag per row) and n_clamped_ = the count of set flags (_gp_impl.py:651-656) (version 2 ref_apply transpose / count_nonzero; the covariance alone against the pair is the C interface's dst-count rule and stays in C)",
      "estimator": "GaussianProcessRegressor", "construct": [{"param": "alpha", "kind": "float", "value": 9.5367431640625e-07}],

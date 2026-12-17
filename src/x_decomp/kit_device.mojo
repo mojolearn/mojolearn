@@ -497,7 +497,8 @@ struct DKit(Movable):
                     raise Error(
                         "eigh: " + String(Int(self.eig_host[i])) + " solve(s) did not converge"
                         " (a resident narrow solve read at the next sync). An unconverged decomposition"
-                        " is not returned as if it were one (DEVIATION 590)."
+                        " is not returned as if it were one; check the input for NaN or infinity and"
+                        " rescale columns of very different size."
                     )
         if check:
             self.nan_pending = False

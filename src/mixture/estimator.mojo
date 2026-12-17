@@ -198,34 +198,19 @@ def covariance_type_from_name(name: String) raises -> Int:
         return COV_FULL
     if name == "tied":
         raise Error(
-            "GaussianMixture: covariance_type='tied' is NOT IMPLEMENTED."
-            " scikit-learn shares ONE d x d covariance across every"
-            " component (_gaussian_mixture.py:200-227), which is one"
-            " Cholesky per iteration rather than n_components of them and a"
-            " different M-step accumulation. It is a smaller lane than this"
-            " one, not a subset of it: the collapse decision (DEVIATION"
-            " 1723) becomes global, so a single ill-conditioned component"
-            " fails the whole fit, and that is a different identity"
-            " argument. mixture/NOT_IMPLEMENTED.tsv carries it"
+            "GaussianMixture: covariance_type='tied' (one d x d covariance"
+            " shared by every component) is NOT IMPLEMENTED;"
+            " use covariance_type='full'"
         )
     if name == "diag":
         raise Error(
-            "GaussianMixture: covariance_type='diag' is NOT IMPLEMENTED."
-            " scikit-learn stores n_components x d variances and computes"
-            " the log probability without any Cholesky at all"
-            " (_gaussian_mixture.py:539-544, precisions = precisions_chol"
-            " ** 2). That path has d FLOPs per point per component instead"
-            " of d^2, so it is BANDWIDTH bound where this lane is compute"
-            " bound, and ROADMAP.md's argument for opening the lane does not"
-            " apply to it. mixture/NOT_IMPLEMENTED.tsv carries it"
+            "GaussianMixture: covariance_type='diag' (n_components x d"
+            " variances) is NOT IMPLEMENTED; use covariance_type='full'"
         )
     if name == "spherical":
         raise Error(
-            "GaussianMixture: covariance_type='spherical' is NOT IMPLEMENTED."
-            " One variance per component (_gaussian_mixture.py:545-552),"
-            " which is k-means with a soft assignment and a variance."
-            " cluster/ already ships the hard-assignment half, identity"
-            " certified. mixture/NOT_IMPLEMENTED.tsv carries it"
+            "GaussianMixture: covariance_type='spherical' (one variance per"
+            " component) is NOT IMPLEMENTED; use covariance_type='full'"
         )
     raise Error(
         "GaussianMixture: covariance_type='"
@@ -245,24 +230,18 @@ def init_params_from_name(name: String) raises -> Int:
         raise Error(
             "GaussianMixture: init_params='k-means++' is NOT IMPLEMENTED."
             " scikit-learn calls sklearn.cluster.kmeans_plusplus and"
-            " one-hots the CHOSEN INDICES rather than a full assignment"
-            " (_base.py:148-155), so it needs the seeding routine's own"
-            " draw sequence to be reproducible on three vendors."
-            " cluster/checks/plus_plus.mojo is cuVS's k-means++ and its"
-            " draw order is cuVS's, not scikit-learn's, so wiring it here"
-            " would give a DIFFERENT initialization under a scikit-learn"
-            " parameter name -- which mixture/README.md's semantics table"
-            " forbids. init_params='kmeans' is the supported one"
+            " one-hots the chosen indices, and the k-means++ seeding here"
+            " draws in cuVS's order, not scikit-learn's, so it would give a"
+            " different initialization under scikit-learn's name. Use"
+            " init_params='kmeans'"
         )
     if name == "random_from_data":
         raise Error(
             "GaussianMixture: init_params='random_from_data' is NOT IMPLEMENTED."
-            " scikit-learn draws n_components row indices WITHOUT"
-            " REPLACEMENT (_base.py:140-147), which is a rejection loop"
-            " whose consumed-draw count depends on the data. That is a"
-            " reproducibility question of its own and this lane has not"
-            " answered it. init_params='random' is the position-mapped"
-            " alternative (DEVIATION 1733)"
+            " scikit-learn draws n_components row indices without"
+            " replacement, a rejection loop whose number of draws depends"
+            " on the data. Use init_params='random', which draws"
+            " reproducibly by row position"
         )
     raise Error(
         "GaussianMixture: init_params='"
@@ -397,8 +376,7 @@ def gmm_validate_params(params: GmmParams, n_samples: Int) raises:
             "GaussianMixture: only covariance_type='full' is implemented"
             " (got type id "
             + String(params.covariance_type)
-            + "). See covariance_type_from_name for what each of the other"
-            " three would cost and mixture/NOT_IMPLEMENTED.tsv for the record"
+            + "); pass covariance_type='full'"
         )
     if (
         params.init_params != INIT_KMEANS
@@ -407,9 +385,7 @@ def gmm_validate_params(params: GmmParams, n_samples: Int) raises:
         raise Error(
             "GaussianMixture: init_params id "
             + String(params.init_params)
-            + " is not implemented; only 'kmeans' and 'random' are. See"
-            " init_params_from_name for why 'k-means++' and"
-            " 'random_from_data' are refused rather than approximated"
+            + " is not implemented; pass init_params='kmeans' or 'random'"
         )
     if params.n_components < 1:
         raise Error(
@@ -423,17 +399,15 @@ def gmm_validate_params(params: GmmParams, n_samples: Int) raises:
             + " exceeds n_samples="
             + String(n_samples)
             + ". Every component would need at least one point to have a"
-            " covariance at all, so the fit is guaranteed to collapse"
-            " (DEVIATION 1723) and refusing here names the parameter the"
-            " caller set rather than failing later inside the"
-            " initialization"
+            " covariance at all, so the fit is guaranteed to collapse;"
+            " pass n_components <= n_samples"
         )
     if params.max_iter < 0:
         raise Error(
             "GaussianMixture: max_iter must be at least 0, got "
             + String(params.max_iter)
             + ". Zero is legal and means initialization only, which is"
-            " scikit-learn's behavior (DEVIATION 1745)"
+            " scikit-learn's behavior"
         )
     if params.tol != params.tol:
         raise Error("GaussianMixture: tol is NaN; refused by name")
@@ -595,7 +569,7 @@ def gmm_validate_data_device(
             + String(row)
             + " column "
             + String(col)
-            + "; refused by name before any stage reads it (DEVIATION 1738)"
+            + "; remove or impute it first"
         )
     raise Error(
         "GaussianMixture: X contains an infinity at row "
@@ -604,7 +578,7 @@ def gmm_validate_data_device(
         + String(col)
         + " ("
         + gmm_hex32(v)
-        + "); refused by name before any stage reads it (DEVIATION 1738)"
+        + "); remove or impute it first"
     )
 
 
@@ -781,10 +755,8 @@ def gmm_initial_resp_host(
                 + " at row "
                 + String(i)
                 + ", which has no normalizer. At any seed a caller will"
-                " use this cannot happen; it is refused by name rather"
-                " than divided through to a NaN, because gmm.init.resp is"
-                " a certified card stage and a computed NaN carries the"
-                " vendor's payload (IDENTITY_PATHS row 39)"
+                " use this cannot happen; it is refused rather than"
+                " divided through to a NaN. Try another random_state"
             )
         for k in range(ncomp):
             resp.append(ftz(row[k] / s))
@@ -996,10 +968,8 @@ def gmm_initial_resp_device(
             " responsibilities with no positive sum at row "
             + String(Int(bad))
             + ", which has no normalizer. At any seed a caller will"
-            " use this cannot happen; it is refused by name rather"
-            " than divided through to a NaN, because gmm.init.resp is"
-            " a certified card stage and a computed NaN carries the"
-            " vendor's payload (IDENTITY_PATHS row 39)"
+            " use this cannot happen; it is refused rather than"
+            " divided through to a NaN. Try another random_state"
         )
 
 
@@ -1738,12 +1708,9 @@ def _collapse_message(
         + " of that component's covariance is not positive definite)."
         " reg_covar was "
         + gmm_hex32(params.reg_covar)
-        + ". THE COMPONENT IS NOT RESET AND THE FIT IS NOT CONTINUED"
-        " (DEVIATION 1723): the pivot decision is pinned in both halves by"
-        " cholesky/checks/potrf.mojo's DEVIATION 1634, so this refusal"
-        " is identical on every vendor -- and a silent reset would turn a"
-        " decision that is identical into a value that is not, which is"
-        " the worst outcome this lane can produce"
+        + ". The component is not reset and the fit is not continued: this"
+        " refusal is the same on every vendor, and a silent reset would"
+        " turn that same decision into answers that differ"
     )
 
 

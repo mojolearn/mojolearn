@@ -2257,8 +2257,7 @@ def make_bin_optimized_oracle(
             )
         if estimation_method == LEAF_ESTIMATION_EXACT:
             raise Error(
-                "Exact leaves estimation is one-dimensional"
-                " (ComputeExactValue, permutation_der_calcer.h:98-110);"
+                "Exact leaves estimation is one-dimensional;"
                 " MultiRMSE does not reach it"
             )
         cursor_dim = num_classes

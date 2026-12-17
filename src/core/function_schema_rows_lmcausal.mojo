@@ -49,4 +49,4 @@ def function_schema_rows_lmcausal(index: Int, params: Bool) raises -> PackedText
         if params:
             return packed_text(_E179, _P0)
         return packed_text(_L179, _P0)
-    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmcausal rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_function_schema.py)")
+    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmcausal rows (an internal error: the tables of this build disagree; please report it)")

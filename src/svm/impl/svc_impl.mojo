@@ -468,9 +468,9 @@ def svc_nan_decision_error(addr: Int, n_rows: Int) -> Error:
         if p[i] != p[i]:
             return Error(
                 "svm predict: NaN decision value at row " + String(i)
-                + " (floating point overflow; DEVIATION 637)"
+                + " (floating point overflow; rescale X or lower gamma)"
             )
-    return Error("svm predict: NaN decision value (floating point overflow; DEVIATION 637)")
+    return Error("svm predict: NaN decision value (floating point overflow; rescale X or lower gamma)")
 
 
 def _svc_preds_out(

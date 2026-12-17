@@ -440,10 +440,10 @@ def select_clusters(
         )
     else:
         raise Error(
-            "hdbscan.select_clusters: cluster_selection_method="
+            "HDBSCAN: cluster_selection_method="
             + String(cluster_selection_method)
-            + " refused by name; their enum has exactly two values, EOM=0"
-            " and LEAF=1 (hdbscan.hpp:126)"
+            + " is not a cluster selection method; pass 0 (eom)"
+            " or 1 (leaf)"
         )
     var off = ctx.enqueue_create_buffer[DType.int32](n + 1)
     var n_selected = count_selected(ctx, is_cluster, off, n)

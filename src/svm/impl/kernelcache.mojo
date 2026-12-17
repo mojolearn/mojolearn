@@ -187,7 +187,7 @@ struct KernelCache(Movable):
         past its logical extent, or reading a cell it never wrote, moves
         the output bytes between two paddings."""
         if cache_size != 0.0:
-            raise Error("svm KernelCache: cache_size must be 0 in rung 1")
+            raise Error("svm KernelCache: this solver keeps no kernel cache; pass cache_size=0")
         self.n_rows = n_rows
         self.n_cols = n_cols
         self.n_ws = n_ws

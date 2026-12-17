@@ -10,7 +10,7 @@ independent of a fit or a kernel: the capability bits, the tier, the
 default bin count, the fit request (shape bits, addresses, the int/float
 views and their flags, criterion and the trailing words, the largest weight
 through its word), the DART member request, the export sizes and metadata,
-the copy into five arrays, the verify verdict, the release, the sequential
+the copy into five arrays, the retired operation 7 refused, the release, the sequential
 vote, the resident and strict snapshots, the native release the resident
 table calls, and refusals coming back in the image's words. The real
 bodies are the four forest bindings' own behind the same dispatch.
@@ -22,19 +22,19 @@ pool. Run in a fresh process (the first check needs an unpublished table).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import entry_ref_same
+from core.entry_table import entry_ref_same, entry_ref_call, entry_ref_op
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
 from xtrees.trees_entry_table import TreesEntryKey
 from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET, forest_table_entry
 from ensemble.forest_fit_request import (
     ForestFitArgs, FOREST_ENTRY_ABI, XF_OP_COUNT, FOREST_ARG_NO_INT, FOREST_ARG_NO_FLOAT, XF_CAP_STRICT, XF_CAP_DART, XF_CAP_DEVICE_SCAN,
-    XF_RESIDENT_RELEASE, XF_STRICT_RELEASE, forest_export_sizes_into, forest_export_verify_lists,
+    XF_RESIDENT_RELEASE, XF_STRICT_RELEASE, forest_export_sizes_into,
 )
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
 from ensemble.forest_calls import (
     xf_ref, xf_caps, xf_numeric_mode, xf_dt_default_bins, xf_fit, xf_fit_dart, xf_export_sizes, xf_export_into,
-    xf_export_verify, xf_export_release, xf_predict, xf_resident_prepare, xf_resident_predict, xf_resident_labels,
+    xf_export_release, xf_predict, xf_resident_prepare, xf_resident_predict, xf_resident_labels,
     xf_strict_prepare, xf_strict_predict, xf_snapshot_release, xf_stage_input, xf_unstage_input,
 )
 
@@ -84,15 +84,6 @@ struct _ProbeForest(ForestImage):
             raise Error("forest_export: probe sizes differ")
         for k in range(5):  # small-loop(the five model arrays)
             _word(dst[k], 0, handle + k)
-
-    @staticmethod
-    def export_verify(handle: Int, dst: List[Int]) raises -> Int:
-        var offsets: List[Int64] = [1, 2]
-        var colid: List[Int64] = [3]
-        var quesval: List[Float64] = [0.5]
-        var left: List[Int64] = [4]
-        var leaves: List[Float64] = [1.25, -2.0]
-        return forest_export_verify_lists(offsets, colid, quesval, left, leaves, dst)
 
     @staticmethod
     def export_release(handle: Int) raises:
@@ -281,22 +272,16 @@ def run_case(unit: Int) raises:
         _ = cells
         return
     if unit == 6:
-        # XF_EXPORT_VERIFY: equal, then a differing float array, through the image
-        var offsets: List[Int32] = [1, 2]
-        var colid: List[Int32] = [3]
-        var quesval: List[Float32] = [0.5]
-        var left: List[Int32] = [4]
-        var leaves: List[Float32] = [1.25, -2.0]
-        var dst: List[Int] = [Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()), Int(quesval.unsafe_ptr()),
-                              Int(left.unsafe_ptr()), Int(leaves.unsafe_ptr())]
-        require(xf_export_verify(et, 5, dst) == 0, "equal export did not verify")
-        leaves[1] = -2.5
-        require(xf_export_verify(et, 5, dst) == 5, "a differing leaves array was not named")
-        _ = offsets
-        _ = colid
-        _ = quesval
-        _ = left
-        _ = leaves
+        # operation 7 is unused (it was the export comparison, deleted): the dispatch refuses it by number, so a
+        # caller built against the old table cannot reach another operation's body. Planted fault: a branch for
+        # op 7 in `forest_entry_dispatch` answers it and this check fails.
+        var none = List[Int]()
+        var no_floats = List[Float64]()
+        try:
+            _ = entry_ref_call(et, entry_ref_op(et, 7), none, none, no_floats)
+            raise Error("operation 7 was answered")
+        except problem:
+            require("unknown operation 7" in String(problem), String(problem))
         return
     if unit == 7:
         # XF_EXPORT_RELEASE and its refusal

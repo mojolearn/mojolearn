@@ -192,7 +192,7 @@ def verify_lane_name(which: Int) raises -> String:
     var held = _NAMES_SLOT.get_or_create_ptr()
     if which >= len(held[].names):
         raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(held[].names)) + " lanes of "
-            + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
+            + String(VERIFY_LANE_COUNT) + " (an internal error: the tables of this build disagree; please report it)")
     return held[].names[which].copy()
 
 
@@ -203,7 +203,7 @@ def verify_lane_names() raises -> List[String]:
     var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     if len(names) < VERIFY_LANE_COUNT:
         raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(names)) + " lanes of "
-            + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
+            + String(VERIFY_LANE_COUNT) + " (an internal error: the tables of this build disagree; please report it)")
     return names^
 
 
@@ -222,9 +222,9 @@ def verify_ready() raises:
     """The refusals every verify run makes first: a table generated from another schema than the library's, a schema
     word read at run time that is not the library's, and a fast library."""
     if VERIFY_TABLE_SCHEMA_HASH != SCHEMA_HASH:
-        raise Error("RuntimeError: " + _WORDS + "the verify table (core/verify_table.mojo) is of schema "
+        raise Error("RuntimeError: " + _WORDS + "the verify table is of schema "
             + String(VERIFY_TABLE_SCHEMA_HASH) + " and this library of schema " + String(SCHEMA_HASH)
-            + ": run python3 tools/ops/gen_verify_table.py and rebuild")
+            + " (an internal error: the parts of this library are of different builds; please report it)")
     # the word the state blob, the column forward, the runtime report and the capture read at run time
     # (core/package_version_read.mojo THE SCHEMA HASH, READ AT RUN TIME) against the one this library was compiled
     # with: a wrong word (another build's front answered) refuses every verify run, so a lookup that takes another
@@ -822,7 +822,7 @@ def verify_coverage_report() raises -> Int:
     var n = VERIFY_COVERAGE_COUNT
     if len(names) != n or len(whys) != n or len(flags) != 5 * n:
         raise Error("RuntimeError: " + _WORDS + "the coverage table is not " + String(n)
-            + " rows: run python3 tools/ops/gen_verify_table.py")
+            + " rows (an internal error: the tables of this build disagree; please report it)")
     var kinds = List[Int]()
     var has_lane = List[Int]()
     var has_fixture = List[Int]()
@@ -873,7 +873,7 @@ def verify_coverage_report() raises -> Int:
     var by = _lines(VERIFY_COVERAGE_BY)
     if len(by) != n:
         raise Error("RuntimeError: " + _WORDS + "the coverage table's executing lanes are not " + String(n)
-            + " rows: run python3 tools/ops/gen_verify_table.py")
+            + " rows (an internal error: the tables of this build disagree; please report it)")
     var covered = List[Int](length=n, fill=0)
     var covered_by = List[String]()
     for k in range(n):  # small-loop(the listing's rows, once per listing)
@@ -885,7 +885,7 @@ def verify_coverage_report() raises -> Int:
                 var which = atol(String(parts[p]))
                 if which < 0 or which >= VERIFY_LANE_COUNT:
                     raise Error("RuntimeError: " + _WORDS + "the coverage row " + names[k] + " names lane "
-                        + String(which) + " of " + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
+                        + String(which) + " of " + String(VERIFY_LANE_COUNT) + " (an internal error: the tables of this build disagree; please report it)")
                 if p > 0:
                     text += ", "
                 text += lane_names[which]

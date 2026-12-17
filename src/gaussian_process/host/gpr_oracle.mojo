@@ -166,8 +166,7 @@ def gpr_host_kernel_const(constant_value: Float32) raises -> GPHostKernelSpec:
     """`kernels.mojo::gp_kernel_const`."""
     if constant_value != constant_value:
         raise Error(
-            "gp_kernel_const: constant_value is NaN; refused by name"
-            " (DEVIATION 1768)"
+            "gp_kernel_const: constant_value is NaN; pass a number"
         )
     if constant_value < Float32(0.0):
         raise Error(
@@ -185,8 +184,7 @@ def gpr_host_kernel_white(noise_level: Float32) raises -> GPHostKernelSpec:
     """`kernels.mojo::gp_kernel_white`."""
     if noise_level != noise_level:
         raise Error(
-            "gp_kernel_white: noise_level is NaN; refused by name"
-            " (DEVIATION 1768)"
+            "gp_kernel_white: noise_level is NaN; pass a number"
         )
     if noise_level < Float32(0.0):
         raise Error(
@@ -199,7 +197,7 @@ def gpr_host_kernel_white(noise_level: Float32) raises -> GPHostKernelSpec:
 def _validate_variance(variance: Float32, what: String) raises:
     """`kernels.mojo::_validate_variance` (lane chem-graph-4)."""
     if variance != variance:
-        raise Error(what + ": variance is NaN; refused by name (DEVIATION 1768)")
+        raise Error(what + ": variance is NaN; pass a number")
     if variance < Float32(0.0):
         raise Error(
             what
@@ -238,7 +236,7 @@ def _validate_length_scale(ls: List[Float32], what: String) raises:
                 what
                 + ": length_scale["
                 + String(i)
-                + "] is NaN; refused by name (DEVIATION 1768)"
+                + "] is NaN; pass a number"
             )
         if not (v > Float32(0.0)):
             raise Error(
@@ -283,10 +281,9 @@ def gpr_host_kernel_matern(
             + chol_host_hex32_bits(nu)
             + ". Only the three CLOSED FORMS are implemented -- nu = 0.5"
             " (bits 0x3f000000), 1.5 (0x3fc00000) and 2.5 (0x40200000),"
-            " scikit-learn kernels.py:1722-1730. The general case needs kv,"
-            " a modified Bessel function of the second kind, which has no"
-            " implementation in this repository on any column. nu = inf is"
-            " the RBF and is refused here too. DEVIATION 1765"
+            " as in scikit-learn. The general case needs kv, a modified"
+            " Bessel function of the second kind, which this library does"
+            " not have. nu = inf is the RBF: use the RBF kernel for it."
         )
     return _leaf(GPR_K_MATERN, nu, length_scale)
 
@@ -329,7 +326,7 @@ def _combine(
             + ". That is a pinned CAPACITY, not a numerical parameter (no"
             " bit depends on it), and it is refused rather than grown"
             " silently because the device operand stack is allocated from"
-            " it. DEVIATION 1756"
+            " it. Use a kernel expression with fewer terms."
         )
     return GPHostKernelSpec(kinds^, params^, off^, ln^, ls^)
 
@@ -402,8 +399,8 @@ def gpr_host_kernel_stack_depth(spec: GPHostKernelSpec) raises -> Int:
             + String(peak)
             + " deep and GP_MAX_STACK is "
             + String(GPR_MAX_STACK)
-            + ". That is a pinned CAPACITY (DEVIATION 1756). Refused rather"
-            " than grown silently"
+            + ". That is a pinned capacity, refused rather than grown"
+            " silently; use a kernel expression with fewer nested terms."
         )
     return peak
 
@@ -424,14 +421,13 @@ def gpr_host_validate_kernel(spec: GPHostKernelSpec, n_features: Int) raises:
         var off = Int(spec.ls_off[t])
         if ln != 1 and ln != n_features:
             raise Error(
-                "gp_validate_kernel: node "
+                "Gaussian process kernel: node "
                 + String(t)
                 + " has a length scale of "
                 + String(ln)
-                + " entries; scikit-learn's _check_length_scale"
-                " (kernels.py:34-48) accepts 1 (isotropic) or n_features="
+                + " entries; pass 1 (isotropic) or n_features="
                 + String(n_features)
-                + " (ARD) and nothing between"
+                + " (one per feature), as scikit-learn requires"
             )
         if off < 0 or off + ln > len(spec.length_scales):
             raise Error(
@@ -484,7 +480,7 @@ def _matern_selector(nu: Float32) raises -> Int:
     raise Error(
         "gp_matern_nu_selector: nu bits 0x"
         + chol_host_hex32_bits(nu)
-        + " is not one of the three closed forms. DEVIATION 1765"
+        + " is not one of the three closed forms; pass nu = 0.5, 1.5 or 2.5"
     )
 
 
@@ -718,16 +714,14 @@ def gpr_host_validate_alpha(alpha: Float32) raises:
     """`estimator.mojo::gp_validate_alpha`."""
     if alpha != alpha:
         raise Error(
-            "gpr_fit_host: alpha is NaN; refused by name (DEVIATION 1768)"
+            "GaussianProcessRegressor: alpha is NaN; pass a finite non-negative number"
         )
     if alpha < Float32(0.0):
         raise Error(
-            "gpr_fit_host: alpha must be non-negative, got bits 0x"
-            + chol_host_hex32_bits(alpha)
-            + ". alpha is a RIDGE added to the diagonal of the kernel"
-            " matrix (scikit-learn _gpr.py:350); a negative one subtracts"
-            " from the diagonal and turns a positive-definite kernel"
-            " matrix indefinite"
+            "GaussianProcessRegressor: alpha must be non-negative, got the"
+            " float32 bits 0x" + chol_host_hex32_bits(alpha)
+            + ". alpha is added to the diagonal of the kernel matrix; a"
+            " negative one can make the matrix indefinite. Pass alpha >= 0"
         )
     if alpha > Float32(3.4028234663852886e38):
         raise Error("gpr_fit_host: alpha is +inf; refused by name")
@@ -743,11 +737,11 @@ def gpr_host_validate_alpha(alpha: Float32) raises:
                 + GPR_HOST_PROFILE
                 + ", which CONTAINS mojolearn.identical.cholesky.fp32.v1,"
                 " and alpha IS that profile's jitter passed through"
-                " unchanged (DEVIATION 1751). The two pinned values are"
-                " 0x00000000 (no ridge) and 0x"
+                " unchanged. Pass one of the two pinned values,"
+                " 0x00000000 (no ridge) or 0x"
                 + chol_host_hex32_bits(pinned)
-                + " (2^-20). scikit-learn's default alpha=1e-10 is a NO-OP"
-                " on a unit float32 diagonal (DEVIATION 1752). DEVIATION 1637"
+                + " (2^-20). scikit-learn's default alpha=1e-10 is a no-op"
+                " on a unit float32 diagonal."
             )
 
 
@@ -788,9 +782,7 @@ def gpr_host_validate_data(
                 + String(i // cols)
                 + ", feature "
                 + String(i % cols)
-                + "; refused by name before any launch, because a NaN"
-                " carries the VENDOR's payload and every stage here is a"
-                " certified card stage (IDENTITY_PATHS row 39)"
+                + "; remove or impute it first"
             )
         if v > Float32(3.4028234663852886e38) or v < Float32(
             -3.4028234663852886e38
@@ -817,8 +809,8 @@ def gpr_host_validate_targets(y: List[Float32], n_train: Int) raises:
             + String(len(y))
             + " values for "
             + String(n_train)
-            + " training rows. **MULTI-OUTPUT IS NOT IMPLEMENTED**"
-            " (gaussian_process/NOT_IMPLEMENTED.tsv, DEVIATION 1763)"
+            + " training rows. Multi-output y is not implemented on this"
+            " entry; fit one model per output column."
         )
     for i in range(len(y)):
         var v = y[i]
@@ -826,7 +818,7 @@ def gpr_host_validate_targets(y: List[Float32], n_train: Int) raises:
             raise Error(
                 "gpr_fit_host: y contains NaN at index "
                 + String(i)
-                + "; refused by name (DEVIATION 1768)"
+                + "; remove or impute it first"
             )
         if v > Float32(3.4028234663852886e38) or v < Float32(
             -3.4028234663852886e38
@@ -834,7 +826,7 @@ def gpr_host_validate_targets(y: List[Float32], n_train: Int) raises:
             raise Error(
                 "gpr_fit_host: y contains infinity at index "
                 + String(i)
-                + "; refused by name (DEVIATION 1768)"
+                + "; remove or impute it first"
             )
 
 
@@ -953,7 +945,7 @@ def gpr_host_predict(
             + "). The factor's columns from "
             + String(info - 1)
             + " onward are unfinished, and solving against them returns"
-            " infinities that look like numbers. DEVIATION 1634"
+            " infinities that look like numbers. Refit with a larger alpha."
         )
     if n_star <= 0:
         raise Error(

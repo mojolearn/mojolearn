@@ -659,12 +659,8 @@ their code branches on is this Bool.
     if sparse_rbc_mode and metric != DBSCAN_METRIC_L2:
         raise Error(
             "dbscan: metric='" + dbscan_metric_name(metric) + "' is served by"
-            " the BRUTE_FORCE arm only. The ball cover's landmark radii and"
-            " its triangle-inequality bounds are computed as Euclidean"
-            " distances in neighbors/impl/ball_cover/ (common.mojo"
-            " eps_dist_sq; registers.mojo:280, :422, :547), so an L1 query"
-            " needs an L1 index that lane has not built yet. Pass"
-            " algorithm='brute'."
+            " algorithm='brute' only: the ball cover index ('rbc') is built"
+            " on Euclidean distances. Pass algorithm='brute'."
         )
 
     # `runner.cuh:181-186`: `ASSERT(N * batch_size <

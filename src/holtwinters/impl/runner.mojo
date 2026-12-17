@@ -229,13 +229,13 @@ def holtwinters_validate_data(
             if not hw_is_finite(v):
                 raise Error(
                     "endog[series " + String(s) + ", t=" + String(t) + "]=" + String(v)
-                    + " is not finite (DEVIATION 664)"
+                    + " is not finite; fill or drop the missing values first"
                 )
             if seasonal == SEASONAL_MULTIPLICATIVE and not (v > Float32(0.0)):
                 raise Error(
                     "endog[series " + String(s) + ", t=" + String(t) + "]=" + String(v)
-                    + " must be strictly positive under seasonal='multiplicative'"
-                    " (DEVIATION 664)"
+                    + " must be strictly positive under seasonal='multiplicative';"
+                    " use seasonal='additive' or shift the series above zero"
                 )
 
 

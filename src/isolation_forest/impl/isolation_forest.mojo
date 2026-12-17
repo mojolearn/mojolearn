@@ -353,7 +353,7 @@ def check_finite_by_name_host(
                 + ", column "
                 + String(i % n_cols)
                 + " row-major); Isolation Forest does not accept non-finite"
-                + " values (DEVIATION 680)"
+                + " values: remove or impute them first"
             )
 
 
@@ -417,7 +417,7 @@ def _raise_first_nonfinite_device(
         + ", column "
         + String(i % n_cols)
         + " row-major); Isolation Forest does not accept non-finite"
-        + " values (DEVIATION 680)"
+        + " values: remove or impute them first"
     )
 
 

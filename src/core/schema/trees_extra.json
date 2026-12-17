@@ -138,12 +138,12 @@
           },
           "kind_texts": [
             "",
-            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)",
-            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)",
-            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)",
+            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the library's own counter-based generator)",
+            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the library's own counter-based generator)",
+            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the library's own counter-based generator)",
             ""
           ],
-          "min": {"value": 0.0, "inclusive": true, "text": "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)"},
+          "min": {"value": 0.0, "inclusive": true, "text": "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the library's own counter-based generator)"},
           "note": "old door trees_meta_validate_unpack `meta_seed` (the embedding's `_seed`): None 0, a non-negative int, a bool / float / str refused",
           "stage": "fit",
           "value": "int|None",

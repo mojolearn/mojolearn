@@ -615,8 +615,8 @@ def split_subsets(
         raise Error(
             String("Split at depth ") + String(depth)
             + " would write bit " + String(depth)
-            + " of a ui32 bin; CatBoost's ReorderBins asserts"
-            " (offset + bits) <= 32 (cuda_util/sort.cpp:557)"
+            + " of a 32-bit bin index; the depth plus the fold bits must stay"
+            " below 32 (an internal error; please report it)"
         )
 
     launch_update_bin_from_compressed_index(
@@ -670,8 +670,8 @@ def split_subsets_from_desc(
         raise Error(
             String("Split at depth ") + String(depth)
             + " would write bit " + String(depth)
-            + " of a ui32 bin; CatBoost's ReorderBins asserts"
-            " (offset + bits) <= 32 (cuda_util/sort.cpp:557)"
+            + " of a 32-bit bin index; the depth plus the fold bits must stay"
+            " below 32 (an internal error; please report it)"
         )
 
     var num_blocks = (subsets.doc_count + SPLIT_BLOCK_SIZE - 1) // (

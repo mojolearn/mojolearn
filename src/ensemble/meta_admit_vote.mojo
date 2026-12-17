@@ -177,7 +177,8 @@ def meta_admit_vote(e: SchemaEstimator, keys: List[String], values: List[SchemaV
     elif kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR:
         plan = _admit_multi(e, given, kind, cap, nested)
     else:
-        raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is not a kind of core/meta_admit_vote.mojo")
+        raise Error("NotImplementedError: mojolearn core C API: internal error: " + e.name + " reached the voting "
+            + "and stacking admission; please report it")
     # THE DEVICE-WORK LOCK is set by core/meta_admit.mojo `meta_admit_plan` for every META kind (lane p3-e0b applied
     # audit-p3-e1a SHARED NEED 1 there; the line that stood here went with it)
     return plan^
@@ -868,5 +869,5 @@ def _unserved(e: SchemaEstimator, nested: MetaNested, what: String) -> String:
     """THE FALLBACK LIST's item 1 (module note) in words: a nested estimator the meta member does not serve, which the
     Python package fits on the meta door's own path."""
     return ("NotImplementedError: mojolearn core C API: " + e.name + " does not serve its nested " + nested.name + " ("
-        + what + "): the Python package fits this configuration on the meta-estimator's own door path, which the C "
-        + "library does not have (c_pending, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.2 item 4)")
+        + what + "): this configuration is not supported through the C functions; pass a nested estimator "
+        + "of this library")

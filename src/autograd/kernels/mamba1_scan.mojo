@@ -933,11 +933,9 @@ def mamba_bwd_dbc_into(
     comptime if SAB_BWD_DBDC_ATOMIC:
         if not column_has_float_atomics(TARGET_COLUMN):
             raise Error(
-                "mamba_bwd_dbc_into: SAB_BWD_DBDC_ATOMIC is armed and this"
-                " kernel_matrix column has no float atomicAdd"
-                " (checks/kernel_matrix.mojo::column_has_float_atomics)."
-                " REFUSED BY NAME rather than silently skipped: an arm that"
-                " cannot run on a column has not been tested on it"
+                "mojolearn: internal error in the Mamba backward pass: this build"
+                " sums the B and C gradients with a floating-point atomic add, which"
+                " this device does not have; please report it"
             )
         dCm.enqueue_fill(Float32(0.0))
         dBm.enqueue_fill(Float32(0.0))
@@ -1206,10 +1204,9 @@ def mamba_bwd_da_into(
     comptime if SAB_BWD_PARAM_ATOMIC:
         if not column_has_float_atomics(TARGET_COLUMN):
             raise Error(
-                "mamba_bwd_da_into: SAB_BWD_PARAM_ATOMIC is armed and this"
-                " kernel_matrix column has no float atomicAdd"
-                " (checks/kernel_matrix.mojo::column_has_float_atomics)."
-                " REFUSED BY NAME rather than silently skipped"
+                "mojolearn: internal error in the Mamba backward pass: this build"
+                " sums the A gradient with a floating-point atomic add, which this"
+                " device does not have; please report it"
             )
         dA.enqueue_fill(Float32(0.0))
         ctx.synchronize()

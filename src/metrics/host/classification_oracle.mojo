@@ -621,7 +621,6 @@ def host_trustworthiness(
             + String(n_neighbors)
             + ") must be >= 1 and < n_samples / 2; n_samples is "
             + String(n)
-            + " (cuML trustworthiness.pyx:114)"
         )
     if n_neighbors + 1 > TRUST_MAX_K:
         raise Error(

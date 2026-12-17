@@ -275,10 +275,8 @@ def arima_host_refuse_unrestated(order: ArimaHostOrder, who: String) raises:
     # lane sfix-ts (2026-12-06): p, q, P and Q above 1 are served (module
     # note); their refusals are gone, the device's validate_order bounds them
     var tail = String(
-        "; the host restatement (arima/host/arima_oracle.mojo) covers d + D of"
-        " at most 1 and p + q + k of at least 1, the arms the arima, arima-011"
-        " and arima-seasonal-c lanes reach and the CPU identity gate holds to"
-        " the GPU columns"
+        "; the CPU form covers d + D of at most 1 and p + q + k of at least 1;"
+        " use a GPU for other orders"
     )
     if order.d + order.D > 1:
         raise Error(
@@ -531,9 +529,9 @@ def _refuse_non_finite(y: List[Float32], n: Int, name: String) raises:
         var v = y[i]
         if not isfinite(v):
             raise Error(
-                "batched_loglike: " + name + " contains a non-finite value at index "
+                "ARIMA: " + name + " contains a non-finite value at index "
                 + String(i)
-                + "; missing observations are not implemented and are refused by name (arima/NOT_IMPLEMENTED.tsv)"
+                + "; missing observations are not supported: fill or drop them before the call"
             )
 
 
@@ -1030,8 +1028,8 @@ def _kalman_into(
                 "batched_kalman_filter: series " + String(b)
                 + ": innovation variance F <= 0 at DIFFUSE step " + String(-info1[b] - 1)
                 + " (before it >= n_diff = " + String(n_diff) + ", so it contributes no term to the "
-                + "log-likelihood); refused by name rather than carrying 1/F = inf into the gain "
-                + "(DEVIATION 677)"
+                + "log-likelihood); refused rather than carrying 1/F = inf into the gain; check the "
+                + "series for constant or degenerate stretches, or lower the differencing order"
             )
 
 
@@ -1607,10 +1605,10 @@ def _arma_least_squares(
         return
     if p + q + k > AH_LS_MAX_COLS or p_ar > AH_LS_MAX_COLS:
         raise Error(
-            "estimate_x0: the least-squares system has "
+            "ARIMA: the starting values need a least-squares fit of "
             + String(max(p + q + k, p_ar))
-            + " columns, above LS_MAX_COLS = " + String(AH_LS_MAX_COLS)
-            + "; refused by name (arima/NOT_IMPLEMENTED.tsv)"
+            + " columns (the AR and MA orders plus the exogenous regressors), above the limit of "
+            + String(AH_LS_MAX_COLS) + "; lower the orders or the number of exogenous regressors"
         )
     # TOMBSTONE: MOJOLEARN_IDN_X0_PAR_LS and MOJOLEARN_IDN_X0_PAR_LS_MIN256 (opt-in arms, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 713890f21c.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_X0_PAR_LS.patch and experiments/removed/MOJOLEARN_IDN_X0_PAR_LS_MIN256.patch; record in docs/TOMBSTONES.md.
@@ -1835,7 +1833,7 @@ def arima_host_fit(
                 "batched_fit: the initial parameter vector has a non-finite"
                 " value at index " + String(i)
                 + "; estimate_x0 produced a parameter the inverse Jones"
-                " transform could not map (arima/README.md, DEVIATION 678)"
+                " transform could not map; check the series for NaN, infinity or a constant stretch"
             )
 
     # 3. difference once, then optimize on the differenced series

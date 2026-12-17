@@ -504,7 +504,7 @@ def _config(vocab: Int, width: Int, padding_idx: Int, accumulate: Bool) raises -
             + String(padding_idx)
             + " is outside [0, "
             + String(vocab)
-            + ") REFUSED (contract 8; -1 means no padding row)"
+            + ") REFUSED; pass an index in that range, or -1 for no padding row"
         )
     return EmbConfig(vocab, width, padding_idx, accumulate)
 

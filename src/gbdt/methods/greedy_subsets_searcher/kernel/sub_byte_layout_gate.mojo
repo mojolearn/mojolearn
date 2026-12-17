@@ -237,7 +237,7 @@ def check_half_byte_fold_stride() raises:
         raise Error(
             "sub_byte_layout_gate FAIL: THE SABOTAGE ARM PASSED. A fold"
             " stride of " + String(bad_width)
-            + " (the hardware lane width of the "
+            + " (the hardware warp width of the "
             + column_name(COLUMN_AMD)
             + " column times the floats per thread) kept all "
             + String(replicas)
@@ -328,7 +328,7 @@ def check_one_byte_replica_occupancy() raises:
     if sabotaged == 0:
         raise Error(
             "sub_byte_layout_gate FAIL: THE SABOTAGE ARM PASSED. Striping the"
-            " one-byte replicas by the hardware lane width "
+            " one-byte replicas by the hardware warp width "
             + String(bad_lanes)
             + " put two logical 32-groups on one private replica and this"
             + " gate did not notice"
@@ -388,7 +388,7 @@ def check_hist2_shared_allocation() raises:
     if sabotaged >= needed:
         raise Error(
             "sub_byte_layout_gate FAIL: THE SABOTAGE ARM PASSED. Sizing the"
-            + " hist_2 shared slices by the hardware lane width "
+            + " hist_2 shared slices by the hardware warp width "
             + String(bad_lanes) + " allocated " + String(sabotaged)
             + " slots against the " + String(needed)
             + " its `tid // 64` keying hands out, and this gate called that"
@@ -445,10 +445,10 @@ def check_matrix_rows() raises:
     if amd_sync == SYNC_LANE:
         raise Error(
             "sub_byte_layout_gate FAIL: the "
-            + column_name(COLUMN_AMD) + " column claims a 32-lane write-turn"
+            + column_name(COLUMN_AMD) + " column claims a 32-wide write-turn"
             " sync on a " + String(column_lane_width(COLUMN_AMD))
-            + "-wide wave. The LAYOUT is width-independent; the SYNC is not,"
-            + " and DEVIATION 1947 says so in as many words"
+            + "-wide wave. The LAYOUT is width-independent; the SYNC is not:"
+            + " the AMD column needs the 64-wide sync"
         )
     print(
         "  matrix rows: layout constant "
@@ -474,7 +474,7 @@ def check_sub_byte_layout() raises:
     check_hist2_shared_allocation()
     print(
         "sub_byte_layout_gate OK: four arms live, three sabotage arms failed"
-        " as required (DEVIATION 1947)"
+        " as required"
     )
 
 

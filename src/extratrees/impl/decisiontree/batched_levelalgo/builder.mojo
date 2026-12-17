@@ -988,11 +988,11 @@ def set_leaf_predictions_classification_host(
     var n_nodes = tree.num_nodes()
     if len(node_instances) != n_nodes:
         raise Error(
-            "SetLeafPredictions: "
+            "mojolearn: internal error in the tree build: "
             + String(n_nodes)
             + " nodes but "
             + String(len(node_instances))
-            + " instance ranges -- builder.cuh:562-563 asserts these are equal"
+            + " instance ranges; please report it"
         )
     var k = Int(tree.num_outputs)
 
@@ -1043,11 +1043,11 @@ def set_leaf_predictions_regression_host(
     var n_nodes = tree.num_nodes()
     if len(node_instances) != n_nodes:
         raise Error(
-            "SetLeafPredictions: "
+            "mojolearn: internal error in the tree build: "
             + String(n_nodes)
             + " nodes but "
             + String(len(node_instances))
-            + " instance ranges -- builder.cuh:562-563 asserts these are equal"
+            + " instance ranges; please report it"
         )
     var k = Int(tree.num_outputs)
     if k != 1:
@@ -1753,7 +1753,7 @@ def train_tree_exact_bestfirst(
         raise Error(
             "max_leaf_nodes needs max_batch_size >= 2: a best-first cycle"
             " searches both children of the node it expands, and a batch of"
-            " one cannot hold them (DEVIATION 469). Got max_batch_size "
+            " one cannot hold them. Got max_batch_size "
             + String(params.max_batch_size)
         )
     var k = n_sampled_cols_for(params, dataset.n)
@@ -7992,7 +7992,7 @@ def train_forest_classification_device_timed(
             + String(MAX_ACC)
             + " classes; got "
             + String(n_classes)
-            + " (DEVIATION 172: shared sizing is comptime here)"
+            + " (its shared memory is sized when it is compiled); use fewer classes"
         )
 
     # --- identity trace (`core/identity_trace.mojo`) -- NO REFERENCE FILE --------
@@ -8039,7 +8039,7 @@ def train_forest_classification_device_timed(
         raise Error(
             "max_leaf_nodes needs max_batch_size >= 2: a best-first cycle"
             " searches both children of the node it expands, and a batch of"
-            " one cannot hold them (DEVIATION 469). Got max_batch_size "
+            " one cannot hold them. Got max_batch_size "
             + String(params.max_batch_size)
         )
     var out = List[TreeMetaDataNode[DType.float32]]()
@@ -8057,8 +8057,8 @@ def train_forest_classification_device_timed(
         raise Error(
             "n_sampled_rows="
             + String(n_sampled_rows)
-            + " without bootstrap: the identity permutation is n_rows wide"
-            " (randomforest.cuh:69)"
+            + " without bootstrap: without bootstrap every tree sees all"
+            " n_rows rows; pass bootstrap=True or max_samples=None"
         )
     var group_cap = row_slot_cap // Int(slot_rows)
     if group_cap < 1:
@@ -9182,7 +9182,7 @@ def train_forest_regression_device_timed(
         raise Error(
             "max_leaf_nodes needs max_batch_size >= 2: a best-first cycle"
             " searches both children of the node it expands, and a batch of"
-            " one cannot hold them (DEVIATION 469). Got max_batch_size "
+            " one cannot hold them. Got max_batch_size "
             + String(params.max_batch_size)
         )
     var out = List[TreeMetaDataNode[DType.float32]]()
@@ -9200,8 +9200,8 @@ def train_forest_regression_device_timed(
         raise Error(
             "n_sampled_rows="
             + String(n_sampled_rows)
-            + " without bootstrap: the identity permutation is n_rows wide"
-            " (randomforest.cuh:69)"
+            + " without bootstrap: without bootstrap every tree sees all"
+            " n_rows rows; pass bootstrap=True or max_samples=None"
         )
     var group_cap = row_slot_cap // Int(slot_rows)
     if group_cap < 1:

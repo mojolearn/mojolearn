@@ -113,7 +113,7 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
     if meta_admit_ttr_serves(e):  # lane w25-pipeline: TransformedTargetRegressor
         return _carrier_marked(meta_admit_ttr(e, keys, values, nested), nested)
     raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is a meta-estimator whose admission the C "
-        + "path does not serve yet (its kind's core/meta_admit_<kind>.mojo, lanes E1a-E1d; served: "
+        + "path does not serve yet (served: "
         + META_ADMIT_SERVED + ")")
 
 

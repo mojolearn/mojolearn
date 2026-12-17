@@ -54,8 +54,7 @@ def qn_check_loss_args(loss: Int, n_classes: Int, svr_eps: Float64) raises:
     )
     if not (is_regression or is_binary or loss == QN_LOSS_SOFTMAX):
         raise Error(
-            "qn_fit: loss " + String(loss) + " is not a qn_loss_type id;"
-            " 0 to 7 are (glm/impl/linear_model/qn.mojo)"
+            "QN solver: unknown loss function type (id = " + String(loss) + "); the ids are 0 to 7"
         )
     if is_regression and n_classes != 1:
         raise Error(

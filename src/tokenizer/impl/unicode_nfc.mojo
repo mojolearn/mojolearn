@@ -87,7 +87,8 @@ def _hex_value(text: String, begin: Int, end: Int) raises -> Int:
         elif c >= 97 and c <= 102:
             digit = c - 87
         else:
-            raise Error("RuntimeError: tokenizer/impl/unicode_nfc_generated.mojo: a malformed hex field")
+            raise Error("RuntimeError: mojolearn: internal error in the tokenizer's NFC table: a malformed hex field; "
+                + "please report it")
         value = value * 16 + digit
     return value
 
@@ -98,7 +99,8 @@ def _dec_value(text: String, begin: Int, end: Int) raises -> Int:
     for i in range(begin, end):  # small-loop(the digits of one table field)
         var c = Int(b[i])
         if c < 48 or c > 57:
-            raise Error("RuntimeError: tokenizer/impl/unicode_nfc_generated.mojo: a malformed class field")
+            raise Error("RuntimeError: mojolearn: internal error in the tokenizer's NFC table: a malformed class "
+                + "field; please report it")
         value = value * 10 + (c - 48)
     return value
 
@@ -118,9 +120,11 @@ def _age_code(b: Span[UInt8, _], begin: Int, end: Int) raises -> Int:
             else:
                 major = major * 10 + (c - 48)
         else:
-            raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo: a malformed Age field")
+            raise Error("RuntimeError: mojolearn: internal error in the tokenizer's Unicode properties table: a "
+                + "malformed Age field; please report it")
     if not dot:
-        raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo: a malformed Age field")
+        raise Error("RuntimeError: mojolearn: internal error in the tokenizer's Unicode properties table: a "
+            + "malformed Age field; please report it")
     return major * 100 + minor
 
 
@@ -128,9 +132,9 @@ def normalization_assigned() raises -> List[Int]:
     """[first, last] pairs, ascending and merged, of the code points assigned at or before
     `NORMALIZATION_UNICODE_LIMIT`: the V (Age) rows of the properties table. Read once per tokenizer load."""
     if String(UNICODE_PROPERTIES_VERSION) != String(UNICODE_VERSION_PINNED):
-        raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo is Unicode "
-                    + String(UNICODE_PROPERTIES_VERSION) + ", the tokenizer pins " + String(UNICODE_VERSION_PINNED)
-                    + "; run tools/tokenizer/gen_unicode_properties.py")
+        raise Error("RuntimeError: mojolearn: internal error in the tokenizer: its Unicode properties table is "
+                    + "Unicode " + String(UNICODE_PROPERTIES_VERSION) + ", the tokenizer pins "
+                    + String(UNICODE_VERSION_PINNED) + "; please report it")
     var pairs = List[Int]()
     var text = String(UNICODE_PROPERTIES_TEXT)
     var b = text.as_bytes()
@@ -150,7 +154,8 @@ def normalization_assigned() raises -> List[Int]:
             while f3 < stop and b[f3] != 9:  # small-loop(one hex field)
                 f3 += 1
             if f3 >= stop:
-                raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo: a malformed Age row")
+                raise Error("RuntimeError: mojolearn: internal error in the tokenizer's Unicode properties table: "
+                    + "a malformed Age row; please report it")
             rows += 1
             if _age_code(b, f3 + 1, stop) <= NORMALIZATION_UNICODE_LIMIT:
                 var first = _hex_value(text, f1, f2)
@@ -163,8 +168,8 @@ def normalization_assigned() raises -> List[Int]:
                     pairs.append(last)
         line = stop + 1
     if rows == 0:
-        raise Error("RuntimeError: tokenizer/impl/unicode_properties_table.mojo has no Age rows; run "
-                    + "tools/tokenizer/gen_unicode_properties.py")
+        raise Error("RuntimeError: mojolearn: internal error in the tokenizer: its Unicode properties table has "
+                    + "no Age rows; please report it")
     return pairs^
 
 
@@ -187,9 +192,9 @@ def nfc_tables() raises -> NfcTables:
     """The generated tables parsed (once per tokenizer load; the caller keeps them), without what the characters
     assigned after `NORMALIZATION_UNICODE_LIMIT` carry."""
     if String(UNICODE_NFC_VERSION) != String(UNICODE_VERSION_PINNED):
-        raise Error("RuntimeError: NFC tables: tokenizer/impl/unicode_nfc_generated.mojo is unicodedata "
+        raise Error("RuntimeError: mojolearn: internal error in the tokenizer: its NFC table is unicodedata "
                     + String(UNICODE_NFC_VERSION) + ", the tokenizer pins " + String(UNICODE_VERSION_PINNED)
-                    + "; run tools/tokenizer/gen_unicode_table.sh")
+                    + "; please report it")
     var assigned = normalization_assigned()
     var t = NfcTables()
     var text = String(UNICODE_NFC_TEXT)
@@ -237,7 +242,8 @@ def nfc_tables() raises -> NfcTables:
                     t.composite[(parts[0] << 21) | parts[1]] = cp
                 t.decomposition[cp] = parts^
             else:
-                raise Error("RuntimeError: tokenizer/impl/unicode_nfc_generated.mojo: a malformed line")
+                raise Error("RuntimeError: mojolearn: internal error in the tokenizer's NFC table: a malformed "
+                    + "line; please report it")
         line = stop + 1
     t.loaded = True
     return t^

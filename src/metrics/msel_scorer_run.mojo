@@ -806,7 +806,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         _multi_output_refusal(row, truth, response, count)
     if row.samples:
         raise Error("NotImplementedError: mojolearn " + msel_scorer_caller(row) + ": average='samples' applies to "
-                    + "multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)")
+                    + "multilabel targets, which are not implemented; pass another average")
     if classes == 0 and msel_scorer_float_proba(row):
         # lane mf-r9d (door :3960, round b): a probability or decision row on a
         # non-classifier's own columns
@@ -1518,7 +1518,7 @@ def _multi_output_refusal(row: MselScorer, truth: Int, response: Int, count: Int
         raise Error("ValueError: class_likelihood_ratios only supports binary classification problems, got targets"
                     + " of type: multilabel-indicator")
     raise Error("NotImplementedError: mojolearn " + msel_scorer_caller(row) + ": y_true is 2-D; multilabel-indicator "
-                + "targets are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv), only binary and multiclass 1-D labels")
+                + "targets are not implemented; pass binary or multiclass 1-D labels")
 
 
 #: Lane mf-r9c: `type_of_target` of a multi-output fold estimator's `classes_`
@@ -1728,8 +1728,7 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
                        + String(count) + ") + inhomogeneous part.")
     var weighted = (", " + String(count)) if row.w_n > 0 else String("")
     var not_implemented = ("NotImplementedError: mojolearn " + msel_scorer_caller(row) + ": y_true is 2-D; "
-                           + "multilabel-indicator targets are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv), only "
-                           + "binary and multiclass 1-D labels")
+                           + "multilabel-indicator targets are not implemented; pass binary or multiclass 1-D labels")
     var format_words = "ValueError: " + target + " format is not supported"
     if row.family == _F_ROC:
         if mclasses == _MC_LIST:

@@ -88,9 +88,8 @@ def linear_ridge_parameter_error(status: Int, alpha_display: String, solver_disp
     if status == 2:
         raise Error("TypeError: solver " + solver_display + " is not supported")
     if status == 3:
-        raise Error("NotImplementedError: mojolearn Ridge: solver=" + solver_display + " is not implemented "
-            + "(ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); "
-            + "solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv")
+        raise Error("NotImplementedError: mojolearn Ridge: solver=" + solver_display + " is not implemented; "
+            + "pass solver='eig' (the default, cuML's 'auto')")
     if status == 4:
-        raise Error("NotImplementedError: mojolearn Ridge: normalize is not implemented "
-            + "(preprocess.cuh:76-108, the meanvar arm of preProcessData; glm/NOT_IMPLEMENTED.tsv)")
+        raise Error("NotImplementedError: mojolearn Ridge: normalize is not implemented; scale X "
+            + "before the fit and pass normalize=False")

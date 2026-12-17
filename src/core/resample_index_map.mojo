@@ -430,12 +430,8 @@ def validate_positions(n_resamples: Int, n: Int) raises:
             + String(RESAMPLE_MAX_REPLICATES)
             + "); got "
             + String(n_resamples)
-            + ". The replicate index occupies the HIGH 32 bits of the Philox"
-            " subsequence (index_map.mojo::position_subsequence), so a larger"
-            " one would alias replicate r - 2^32 and return a uniform, wrong"
-            " answer. To close this refusal, widen the subsequence packing to"
-            " use the offset word as well and re-gate"
-            " check_index_map_is_positional."
+            + "; each replicate draws from its own random stream, and there"
+            " are 2^32 of them. Pass a smaller n_resamples."
         )
     if n >= RESAMPLE_MAX_POSITION:
         raise Error(

@@ -12,7 +12,6 @@ Lane doorsplit-trees (2026-11-11): moved from the door. Each function is a
 per-call scalar decision over one fit's metadata; there is no independent
 work to split across cores.
 """
-from std.os import getenv
 from core.entry_table import EntryRef
 from ensemble.forest_calls import ForestExport, xf_fit
 from ensemble.forest_fit_request import ForestFitArgs
@@ -81,16 +80,10 @@ def forest_fit_core(key: EntryRef, classifier: Bool, row_major: Bool, args: Fore
         raise error^
 
 
-def forest_export_selection() raises -> String:
-    """`MOJOLEARN_FOREST_EXPORT`: 'into' (default) or 'verify'."""
-    # TOMBSTONE: the MOJOLEARN_FOREST_EXPORT=legacy arm and its plain rf_/et_*_fit entries (dead native entries: no release, identity or CI path set it) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
-    # Restore: git apply experiments/removed/dead_entries_trees.patch
-    var value = getenv("MOJOLEARN_FOREST_EXPORT")
-    var selection = value if value else String("into")
-    if selection != "into" and selection != "verify":
-        raise Error("MOJOLEARN_FOREST_EXPORT must be into or verify")
-    return selection
-
+# TOMBSTONE: the MOJOLEARN_FOREST_EXPORT=legacy arm and its plain rf_/et_*_fit entries (dead native entries: no release, identity or CI path set it) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
+# Restore: git apply experiments/removed/dead_entries_trees.patch
+# (The remaining MOJOLEARN_FOREST_EXPORT=verify diagnostic, its reader `forest_export_selection` and the export
+# comparison behind it, were read by no caller and are deleted.)
 
 def forest_export_counts(sizes: ForestExport) raises -> List[Int]:
     """The five model arrays' element counts of one export (offsets, colid,
@@ -112,16 +105,6 @@ def forest_export_dtype(field: Int) -> String:
     if field == 2 or field == 4:
         return "<f4"
     return "<i4"
-
-
-def forest_export_verdict_check(verdict: Int) raises:
-    """XF_EXPORT_VERIFY's verdict: 0 agrees, -1 legacy metadata, k > 0 the
-    k-th model array differs."""
-    var names: List[String] = ["_offsets", "_colid", "_quesval", "_left_child", "_leaves"]
-    if verdict == -1:
-        raise Error("RuntimeError: forest export legacy metadata mismatch")
-    if verdict > 0:
-        raise Error("RuntimeError: forest export byte mismatch: " + names[verdict - 1])
 
 
 def forest_fit_notice_codes(mask: Int) raises -> List[Int]:

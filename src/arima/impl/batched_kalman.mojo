@@ -1190,6 +1190,6 @@ def kalman_raise_info_loop(info1: List[Int32], n_diff: Int) raises:
                 "batched_kalman_filter: series " + String(b)
                 + ": innovation variance F <= 0 at DIFFUSE step " + String(-info1[b] - 1)
                 + " (before it >= n_diff = " + String(n_diff) + ", so it contributes no term to the "
-                + "log-likelihood); refused by name rather than carrying 1/F = inf into the gain "
-                + "(DEVIATION 677)"
+                + "log-likelihood); refused rather than carrying 1/F = inf into the gain; check the "
+                + "series for constant or degenerate stretches, or lower the differencing order"
             )

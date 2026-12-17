@@ -451,6 +451,6 @@ def verify_lane_decode(row: PackedText) raises -> VerifyLane:
     if stamp != VERIFY_LANE_LAYOUT:
         raise Error("RuntimeError: mojolearn core verify: a lane's packed row is of layout " + String(stamp)
             + " and this library's decoder of layout " + String(VERIFY_LANE_LAYOUT)
-            + " (a unit built from other sources: run python3 tools/ops/gen_verify_table.py and rebuild)")
+            + " (an internal error: the parts of this library are of different builds; please report it)")
     return _lane(r, String(""))
 

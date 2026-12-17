@@ -3544,7 +3544,7 @@ struct SymDeviceRounds(LoopStep, Movable):
             # with the drained arm's messages
             if status == GREEDY_STATUS_COVERAGE:
                 raise Error(
-                    "DEVIATION 2002: refusing to return this tree -- the fit"
+                    "refusing to return this tree -- the fit"
                     " produced an empty or non-covering model: the final leaf"
                     " partitions cover "
                     + String(Int(h_part.unsafe_ptr().unsafe_load(2 * nl)))
@@ -4155,14 +4155,12 @@ def fit_with_test(
         if num_classes < 2:
             raise Error(
                 "Only one class found, can't learn multiclass objective"
-                " (MultiRMSE needs a target dimension >= 2, their"
-                " multiclass_targets.h:167); got " + String(num_classes)
+                " (MultiRMSE needs a target dimension >= 2); got " + String(num_classes)
             )
         approx_dim = num_classes
         if leaf_estimation_method == LEAF_ESTIMATION_EXACT:
             raise Error(
-                "Exact leaves estimation is one-dimensional"
-                " (ComputeExactValue, permutation_der_calcer.h:98-110);"
+                "Exact leaves estimation is one-dimensional;"
                 " MultiRMSE does not reach it"
             )
         # lane gbdt-pw-multiclass (2026-11-23): MultiRMSE on the pointwise
@@ -4227,8 +4225,8 @@ def fit_with_test(
         if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
             raise Error(
                 "grow_policy " + String(grow_policy) + " is not"
-                " SymmetricTree, Depthwise or Lossguide; EGrowPolicy::Region"
-                " is unimplemented (structure_searcher_options.check)"
+                " SymmetricTree, Depthwise or Lossguide; Region is not"
+                " implemented"
             )
         if use_pointwise_searcher:
             # `TDocParallelObliviousTreeSearcher` grows OBLIVIOUS trees and
@@ -4257,8 +4255,7 @@ def fit_with_test(
                 "Error: optimization scheme is not supported for GPU learning"
                 " Loss=MultiClass;OptimizationScheme="
                 + grow_policy_name(grow_policy)
-                + " (their TGpuTrainerFactory has no non-symmetric"
-                " multiclass trainer, multiclass.cpp:5-14, train.cpp:279)"
+                + "; pass grow_policy='SymmetricTree'"
             )
     # `catboost_options.cpp:993-1001`: every policy but Lossguide pins
     # MaxLeaves to `1 << MaxDepth`; -1 here is their IsDefault() arm
@@ -4266,8 +4263,8 @@ def fit_with_test(
     if grow_policy != GROW_LOSSGUIDE:
         if max_leaves >= 0 and max_leaves != (1 << max_depth):
             raise Error(
-                "max_leaves option works only with lossguide tree growing"
-                " (catboost_options.cpp:998); for "
+                "max_leaves option works only with lossguide tree growing;"
+                " for "
                 + grow_policy_name(grow_policy)
                 + " it is 1 << depth == " + String(1 << max_depth)
                 + ", got " + String(max_leaves)
@@ -4310,9 +4307,8 @@ def fit_with_test(
             # carried and the option is refused by name
             raise Error(
                 "boost_from_average with loss MultiRMSE is not carried here:"
-                " its StartingPoint is per-dimension"
-                " (optimal_const_for_loss.h:230-239) and this model's bias is"
-                " one value"
+                " its starting point is per dimension and this model's bias is"
+                " one value; pass boost_from_average=False"
             )
         if approx_dim != 1:
             raise Error(
@@ -4671,10 +4667,8 @@ def fit_with_test(
     if od_type != OD_NONE and not has_test:
         raise Error(
             "od_type is set but there is no held-out set. Stopping on the"
-            " LEARN loss would stop on a curve that falls almost by"
-            " construction; their own detector is inert without a test"
-            " set (overfitting_detector.cpp:122-124) and this refuses"
-            " rather than silently never firing."
+            " learn loss would stop on a curve that falls almost by"
+            " construction. Pass an eval set or od_type=None."
         )
     var stopped_early = False
     # the SAME layout the searcher uses; the test rows were quantized
@@ -4746,8 +4740,8 @@ def fit_with_test(
         # effect, no half-grown tree.
         raise Error(
             "MultiClass loss doesn't support second derivatives in tree"
-            " structure search currently (their CB_ENSURE,"
-            " `multiclass_targets.cpp:27`)"
+            " structure search currently; pass score_function='Cosine'"
+            " or 'L2'"
         )
 
     # one stage clock per fit -- env read ONCE (MOJOLEARN_STAGE_TIMES=1);
@@ -6134,7 +6128,7 @@ def fit_with_test(
         == DEAD_DEVICE_POISON
     ):
         raise Error(
-            "DEVIATION 2002: refusing to return this fit -- the final"
+            "refusing to return this fit -- the final"
             " train loss was never delivered (the host-side poison"
             " survived the drain). This is the dead/saturated-device"
             " signature (Metal context death under load): fits in this"

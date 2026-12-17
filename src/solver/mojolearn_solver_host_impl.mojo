@@ -78,10 +78,9 @@ def cd_fit_host_into(
     if shuffle:
         raise Error(
             "Parameter shuffle: REFUSED BY NAME (cuML selection='random')."
-            " std::shuffle's algorithm is unspecified by the C++ standard,"
-            " so cuML's permutation is not a pure function of its seed; only"
-            " the cyclic order (shuffle=false, selection='cyclic') is implemented."
-            " See solver/impl/shuffle.mojo"
+            " A random coordinate order would not give the same result on"
+            " every machine; only the cyclic order (shuffle=False,"
+            " selection='cyclic') is implemented, so pass shuffle=False."
         )
     if alpha < Float32(0.0):
         raise Error("Expected alpha >= 0, got " + String(alpha))

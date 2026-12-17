@@ -47,9 +47,9 @@ def connect_knn_graph(
     raise Error(
         "hierarchy.build_sorted_mst: the MST is a forest ("
         + String(n_components)
-        + " components) and connect_knn_graph (cross_component_nn, mst.cuh"
-        ":74-123) is not implemented in rung 1; on the PAIRWISE connectivity this"
-        " cannot happen, so a non-finite input row is the likely cause"
+        + " components), and joining separate components is not implemented; on the"
+        " pairwise connectivity this cannot happen, so a non-finite input row is the"
+        " likely cause: remove or impute it first"
     )
 
 

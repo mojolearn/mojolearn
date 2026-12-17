@@ -34,9 +34,8 @@ def xseq_run_vector_rows(shape: List[Int], name: String) raises -> Int:
 def xseq_run_vector_finite(address: Int, n: Int, name: String) raises:
     """The finiteness refusal of a metrics vector."""
     if not host_all_finite_f32(XseqRunF32P(unsafe_from_address=address), n):
-        raise Error("ValueError: mojolearn metrics: " + name + " contains NaN or infinity; refused "
-                    + "here (metrics/README.md HAND-OFF ask 3) rather than letting it "
-                    + "reach a kernel whose answer for it is a washed sentinel")
+        raise Error("ValueError: mojolearn metrics: " + name + " contains NaN or infinity; remove or "
+                    + "replace the non-finite values first")
 
 
 def xseq_run_lengths_check(n: Int, m: Int) raises:

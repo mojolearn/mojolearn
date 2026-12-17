@@ -144,7 +144,7 @@ def fitted_fixture(driver: PCANativeDriver, unit: Int, host: Bool) raises:
         try:
             _ = driver.fit(request)
         except error:
-            refused = String(error).find("pca_fit_full on the CPU: the wide route") >= 0
+            refused = String(error).find("PCA svd_solver='full' on the CPU: X with fewer rows than columns") >= 0
         require(refused, "CPU full-wide refusal must remain explicit")
         state.check_guards()
         unchanged(source, original, "PCA refused input")

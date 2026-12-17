@@ -193,7 +193,7 @@ def _offsets_from_ptr(
             String("mojolearn training: offsets[0] is ")
             + String(offsets[0])
             + String(", must be 0 (offsets index the flat buffer from its")
-            + String(" first element; optimizer contract 3.3)")
+            + String(" first element)")
         )
     for j in range(n_tensors):
         var count = offsets[j + 1] - offsets[j]
@@ -1393,7 +1393,7 @@ def identical_ce_admit_call(reduction: Int, want_grad: Int, n_rows: Int) raises:
     if want_grad != 0 and reduction == REDUCTION_NONE:
         raise Error(
             String("mojolearn training: REDUCTION_NONE has no backward")
-            + String(" (loss contract section 11); ask for a gradient with")
+            + String("; ask for a gradient with")
             + String(" reduction 'sum' or 'mean'")
         )
     if n_rows < 1:

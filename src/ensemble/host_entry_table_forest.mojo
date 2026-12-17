@@ -15,24 +15,19 @@ the same runs through `forest_host_entry_v1`, published at module init in
 in between. HOST ONLY: nothing here imports the device side. No kernel, fold
 order or route changed.
 
-The runs are synchronous calls over caller-owned buffers; the vote, grove and
-GBDT bodies parallelize inside. The dispatch is a fixed comparison chain on
+The runs are synchronous calls over caller-owned buffers; the vote and grove
+bodies parallelize inside. The dispatch is a fixed comparison chain on
 the operation code, no data work.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from ensemble.forest_host_groves import HostGroveForest, HostGroveRegistry
-from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
+from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from ensemble.host_entry_table import (
     HostEntryKey, host_table_publish, HOST_TABLE_FOREST_HOST, FOREST_HOST_ABI, FH_OP_COUNT,
     FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT, FH_GROVES_PREPARE, FH_GROVES_PREDICT,
-    FH_GBDT_EXPAND_CTR, FH_GBDT_SIGMOID_PAIR, FH_GROVES_RELEASE,
+    FH_GROVES_RELEASE,
 )
-from ensemble.mojolearn_forest_host_impl import (
-    forest_host_gbdt_expand_ctr_into,
-    forest_host_gbdt_raw_into,
-    forest_host_gbdt_sigmoid_pair_into,
-    forest_host_vote_into,
-)
+from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
 from core.shared_slot import SharedSlot
@@ -204,119 +199,7 @@ def forest_host_et_predict_run(addresses: List[Int], params: List[Int]) raises -
     return forest_host_predict_run(addresses, params, FAMILY_ET, "forest_host_et_predict")
 
 
-def forest_host_gbdt_predict_run(addresses: List[Int], params: List[Int], bias_value: Float64) raises -> Int:
-    """`gbdt_predict` / `gbdt_predict_multi` at `PREDICT_RAW` on the host:
-    the raw approxes, `n_rows * dim` float32, ROW-major."""
-    var entry = String("forest_host_gbdt_predict")
-    if len(addresses) != 15 or (len(params) != 8 and len(params) != 9):
-        raise Error(entry + ": expected 15 addresses and 8 or 9 params")
-    var n_rows = params[0]
-    var n_cols = params[1]
-    var n_trees = params[2]
-    var dim = params[3]
-    var non_symmetric = params[4] != 0
-    var n_splits = params[5]
-    var n_leaf_values = params[6]
-    var n_borders = params[7]
-    var row_major = len(params) == 9 and params[8] != 0
-    if n_rows <= 0 or n_rows > FOREST_HOST_MAX_ROWS:
-        raise Error(entry + ": n_rows must be in [1, 2^30]")
-    if n_cols <= 0 or n_cols > FOREST_HOST_MAX_ROWS:
-        raise Error(entry + ": n_cols must be in [1, 2^30]")
-    if n_trees < 0 or n_trees > 2147483646:
-        raise Error(entry + ": n_trees must be in [0, 2^31 - 2]")
-    if dim <= 0 or dim > 65536:
-        raise Error(entry + ": dim must be in [1, 65536]")
-    if n_splits < 0 or n_leaf_values < 0 or n_borders < 0:
-        raise Error(entry + ": counts must be non-negative")
-    if n_splits > 2147483647 or n_leaf_values > 2147483647 or n_borders > 2147483647:
-        raise Error(entry + ": counts must fit int32")
-    var border_offsets_p = i32_ptr(addresses[0])
-    var borders_p = f32_ptr(addresses[1])
-    var fold_counts_p = i32_ptr(addresses[2])
-    var one_hot_p = i32_ptr(addresses[3])
-    var nan_p = i32_ptr(addresses[4])
-    var tree_offsets_p = i32_ptr(addresses[5])
-    var split_feature_p = i32_ptr(addresses[6])
-    var split_bin_p = i32_ptr(addresses[7])
-    var split_take_bin_p = i32_ptr(addresses[8])
-    var node_left_p = i32_ptr(addresses[9])
-    var node_right_p = i32_ptr(addresses[10])
-    var leaf_offsets_p = i32_ptr(addresses[11])
-    var leaves_p = f32_ptr(addresses[12])
-    var x_addr = addresses[13]
-    var op = f32_ptr(addresses[14])
-    if Int(border_offsets_p[0]) != 0 or Int(border_offsets_p[n_cols]) != n_borders:
-        raise Error(entry + ": border_offsets must start at 0 and end at n_borders")
-    var rows = read_f32(x_addr, n_rows * n_cols)
-    forest_host_gbdt_raw_into(
-        rows, n_rows, n_cols,
-        border_offsets_p, borders_p, fold_counts_p, one_hot_p, nan_p,
-        tree_offsets_p, split_feature_p, split_bin_p, split_take_bin_p,
-        node_left_p, node_right_p, leaf_offsets_p, leaves_p,
-        n_trees, dim, non_symmetric, n_splits, n_leaf_values, bias_value,
-        op, row_major,
-    )
-    return n_rows
-
-
-def forest_host_gbdt_expand_ctr_run(addresses: List[Int], params: List[Int]) raises -> Int:
-    """`predict_floats`'s CTR step on the host: raw columns to model
-    columns. Returns the columns written."""
-    var entry = String("forest_host_gbdt_expand_ctr")
-    if len(addresses) != 10 or len(params) != 11:
-        raise Error(entry + ": expected 10 addresses and 11 params")
-    var n_rows = params[0]
-    var n_raw = params[1]
-    var n_cols = params[2]
-    var n_ctr = params[3]
-    var n_ctr_ints = params[4]
-    var n_ctr_floats = params[5]
-    var n_tensor = params[6]
-    var n_tensor_ints = params[7]
-    var n_tensor_floats = params[8]
-    var n_counts = params[9]
-    var n_borders = params[10]
-    if n_rows <= 0 or n_rows > FOREST_HOST_MAX_ROWS:
-        raise Error(entry + ": n_rows must be in [1, 2^30]")
-    if n_raw <= 0 or n_cols < n_raw or n_cols > 65536:
-        raise Error(entry + ": n_raw must be positive and n_cols in [n_raw, 65536]")
-    if n_rows > 2147483647 // n_cols:
-        raise Error(entry + ": n_rows * n_cols must fit int32")
-    for i in range(3, 11):  # small-loop(the eight count words of params)
-        if params[i] < 0 or params[i] > 2147483647:
-            raise Error(entry + ": counts must be non-negative and fit int32")
-    var op = f32_ptr(addresses[9])
-    var x = read_f32(addresses[0], n_rows * n_raw)
-    var ctr_ints = read_i32(addresses[1], n_ctr_ints)
-    var ctr_floats = read_f32(addresses[2], n_ctr_floats)
-    var tensor_ints = read_i32(addresses[3], n_tensor_ints)
-    var tensor_floats = read_f32(addresses[4], n_tensor_floats)
-    var counts = read_i32(addresses[5], n_counts)
-    var border_offsets = read_i32(addresses[6], n_cols + 1)
-    var borders = read_f32(addresses[7], n_borders)
-    var one_hot = read_i32(addresses[8], n_cols)
-    forest_host_gbdt_expand_ctr_into(
-        entry, x, n_rows, n_cols, ctr_ints, ctr_floats, n_ctr, tensor_ints,
-        tensor_floats, n_tensor, counts, border_offsets, borders, one_hot, op,
-    )
-    return n_cols
-
-
-def forest_host_gbdt_sigmoid_pair_run(raw_addr: Int, out_addr: Int, count: Int) raises -> Int:
-    """DEVIATION 2902: the two float64 probability columns of a Logloss or
-    CrossEntropy `predict_proba`, `out[2 * i] = 1 - p`, `out[2 * i + 1] = p`
-    with `p = 1 / (1 + exp(-raw[i]))` through `identical_exp64`, `count` rows
-    (swapped under the gate's sabotage build). Returns count."""
-    var rp = f64_ptr(raw_addr)
-    var op = f64_ptr(out_addr)
-    if count < 0:
-        raise Error("forest_host_gbdt_sigmoid_pair: n must be non-negative")
-    forest_host_gbdt_sigmoid_pair_into(rp, op, count)
-    return count
-
-
-def forest_host_dispatch(operation: Int, addresses: List[Int], words: List[Int], bias: Float64) raises -> Int:
+def forest_host_dispatch(operation: Int, addresses: List[Int], words: List[Int]) raises -> Int:
     """One host table operation over unpacked words (layouts in
     core/host_entry_table.mojo)."""
     if operation == FH_RF_PREDICT_PROBA:
@@ -340,21 +223,16 @@ def forest_host_dispatch(operation: Int, addresses: List[Int], words: List[Int],
             raise Error("forest_host_groves_release: expected the handle and the family word")
         forest_host_groves_release_run(words[0], words[1])
         return 0
-    if operation == FH_GBDT_EXPAND_CTR:
-        return forest_host_gbdt_expand_ctr_run(addresses, words)
-    if operation == FH_GBDT_SIGMOID_PAIR:
-        if len(addresses) != 2 or len(words) != 1:
-            raise Error("forest_host_gbdt_sigmoid_pair: expected 2 addresses and 1 param")
-        return forest_host_gbdt_sigmoid_pair_run(addresses[0], addresses[1], words[0])
-    return forest_host_gbdt_predict_run(addresses, words, bias)
+    # operations 5, 6 and 7 (the GBDT CTR expansion, raw predict and sigmoid pair) are unused and refused here
+    raise Error("forest host entry: unknown operation " + String(operation))
 
 
 def forest_host_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The forest host entry of the host table (`FOREST_HOST_ABI`): addresses
-    span aa[0:na], Int words pp[0:np], Float64 words ff[0:nf] (ff[0] is the
-    GBDT bias). Writes the run's count or handle to result; a refusal goes
-    to sink."""
+    span aa[0:na], Int words pp[0:np], Float64 words ff[0:nf] (read by no
+    operation now; the span stays in the C signature). Writes the run's count
+    or handle to result; a refusal goes to sink."""
     try:
         if operation < 0 or operation >= FH_OP_COUNT:
             raise Error("forest host entry: unknown operation " + String(operation))
@@ -362,12 +240,9 @@ def forest_host_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("forest host entry: invalid request spans")
         var addresses = native_descriptor_words(aa, na)
         var words = native_descriptor_words(pp, np)
-        var bias = Float64(0.0)
-        if nf > 0:
-            if not ff:
-                raise Error("forest host entry: null request span")
-            bias = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[0]
-        var value = forest_host_dispatch(operation, addresses, words, bias)
+        if nf > 0 and not ff:
+            raise Error("forest host entry: null request span")
+        var value = forest_host_dispatch(operation, addresses, words)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

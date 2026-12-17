@@ -56,7 +56,7 @@
           "default": false,
           "pack": {"word": 9},
           "refuse_when": [
-            {"if": {"all": [{"param": "@self", "truthy": true}, {"param": "assign_labels", "not_codes": [-1]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with assign_labels={param_repr:assign_labels} is refused; the Nystrom predict (DEVIATION 2860) assigns by the k-means centroids"}
+            {"if": {"all": [{"param": "@self", "truthy": true}, {"param": "assign_labels", "not_codes": [-1]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with assign_labels={param_repr:assign_labels} is refused; predict assigns new rows by the k-means centroids, so pass assign_labels='kmeans'"}
           ],
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -84,7 +84,7 @@
           "unread_text": "NotImplementedError: mojolearn SpectralClustering: gamma is refused; it parameterizes the RBF affinity, and affinity is not 'rbf'",
           "note": "FILE FIX refuse_unless_read -> unread_text; rules_after (the prediction_data / affinity pair) -> refuse_when, the kind phase (it fires whether gamma is read or not; the door checked it after gamma's own checks).",
           "refuse_when": [
-            {"if": {"all": [{"param": "prediction_data", "truthy": true}, {"param": "affinity", "codes": [2, 3]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; the Nystrom predict (DEVIATION 2860) carries the 'nearest_neighbors' and 'precomputed' affinities only"}
+            {"if": {"all": [{"param": "prediction_data", "truthy": true}, {"param": "affinity", "codes": [2, 3]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; predict on new rows supports the 'nearest_neighbors' and 'precomputed' affinities only, so pass one of them"}
           ],
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit",
@@ -155,10 +155,10 @@
             "",
             "",
             "",
-            "NotImplementedError: mojolearn SpectralClustering: eigen_tol={repr} is refused (DEVIATION 890). cuML 26.08's Python maps 'auto' to 0.0, which is passed straight through as the eigensolver tolerance and disables the convergence test (the loop condition is res > tol), so the solve runs to max_iterations = 10 * n_samples and an exactly converged problem hits the restart-breakdown refusal. Pass a positive float; 1e-05 is cuVS's own struct default and is this class's default.",
+            "NotImplementedError: mojolearn SpectralClustering: eigen_tol={repr} is refused. cuML maps 'auto' to a tolerance of 0.0, which turns off the eigensolver's convergence test, so the solve runs to its iteration limit. Pass a positive float; 1e-05 is this class's default.",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
-          "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralClustering: eigen_tol must be positive, got {repr_float} (DEVIATION 890; see the 'auto' note)"},
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralClustering: eigen_tol must be positive, got {repr_float}; 0 turns off the eigensolver's convergence test (1e-05 is the default)"},
           "nan_refused": true,
           "stage": "fit",
           "value": "float",
@@ -297,7 +297,7 @@
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralEmbedding: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos. scikit-learn's 'arpack', 'lobpcg' and 'amg' are other algorithms, and running the Lanczos under their names would be a silent substitution (spectral/NOT_IMPLEMENTED.tsv)",
+          "refuse_text": "NotImplementedError: mojolearn SpectralEmbedding: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos. scikit-learn's 'arpack', 'lobpcg' and 'amg' are other algorithms, and running the Lanczos under their names would be a silent substitution. Leave eigen_solver=None",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "str|None",
@@ -313,8 +313,8 @@
             {"accept": "none"},
             {"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "mojolearn SpectralEmbedding: eigen_tol={repr} must be 'auto' or a positive float", "words": {"5": 9.999999747378752e-06}},
             {"accept": "number",
-             "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"},
-             "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"},
+             "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test)"},
+             "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test)"},
              "nan_refused": true}
           ],
           "note": "FILE FIX auto {spelling auto, number 1e-5 as float32, other_text_text}: None (the param's none) and 'auto' pack 1e-5 rounded to float32; another str the enum_text; a number its range (the param's pack).",

@@ -185,9 +185,8 @@ def run_host(address: Int, count: Int) raises:
         _score(reader)
     else:
         raise Error("NotImplementedError: mojolearn core: causal host request " + String(op) + " (an estimator's: "
-                    + "inverse probability weighting, matching, the doubly robust and meta-learner fits) is written "
-                    + "with the CAUSAL member family (docs/plans/C_LIBRARY_PASS3_SPEC.md 7.2, lane E3a); its host "
-                    + "column is still the Python door's own sequence")
+                    + "inverse probability weighting, matching, the doubly robust and meta-learner fits) is not a "
+                    + "function of this entry; call the causal estimator itself")
 
 
 def causal_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
