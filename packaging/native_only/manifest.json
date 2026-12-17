@@ -30,8 +30,6 @@
       "GradientBoostingClassifier",
       "GradientBoostingRegressor",
       "HDBSCAN",
-      "HostForest",
-      "HostGBDT",
       "IVFIndex",
       "IsolationForest",
       "KMeans",
@@ -40,7 +38,6 @@
       "KernelDensity",
       "KernelRidge",
       "LanguageModelConfig",
-      "LanguageModelInference",
       "LanguageModelTrainer",
       "Lasso",
       "LinearRegression",
@@ -88,9 +85,6 @@
       "gpu_arch",
       "gpu_arch_how",
       "hdbscan",
-      "host_model",
-      "host_predict",
-      "host_predict_proba",
       "import_model",
       "importers",
       "kernel_methods",
@@ -2493,24 +2487,6 @@
       "symbol_origin": "mojolearn._expansion_prep.HighlyVariableGenes"
     },
     {
-      "algorithm": "mojolearn.HostForest",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.HostForest",
-      "symbol_origin": "mojolearn._forest_host.HostForest"
-    },
-    {
-      "algorithm": "mojolearn.HostGBDT",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.HostGBDT",
-      "symbol_origin": "mojolearn._gbdt_host.HostGBDT"
-    },
-    {
       "algorithm": "mojolearn.HuberRegressor",
       "status": "missing",
       "cases": [],
@@ -2766,15 +2742,6 @@
       "source": "bindings/mojolearn/__init__.py",
       "canonical_algorithm": "mojolearn.LanguageModelConfig",
       "symbol_origin": "mojolearn._byte_lm_config.ByteLanguageModelConfig"
-    },
-    {
-      "algorithm": "mojolearn.LanguageModelInference",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.LanguageModelInference",
-      "symbol_origin": "mojolearn._byte_lm_host.LanguageModelInference"
     },
     {
       "algorithm": "mojolearn.LanguageModelTrainer",
@@ -4543,33 +4510,6 @@
       "source": "bindings/mojolearn/__init__.py",
       "canonical_algorithm": "mojolearn.hdbscan",
       "symbol_origin": "mojolearn.hdbscan"
-    },
-    {
-      "algorithm": "mojolearn.host_model",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.host_model",
-      "symbol_origin": "mojolearn._forest_host.host_model"
-    },
-    {
-      "algorithm": "mojolearn.host_predict",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.host_predict",
-      "symbol_origin": "mojolearn._forest_host.host_predict"
-    },
-    {
-      "algorithm": "mojolearn.host_predict_proba",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.host_predict_proba",
-      "symbol_origin": "mojolearn._forest_host.host_predict_proba"
     },
     {
       "algorithm": "mojolearn.import_model",
