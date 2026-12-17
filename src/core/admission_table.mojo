@@ -968,6 +968,12 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
                     + " columns and " + String(n_pieces) + " pieces at address " + String(pieces))
     if cols == 0:
         raise Error("ValueError: mojolearn: " + name + " has no features")
+    if rows > 0 and cols > n_pieces:
+        # lane w461 (safe input): every column of a table with rows needs a piece, so a width past the pieces given
+        # cannot be covered; refused before the per-column lists below are sized from it (was an allocation of any
+        # stated width). One compare per table
+        raise Error("ValueError: mojolearn core: " + name + ": a table of " + String(rows) + " rows and " + String(cols)
+                    + " columns given in " + String(n_pieces) + " pieces (every column needs one)")
     var covered = List[Int](length=cols, fill=0)
     var keyed_of = List[Int](length=cols, fill=-1)
     for p in range(n_pieces):  # driver-loop: over the table's pieces (their words only)

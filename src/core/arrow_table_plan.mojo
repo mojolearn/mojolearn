@@ -844,6 +844,11 @@ def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
     if rows < 0 or cols < 1 or n_pieces < 0 or (n_pieces > 0 and pieces == 0):
         raise Error("ValueError: mojolearn core: " + name + ": a table of " + String(rows) + " rows, " + String(cols)
                     + " columns and " + String(n_pieces) + " pieces at address " + String(pieces))
+    if rows > 0 and cols > n_pieces:
+        # lane w461 (safe input): every column of a table with rows needs a piece; refused before `start` is sized from
+        # the stated width. One compare per table
+        raise Error("ValueError: mojolearn core: " + name + ": a table of " + String(rows) + " rows and " + String(cols)
+                    + " columns given in " + String(n_pieces) + " pieces (every column needs one)")
     var plan = ArrowTablePlan()
     plan.rows = rows
     plan.cols = cols
