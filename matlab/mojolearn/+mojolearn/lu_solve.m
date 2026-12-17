@@ -7,7 +7,7 @@ function varargout = lu_solve(varargin)
 %     a: an array (F32), optional.
 %     b: an array (F32).
 %     lu_and_piv: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words (int|None, default null).
-%     pair: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own (int, default 0).
+%     pair: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own (int, default 0).
 %     trans: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair (int|float|bool, default 0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

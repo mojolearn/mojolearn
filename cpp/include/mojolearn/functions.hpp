@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(1076958329189565719LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(732542965973444577LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2376,7 +2376,7 @@ inline Outputs lu_factor(const Input &a, const lu_factor_params &params = lu_fac
 /// The parameters of lu_solve (Python's names); a field left unset is not sent: the core's default applies.
 struct lu_solve_params {
     std::optional<Value> lu_and_piv;  ///< int or None, default None: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
-    std::optional<Value> pair;  ///< int, default 0: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
+    std::optional<Value> pair;  ///< int, default 0: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
     std::optional<Value> trans;  ///< int or float or bool, default 0: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).

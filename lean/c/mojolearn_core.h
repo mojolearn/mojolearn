@@ -2893,6 +2893,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 1076958329189565719LL
+#define MOJOLEARN_SCHEMA_HASH 732542965973444577LL
 
 #endif /* MOJOLEARN_CORE_H */

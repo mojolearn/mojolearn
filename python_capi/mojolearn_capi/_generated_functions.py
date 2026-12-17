@@ -2624,9 +2624,9 @@ def lu_solve(lu_and_piv, b, *, lu=None, piv=None, a=None, pair=_FD_F_lu_solve[0]
         lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither
         is refused with Python's missing-argument words.
     pair : int, default=0
-        With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays
-        solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which
-        carries its own.
+        With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve
+        as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries
+        its own.
     trans : int or float or bool, default=0
         0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's
         `in`), first, as Python checks it before unpacking the pair.

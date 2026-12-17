@@ -1041,7 +1041,7 @@ impl<'a> LuSolve<'a> {
         self
     }
 
-    /// With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 or 2 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own (default `0`).
+    /// With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own (default `0`).
     pub fn pair(mut self, pair: i64) -> Self {
         let call = &mut self.call;
         call.value(c"pair", Value::Int(pair));
