@@ -187,6 +187,7 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import check_tiers as CT  # noqa: E402  (the adapters)
 import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
 import security_inbox  # noqa: E402
+import release_sbom  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
 COLUMN_JOB = "tools/release_core_columns.py"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
@@ -1035,6 +1036,13 @@ class Release:
         hashes = asset_hashes(assets)
         if any(hashes[self.rel / n] != digest for n, digest in manifest.items()):
             raise Failed("a staged input changed after the gates")
+        sbom = self.rel / ("mojolearn-%s.cdx.json" % self.version)
+        try:
+            release_sbom.write(sbom, self.version, self.commit, hashes)
+        except (ValueError, KeyError, OSError, zipfile.BadZipFile) as exc:
+            raise Failed("cannot assemble the release SBOM: %s" % exc) from exc
+        assets.append(sbom)
+        hashes[sbom] = sha256(sbom)
         self.seal_release(self.candidate_tag, assets, hashes, "Mojolearn %s" % self.version)
 
     def step_candidate(self):
