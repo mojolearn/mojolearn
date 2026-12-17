@@ -816,6 +816,40 @@ def member_publish_view(view: MemberMatrix):
                                view.cols, view.stride)
 
 
+def member_publish_dst_block(call: MemberCall):
+    """THE PUBLISHING PASS (core/nan_canon.mojo) over the caller's DST BLOCK (`call.dsts` / `dst_ranks` / `dst_shapes`
+    / `dst_dtypes`, mojolearn_member_call_named's n_dst buffers as the C caller gave them) after an ADMIT method wrote
+    them itself: a session's tensor reads, a Program's outputs, an optimizer's or a stream's arrays, a decode state's
+    words (lane w451a-audit: `member_publish_view` covers `call.dst` and the second output only, so these left with
+    the vendor's NaN word). Each dense host float dst (dtype word: its dtype, row- or column-major) passed once over
+    the host's cores; a NULL dst (an output not written), a descriptor (MEMBER_LAYOUT_DEVICE: a caller's device array,
+    published by its writer, autograd/program_device_execution.mojo; strided or sparse) and every non-float dst pay one
+    compare and are never read. `fast` compiles nothing. Cost: one read of each float output, the words just written."""
+    comptime if NAN_CANON_ON:
+        if call.dsts == 0 or call.dst_count <= 0 or call.dst_dtypes == 0 or call.dst_ranks == 0:
+            return
+        var ptrs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dsts)
+        var dtypes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_dtypes)
+        var ranks = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_ranks)
+        for k in range(call.dst_count):  # small-loop(the call's dsts: a handful)
+            var word = Int(dtypes[k])
+            var at = ptrs[k]
+            if at == 0 or (word & ~(255 | MEMBER_LAYOUT_COLUMN_MAJOR)) != 0 or not nan_canon_dtype(word):
+                continue
+            var rank = Int(ranks[k])
+            var count = 1
+            if rank > 0:
+                if call.dst_shapes == 0:
+                    continue
+                var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dst_shapes)[k]
+                if shape_at == 0:
+                    continue
+                var extents = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
+                for a in range(min(rank, 8)):  # small-loop(the dst's extents: at most 8)
+                    count *= max(Int(extents[a]), 0)
+            _ = nan_canon_words(at, word, count)
+
+
 # ---- fit
 
 
@@ -2306,7 +2340,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # the fit output into the caller's dst (its sink never decodes labels: opened with labels False)
     _out_close(sink, kept.labels)
     # (`dst_minted`: the core's own buffers kept as RESULT fields, published once at their mint: not read here)
-    if not sink.convert and not call.dst_minted:
+    # (a sparse SAME output asked as a RESULT, `sp_held.result_sink`: its bytes become the minted "data" field, too)
+    if not sink.convert and not call.dst_minted and sp_held.result_sink == 0:
         member_publish_view(sink.caller)  # written by the member itself: the one NaN word (a converted one already is)
     if call.dst_count == 2 and call.fit_output != 0 and (call.flags & MEMBER_PAIRED) != 0 and not call.dst_minted:
         member_publish_view(call.weights)  # a two-output fit_transform's second dst (`_fit_second_pair`), the same
@@ -2748,7 +2783,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     else:
         _out_close(sink, record.labels)  # read only when the predict was decoded to labels
     # (`dst_minted`: the core's own buffers kept as RESULT fields, published once at their mint: not read here)
-    if not sink.convert and not call.dst_minted:
+    # (a sparse SAME output asked as a RESULT, `sp_held.result_sink`: its bytes become the minted "data" field, too)
+    if not sink.convert and not call.dst_minted and sp_held.result_sink == 0:
         member_publish_view(sink.caller)  # written by the member itself: the one NaN word (a converted one already is)
     if in_place:
         _write_back(caller_x, sink.caller, len(x_held) > 0)  # P9 (lane doors-data): copy=False only (one Bool otherwise)
@@ -3137,6 +3173,7 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
         if words.find("{estimator}") >= 0:
             raise Error(words.replace("{estimator}", e.name))
         raise error^
+    member_publish_dst_block(call)  # lane w451a-audit: the dsts the member wrote itself, the one NaN word
     _ = len(read.finals)  # read by the member through call.values: alive past the call
     call.values = 0
     call.result_sink = 0

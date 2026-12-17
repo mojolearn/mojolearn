@@ -326,7 +326,7 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
             continue
         var data = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
         if n > 0:
-            schema_attribute_copy(attr, Int(data.unsafe_ptr()), n * width)
+            schema_attribute_copy(attr, Int(data.unsafe_ptr()), n * width, publish=False)  # a field: its mint publishes
         out.append(ResultArray(keys[k].copy(), attr.dtype, rank, attr.rows if rank >= 2 else n,
                                max(attr.cols, 1) if rank >= 2 else 0, data^))
     out.append(_scalar(String("@form"), MEMBER_I64, UInt64(RESULT_SHARED_TABLE)))
@@ -371,7 +371,7 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
         var n = attr.rows * max(attr.cols, 1)
         var bytes = List[UInt8](length=max(n * item, 8), fill=UInt8(0))
         if n > 0:
-            schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), n * item)
+            schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), n * item, publish=False)  # fields: their mint publishes
         if rank != 2:
             # (rank 0 one value, rank 1 its n values: the read as it is)
             out.append(ResultArray(a.name.copy(), attr.dtype, 1 if rank >= 1 else 0, n if rank >= 1 else 1, 0,
@@ -536,7 +536,7 @@ def _list_item_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e
     var count = attr.rows * max(attr.cols, 1)
     var bytes = List[UInt8](length=max(attr.bytes(), 8), fill=UInt8(0))
     if count > 0:
-        schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), len(bytes))
+        schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), len(bytes), publish=False)  # a field: its mint publishes
     if keep_rows and schema_attribute_item_rank(attr) == 2 and not attr.text:
         return ResultArray(name^, attr.dtype, 2, attr.rows, attr.cols, bytes^)
     return ResultArray(name^, attr.dtype, 1, count, 0, bytes^)

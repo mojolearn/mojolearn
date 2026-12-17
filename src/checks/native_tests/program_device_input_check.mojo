@@ -93,17 +93,18 @@ def _run_both(sid: Int) raises:
     var counts: List[Int] = [_N]
     var addresses: List[Int] = [Int(dout.unsafe_ptr())]
     var texts: List[String] = [String("(2, 4)")]
+    var floats: List[Bool] = [True]  # the float32 output: the device publishing pass reads it (no NaN here: unchanged)
     comptime if TARGET_HAS_APPLE_GPU:
         var refused = False
         try:
-            program_device_execute[OPS_DEVICE](sid, pid, dev_srcs, shapes, counts, addresses, texts)
+            program_device_execute[OPS_DEVICE](sid, pid, dev_srcs, shapes, counts, addresses, texts, floats)
         except problem:
             refused = True
             require(String(problem).find("takes CUDA or ROCm device buffers") >= 0,
                     "the Apple device route refused in other words: " + String(problem))
         require(refused, "the Apple device route ran a program on device buffers")
     else:
-        program_device_execute[OPS_DEVICE](sid, pid, dev_srcs, shapes, counts, addresses, texts)
+        program_device_execute[OPS_DEVICE](sid, pid, dev_srcs, shapes, counts, addresses, texts, floats)
         var dev_out = List[Float32](length=_N, fill=Float32(-7.5))
         s[].ex.ctx.enqueue_copy(dst_ptr=dev_out.unsafe_ptr(), src_buf=dout)
         s[].ex.ctx.synchronize()

@@ -6820,7 +6820,8 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
     var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
     if len(attr.owned) == 0 and attr.stride != attr.cols:
         contiguous = List[UInt8](length=count * src_item, fill=UInt8(0))
-        schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1)
+        # (not published: only its reordered copy below leaves, passed once into the caller's dst)
+        schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1, publish=False)
         src = Int(contiguous.unsafe_ptr())
     column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, e.name + "." + e.attributes[which].name)
     _ = nan_canon_words(dst, wanted, count)  # the publishing pass: the one NaN word (core/nan_canon.mojo)

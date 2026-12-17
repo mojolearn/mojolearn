@@ -14,6 +14,23 @@ from autograd.program import PROGRAM_IN_IDS, same_shape, shape_text
 from autograd.program_entries import program_execute_prepare
 from autograd.program_runtime import replay_values, parameter_buffers
 from autograd.cast_ops import OP_CAST_F32, OP_CAST_I32
+from max.gpu import block_dim, block_idx, thread_idx
+from core.nan_canon import NAN_CANON_ON, NAN_CANON_BITS  # lane w451a-audit: a caller's device output, one NaN word
+
+comptime _NAN_TPB = 256
+comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
+
+
+def _nan_word_kernel(words: _U32P, count: Int64):
+    """THE PUBLISHING PASS (core/nan_canon.mojo) over a float32 output in the CALLER'S device array: a word whose bits
+    are a NaN of any payload becomes 0x7FC00000; every other word is untouched. An integer test and an integer store,
+    so no float arithmetic touches the word (NVIDIA rewrites any NaN an arithmetic op returns to 0x7FFFFFFF)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(count):
+        return
+    var w = words.unsafe_load(i)
+    if (w & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+        words.unsafe_store(i, NAN_CANON_BITS)
 
 
 def _words_view(ex: DeviceExec, p: FP, n: Int) raises -> DeviceBuffer[DType.float32]:
@@ -73,7 +90,11 @@ def _device_input(mut ex: DeviceExec, dst: FP, src: CastIn, ids: Bool) raises:
 
 def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     shapes: List[ShapeN], out_counts: List[Int], out_addrs: List[Int], out_texts: List[String],
+    out_floats: List[Bool],
 ) raises:
+    """`out_floats[k]`: output k's caller array holds float32 words (False: int32 words, never read as floats). In
+    `identical` each float output gets the publishing pass on the device after its copy (`_nan_word_kernel`, one
+    launch per float output, in the copy's queue order); `fast` launches nothing."""
     comptime if TARGET_HAS_APPLE_GPU:
         raise Error("ValueError: ops_imported_run_device takes CUDA or ROCm device buffers; on Apple GPUs "
                     + "pass host arrays to ops_imported_run")
@@ -122,6 +143,12 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
             var view = _words_view(s[].ex, src, out_counts[k])
             s[].ex.ctx.enqueue_copy(dst_buf=_foreign_words(s[].ex.ctx, out_addrs[k], out_counts[k]), src_buf=view)
             _ = view^
+            comptime if NAN_CANON_ON:
+                if k < len(out_floats) and out_floats[k]:
+                    s[].ex.ctx.enqueue_function[_nan_word_kernel](
+                        _U32P(unsafe_from_address=out_addrs[k]), Int64(out_counts[k]),
+                        grid_dim=((out_counts[k] + _NAN_TPB - 1) // _NAN_TPB, 1, 1), block_dim=(_NAN_TPB, 1, 1),
+                    )
         # the outputs are written when this returns
         s[].ex.sync()
     except err:
@@ -209,5 +236,8 @@ def program_device_request(addresses: List[Int], words: List[Int]) raises -> Int
         texts.append(text^)
     if cursor != len(words):
         raise Error("native program: unexpected trailing device descriptor words")
-    program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, destinations, texts)
+    # (lane w451a-audit: this request's output descriptors carry no dtype, so no output is read as float32 words here;
+    # the C library's device run, autograd/session_member.mojo `_program_device_run`, passes each output's kind)
+    var floats = List[Bool](length=len(counts), fill=False)
+    program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, destinations, texts, floats)
     return 0
