@@ -96,6 +96,10 @@ any other (`pipeline.mojo`; the reader `pipeline_json.mojo`; the values steps pa
 vocabulary `token_model.mojo`). No file is recognized by its name, its size or its layout. The steps of the two sections
 after this one belong to the same list.
 
+`encode_batch(texts)` and `decode_batch(batch)` give, item for item, what `encode` / `decode` give one item at a time
+(`transformer/hf_tokenizer_core.mojo` `hf_tok_encode_batch` / `hf_tok_decode_batch`): the items shared among the host's
+cores, or one device call per item on a GPU library's device form; the order is kept and a refusal names the item.
+
 | step | options | module |
 | --- | --- | --- |
 | normalizer `NFC`, `NFD`, `NFKC`, `NFKD` | none | `normalize_steps.mojo`, over `impl/unicode_nfc.mojo` |
@@ -175,7 +179,7 @@ a character assigned later has no class, decomposition or composition there (`im
 | step | options | module |
 | --- | --- | --- |
 | model `Unigram` | `vocab` ([token, score] list), `unk_id` (or null), `byte_fallback` | `unigram.mojo` |
-| pre-tokenizer and decoder `Metaspace` | `replacement` (any one character), `prepend_scheme` (`always`, `first`, `never`), `split`; the older `add_prefix_space` and `str_rep` | `metaspace.mojo` |
+| pre-tokenizer and decoder `Metaspace` | `replacement` (any one character), `prepend_scheme` (`always`, `first`, `never`), `split`; the older `add_prefix_space` and `str_rep`; `first` by the reference's rule, the original span of a piece's first byte, after any normalizer (each piece's lead: `step_types.mojo` THE LEAD, `pipeline.mojo` `normalizer_lead`) | `metaspace.mojo` |
 | normalizer `Precompiled` | `precompiled_charsmap` | `precompiled.mojo`, over `impl/grapheme.mojo` |
 | normalizer `Nmt` | none | `nmt_accents.mojo` |
 | normalizer `StripAccents` | none | `nmt_accents.mojo` |

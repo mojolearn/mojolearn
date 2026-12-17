@@ -1595,6 +1595,9 @@ checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/added_raw_f
 # faults-encode-batch-order: transformer/hf_tokenizer_core.mojo:1183 encode_batch joins the texts' ids last first
 # (Tokenizer.encode_batch, every column). Caught by unit 9 (the batch against one call per text). C smoke: none.
 checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/encode_batch_order.patch
+# faults-metaspace-first-lead: tokenizer/pre_steps.mojo:45 only a cut's first piece keeps the lead (Metaspace "first"
+# after a Prepend and a Split, every column). Caught by unit 10 (Prepend "x": "▁ab" is first). C smoke: none.
+checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/metaspace_first_lead.patch
 # faults-ranks-rise-always: tokenizer/impl/ranks.mojo:200 every table is taken to rise (the choice of the GPU's rounds,
 # every column). Caught by test_ranks_rise_is_read_from_the_merges (vocabulary 1, "cdc" = "cd" + "c"). C smoke: none.
 checks/native_tests/bpe_long_word.mojo	tokenizer/sabotage/ranks_rise_always.patch

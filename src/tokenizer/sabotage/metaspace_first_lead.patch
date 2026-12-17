@@ -1,0 +1,9 @@
+diff --git a/tokenizer/pre_steps.mojo b/tokenizer/pre_steps.mojo
+--- a/tokenizer/pre_steps.mojo
++++ b/tokenizer/pre_steps.mojo
+@@ -43,4 +43,4 @@
+     split_by_behavior(begin, end, is_match, behavior, invert, piece_begin, piece_end)
+     for k in range(len(piece_begin)):  # small-loop(one piece's pieces)
+-        dst.add(piece[piece_begin[k] : piece_end[k]], lead - piece_begin[k])
++        dst.add(piece[piece_begin[k] : piece_end[k]], lead if piece_begin[k] == 0 else 0)  # SABOTAGE faults-metaspace-first-lead: only a cut's first piece keeps the lead, as if no normalizer inserted at the start (Metaspace "first", every column)
+

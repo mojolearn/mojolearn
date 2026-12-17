@@ -37,6 +37,8 @@ names and the directory lacks fails.
             against \\p{Punct}, \\G and \\X worked from its source
     unit 9  encode_batch / decode_batch against one call per item (tables and pipeline, every flag), an empty batch,
             a refusal naming the sequence's index
+    unit 10 Metaspace prepend_scheme "first" after normalizers that insert, replace or remove at the start, worked by
+            hand from the reference's span rules (tokenizer/normalizer.rs `prepend`, `replace`, `lrstrip`): the pieces
 
 PARALLEL PLAN: the composed files are independent, one case each; the nine units too; both across the host cores with
 `check_cases`.
@@ -51,7 +53,7 @@ from tokenizer.encoding import string_bytes
 from tokenizer.impl.byte_unicode import spell_bytes
 from tokenizer.impl.regex import RegexScratch, regex_compile, regex_find_all
 from tokenizer.impl.unicode_steps import StepTables
-from tokenizer.pipeline import pipeline_decode
+from tokenizer.pipeline import pipeline_decode, pipeline_pieces
 from tokenizer.post_process import post_encode
 from tokenizer.token_model import TokenModel, SpellingTable, MODEL_BPE
 from transformer.hf_tokenizer_core import (
@@ -59,7 +61,7 @@ from transformer.hf_tokenizer_core import (
     hf_tok_encode_batch, hf_tok_decode_batch,
 )
 
-comptime PIPELINE_UNITS = 10
+comptime PIPELINE_UNITS = 11
 comptime STEP_FAMILY = "tokenizer_steps"
 
 
@@ -656,6 +658,54 @@ def _unit_batch() raises:
         hf_tok_release(t)
 
 
+comptime _FIRST = "{\"type\":\"Metaspace\",\"replacement\":\"\\u2581\",\"prepend_scheme\":\"first\",\"split\":true}"
+comptime _UNK_MODEL = "{\"type\":\"WordLevel\",\"vocab\":{\"[UNK]\":0},\"unk_token\":\"[UNK]\"}"
+
+
+def _first_pieces(normalizer: String, pre: String, text: String, want: List[String], what: String) raises:
+    """The pieces the pre-tokenizer leaves for the model (the file's pipeline, `pipeline_pieces`) against `want`."""
+    var t = _load(_file(normalizer, pre, String("null"), String(""), String(_UNK_MODEL)), True)
+    var pieces = pipeline_pieces(t.pipe.value(), string_bytes(text), True, True)
+    var shown = String()
+    var same = pieces.count() == len(want)
+    for k in range(pieces.count()):  # small-loop(a few pieces)
+        var piece = String(StringSlice(unsafe_from_utf8=Span(pieces.text)[pieces.starts[k] : pieces.end(k)]))
+        shown += "|" + piece
+        if k < len(want) and piece != want[k]:
+            same = False
+    hf_tok_release(t)
+    require(same, what + ": got " + shown)
+
+
+def _unit_first() raises:
+    """Worked by hand from tokenizers 0.22.2 (normalizer.rs): a piece gets the replacement in front under "first"
+    when the original span of its first byte starts at 0 (`offsets_original().0`, a slice's `original_shift`)."""
+    var m = chr(0x2581)
+    # Prepend "x": "x" takes the span of the first character (0, 1), and so does that character (inserted after it):
+    # the Split cuts "x" | "ab cd", and BOTH start at original offset 0, so both are first
+    var split_x = "{\"type\":\"Split\",\"pattern\":{\"String\":\"x\"},\"behavior\":\"Isolated\",\"invert\":false}"
+    _first_pieces(String("{\"type\":\"Prepend\",\"prepend\":\"x\"}"), _sequence(split_x, String(_FIRST)),
+                  String("ab cd"), [m + "x", m + "ab", m + "cd"], "Prepend then a cut inside the first character's span")
+    # Replace "ab" -> "z": the content takes the span of the match's LAST character, "b" (1, 2): not first
+    _first_pieces(String("{\"type\":\"Replace\",\"pattern\":{\"String\":\"ab\"},\"content\":\"z\"}"), String(_FIRST),
+                  String("abc d"), [String("zc"), m + "d"], "Replace over the first two characters")
+    # Replace "a" -> "z": the content takes "a"'s span (0, 1): first
+    _first_pieces(String("{\"type\":\"Replace\",\"pattern\":{\"String\":\"a\"},\"content\":\"z\"}"), String(_FIRST),
+                  String("abc d"), [m + "zbc", m + "d"], "Replace of the first character")
+    # Replace "a" -> "": "b" keeps its span (1, 2): not first
+    _first_pieces(String("{\"type\":\"Replace\",\"pattern\":{\"String\":\"a\"},\"content\":\"\"}"), String(_FIRST),
+                  String("abc"), [String("bc")], "Replace removing the first character")
+    # Strip left: "a" keeps its span (2, 3): not first
+    _first_pieces(String("{\"type\":\"Strip\",\"strip_left\":true,\"strip_right\":false}"), String(_FIRST),
+                  String("  ab"), [String("ab")], "Strip removing the white space before the first character")
+    # Lowercase: one character in, one out: first
+    _first_pieces(String("{\"type\":\"Lowercase\"}"), String(_FIRST), String("AB c"), [m + "ab", m + "c"],
+                  "Lowercase keeps the start")
+    # no normalizer, a Split before: only the piece at offset 0 is first
+    _first_pieces(String("null"), _sequence(split_x, String(_FIRST)), String("axb"), [m + "a", String("x"), String("b")],
+                  "a cut with nothing inserted")
+
+
 def _unit(unit: Int) raises:
     if unit == 0:
         _unit_regex()
@@ -675,6 +725,8 @@ def _unit(unit: Int) raises:
         _unit_merges()
     elif unit == 9:
         _unit_batch()
+    elif unit == 10:
+        _unit_first()
     else:
         _unit_library()
 
