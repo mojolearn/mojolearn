@@ -464,6 +464,16 @@ func packText(texts []string) ([]byte, error) {
 	return packed, nil
 }
 
+// anyNul is whether one of texts holds a NUL byte (a TEXTS value then travels as a TREE list of TEXT leaves: pack).
+func anyNul(texts []string) bool {
+	for _, s := range texts { // small-loop(the caller's texts, one scan each)
+		if strings.IndexByte(s, 0) >= 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // splitText is the values of a TEXT buffer the core wrote (each followed by a NUL byte), as Labels.
 func splitText(buf []byte) Labels {
 	var out Labels
@@ -1199,8 +1209,8 @@ func IntegerMatrix(m *Matrix[int64]) Value {
 }
 
 // Texts is a list of texts (Python's list of str: a categories list, a partial fit's text classes, the
-// input_features of get_feature_names_out): MOJOLEARN_VALUE_TEXTS. A text holding a NUL byte is refused when the
-// value is sent.
+// input_features of get_feature_names_out, a tokenizer's encode_batch texts): MOJOLEARN_VALUE_TEXTS. When a text holds
+// a NUL byte the list is sent as a TREE list of TEXT leaves with their lengths instead (pack), as Python sends it.
 func Texts(v ...string) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_TEXTS, integer: int64(len(v)), texts: v}
 }
@@ -1676,19 +1686,25 @@ func pack(keys []string, values []Value) (*packed, error) {
 		if keys != nil {
 			p.keys[i] = keyCString(keys[i]) // interned: not freed with the call's strings
 		}
+		// A TEXT value travels NUL-ended (C.CString would cut it at a NUL in silence) and a TEXTS value's items end at
+		// their NULs: a text holding a NUL byte travels instead as a TREE of TEXT leaves, each with its length
+		// (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it. The core takes it where it can (a
+		// tokenizer's text) and refuses it in its own words elsewhere.
+		if v.kind == C.MOJOLEARN_VALUE_TEXT && strings.IndexByte(v.text, 0) >= 0 {
+			v = Value{kind: treeRootKind, list: []Value{v}}
+		} else if v.kind == C.MOJOLEARN_VALUE_TEXTS && anyNul(v.texts) {
+			leaves := make([]Value, len(v.texts))
+			for k, s := range v.texts { // small-loop(the caller's texts, one leaf each)
+				leaves[k] = Str(s)
+			}
+			v = Value{kind: treeListKind, list: leaves}
+		}
 		p.kinds[i] = C.int64_t(v.kind)
 		if v.bools {
 			p.kinds[i] |= C.MOJOLEARN_VALUE_BOOLS // lane wiring-rows: a boolean mask's 0 / 1 elements
 		}
 		p.numbers[i] = C.double(v.number)
 		p.integers[i] = C.int64_t(v.integer)
-		if v.kind == C.MOJOLEARN_VALUE_TEXT && strings.IndexByte(v.text, 0) >= 0 {
-			// thin2-g1: a TEXT parameter travels NUL-ended (C.CString would cut it there in silence): refused, as the
-			// C++ and Rust packers do (inside a nested value a TEXT leaf carries its length and travels whole)
-			p.free()
-			return nil, newError("ValueError", "mojolearn: a text value holds a NUL byte, which a text passed to the "+
-				"library cannot hold")
-		}
 		if v.hasText {
 			p.texts[i] = p.cstring(v.text)
 		}
