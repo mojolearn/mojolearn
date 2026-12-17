@@ -6318,10 +6318,12 @@ func shapedField(name string, rank, rows, cols, dt C.int64_t, shape []C.int64_t,
 			}
 		}
 		if rank == 0 {
-			// adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 is ONE string (Sequential.layers' name)
-			n := 0
-			for n < len(text) && text[n] != 0 {
-				n++
+			// adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 is ONE string (Sequential.layers' name):
+			// its byte count less the one NUL that ends it, a NUL inside kept (a decoded text may hold one; it was cut
+			// at its first NUL)
+			n := len(text)
+			if n > 0 && text[n-1] == 0 {
+				n--
 			}
 			return TextValue(string(text[:n])), nil
 		}
