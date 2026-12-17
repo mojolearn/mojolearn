@@ -370,6 +370,50 @@ def _seed_keep(entry: MemberStatePtr):
     member_state_hold_more(entry, want)
 
 
+def _seed_marks_deep(src: MemberStatePtr, dst: MemberStatePtr):
+    """The copy at `dst` of the state at `src` (a clone, made from settings whose bytes hold the integers) names its
+    source's RandomStreams again AT EVERY DEPTH (core/seed_stream.mojo HOW A VALUE SAYS IT): its own values, grid and
+    kept copies (`seed_marks_copy`), then each nested state its values or its kept copies name that is a copy of the
+    source's (same parameter, same position, another handle), depth first, so a clone of three or more nested
+    meta-estimators shares the streams of the deepest estimator too; each copy then holds its streams. A nested handle
+    the copy shares with the source is the source's, marked already. Never raises; nothing for a source given none."""
+    if src[].record.seeds == 0:
+        return
+    seed_marks_copy(src[].record, dst[].record)
+    var from_handles = List[Int]()
+    var to_handles = List[Int]()
+    for k in range(len(src[].record.values)):  # small-loop(the source's named values)
+        var at = _seed_at(dst[].record.keys, src[].record.keys[k])
+        if at >= 0:
+            _seed_pairs(src[].record.values[k], dst[].record.values[at], from_handles, to_handles)
+    for u in range(min(len(src[].record.nested_values), len(dst[].record.nested_values))):  # small-loop(kept copies)
+        for k in range(len(src[].record.nested_values[u])):  # small-loop(one kept copy's named values)
+            var at = _seed_at(dst[].record.nested_keys[u], src[].record.nested_keys[u][k])
+            if at >= 0:
+                _seed_pairs(src[].record.nested_values[u][k], dst[].record.nested_values[u][at], from_handles,
+                            to_handles)
+    for p in range(len(from_handles)):  # small-loop(the nested copies: one to a few; this function again, a level down)
+        try:
+            var s = member_state_find_held(from_handles[p])
+            var d = member_state_find_held(to_handles[p])
+            if s[].record.seeds != 0:
+                _seed_marks_deep(s, d)
+        except:
+            pass  # (a state its maker freed: the copy keeps what it was given)
+    _seed_keep(dst)
+
+
+def _seed_pairs(src: SchemaValue, dst: SchemaValue, mut from_handles: List[Int], mut to_handles: List[Int]):
+    """The pairs of nested states two values name at the same position, a copy's handle differing from its source's,
+    appended (a leaf of `_seed_marks_deep`: it calls nothing back)."""
+    if src.kind != SCHEMA_VALUE_ESTIMATOR and src.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+        return
+    for i in range(min(len(src.handles), len(dst.handles))):  # small-loop(one value's nested states)
+        if src.handles[i] > 0 and dst.handles[i] > 0 and src.handles[i] != dst.handles[i]:
+            from_handles.append(Int(src.handles[i]))
+            to_handles.append(Int(dst.handles[i]))
+
+
 def _meta_nested_copies(entry: MemberStatePtr, mut want: List[Int], metas: List[Int]) -> List[Int]:
     """THE META'S OWN COPIES OF ITS NESTED META-ESTIMATORS' NESTED ESTIMATORS (lane w50-core for a search's META base;
     w51-native for every nested meta-estimator, `member_state_hold_callers`): for each position `u` of `metas`, each
@@ -452,14 +496,17 @@ def _base_copy(handle: Int, settings_only: Bool = False) -> Int:
         if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
                 or fam == MEMBER_FAMILY_EXPLAIN):
             return 0
+        var handle = 0
         if src[].record.fitted and not settings_only:
             # (lane w62a-audit: the source's fitted shape, kept by a META copy: it answers n_features_in_)
-            return seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
-                                          src[].state, src[].record.labels, src[].record.fitted_shape,
-                                          src[].record.y_dtype)
-        var made = meta_clone(src[].plan, src[].record, src[].state)
-        seed_marks_copy(src[].record, made.record)  # (one compare for a source given no stream)
-        return member_state_mint_made(made^)
+            handle = seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
+                                            src[].state, src[].record.labels, src[].record.fitted_shape,
+                                            src[].record.y_dtype)
+        else:
+            handle = member_state_mint_made(meta_clone(src[].plan, src[].record, src[].state))
+        if handle > 0 and src[].record.seeds != 0:
+            _seed_marks_deep(src, member_state_find(handle))  # (one compare for a source given no stream)
+        return handle
     except:
         return 0
 
