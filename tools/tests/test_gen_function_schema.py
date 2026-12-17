@@ -1175,6 +1175,20 @@ def test_wave1_estimator_and_gpu_cases(repo, monkeypatch):
                                    "same_as": {"method": "fit"}}]}))
     del gen._PROBLEMS[:]
     assert fn.load_estimator_cases(gen, [f]) == [] and any("no served schema estimator" in x for x in gen._PROBLEMS)
+    # a make that omits a REQUIRED constructor parameter is refused (parallel_ensemble.fit_feature_freq's
+    # ExperimentalTwoLevelFeatureFreq without sources reached verify as Python's missing-argument TypeError)
+    monkeypatch.setattr(fn, "_ESTIMATORS", {"Est": {"name": "Est", "params": [
+        {"name": "alpha"}, {"name": "sources", "required": True}], "methods": [{"name": "fit"}]}})
+    (repo / "capi" / "tests" / "function_estimator_cases_t.json").write_text(json.dumps({
+        "fixtures": {"X": {"dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 2.0]}},
+        "cases": [{"function": "par.fit_par", "column": "gpu", "fixture": "x.py:1",
+                   "make": {"estimator": "Est", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]},
+                   "values": [{"key": "devices", "kind": "integers", "integers": [0]}],
+                   "arrays": [{"key": "X", "fixture": "X"}],
+                   "same_as": {"method": "fit", "arrays": [{"key": "X", "fixture": "X"}]}}]}))
+    del gen._PROBLEMS[:]
+    assert fn.load_estimator_cases(gen, [f]) == [] and any("required sources" in x for x in gen._PROBLEMS), \
+        gen._PROBLEMS
     g = good()
     checked(g)
     (repo / "capi" / "tests" / "function_gpu_cases_t.json").write_text(json.dumps({"cases": [
