@@ -29,6 +29,7 @@ from std.memory import bitcast
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.damaged_bytes import damaged_cases
 from core.admission_array import admission_array, admission_item_bytes, ADMIT_STRIDED_WORDS
+from core.admission_array import admission_dst_described, ADMIT_LAYOUT_COLUMN_MAJOR
 from core.admission_table import table_admit
 from core.arrow_table_plan import arrow_column_strided, table_numeric_array
 from core.category_map import category_keys_from_arrow_text, CategoryKeyPtr
@@ -198,6 +199,43 @@ def test_hand_admission_array() raises:
     _ = len(d3)
     _ = len(values)
 
+
+
+def test_hand_dst_described() raises:
+    """A dst given as a writable descriptor (core/admission_array.mojo `admission_dst_described`, the C root's
+    `_dst_described`; lane w461a): the valid C- and F-dense matrices and a NULL of no elements are taken as before; a
+    count that wraps (2^32 x 2^32: was 0, so the NULL test passed and the write was sized by it) is refused."""
+    var values: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    var data = Int(values.unsafe_ptr())
+    var rows = -1
+    var cols = -1
+    var shape: List[Int] = [3, 2]
+    var c_st: List[Int] = [16, 8]
+    var dc = _desc(data, MEMBER_F64, shape, c_st)
+    var word = admission_dst_described(Int(dc.unsafe_ptr()), String("output 0"), rows, cols)
+    require(word == MEMBER_F64 and rows == 3 and cols == 2, "a C-dense 3 x 2 dst")
+    var f_st: List[Int] = [8, 24]
+    var df = _desc(data, MEMBER_F64, shape, f_st)
+    word = admission_dst_described(Int(df.unsafe_ptr()), String("output 0"), rows, cols)
+    require(word == (MEMBER_F64 | ADMIT_LAYOUT_COLUMN_MAJOR) and rows == 3 and cols == 2, "an F-dense 3 x 2 dst")
+    var none: List[Int] = [0, 2]
+    var dn = _desc(0, MEMBER_F64, none, c_st)
+    word = admission_dst_described(Int(dn.unsafe_ptr()), String("output 0"), rows, cols)
+    require(word == MEMBER_F64 and rows == 0 and cols == 2, "a NULL dst of no rows is taken")
+    var wide: List[Int] = [4294967296, 4294967296]
+    var w_st: List[Int] = [34359738368, 8]
+    var dw = _desc(data, MEMBER_F64, wide, w_st)
+    var got = String("(taken)")
+    try:
+        _ = admission_dst_described(Int(dw.unsafe_ptr()), String("output 0"), rows, cols)
+    except e:
+        got = String(e)
+    require(got.find("larger than any memory") >= 0, "a dst whose count wraps: " + got)
+    _ = len(dc)
+    _ = len(df)
+    _ = len(dn)
+    _ = len(dw)
+    _ = len(values)
 
 # ---- the table X (core/admission_table.mojo): table words + two pieces (NUMBERS, CELLS)
 

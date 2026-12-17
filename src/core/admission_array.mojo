@@ -1281,3 +1281,41 @@ def admission_accept_of_function_dtypes(bits: Int) -> Int:
         accept |= 1 << ADMIT_DTYPE_BOOL
     return accept
 
+
+
+def admission_dst_described(desc: Int, what: String, mut rows: Int, mut cols: Int) raises -> Int:
+    """A dst given as a WRITABLE `mojolearn_strided` descriptor (lane core12; moved here from the C root's
+    `_dst_described` by lane w461a so a native check can ask it): rank 0, 1 or 2, in native byte order, laid out C-dense
+    (a size-1 axis of any stride) or, for a matrix, F-dense; its extents into `rows` and `cols`, and the dst's word
+    answered (the descriptor's dtype, with ADMIT_LAYOUT_COLUMN_MAJOR when F-dense). Any other layout, a negative extent,
+    a count or byte size that wraps, and a NULL with elements are refused in words before anything is written. Once per
+    described dst."""
+    var w = _WordsP(unsafe_from_address=desc)
+    var data = Int(w[0])
+    var dtype = Int(w[1])
+    var rank = Int(w[2])
+    var item = admission_item_bytes(dtype)
+    if rank < 0 or rank > 2 or item == 0 or Int(w[4]) != 0:
+        raise Error("ValueError: mojolearn core C API: " + what + " is a described array of rank " + String(rank)
+            + " and dtype " + String(dtype) + " (flags " + String(Int(w[4])) + "): a dst is rank 0, 1 or 2 of a "
+            + "MOJOLEARN_DTYPE_* in native byte order")
+    rows = Int(w[6]) if rank >= 1 else 1
+    cols = Int(w[7]) if rank == 2 else 1
+    if rows < 0 or cols < 0:
+        raise Error("ValueError: mojolearn core C API: " + what + " has a negative extent")
+    # lane w461 (safe input): the elements and bytes the core writes cannot wrap (a wrapped product passed the NULL
+    # test below and sized the write). Proven before the layout compares below, whose `cols * item` and `rows * item`
+    # are then at most this product
+    var elements = checked_mul(rows, cols, "a dst's extents")
+    _ = checked_mul(elements, item, "a dst's byte count")
+    var s0 = Int(w[14])
+    var s1 = Int(w[15])
+    var c_dense = (rank == 0) or (rank == 1 and (rows <= 1 or s0 == item)) or (
+        rank == 2 and (cols <= 1 or s1 == item) and (rows <= 1 or s0 == cols * item))
+    var f_dense = rank == 2 and (rows <= 1 or s0 == item) and (cols <= 1 or s1 == rows * item)
+    if not c_dense and not f_dense:
+        raise Error("ValueError: mojolearn core C API: " + what + " is a strided view the core does not write "
+            + "through: give a C- or Fortran-contiguous array")
+    if data == 0 and elements > 0:
+        raise Error("ValueError: mojolearn core C API: " + what + " is NULL with " + String(elements) + " elements")
+    return dtype if c_dense else (dtype | ADMIT_LAYOUT_COLUMN_MAJOR)

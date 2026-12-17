@@ -371,6 +371,19 @@ static void lm1b_token_bytes(void) {
                 "from_token_bytes(['a', 'b'])");
         EXPECT_TEXT("TypeError: encode_bytes takes bytes; use encode for str");
     }
+    /* lane w461a (safe input): an item length that would carry the items' running offset past int64 is refused in
+       words before that item is read (before: the wrapped offset addressed bytes before the buffer) */
+    {
+        const int64_t long_lengths[2] = {1, INT64_MAX};
+        const int64_t *lhandles[1] = {long_lengths};
+        int64_t lintegers[1] = {2};
+        int64_t none = 0;
+        REFUSED(mojolearn_estimator_new_with_handles("BpeTokenizer.from_token_bytes", 1, keys, kinds, numbers,
+                                                     lintegers, texts, NULL, lhandles, &family, &none),
+                "from_token_bytes with an item length past int64");
+        CHECK(strstr(last_error(), "is BYTES with a negative or overflowing length at item 1") != NULL,
+              "from_token_bytes with an item length past int64: %s", last_error());
+    }
     /* TrainedBpeVocabulary(tokens, merges, stats) by name: the merges and stats as given */
     const char *vkeys[3] = {"tokens", "merges", "stats"};
     int64_t vkinds[3] = {MOJOLEARN_VALUE_BYTES, MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_TEXT};

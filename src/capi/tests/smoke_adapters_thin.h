@@ -130,6 +130,20 @@ static void smoke_adapters_thin_digest(void) {
     static const char mixed_texts[] = "\0" "a\0b\0" "\0" "";
     at_digest_same("['a\\0b', True, 0.5]", "l3;s610062;Tf3fe0000000000000", 4, mixed_words, mixed_doubles,
                    mixed_texts);
+    /* lane w461a (safe input): a TEXT node whose stated length would carry the next node's offset past int64 is
+       refused in words before anything is reserved or read (before: the length reserved its whole claim, then the
+       wrapped offset addressed text before the buffer) */
+    {
+        const int64_t long_words[6] = {MOJOLEARN_TREE_LIST | (2 << 8), 0, MOJOLEARN_VALUE_TEXT, 4,
+                                       MOJOLEARN_VALUE_TEXT, INT64_MAX};
+        const double long_doubles[3] = {0, 0, 0};
+        static const char long_texts[] = "\0" "a\0b\0" "x";
+        char out[64];
+        int64_t rc = at_digest(NULL, 3, long_words, long_doubles, long_texts, out, (int64_t)sizeof out);
+        CHECK(rc != 0, "a TREE text node of length INT64_MAX after another text was not refused");
+        CHECK(strstr(last_error(), "states a text length past any buffer") != NULL,
+              "a TREE text node of length INT64_MAX: %s", last_error());
+    }
     smoke_adapters_thin_child_counts();
 }
 

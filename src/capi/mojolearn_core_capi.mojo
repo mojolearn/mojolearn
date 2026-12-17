@@ -373,11 +373,10 @@ from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matr
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
 from core.member_array_block import member_array_device_method, member_array_block_from_base
 from core.member_array_block import member_array_extents_check  # lane w461 (safe input): an admit method's dst block
-from core.checked_size import checked_mul  # lane w461 (safe input): a described dst's size cannot wrap
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, admission_rank_text, admission_x_ranks, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN,
-    ADMIT_ACCEPT_CORE_REALS, admission_item_bytes,  # (lane core12: a described dst's element size)
+    ADMIT_ACCEPT_CORE_REALS, admission_dst_described,  # (lane core12 / w461a: a described dst)
     ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2,
     admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
     ADMIT_STRIDED_EPOCH_RATA_DIE, ADMIT_DTYPE_F16,
@@ -1272,40 +1271,13 @@ comptime _NAMED_MAX = 16777216
 
 def _dst_described(desc: Int, what: String) raises -> MemberMatrix:
     """Lane core12 (last-g2 FOR core 5; was Julia `_out_dst`'s eltype / size / PermutedDimsArray tests): a dst given as
-    a WRITABLE `mojolearn_strided` descriptor (MOJOLEARN_LAYOUT_STRIDED in its dtype word): rank 0, 1 or 2, in native
-    byte order, laid out C-dense (a size-1 axis of any stride) or, for a matrix, F-dense (written column-major,
-    MEMBER_LAYOUT_COLUMN_MAJOR), its dtype the descriptor's; the core's dtype and shape checks of the call then apply
-    to it as to a dense dst. Any other layout is refused in words before anything is written (the core does not
-    write through other strides). Once per described dst."""
-    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
-    var data = Int(w[0])
-    var dtype = Int(w[1])
-    var rank = Int(w[2])
-    var item = admission_item_bytes(dtype)
-    if rank < 0 or rank > 2 or item == 0 or Int(w[4]) != 0:
-        raise Error("ValueError: mojolearn core C API: " + what + " is a described array of rank " + String(rank)
-            + " and dtype " + String(dtype) + " (flags " + String(Int(w[4])) + "): a dst is rank 0, 1 or 2 of a "
-            + "MOJOLEARN_DTYPE_* in native byte order")
-    var rows = Int(w[6]) if rank >= 1 else 1
-    var cols = Int(w[7]) if rank == 2 else 1
-    if rows < 0 or cols < 0:
-        raise Error("ValueError: mojolearn core C API: " + what + " has a negative extent")
-    var s0 = Int(w[14])
-    var s1 = Int(w[15])
-    var c_dense = (rank == 0) or (rank == 1 and (rows <= 1 or s0 == item)) or (
-        rank == 2 and (cols <= 1 or s1 == item) and (rows <= 1 or s0 == cols * item))
-    var f_dense = rank == 2 and (rows <= 1 or s0 == item) and (cols <= 1 or s1 == rows * item)
-    if not c_dense and not f_dense:
-        raise Error("ValueError: mojolearn core C API: " + what + " is a strided view the core does not write "
-            + "through: give a C- or Fortran-contiguous array")
-    # lane w461 (safe input): the elements and bytes the core writes cannot wrap (a wrapped product passed the NULL
-    # test below and sized the write); once per described dst
-    var elements = checked_mul(rows, cols, "a dst's extents")
-    _ = checked_mul(elements, item, "a dst's byte count")
-    if data == 0 and elements > 0:
-        raise Error("ValueError: mojolearn core C API: " + what + " is NULL with " + String(elements) + " elements")
-    var word = dtype if c_dense else (dtype | MEMBER_LAYOUT_COLUMN_MAJOR)
-    return _view(data, rows, cols, word)
+    a WRITABLE `mojolearn_strided` descriptor (MOJOLEARN_LAYOUT_STRIDED in its dtype word); its rule (rank 0 .. 2, native
+    byte order, C- or F-dense, no wrapping size, no NULL with elements) is core/admission_array.mojo
+    `admission_dst_described` (lane w461a: moved there so a native check asks it). Once per described dst."""
+    var rows = 0
+    var cols = 0
+    var word = admission_dst_described(desc, what, rows, cols)
+    return _view(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[0]), rows, cols, word)
 
 
 def _bad_matrix(name: String, data: Int, rows: Int, cols: Int) -> String:
@@ -5528,7 +5500,14 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     # thin-core audit (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node whose word 2
                     # is its byte length + 1: exactly that many bytes (a NUL among them kept), then the NUL that ends
                     # it in the buffer. One compare for every other node
-                    var raw = List[UInt8](capacity=stated)
+                    # lane w461a (safe input): the next node's offset cannot wrap (it addressed text before the
+                    # buffer), and the stated length reserves no more than a first block: the list grows as the bytes
+                    # are read (a hostile length allocated its whole claim before one byte was read). One compare per
+                    # text node, no call; the refusal text is built only when raising
+                    if stated > Int.MAX - t_offset:
+                        return _Named.refused(what + ": " + named[i] + ": node " + String(k) + " of the TREE states "
+                            + "a text length past any buffer")
+                    var raw = List[UInt8](capacity=min(stated, 4096))
                     var t_src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=t_texts + t_offset)
                     for b in range(stated - 1):  # small-loop(the bytes of one text node)
                         raw.append(t_src[b])
