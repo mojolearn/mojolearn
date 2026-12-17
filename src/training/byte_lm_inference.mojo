@@ -27,9 +27,10 @@ and, by the identical contract, the CPU column's (verify: identity.byte-lm-infer
 twins on every GPU column).
 
 LIFETIME: `byte_inference_open` (operation 13) returns the address of a heap session; the member's state owns it
-(training/byte_lm_member.mojo LmInferenceCell.session) and frees it with `byte_inference_close` (operation 16) when
-the state is freed or its parameters are replaced. One caller uses a state at a time (capi/mojolearn_core.h
-THREADS), as with the cell's other kept buffers.
+(training/byte_lm_member.mojo LmInferenceCell.device, a ByteCoreInference) and frees it with `byte_inference_close`
+(operation 16) when the state is freed, its parameters are replaced or it is closed (the next call opens a new one).
+One caller uses a state at a time (capi/mojolearn_core.h THREADS), as with the cell's other kept buffers; every
+operation runs under the device-work lock (member_call's, or the close's own: a free takes no other lock).
 
 SECOND BINARY: compiled into every GPU column's library (its trainer dispatch, training/byte_lm_native_dispatch.mojo).
 Each session is its caller's heap object, so two libraries never share one; the one process-wide word is the upload
@@ -45,6 +46,7 @@ from core.neural_context import neural_ctx
 from core.device_scan import device_first_token_oob
 from training.byte_lm_config import ByteConfig, byte_loss_unignored
 from core.nan_canon import NAN_CANON_BITS
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from training.byte_lm import (
     byte_dims, _block_weights_dev, _param_dev_view, byte_require_tokens_device, _require_profile,
     _byte_validate_allocations,
@@ -204,8 +206,15 @@ def byte_inference_close(address: Int) raises:
     if address == 0:
         raise Error("byte LM inference: close takes one open session")
     var owner = _SessionPtr(unsafe_from_address=address)
+    # audit w452a: THE DEVICE-WORK LOCK around the frees and the wait on the process context (core/device_work_lock.mojo;
+    # the trainer's session entry holds it the same way, training/byte_lm_session_entry.mojo). A model's free
+    # (mojolearn_member_free takes no lock: core/process_lock.mojo) reached this with none held, so freeing one model
+    # while another thread ran a model on the same context enqueued and waited beside that thread's work. A nested
+    # level when the caller already holds it (close, load_parameters: inside member_call)
+    var hold = DeviceWorkHold(device_work_entry())
     owner.unsafe_deinit_pointee()
     owner.free()
+    hold.give()
 
 
 def byte_inference_logits(address: Int, tokens: Int, output: Int, lengths_address: Int, answer: Int, batch: Int,
