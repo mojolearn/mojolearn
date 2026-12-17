@@ -396,13 +396,22 @@ READINGS = {"estimator", "estimator_list", "param_grid", "scorer", "cv", "progra
             "tensor", "hook", "named_arrays", "held_arrays"}
 
 
+#: (2026-12-17) a list by its items (plan.list_items) and the Value that gives it (was "list of numbers" for every
+#: list: a tokenizer's texts or decode_batch's id lists were documented as numbers)
+LIST_WORDS = {"number": "list of numbers (Value::numbers; a whole-number list takes each whole double as that integer)",
+              "text": "list of texts (Value::texts)",
+              "integer_lists": "list of lists of whole numbers (Value::list of Value::list of int leaves: one TREE)",
+              "any": "list (any Value: Value::list, Value::tuple, Value::integers, ...)"}
+
+
 def value_doc(p):
     parts = str(p["value"]).split("|")
     unknown = [x for x in parts if x not in VALUE_WORDS]
     if unknown:
         raise Refused("cpp_template: parameter %s has value type %s: no C++ form for %s"
                       % (p["name"], p["value"], ", ".join(unknown)))
-    return " or ".join(VALUE_WORDS[x] for x in parts)
+    items = plan.list_items(p)
+    return " or ".join(LIST_WORDS[items] if x == "list" and items else VALUE_WORDS[x] for x in parts)
 
 
 def reading(p):

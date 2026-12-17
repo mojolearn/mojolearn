@@ -2285,6 +2285,8 @@ def estimator_go(names, e):
         # thin6-g1's keyword table <T><Method>Keywords.)
         keyed = [p for p in m.get("params", []) if param_fields(p, True)]
         call_made = {p["name"] for p in keyed}
+        # (2026-12-17) every required keyword is typed (a positional argument or an Args field): never left out
+        plan.check_required_given(LANG, owner, m.get("params"), call_made)
         own_form = m["call_form"] == "admit" or self_answer(m)
         positional_names = {p["name"] for p in positional_params(m, call_made)} if own_form else set()
         args_name = prefix + "Args"
@@ -2637,6 +2639,7 @@ def function_go(names, f):
     if filled:
         return filled_function_go(names, f, go, var, filled)
     options, made = option_funcs(names, go, "function %s" % f["path"], f["params"], "Option", "With")
+    plan.check_required_given(LANG, "function %s" % f["path"], f["params"], set(made))  # (2026-12-17)
     # adapters4 (genfix4 G4-1): a list output is keyed on "list" / "per_item" only (plan `item_list_outputs`); an
     # output of one RESULT field per key ("fields_by_key", dtype "as_item") is read into its Fields (`byKey`)
     lists = bool(f["item_list_outputs"])

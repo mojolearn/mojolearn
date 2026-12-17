@@ -1140,9 +1140,22 @@ def value_type(p):
             ty, expr = SCALARS[other]
             return ("Option<%s>" % ty,
                     "match %%(v)s { Some(v) => %s, None => Value::None }" % (expr % {"v": "v"}))
+    if v == "list" and p.get("items") in RUST_LISTS:
+        # (2026-12-17) a list by its items (plan.list_items): every list was &[f64], so a tokenizer's texts or
+        # decode_batch's id lists could not be given through their setter
+        return RUST_LISTS[p["items"]]
     if v in ("tuple", "list"):
         return ("&[f64]", "Value::Numbers(%(v)s.to_vec())")
     return ("impl Into<Value>", "%(v)s.into()")
+
+
+#: (2026-12-17) a list param by its items (plan.list_items) -> (Rust argument type, its Value); "number" stays &[f64]
+RUST_LISTS = {
+    "text": ("&[&str]", "Value::texts(%(v)s)"),
+    "integer_lists": ("&[&[i64]]", "Value::List(%(v)s.iter().map(|r| Value::List(r.iter().map(|&x| Value::Int(x))"
+                                   ".collect())).collect())"),
+    "any": ("impl Into<Value>", "%(v)s.into()"),
+}
 
 
 # ---- estimators.rs ---------------------------------------------------------------------------------------------
@@ -1180,9 +1193,17 @@ def keywords_doc(m, indent):
         return []
     out = ["%s///" % indent, "%s/// Its keywords (through [`Options::keyword`]; the core checks them):" % indent]
     for q in params:
-        out.append("%s/// - `%s` (%s, default `%s`): %s" % (indent, q["name"], q["value"], default_shown(q),
-                                                         md_text(q["doc"])))
+        out.append("%s/// - `%s` (%s%s, default `%s`): %s" % (indent, q["name"], q["value"],
+                                                           RUST_LIST_HELP.get(q.get("items"), ""), default_shown(q),
+                                                           md_text(q["doc"])))
     return out
+
+
+#: (2026-12-17) how a list keyword is given, by its items (plan.list_items), in the method's keyword list
+RUST_LIST_HELP = {"number": ": `Value::Numbers` (a whole-number list takes each whole double as that integer)",
+                  "text": ": `Value::texts`",
+                  "integer_lists": ": `Value::List` of `Value::List` of `Value::Int` (one TREE)",
+                  "any": ": any `Value` (`Value::List`, `Value::Tuple`, `Value::integers`, ...)"}
 
 
 class Names:
@@ -2023,6 +2044,9 @@ def estimator_rs(e):
     # which the macro expands to the same `pub fn ident(mut self, value: Type) -> Self` the template wrote whole before
     # (same public API and rustdoc; 6 lines per setter -> its doc and one row)
     out += ["    crate::runtime::setters! {"]
+    # (2026-12-17) every required parameter has a setter (or the builder's `set` by name): plan.check_required_given
+    plan.check_required_given(LANG, "constructor %s" % core, e["params"],
+                              {p["name"] for p in e["params"] if value_type(p) is not None})
     for p in e["params"]:
         typed = value_type(p)
         if typed is None:
