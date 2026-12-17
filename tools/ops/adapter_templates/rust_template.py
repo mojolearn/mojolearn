@@ -1464,6 +1464,10 @@ def method_forms_doc(m):
     and, below it, its outputs' texts (the schema's output "doc"; its keywords' are on the `_with` form,
     `keywords_doc`)."""
     out = ["    /// %s" % md_text(m["doc"])] if m.get("doc") else []
+    arrays = [a for a in m.get("arrays") or [] if a.get("doc")]
+    if arrays:
+        out += ["    ///", "    /// Its arrays (through [`Options::array`]):"]
+        out += ["    /// - `%s`: %s" % (a["name"], md_text(a["doc"])) for a in arrays]
     outs = [o for o in m.get("outputs") or [] if o.get("doc")]
     if outs:
         out += ["    ///", "    /// Its outputs:"]

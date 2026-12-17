@@ -671,7 +671,8 @@ def method_value_help(m, indent="            "):
     """(2026-12-16) The help lines below a method's H1 line: each keyword with its text, type and default
     (`param_doc`), each output with its text (the schema's param and output "doc"), as `help obj.method` shows
     them; comment lines of at most 120 characters. [] when none carries a text."""
-    texts = ["%s: %s" % (p["name"], param_doc((), (), p)) for p in m.get("params") or [] if p.get("doc")]
+    texts = ["%s: %s" % (a["name"], doc_line(a["doc"])) for a in m.get("arrays") or [] if a.get("doc")]
+    texts += ["%s: %s" % (p["name"], param_doc((), (), p)) for p in m.get("params") or [] if p.get("doc")]
     texts += ["Returns %s: %s" % (o["name"], doc_line(o["doc"])) for o in m.get("outputs") or [] if o.get("doc")]
     lines = []
     for text in texts:  # driver-loop: over the method's documented values (generation time)

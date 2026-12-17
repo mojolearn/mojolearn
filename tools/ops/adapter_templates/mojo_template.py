@@ -825,6 +825,10 @@ def mojo_forms_doc(m):
                                    json.dumps(p.get("default"))),
                                mojo_doc_text(p["doc"]).rstrip("."))
             for p in m.get("params") or [] if p.get("doc")]
+    arrays = ["`%s`: %s" % (a["name"], mojo_doc_text(a["doc"]).rstrip("."))
+              for a in m.get("arrays") or [] if a.get("doc")]
+    if arrays:
+        extra += " Arrays: " + "; ".join(arrays) + "."
     if keys:
         extra += " Keywords: " + "; ".join(keys) + "."
     outs = ["`%s`: %s" % (o["name"], mojo_doc_text(o["doc"]).rstrip("."))

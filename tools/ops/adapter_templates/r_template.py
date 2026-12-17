@@ -308,9 +308,11 @@ def methods_section(e):
     for m in e.get("offered_methods") or []:  # driver-loop: over the model's methods (generation time)
         mp = _method_of(m)
         parts = [rd_text(doc_line(m["doc"]))] if m.get("doc") else []
-        keys = ["\\code{%s}: %s (%s)." % (rd_text(p["name"]), rd_text(doc_line(p["doc"]).rstrip(".")),
-                                           rd_text(default_doc(p)))
-                for p in mp.get("params") or [] if p.get("doc")]
+        keys = ["\\code{%s}: %s." % (rd_text(a["name"]), rd_text(doc_line(a["doc"]).rstrip(".")))
+                for a in mp.get("arrays") or [] if a.get("doc")]
+        keys += ["\\code{%s}: %s (%s)." % (rd_text(p["name"]), rd_text(doc_line(p["doc"]).rstrip(".")),
+                                            rd_text(default_doc(p)))
+                 for p in mp.get("params") or [] if p.get("doc")]
         if keys:
             parts.append("Arguments: " + " ".join(keys))
         outs = ["\\code{%s}: %s" % (rd_text(o["name"]), rd_text(doc_line(o["doc"])))

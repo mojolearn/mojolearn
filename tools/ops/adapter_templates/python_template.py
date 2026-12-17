@@ -2025,6 +2025,7 @@ def block_method_lines(e, m):
                 if not a.get("dict_of") and not a.get("held"):
                     doc.append("        %s : array (%s)%s" % (a["name"], "/".join(a.get("dtypes") or ("F32",)),
                                                               ", optional" if a.get("optional") else ""))
+                    doc += wrap(a.get("doc", ""), "            ")  # (2026-12-16) the array's own text
         elif m.get("arrays_named"):
             doc += ["        %s : dict of arrays" % dict_argument(m),
                     "            The arrays by name (%s)." % ", ".join(a["name"] for a in m.get("arrays") or ())]
@@ -2035,6 +2036,7 @@ def block_method_lines(e, m):
                 doc.append("        %s%s : array (%s)%s" % ("*" if a.get("variadic") else "", a["name"],
                                                            "/".join(a.get("dtypes") or ("F32",)),
                                                            ", optional" if a.get("optional") else ""))
+                doc += wrap(a.get("doc", ""), "            ")  # (2026-12-16) the array's own text
         for p in m.get("params", []):
             doc.append("        %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             doc += wrap(p.get("doc", ""), "            ")

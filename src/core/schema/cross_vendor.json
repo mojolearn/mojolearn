@@ -262,7 +262,7 @@
         {"name": "fold_reset", "op": "PREDICT", "query": 48, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "doc": "Start a gradient fold on the device for the chained protocol: the fold begins from prefix (the float32 fold of the shards before this worker's block, n_total values) or empty without it. Returns None. Needs the one-device 'replica' trainer of shard_gradient.",
          "arrays": [{"name": "prefix", "dtypes": ["F32"], "rank": 1, "optional": true, "doc": "An already folded run of the shards before this worker's block; none: empty."}],
-         "outputs": [{"name": "result", "kind": "none"}]},
+         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}]},
         {"name": "shard_gradient_fold", "op": "PREDICT", "query": 49, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "doc": "Compute one logical shard's gradient from the current state, as shard_gradient does, and add it to the device fold in order instead of returning it. ids is the shard's int32 microbatch of shape (batch, length + 1). Returns the shard's loss as a float. Needs the one-device 'replica' trainer of shard_gradient.",
          "arrays": [{"name": "ids", "dtypes": ["I32"], "rank": 2, "doc": "int32[batch, length + 1]."}],
@@ -270,7 +270,7 @@
         {"name": "fold_add", "op": "PREDICT", "query": 50, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "doc": "Add a given gradient (float32, n_total values) to the device fold, after what it holds. Returns None. Raises ValueError without a gradient or for one of another size; needs the one-device 'replica' trainer of shard_gradient.",
          "arrays": [{"name": "gradient", "dtypes": ["F32"], "rank": 1, "doc": "float32[n_total]: the gradient to add."}],
-         "outputs": [{"name": "result", "kind": "none"}]},
+         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}]},
         {"name": "fold_export", "op": "PREDICT", "query": 51, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "doc": "The device fold's total: n_total float32 values, written into a given target in place or returned. Needs the one-device 'replica' trainer of shard_gradient.",
          "params": [{"name": "into", "type": "ignored", "default": null, "keyword_only": true, "c_refuse_unless_default": "TypeError: mojolearn core C API: fold_export(into=) is the call's dst in C (the caller's float32[n_total] buffer as the method's dst 0), never a value", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "A caller-owned float32[n_total] buffer the total is written into, returned instead of the bytes (the call's dst)."}],
@@ -290,7 +290,7 @@
          "note": "Python returns the dict {schema, logical_shards, reduction, state}; the core answers it as canonical JSON text (the state's arrays as the byte-LM JSON checkpoint's hex descriptors), which the Python adapter decodes into the dict (layout); with path the C form writes that text to the file instead. from_checkpoint reads either (lane parity29, the orchestrator's item: training/cross_vendor_trainer_member.mojo PT_Q_CHECKPOINT and cross_trainer_from_checkpoint)."},
         {"name": "close", "op": "PREDICT", "query": 55, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "doc": "Close the GPU session and release the devices' memory. Returns None. A trainer whose session never opened closes without error; a failure to release an open session raises.",
-         "outputs": [{"name": "result", "kind": "none"}]}
+         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}]}
       ],
       "attributes": [
         {"name": "step_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The committed step."},

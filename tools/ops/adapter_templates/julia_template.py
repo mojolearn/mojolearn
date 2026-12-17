@@ -949,8 +949,9 @@ def method_value_docs(m):
     ...): text" for each keyword with a text, "- returns `name`: text" for each output with one (the schema's param
     and output "doc"); [] for none."""
     mp = _plan_of(m)
-    return (["- keyword `%s` (%s): %s" % (keyword(p["name"]), default_doc(p), doc_line(p["doc"]))
-             for p in mp.get("params") or [] if p.get("doc")]
+    return (["- array `%s`: %s" % (a["name"], doc_line(a["doc"])) for a in mp.get("arrays") or [] if a.get("doc")]
+            + ["- keyword `%s` (%s): %s" % (keyword(p["name"]), default_doc(p), doc_line(p["doc"]))
+               for p in mp.get("params") or [] if p.get("doc")]
             + ["- returns `%s`: %s" % (o["name"], doc_line(o["doc"]))
                for o in mp.get("outputs") or [] if o.get("doc")])
 

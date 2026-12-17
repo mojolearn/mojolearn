@@ -1163,6 +1163,9 @@ def method_forms_doc(m):
     method's own text (the schema's method "doc", 2026-12-16) and its outputs' texts (the schema's output "doc"; its
     keywords' are on the method's keyword line, `keyword_doc`)."""
     out = ["    /// %s" % comment(m["doc"])] if m.get("doc") else []
+    arrays = [a for a in m.get("arrays") or [] if a.get("doc")]
+    if arrays:
+        out += ["    /// Arrays:"] + ["    /// - %s: %s" % (a["name"], comment(a["doc"])) for a in arrays]
     outs = [o for o in m.get("outputs") or [] if o.get("doc")]
     if outs:
         out += ["    /// Outputs:"] + ["    /// - %s: %s" % (o["name"], comment(o["doc"])) for o in outs]

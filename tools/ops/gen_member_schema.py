@@ -7663,7 +7663,8 @@ def manifest_array(a):
            "optional": bool(a.get("optional")), "variadic": bool(a.get("variadic"))}
     # (genfix: form_of, the keyword this array is a form of; lane wire5-gen, leftovers3 W-LO14: dict_of, the
     # dict_arrays param whose array entries this variadic array carries)
-    for key in ("same_count_as", "shape", "form_of", "dict_of"):
+    # ((2026-12-16) "doc": the array's user text, printed with the method's parameters in every language)
+    for key in ("same_count_as", "shape", "form_of", "dict_of", "doc"):
         if key in a:
             out[key] = a[key]
     if "extents" in a:

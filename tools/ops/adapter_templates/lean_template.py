@@ -719,7 +719,10 @@ def method_values_doc(m):
             for p in m.get("params") or [] if p.get("doc")]
     outs = ["`%s`: %s" % (o["name"], " ".join(o["doc"].split()).rstrip("."))
             for o in m.get("outputs") or [] if o.get("doc")]
-    return (((" Keywords: " + "; ".join(keys) + ".") if keys else "")
+    arrays = ["`%s`: %s" % (a["name"], " ".join(a["doc"].split()).rstrip("."))
+              for a in m.get("arrays") or [] if a.get("doc")]
+    return (((" Arrays: " + "; ".join(arrays) + ".") if arrays else "")
+            + ((" Keywords: " + "; ".join(keys) + ".") if keys else "")
             + ((" Outputs: " + "; ".join(outs) + ".") if outs else ""))
 
 

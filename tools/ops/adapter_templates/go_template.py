@@ -1157,6 +1157,12 @@ def method_help_go(go, m):
     out = []
     if m.get("doc"):
         out += comment_wrap("%s: %s" % (go, sentence(m["doc"]))) + ["//"]
+    arrays = [a for a in m.get("arrays") or [] if a.get("doc")]
+    if arrays:
+        out.append("// Arrays:")
+        for a in arrays:  # driver-loop: over the method's arrays (generation time)
+            out += comment_wrap("%s: %s" % (a["name"], sentence(a["doc"])), "//   - ", "//     ")
+        out.append("//")
     keys = [p for p in m.get("params") or [] if p.get("doc")]
     if keys:
         out.append("// Keyword options (Keyword(name, value)):")
