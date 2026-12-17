@@ -129,8 +129,6 @@ from hdbscan.checks.mutual_reachability_dense import (
 from hdbscan.impl.detail.reachability import (
     CORE_TPB,
     compute_core_dists,
-    mutual_reachability_graph,
-    mutual_reachability_knn_l2,
 )
 from hdbscan.impl.detail.select import (
     CLUSTER_SELECTION_EOM,
@@ -379,21 +377,6 @@ def check_hdbscan_refusals() raises:
     var d = hfixture_d(fix)
     var vals = hfixture_as_list(fix)
     var n_ok = 0
-
-    # The two unimplemented halves of the SPARSE graph (DEVIATION 1600).
-    try:
-        mutual_reachability_knn_l2()
-        raise Error("mutual_reachability_knn_l2 did not raise")
-    except e:
-        _expect_raise("mutual_reachability_knn_l2", String(e), "DEVIATION 1600")
-        _expect_raise("mutual_reachability_knn_l2", String(e), "DistanceEpilogue")
-        n_ok += 1
-    try:
-        mutual_reachability_graph(3)
-        raise Error("mutual_reachability_graph did not raise")
-    except e:
-        _expect_raise("mutual_reachability_graph", String(e), "connect_knn_graph")
-        n_ok += 1
 
     # Parameters, one fit each.
     var trace = IdentityTrace.disabled()

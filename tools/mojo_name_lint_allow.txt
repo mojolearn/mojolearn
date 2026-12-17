@@ -208,3 +208,4 @@ training/checks/train_step_check.mojo:main-imported:training.checks.train_loop  
 training/clip_multi_gpu.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 transformer/checks/transformer_int15_check.mojo:main-imported:transformer.checks.transformer_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 xtrees/trees_resident_counts.mojo:reserved-name:read  # a local named read compiles (box job 0102)
+embedding/checks/embedding_sort_check.mojo:main-imported:embedding.checks.embedding_check  # compiles and runs so: tools/check_embedding_plan_sort.sh, 2026-12-16 (its helpers and the gate program share one file)
