@@ -569,6 +569,19 @@ def _like_of(address: Int, count: Int, who: String) raises -> _Like:
     for _ in range(counts[0]):  # small-loop(three axes or none)
         order.append(mi_i64(data, at, False))
         at += 8
+    # SAFE INPUT (w462, 2026-12-17): `order` indexes the three voxel axes in mi_label_layout (`volume[order[k]]` is
+    # written): a read gives none (a 2-D image) or a permutation of 0, 1, 2; any other list was a write past the
+    # three-entry volume
+    if len(order) != 0:
+        if len(order) != 3:
+            raise Error(refusal)
+        var mask = 0
+        for k in range(3):  # small-loop(the three voxel axes)
+            if order[k] < 0 or order[k] > 2:
+                raise Error(refusal)
+            mask |= 1 << order[k]
+        if mask != 7:
+            raise Error(refusal)
     var voxel_shape = List[Int](capacity=counts[1])
     for _ in range(counts[1]):  # small-loop(three axes)
         voxel_shape.append(mi_i64(data, at, False))

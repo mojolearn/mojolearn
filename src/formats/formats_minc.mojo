@@ -197,7 +197,10 @@ def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
     f.offset = 0
     f.dims = m.dims.copy()
     f.affine = mi_minc_affine(cos, steps, starts)
-    for k in range(min(len(m.dims), 7)):  # small-loop(get_zooms: |step| of every dimension, 1 without one)
+    # SAFE INPUT (w462, 2026-12-17): a MINC2 `dimorder` may name fewer dimensions than the image has (nibabel's
+    # get_zooms then gives one zoom per NAMED dimension); `steps` / `has_step` hold one entry per name, so the loop
+    # stops at the names (it ran to the image's rank and read past them)
+    for k in range(min(len(m.dims), len(m.names), 7)):  # small-loop(get_zooms: |step| of every named dimension)
         f.pixdim[k + 1] = abs(m.steps[k]) if m.has_step[k] else 1.0
     f.head = mi_text_bytes(tag)
     f.header_len = len(f.head)

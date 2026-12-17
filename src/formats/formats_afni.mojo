@@ -460,27 +460,33 @@ def afni_open(path: String) raises -> NiftiFile:
             if take < 2:
                 raise Error("NotImplementedError: " + head_path + " scales a dataset of spatial rank "
                     + String(take) + "; Mojolearn reads scaled AFNI datasets of two or three spatial axes")
-            var scale = List[Float64](length=n_vols, fill=1.0)
             for k in range(len(hdr.facs.values)):  # small-loop(one factor per sub-brick)
-                if hdr.facs.values[k] != 0.0:
-                    if k >= n_vols:
-                        raise Error("IndexError: index " + String(k) + " is out of bounds for axis 0 with size "
-                            + String(n_vols))
-                    scale[k] = hdr.facs.values[k]
-            # the planes nifti_fill's `_planes_fill` reads: plane p (Fortran index // (X Y)) is stored at p, scaled by
-            # its sub-brick's factor (p // planes per sub-brick), intercept 0; sizes bounded by the BRIK's bytes above
-            var per_volume = 1
-            for k in range(2, nd - 1):  # small-loop(the spatial axes past the plane)
-                per_volume *= f.dims[k]
-            var n_planes = per_volume * n_vols
-            f.planes = List[Int](capacity=n_planes)
-            f.plane_slope = List[Float64](capacity=n_planes)
-            f.plane_inter = List[Float64](length=n_planes, fill=0.0)
-            for p in range(n_planes):  # driver-loop: over the dataset's planes (slice, sub-brick)
-                f.planes.append(p)
-                f.plane_slope.append(scale[p // per_volume])
+                if hdr.facs.values[k] != 0.0 and k >= n_vols:
+                    raise Error("IndexError: index " + String(k) + " is out of bounds for axis 0 with size "
+                        + String(n_vols))
             f.scaled = True
             f.wide = True
+            # SAFE INPUT (w462, 2026-12-17): the plane tables are bounded by the BRIK's bytes only when the dataset
+            # holds a voxel; with an axis of 0 (no voxel to scale) the sub-brick count and the other axes were free
+            # HEAD words up to 2**31 each, and sized a 2**62-entry table here. An empty dataset builds none.
+            if f.voxel_count() > 0:
+                var scale = List[Float64](length=n_vols, fill=1.0)
+                for k in range(len(hdr.facs.values)):  # small-loop(one factor per sub-brick)
+                    if hdr.facs.values[k] != 0.0:
+                        scale[k] = hdr.facs.values[k]
+                # the planes nifti_fill's `_planes_fill` reads: plane p (Fortran index // (X Y)) is stored at p,
+                # scaled by its sub-brick's factor (p // planes per sub-brick), intercept 0; sizes bounded by the
+                # BRIK's bytes above (every axis is at least 1 here)
+                var per_volume = 1
+                for k in range(2, nd - 1):  # small-loop(the spatial axes past the plane)
+                    per_volume *= f.dims[k]
+                var n_planes = per_volume * n_vols
+                f.planes = List[Int](capacity=n_planes)
+                f.plane_slope = List[Float64](capacity=n_planes)
+                f.plane_inter = List[Float64](length=n_planes, fill=0.0)
+                for p in range(n_planes):  # driver-loop: over the dataset's planes (slice, sub-brick)
+                    f.planes.append(p)
+                    f.plane_slope.append(scale[p // per_volume])
     f.header_len = len(text)
     f.head = text^
     return f^
