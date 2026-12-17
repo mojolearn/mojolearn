@@ -418,8 +418,9 @@ def _unit_tables() raises:
         String("the") * 40, String(" ") * 70 + "x",
     ]
     for c in range(len(cuts)):  # small-loop(four cuts)
+        # (the byte left out gives its id to "hh", which no merge makes: the ids stay dense, as the tables need)
         for form in range(4):  # small-loop(NFC or none, every byte or one left out)
-            var model = ("{\"type\":\"BPE\",\"vocab\":" + _byte_vocab(extra, ord("x") if form >= 2 else -1)
+            var model = ("{\"type\":\"BPE\",\"vocab\":" + _byte_vocab(extra + (",\"hh\":120" if form >= 2 else ""), ord("x") if form >= 2 else -1)
                          + ",\"merges\":" + merges + (",\"unk_token\":\"<unk>\",\"fuse_unk\":true}" if form == 3 else "}"))
             var json = _file(String("{\"type\":\"NFC\"}") if form % 2 == 1 else String("null"), cuts[c],
                              String(_BYTES_DECODER), _token(265, String("<s>"), True, False) + ","
@@ -495,7 +496,8 @@ def _unit_added() raises:
         var want_kept: List[Int] = [0x65, 0xFF, 0xCC, 0x81]
         require(_equal(kept, want_kept), "encode_bytes of e FF U+0301: " + _ids_text(kept))
     var plain = hf_tok_encode(t, string_bytes(String("<e>e")), True, False, False)
-    var want: List[Int] = [60, 101, 62, 257]
+    # the ordinary "e" is a vocabulary entry, so its id is that entry's (101), not the next free one (tokenizers 0.22.2)
+    var want: List[Int] = [60, 101, 62, 101]
     require(_equal(plain, want), "a special token passed over whole: " + _ids_text(plain))
 
 
