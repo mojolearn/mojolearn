@@ -848,7 +848,7 @@ def _insert_long(
     while True:  # driver-loop: over the slots long words share (one round, two when a word occurs twice; more only where hashes meet)
         st.enqueue_fill(Int32(0))
         ctx.enqueue_function[gpu_long_find_kernel](
-            lens, times, weighted, Int64(m), _p32(hash), keep, hkeys, hcnt, Int64(ts - 1), _p32(at), _p32(rep),
+            lens, times, weighted, Int64(m), _p32(hash), UInt64(keep), hkeys, hcnt, Int64(ts - 1), _p32(at), _p32(rep),
             grid_dim=mblk, block_dim=BPE_TPB,
         )
         ctx.enqueue_function[gpu_long_compare_kernel](
