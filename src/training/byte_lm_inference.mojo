@@ -48,6 +48,7 @@ from training.byte_lm import (
     _byte_validate_allocations,
 )
 from training.byte_lm_afn import afn_upload_ids
+from training.byte_lm_inference_count import byte_inference_upload_counted
 from training.byte_lm_logits import (
     ByteLogitsScratch, _logits_enqueue, _logits_blocks_enqueue, _logits_answer, _logits_params_upload,
     byte_logits_validate, BYTE_ANSWER_LOGITS, BYTE_ANSWER_NEXT,
@@ -190,6 +191,7 @@ def byte_inference_open(params_address: Int, config: ByteConfig) raises -> Int:
     _validate_slot_table(slots, cells, 1)
     var params = _read_f32(params_address, n)
     var session = ByteInferenceSession(params, config)
+    byte_inference_upload_counted()  # (the native check counts the uploads: once per model, never per call)
     var owner = alloc[ByteInferenceSession](1)
     owner.unsafe_write(session^)
     return Int(owner)
