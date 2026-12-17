@@ -53,6 +53,9 @@ from core.host_helpers_impl import argmax_rows_f32
 from core.state_registry import StateHandle
 from training.byte_lm_entry_table_sessions import byte_lm_resident_open, byte_lm_resident_run, byte_lm_resident_close
 from training.byte_lm_glue_abi import byte_lm_trainer_call, byte_lm_session_new, byte_lm_session_free
+from training.byte_lm_glue_abi import (
+    BYTE_LM_OP_INFER_OPEN, BYTE_LM_OP_INFER_LOGITS, BYTE_LM_OP_INFER_LOSS, BYTE_LM_OP_INFER_CLOSE,
+)
 from training.byte_lm_teardown_switch import BYTE_LM_TEARDOWN_WITH_GIL
 
 # The plan's integer layout: ten shape words (nine dimensions, chunked head), then train, completed steps,
@@ -535,9 +538,16 @@ def byte_core_logits(mut s: ByteCoreTrainer, tokens: Int, output: Int, row_lengt
     return written
 
 
-def byte_core_logits_stateless(mut s: ByteCoreTrainer, tokens: Int, output: Int, batch: Int, length: Int) raises -> Int:
-    """The stateless forward (operation 7) through the column's trainer dispatch."""
+def byte_core_logits_stateless(mut s: ByteCoreTrainer, tokens: Int, output: Int, batch: Int, length: Int,
+                               device_answer: Bool = False, lengths: Int = 0, answer: Int = 0) raises -> Int:
+    """The stateless forward (operation 7) through the column's trainer dispatch. `device_answer` (a GPU column,
+    2026-12-17): its five-descriptor form, where the device masks a ragged batch's logits (`lengths`, not 0) or picks
+    each row's next byte (`answer` BYTE_LM_ANSWER_NEXT: `output` one int32 a row) and only the answer is downloaded;
+    else the three-descriptor form (the logits whole)."""
     var a: List[Int] = [Int(s.data.parameters.unsafe_ptr()), tokens, output]
+    if device_answer:
+        a.append(lengths)
+        a.append(answer)
     var ints = List[Int]()
     swap(ints, s.plan_ints)
     _plan_fill(ints, s.data, False, batch, length, False)
@@ -551,25 +561,100 @@ def byte_core_logits_stateless(mut s: ByteCoreTrainer, tokens: Int, output: Int,
     return written
 
 
-def byte_core_forward_logits(entries: ByteCoreEntries, shape: List[Int], parameters: Int, tokens: Int, output: Int,
-                             batch: Int, length: Int) raises -> Int:
-    """The stateless forward (operation 7) of a model that holds no trainer state (no moments, no session, no step:
-    a SmallByteLanguageModelTrainer made by for_inference on a GPU column, 2026-12-17) through the column's trainer
-    dispatch over the host `parameters` (n_total float32). The plan words are `_plan_fill`'s for an evaluation (train
-    0, completed 0, AdamW kind 2, no nesterov, no release); operation 7 reads no optimizer scalar (eight zeros). The
-    same operation `byte_core_logits_stateless` runs for a trainer, so the same bits. Once per call: three small
-    lists, nothing per row."""
+struct ByteCoreInference(Movable):
+    """A model made by for_inference on a GPU column (2026-12-17; training/byte_lm_inference.mojo): the address of its
+    parameters' device session (0 until its first call: opened by `byte_core_inference_ensure`, closed by
+    `byte_core_inference_close` when the model is freed or its parameters are replaced), and the request words its
+    calls refill in place (the plan words of an evaluation, eight zero scalars, the descriptors): nothing is allocated
+    per call after the first."""
+    var session: Int
+    var plan: List[Int]
+    var scalars: List[Float64]
+    var addr: List[Int]
+    var loss: List[Float32]
+
+    def __init__(out self):
+        self.session = 0
+        self.plan = List[Int](length=BYTE_CORE_PLAN_WORDS, fill=0)
+        self.scalars = List[Float64](length=BYTE_CORE_SCALARS, fill=0.0)
+        self.addr = List[Int](capacity=5)
+        self.loss = List[Float32](length=1, fill=0.0)
+
+
+def _inference_plan(mut c: ByteCoreInference, shape: List[Int], batch: Int, length: Int) raises:
+    """`_plan_fill`'s words for an evaluation (train 0, completed 0, AdamW kind 2, no nesterov, no release) with the
+    call's batch and length, in place. The operations read no optimizer scalar (eight zeros)."""
     if len(shape) < BYTE_CORE_SHAPE_WORDS:
-        raise Error("RuntimeError: byte LM forward: the model shape holds " + String(len(shape)) + " words")
-    var ints = List[Int](length=BYTE_CORE_PLAN_WORDS, fill=0)
+        raise Error("RuntimeError: byte LM inference: the model shape holds " + String(len(shape)) + " words")
     for i in range(BYTE_CORE_SHAPE_WORDS):  # small-loop(the model shape words)
-        ints[i] = shape[i]
-    ints[BYTE_CORE_SHAPE_WORDS + 2] = 2
-    ints[BYTE_CORE_SHAPE_WORDS + 4] = batch
-    ints[BYTE_CORE_SHAPE_WORDS + 5] = length
-    var a: List[Int] = [parameters, tokens, output]
-    var scalars = List[Float64](length=8, fill=0.0)
-    return byte_lm_trainer_call(entries.trainer, 7, a, ints, scalars)
+        c.plan[i] = shape[i]
+    for i in range(BYTE_CORE_SHAPE_WORDS, BYTE_CORE_PLAN_WORDS):  # small-loop(the seven request words)
+        c.plan[i] = 0
+    c.plan[BYTE_CORE_SHAPE_WORDS + 2] = 2
+    c.plan[BYTE_CORE_SHAPE_WORDS + 4] = batch
+    c.plan[BYTE_CORE_SHAPE_WORDS + 5] = length
+
+
+def byte_core_inference_ensure(entries: ByteCoreEntries, mut c: ByteCoreInference, shape: List[Int],
+                               parameters: Int) raises:
+    """The model's parameters (n_total float32 at `parameters`) on the device: uploaded once, at the model's first
+    call (operation 13); a no-op afterwards (one compare)."""
+    if c.session != 0:
+        return
+    _inference_plan(c, shape, 1, 1)
+    c.addr.clear()
+    c.addr.append(parameters)
+    c.session = byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_OPEN, c.addr, c.plan, c.scalars)
+
+
+def byte_core_inference_close(entries: ByteCoreEntries, mut c: ByteCoreInference):
+    """The device session freed (operation 16), quietly: a model's free has nothing to report. A no-op when none is
+    open."""
+    if c.session == 0:
+        return
+    var session = c.session
+    c.session = 0
+    try:
+        c.addr.clear()
+        c.addr.append(session)
+        _ = byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_CLOSE, c.addr, List[Int](), List[Float64]())
+    except:
+        pass
+
+
+def byte_core_inference_logits(entries: ByteCoreEntries, mut c: ByteCoreInference, shape: List[Int], parameters: Int,
+                               tokens: Int, output: Int, lengths: Int, answer: Int, batch: Int,
+                               length: Int) raises -> Int:
+    """logits / next_bytes of a for_inference model on a GPU column (operation 14) over its kept device parameters:
+    `answer` BYTE_LM_ANSWER_LOGITS writes batch * length * vocab float32 to `output` (`lengths`, when not 0, a ragged
+    batch's int32 row lengths: the logits past them are +0.0, on the device), BYTE_LM_ANSWER_NEXT one int32 next byte
+    a row. Returns the values written. One entry call; the request words refilled in place."""
+    byte_core_inference_ensure(entries, c, shape, parameters)
+    _inference_plan(c, shape, batch, length)
+    c.addr.clear()
+    c.addr.append(c.session)
+    c.addr.append(tokens)
+    c.addr.append(output)
+    c.addr.append(lengths)
+    c.addr.append(answer)
+    return byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_LOGITS, c.addr, c.plan, c.scalars)
+
+
+def byte_core_inference_loss(entries: ByteCoreEntries, mut c: ByteCoreInference, shape: List[Int], parameters: Int,
+                             tokens: Int) raises -> Float32:
+    """The mean cross-entropy of a for_inference model on a GPU column (operation 15) over its kept device parameters:
+    int32 `tokens` [batch, length + 1] at the model's shape; the one float32 it writes (into the kept word). No
+    moment, no optimizer state, no trainer (was one stateless evaluation per call: a whole trainer built and freed).
+    One entry call."""
+    byte_core_inference_ensure(entries, c, shape, parameters)
+    _inference_plan(c, shape, 0, 0)
+    c.addr.clear()
+    c.addr.append(c.session)
+    c.addr.append(tokens)
+    c.addr.append(Int(c.loss.unsafe_ptr()))
+    if byte_lm_trainer_call(entries.trainer, BYTE_LM_OP_INFER_LOSS, c.addr, c.plan, c.scalars) != 1:
+        raise Error("RuntimeError: byte LM inference: the loss wrote an unexpected count")
+    return c.loss[0]
 
 
 def byte_core_gradients_check(s: ByteCoreTrainer) raises:

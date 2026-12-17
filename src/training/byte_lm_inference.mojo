@@ -1,0 +1,298 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE INFERENCE MODEL'S PARAMETERS, KEPT ON THE GPU (2026-12-17; AGENTS.md "The GPU path" and Care: "Hoist whatever
+does not change across iterations (rounded weights, tables, plans, uploaded parameters) so it is computed once and
+kept"). A SmallByteLanguageModelTrainer made by for_inference holds parameters and no optimizer state. On a GPU column
+its parameters are uploaded ONCE per model, at its first call after construction or load_parameters, into one
+`ByteInferenceSession`, which keeps them on the device with a view of every tensor and the rope table, as predict
+keeps a fitted model's arrays; every later call of the model runs on them:
+
+  logits and next_bytes (the trainer dispatch's operation 14): the forward (training/byte_lm_logits.mojo
+     `_logits_enqueue`) on a scratch kept for the last call shape, then only the answer leaves the device
+     (`_logits_answer`: the logits, masked on the device for a ragged batch, or each row's greedy next byte);
+  the loss (operation 15): the forward of the evaluation's [batch, length] inputs, then the trainer's head and loss
+     (`identical_gemm_into` and `identical_ce_forward_into`, or the chunked head
+     `chunked_lm_head_v2_gemm_forward_into`, as training/byte_lm.mojo `_byte_forward_loss` launches them) on a loss
+     scratch kept with the model: no moment, no optimizer word, no gradient; one float comes back.
+
+Was: an upload of every parameter on every logits call (operation 7), a host argmax and a host row copy over the
+downloaded logits (training/byte_lm_member.mojo), and on every loss call a whole trainer (the parameters, two zero
+moment vectors, the gradient and every training buffer) built, compared and freed (operation 8): about six times
+the parameters per call.
+
+THE SAME BITS: the same kernels on the same operands in the same order as the trainer's logits and evaluate (the
+block forward is `llama_decoder_layer_forward` on views of the same flat parameters; its `forward_only` admits no
+other arithmetic); the mask is a +0.0 fill and the pick an integer-key argmax. So the GPU's answers are the trainer's
+and, by the identical contract, the CPU column's (verify: identity.byte-lm-infer.*, held by same_as to their .cpu
+twins on every GPU column).
+
+LIFETIME: `byte_inference_open` (operation 13) returns the address of a heap session; the member's state owns it
+(training/byte_lm_member.mojo LmInferenceCell.session) and frees it with `byte_inference_close` (operation 16) when
+the state is freed or its parameters are replaced. One caller uses a state at a time (capi/mojolearn_core.h
+THREADS), as with the cell's other kept buffers.
+
+SECOND BINARY: compiled into every GPU column's library (its trainer dispatch, training/byte_lm_native_dispatch.mojo).
+Each session is its caller's heap object, so two libraries never share one; the one process-wide word is the upload
+count (training/byte_lm_inference_count.mojo, a named slot: an atomic add, safe from any library of the process).
+
+PARALLEL PLAN: every operation is one sequence of device launches over the whole batch, each splitting its rows and
+cells across the GPU's threads; the host does the call's admission and one copy each way. A loop here runs over the
+model's layers (a driver loop) or a batch's admitted lengths.
+"""
+from std.memory import bitcast
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.neural_context import neural_ctx
+from core.device_scan import device_first_token_oob
+from training.byte_lm_config import ByteConfig
+from training.byte_lm import (
+    byte_dims, _block_weights_dev, _param_dev_view, byte_require_tokens_device, _require_profile,
+    _byte_validate_allocations,
+)
+from training.byte_lm_afn import afn_upload_ids
+from training.byte_lm_inference_count import byte_inference_upload_counted
+from training.byte_lm_logits import (
+    ByteLogitsScratch, _logits_enqueue, _logits_blocks_enqueue, _logits_answer, _logits_params_upload,
+    byte_logits_validate, BYTE_ANSWER_LOGITS, BYTE_ANSWER_NEXT,
+)
+from training.byte_lm_binding_impl import _validate_slot_table, _read_f32, _read_ids, _write_loss
+from training.byte_lm_session_ops import BYTE_LM_NEURAL_CTX
+from training.checks.train_loop import _zeros, _zeros_i32, _ones, download_f32
+from training.checks.loss import identical_ce_forward_into, identical_ce_ones_floats, identical_ce_workspace_max_floats
+from training.checks.loss_contract import REDUCTION_MEAN, CeConfig
+from training.chunked_lm_head_v2 import chunked_lm_head_v2_gemm_forward_into
+from gemm.neural_dispatch import identical_gemm_into
+from gemm.experiments.neural_switches import ROLE_HEAD
+from gemm.contract import OP_NT
+from transformer.impl.llama.modeling_llama import LlamaDeviceWeights, LlamaRopeTable
+
+
+struct ByteLossScratch(Movable):
+    """The loss's device buffers at the model's evaluation shape [batch, length] (its config's): the forward's
+    (`fwd`, a ByteLogitsScratch; for a chunked-head shape its `logits` is one vocabulary panel and its `head_ws` the
+    chunked head's workspace), the targets and the cross-entropy's buffers, sized and aliased as the trainer's
+    ByteBuffers sizes and aliases them (training/byte_lm.mojo, DEVIATION 3011: `ce_shift` IS the logits). Built at the
+    model's first loss and kept: every buffer is written whole before it is read by each loss."""
+    var fwd: ByteLogitsScratch
+    var targets: DeviceBuffer[DType.int32]
+    var ce_max: DeviceBuffer[DType.float32]
+    var ce_shift: DeviceBuffer[DType.float32]
+    var ce_expo: DeviceBuffer[DType.float32]
+    var ce_denom: DeviceBuffer[DType.float32]
+    var ce_logdenom: DeviceBuffer[DType.float32]
+    var ce_logp_target: DeviceBuffer[DType.float32]
+    var ce_nll: DeviceBuffer[DType.float32]
+    var ce_logp: DeviceBuffer[DType.float32]
+    var ce_logp_sum: DeviceBuffer[DType.float32]
+    var ce_smooth: DeviceBuffer[DType.float32]
+    var ce_row: DeviceBuffer[DType.float32]
+    var ce_total: DeviceBuffer[DType.float32]
+    var ce_loss: DeviceBuffer[DType.float32]
+    var ce_ones: DeviceBuffer[DType.float32]
+    var ce_ws: DeviceBuffer[DType.float32]
+
+    def __init__(out self, ctx: DeviceContext, config: ByteConfig) raises:
+        var m = config.batch * config.length
+        var vocab = config.vocab_size
+        var chunked = config.chunked_lm_head_v2
+        self.fwd = ByteLogitsScratch(ctx, config.batch, config.length, config, None, chunked_loss=chunked)
+        self.targets = _zeros_i32(ctx, m)
+        self.ce_max = _zeros(ctx, m)
+        if chunked:
+            self.ce_shift = _zeros(ctx, 1)
+        else:
+            self.ce_shift = self.fwd.logits.create_sub_buffer[DType.float32](0, m * vocab)
+        self.ce_expo = _zeros(ctx, 1 if chunked else m * vocab)
+        self.ce_denom = _zeros(ctx, m)
+        self.ce_logdenom = _zeros(ctx, m)
+        self.ce_logp_target = _zeros(ctx, m)
+        self.ce_nll = _zeros(ctx, m)
+        self.ce_logp = _zeros(ctx, 1)
+        self.ce_logp_sum = _zeros(ctx, 1)
+        self.ce_smooth = _zeros(ctx, 1)
+        self.ce_row = _zeros(ctx, m)
+        self.ce_total = _zeros(ctx, 1)
+        self.ce_loss = _zeros(ctx, 1)
+        self.ce_ones = _ones(ctx, 1 if chunked else identical_ce_ones_floats(m, vocab))
+        self.ce_ws = _zeros(ctx, 1 if chunked else identical_ce_workspace_max_floats(m, vocab, REDUCTION_MEAN))
+
+
+struct ByteInferenceSession(Movable):
+    """One inference model's parameters on the device (module note): the flat parameters uploaded once (and refused
+    when one is not finite, on the device), a view of every block tensor, the embedding and the head, the rope table,
+    the logits scratch of the last call shape and the loss scratch."""
+    var config: ByteConfig
+    var ctx: Optional[DeviceContext]
+    var flat: DeviceBuffer[DType.float32]
+    var weights: List[LlamaDeviceWeights]
+    var emb_w: DeviceBuffer[DType.float32]
+    var lm_w: DeviceBuffer[DType.float32]
+    var rope: LlamaRopeTable
+    var scratch: Optional[ByteLogitsScratch]
+    var loss: Optional[ByteLossScratch]
+
+    def __init__(out self, params: List[Float32], config: ByteConfig) raises:
+        """The one upload: `params` (n_total float32, registry order) into one device buffer, the non-finite refusal
+        as a device scan (training/byte_lm_logits.mojo `_logits_params_upload`, which also waits for the upload),
+        then views, no copy."""
+        var ctx = neural_ctx[BYTE_LM_NEURAL_CTX]()
+        var flat = _logits_params_upload(ctx, params, config)
+        var weights = List[LlamaDeviceWeights]()
+        for layer in range(config.n_layers):  # driver-loop: over decoder layers
+            weights.append(_block_weights_dev(ctx, flat, layer, config))
+        var vd = config.vocab_size * config.d_model
+        var offsets = config.offsets()
+        self.emb_w = _param_dev_view(flat, 0, vd)
+        self.lm_w = _param_dev_view(flat, offsets[config.n_tensors() - 1], vd)
+        self.rope = LlamaRopeTable(ctx, byte_dims(config), Float32(10000), config.length)
+        self.weights = weights^
+        self.flat = flat^
+        self.config = config.copy()
+        self.scratch = Optional[ByteLogitsScratch]()
+        self.loss = Optional[ByteLossScratch]()
+        self.ctx = ctx^
+
+    def __deinit__(deinit self):
+        # Buffers die before their context, and the frees they enqueue drain before the context goes (DEVIATION 2520,
+        # the order of training/byte_lm_binding_impl.mojo ByteLMSessionTier.__deinit__).
+        _ = self.loss^
+        _ = self.scratch^
+        _ = self.weights^
+        _ = self.emb_w^
+        _ = self.lm_w^
+        _ = self.rope^
+        _ = self.flat^
+        if self.ctx:
+            try:
+                self.ctx.value().synchronize()
+            except:
+                pass
+        _ = self.ctx^
+
+
+comptime _SessionPtr = MutPointer[ByteInferenceSession, MutUntrackedOrigin]
+
+
+def _session(address: Int, config: ByteConfig) raises -> _SessionPtr:
+    """The session at `address`, refused when it is 0 or was opened for another model shape."""
+    if address == 0:
+        raise Error("byte LM inference: no open session")
+    var s = _SessionPtr(unsafe_from_address=address)
+    if s[].config.profile() != config.profile():
+        raise Error("byte LM inference: the session was opened for another model shape")
+    return s
+
+
+def byte_inference_open(params_address: Int, config: ByteConfig) raises -> Int:
+    """Operation 13: the model's parameters (n_total float32 at `params_address`, borrowed for the call) uploaded
+    into a new session (module note); its address, which the caller owns until `byte_inference_close`."""
+    config.validate()
+    var n = config.n_total()
+    var slots: List[Int] = [params_address]
+    var cells: List[Int] = [n]
+    _validate_slot_table(slots, cells, 1)
+    var params = _read_f32(params_address, n)
+    var session = ByteInferenceSession(params, config)
+    byte_inference_upload_counted()  # (the native check counts the uploads: once per model, never per call)
+    var owner = alloc[ByteInferenceSession](1)
+    owner.unsafe_write(session^)
+    return Int(owner)
+
+
+def byte_inference_close(address: Int) raises:
+    """Operation 16: the session freed (its buffers, then a wait for their frees, then its context)."""
+    if address == 0:
+        raise Error("byte LM inference: close takes one open session")
+    var owner = _SessionPtr(unsafe_from_address=address)
+    owner.unsafe_deinit_pointee()
+    owner.free()
+
+
+def byte_inference_logits(address: Int, tokens: Int, output: Int, lengths_address: Int, answer: Int, batch: Int,
+                          length: Int, config: ByteConfig) raises -> Int:
+    """Operation 14: logits or next bytes of int32 `tokens` [batch, length] on the session's parameters. `answer`
+    BYTE_ANSWER_LOGITS writes batch * length * vocab float32 to `output` (`lengths_address`, when not 0, a ragged
+    batch's int32 row lengths: the logits past them are +0.0); BYTE_ANSWER_NEXT writes one int32 next byte a row at
+    its last real position. The logits scratch is kept for the call shape and rebuilt when it changes. Returns the
+    values written."""
+    var s = _session(address, config)
+    if answer != BYTE_ANSWER_LOGITS and answer != BYTE_ANSWER_NEXT:
+        raise Error("byte LM inference: the answer is 0 (logits) or 1 (next bytes), got " + String(answer))
+    var m = batch * length
+    var slots: List[Int] = [tokens]
+    var cells: List[Int] = [m]
+    if lengths_address != 0:
+        slots.append(lengths_address)
+        cells.append(batch)
+    var n_inputs = len(slots)
+    slots.append(output)
+    cells.append(batch if answer == BYTE_ANSWER_NEXT else m * config.vocab_size)
+    _validate_slot_table(slots, cells, n_inputs)
+    var ids = _read_ids(tokens, m)
+    var lengths = _read_ids(lengths_address, batch) if lengths_address != 0 else List[Int32]()
+    byte_logits_validate(ids, batch, length, config)
+    ref ctx = s[].ctx.value()
+    var rebuild = True
+    if s[].scratch:
+        rebuild = not s[].scratch.value().fits(batch, length)
+    if rebuild:
+        s[].scratch = None  # (the old shape's buffers go first)
+        s[].scratch = ByteLogitsScratch(ctx, batch, length, config)
+    _logits_enqueue(ctx, s[].weights, s[].emb_w, s[].lm_w, s[].rope, s[].scratch.value(), ids, batch, length, config)
+    var written = _logits_answer(ctx, s[].scratch.value(), batch, length, config.vocab_size, answer, lengths, output)
+    ctx.synchronize()
+    _ = len(ids)  # read by the upload inside `_logits_enqueue`: alive past the wait (AGENTS.md part 6)
+    return written
+
+
+def byte_inference_loss(address: Int, tokens: Int, loss_out: Int, config: ByteConfig) raises -> Int:
+    """Operation 15: the mean next-byte cross-entropy of int32 `tokens` [batch, length + 1] at the model's evaluation
+    shape on the session's parameters, written as one float32 to `loss_out` (module note: the forward, the trainer's
+    head and loss, no optimizer state; the inputs and targets split on their way up, as the trainer splits them,
+    `afn_upload_ids`; the inputs refused on the device outside the vocabulary, the targets by the cross-entropy, which
+    ignores -100 as the CPU column does, or both strictly for the chunked head). A non-finite loss is refused (the
+    trainer's evaluate's rule). The loss scratch is built at the first loss and kept. Returns 1."""
+    var s = _session(address, config)
+    _require_profile()
+    _byte_validate_allocations(config)
+    var batch = config.batch
+    var length = config.length
+    var m = batch * length
+    var count = batch * (length + 1)
+    var slots: List[Int] = [tokens, loss_out]
+    var cells: List[Int] = [count, 1]
+    _validate_slot_table(slots, cells, 1)
+    var ids = _read_ids(tokens, count)
+    ref ctx = s[].ctx.value()
+    if not s[].loss:
+        s[].loss = ByteLossScratch(ctx, config)
+    ref sc = s[].loss.value()
+    var vocab = config.vocab_size
+    afn_upload_ids(ctx, sc.fwd.ids, sc.targets, ids, batch, length)
+    if config.chunked_lm_head_v2:
+        # the chunked head reads every target as a vocabulary index (the CPU column's chunked head refuses the same)
+        byte_require_tokens_device(ctx, sc.fwd.ids, sc.targets, config)  # its wait also completes the uploads
+    else:
+        # the inputs refused on the device; the targets are the cross-entropy's to admit, which ignores
+        # IGNORE_INDEX_DEFAULT (-100), as the CPU column's loss does (training/byte_lm_host.mojo `byte_host_loss`,
+        # `ce_forward_oracle`; the member admits -100 only where an id is a target alone, its last column). Was the
+        # trainer evaluate's strict rule, which refused on a GPU the -100 targets the CPU column ignores
+        if device_first_token_oob(ctx, sc.fwd.ids, m, vocab) >= 0:  # its wait also completes the uploads
+            raise Error("byte LM: token ID outside configured vocabulary")
+    _logits_blocks_enqueue(ctx, s[].weights, s[].emb_w, s[].rope, sc.fwd, batch, length, config)
+    if config.chunked_lm_head_v2:
+        chunked_lm_head_v2_gemm_forward_into(
+            ctx, sc.ce_loss, sc.ce_max, sc.ce_denom, sc.ce_row, sc.fwd.logits, sc.fwd.head_ws,
+            sc.fwd.stages[config.n_layers - 1].residual2, s[].lm_w, sc.targets, m, vocab, config.d_model,
+        )
+    else:
+        identical_gemm_into[ROLE=ROLE_HEAD](ctx, sc.fwd.logits, sc.fwd.stages[config.n_layers - 1].residual2,
+            s[].lm_w, sc.fwd.head_ws, m, vocab, config.d_model, OP_NT)
+        identical_ce_forward_into(ctx, sc.ce_max, sc.ce_shift, sc.ce_expo, sc.ce_denom, sc.ce_logdenom,
+            sc.ce_logp_target, sc.ce_nll, sc.ce_logp, sc.ce_logp_sum, sc.ce_smooth, sc.ce_row, sc.ce_total,
+            sc.ce_loss, sc.fwd.logits, sc.targets, sc.ce_ones, sc.ce_ws, m, m, CeConfig.causal_lm(vocab))
+    var losses = download_f32(ctx, sc.ce_loss, 1)  # waits for the loss
+    _ = len(ids)  # read by the uploads: alive past their wait (AGENTS.md part 6)
+    if (bitcast[DType.uint32](losses[0]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
+        raise Error("byte LM: nonfinite returned loss")
+    _write_loss(loss_out, losses[0])
+    return 1

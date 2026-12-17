@@ -2478,9 +2478,10 @@ def lane_statements(lane):
     if lane["kind"] == 0:
         if lane["before_fit"]:
             out.append("    lane.before_fit = True")
-    if lane.get("cpu_column"):
-        # audit verify-cover2: it runs a class served on the CPU only (core VerifyLane.cpu_column; `coverage_lanes`)
-        out.append("    lane.cpu_column = True")
+    if lane.get("cpu_route"):
+        # the CPU route: a state made with device='cpu', or of a class served on the CPU only (core
+        # VerifyLane.cpu_route; `coverage_lanes`)
+        out.append("    lane.cpu_route = %d" % lane["cpu_route"])
     return out + lane["lines"]
 
 
@@ -3054,8 +3055,10 @@ def lane_arms(lane):
         arms.append("answer")  # 2026-12-14: its case's stated outputs, judged in its fit (`expectation_lines`)
     if lane["gpu_only"]:
         arms.append("gpu")
-    if lane.get("cpu_column"):
-        arms.append("cpu")  # audit verify-cover2: the CPU column's lane (`coverage_lanes`)
+    if lane.get("cpu_route"):
+        arms.append("cpu-forward")  # the CPU route, forwarded by a GPU library's C functions (`coverage_lanes`)
+        if lane["cpu_route"] == CPU_ROUTE_REPEAT:
+            arms.append("gpu")  # (the CPU column would only repeat its twin)
     return arms
 
 
@@ -3082,37 +3085,75 @@ def _cpu_route_lane(src):
     return False
 
 
+#: THE CPU ROUTE of a lane (core/verify_types.mojo VERIFY_CPU_ROUTE_*: the same numbers; `coverage_lanes`)
+CPU_ROUTE_FORWARD = 1
+CPU_ROUTE_REPEAT = 2
+#: a lane source's words that describe it and change nothing it runs (`_repeats_twin` leaves them out)
+_TWIN_WORDS = ("lane", "name", "note", "old_case", "profile", "same_as")
+
+
+def _without_device(value):
+    """A lane source with every device setting taken out: a dict's "device" key and a named value whose "key" is
+    "device", at any depth (a construct, a make's construct, a call's values). A walk over the source's few keys."""
+    if isinstance(value, dict):
+        return {k: _without_device(v) for k, v in value.items() if k != "device"}
+    if isinstance(value, list):
+        return [_without_device(v) for v in value
+                if not (isinstance(v, dict) and v.get("key") == "device")]
+    return value
+
+
+def _repeats_twin(lane, by_name):
+    """2026-12-17: True when the lane names a same_as twin whose source is the lane's own but for device='cpu' (and
+    the words of `_TWIN_WORDS`): on the CPU column, where device='cpu' is the library's own, the lane would run its
+    twin's exact calls again. A lane that also changes another setting (threaded=False, threads, a file path) is not
+    a repeat: it runs on every column."""
+    twin = by_name.get(lane.get("same_as") or "")
+    if twin is None:
+        return False
+    mine = {k: v for k, v in (lane.get("src") or {}).items() if k not in _TWIN_WORDS}
+    theirs = {k: v for k, v in (twin.get("src") or {}).items() if k not in _TWIN_WORDS}
+    return _without_device(mine) == _without_device(theirs) and mine != theirs
+
+
 def coverage_lanes(manifest, lanes):
     """Per coverage row (manifest order: estimators, then functions, as `coverage_rows`): (the lanes that execute it,
     the lanes that only expect its refusal), as lane numbers in lane order.
 
-    audit verify-cover2 (2026-12-10; 2026-12-17): from the same read, each lane that runs a class the manifest serves on
-    the CPU only ("devices" without "gpu"; none since LanguageModelInference and HostGBDT were deleted, 2026-12-17, and
-    their successors run on every column) or makes a state with device='cpu' (`_cpu_route_lane`: the twin lanes of the
-    device='cpu' route, identity.*.cpu) is marked lane["cpu_column"] (those classes, or ["device=cpu"]): a GPU
-    library's own route refuses them by design (core/member_route_rule.mojo
-    MEMBER_ROUTE_CPU_FORWARD_TEXT; its C entries forward such a call to the CPU column's library beside it, which the
-    core verify inside the GPU library does not pass through), so the lane is the CPU column's (core VerifyLane.cpu_column:
-    NOT_ON_COLUMN on a GPU column, never a REFUSED, never a pass) and the CPU column's verify compares it. A lane that is
-    also gpu_only can run on no column: refused here."""
+    THE CPU ROUTE (2026-12-17, replaces lane["cpu_column"]): from the same read, each lane that runs a class the
+    manifest serves on the CPU only ("devices" without "gpu"; none today) or makes a state with device='cpu'
+    (`_cpu_route_lane`: the device='cpu' lanes, identity.*.cpu) is marked lane["cpu_route"] (core
+    VerifyLane.cpu_route). The verify makes every state through the C functions (core/verify_c.mojo), and a GPU
+    library's C functions forward such a
+    construction to the CPU column's library beside it (core/column_forward.mojo), so the lane RUNS ON EVERY GPU COLUMN
+    and proves that forward: CPU_ROUTE_FORWARD. Its digest is held to its reference and, by same_as, to its twin run on
+    the GPU in the same run; the core refuses it when the state was not made by the CPU column's library
+    (core/verify_run.mojo `_made`: device= recorded and not obeyed) or when no CPU library is beside the GPU one. A lane
+    whose source is its same_as twin's but for device='cpu' (`_repeats_twin`) would only repeat that twin on the CPU
+    column, where device='cpu' is the library's own: CPU_ROUTE_REPEAT, NOT_ON_COLUMN there. A lane that is also gpu_only
+    (its kernels exist on a GPU only) contradicts its own CPU route: refused here."""
     est_rows = {e["name"]: e for e in manifest.get("estimators", [])}
     fn_rows = {f["path"]: f for f in manifest.get("functions", [])}
+    by_name = {lane["name"]: lane for lane in lanes}
     by_row = {}
     for k, lane in enumerate(lanes):
+        lane.pop("cpu_route", None)  # (decided here, from the lane's source, every run)
         est, fns = lane_executes(lane, est_rows, fn_rows)
         host_only = sorted(c for c in est if "gpu" not in (est_rows[c].get("devices") or ["cpu", "gpu"]))
         if host_only:
+            # a class served on the CPU only: a GPU library's C functions forward its construction by name to the CPU
+            # column's library (capi `_host_only_class`), so the lane runs there through the forward
             if lane["gpu_only"]:
                 raise TableError("lane %s runs %s (served on the CPU only) and is gpu_only: no column runs it" % (
                     lane["name"], ", ".join(host_only)))
-            lane["cpu_column"] = host_only
+            lane["cpu_route"] = CPU_ROUTE_FORWARD
         elif _cpu_route_lane(lane.get("src") or {}):
-            # 2026-12-17: a construction with device='cpu' is the CPU route; inside a GPU library the core verify does
-            # not pass through the C entries that forward it, so the CPU column's verify runs and compares it
+            # a construction with device='cpu': on a GPU column the verify's construction through the C functions is
+            # forwarded to the CPU column's library beside it; on the CPU column a pure twin only repeats its same_as
             if lane["gpu_only"]:
                 raise TableError("lane %s makes a state with device='cpu' and is gpu_only: no column runs it" % (
                     lane["name"],))
-            lane["cpu_column"] = ["device=cpu"]
+            lane["cpu_route"] = CPU_ROUTE_REPEAT if _repeats_twin(lane, by_name) else CPU_ROUTE_FORWARD
         slot = 1 if lane_refuses(lane) else 0
         for name in est:
             by_row.setdefault((0, name), ([], []))[slot].append(k)

@@ -15,6 +15,10 @@ comptime VERIFY_FLAG_TAMPER = 1
 #: a lane's kind
 comptime VERIFY_KIND_ESTIMATOR = 0
 comptime VERIFY_KIND_FUNCTION = 1
+#: A LANE'S CPU ROUTE (VerifyLane.cpu_route; tools/ops/gen_verify_table.py CPU_ROUTE_*: the same numbers)
+comptime VERIFY_CPU_ROUTE_NONE = 0     # the lane's states are made on the library's own column
+comptime VERIFY_CPU_ROUTE_FORWARD = 1  # it makes a state with device='cpu': a GPU library forwards it to the CPU's
+comptime VERIFY_CPU_ROUTE_REPEAT = 2   # as FORWARD, and on the CPU column it would only repeat its same_as twin
 #: a lane's outcome
 comptime VERIFY_OUTCOME_MATCHED = 0        # its digest equals the recorded reference
 comptime VERIFY_OUTCOME_DIFFERS = 1        # its digest differs from the recorded reference (a FAIL)
@@ -552,15 +556,18 @@ struct VerifyLane(Movable):
     # lane verify-in-core round 2 (the old optim-io-capability lane): the lane's expect_refusal is the CPU column's; a
     # GPU column (which serves what the CPU library refuses) reports NOT_ON_COLUMN. Written from "refusal_column": "cpu".
     var refusal_cpu_only: Bool
-    # audit verify-cover2 (2026-12-10): THE CPU COLUMN'S LANE. The lane runs a class the manifest serves on the CPU only
-    # (none since 2026-12-17: LanguageModelInference and HostGBDT were deleted and their successors run on every
-    # column), or a lane that makes its state with device='cpu' (the CPU route's twin lanes, identity.*.cpu): a GPU
-    # library's own route refuses it by design
-    # (its C entries forward such a call to the CPU column's library beside it; the core verify inside the GPU library
-    # does not pass through them), so on a GPU column the lane is NOT_ON_COLUMN (never REFUSED, never a pass) and the
-    # CPU column's verify compares it. Written by tools/ops/gen_verify_table.py `coverage_lanes` from the manifest's
-    # "devices" (no flag in a lane's JSON). False for every other lane (one Bool test per lane run).
-    var cpu_column: Bool
+    # THE CPU ROUTE (2026-12-17; was `cpu_column`, which kept such a lane off every GPU column). The lane makes a state
+    # with device='cpu', or of a class served on the CPU only (none today): VERIFY_CPU_ROUTE_FORWARD. Every
+    # construction of the verify goes through the C functions (core/verify_c.mojo), and a GPU library's C functions
+    # forward such a construction, and every later call of the state, to the CPU column's library beside it
+    # (core/column_forward.mojo): so on a GPU column the lane runs THROUGH THAT FORWARD (in the serial pass), refused in
+    # words when no CPU library is beside this one, and its state must be the CPU library's (core/verify_run.mojo
+    # `_made`: a GPU library that answered device='cpu' itself is refused, since the bits are equal by design). Its
+    # digest is held to its reference and, by same_as, to its twin run on this column. VERIFY_CPU_ROUTE_REPEAT: the
+    # lane's source is its same_as twin's but for device='cpu', so on the CPU column (where device='cpu' is the
+    # library's own) it would only repeat the twin: NOT_ON_COLUMN there. Written by tools/ops/gen_verify_table.py
+    # `coverage_lanes` (no key in a lane's JSON); VERIFY_CPU_ROUTE_NONE for every other lane (one Int test a lane run).
+    var cpu_route: Int
     # lane fault-arms (2026-12-09; the old get_params lanes' read part, bindings/params_metadata_native_door.mojo
     # `_read_inner` and the family doors' get_params): after the lane's digest, get_params()[name] of the lane's state
     # for each name (the C library's mojolearn_estimator_get_param body, core/member_host_params.mojo
@@ -647,7 +654,7 @@ struct VerifyLane(Movable):
         self.set_values = List[SchemaValue]()
         self.set_after_fit = False
         self.refusal_cpu_only = False
-        self.cpu_column = False  # audit verify-cover2: every lane runs on every column unless the generator marks it
+        self.cpu_route = VERIFY_CPU_ROUTE_NONE  # every lane's states on its own column unless the generator marks it
         self.param_reads = List[String]()  # lane fault-arms: empty, no allocation, for every other lane
         self.resident = False
 

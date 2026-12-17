@@ -30,7 +30,21 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_TRAINER
 
 comptime BYTE_LM_TRAINER_ABI = "mojolearn.training.byte_lm.v1"
-comptime BYTE_LM_TRAINER_OPS = 13
+comptime BYTE_LM_TRAINER_OPS = 17
+# The answer word of operation 7's five-descriptor form and of operation 14 (training/byte_lm_logits.mojo
+# BYTE_ANSWER_*: the same numbers): the float32 logits, or one int32 greedy next byte a row.
+comptime BYTE_LM_ANSWER_LOGITS = 0
+comptime BYTE_LM_ANSWER_NEXT = 1
+# An inference model's parameters kept on a GPU column (2026-12-17, training/byte_lm_inference.mojo; the GPU
+# dispatch serves them, the CPU column's host dispatch refuses them: its models run the host inference dispatch).
+#: a = [params], plan words, scalars -> the session's address
+comptime BYTE_LM_OP_INFER_OPEN = 13
+#: a = [session, ids, out, lengths or 0, answer], plan words (batch p[14], length p[15]), scalars -> values written
+comptime BYTE_LM_OP_INFER_LOGITS = 14
+#: a = [session, ids (batch * (length + 1)), loss out (one float32)], plan words, scalars -> 1
+comptime BYTE_LM_OP_INFER_LOSS = 15
+#: a = [session] -> 0
+comptime BYTE_LM_OP_INFER_CLOSE = 16
 comptime BYTE_LM_GLUE_ABI = "mojolearn.training.byte_lm.glue.v1"
 
 comptime BG_NUMERIC_MODE = 0

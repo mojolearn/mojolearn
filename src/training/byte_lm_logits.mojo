@@ -54,6 +54,10 @@ from core.device_arena import ArenaPtr, arena_ptr
 from core.device_scan import device_first_nonfinite, device_first_token_oob
 from gemm.neural_dispatch import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.experiments.neural_switches import ROLE_HEAD
+# the loss scratch of an inference model of a chunked-head shape (training/byte_lm_inference.mojo): the head panel and
+# its workspace, as the trainer's ByteBuffers sizes them
+from training.chunked_lm_head_v2 import LM_HEAD_V2_CHUNK, chunked_lm_head_v2_gemm_workspace_floats
+from training.byte_lm_glue_abi import BYTE_LM_ANSWER_LOGITS, BYTE_LM_ANSWER_NEXT
 
 # TOMBSTONE: MOJOLEARN_IDN_LM_LOGITS_LEAN (noise: lm-forward 0.925) deleted 2026-10-11 by 066722146; code recoverable at 066722146^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LM_LOGITS_LEAN.patch
@@ -154,8 +158,12 @@ struct ByteLogitsScratch(Movable):
     var head_ws: DeviceBuffer[DType.float32]
 
     def __init__(
-        out self, ctx: DeviceContext, batch: Int, length: Int, config: ByteConfig, arena: Optional[ArenaPtr] = None
+        out self, ctx: DeviceContext, batch: Int, length: Int, config: ByteConfig, arena: Optional[ArenaPtr] = None,
+        chunked_loss: Bool = False,
     ) raises:
+        """`chunked_loss` (an inference model's loss at a chunked-head shape, training/byte_lm_inference.mojo): the
+        head writes no `[M, vocab]` logits, so `logits` is one vocabulary panel `[M, min(vocab, LM_HEAD_V2_CHUNK)]` and
+        `head_ws` the chunked head's workspace, the trainer's own sizes (training/byte_lm.mojo ByteBuffers)."""
         var m = batch * length
         var dims = byte_dims(config)
         self.batch = batch
@@ -171,8 +179,10 @@ struct ByteLogitsScratch(Movable):
         self.stages = List[LlamaDeviceStages]()
         for _ in range(config.n_layers):
             self.stages.append(LlamaDeviceStages(ctx, batch, length, length, dims, lean=True, arena=ap))
-        self.logits = _zeros(ctx, m * config.vocab_size, ap)
-        var head_cells = identical_gemm_workspace_max_floats(m, config.vocab_size, config.d_model)
+        self.logits = _zeros(ctx, m * (min(config.vocab_size, LM_HEAD_V2_CHUNK) if chunked_loss else config.vocab_size),
+                             ap)
+        var head_cells = (chunked_lm_head_v2_gemm_workspace_floats(m, config.vocab_size, config.d_model) if chunked_loss
+                          else identical_gemm_workspace_max_floats(m, config.vocab_size, config.d_model))
         # TOMBSTONE: MOJOLEARN_IDN_NEURAL_NN16 (uncleared head scratch, opt-in arm, no A/B recorded) and
         # MOJOLEARN_IDN_NEURAL_GEMM_CONTROL (its control) folded 2026-11-15 by lane/expdel2-31-neural (non-owner
         # site); code recoverable at 6ce75b82de.
@@ -197,8 +207,9 @@ def _logits_enqueue(
 ) raises:
     """Embedding, the blocks and the head, as `_byte_forward_loss` launches
     them, into the scratch's call-shaped buffers; the logits are left in
-    `sc.logits` `[batch * length, vocab]`, row-major, NOT downloaded (the
-    two callers below download them differently). No completion wait here.
+    `sc.logits` `[batch * length, vocab]`, row-major, NOT downloaded
+    (`_logits_answer` downloads only what the call answers). No completion
+    wait here.
 
     ONE completion wait, the download's (DEVIATION 2942). The ids copy, the
     embedding, every block and the head GEMM are enqueued on the same
@@ -221,8 +232,34 @@ def _logits_enqueue(
     var bad_id = device_first_token_oob(ctx, sc.ids, m, vocab)
     if bad_id >= 0:
         raise Error("byte LM logits: token id outside [0, vocab) at " + String(bad_id))
+    timing_tick(ctx, ton, tk, "logits.ids")
+    _logits_blocks_enqueue(ctx, weights, emb_w, rope, sc, batch, length, config)
+    identical_gemm_into[ROLE=ROLE_HEAD](ctx, sc.logits, sc.stages[config.n_layers - 1].residual2, lm_w, sc.head_ws,
+        m, vocab, dm, OP_NT)
+    timing_tick(ctx, ton, tk, "logits.head_gemm")
+
+
+def _logits_blocks_enqueue(
+    ctx: DeviceContext,
+    mut weights: List[LlamaDeviceWeights],
+    mut emb_w: DeviceBuffer[DType.float32],
+    mut rope: LlamaRopeTable,
+    mut sc: ByteLogitsScratch,
+    batch: Int,
+    length: Int,
+    config: ByteConfig,
+) raises:
+    """The embedding of the ids already in `sc.ids` and every block, as `_byte_forward_loss` launches them, leaving
+    the last block's output in `sc.stages[n_layers - 1].residual2`: the shared middle of the logits forward
+    (`_logits_enqueue`, which adds the head) and an inference model's loss (training/byte_lm_inference.mojo, which adds
+    the trainer's head and loss). No completion wait."""
+    var m = batch * length
+    var dm = config.d_model
+    var vocab = config.vocab_size
+    var ton = timing_on()
+    var tk = Int(perf_counter_ns())
     identical_embedding_forward_into(ctx, sc.x, emb_w, sc.ids, m, EmbConfig.llama(vocab, dm))
-    timing_tick(ctx, ton, tk, "logits.ids_and_embedding")
+    timing_tick(ctx, ton, tk, "logits.embedding")
 
     # One cache for every block, reset to a fresh prefill before each, as the
     # trainer's `prefill_cache` is; stages sized for this call's shape.
@@ -263,44 +300,12 @@ def _logits_enqueue(
                     batch, length, 0, trace, prefix, norm1_ready=norm1_ready, forward_only=True)
         sc.stages.insert(layer, st^)
     timing_tick(ctx, ton, tk, "logits.layers")
-    identical_gemm_into[ROLE=ROLE_HEAD](ctx, sc.logits, sc.stages[config.n_layers - 1].residual2, lm_w, sc.head_ws,
-        m, vocab, dm, OP_NT)
-    timing_tick(ctx, ton, tk, "logits.head_gemm")
     _ = trace
 
 
-def _logits_forward(
-    ctx: DeviceContext,
-    mut weights: List[LlamaDeviceWeights],
-    mut emb_w: DeviceBuffer[DType.float32],
-    mut lm_w: DeviceBuffer[DType.float32],
-    mut rope: LlamaRopeTable,
-    mut sc: ByteLogitsScratch,
-    inputs: List[Int32],
-    batch: Int,
-    length: Int,
-    config: ByteConfig,
-) raises -> List[Float32]:
-    """`_logits_enqueue`, then the logits downloaded into a List (the
-    original return shape, kept for callers that want an owned List). The
-    bindings take `_logits_forward_into` instead, which skips this path's
-    pinned host buffer, element loop and second copy."""
-    var m = batch * length
-    var vocab = config.vocab_size
-    _logits_enqueue(ctx, weights, emb_w, lm_w, rope, sc, inputs, batch, length, config)
-    # cpu3-seq: the non-finite refusal is the device scan `_logits_forward_into`
-    # runs (same first flat index, same message), before the download; no
-    # host walk over the m * vocab logits.
-    var bad = device_first_nonfinite(ctx, sc.logits, m * vocab)
-    if bad >= 0:
-        _raise_nonfinite_logit(bad)
-    var out = download_f32(ctx, sc.logits, m * vocab)
-    comptime if is_defined["MOJOLEARN_BYTE_LM_LOGITS_SABOTAGE"]():
-        # The negative control for this lane's sweeps: one output bit moved
-        # after the arithmetic, so a passing sweep on this build would be a
-        # sweep that compares nothing. Never in a shipped binary.
-        out[0] = bitcast[DType.float32](bitcast[DType.uint32](out[0]) ^ UInt32(1))
-    return out^
+# `_logits_forward`, `byte_logits_from_params` and `byte_logits_resident` (the logits downloaded into an owned List)
+# had no caller (git grep, src and tools, 2026-12-17): deleted; every caller takes `_logits_answer`'s download into
+# its own memory.
 
 
 # `_refuse_nonfinite_logits` (a serial eight-lane host scan of the logits
@@ -315,24 +320,29 @@ def _raise_nonfinite_logit(i: Int) raises:
                 + "; the training diverged: lower the learning rate or check the inputs")
 
 
-def _logits_forward_into(
-    ctx: DeviceContext,
-    mut weights: List[LlamaDeviceWeights],
-    mut emb_w: DeviceBuffer[DType.float32],
-    mut lm_w: DeviceBuffer[DType.float32],
-    mut rope: LlamaRopeTable,
-    mut sc: ByteLogitsScratch,
-    inputs: List[Int32],
-    batch: Int,
-    length: Int,
-    config: ByteConfig,
-    destination: MutPointer[Float32, MutUntrackedOrigin],
-) raises:
-    """`_logits_enqueue`, then the device non-finite refusal, then ONE
-    device-to-host copy straight into `destination` (`batch * length * vocab`
-    floats the caller owns and keeps alive for the whole call).
+#: What a logits call answers (`_logits_answer`; the trainer dispatch's operations 2, 6, 7 and 14: the ABI's words,
+#: training/byte_lm_glue_abi.mojo BYTE_LM_ANSWER_*): the float32 logits `[batch, length, vocab]`, or each row's greedy
+#: next byte (one int32 a row).
+comptime BYTE_ANSWER_LOGITS = BYTE_LM_ANSWER_LOGITS
+comptime BYTE_ANSWER_NEXT = BYTE_LM_ANSWER_NEXT
 
-    lane/neural-net-experiment (2026-09-30): the bindings used
+
+def _logits_answer(ctx: DeviceContext, mut sc: ByteLogitsScratch, batch: Int, length: Int, vocab: Int, mode: Int,
+                   lengths: List[Int32], destination: Int) raises -> Int:
+    """THE ANSWER OF A LOGITS FORWARD, ON THE DEVICE (2026-12-17; AGENTS.md "The GPU path"): after `_logits_enqueue`
+    left `[batch * length, vocab]` logits in `sc.logits`, the device non-finite refusal, then only the answer leaves
+    the device, by ONE device-to-host copy into `destination` (memory the caller owns and keeps alive for the call):
+      BYTE_ANSWER_LOGITS  every logit; with `lengths` (a ragged batch: row b's real length, in [1, length]) the
+                          positions at and after row b's length are set to +0.0 on the device first
+                          (`byte_logits_ragged_kernel`), the rows' prefixes kept: what the host's row-prefix copy into
+                          zeroed memory gave (it read the downloaded logits). Returns batch * length * vocab.
+      BYTE_ANSWER_NEXT    each row's greedy next byte at its last real position (length - 1, or lengths[b] - 1), ties
+                          to the lowest byte (`byte_next_byte_kernel` / `byte_next_byte_rows_kernel`: the host
+                          `argmax_rows_f32` rule as an integer-key reduction); `batch` int32. Returns batch.
+    The same bits as the host forms they replace (a copy, a +0.0 fill, an integer-key argmax: no float arithmetic). No
+    completion wait beyond the download's; the caller synchronizes. One length check per row (admission, no data).
+
+    lane/neural-net-experiment (2026-09-30), the copy into the caller's memory: the bindings used
     `_logits_forward` and then copied its List into the caller's array. At
     the board's LM shape (L2048, V8192: 64 MiB of logits) that was a 64 MiB
     PINNED host allocation per call, a device-to-host copy into it, a
@@ -343,61 +353,74 @@ def _logits_forward_into(
     DEVIATION 3120's fix (`download_f32_into`) applied to the logits: the
     same bytes land in the same places, one transfer, no List.
 
-    The sabotage define moves the same bit it moved before (flat index 0,
+    The sabotage define moves the same bit it moved before (flat index 0 of the logits,
     after the copy; since cpu2-l11-neural the scan runs before the copy)."""
-    var m = batch * length
-    var vocab = config.vocab_size
-    _logits_enqueue(ctx, weights, emb_w, lm_w, rope, sc, inputs, batch, length, config)
+    if mode != BYTE_ANSWER_LOGITS and mode != BYTE_ANSWER_NEXT:
+        raise Error("byte LM logits: the answer is 0 (logits) or 1 (next bytes), got " + String(mode))
+    var cells = batch * length * vocab
+    if not sc.fits(batch, length) or len(sc.logits) < cells:
+        raise Error("byte LM logits: the scratch was built for another shape")
+    var ragged = len(lengths) != 0
+    if ragged:
+        if len(lengths) != batch:
+            raise Error("byte LM logits: one length per row")
+        for row in range(batch):  # small-loop(batch: one admitted length per row): checks the lengths, no data
+            if lengths[row] < 1 or Int(lengths[row]) > length:
+                raise Error("byte LM logits: row length outside [1, length]")
     var ton = timing_on()
     var tk = Int(perf_counter_ns())
     # cpu2-l11-neural (2026-10-04): the non-finite refusal is a DEVICE scan
     # (`device_first_nonfinite`: one launch, one partials copy, the same
     # first flat index the host walk returned), run before the download, so
     # no host loop reads the m * vocab logits. The download is unscanned.
-    var bad = device_first_nonfinite(ctx, sc.logits, m * vocab)
+    var bad = device_first_nonfinite(ctx, sc.logits, cells)
     timing_tick(ctx, ton, tk, "logits.scan")
     if bad >= 0:
         _raise_nonfinite_logit(bad)
-    _ = download_f32_into_scanned(ctx, sc.logits, m * vocab, destination, False)
+    var lengths_dev = ctx.enqueue_create_buffer[DType.int32](batch if ragged else 1)
+    if ragged:
+        ctx.enqueue_copy(dst_buf=lengths_dev, src_ptr=lengths.unsafe_ptr())
+    if mode == BYTE_ANSWER_NEXT:
+        var picked = ctx.enqueue_create_buffer[DType.int32](batch)
+        if ragged:
+            ctx.enqueue_function[byte_next_byte_rows_kernel](
+                picked.unsafe_ptr(), sc.logits.unsafe_ptr(), lengths_dev.unsafe_ptr(), Int32(length), Int32(vocab),
+                grid_dim=(batch, 1, 1), block_dim=(BYTE_NEXT_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[byte_next_byte_kernel](
+                picked.unsafe_ptr(), sc.logits.unsafe_ptr(), Int32(length), Int32(vocab),
+                grid_dim=(batch, 1, 1), block_dim=(BYTE_NEXT_TPB, 1, 1),
+            )
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=destination), src_buf=picked)
+        ctx.synchronize()
+        timing_tick(ctx, ton, tk, "logits.next_bytes")
+        _ = picked^
+        _ = lengths_dev^  # read by the launch above: alive past the wait (AGENTS.md part 6)
+        _ = len(lengths)  # read by the upload
+        return batch
+    if ragged:
+        ctx.enqueue_function[byte_logits_ragged_kernel](
+            sc.logits.unsafe_ptr(), lengths_dev.unsafe_ptr(), Int32(length), Int32(vocab), Int32(cells),
+            grid_dim=((cells + BYTE_RAGGED_TPB - 1) // BYTE_RAGGED_TPB, 1, 1), block_dim=(BYTE_RAGGED_TPB, 1, 1),
+        )
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=destination)
+    _ = download_f32_into_scanned(ctx, sc.logits, cells, dst, False)
     timing_tick(ctx, ton, tk, "logits.download")
+    _ = lengths_dev^  # read by the ragged launch, ordered before the download's wait
+    _ = len(lengths)
     comptime if is_defined["MOJOLEARN_BYTE_LM_LOGITS_SABOTAGE"]():
-        destination.unsafe_store(0, bitcast[DType.float32](bitcast[DType.uint32](destination.unsafe_load(0)) ^ UInt32(1)))
-
-
-def byte_logits_from_params(ctx: DeviceContext, params: List[Float32], inputs: List[Int32],
-                            batch: Int, length: Int, config: ByteConfig) raises -> List[Float32]:
-    """The stateless call: upload the weights, embedding and head from host
-    parameters in registry order (`_block_weights` and the loss forward's
-    embedding and head slices), then `_logits_forward`."""
-    byte_logits_validate(inputs, batch, length, config)
-    byte_logits_validate_params(params, config)
-    var offsets = config.offsets()
-    var vd = config.vocab_size * config.d_model
-    # cpu3-seq: one upload of the flat parameters and the finite refusal on
-    # the device. Lane fx-percall-copies (2026-11-20): every block, embedding
-    # and head tensor is a view of that one buffer (was a device-to-device
-    # copy of every parameter byte per call); `flat` is named after the wait.
-    var flat = _logits_params_upload(ctx, params, config)
-    var weights = List[LlamaDeviceWeights]()
-    for layer in range(config.n_layers):
-        weights.append(_block_weights_dev(ctx, flat, layer, config))
-    var head_base = offsets[config.n_tensors() - 1]
-    var emb_w = _param_dev_view(flat, 0, vd)
-    var lm_w = _param_dev_view(flat, head_base, vd)
-    var rope = LlamaRopeTable(ctx, byte_dims(config), Float32(10000), config.length)
-    var sc = ByteLogitsScratch(ctx, batch, length, config)
-    var out = _logits_forward(ctx, weights, emb_w, lm_w, rope, sc, inputs, batch, length, config)
-    ctx.synchronize()
-    _ = sc^
-    _ = flat^
-    return out^
+        dst.unsafe_store(0, bitcast[DType.float32](bitcast[DType.uint32](dst.unsafe_load(0)) ^ UInt32(1)))
+    return cells
 
 
 def byte_logits_from_params_into(ctx: DeviceContext, params: List[Float32], inputs: List[Int32],
-                                 batch: Int, length: Int, config: ByteConfig,
-                                 destination: MutPointer[Float32, MutUntrackedOrigin]) raises:
-    """`byte_logits_from_params` writing straight into the caller's memory
-    (`_logits_forward_into`): the same uploads, kernels and order."""
+                                 batch: Int, length: Int, config: ByteConfig, mode: Int, lengths: List[Int32],
+                                 destination: Int) raises -> Int:
+    """The stateless call (the trainer dispatch's operation 7): upload the weights, embedding and head from host
+    parameters in registry order (`_block_weights` and the loss forward's embedding and head slices), the forward
+    (`_logits_enqueue`), then only the answer `mode` asks into the caller's memory (`_logits_answer`: the logits,
+    masked on the device for a ragged batch, or each row's next byte). Returns the values written."""
     byte_logits_validate(inputs, batch, length, config)
     byte_logits_validate_params(params, config)
     var offsets = config.offsets()
@@ -415,67 +438,26 @@ def byte_logits_from_params_into(ctx: DeviceContext, params: List[Float32], inpu
     var lm_w = _param_dev_view(flat, head_base, vd)
     var rope = LlamaRopeTable(ctx, byte_dims(config), Float32(10000), config.length)
     var sc = ByteLogitsScratch(ctx, batch, length, config)
-    _logits_forward_into(ctx, weights, emb_w, lm_w, rope, sc, inputs, batch, length, config, destination)
+    _logits_enqueue(ctx, weights, emb_w, lm_w, rope, sc, inputs, batch, length, config)
+    var written = _logits_answer(ctx, sc, batch, length, config.vocab_size, mode, lengths, destination)
     ctx.synchronize()
     _ = sc^
     _ = flat^
-
-
-def byte_logits_resident(ctx: DeviceContext, mut tr: ByteTrainer, inputs: List[Int32],
-                         batch: Int, length: Int,
-                         mut scratch: Optional[ByteLogitsScratch]) raises -> List[Float32]:
-    """The resident call: refresh the trainer's weight views, embedding and
-    head from its flat device parameters exactly as `_byte_forward_loss`
-    does, then `_logits_forward` on `scratch`, which the session keeps
-    across calls and which is rebuilt here when the call's shape differs
-    (DEVIATION 2942). The failure convention is `byte_eval_loss_resident`'s:
-    nothing was written, so a failure re-scans the state once
-    (`_byte_recover`) before the trainer is healthy again."""
-    var config = tr.config.copy()
-    byte_logits_validate(inputs, batch, length, config)
-    if not tr.healthy:
-        raise Error("byte LM: session lost; restore a retained export")
-    var rebuild = True
-    if scratch:
-        rebuild = not scratch.value().fits(batch, length)
-    if rebuild:
-        # the old scratch goes first, so its views of the trainer's logits
-        # arena are free to carve again: a rewind, no pool lock (the arena
-        # grows, under the lock, only for a larger shape). The session
-        # clears this slot before it drops the trainer (byte_lm_binding_impl).
-        scratch = None
-        tr.logits_arena.rewind()
-        scratch = ByteLogitsScratch(ctx, batch, length, config, arena_ptr(tr.logits_arena))
-    tr.healthy = False
-    tr.shadow_valid = False
-    var out = List[Float32]()
-    var failed = False
-    var message = String("")
-    try:
-        for layer in range(config.n_layers):
-            _unpack_block(ctx, tr.buffers, tr.weights[layer], layer)
-        _bind_emb_head(ctx, tr.buffers, config)
-        out = _logits_forward(ctx, tr.weights, tr.buffers.emb_w, tr.buffers.lm_w, tr.rope,
-            scratch.value(), inputs, batch, length, config)
-        ctx.synchronize()
-    except error:
-        failed = True
-        message = String(error)
-    if failed:
-        _byte_recover(ctx, tr, message)
-    tr.healthy = True
-    return out^
+    return written
 
 
 def byte_logits_resident_into(ctx: DeviceContext, mut tr: ByteTrainer, inputs: List[Int32],
                               batch: Int, length: Int,
                               mut scratch: Optional[ByteLogitsScratch],
-                              destination: MutPointer[Float32, MutUntrackedOrigin]) raises:
-    """`byte_logits_resident` writing straight into the caller's memory
-    (`_logits_forward_into`); the same refresh, scratch rule and failure
-    convention. On a raise the caller's memory holds an unspecified prefix
-    of the copy, as `download_f32_into` says; the session binding does not
-    publish a failed call."""
+                              mode: Int, lengths: List[Int32], destination: Int) raises -> Int:
+    """The resident call (the session's operations 2 and 6): refresh the trainer's weight views, embedding and head
+    from its flat device parameters exactly as `_byte_forward_loss` does, the forward (`_logits_enqueue`) on
+    `scratch`, which the session keeps across calls and which is rebuilt here when the call's shape differs
+    (DEVIATION 2942), then only the answer `mode` asks into the caller's memory (`_logits_answer`; the next bytes
+    were `byte_next_bytes_resident_into`, merged here 2026-12-17: one body). The failure convention is
+    `byte_eval_loss_resident`'s: nothing was written, so a failure re-scans the state once (`_byte_recover`) before
+    the trainer is healthy again. On a raise the caller's memory holds an unspecified prefix of the copy, as
+    `download_f32_into` says; the session binding does not publish a failed call. Returns the values written."""
     var config = tr.config.copy()
     byte_logits_validate(inputs, batch, length, config)
     if not tr.healthy:
@@ -495,12 +477,14 @@ def byte_logits_resident_into(ctx: DeviceContext, mut tr: ByteTrainer, inputs: L
     tr.shadow_valid = False
     var failed = False
     var message = String("")
+    var written = 0
     try:
-        for layer in range(config.n_layers):
+        for layer in range(config.n_layers):  # driver-loop: over decoder layers
             _unpack_block(ctx, tr.buffers, tr.weights[layer], layer)
         _bind_emb_head(ctx, tr.buffers, config)
-        _logits_forward_into(ctx, tr.weights, tr.buffers.emb_w, tr.buffers.lm_w, tr.rope,
-            scratch.value(), inputs, batch, length, config, destination)
+        _logits_enqueue(ctx, tr.weights, tr.buffers.emb_w, tr.buffers.lm_w, tr.rope,
+            scratch.value(), inputs, batch, length, config)
+        written = _logits_answer(ctx, scratch.value(), batch, length, config.vocab_size, mode, lengths, destination)
         ctx.synchronize()
     except error:
         failed = True
@@ -508,6 +492,7 @@ def byte_logits_resident_into(ctx: DeviceContext, mut tr: ByteTrainer, inputs: L
     if failed:
         _byte_recover(ctx, tr, message)
     tr.healthy = True
+    return written
 
 
 # ===========================================================================
@@ -605,94 +590,50 @@ def byte_next_byte_kernel(
 def byte_next_byte_rows_kernel(
     picked_out: MutPointer[Int32, MutAnyOrigin],
     logits: MutPointer[Float32, MutAnyOrigin],
-    last_rows: MutPointer[Int32, MutAnyOrigin],
+    lengths: MutPointer[Int32, MutAnyOrigin],
     length_in: Int32,
     vocab_in: Int32,
 ):
     """`byte_next_byte_kernel` for a RAGGED batch (plan row N091): row `b`'s
     greedy next byte is the argmax at its last REAL position
-    `last_rows[b]` (lengths[b] - 1, admitted in [0, length) on the host).
+    `lengths[b] - 1` (each length admitted in [1, length] on the host; was a
+    host list of the last positions, 2026-12-17: the lengths go up as given).
     Causal attention: that position's logits do not depend on the padding
     after it, so this is the byte the full logits' host argmax picked; the
     same integer-key reduction, so no bit can differ."""
     var b = Int(block_idx.x)
     var length = Int(length_in)
     var vocab = Int(vocab_in)
-    var last = Int(last_rows.unsafe_load(b))
+    var last = Int(lengths.unsafe_load(b)) - 1
     _next_byte_row(picked_out, logits, b, (b * length + last) * vocab, vocab)
 
 
-def byte_next_bytes_resident_into(ctx: DeviceContext, mut tr: ByteTrainer, inputs: List[Int32],
-                                  batch: Int, length: Int,
-                                  mut scratch: Optional[ByteLogitsScratch],
-                                  destination: MutPointer[Int32, MutUntrackedOrigin],
-                                  last_rows: List[Int32]) raises:
-    """cpu3-seq: `byte_logits_resident_into`'s forward and refusals, then the
-    greedy next byte of every row on the device (`byte_next_byte_kernel`)
-    and ONE download of `batch` int32 into `destination`. The logits never
-    leave the device (the Python glue downloaded `batch * length * vocab`
-    floats and ran the argmax on the host). Same failure convention."""
-    var config = tr.config.copy()
-    byte_logits_validate(inputs, batch, length, config)
-    # A ragged batch (plan row N091): `last_rows[b]` is row b's last real
-    # position, lengths[b] - 1; empty means every row ends at length - 1.
-    if len(last_rows) != 0:
-        if len(last_rows) != batch:
-            raise Error("byte LM next bytes: one last position per row")
-        for row in range(batch):  # small-loop(batch: one admitted position per row): checks the positions, no data
-            if last_rows[row] < 0 or Int(last_rows[row]) >= length:
-                raise Error("byte LM next bytes: row length outside [1, length]")
-    if not tr.healthy:
-        raise Error("byte LM: session lost; restore a retained export")
-    var rebuild = True
-    if scratch:
-        rebuild = not scratch.value().fits(batch, length)
-    if rebuild:
-        # the old scratch goes first, so its views of the trainer's logits
-        # arena are free to carve again: a rewind, no pool lock (the arena
-        # grows, under the lock, only for a larger shape). The session
-        # clears this slot before it drops the trainer (byte_lm_binding_impl).
-        scratch = None
-        tr.logits_arena.rewind()
-        scratch = ByteLogitsScratch(ctx, batch, length, config, arena_ptr(tr.logits_arena))
-    tr.healthy = False
-    tr.shadow_valid = False
-    var failed = False
-    var message = String("")
-    try:
-        for layer in range(config.n_layers):
-            _unpack_block(ctx, tr.buffers, tr.weights[layer], layer)
-        _bind_emb_head(ctx, tr.buffers, config)
-        ref sc = scratch.value()
-        var m = batch * length
-        var vocab = config.vocab_size
-        _logits_enqueue(ctx, tr.weights, tr.buffers.emb_w, tr.buffers.lm_w, tr.rope,
-            sc, inputs, batch, length, config)
-        var bad = device_first_nonfinite(ctx, sc.logits, m * vocab)
-        if bad >= 0:
-            _raise_nonfinite_logit(bad)
-        var picked = ctx.enqueue_create_buffer[DType.int32](batch)
-        if len(last_rows) == 0:
-            ctx.enqueue_function[byte_next_byte_kernel](
-                picked.unsafe_ptr(), sc.logits.unsafe_ptr(), Int32(length), Int32(vocab),
-                grid_dim=(batch, 1, 1), block_dim=(BYTE_NEXT_TPB, 1, 1),
-            )
-            ctx.enqueue_copy(dst_ptr=destination, src_buf=picked)
-            ctx.synchronize()
-        else:
-            var last_dev = ctx.enqueue_create_buffer[DType.int32](batch)
-            ctx.enqueue_copy(dst_buf=last_dev, src_ptr=last_rows.unsafe_ptr())
-            ctx.enqueue_function[byte_next_byte_rows_kernel](
-                picked.unsafe_ptr(), sc.logits.unsafe_ptr(), last_dev.unsafe_ptr(), Int32(length), Int32(vocab),
-                grid_dim=(batch, 1, 1), block_dim=(BYTE_NEXT_TPB, 1, 1),
-            )
-            ctx.enqueue_copy(dst_ptr=destination, src_buf=picked)
-            ctx.synchronize()
-            _ = last_dev^
-        _ = picked^
-    except error:
-        failed = True
-        message = String(error)
-    if failed:
-        _byte_recover(ctx, tr, message)
-    tr.healthy = True
+comptime BYTE_RAGGED_TPB = 256
+"""Threads per block of the ragged logits mask (one thread a logit)."""
+
+
+def byte_logits_ragged_kernel(
+    logits: MutPointer[Float32, MutAnyOrigin],
+    lengths: MutPointer[Int32, MutAnyOrigin],
+    length_in: Int32,
+    vocab_in: Int32,
+    cells_in: Int32,
+):
+    """A RAGGED batch's logits on the device (2026-12-17; was a host row-prefix copy over the downloaded logits): every
+    logit at a position at or after its row's real length (`lengths[b]`, admitted in [1, length] on the host) is set
+    to +0.0, in place in `[batch, length, vocab]`; every other logit is left as the forward wrote it. One thread a
+    logit, no float arithmetic: the bytes the host's copy of the row prefixes into zeroed memory gave."""
+    var i = Int(block_idx.x) * BYTE_RAGGED_TPB + Int(thread_idx.x)
+    if i >= Int(cells_in):
+        return
+    var vocab = Int(vocab_in)
+    var row_cells = Int(length_in) * vocab
+    var b = i // row_cells
+    var position = (i - b * row_cells) // vocab
+    if position >= Int(lengths.unsafe_load(b)):
+        logits.unsafe_store(i, Float32(0))
+
+
+# `byte_next_bytes_resident_into` (the resident next bytes: the same refresh, forward and failure convention as
+# `byte_logits_resident_into` with its own copy of the greedy pick) merged 2026-12-17 into `byte_logits_resident_into`
+# (mode BYTE_ANSWER_NEXT): one body; its one caller, training/byte_lm_session_ops.mojo `byte_session_logits_rows_run`.

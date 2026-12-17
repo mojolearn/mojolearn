@@ -55,6 +55,13 @@ comptime MEMBER_ROUTE_MODE = Int(GLOBAL_NUMERIC_MODE)
 #: off Apple (no float64 on Metal). Elsewhere (an identical library, the CPU column, Apple) an array a function lists
 #: both as taken and as cast from float64 is cast once at admission (core/function_call.mojo `_admit_view`).
 comptime MEMBER_ROUTE_F64_OPEN = MEMBER_ROUTE_MODE == 0 and not TARGET_HAS_APPLE_GPU and not MEMBER_ROUTE_COLUMN_HOST
+#: Planted fault (off in every build; tools/identity_lanes/coverage_sabotage.tsv arm device-cpu-forward-ignored, patch
+#: core/sabotage/coverage_device_cpu_self.patch): a GPU library's route admits device='cpu' as its own column instead
+#: of answering the forward words, and its C functions stop forwarding a call that names device='cpu'
+#: (core/column_forward.mojo `column_forward_named_cpu`), so the GPU answers itself. The bits are equal by design; the
+#: verify of every device='cpu' lane on a GPU column refuses it by the state's library word (core/verify_run.mojo
+#: `_made`, `_roundtrip_check`), or the GPU library's own refusal of a CPU-only setting (threaded=False) stands.
+comptime MEMBER_ROUTE_SABOTAGE_CPU_SELF = is_defined["MOJOLEARN_ROUTE_SABOTAGE_CPU_SELF"]()
 #: A request's `device=None` / `numeric_mode=None`: the library's own.
 comptime MEMBER_ROUTE_DEVICE_DEFAULT = DEVICE_INSTALL
 comptime MEMBER_ROUTE_MODE_DEFAULT = -1
@@ -101,6 +108,8 @@ def member_route_device_refusal(device: Int) -> String:
     if device == DEVICE_GPU:
         return String(DEVICE_GPU_ABSENT_TEXT)
     if device == DEVICE_CPU:
+        comptime if MEMBER_ROUTE_SABOTAGE_CPU_SELF:
+            return String("")  # PLANTED FAULT (off in every build): this GPU library serves device='cpu' itself
         return String(MEMBER_ROUTE_CPU_FORWARD_TEXT)  # served: the C entry forwards it (the constant's note)
     return "ValueError: device must be 'gpu', 'cpu' or None, got device code " + String(device)
 

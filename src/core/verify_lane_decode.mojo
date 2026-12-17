@@ -376,7 +376,7 @@ def _lane(mut r: PackedReader, owner: String) raises -> VerifyLane:
             v.refusal_cpu_only = r.next_flag()
             continue
         if f == 73:
-            v.cpu_column = r.next_flag()
+            v.cpu_route = r.next_int()
             continue
         if f == 74:
             v.param_reads.append(r.next_text())
