@@ -1266,9 +1266,9 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         var q = a.integer(0, "query", 1)
         var k = a.integer(1, "key", 1)
         var v = a.integer(2, "value", 1)
-        if k != v:
-            raise Error("ValueError: multi_head_attention: key and value must be the same tensor (its keys and "
-                        + "values are projections of one sequence); for separate keys and values use Session.attention")
+        # a value that is not the key (torch's MultiheadAttention(query, key, value)): its own operand, the last one,
+        # projected by the value columns of the same weights (autograd/nn_attention.mojo nn_mha_core)
+        var separate_value = k != v
         var self_attn = q == k
         var heads = a.integer(3, "num_heads", 1)
         hs.append(q)
@@ -1318,6 +1318,9 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         a.seed_words(13, ints)
         ints.append(a.integer(14, "counter", 0))
         ints.append(has_mask)
+        ints.append(1 if separate_value else 0)
+        if separate_value:
+            hs.append(v)
         fs.append(_sor_dropout_p(a, 11, name))
         return code
     if code == SOR_POS_ENC:

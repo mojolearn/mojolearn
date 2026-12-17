@@ -104,7 +104,7 @@ def slo_admit_ids[E: Exec](
             as_id = Int(v) if (v == v and v >= Float32(-2147483648.0) and v < Float32(2147483648.0)
                                and Float32(Int(v)) == v) else Int(-2147483648)
         if ignore == SLO_NO_IGNORE or as_id != ignore:
-            _refuse_word(found, float_values, classes, name, word)
+            _refuse_word(found, float_values, classes, ignore, name, word)
         # an ignored target outside the classes: search again with it replaced by a class
         var keep = tape.reserve(ex, n)
         var a = Args()
@@ -114,17 +114,37 @@ def slo_admit_ids[E: Exec](
         ex.launch[OP_SOX_IDS_KEEP](a, n)
         var again = embedding_first_bad(ex, keep, n, classes, sa, sb, values)
         if again[0] >= 0:
-            _refuse_word(again, float_values, classes, name, word)
+            _refuse_word(again, float_values, classes, ignore, name, word)
         return True
     return ignore_is_class
 
 
-def _refuse_word(found: Tuple[Int, Int], float_values: Bool, classes: Int, name: String, word: String) raises:
+def slo_admit_codes[E: Exec](
+    mut tape: Tape, mut ex: E, codes: Tensor, rows: Int, classes: Int, name: String,
+) raises:
+    """The class codes (float values, one a row) of a class loss that takes no ignore_index (Session.cross_entropy
+    with ignore_index=None, its weighted form): a code that is not a whole class in [0, classes), torch's -100
+    included, is refused naming its value and position before the loss kernel runs. Two launches and one two-word
+    read-back a call; the codes are read only within their `rows` words (the caller checked the count)."""
+    if tape.shape_of(codes).count() != rows:
+        raise Error("ValueError: ops: " + name + ": takes one class code per row of logits (" + String(rows)
+                    + "), got " + String(tape.shape_of(codes).count()))
+    var words = tape.value_of(ex, codes)
+    var ids = slo_codes_ids(tape, ex, words, rows)
+    _ = slo_admit_ids(tape, ex, ids, rows, classes, SLO_NO_IGNORE, words, True, name, "target class code")
+
+
+def _refuse_word(
+    found: Tuple[Int, Int], float_values: Bool, classes: Int, ignore: Int, name: String, word: String,
+) raises:
     var shown = String(found[1])
     if float_values:
         shown = String(bitcast[DType.float32](Int32(found[1])))
+    var tail = String(" and ignore_index is None")
+    if ignore != SLO_NO_IGNORE:
+        tail = " and is not ignore_index (" + String(ignore) + ")"
     raise Error("ValueError: ops: " + name + ": " + word + " " + shown + " at position " + String(found[0])
-                + " is outside [0, " + String(classes) + ") and is not ignore_index")
+                + " is outside [0, " + String(classes) + ")" + tail)
 
 
 def slo_class_loss[E: Exec](
@@ -218,10 +238,10 @@ def slo_soft_cross_entropy[E: Exec](
     var ls = tape.log_softmax(ex, z)
     var terms = tape.scale(ex, tape.sum(ex, tape.multiply(ex, t, ls), AXIS_COLS), Float32(-1))
     if position_weight:
-        var pw = rn_as_shape(tape, ex, tape.detach(ex, position_weight.value()), ShapeN.matrix(rows, 1))
         if tape.shape_of(position_weight.value()).count() != rows:
             raise Error("ValueError: ops: weight must hold one value per position of the logits (" + String(rows)
                         + " values)")
+        var pw = rn_as_shape(tape, ex, tape.detach(ex, position_weight.value()), ShapeN.matrix(rows, 1))
         var weighted = tape.multiply(ex, terms, pw)
         if reduction == REDUCTION_NONE:
             return tape.view_nd(ex, weighted, slo_leading_shape(zs))

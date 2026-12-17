@@ -60,7 +60,7 @@ from autograd.tape import Tape, Tensor, BackwardRules
 from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.rankn_api import rn_shape
 from autograd.rankn_bmm import rankn_matmul
-from autograd.rankn_layout import _put_record, _dense_strides, _slab_copy
+from autograd.rankn_layout import _put_record, _dense_strides, _slab_copy, rankn_narrow
 from autograd.nn_qkv import qkv_masked_softmax
 from autograd.nn_attention_ops import (
     OP_NN_ATTN_SOFTMAX, OP_NN_ATTN_SOFTMAX_VJP, OP_NN_PE_ADD, NN_OP_CAUSAL, NN_OP_KEY_PADDING,
@@ -89,6 +89,10 @@ comptime NN_TAG_VIEW = 174
 # (autograd/nn_attention_ops.mojo) the encoding with sin and cos swapped. Both must make
 # checks/native_tests/nn_attention.mojo FAIL.
 comptime NN_SABOTAGE_SCALE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_SCALE"]()
+# The value projected from the key instead of `value` (nn_mha_core's separate value), on the device executor or on
+# the host one: checks/native_tests/session_nn_options.mojo case 11 refuses it against torch's formula.
+comptime NN_SABOTAGE_MHA_VALUE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE"]()
+comptime NN_SABOTAGE_MHA_VALUE_HOST = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE_HOST"]()
 
 comptime _ARGS = 6
 
@@ -402,14 +406,17 @@ def nn_mha_core[E: Exec](
     mut tape: Tape, mut ex: E, cur: ShapeN, H: Int, flags: Int, f: Float32, h: Tensor, memory: Tensor,
     w_in: Tensor, b_in: Optional[Tensor], w_kv: Optional[Tensor], b_kv: Optional[Tensor], wo: Tensor,
     bo: Optional[Tensor], train: Bool, seed: UInt64, counter: Int, lengths: Optional[FP],
-    attn_mask: Optional[Tensor] = None, mask_bool: Bool = False,
+    attn_mask: Optional[Tensor] = None, mask_bool: Bool = False, value: Optional[Tensor] = None,
 ) raises -> Tensor:
     """The multihead attention of queries h (B, T, E) (cur = (T, E)) over keys and values from `memory`, its
     weights given as tensors in the tape's Linear layout (in, out): self-attention (w_kv None) w_in (E, 3E) with
     the columns [q | k | v] and b_in (1, 3E); cross-attention w_in = Wq (E, E), b_in = bq (1, E), w_kv =
     [Wk | Wv] (kdim, 2E), b_kv (1, 2E); the output projection wo (E, E), bo (1, E). Biases None without bias.
     flags: NN_MHA_CAUSAL, NN_MHA_KEY_PADDING (`lengths`: B float key counts). The body of Sequential's
-    multihead_attention layer (nn_mha_forward) and of Session.multi_head_attention: the same records."""
+    multihead_attention layer (nn_mha_forward) and of Session.multi_head_attention: the same records.
+    `value` (torch's value tensor when it is not the key; (B, S, E) for self-attention, (B, S, kdim) for
+    cross-attention): the values are its projection by the same weight columns ([v] of w_in, [Wv] of w_kv), the
+    keys the key's; the weight layout is unchanged. Without it the one projection of before."""
     var T = cur.d[0]
     var Ed = cur.d[1]
     var hd = Ed // H
@@ -418,7 +425,51 @@ def nn_mha_core[E: Exec](
     var q: Tensor
     var kt: Tensor
     var v: Tensor
-    if not w_kv:
+    if value:
+        # a value that is not the key (torch's MultiheadAttention(query, key, value)): the key-side and the value
+        # projections apart, each from its own weight columns (narrowed: a copy of the columns, whose gradient
+        # returns to them), the weight layout and the saved models unchanged
+        var vs = tape.shape_of(value.value())
+        S = vs.d[vs.ndim - 2]
+        var hq: List[Int] = [B, H, T, hd]
+        var hk: List[Int] = [B, H, hd, S]
+        var hv: List[Int] = [B, H, S, hd]
+        var sv: List[Int] = [S * Ed, hd, Ed, 1]
+        var w_val: Tensor
+        var b_val: Optional[Tensor] = None
+        if not w_kv:
+            # self-attention: q and k from h through w_in's [q | k] columns, v from `value` through its [v] ones
+            var w_qk = rankn_narrow(tape, ex, w_in, 1, 0, 2 * Ed)
+            var b_qk: Optional[Tensor] = None
+            if b_in:
+                b_qk = Optional[Tensor](rankn_narrow(tape, ex, b_in.value(), 1, 0, 2 * Ed))
+                b_val = Optional[Tensor](rankn_narrow(tape, ex, b_in.value(), 1, 2 * Ed, Ed))
+            w_val = rankn_narrow(tape, ex, w_in, 1, 2 * Ed, Ed)
+            var qk = tape.linear(ex, h, w_qk, b_qk, 0)
+            var sq: List[Int] = [T * 2 * Ed, hd, 2 * Ed, 1]
+            var sk: List[Int] = [T * 2 * Ed, hd, 1, 2 * Ed]
+            q = nn_view(tape, ex, qk, 0, hq, sq)
+            kt = nn_view(tape, ex, qk, Ed, hk, sk)
+        else:
+            # cross-attention: q from h through w_in, k from the key (`memory`) through w_kv's [Wk] columns, v from
+            # `value` through its [Wv] columns
+            var w_k = rankn_narrow(tape, ex, w_kv.value(), 1, 0, Ed)
+            var b_k: Optional[Tensor] = None
+            if b_kv:
+                b_k = Optional[Tensor](rankn_narrow(tape, ex, b_kv.value(), 1, 0, Ed))
+                b_val = Optional[Tensor](rankn_narrow(tape, ex, b_kv.value(), 1, Ed, Ed))
+            w_val = rankn_narrow(tape, ex, w_kv.value(), 1, Ed, Ed)
+            var qp = tape.linear(ex, h, w_in, b_in, 0)
+            var kp = tape.linear(ex, memory, w_k, b_k, 0)
+            var sq: List[Int] = [T * Ed, hd, Ed, 1]
+            var sk: List[Int] = [S * Ed, hd, 1, Ed]
+            q = nn_view(tape, ex, qp, 0, hq, sq)
+            kt = nn_view(tape, ex, kp, 0, hk, sk)
+        comptime if (NN_SABOTAGE_MHA_VALUE and E.IS_DEVICE) or (NN_SABOTAGE_MHA_VALUE_HOST and not E.IS_DEVICE):
+            v = nn_view(tape, ex, tape.linear(ex, memory, w_val, b_val, 0), 0, hv, sv)  # SABOTAGE: the key as value
+        else:
+            v = nn_view(tape, ex, tape.linear(ex, value.value(), w_val, b_val, 0), 0, hv, sv)
+    elif not w_kv:
         # one GEMM: (B T, E) @ (E, 3E) + [bq | bk | bv], the heads as views of its (B, T, 3E) words
         var qkv = tape.linear(ex, h, w_in, b_in, 0)
         var row = 3 * Ed

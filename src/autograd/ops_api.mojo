@@ -74,7 +74,9 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
-from autograd.session_loss_options import slo_leading_shape, slo_codes_ids, slo_admit_ids, SLO_NO_IGNORE
+from autograd.session_loss_options import (
+    slo_leading_shape, slo_codes_ids, slo_admit_ids, slo_admit_codes, SLO_NO_IGNORE,
+)
 from autograd.data import permutation, gather_rows
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
 from core.cast_in import CastIn, cast_in_kind
@@ -2014,6 +2016,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             t = binary_cross_entropy_with_logits(self.tape, self.ex, x[0], x[1], ints[0])
         elif code == OPS_CROSS_ENTROPY:
             _need("cross_entropy", n, 2, 1, ni, 0, nf)
+            # ignore_index None (this code): every code must be a class; torch's -100 or any other code outside
+            # [0, classes) is refused by value and position before the kernel reads it (2026-12-16)
+            slo_admit_codes(self.tape, self.ex, x[1], self.tape.rows(x[0]), self.tape.cols(x[0]), "cross_entropy")
             if self.tape.ndim(x[0]) != 2 or self.tape.ndim(x[1]) != 2:
                 # logits [..., classes] and codes of the leading shape: the
                 # loss's (rows, classes) and (rows, 1) views (free)
@@ -2240,6 +2245,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need("weighted loss", n, 3, 2, ni, 1, nf)
             if self.int_words[self._slot(hs[2])]:
                 raise Error("ValueError: ops: a loss weight must be a floating-point tensor")
+            if ints[0] == OPS_CROSS_ENTROPY:
+                # the weighted cross_entropy's codes, admitted as the unweighted form's (ignore_index None)
+                slo_admit_codes(self.tape, self.ex, x[1], self.tape.rows(x[0]), self.tape.cols(x[0]), "cross_entropy")
             t = weighted_loss(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1], fs[0])
         else:
             # nn-blocks-scan / nn-blocks-cbw begin: the scan over a captured cell and a user-defined backward rule,
@@ -3048,7 +3056,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # of ctc_loss (either kind)
         for k in range(n):  # small-loop(n: the op's operands, at most 9): handle metadata, no data
             var ids_ok = ((code == SOR_NLL or code == SOR_CE_CLASSES) and k == 1) or (code == SOR_CTC and k >= 1) or (
-                code == SOR_MHA and k == n - 1 and ni >= 10 and ints[9] == 1)  # a boolean attn_mask
+                code == SOR_MHA and ni >= 10 and ints[9] == 1
+                and k == n - 1 - (1 if (ni >= 11 and ints[10] == 1) else 0))  # a boolean attn_mask (before a value)
             if self.int_words[self._slot(hs[k])] and not ids_ok:
                 raise Error("ValueError: ops: " + name + ": operand " + String(k)
                             + " must be a floating-point tensor (made with Session.tensor)")
@@ -3103,9 +3112,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var bias = ints[2] == 1
             var lens = ints[4] == 1
             var has_mask = ints[9] == 1
+            # ints[10] (2026-12-16): a value tensor that is not the key, the last operand
+            var has_value = ni >= 11 and ints[10] == 1
             var cross = 0 if self_attn else 1
-            _need(name, n, 4 + cross + ((2 + cross) if bias else 0) + (1 if lens else 0) + (1 if has_mask else 0), 10,
-                  ni, 1, nf)
+            _need(name, n, 4 + cross + ((2 + cross) if bias else 0) + (1 if lens else 0) + (1 if has_mask else 0)
+                  + (1 if has_value else 0), 10 if ni < 11 else 11, ni, 1, nf)
             var w_kv: Optional[Tensor] = None
             if not self_attn:
                 w_kv = Optional[Tensor](x[3])
@@ -3129,9 +3140,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if has_mask:
                 am = Optional[Tensor](x[at])
                 am_bool = self.int_words[self._slot(hs[at])]  # a Session.ids mask is boolean, a float one additive
+                at += 1
+            var vt: Optional[Tensor] = None
+            if has_value:
+                vt = Optional[Tensor](x[at])  # a floating-point tensor (the operand loop above refused ids)
             return sor_multi_head_attention(self.tape, self.ex, x[0], x[0] if self_attn else x[1], self_attn, ints[0],
                                             x[2], b_in, w_kv, b_kv, wo, bo, kl, ints[3] == 1, fs[0], ints[5] == 1,
-                                            _seed(ints[6], ints[7]), ints[8], am, am_bool)
+                                            _seed(ints[6], ints[7]), ints[8], am, am_bool, vt)
         if code == SOR_POS_ENC:
             _need(name, n, 1, 4, ni, 1, nf)
             return sor_positional_encoding(self.tape, self.ex, x[0], fs[0], ints[0] == 1, _seed(ints[1], ints[2]),

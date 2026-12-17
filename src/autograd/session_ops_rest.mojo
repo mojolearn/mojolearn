@@ -309,6 +309,7 @@ def sor_multi_head_attention[E: Exec](
     w_in: Tensor, b_in: Optional[Tensor], w_kv: Optional[Tensor], b_kv: Optional[Tensor], wo: Tensor,
     bo: Optional[Tensor], key_lengths: Optional[Tensor], is_causal: Bool, dropout_p: Float32, training: Bool,
     seed: UInt64, counter: Int, attn_mask: Optional[Tensor] = None, mask_bool: Bool = False,
+    value: Optional[Tensor] = None,
 ) raises -> Tensor:
     """Sequential's multihead_attention layer (nn_mha_core) on query (B, T, E) and keys/values `memory`
     (B, S, kdim; the query itself for self-attention), the weights as session tensors in the (in, out)
@@ -384,9 +385,16 @@ def sor_multi_head_attention[E: Exec](
         elif not (ms.ndim == 2 and ms.d[0] == T and ms.d[1] == S):
             _refuse(name, "attn_mask must be (" + String(T) + ", " + String(S) + ") or (" + String(B * num_heads)
                     + ", " + String(T) + ", " + String(S) + "), torch's shapes")
+    if value:
+        # torch's value when it is not the key: the key's shape ((B, T, E) for self-attention, (B, S, kdim) for
+        # cross-attention), projected by the value columns of the same weights
+        var vs = tape.shape_of(value.value())
+        if vs.ndim != 3 or vs.d[0] != B or vs.d[1] != S or vs.d[2] != kd:
+            _refuse(name, "value must have the key's shape (" + String(B) + ", " + String(S) + ", " + String(kd)
+                    + "): a value of another width needs its own projection weight, which this layout does not hold")
     var cur = ShapeN.matrix(T, Ed)
     return nn_mha_core(tape, ex, cur, num_heads, flags, dropout_p, query, memory, w_in, b_in_row, w_kv, b_kv_row, wo,
-                       bo_row, training, seed, counter, lengths, mask, mask_bool)
+                       bo_row, training, seed, counter, lengths, mask, mask_bool, value)
 
 
 def sor_positional_encoding[E: Exec](
