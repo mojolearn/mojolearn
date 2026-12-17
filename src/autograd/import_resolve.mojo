@@ -28,6 +28,7 @@ with no shape rule named, for the lowering to report with its own refusals."""
 
 from std.memory import bitcast
 
+from core.checked_size import checked_count
 from autograd.import_einsum import einsum_out_shape, einsum_spec
 from autograd.import_reader import (
     AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I64,
@@ -199,11 +200,12 @@ def _has_in(n: GNode, i: Int) -> Bool:
 
 # ----------------------------------------------------------------- shapes --
 
-def _numel(s: List[Int]) -> Int:
-    var n = 1
-    for i in range(len(s)):  # cpu-route: model file parsing (one per axis)
-        n *= s[i]
-    return n
+def _numel(s: List[Int]) raises -> Int:
+    # lane w464 (2026-12-17): the shared checked product. The shapes come from the file (initializer dims, graph
+    # input dims, Reshape / ConstantOfShape targets); a product that wrapped could match an element count and let a
+    # shape far larger than its data through, and the folds and the lowering size their buffers and loops by it.
+    # Once per node of the graph at import, never per element.
+    return checked_count(s, "an ONNX value's shape")
 
 
 def _slice(s: List[Int], a: Int, b: Int) -> List[Int]:
@@ -592,10 +594,10 @@ def _r_reshape(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
             raise Error("target shape " + fmt_tuple(target) + " has a negative size")
     var total = _numel(s)
     if len(neg) > 0:
-        var rest = 1
-        for i in range(len(target)):  # cpu-route: model file parsing (one per axis)
-            if i != neg[0]:
-                rest *= target[i]
+        # the other axes' product, checked (lane w464): the -1 axis counts as 1 for it, then is put back for the words
+        target[neg[0]] = 1
+        var rest = _numel(target)
+        target[neg[0]] = -1
         if rest == 0 or total % rest != 0:
             raise Error("cannot reshape " + fmt_tuple(s) + " to " + fmt_tuple(target))
         target[neg[0]] = total // rest
