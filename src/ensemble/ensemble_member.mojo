@@ -239,7 +239,8 @@ from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
-from model_selection.msel_search_run import MselSeeded  # the seed of every fit (core/seed_stream.mojo)
+# the seed of every fit and of every nested fit (core/seed_fit_words.mojo)
+from core.seed_fit_words import SeedFitWords, SeedSpec, SeedSource, seed_unit_words, seed_keys_given
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV, iterations of the one search RUN
 from model_selection.msel_halving_run import (
     msel_halving_at, msel_halving_run, msel_halving_length, msel_halving_fitted_at, msel_halving_slot,
@@ -717,10 +718,10 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # Lane mf-r9d: THE SEARCH KIND's other numeric_mode tier
     # (`meta_plan_metric_other`; core/msel_search_run.mojo `MselOtherTier`).
     var other: MselOtherTier
-    # THE SEARCH KIND's seed of every fit (`meta_plan_search_seeded`; model_selection/msel_search_run.mojo
-    # `MselSeeded`; empty: no RandomStream given), copied into the state NEW makes from it.
-    var seeded: List[MselSeeded]
-    var seeded_refit: List[MselSeeded]
+    # THE SEARCH KIND's seed of every fit (`meta_plan_search_seeded`; core/seed_fit_words.mojo `SeedFitWords`; empty:
+    # no RandomStream given), copied into the state NEW makes from it.
+    var seeded: List[SeedFitWords]
+    var seeded_refit: List[SeedFitWords]
     var seeded_folds: Int
     var seeded_block: Int
     # Lane mf-meta5: THE RFE KIND's x_prep image (the rounds' programs, `meta_plan_rfe`; the admission
@@ -806,8 +807,8 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.label_words = List[String]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
-        self.seeded = List[MselSeeded]()
-        self.seeded_refit = List[MselSeeded]()
+        self.seeded = List[SeedFitWords]()
+        self.seeded_refit = List[SeedFitWords]()
         self.seeded_folds = 0
         self.seeded_block = 0
         self.rfe_run = ClsRunPlan(entry_ref_unresolved(), False, False, False, False, False)
@@ -1440,10 +1441,10 @@ def meta_plan_search_labels(handle: Int, cluster: EntryRef, var label_words: Lis
         shared_slot_unlock(lock)
 
 
-def meta_plan_search_seeded(handle: Int, var seeded: List[MselSeeded], var refit: List[MselSeeded], folds: Int,
+def meta_plan_search_seeded(handle: Int, var seeded: List[SeedFitWords], var refit: List[SeedFitWords], folds: Int,
                             block: Int) raises:
     """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_seeded_fits`): the seed of
-    every fit of an estimator given a RandomStream (model_selection/msel_search_run.mojo `MselSeeded`): one per
+    every fit of an estimator given a RandomStream (core/seed_fit_words.mojo `SeedFitWords`): one per
     (candidate, fold) of each run, `folds` folds a candidate and `block` fits a run, then one refit seed per candidate;
     copied into every state NEW makes from the plan. Written only for a search given a stream (a plan is one
     admission's, so it starts empty)."""
@@ -1983,8 +1984,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # Lane mf-r9d: the search's other numeric_mode tier (`MselOtherTier`).
     var other: MselOtherTier
     # The search's seed of every fit (`MetaPlanSlot.seeded`; empty: no RandomStream given).
-    var seeded: List[MselSeeded]
-    var seeded_refit: List[MselSeeded]
+    var seeded: List[SeedFitWords]
+    var seeded_refit: List[SeedFitWords]
     var seeded_folds: Int
     var seeded_block: Int
     # Lane mf-msel5, THE CV TOOLS: the kept unit states (owned; 0: a failed
@@ -2139,8 +2140,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.label_words = List[String]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
-        self.seeded = List[MselSeeded]()
-        self.seeded_refit = List[MselSeeded]()
+        self.seeded = List[SeedFitWords]()
+        self.seeded_refit = List[SeedFitWords]()
         self.seeded_folds = 0
         self.seeded_block = 0
         self.fold_states = List[Int]()
