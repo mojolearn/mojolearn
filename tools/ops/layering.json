@@ -640,6 +640,7 @@
     {"module": "autograd/fold.mojo", "reason": "the tape, its folds and backward rules: run per tape node (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/fold_kernels.mojo", "reason": "the tape, its folds and backward rules: run per tape node (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/fold_ops.mojo", "reason": "the tape, its folds and backward rules: run per tape node (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "autograd/loss_launch.mojo", "reason": "the host's per-kind choice of the loss kernels the tape and the fold launch per node (each kind its own kernel); imports only the executor trait, loss_ops, nn_losses, nn_losses2 and fold_ops (THE KERNEL LAYER)"},
     {"module": "autograd/generation_host.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/generation_ops.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/gnn_rules.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the graph layers' tape ops and backward rules, recorded per op in every forward and run per node in every backward; imports only the floor and leaves"},

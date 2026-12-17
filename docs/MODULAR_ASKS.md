@@ -499,3 +499,25 @@ float32-accumulating product without that instruction).
 **Meanwhile.** `autocast='bfloat16'` on the AMD column runs the float32-word path (`src/autograd/amp_half.mojo`
 `AMP_HALF_BF16`): the same rounded values, without the half-precision kernels' speed and memory; float16 keeps them.
 Removed when the kernel builds there.
+
+## Apple's shader compiler does not finish a kernel that picks a loss formula by a run-time kind (2026-12-16, local note; NOT SENT)
+
+**What.** Mojo 1.2.0 / MAX 26.7.0 on an Apple M-series GPU (macOS 26.5.2, `AGXMetalG16G_B0`). A kernel whose body is
+`d[t] = loss_term(Int(kind), p[t], y[t], 1.0)` (src/autograd/loss_ops.mojo of before, a chain of `if kind == K`
+over 14 float formulas: squared, absolute, Huber, the stable BCE-with-logits, smooth L1, NLL, KL, BCE, four Poisson
+forms, soft margin, hinge), launched with a run-time `kind`, never returns from the first launch: the process sits
+at 100 % CPU in `AGXG16GFamilyDevice newComputePipelineStateWithDescriptor` ->
+`UserCommonShaderFactory::createComputeProgramVariant` (a `sample` of nn_losses3 at OP=1200: 1761 of 1761 samples
+there, more than ten minutes). The same body with the kind as a compile-time parameter, one kernel per kind, builds
+in 30 to 80 ms for every kind 1..17; `loss_term_dp` with a run-time kind builds. Reproducer (32 threads, 24 words):
+`~/mojolearn-evidence/metal-20261216/lossbis.mojo` (`lossbis K` for a fixed kind, `lossbis 100` the run-time kind
+that hangs, `lossbis 101` the run-time `loss_term_dp` that builds), driver `runbis.sh`, the sample `hang.txt`.
+
+**Ask.** Bound or fix the Metal pipeline compiler's work on such a kernel (or report the failure), so a launch
+either builds or raises.
+
+**Meanwhile.** Every elementwise loss kind is its own kernel (autograd/loss_ops.mojo OP_LS_KIND_FWD / _DP / _DY +
+kind, autograd/fold_ops.mojo OP_AGS_LOSS_PART / _DP / _DY + kind), chosen once per launch on the host
+(autograd/loss_launch.mojo), on every column, with the words of before. checks/native_tests/loss_kind_kernels.mojo
+launches every kind in every form on the device. This form is kept even when the compiler is fixed: a kernel per
+kind does no per-element switch.

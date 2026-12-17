@@ -9,7 +9,7 @@ from sequence.mlp import (
 )
 from checks.numerics import identical_div
 from autograd.fold import blocked_fold, blocked_fold_finish, fold_block, fold_partials, fold_single_launch, loss_fold
-from autograd.fold_ops import OP_AGS_LOSS_VJP
+from autograd.loss_launch import ls_launch_terms, ls_launch_vjp, ls_launch_fold_vjp
 from autograd.profile import ag_profile_report
 from sequence.launch_profile import (
     launch_profile_level, launch_profile_mark, PROFILE_FORWARD, PROFILE_BACKWARD, PROFILE_OTHER,
@@ -27,7 +27,7 @@ from autograd.ops import (
     LOSS_REDUCED,
 )
 from autograd.loss_ops import (
-    OP_LS_ELEM_FWD, OP_LS_ELEM_VJP, OP_LS_CE_FWD, OP_LS_CE_VJP, LS_MSE, LS_MAE, LS_HUBER,
+    OP_LS_CE_FWD, OP_LS_CE_VJP, LS_MSE, LS_MAE, LS_HUBER,
     LS_BCE_LOGITS, ls_check_param,
 )
 from autograd.data_ops import OP_AG_DROPOUT_FWD, OP_AG_DROPOUT_VJP, DROPOUT, dropout_args
@@ -1989,7 +1989,7 @@ struct Tape(Movable):
         args.p2 = output
         args.i0 = kind
         args.f0 = delta
-        ex.launch[OP_LS_ELEM_FWD](args, a.rows * a.cols)
+        ls_launch_terms(ex, kind, args, a.rows * a.cols)  # the kind's own kernel, chosen once here
         var saved = Args()
         saved.i0 = kind
         saved.f0 = delta
@@ -2862,10 +2862,10 @@ struct Tape(Movable):
                         a.i0 = n.saved.i0
                         a.i8 = edge
                         a.f0 = n.saved.f0
-                        ex.launch[OP_LS_ELEM_VJP](a, p.rows * p.cols)
+                        ls_launch_vjp(ex, n.saved.i0, edge, a, p.rows * p.cols)
                     elif n.op == LOSS_REDUCED:
                         # loss_reduced: REDUCE_VJP's word in a register, then
-                        # OP_LS_ELEM_VJP's body (autograd/fold_ops.mojo)
+                        # the terms' VJP body (autograd/fold_ops.mojo)
                         var a = Args()
                         a.p0 = self._nodes[self._parents[n.start]].value
                         a.p1 = self._nodes[self._parents[n.start + 1]].value
@@ -2875,7 +2875,7 @@ struct Tape(Movable):
                         a.i8 = edge
                         a.f0 = n.saved.f0
                         a.f1 = n.saved.f1
-                        ex.launch[OP_AGS_LOSS_VJP](a, p.rows * p.cols)
+                        ls_launch_fold_vjp(ex, n.saved.i0, edge, a, p.rows * p.cols)
                     elif n.op == LOSS_CE:
                         # only the logits (edge 0): the codes never require a gradient
                         var a = Args()
