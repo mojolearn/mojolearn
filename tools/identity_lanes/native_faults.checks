@@ -1649,3 +1649,9 @@ tests/native/parity_c_session_check.mojo	autograd/sabotage/interp_nearest3d_scal
 # through a copy that doubles it (both columns); Session.mse(x, x). Caught by checks/native_tests/session_admit_check.mojo
 # test_session_admit_mse_values (mse(x, x) 'none' and 'mean' are 0) and member case p3nn1_refusal_case.
 checks/native_tests/session_admit_check.mojo	autograd/sabotage/loss_alias_copy_doubles.patch
+# byte-ragged-mask-off-by-one (2026-12-17): training/byte_lm_logits.mojo byte_logits_ragged_kernel zeroes from the position after each row's length (`>` for `>=`), so a ragged batch's first padded position keeps its logits (GPU columns: the CPU column masks on the host); SmallByteLanguageModelTrainer logits with lengths, every route; caught by tests/native/byte_lm_inference_device_check.mojo test_inference_logits_and_next_bytes and test_trainer_routes_answer_on_the_device (row 0's position 2 against +0.0), a LINKED driver
+# C smoke: none (the verify tests digest whole batches)
+tests/native/byte_lm_inference_device_check.mojo	training/sabotage/byte_ragged_mask_off_by_one.patch
+# byte-inference-upload-per-call (2026-12-17): training/byte_lm_trainer_core.mojo byte_core_inference_ensure closes and reopens the device session on every call, so a for_inference model's parameters are uploaded per call again (GPU columns: the CPU column opens none); the answers do not move; caught by tests/native/byte_lm_inference_device_check.mojo test_parameters_uploaded_once_per_model (the upload count of one model's fourteen calls), a LINKED driver
+# C smoke: none (an upload count is no answer)
+tests/native/byte_lm_inference_device_check.mojo	training/sabotage/byte_inference_upload_per_call.patch

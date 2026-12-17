@@ -31,8 +31,9 @@ LIFETIME: `byte_inference_open` (operation 13) returns the address of a heap ses
 the state is freed or its parameters are replaced. One caller uses a state at a time (capi/mojolearn_core.h
 THREADS), as with the cell's other kept buffers.
 
-SECOND BINARY: compiled into every GPU column's library (its trainer dispatch, training/byte_lm_native_dispatch.mojo);
-it holds no process state (each session is its caller's heap object), so two libraries never share one.
+SECOND BINARY: compiled into every GPU column's library (its trainer dispatch, training/byte_lm_native_dispatch.mojo).
+Each session is its caller's heap object, so two libraries never share one; the one process-wide word is the upload
+count (training/byte_lm_inference_count.mojo, a named slot: an atomic add, safe from any library of the process).
 
 PARALLEL PLAN: every operation is one sequence of device launches over the whole batch, each splitting its rows and
 cells across the GPU's threads; the host does the call's admission and one copy each way. A loop here runs over the

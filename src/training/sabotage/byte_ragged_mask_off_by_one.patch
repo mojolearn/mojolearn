@@ -1,0 +1,13 @@
+diff --git a/training/byte_lm_logits.mojo b/training/byte_lm_logits.mojo
+index 83de912934..4d37413f61 100644
+--- a/training/byte_lm_logits.mojo
++++ b/training/byte_lm_logits.mojo
+@@ -630,7 +630,7 @@ def byte_logits_ragged_kernel(
+     var row_cells = Int(length_in) * vocab
+     var b = i // row_cells
+     var position = (i - b * row_cells) // vocab
+-    if position >= Int(lengths.unsafe_load(b)):
++    if position > Int(lengths.unsafe_load(b)):  # SABOTAGE
+         logits.unsafe_store(i, Float32(0))
+ 
+ 

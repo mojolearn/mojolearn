@@ -1740,7 +1740,8 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
         if not finite:
             raise Error("ValueError: " + names[i] + " must be finite")
         offset += count
-    byte_core_inference_close(c[].entries, c[].device)  # (a GPU column's kept copy of older parameters: none while awaiting)
+    # a GPU column's kept copy of older parameters goes (none while awaiting: no call has opened one)
+    byte_core_inference_close(c[].entries, c[].device)
     c[].parameters = parameters^
     c[].weight_format = format
     c[].awaiting = False

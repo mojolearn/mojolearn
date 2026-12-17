@@ -1,0 +1,13 @@
+diff --git a/training/byte_lm_trainer_core.mojo b/training/byte_lm_trainer_core.mojo
+index a0f5a0db0d..4b041f67a2 100644
+--- a/training/byte_lm_trainer_core.mojo
++++ b/training/byte_lm_trainer_core.mojo
+@@ -600,7 +600,7 @@ def byte_core_inference_ensure(entries: ByteCoreEntries, mut c: ByteCoreInferenc
+     """The model's parameters (n_total float32 at `parameters`) on the device: uploaded once, at the model's first
+     call (operation 13); a no-op afterwards (one compare)."""
+     if c.session != 0:
+-        return
++        byte_core_inference_close(entries, c)  # SABOTAGE: a new upload on every call
+     _inference_plan(c, shape, 1, 1)
+     c.addr.clear()
+     c.addr.append(parameters)
