@@ -2,7 +2,8 @@
 """tools/ops/cubin_contract.py: the identical fatbin pass and its audit, on fake PTX and fake CUDA tools (no GPU, no
 CUDA). Ported with the pass (audit of lane lost-mechanisms, 2026-12-09, item P1) from the old
 bindings/linux/test_cubin_contract.py (e8b04101e1^); its delegate / merged-layout cases went with the old wheel layout
-(the C library has no device-free glue binaries), replaced by the split unit with no device code (`allow_empty`)."""
+(the C library has no device-free glue binaries), replaced by the split front or unit with no device code (passes
+alone) and the set that must still embed fatbins (`set_errors`)."""
 from pathlib import Path
 import stat
 import struct
@@ -194,8 +195,9 @@ def test_audit_refuses_ptx_wrong_arch_and_ptx_inside_a_fatbin():
     assert any("architecture" in e for e in r["errors"])
     r = cc.audit_bytes(blob(fake_fatbin(89, kind=1)), arch="sm_89")
     assert any("non-ELF" in e for e in r["errors"])
+    # no device code at all is no fault of one library (the set's rule is set_errors, below)
     r = cc.audit_bytes(blob(b"nothing here"), arch="sm_89")
-    assert any("no fatbin" in e for e in r["errors"])
+    assert r["errors"] == [] and r["device_code"] == "NONE"
 
 
 def test_patch_refuses_a_module_of_another_arch(tmp_path):
@@ -211,14 +213,40 @@ def test_patch_refuses_a_module_of_another_arch(tmp_path):
 
 
 
-def test_a_split_unit_without_device_code_passes_only_with_allow_empty(tmp_path):
-    unit = tmp_path / "libmojolearn_unit_meta.so"
-    unit.write_bytes(blob())
-    assert cc.audit_file(unit, "sm_89")["errors"] == ["no fatbin embedded"]
-    row = cc.audit_file(unit, "sm_89", allow_empty=True)
+def test_a_library_without_device_code_passes_and_the_set_must_hold_fatbins(tmp_path):
+    # (2026-12-16) the 0.9.1 release build's audit said "no fatbin embedded" of libmojolearn_core_sm_89_identical.so, a
+    # split front with no GPU code at all (0 PTX modules, 0 fatbins; so were seven of its units): correct, not a fault
+    front = tmp_path / "libmojolearn_core_sm_89_identical.so"
+    front.write_bytes(blob())
+    row = cc.audit_file(front, "sm_89")
     assert row["errors"] == [] and row["device_code"] == "NONE"
-    unit.write_bytes(blob(PTX89))  # device code it does carry is held to the full rule
-    assert cc.audit_file(unit, "sm_89", allow_empty=True)["errors"]
+    # PLANTED: PTX left with no fatbin beside it is still refused (a JIT-invariant module too: the pass did not run)
+    front.write_bytes(blob(PTX89))
+    row = cc.audit_file(front, "sm_89")
+    assert row["device_code"] == "present"
+    assert any(e.startswith("no fatbin embedded beside 1 PTX module") for e in row["errors"])
+    # the set: a front with no device code and a unit with its fatbin passes ...
+    unit = cc.audit_bytes(blob(fake_fatbin(89)), "sm_89")
+    host_only = cc.audit_bytes(blob(), "sm_89")
+    assert unit["errors"] == [] and unit["device_code"] == "present"
+    assert cc.set_errors({"libmojolearn_core_sm_89_identical.so": host_only,
+                          "libmojolearn_unit_linear_sm_89_identical.so": unit}, "sm_89_identical") == []
+    # ... PLANTED: a whole set with no fatbin anywhere is refused, naming the set
+    assert cc.set_errors({"libmojolearn_core_sm_89_identical.so": host_only,
+                          "libmojolearn_unit_meta_sm_89_identical.so": host_only}, "sm_89_identical") == [
+        "the set sm_89_identical embeds no fatbin in any of its 2 libraries"]
+
+
+def test_the_audit_command_reads_the_named_libraries_as_one_set(tmp_path, monkeypatch, capsys):
+    front = tmp_path / "libmojolearn_core_sm_89_identical.so"
+    front.write_bytes(blob())
+    monkeypatch.setattr(sys, "argv", ["cubin_contract.py", "audit", "--arch", "sm_89", str(front)])
+    assert cc.main() == 1  # alone, a host-only library is a set with no fatbin
+    assert "embeds no fatbin in any of its 1 libraries" in capsys.readouterr().out
+    unit = tmp_path / "libmojolearn_unit_linear_sm_89_identical.so"
+    unit.write_bytes(blob(fake_fatbin(89)))
+    monkeypatch.setattr(sys, "argv", ["cubin_contract.py", "audit", "--arch", "sm_89", str(front), str(unit)])
+    assert cc.main() == 0
 
 
 def test_pinned_is_the_native_identical_nvidia_library_only():

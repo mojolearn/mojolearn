@@ -1093,7 +1093,7 @@ def audit_library(path, target, mode, flags):
             problems += errors
         problems += library_target_problems(path, target)
         if cubin_contract.pinned(target, mode):
-            report = cubin_contract.audit_file(path, target, allow_empty=True)
+            report = cubin_contract.audit_file(path, target)
             problems += ["%s: %s" % (path.name, e) for e in report["errors"]]
         if air_contract.pinned(target, mode) and air_contract.modules(path.read_bytes()):
             dis = air_contract.find_llvm_dis()
@@ -1350,7 +1350,7 @@ def build(m, args):
                 try:
                     rows = cubin_contract.patch_files([str(out)], cuda_tools[0], cuda_tools[1], None, args.target,
                                                       shutil.which("objdump"), out_dir / "cubin-failures")
-                    report = cubin_contract.audit_file(out, args.target, allow_empty=True)
+                    report = cubin_contract.audit_file(out, args.target)
                     errors = ["%s: %s" % (out.name, e) for e in report["errors"]]
                     errors += ["%s: module unplaced and not JIT-invariant" % out.name
                                for r in rows for u in r["unplaced"] if not u["jit_invariant"]]

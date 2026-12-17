@@ -6,7 +6,7 @@ compressed fatbin holding the cubin `ptxas --fmad=false` makes of it, and audite
 
     python3 tools/ops/cubin_contract.py tools [--dir DIR]     # fetch the pinned CUDA 12.5.82 ptxas + fatbinary; prints DIR
     python3 tools/ops/cubin_contract.py patch --arch sm_89 --ptxas P --fatbinary F LIB.so...
-    python3 tools/ops/cubin_contract.py audit --arch sm_89 [--allow-empty] LIB.so...
+    python3 tools/ops/cubin_contract.py audit --arch sm_89 LIB.so...   # the libraries named are one set
 
 RESTORED (audit of lane lost-mechanisms, 2026-12-09, item P1) from the old package's bindings/linux/cubin_contract.py
 (deleted with bindings/ in e8b04101e1; text at e8b04101e1^), which bindings/linux/build_sets.sh ran on every
@@ -17,8 +17,9 @@ for line. What changed: the inputs (each C library of an `identical` sm_89 build
 single library, tools/ops/capi_split.py on the front and every unit, AFTER the architecture read-back, which reads
 the `.target` of the PTX this pass removes), the fetch of the pinned tools (here, `tools`, once per build, instead of
 inline shell), and the audit's old-wheel delegation (device_glue / merged_layout: the old per-binding layout) is
-gone; a split unit that carries no device code at all passes with --allow-empty (the split build's whole-build
-read-back asks that some library carries the target).
+gone; a library that carries no device code at all (no PTX module, no fatbin: the split front and its host-only
+units) passes, and the SET of them must embed fatbins (set_errors; the split build's whole-build read-back also asks
+that some library carries the target).
 
 WHY. The C library's NVIDIA libraries embed PTX text, and on the user's box the
 Mojo runtime hands those bytes to `cuModuleLoadDataEx` (libAsyncRTMojoBindings;
@@ -64,8 +65,10 @@ op rounding-pinned), so whatever ptxas the driver carries makes the same
 arithmetic of it; it is reported by name. One such module per set in 0.8.19.
 
 THE AUDIT refuses an `identical` CUDA library that embeds a PTX module
-outside that rule, no fatbin at all, a fatbin for another architecture, or a
-fatbin carrying a non-ELF (PTX) image.
+outside that rule, PTX with no fatbin beside it, a fatbin for another
+architecture, or a fatbin carrying a non-ELF (PTX) image; and a SET (a front
+and its units) in which no library embeds a fatbin (set_errors). A library with
+no device code at all passes alone.
 
 Build tooling; nothing here runs in the product.
 """
@@ -461,7 +464,13 @@ def replay_retained(path, directory, tools, arch, objdump):
 
 # ------------------------------------------------------------------ audit
 def audit_bytes(data, arch=None):
-    """{ptx_modules, jit_invariant_ptx, fatbins, arches, errors}."""
+    """{ptx_modules, jit_invariant_ptx, fatbins, arches, errors, device_code}.
+
+    A LIBRARY WITH NO DEVICE CODE PASSES (2026-12-16). In the split set the front and the host-only units
+    (libmojolearn_core_sm_89_identical.so itself, evidence, formats, lmbyte, nnscvi, prepsel, recipe in the 0.9.1
+    release build) carry no PTX module and no fatbin; nothing in them reaches the driver's JIT, so "no fatbin" is no
+    fault of theirs (device_code "NONE"). A library that still carries PTX and no fatbin is refused as before: the pass
+    did not run on it. That the SET as a whole carries its machine code is set_errors' rule, over every library of it."""
     errors = []
     ptx = modules(data)
     loose = [(s, e) for s, e in ptx if not jit_invariant(data[s:e])]
@@ -471,25 +480,28 @@ def audit_bytes(data, arch=None):
     if loose:
         errors.append(f"{len(loose)} PTX module(s) the driver would JIT that are not JIT-invariant"
                       f" (first {loose[0][1] - loose[0][0]} bytes, .target {ptx_arch(data[loose[0][0]:loose[0][1]])})")
-    if not fbs:
-        errors.append("no fatbin embedded")
+    if ptx and not fbs:
+        errors.append(f"no fatbin embedded beside {len(ptx)} PTX module(s)")
     if any(k != _FATBIN_KIND_ELF for k in kinds):
         errors.append(f"a fatbin carries a non-ELF image (kinds {kinds}); PTX inside a fatbin is JIT too")
     if arch and any(a != arch for a in arches):
         errors.append(f"fatbin architecture(s) {arches}, the set is {arch}")
     return {"ptx_modules": len(ptx), "jit_invariant_ptx": len(ptx) - len(loose), "fatbins": len(fbs),
-            "arches": arches, "errors": errors}
+            "arches": arches, "errors": errors, "device_code": "NONE" if not ptx and not fbs else "present"}
 
 
+def set_errors(rows, set_name):
+    """THE SET HOLDS ITS MACHINE CODE: `rows` is {library name: audit_bytes row} of every library of one `identical`
+    native set (a front and its units). A set in which no library embeds a fatbin is refused, naming it: each library
+    alone may be host-only, the set never is (a pass that ran on nothing, or a set packed without its device units)."""
+    if sum(r.get("fatbins", 0) for r in rows.values()) == 0:
+        return [f"the set {set_name} embeds no fatbin in any of its {len(rows)} libraries"]
+    return []
 
-def audit_file(path, arch=None, allow_empty=False):
-    """audit_bytes of one library. `allow_empty`: a split unit that embeds no device code at all (no PTX module and no
-    fatbin: a host-only family table) passes; any device code it does carry is held to the full rule."""
-    row = audit_bytes(Path(path).read_bytes(), arch)
-    if allow_empty and row["ptx_modules"] == 0 and row["fatbins"] == 0:
-        row["errors"] = []
-        row["device_code"] = "NONE"
-    return row
+
+def audit_file(path, arch=None):
+    """audit_bytes of one library on disk."""
+    return audit_bytes(Path(path).read_bytes(), arch)
 
 
 # ------------------------------------------------------------------ the pinned tools
@@ -557,7 +569,6 @@ def main():
     ap.add_argument("--objdump", default=shutil.which("objdump"),
                     help="cross-checks every repointed lea (default: objdump on PATH; required)")
     ap.add_argument("--arch", help="the library's architecture; every module must target it")
-    ap.add_argument("--allow-empty", action="store_true", help="audit: a library with no device code passes")
     ap.add_argument("--jobs", type=int, default=None)
     ap.add_argument("--diagnostics-dir", type=Path,
                     help="retain failed assembler inputs, exit codes and complete tool output")
@@ -583,11 +594,16 @@ def main():
         for r in rows:
             print(json.dumps(r))
         return int(any(not u["jit_invariant"] for r in rows for u in r["unplaced"]))
-    rc = 0
+    # the libraries named are one set (capi_build.sh: the single library): each audited, then the set's machine code
+    rc, rows = 0, {}
     for p in a.paths:
-        r = audit_file(p, a.arch, a.allow_empty)
+        r = audit_file(p, a.arch)
+        rows[Path(p).name] = r
         print(json.dumps(dict(r, file=str(p))))
         rc |= bool(r["errors"])
+    for e in set_errors(rows, a.arch or "named") if rows else ():
+        print(json.dumps({"set": a.arch, "files": sorted(rows), "errors": [e]}))
+        rc = 1
     return rc
 
 

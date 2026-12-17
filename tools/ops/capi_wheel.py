@@ -962,12 +962,13 @@ def device_code_problems(shipped):
     a library built outside tools/ops/capi_build.sh / capi_split.py, or changed after them, is refused here. Every
     `identical` NVIDIA library and unit: no float op without a rounding modifier and no approximate instruction in its
     PTX (tools/ops/ptx_contract.py); the native ones (sm_89): nothing left for the driver to JIT
-    (tools/ops/cubin_contract.py; a unit with no device code passes). Byte reads only, no tool. The AMD and Metal
-    audits need a disassembler and run where the libraries are built."""
+    (tools/ops/cubin_contract.py: a front or unit with no device code at all passes alone, and each native SET, the
+    front and its units, must embed fatbins: cubin_contract.set_errors names a set with none). Byte reads only, no
+    tool. The AMD and Metal audits need a disassembler and run where the libraries are built."""
     sys.path.insert(0, str(ROOT / "tools" / "ops"))
     import cubin_contract  # noqa: E402
     import ptx_contract  # noqa: E402
-    problems = []
+    problems, sets = [], {}
     for name, data in sorted(shipped.items()):
         if not (LIB_RE.match(name) or UNIT_RE.match(name)):
             continue
@@ -978,8 +979,10 @@ def device_code_problems(shipped):
         problems += ["wheel audit: " + e for e in ptx_contract.errors_of(name, report)]
         if cubin_contract.pinned(m.group(1), m.group(2)):
             row = cubin_contract.audit_bytes(data, m.group(1))
-            if not (UNIT_RE.match(name) and row["ptx_modules"] == 0 and row["fatbins"] == 0):
-                problems += ["wheel audit: %s: %s" % (name, e) for e in row["errors"]]
+            problems += ["wheel audit: %s: %s" % (name, e) for e in row["errors"]]
+            sets.setdefault("%s_%s" % (m.group(1), m.group(2)), {})[name] = row
+    for set_name, rows in sorted(sets.items()):
+        problems += ["wheel audit: " + e for e in cubin_contract.set_errors(rows, set_name)]
     return problems
 
 
