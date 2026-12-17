@@ -18,6 +18,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Verify from any language.** The verifier is part of the core library: `verify_lanes`, `verify_tamper_test`,
   `verify_cross_check`, `verify_compare`, `verify_model`, `verify_recipe` and the other verify commands are
   functions of every package, with the command line's exit codes and evidence documents.
+- **Help text for every method**: what it does, its parameters, what it returns and its limits, in every language.
 
 ### Models you build
 
@@ -29,6 +30,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   data; `verify_recipe` fits it from scratch in any language and compares it with another machine's record.
 - **Language models and tokenizers** (`CausalLM`, generation streams and checkpoints, `Tokenizer`, `BpeTokenizer`,
   BPE vocabulary training, tokenized corpora) in every language.
+
+### Estimators
+
+- **Forests grow best-first.** `max_leaf_nodes` of the random forest and extra-trees classifiers and regressors limits a
+  tree's leaves, splitting the node that most reduces impurity first.
+- **Multi-output forests.** A forest fits a `y` with several columns, on the CPU and on the GPU.
+- **`BayesianGaussianMixture.sample`**, and `GaussianMixture.sample` for every fitted model, draw new rows and the component
+  each came from.
+- **Recommendations for many users in one call.** `AlternatingLeastSquares.recommend` and `similar_items` take an array, a
+  list or a tuple of ids and answer one row per id; `filter_items` leaves items out.
+- **`apply` of the trees and forests answers int64 leaf positions**, of shape (n,) for one tree and (n, n_estimators) for a
+  forest.
+- **`HostGBDT` predicts multiclass models**, with the probabilities `GradientBoosting` gives.
+- **Attention and resizing as in torch.** `multi_head_attention` takes an `attn_mask`, `is_causal` and `key_lengths` together
+  and cross-attention with its own key and value sizes; `interpolate` has every mode of torch's, 'nearest' of (N, C, D, H, W)
+  included; `pad` has 'circular'.
 
 ### Reproducible randomness
 
@@ -58,6 +75,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   text are those of Hugging Face's library, checked on 31 public files, among them GPT-2, Llama 2 and 3.2, Mistral,
   Gemma 2, Qwen3, DeepSeek-V3, Phi-3, CLIP, Whisper, BERT, T5 and XLM-RoBERTa.
 - **BPE vocabularies are trained in parallel**, across the CPU's cores or on the GPU, with the same vocabulary either way.
+- **`encode_batch` and `decode_batch`** share a batch among the processor's cores.
+- **Very long words** no longer stall an encode or a training run.
 
 ### Fixed
 
@@ -93,6 +112,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`verify` ships one copy of each reference** and a ledger of the release's identity records, and refuses a
   reference that does not match it.
 - **Bits change.** Results differ in bits from 0.9.0 for many methods; they are the same across vendors within 0.9.1.
+- **Generation checkpoints of 0.9.0 are refused**, with a message naming the older version: sampling follows one policy
+  now, so a resumed stream would not continue with the tokens it started with. Start the generation again.
 
 ## 0.9.0 (published 2026-11-28)
 
