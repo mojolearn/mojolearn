@@ -308,6 +308,8 @@ for a in "${AS[@]}"; do
     esac
 done
 say "wall $(( $(date +%s) - START ))s; logs in $OUT/logs"
+# each change of the generated Go package leaves a 430 MB archive in Go's build cache: the old ones of this package go
+case ",$ADAPTERS," in *go*) python3 tools/ops/go_cache_trim.py || say "go_cache_trim failed (nothing depends on it)" ;; esac
 # ---- 3. THE DELIBERATE-MISTAKE CHECK (tools/ops/stand_in_sabotage.py): after a green run of EVERY language, every kind
 # of mistake in every language's adapter must turn its forms test red (about 5 minutes on the laptop: the stand-in is
 # built once, the nine languages side by side, the kinds of one language one after another; the tree is restored and
