@@ -201,15 +201,15 @@ def svd_eig_scratch_traced(
         )
     if h_info.unsafe_ptr().unsafe_load(0) == Float32(0.0):
         raise Error(
-            "svdEig: the device Jacobi did not converge in "
+            "the eigendecomposition did not converge in "
             + String(JACOBI_SWEEPS)
             + " sweeps on the "
             + String(n_cols)
             + " x "
             + String(n_cols)
-            + " Gram matrix; ||offdiag||_F / ||.||_F is still "
+            + " Gram matrix (relative off-diagonal norm still "
             + String(h_info.unsafe_ptr().unsafe_load(1))
-            + ". eigDC aborts here too (raft eig.cuh:149)."
+            + "); check X for constant, duplicated or extreme columns"
         )
     _ = h_info^
     _ = dfac^

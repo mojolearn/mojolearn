@@ -303,10 +303,10 @@ def _fit_raises(
 def check_ridge_dispatch_guard() raises:
     var ctx = DeviceContext()
     var m1 = _fit_raises(ctx, 64, 1, Float32(1.0), RIDGE_ALGO_EIG, False, False)
-    if m1.find("n_cols == 1 selects ridgeSVD") < 0:
+    if m1.find("(n_cols == 1) needs the SVD solver") < 0:
         raise Error("n_cols == 1 did not raise by name; got: " + m1)
     var m2 = _fit_raises(ctx, 64, 4, Float32(1.0), RIDGE_ALGO_SVD, False, False)
-    if m2.find("algo 0 is ridgeSVD") < 0:
+    if m2.find("solver 'svd' is not implemented") < 0:
         raise Error("algo 0 did not raise by name; got: " + m2)
     var m3 = _fit_raises(ctx, 64, 4, Float32(1.0), RIDGE_ALGO_EIG, True, False)
     if m3.find("fit_intercept is not implemented") < 0:

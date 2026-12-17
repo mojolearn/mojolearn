@@ -253,9 +253,8 @@ def host_lstsq_min_norm(
     through the Gram of the ROWS, step for step in the device's order."""
     if n_rows <= 1:
         raise Error(
-            "lstsq_min_norm: n_rows must be at least 2; A A^T at n_rows == 1"
-            " is a 1 x 1 Gram and core/gemm.mojo::gemm_nt_gram refuses"
-            " n == 1 by name."
+            "least squares: n_rows must be at least 2; pass X with at least"
+            " two rows"
         )
     if n_cols <= n_rows:
         raise Error(
@@ -384,15 +383,15 @@ def host_svd_eig(
     host_es_unscale(s_raw, fac)
     if not jac.converged:
         raise Error(
-            "svdEig: the device Jacobi did not converge in "
+            "the eigendecomposition did not converge in "
             + String(JACOBI_SWEEPS)
             + " sweeps on the "
             + String(n_cols)
             + " x "
             + String(n_cols)
-            + " Gram matrix; ||offdiag||_F / ||.||_F is still "
+            + " Gram matrix (relative off-diagonal norm still "
             + String(jac.rel)
-            + ". eigDC aborts here too (raft eig.cuh:149)."
+            + "); check X for constant, duplicated or extreme columns"
         )
 
     # `_descending_order_kernel`: each index at its rank in the descending
@@ -488,10 +487,8 @@ def host_ridge_fit(
         raise Error("ridgeFit: alpha must be non-negative")
     if n_cols == 1:
         raise Error(
-            "ridgeFit: n_cols == 1 selects ridgeSVD (ridge.cuh:210),"
-            " which is NOT IMPLEMENTED (raft svdQR is cuSOLVER gesvd, no"
-            " equivalent). cuML's Python layer forces the same switch"
-            " (ridge.pyx:355). See glm/NOT_IMPLEMENTED.tsv"
+            "Ridge: X with one column (n_cols == 1) needs the SVD solver,"
+            " which is not implemented; pass X with at least two columns"
         )
     # ridgeEig's two ASSERTs.
     if n_cols <= 1:

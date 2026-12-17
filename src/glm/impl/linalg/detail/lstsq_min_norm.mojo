@@ -195,9 +195,8 @@ def lstsq_min_norm_traced(
     """
     if n_rows <= 1:
         raise Error(
-            "lstsq_min_norm: n_rows must be at least 2; A A^T at n_rows == 1"
-            " is a 1 x 1 Gram and core/gemm.mojo::gemm_nt_gram refuses"
-            " n == 1 by name."
+            "least squares: n_rows must be at least 2; pass X with at least"
+            " two rows"
         )
     if n_cols <= n_rows:
         raise Error(

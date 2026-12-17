@@ -1242,8 +1242,7 @@ def host_qn_fit(
     )
     if not (is_regression or is_binary or loss == QN_LOSS_SOFTMAX):
         raise Error(
-            "qn_fit: loss " + String(loss) + " is not a qn_loss_type id;"
-            " 0 to 7 are (glm/impl/linear_model/qn.mojo)"
+            "QN solver: unknown loss function type (id = " + String(loss) + "); the ids are 0 to 7"
         )
     if is_regression and n_classes != 1:
         raise Error(
@@ -1269,7 +1268,7 @@ def host_qn_fit(
             + " weights, got " + String(len(sw))
         )
     if loss == QN_LOSS_SOFTMAX and not (n_classes > 2):
-        raise Error("qn.h: softmax invalid C")
+        raise Error("QN solver: softmax invalid C: the class count C must be above 2")
     if n_rows <= 0 or n_features <= 0:
         raise Error(
             "qn_fit: n_rows and n_features must be positive, got "

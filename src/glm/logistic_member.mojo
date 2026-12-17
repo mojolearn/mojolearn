@@ -268,10 +268,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var p = slot[].params.copy()
     if targets > 1 and p[2] != 0.0:
         raise Error("NotImplementedError: mojolearn LogisticRegression: an l1 penalty with "
-            + String(classes) + " classes selects OWL-QN on the softmax objective, "
-            + "which runs but has no identity gate (glm/checks/"
-            + "multinomial_check.mojo gates l2 and no penalty); refused by "
-            + "name until it is gated (CONTRIBUTING.md (Non-default paths))")
+            + String(classes) + " classes is not supported; pass penalty='l2' or None, "
+            + "or fit two classes")
     # MEMBER_W_TESTED (lane typed-core-L1 wave 4b): the estimator's public
     # door admitted the weights (`admit_weight_words`: finite, one per row)
     # and multiplied its class weights in on its route's table
