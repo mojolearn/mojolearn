@@ -736,18 +736,21 @@ def _seeds_nested_fits(kind: Int) -> Bool:
     """Whether a META kind takes its nested fits' seeds by THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo):
     every kind but a search (its admission draws one per fit itself: model_selection/meta_admit_search.mojo
     `_seeded_fits`), Bagging and AdaBoost (each member's random_state is set from the META's own, as scikit-learn's
-    `_set_random_states` sets it: a stream the member names is never drawn) and IterativeImputer (its own box)."""
+    `_set_random_states` sets it: a stream the member names is never drawn) and IterativeImputer (its own box).
+    A Bagging of a nested META with streams below it lists that META all the same (`_seed_spec_add` meta_only): its
+    fit gives member u the keys of its OWN seed (ensemble/ensemble_member.mojo `_fit_bag`), never the streams'."""
     return not (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR or kind == META_BAG_CLASSIFIER
                 or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER or kind == META_ADA_REGRESSOR
                 or kind == META_ITERIMP)
 
 
-def _seed_spec_add(n: MetaNested, u: Int, mut specs: List[SeedSpec], mut streams: List[Int]):
+def _seed_spec_add(n: MetaNested, u: Int, mut specs: List[SeedSpec], mut streams: List[Int], meta_only: Bool):
     """Nested estimator `u`'s spec (core/seed_fit_words.mojo `SeedSpec`) appended when its fits draw from a stream: a
     leaf whose named values name one (its class, values and own packing kept), or a nested META of this library whose
     plan store entry lists streams below it (given one seed each per fit, in that entry's order). A settings-only clone
-    or another library's nested META is skipped (it keeps its packed seeds). Never raises: a value it cannot read
-    names no stream here."""
+    or another library's nested META is skipped (it keeps its packed seeds). `meta_only` (a Bagging): a leaf is
+    skipped too (its random_state is set from the Bagging's own seed). Never raises: a value it cannot read names no
+    stream here."""
     if n.settings_only:
         return
     try:
@@ -757,7 +760,7 @@ def _seed_spec_add(n: MetaNested, u: Int, mut specs: List[SeedSpec], mut streams
             for j in range(len(n.owned)):  # small-loop(the clones of one nested META)
                 if n.owned[j] <= 0:
                     return  # (the other library's entry: never read here)
-            var below = meta_plan_seed_streams(Int(n.plan.params[1]))
+            var below = meta_plan_seed_streams(Int(n.plan.params[0]), Int(n.plan.params[1]))
             if len(below) == 0:
                 return
             var spec = SeedSpec()
@@ -767,7 +770,7 @@ def _seed_spec_add(n: MetaNested, u: Int, mut specs: List[SeedSpec], mut streams
                 spec.at.append(seed_stream_at(streams, below[i]))
             specs.append(spec^)
             return
-        if n.index < 0:
+        if n.index < 0 or meta_only:
             return
         ref ne = schema_estimator_ref(n.index)[]
         var handles = seed_fit_streams(ne, n.keys, n.values)
@@ -867,11 +870,12 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
         # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE): each nested estimator whose fits draw from a
         # RandomStream (a leaf whose values name one, a nested META with one below it), for the META's fit to give
         # each of its fits a seed of its own. One mark compare per nested value for a META given none
-        if _seeds_nested_fits(kind):
+        var bag = kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR
+        if _seeds_nested_fits(kind) or bag:
             var seed_specs = List[SeedSpec]()
             var seed_streams = List[Int]()
             for u in range(len(nested)):  # small-loop(the nested estimators, once per construction)
-                _seed_spec_add(nested[u], u, seed_specs, seed_streams)
+                _seed_spec_add(nested[u], u, seed_specs, seed_streams, bag)
             if len(seed_specs) > 0:
                 meta_plan_seed_specs(handle, seed_specs^, seed_streams^)
     except error:

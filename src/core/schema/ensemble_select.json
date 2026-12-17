@@ -130,7 +130,7 @@
           "enum_text": "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}",
           "stage": "fit", "value": "estimator|None",
           "note": "None: the built-in Bayesian ridge (the kind's own rounds, not a member). A supplied estimator's fit and predict (its kind's mask), sample_posterior's predict_std and its family are checked by the state's FIT where the door's `_member` checks them (old door prep_iterimp_native_door), in its words.",
-          "doc": "A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression."
+          "doc": "A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression. Every step of one fit uses the same seed for it, as scikit-learn's clones of it each start from a copy of its generator; a RandomStream it names gives one seed per IterativeImputer fit."
         },
         {
           "name": "missing_values", "type": "union", "default": null,

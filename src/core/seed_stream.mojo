@@ -44,9 +44,17 @@ the caller's stream on a worker (a search over a Pipeline whose step names a str
 the refit, each Pipeline fit's step from it). The multi-device parallel_model_selection.cross_val_score makes one copy of
 the estimator per fold, in fold order, each with its own seeds (core/member_state_ops.mojo `member_seed_fold_copies`).
 As in scikit-learn, where a meta-estimator sets its members' random_state from its OWN (Bagging, AdaBoost:
-`_set_random_states`), a stream a member names is never drawn: the meta-estimator's own seed decides; and OutputCode's,
-a chain's, RFECV's, SequentialFeatureSelector's and SelectFromModel's rules are not here because Mojolearn has none of
-those classes. IterativeImputer draws one seed per fit for its estimator, which every step of that fit takes.
+`_set_random_states`), a stream a member names is never drawn: the meta-estimator's own seed decides; a Bagging whose
+member is itself a meta-estimator gives member u, for each stream below it, the u-th seed of a RandomStream started
+from its own seed (ensemble/ensemble_member.mojo `_fit_bag`), and keeps an integer below it (scikit-learn would reset
+it; the help says so); and OutputCode's, a chain's, RFECV's, SequentialFeatureSelector's and SelectFromModel's rules
+are not here because Mojolearn has none of those classes. IterativeImputer draws one seed per fit for its estimator,
+which every step of that fit takes, as scikit-learn's per-step clones each start from a copy of the generator (the
+help says so). The conformal classes and the causal estimators likewise: a call that draws (`fit`, `conformalize`,
+`match`, ...) draws one seed per stream for its own parameters and one for each nested estimator
+(core/member_state_ops.mojo `_seed_into`, a copy of it per call), and every fit of that estimator inside the call (a
+fold of a cross-conformal or a cross-fitted learner) takes that one seed, as MAPIE's and EconML's per-fold clones each
+start from a copy of the generator (the help says so: tools/ops/gen_member_schema.py SEED_DOCS).
 
 HOW A VALUE SAYS IT. A stream given for a seed parameter is kept as an INT value (the seed last drawn, 0 before the
 first) whose `handles` holds the stream's handle (`seed_marked`). Every reader of the named values meets an integer, as it

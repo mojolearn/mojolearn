@@ -4299,7 +4299,10 @@ SEED_DOCS = {
                 "`RandomStream(42)`: different splits in a reproducible sequence, the same on every device.",
     "fit": "Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a "
            "reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit "
-           "draws its own seed (an integer gives every fit the same seed).",
+           "draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and "
+           "the causal estimators give every fit of their estimator within one of their calls the same seed, as "
+           "the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; "
+           "a Bagging sets its members' seeds from its own.",
     "made": "Also takes a `RandomStream`: the seed is drawn from the stream when the object is made.",
     "call": "Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a "
             "reproducible sequence.",

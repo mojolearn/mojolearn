@@ -241,7 +241,7 @@ from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, ms
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
 # the seed of every fit and of every nested fit (core/seed_fit_words.mojo)
 from core.seed_fit_words import (
-    SeedFitWords, SeedSpec, SeedSource, seed_unit_words, seed_keys_given, SEED_QUERY_TOP,
+    SeedFitWords, SeedSpec, SeedSource, seed_unit_words, seed_keys_given, seed_derived, SEED_QUERY_TOP,
 )
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV, iterations of the one search RUN
 from model_selection.msel_halving_run import (
@@ -1543,10 +1543,14 @@ def meta_plan_seed_specs(handle: Int, var specs: List[SeedSpec], var streams: Li
         shared_slot_unlock(lock)
 
 
-def meta_plan_seed_streams(handle: Int) raises -> List[Int]:
-    """The streams below entry `handle` in their order (`meta_plan_seed_specs`): a fit of it is given one seed per
-    stream, in this order (core/seed_fit_words.mojo `seed_key_words`). Empty for an entry given none. One locked read
-    per nested META at a construction, per candidate at a search's fit admission."""
+def meta_plan_seed_streams(kind: Int, handle: Int) raises -> List[Int]:
+    """The streams below entry `handle` (a META of `kind`) in their order (`meta_plan_seed_specs`): a fit of it is given
+    one seed per stream, in this order (core/seed_fit_words.mojo `seed_key_words`). Empty for an entry given none, and
+    for a Bagging: its members take theirs from its own seed (`_fit_bag`), so a fit of it is given none and its caller
+    draws none for it (scikit-learn's `_set_random_states` replaces a stream below a Bagging's member). One locked
+    read per nested META at a construction, per candidate at a search's fit admission."""
+    if kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR:
+        return List[Int]()
     var store = _PLANS.get_or_create_ptr()
     var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
@@ -4602,6 +4606,16 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
             _seed_words(slot[].plans[u], _sub_seed(seed, u))
         elif seeded:
             slot[].plans[u].params = slot[].bag_params[u].copy()
+    if len(slot[].seed_specs) > 0:
+        # A NESTED META BASE WITH RandomStreams BELOW IT (core/seed_fit_words.mojo THE RULE; ensemble/meta_admit.mojo
+        # `_seed_spec_add` meta_only): as scikit-learn's `_set_random_states` sets the random_state of every estimator
+        # below a Bagging's member from the Bagging's own seed, member u is given, for stream p below, the u-th seed of
+        # RandomStream(k_p), k_p = RandomStream(seed)'s p-th (`seed_derived`), by `_seed_unit` when `_add_drawn` adds
+        # it: never a draw from the streams, the same for any worker count. An integer below a META base is kept (the
+        # help says so). Once per fit; nothing for a Bagging with no stream below a META base (one length test).
+        slot[].seed_source = SeedSource()
+        for p in range(len(slot[].seed_streams)):  # small-loop(the streams below the base: one or two)
+            slot[].seed_source.keys.append(seed_derived(Int64(seed), p))
     var cols_at = List[Int](capacity=count)
     for u in range(count):  # driver-loop: over the member estimators (their draws' addresses, now final)
         draw_at.append(0 if all_rows else Int(slot[].unit_rows[u].unsafe_ptr()))

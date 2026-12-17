@@ -1751,7 +1751,7 @@ def _meta_streams(slot: MetaNested) -> List[Int]:
         if slot.owned[j] <= 0:
             return List[Int]()
     try:
-        return meta_plan_seed_streams(Int(slot.plan.params[1]))
+        return meta_plan_seed_streams(Int(slot.plan.params[0]), Int(slot.plan.params[1]))
     except:
         return List[Int]()
 
