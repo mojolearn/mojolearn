@@ -343,6 +343,9 @@ def model_from_json(doc: JsonDoc, model: Int) raises -> TokenModel:
         model_unk(doc, model, m)
         bpe_model(doc, model, m)
     elif m.kind == MODEL_WORDLEVEL:
+        if step_member(doc, model, String("unk_token")) < 0:
+            # models/wordlevel/serialization.rs: unk_token is a required string ("missing field `unk_token`")
+            raise Error("tokenizer: model WordLevel has no unk_token (the format requires it)")
         model_vocab(doc, model, m)
         model_unk(doc, model, m)
     elif m.kind == MODEL_WORDPIECE:
