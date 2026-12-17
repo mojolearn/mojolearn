@@ -753,11 +753,12 @@ def test_conformal_draws() raises:
     kw.put_estimator(String("estimator"), lr)
     kw.put_float(String("confidence_level"), 0.9)
     kw.put_estimator(String("random_state"), rng)
+    kw.put_bool(String("prefit"), False)
     var scr = pb_new(String("SplitConformalRegressor"), kw)
     var x = det_x(40, 2, 7)
     var y = _ramp(40)
     try:
-        pb_fit(scr, x, 40, 2, y)
+        _ = pb_call_y(scr, String("fit"), x, 40, 2, y, Kw())  # (its fit is a method of the schema, not the FIT op)
         require(_counter(rng) == 1, "a conformal fit is not one draw: " + String(_counter(rng)))
         _ = pb_call_y(scr, String("conformalize"), x, 40, 2, y, Kw())
         require(_counter(rng) == 2, "conformalize is not one draw: " + String(_counter(rng)))
@@ -922,6 +923,43 @@ def test_clone_of_three_nested_metas() raises:
         pb_free(inner)
         pb_free(tree)
         pb_free(rng)
+
+
+def test_nested_handles_freed_before_the_fit() raises:
+    # the same three levels, every inner handle freed right after it is given: the outer model keeps them, so its fit
+    # still draws, and predicts what it does with them alive
+    var x = det_x(30, 3, 2)
+    var codes = _codes(x, 30, 3)
+    var runs = List[List[Float64]]()
+    for early in range(2):  # small-loop(the handles alive, then freed)
+        var rng = _stream(5)
+        var tree = _tree(0, rng)
+        var t_names: List[String] = ["t"]
+        var p_names: List[String] = ["p"]
+        var v_names: List[String] = ["v"]
+        var t_handles: List[Int] = [tree]
+        var inner = _named(String("Pipeline"), String("steps"), t_names, t_handles)
+        var p_handles: List[Int] = [inner]
+        var vote = _named(String("VotingClassifier"), String("estimators"), p_names, p_handles)
+        var v_handles: List[Int] = [vote]
+        var outer = _named(String("Pipeline"), String("steps"), v_names, v_handles)
+        if early == 1:
+            pb_free(tree)
+            pb_free(inner)
+            pb_free(vote)
+        try:
+            for fit in range(2):  # small-loop(two fits: two places of the stream)
+                pb_fit_codes(outer, x, 30, 3, codes, 2)
+                require(_counter(rng) == fit + 1, "fit " + String(fit) + " did not draw once: " + String(_counter(rng)))
+            runs.append(f64s(pb_call(outer, String("predict"), x, 30, 3)[0]))
+        finally:
+            pb_free(outer)
+            if early == 0:
+                pb_free(tree)
+                pb_free(inner)
+                pb_free(vote)
+            pb_free(rng)
+    require(same_values(runs[0], runs[1]), "freeing the inner handles changed the fit")
 
 
 # ---------------------------------------------------------------- set_params, lifetimes

@@ -87,7 +87,7 @@ from core.member_abi import (
     MemberCall, member_call, MEMBER_OP_TRANSFORM, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_FAMILY_QUERY,
 )
 from core.member_families import (
-    MEMBER_FAMILY_RANDSTREAM, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+    MEMBER_FAMILY_RANDSTREAM, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
     MEMBER_FAMILY_MIXTURE, MEMBER_FAMILY_CAUSAL,
 )
 from core.member_schema_state import MemberSchemaRecord
@@ -274,7 +274,10 @@ def seed_handles(record: MemberSchemaRecord, mut held: List[Int]) -> Int:
 
 
 def _seed_nested(v: SchemaValue, mut held: List[Int]) -> Int:
-    """SEED_NESTED when a state the value names holds a stream (a splitter that does is held: the fit reads it)."""
+    """SEED_NESTED when a state the value names holds a stream. A splitter that does is held (the fit reads it), and so is
+    a meta-estimator: a state's own copies of nested values (`record.nested_values`) reach one level, so the streams
+    two or more levels below are found, and kept alive, through it. Without the hold a clone of a Pipeline over a
+    VotingClassifier lost its stream when the clone's maker freed the inner copy, and every fit took seed 0."""
     var word = 0
     for i in range(len(v.handles)):  # small-loop(one value's nested states)
         if v.handles[i] <= 0:
@@ -283,7 +286,7 @@ def _seed_nested(v: SchemaValue, mut held: List[Int]) -> Int:
             var entry = member_state_find_held(Int(v.handles[i]))
             if entry[].record.seeds != 0:
                 word = SEED_NESTED
-                if entry[].family == MEMBER_FAMILY_SPLIT:
+                if entry[].family == MEMBER_FAMILY_SPLIT or entry[].family == MEMBER_FAMILY_ENSEMBLE:
                     _add(held, Int(v.handles[i]))
         except:
             pass  # (freed by its maker: the state's own copy of its values, above, says)
