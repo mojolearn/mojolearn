@@ -43,5 +43,17 @@
             {"estimator": "DecisionTreeClassifier", "construct": {"splitter": "random"}, "refs": {"random_state": 0}},
             {"estimator": "KFold", "construct": {"n_splits": 3, "shuffle": true}, "refs": {"random_state": 0}}],
    "refs": {"estimator": 1, "cv": 2}, "construct": {"n_jobs": 4}, "grid": [{"key": "max_depth", "values": [1, 2]}],
-   "fixture": "shared", "call": {"method": "predict"}}
+   "fixture": "shared", "call": {"method": "predict"}},
+  {"lane": "identity.random-stream-seeds.calibration-one-worker", "batch": false, "profile": "identity",
+   "note": "CalibratedClassifierCV(SGDClassifier(shuffle=True, max_iter=5, random_state=s), cv=3, n_jobs=1), one RandomStream s: each of the 3 fold fits of the estimator takes its own seed from the stream, in fold order, before any work is split (core/seed_fit_words.mojo THE RULE); predict digested.",
+   "estimator": "CalibratedClassifierCV",
+   "make": [{"estimator": "RandomStream", "construct": {"seed": 42}},
+            {"estimator": "SGDClassifier", "construct": {"shuffle": true, "max_iter": 5}, "refs": {"random_state": 0}}],
+   "refs": {"estimator": 1}, "construct": {"cv": 3, "n_jobs": 1}, "fixture": "shared", "call": {"method": "predict"}},
+  {"lane": "identity.random-stream-seeds.calibration-four-workers", "batch": false, "profile": "identity", "same_as": "identity.random-stream-seeds.calibration-one-worker",
+   "note": "The same calibration at n_jobs=4: the nested fits' seeds do not depend on the worker count (same_as).",
+   "estimator": "CalibratedClassifierCV",
+   "make": [{"estimator": "RandomStream", "construct": {"seed": 42}},
+            {"estimator": "SGDClassifier", "construct": {"shuffle": true, "max_iter": 5}, "refs": {"random_state": 0}}],
+   "refs": {"estimator": 1}, "construct": {"cv": 3, "n_jobs": 4}, "fixture": "shared", "call": {"method": "predict"}}
  ]}

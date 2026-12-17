@@ -145,6 +145,12 @@ from core.member_plan_cw import member_plan_cw_spec  # lane nested-meta P3 b
 from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR  # lane nested-meta: `meta_nested_lend`'s slot rule
 # lane split-seams-a: the META words and types live in core/meta_words.mojo (moved unchanged; the shared code names
 # them there without this file's members)
+# THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo): `meta_admit_plan` lists the nested estimators that draw
+from core.seed_fit_words import SeedSpec, seed_fit_pack, seed_fit_streams, seed_stream_at
+from ensemble.ensemble_member import meta_plan_seed_specs, meta_plan_seed_streams
+from core.meta_words import (
+    META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR,
+)
 from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, meta_rfe_renews,
@@ -726,6 +732,61 @@ def meta_admit_cap(n_jobs: Int) -> Int:
     return 0
 
 
+def _seeds_nested_fits(kind: Int) -> Bool:
+    """Whether a META kind takes its nested fits' seeds by THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo):
+    every kind but a search (its admission draws one per fit itself: model_selection/meta_admit_search.mojo
+    `_seeded_fits`), Bagging and AdaBoost (each member's random_state is set from the META's own, as scikit-learn's
+    `_set_random_states` sets it: a stream the member names is never drawn) and IterativeImputer (its own box)."""
+    return not (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR or kind == META_BAG_CLASSIFIER
+                or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER or kind == META_ADA_REGRESSOR
+                or kind == META_ITERIMP)
+
+
+def _seed_spec_add(n: MetaNested, u: Int, mut specs: List[SeedSpec], mut streams: List[Int]):
+    """Nested estimator `u`'s spec (core/seed_fit_words.mojo `SeedSpec`) appended when its fits draw from a stream: a
+    leaf whose named values name one (its class, values and own packing kept), or a nested META of this library whose
+    plan store entry lists streams below it (given one seed each per fit, in that entry's order). A settings-only clone
+    or another library's nested META is skipped (it keeps its packed seeds). Never raises: a value it cannot read
+    names no stream here."""
+    if n.settings_only:
+        return
+    try:
+        if n.plan.family == MEMBER_FAMILY_ENSEMBLE:
+            if len(n.plan.params) != META_PARAM_COUNT or Int(n.plan.params[0]) == META_ITERIMP:
+                return
+            for j in range(len(n.owned)):  # small-loop(the clones of one nested META)
+                if n.owned[j] <= 0:
+                    return  # (the other library's entry: never read here)
+            var below = meta_plan_seed_streams(Int(n.plan.params[1]))
+            if len(below) == 0:
+                return
+            var spec = SeedSpec()
+            spec.v = u
+            spec.meta = True
+            for i in range(len(below)):  # small-loop(the streams below it: one or two)
+                spec.at.append(seed_stream_at(streams, below[i]))
+            specs.append(spec^)
+            return
+        if n.index < 0:
+            return
+        ref ne = schema_estimator_ref(n.index)[]
+        var handles = seed_fit_streams(ne, n.keys, n.values)
+        if len(handles) == 0:
+            return
+        var spec = SeedSpec()
+        spec.v = u
+        spec.index = n.index
+        spec.keys = n.keys.copy()
+        spec.values = n.values.copy()
+        spec.base = seed_fit_pack(ne, n.keys, n.values)
+        for i in range(len(handles)):  # small-loop(the streams it names: one or two)
+            spec.at.append(seed_stream_at(streams, handles[i]))
+        spec.handles = handles^
+        specs.append(spec^)
+    except:
+        return
+
+
 def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Bool, mut nested: List[MetaNested],
                     var weights: List[Float64], var stack_kinds: List[Int], var words: List[Float64],
                     var fold_train: List[List[Int32]], var fold_test: List[List[Int32]]) raises -> MemberPlan:
@@ -803,6 +864,16 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
             sources.append(src)
         if any_search:
             meta_plan_sources(handle, sources^)
+        # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE): each nested estimator whose fits draw from a
+        # RandomStream (a leaf whose values name one, a nested META with one below it), for the META's fit to give
+        # each of its fits a seed of its own. One mark compare per nested value for a META given none
+        if _seeds_nested_fits(kind):
+            var seed_specs = List[SeedSpec]()
+            var seed_streams = List[Int]()
+            for u in range(len(nested)):  # small-loop(the nested estimators, once per construction)
+                _seed_spec_add(nested[u], u, seed_specs, seed_streams)
+            if len(seed_specs) > 0:
+                meta_plan_seed_specs(handle, seed_specs^, seed_streams^)
     except error:
         if handle != 0:
             meta_plan_release(handle)

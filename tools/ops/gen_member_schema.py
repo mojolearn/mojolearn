@@ -4298,8 +4298,8 @@ SEED_DOCS = {
     "splitter": "`None`: fresh randomness, a new split every call. `42`: the same split every call. "
                 "`RandomStream(42)`: different splits in a reproducible sequence, the same on every device.",
     "fit": "Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a "
-           "reproducible sequence, and inside a search or a cross-validation function every fit draws its own seed "
-           "(an integer gives every fit the same seed).",
+           "reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit "
+           "draws its own seed (an integer gives every fit the same seed).",
     "made": "Also takes a `RandomStream`: the seed is drawn from the stream when the object is made.",
     "call": "Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a "
             "reproducible sequence.",

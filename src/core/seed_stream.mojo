@@ -32,9 +32,21 @@ fit), then one seed per fit in the order the fits would run one after another: c
 iteration, candidate, fold, a seed kept for every candidate of every iteration; permutation_test_score: the base target,
 then each permutation), then the refit. All are drawn by the search's fit admission before its units go to the workers
 (model_selection/meta_admit_search.mojo `_seeded_fits`), so the result is the same at any n_jobs. An integer keeps giving
-every fit the same seed. Not yet per fit (one seed per fit of the outer object, which every nested fit of that fit
-takes): a stream inside a meta-estimator that is itself the searched estimator (a Pipeline's step in a search), and the
-other meta-estimators that fit a nested estimator more than once (OneVsRest, calibration, stacking, the selectors).
+every fit the same seed.
+THE SAME FOR EVERY META-ESTIMATOR, AT ANY DEPTH (core/seed_fit_words.mojo THE RULE, one mechanism with the searches'): a
+meta-estimator's fit counts the fits it makes of each nested estimator that names a stream and gives each its own seed,
+in the order they would run one after another (OneVsRest: class; MultiOutput: output; calibration: fold, then the full
+fit; stacking: the order its units are set up; Voting, a Pipeline's steps, FeatureUnion, ColumnTransformer and
+TransformedTargetRegressor: one fit each; RFE: each elimination round, then the final fit), drawn on its own thread
+before its workers run them. A nested meta-estimator's fit counts as one: it is given one seed per stream below it, and
+its own fits take theirs from a RandomStream started from that seed, so nothing below the caller's own fit draws from
+the caller's stream on a worker (a search over a Pipeline whose step names a stream: one seed per (candidate, fold) and
+the refit, each Pipeline fit's step from it). The multi-device parallel_model_selection.cross_val_score makes one copy of
+the estimator per fold, in fold order, each with its own seeds (core/member_state_ops.mojo `member_seed_fold_copies`).
+As in scikit-learn, where a meta-estimator sets its members' random_state from its OWN (Bagging, AdaBoost:
+`_set_random_states`), a stream a member names is never drawn: the meta-estimator's own seed decides; and OutputCode's,
+a chain's, RFECV's, SequentialFeatureSelector's and SelectFromModel's rules are not here because Mojolearn has none of
+those classes. IterativeImputer draws one seed per fit for its estimator, which every step of that fit takes.
 
 HOW A VALUE SAYS IT. A stream given for a seed parameter is kept as an INT value (the seed last drawn, 0 before the
 first) whose `handles` holds the stream's handle (`seed_marked`). Every reader of the named values meets an integer, as it

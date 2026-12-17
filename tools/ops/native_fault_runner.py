@@ -57,9 +57,32 @@ class Fail(Exception):
     pass
 
 
-def native_columns(driver, root=ROOT / "src"):  # driver: import-root-relative
+def _linked(driver):
+    """A LINKED driver (2026-12-16): a check of tests/native, named repository-root-relative (`tests/native/<x>.mojo`),
+    which reaches the product through the column's BUILT library as every language does (tools/ops/native_testsuite.sh
+    THE LINKED CHECKS): compiled against an include root of checks/, mojo_api/ and tests/native as `native` only, linked
+    against the clean library or, sabotaged, against a scratch copy with every library the patch reaches rebuilt
+    (`Worker.linked`). Every other driver is import-root-relative (under src/)."""
+    return driver.startswith("tests/")
+
+
+def _target_words(flags):
+    """The column's target words of its check flags, its defines left out: a linked driver compiles no core."""
+    out, skip = [], False
+    for w in flags.split():
+        if skip:
+            skip = False
+        elif w == "-D":
+            skip = True
+        elif not w.startswith("-D"):
+            out.append(w)
+    return " ".join(out)
+
+
+def native_columns(driver, root=None):  # driver: import-root-relative, or repository-root-relative when `_linked`
     """The columns a driver runs on: the words of its `# native-check: <cpu|gpu|cpu gpu>` line in its first lines
     (the native checks' own marker, tools/ops/native_checks_report.py), else `("cpu",)`."""
+    root = root or (ROOT if _linked(driver) else ROOT / "src")
     with open(Path(root) / driver, errors="replace") as fh:
         head = [next(fh, "") for _ in range(3)]
     for line in head:
@@ -91,8 +114,10 @@ def native_rows(listing):
             continue
         if parts[1].startswith("-D") and not _DEFINE_ARM.fullmatch(parts[1]):
             raise Fail(f"{Path(listing).name}:{n}: a define arm is `-D MOJOLEARN_<NAME>[=<value>]`, not {parts[1]!r}")
-        for x in parts[:1] if _DEFINE_ARM.fullmatch(parts[1]) else parts:
-            if not (ROOT / "src" / x).is_file():  # rows are import-root-relative (the sources under src/)
+        for i, x in enumerate(parts[:1] if _DEFINE_ARM.fullmatch(parts[1]) else parts):
+            # rows are import-root-relative (the sources under src/); a linked driver repository-root-relative
+            base = ROOT if i == 0 and _linked(x) else ROOT / "src"
+            if not (base / x).is_file():
                 raise Fail(f"{Path(listing).name}:{n} lists {x}, which does not exist")
         tag = note.strip()
         cols = (tag.split(":", 1)[1].strip(),) if tag.startswith("column:") else native_columns(parts[0])
@@ -227,7 +252,10 @@ class Worker:
     def whole(self, driver):
         """Whether `driver` compiles whole-core: --whole-core, or a driver the native checks keep whole-core on this
         column (native_testsuite_groups.py whole_core_reason: a reader of the resident upload counters on the device
-        column, which the built units never note; audit w46-build: the runner ran such a driver in the front form)."""
+        column, which the built units never note; audit w46-build: the runner ran such a driver in the front form). A
+        linked driver never: it links the library."""
+        if _linked(driver):
+            return False
         if self.whole_core:
             return True
         import native_testsuite_groups as ntg   # tools/ops (this file's directory is on the path when run as a script)
@@ -238,7 +266,9 @@ class Worker:
         """(status, why): PASS, FAIL (built, ran, exited nonzero) or BROKEN (no build, or a signal). THE UNIT FRONT
         (module note): compiled against the check tree (staged now unless `staged`), run from its run directory beside
         `lib_dir` (default --lib-dir) when it opens unit libraries; --whole-core: against src/, run alone. DEFINE (a
-        define arm, _DEFINE_ARM): added to the build line, always whole-core."""
+        define arm, _DEFINE_ARM): added to the build line, always whole-core. A linked driver: `linked`."""
+        if _linked(driver):
+            return self.linked(driver, log, why, lib_dir)
         exe = self.dir / (driver.replace("/", "__") + ".bin")
         env = dict(os.environ, MOJOLEARN_NUMERIC_MODE="identical")
         env.pop("MACOSX_DEPLOYMENT_TARGET", None)
@@ -270,6 +300,45 @@ class Worker:
             return "BROKEN", f"killed by a signal (exit {rc})"
         return ("PASS", "exit 0") if rc == 0 else ("FAIL", f"exit {rc}")
 
+    def linked(self, driver, log, why, lib_dir=None):
+        """(status, why) of a LINKED driver (`_linked`), compiled as tools/ops/native_testsuite.sh `link_compile`
+        compiles it: an include root holding only this worker tree's src/checks, src/mojo_api and tests/native (as the
+        package `native`), the column's target words and no define, linked against the column's front library in
+        `lib_dir` (default --lib-dir: the clean library; a sabotaged row's scratch copy) with -rpath to it and to the
+        Mojo runtime; run from this worker's tree."""
+        exe = self.dir / (driver.replace("/", "__") + ".bin")
+        env = dict(os.environ, MOJOLEARN_NUMERIC_MODE="identical")
+        env.pop("MACOSX_DEPLOYMENT_TARGET", None)
+        jobs = os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1"   # one compiler thread per unit (AGENTS.md "Compiles")
+        with open(log, "a") as fh:
+            fh.write(f"\n[{why}, linked]\n")
+        lib = Path(lib_dir or self.lib_dir)
+        if not (lib / self.front).is_file():
+            return "BROKEN", f"links the built library and {lib} has no {self.front} (--lib-dir)"
+        inc = self.dir / "tslink-inc"
+        inc.mkdir(parents=True, exist_ok=True)
+        for name, rel in (("checks", "src/checks"), ("mojo_api", "src/mojo_api"), ("native", "tests/native")):
+            link = inc / name
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to(self.tree / rel)
+        name = re.sub(r"^lib|\.(so|dylib)$", "", self.front)
+        runtime = ROOT / ".pixi" / "envs" / "default" / "lib"
+        dtags = "-Xlinker --disable-new-dtags" if sys.platform.startswith("linux") else ""
+        q = shlex.quote
+        rc = self.sh(f"mojo build -j {jobs} {_target_words(self.flags)} -Xlinker -L{q(str(lib))} -Xlinker -l{name} "
+                     f"{dtags} -Xlinker -rpath -Xlinker {q(str(lib))} -Xlinker -rpath -Xlinker {q(str(runtime))} "
+                     f"-I {q(str(inc))} -o {q(str(exe))} {q(str(inc / 'native' / driver[len('tests/native/'):]))}",
+                     log, env)
+        if rc:
+            return "BROKEN", f"did not build (exit {rc})"
+        env["LD_LIBRARY_PATH"] = os.pathsep.join([str(lib), str(runtime)]
+                                                 + ([env["LD_LIBRARY_PATH"]] if env.get("LD_LIBRARY_PATH") else []))
+        rc = self.sh(f"exec {q(str(exe))}", log, env)
+        if rc < 0 or rc > 128:
+            return "BROKEN", f"killed by a signal (exit {rc})"
+        return ("PASS", "exit 0") if rc == 0 else ("FAIL", f"exit {rc}")
+
     def row(self, driver, patch, n):
         """One row's verdict: CAUGHT, NOT-SEEN, BROKEN-ARM, CLEAN-<status>, NOAPPLY; a patch that does not reverse
         stops the run."""
@@ -295,8 +364,9 @@ class Worker:
                 # THE UNIT FRONT (module note): the patched tree's check tree; a driver that opens the units runs beside
                 # the built library with exactly the libraries holding a patched file rebuilt from this tree
                 self.staged(log)
-                rebuilt = self.holders(patch, log) if self.loads_units(driver, log) else []
-                if rebuilt == ["front"]:
+                linked = _linked(driver)   # (it links the front library itself: every library the patch reaches)
+                rebuilt = self.holders(patch, log) if linked or self.loads_units(driver, log) else []
+                if rebuilt == ["front"] and not linked:
                     # the patched files are the front's only: the driver IS the front (its program compiles the
                     # patched front code; the front library file is never loaded beside it), so nothing is rebuilt
                     # (audit w46-build: a whole front library compile, ~900 s, for a file no loaded library holds)

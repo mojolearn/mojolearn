@@ -1,0 +1,10 @@
+diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
+--- a/randstreams/stream_member.mojo
++++ b/randstreams/stream_member.mojo
+@@ -319,5 +319,5 @@ def _turn_lock(word: MutPointer[Int64, MutUntrackedOrigin]):
+         if expected != me and expected != Int64(0):
+             var stale = expected
+             if Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.RELAXED](
+-                    word, stale, me):
++                    word, stale, stale):  # SABOTAGE seed-stream-fork-takeover-keeps-holder: a word of a gone holder is entered without being taken
+                 return

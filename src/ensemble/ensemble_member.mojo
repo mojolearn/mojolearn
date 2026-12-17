@@ -239,7 +239,10 @@ from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
-from model_selection.msel_search_run import MselSeeded  # the seed of every fit (core/seed_stream.mojo)
+# the seed of every fit and of every nested fit (core/seed_fit_words.mojo)
+from core.seed_fit_words import (
+    SeedFitWords, SeedSpec, SeedSource, seed_unit_words, seed_keys_given, SEED_QUERY_TOP,
+)
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV, iterations of the one search RUN
 from model_selection.msel_halving_run import (
     msel_halving_at, msel_halving_run, msel_halving_length, msel_halving_fitted_at, msel_halving_slot,
@@ -717,12 +720,19 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # Lane mf-r9d: THE SEARCH KIND's other numeric_mode tier
     # (`meta_plan_metric_other`; core/msel_search_run.mojo `MselOtherTier`).
     var other: MselOtherTier
-    # THE SEARCH KIND's seed of every fit (`meta_plan_search_seeded`; model_selection/msel_search_run.mojo
-    # `MselSeeded`; empty: no RandomStream given), copied into the state NEW makes from it.
-    var seeded: List[MselSeeded]
-    var seeded_refit: List[MselSeeded]
+    # THE SEARCH KIND's seed of every fit (`meta_plan_search_seeded`; core/seed_fit_words.mojo `SeedFitWords`; empty:
+    # no RandomStream given), copied into the state NEW makes from it.
+    var seeded: List[SeedFitWords]
+    var seeded_refit: List[SeedFitWords]
     var seeded_folds: Int
     var seeded_block: Int
+    # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE; `meta_plan_seed_specs`, the C admission
+    # core/meta_admit.mojo `meta_admit_plan`): each nested estimator whose fits draw from a RandomStream (a leaf that
+    # names one, a nested META with one below it) and the streams below this entry in their order. Empty for every
+    # entry given none (no allocation); copied into every state NEW makes from it and with the entry by
+    # `meta_plan_clone`.
+    var seed_specs: List[SeedSpec]
+    var seed_streams: List[Int]
     # Lane mf-meta5: THE RFE KIND's x_prep image (the rounds' programs, `meta_plan_rfe`; the admission
     # pins its selection) and the words its first round raises (empty: none).
     var rfe_run: ClsRunPlan
@@ -806,10 +816,12 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.label_words = List[String]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
-        self.seeded = List[MselSeeded]()
-        self.seeded_refit = List[MselSeeded]()
+        self.seeded = List[SeedFitWords]()
+        self.seeded_refit = List[SeedFitWords]()
         self.seeded_folds = 0
         self.seeded_block = 0
+        self.seed_specs = List[SeedSpec]()
+        self.seed_streams = List[Int]()
         self.rfe_run = ClsRunPlan(entry_ref_unresolved(), False, False, False, False, False)
         self.refusal = String("")
         self.refusal_late = False
@@ -844,7 +856,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV10", 10]  # V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV11", 11]  # V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1440,10 +1452,10 @@ def meta_plan_search_labels(handle: Int, cluster: EntryRef, var label_words: Lis
         shared_slot_unlock(lock)
 
 
-def meta_plan_search_seeded(handle: Int, var seeded: List[MselSeeded], var refit: List[MselSeeded], folds: Int,
+def meta_plan_search_seeded(handle: Int, var seeded: List[SeedFitWords], var refit: List[SeedFitWords], folds: Int,
                             block: Int) raises:
     """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_seeded_fits`): the seed of
-    every fit of an estimator given a RandomStream (model_selection/msel_search_run.mojo `MselSeeded`): one per
+    every fit of an estimator given a RandomStream (core/seed_fit_words.mojo `SeedFitWords`): one per
     (candidate, fold) of each run, `folds` folds a candidate and `block` fits a run, then one refit seed per candidate;
     copied into every state NEW makes from the plan. Written only for a search given a stream (a plan is one
     admission's, so it starts empty)."""
@@ -1513,6 +1525,38 @@ def meta_plan_bag_targets(handle: Int, var codes: List[Int]) raises:
         _PlanSlotPtr(unsafe_from_address=address)[].bag_targets = codes^
     finally:
         shared_slot_unlock(lock)
+
+
+def meta_plan_seed_specs(handle: Int, var specs: List[SeedSpec], var streams: List[Int]) raises:
+    """UNPACK (core/meta_admit.mojo `meta_admit_plan`): THE SEED OF EVERY NESTED FIT of entry `handle` (core/
+    seed_fit_words.mojo THE RULE): its nested estimators whose fits draw from a RandomStream and the streams below it,
+    in their order. Copied into every state NEW makes from the entry and with the entry by `meta_plan_clone`. Once per
+    construction of a meta-estimator given a stream below it."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        _PlanSlotPtr(unsafe_from_address=address)[].seed_specs = specs^
+        _PlanSlotPtr(unsafe_from_address=address)[].seed_streams = streams^
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_seed_streams(handle: Int) raises -> List[Int]:
+    """The streams below entry `handle` in their order (`meta_plan_seed_specs`): a fit of it is given one seed per
+    stream, in this order (core/seed_fit_words.mojo `seed_key_words`). Empty for an entry given none. One locked read
+    per nested META at a construction, per candidate at a search's fit admission."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    var streams = List[Int]()
+    try:
+        streams = _PlanSlotPtr(unsafe_from_address=address)[].seed_streams.copy()
+    finally:
+        shared_slot_unlock(lock)
+    return streams^
 
 
 def meta_plan_bag_params(handle: Int, var params: List[List[Float64]]) raises:
@@ -1983,10 +2027,18 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # Lane mf-r9d: the search's other numeric_mode tier (`MselOtherTier`).
     var other: MselOtherTier
     # The search's seed of every fit (`MetaPlanSlot.seeded`; empty: no RandomStream given).
-    var seeded: List[MselSeeded]
-    var seeded_refit: List[MselSeeded]
+    var seeded: List[SeedFitWords]
+    var seeded_refit: List[SeedFitWords]
     var seeded_folds: Int
     var seeded_block: Int
+    # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE; `MetaPlanSlot.seed_specs`, empty: no stream
+    # below): the specs and streams the plan entry lists, where THIS fit takes its nested fits' seeds
+    # (`_seed_fit_begin`) and, per plan of `plans` after `_expand`, the nested plan it is a fit of (empty: plan u is
+    # nested plan u)
+    var seed_specs: List[SeedSpec]
+    var seed_streams: List[Int]
+    var seed_source: SeedSource
+    var seed_origin: List[Int]
     # Lane mf-msel5, THE CV TOOLS: the kept unit states (owned; 0: a failed
     # fit), each unit's candidate (its plan in `base_plans`), and their
     # handles as export words (META_BLOCK_FOLDS).
@@ -2139,10 +2191,14 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.label_words = List[String]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
-        self.seeded = List[MselSeeded]()
-        self.seeded_refit = List[MselSeeded]()
+        self.seeded = List[SeedFitWords]()
+        self.seeded_refit = List[SeedFitWords]()
         self.seeded_folds = 0
         self.seeded_block = 0
+        self.seed_specs = List[SeedSpec]()
+        self.seed_streams = List[Int]()
+        self.seed_source = SeedSource()
+        self.seed_origin = List[Int]()
         self.fold_states = List[Int]()
         self.fold_owner = List[Int]()
         self.fold_words = List[Int64]()
@@ -2196,7 +2252,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV19", 19, "meta", _CHUNK, _INDEX_SPAN]  # V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV20", 20, "meta", _CHUNK, _INDEX_SPAN]  # V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2622,6 +2678,9 @@ def _new(call: _CallPtr) raises:
         slot[].seeded_refit = entry[].seeded_refit.copy()
         slot[].seeded_folds = entry[].seeded_folds
         slot[].seeded_block = entry[].seeded_block
+        if len(entry[].seed_specs) > 0:  # (one length test for an entry given no stream)
+            slot[].seed_specs = entry[].seed_specs.copy()
+            slot[].seed_streams = entry[].seed_streams.copy()
         slot[].rfe_run = entry[].rfe_run
         slot[].refusal = entry[].refusal.copy()
         slot[].refusal_late = entry[].refusal_late
@@ -3059,9 +3118,11 @@ def _add_held(slot: _SlotPtr, mut run: MemberSetRun, u: Int, held: List[Int32], 
 
 
 def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPlan, target: Int, weights: Int,
-              draw: Int, count: Int, column_draw: Int, column_count: Int):
+              draw: Int, count: Int, column_draw: Int, column_count: Int) raises:
     """The tail of `_add_drawn` / `_add_held` (moved unchanged): unit `u`'s plan copy into `run`, its mask's words,
-    and the given y."""
+    and the given y. THE SEED OF EVERY NESTED FIT: the copy first takes its own seed (`_seed_unit`; raises since
+    then: a stream's refusal), here, on the fit's thread, in the order the units are added."""
+    _seed_unit(slot, u, plan)
     var mask = slot[].masks[u]
     run.add(plan^, target, weights, draw, count, column_draw, column_count,
             UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
@@ -3094,6 +3155,10 @@ def _expand(slot: _SlotPtr, units: Int):
     for u in range(units):  # driver-loop: over the units (one plan copy each)
         slot[].plans.append(slot[].base_plans[u if own else 0].copy())
         slot[].masks.append(slot[].base_masks[u if own else 0])
+    if len(slot[].seed_specs) > 0:
+        # THE SEED OF EVERY NESTED FIT: every unit is a fit of the one nested estimator, plan 0 (an output's own plan
+        # too: the same estimator over that output's classes), for `_seed_unit`
+        slot[].seed_origin = List[Int](length=units, fill=0)
 
 
 def _held_and_codes(codes: Int, k: Int, n: Int, draws: List[Int], counts: List[Int],
@@ -6658,6 +6723,19 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     plan.block = Int(words[META_RFE_BLOCK])
     plan.squared = words[META_RFE_SQUARED] != 0.0
     plan.importance_word = words[META_RFE_IMPORTANCE_WORD] != 0.0
+    if len(slot[].seed_specs) > 0:
+        # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE): the rounds (scikit-learn's RFE drops
+        # min(step, left - n_features_to_select) a round while more are left) and the final fit, counted and given their
+        # seeds in that order, here, before the first round runs. One length test for an estimator given no stream
+        var rounds = 0
+        var left = d
+        while left > nsel:  # small-loop(RFE's rounds, counted once per fit of a plan given a stream)
+            left -= max(min(step, left - nsel), 1)
+            rounds += 1
+        for _ in range(rounds + 1):  # small-loop(the rounds and the final fit: one seed set each)
+            var one = plan.member.copy()
+            _seed_unit(slot, 0, one)
+            plan.seeded.append(one^)
     var merged = List[Float64]()  # lane nested-meta: forwarded + own fit words, lent to every round (empty: none)
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count > 0 and call[].params != 0:
         # RFE.fit(feature_importances=True) (lane parity-main G01; core/schema/ensemble_select.json fit option 0): a
@@ -6925,7 +7003,14 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].plans[u].classes = classes if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0 else 0
     var made = PipeFit(len(slot[].plans))
     made.label_values = slot[].pipe_label_values.copy()  # lane w28-compose: empty unless a step reads y as numbers
-    pipe_fit(slot[].plans, slot[].masks, slot[].words, call[], classifier, made)
+    if len(slot[].seed_specs) > 0:
+        # THE SEED OF EVERY NESTED FIT: each step is fitted once; its copy takes its seed in step order, before the
+        # first step runs (one length test for a pipeline given no stream)
+        var seeded = _seeded_plans(slot)
+        pipe_fit(seeded, slot[].masks, slot[].words, call[], classifier, made)
+        _ = len(seeded)  # read by the steps' fits by address (their option words)
+    else:
+        pipe_fit(slot[].plans, slot[].masks, slot[].words, call[], classifier, made)
     swap(slot[].states, made.states)
     swap(slot[].pipe_blocks, made.blocks)
     for i in range(len(made.owner)):  # small-loop(the steps' fit notices, in fit order)
@@ -7039,7 +7124,13 @@ def _fit_ttr(slot: _SlotPtr, call: _CallPtr) raises:
     """TransformedTargetRegressor.fit (ensemble/meta_ttr_run.mojo `ttr_fit`): the transformed float32 targets kept in
     the state (`pipe_blocks`: its regressor may borrow them) until the next fit or FREE."""
     var made = TtrFit(len(slot[].plans))
-    ttr_fit(slot[].plans, slot[].words, call[], made)
+    if len(slot[].seed_specs) > 0:
+        # THE SEED OF EVERY NESTED FIT: the regressor's and the transformer's one fit each (`_seeded_plans`)
+        var seeded = _seeded_plans(slot)
+        ttr_fit(seeded, slot[].words, call[], made)
+        _ = len(seeded)  # read by the fits by address (their option words)
+    else:
+        ttr_fit(slot[].plans, slot[].words, call[], made)
     swap(slot[].states, made.states)
     var targets = List[Float32]()
     swap(targets, made.targets)
@@ -7191,6 +7282,17 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     door proved the whole block its drawn members read. THE ONE-PROGRAM RIDGE (lane 7 wave 5,
     `META_MULTI_RIDGE_FIT`) is its own route: no nested unit is fitted (the door's ridge route proved
     nothing either)."""
+    _seed_fit_begin(slot, call)
+    try:
+        _fit_routes(slot, call)
+    except error:
+        slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
+        raise error^
+    slot[].seed_source = SeedSource()
+
+
+def _fit_routes(slot: _SlotPtr, call: _CallPtr) raises:
+    """`_fit`'s routes (unchanged): THE ONE-PROGRAM RIDGE, THE NESTED FINITE PROOF, the gathered or the given rows."""
     if _multi_ridge_call(slot, call):
         _fit_multi_ridge(slot, call)
         return
@@ -7201,6 +7303,52 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _fit_gathered(slot, call)
         return
     _fit_views(slot, call)
+
+
+def _seed_fit_begin(slot: _SlotPtr, call: _CallPtr):
+    """THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE), before anything of the fit reads its option
+    words: the seeds this fit was given as one fit of another (`seed_key_words`, its fit option words, taken off the
+    call so no reader of the kind's own words meets them) become its source, one per stream of its list; else the
+    caller's own fit (`SEED_QUERY_TOP`, asked just before) draws from the streams themselves; else its nested fits keep
+    the seeds their plans were packed with. Two compares for a fit of a plan given no stream and no seed words."""
+    slot[].seed_origin = List[Int]()
+    if len(slot[].seed_specs) == 0 and (call[].flags & MEMBER_FIT_OPTIONS) == 0:
+        return
+    var top = slot[].seed_source.top
+    slot[].seed_source = SeedSource()
+    var keys = List[Int64]()
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+        keys = seed_keys_given(call[].params, call[].param_count)
+    if len(keys) > 0:
+        call[].flags &= ~MEMBER_FIT_OPTIONS
+        call[].params = 0
+        call[].param_count = 0
+        if len(keys) == len(slot[].seed_streams):
+            slot[].seed_source.keys = keys^
+        return
+    slot[].seed_source.top = top and len(slot[].seed_specs) > 0
+
+
+def _seeded_plans(slot: _SlotPtr) raises -> List[MemberPlan]:
+    """A kind that fits each nested plan once, in plan order (a Pipeline's steps, a TransformedTargetRegressor's two):
+    a copy of `plans` with each plan's seed of this fit (`_seed_unit`), in that order. The kept `plans` stay as they
+    were made (their later calls read no seed)."""
+    var seeded = slot[].plans.copy()
+    for u in range(len(seeded)):  # small-loop(the steps: one seed set each)
+        _seed_unit(slot, u, seeded[u])
+    return seeded^
+
+
+def _seed_unit(slot: _SlotPtr, u: Int, mut plan: MemberPlan) raises:
+    """THE SEED OF THE NEXT FIT (core/seed_fit_words.mojo `seed_unit_words`) set on `plan`, this fit's copy of plan `u`
+    of `plans` (after `_expand`, a unit of nested plan `seed_origin[u]`). Called where each fit is set up, in the order
+    the fits would run one after another, on this fit's thread, before its member set runs. One length test for a
+    plan given no stream."""
+    if len(slot[].seed_specs) == 0:
+        return
+    var v = slot[].seed_origin[u] if u < len(slot[].seed_origin) else u
+    var words = seed_unit_words(slot[].seed_specs, slot[].seed_streams, slot[].seed_source, v)
+    words.apply(plan)
 
 
 def _fit_gathered(slot: _SlotPtr, call: _CallPtr) raises:
@@ -9325,6 +9473,12 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
+    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == SEED_QUERY_TOP):
+        # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE): the fit that follows is the caller's own
+        # (core/member_state_ops.mojo `_seed_fit`), so it draws its nested fits' seeds from the streams themselves
+        slot[].seed_source.top = True
+        return 0
     if slot[].kind == META_ITERIMP:
         # THE ITERATIVEIMPUTER KIND: its own FIT and TRANSFORM (X read where the door read it: never gathered here)
         _iterimp(slot, call, operation)
@@ -9663,7 +9817,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV19) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV10) here, the member state
+# (MojolearnEnsembleMemberStoreV20) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
 # table (MojolearnMemberStateTableV23), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
