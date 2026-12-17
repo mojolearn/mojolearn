@@ -167,14 +167,14 @@ def _tree_tuple_texts(v: SchemaValue) -> List[String]:
     var n = len(v.numbers)
     if n == 0 or 2 * n > len(v.exact) or (Int(v.exact[0]) & 255) != _TREE_LIST:
         return List[String]()
-    var out = List[String]()
+    var names = List[String]()
     var at = 1
     for _ in range(Int(v.exact[0]) >> 8):  # small-loop(the names of one load_weights call)
         if at >= n:
             return List[String]()
         var kind = Int(v.exact[2 * at]) & 255
         if kind == SCHEMA_VALUE_TEXT:
-            out.append(v.texts[at].copy())
+            names.append(v.texts[at].copy())
             at += 1
             continue
         if kind != _TREE_LIST and kind != _TREE_TUPLE:
@@ -194,9 +194,9 @@ def _tree_tuple_texts(v: SchemaValue) -> List[String]:
                 joined += v.texts[leaf]
             else:
                 return List[String]()
-        out.append(joined^)
+        names.append(joined^)
         at += 1 + fields
-    return out^
+    return names^
 
 
 # ---------------------------------------------------------------- the method's values (C59 finals)
