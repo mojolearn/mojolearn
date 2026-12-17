@@ -1029,8 +1029,8 @@ def gbdt_multi_host_fit(
         # `fit_with_test`'s words (`doc_parallel_boosting.mojo`)
         raise Error(
             "MultiClass loss doesn't support second derivatives in tree"
-            " structure search currently (their CB_ENSURE,"
-            " `multiclass_targets.cpp:27`)"
+            " structure search currently; pass score_function='Cosine'"
+            " or 'L2'"
         )
     if score_function != SCORE_FUNCTION_COSINE and score_function != SCORE_FUNCTION_L2:
         raise Error(

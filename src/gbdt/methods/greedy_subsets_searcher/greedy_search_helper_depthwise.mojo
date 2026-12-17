@@ -3406,12 +3406,9 @@ def fit_non_symmetric_tree[
                 and not lg_exact
             ):
                 raise Error(
-                    String("Lossguide scored ")
+                    String("mojolearn: internal error in the Lossguide search: it scored ")
                     + String(len(visit))
-                    + " leaves; their CB_ENSURE allows at most 2"
-                    + " (greedy_search_helper.cpp:511). A leaf left"
-                    + " undefined by a poison record is the state that"
-                    + " does this."
+                    + " leaves at once, at most 2 are allowed; please report it"
                 )
             # lane gbdt-constraints-2: a fit with monotone / interaction
             # constraints, reg_alpha or max_delta_step scores with the

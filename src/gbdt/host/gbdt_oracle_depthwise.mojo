@@ -1134,9 +1134,9 @@ def _grow_non_symmetric_tree[
                 part_stats[i] = level_stats[i]
             if lossguide and len(visit) > 2:
                 raise Error(
-                    "Lossguide scored " + String(len(visit))
-                    + " leaves; their CB_ENSURE allows at most 2"
-                    " (greedy_search_helper.cpp:511)"
+                    "mojolearn: internal error in the Lossguide search: it scored "
+                    + String(len(visit))
+                    + " leaves at once, at most 2 are allowed; please report it"
                 )
             # `Random.NextUniformL()`, one draw per launch (`:1656`)
             var level_seed = level_rand.next_uniform_l()
@@ -1761,7 +1761,7 @@ def _ns_fit_core(
             "score_function=" + String(params.score_function)
             + " has no calcer in this implementation; only Cosine, NewtonCosine,"
             " L2 and NewtonL2 are implemented (SolarL2, SatL2 and LOOL2 are"
-            " theirs at compute_scores.cu:509-546 and are not written)"
+            " not)"
         )
     var is_logloss = params.loss.objective == GBDT_OBJ_LOGLOSS
     # lane gbdt-cpu-rest (2026-11-23): every pointwise loss of

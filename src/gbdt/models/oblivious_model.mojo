@@ -191,9 +191,8 @@ struct TAdditiveModel(Copyable, Movable):
         """Their `AddWeakModel`, the `TObliviousTreeModel` instantiation."""
         if len(self.non_symmetric_models) != 0:
             raise Error(
-                "TAdditiveModel.add_weak_model: this ensemble already holds"
-                " non-symmetric trees; their TAdditiveModel<TWeakModel> is"
-                " one shape per ensemble (train.cpp:436-455)"
+                "mojolearn: internal error: a symmetric tree was added to an"
+                " ensemble of non-symmetric trees; please report it"
             )
         self.weak_models.append(model^)
 
@@ -201,10 +200,8 @@ struct TAdditiveModel(Copyable, Movable):
         """Their `AddWeakModel`, the `TNonSymmetricTree` instantiation."""
         if len(self.weak_models) != 0:
             raise Error(
-                "TAdditiveModel.add_non_symmetric_model: this ensemble"
-                " already holds oblivious trees; their"
-                " TAdditiveModel<TWeakModel> is one shape per ensemble"
-                " (train.cpp:436-455)"
+                "mojolearn: internal error: a non-symmetric tree was added to"
+                " an ensemble of symmetric trees; please report it"
             )
         self.non_symmetric_models.append(model^)
 

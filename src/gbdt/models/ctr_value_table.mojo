@@ -297,9 +297,7 @@ struct TCtrValueTable(Copyable, Movable):
         raise Error(
             "no apply-time table arithmetic is implemented for ctr type "
             + ctr_type_name(self.ctr_type)
-            + "; their provider's other arms read a TCtrMeanHistory blob"
-            " (static_ctr_provider.cpp:53-62), which this format does not"
-            " carry"
+            + "; this model format does not carry its statistics"
         )
 
     def categories(self) -> Int:
@@ -335,8 +333,7 @@ struct TCtrValueTable(Copyable, Movable):
                 raise Error(
                     "a Borders table needs at least two target classes and"
                     " has " + String(classes)
-                    + "; their TargetClassesCount is Borders.size() + 1"
-                    " (libs/model/target_classifier.h:32-34)"
+                    + "; the model file is damaged"
                 )
             if self.target_border_idx < 0 or (
                 self.target_border_idx >= classes
@@ -368,9 +365,8 @@ struct TCtrValueTable(Copyable, Movable):
         raise Error(
             "no apply-time table arithmetic is implemented for ctr type "
             + ctr_type_name(self.ctr_type)
-            + "; TCatFeatureParams.check() admits only Borders and"
-            " FeatureFreq (catboost_options.mojo), so a table of any other"
-            " type is a corrupt file rather than a missing feature"
+            + "; only Borders and FeatureFreq tables are written,"
+            " so the model file is damaged"
         )
 
 
@@ -448,8 +444,8 @@ def build_ctr_tables(
             raise Error(
                 "a Borders CTR table needs at least two target classes and"
                 " was given " + String(target_classes_count)
-                + "; their TargetClassesCount is the target classifier's"
-                " Borders.size() + 1 (libs/model/target_classifier.h:32-34)"
+                + " (one more than the target borders); pass a target with at"
+                " least two distinct values"
             )
         if len(binarized_target) != n_rows:
             raise Error(
@@ -656,8 +652,8 @@ def build_ctr_tables_from_counts(
             raise Error(
                 "a Borders CTR table needs at least two target classes and"
                 " was given " + String(target_classes_count)
-                + "; their TargetClassesCount is the target classifier's"
-                " Borders.size() + 1 (libs/model/target_classifier.h:32-34)"
+                + " (one more than the target borders); pass a target with at"
+                " least two distinct values"
             )
         if len(histogram) != unique_values * target_classes_count:
             raise Error(
