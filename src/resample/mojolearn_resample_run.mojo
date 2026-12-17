@@ -217,10 +217,8 @@ def _mc_run(
         raise Error(
             "monte_carlo_integrate: integrand id "
             + String(f_id)
-            + " is not one of the three compiled arms (0 const, 1 sum,"
-            " 2 product); the integrand is a comptime parameter of"
-            " monte_carlo_integrate_host and a new one is one arm plus one"
-            " closed form (resample/checks/statistics.mojo)"
+            + " is not one of the three integrands (0 const, 1 sum,"
+            " 2 product); pass one of them"
         )
     sp.unsafe_store(0, Float64(integral))
     sp.unsafe_store(1, Float64(mean))

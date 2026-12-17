@@ -627,9 +627,9 @@ def _launch_bootstrap_stat(
     else:
         raise Error(
             "resample: threads-per-block must be 64, 128 or 256 (it must"
-            " divide PINNED_SUM_W = "
+            " divide the pinned sum width "
             + String(PINNED_SUM_W)
-            + ", metrics/checks/pinned_sum.mojo::virtual_block_sum); got "
+            + "); got "
             + String(tpb)
         )
 

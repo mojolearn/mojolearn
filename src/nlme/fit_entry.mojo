@@ -107,7 +107,7 @@ def nlme_words_check(words: List[Float64]) raises:
     the call). Words that were never packed by the schema (a state made from raw NEW words) are refused."""
     if len(words) < NW_WORDS:
         raise Error("ValueError: mojolearn core: a NonlinearMixedEffects member takes " + String(NW_WORDS)
-                    + " NEW words or more (nlme/settings_words.mojo), got " + String(len(words)))
+                    + " construction words or more, got " + String(len(words)))
     if words[NW_STATUS] < 0.0:
         raise Error(nlme_words_text(words, 0))
     if words[NW_STATUS] != 1.0:
