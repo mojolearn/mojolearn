@@ -31,7 +31,7 @@ from ensemble.nan_refusal import RF_NAN_REFUSAL, RF_NONFINITE_REFUSAL
 from ensemble.device_finite import FOREST_DEVICE_FINITE, ForestFiniteScan
 
 from ensemble.forest_fit_request import (
-    ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DART, forest_export_verify_lists, xf_importance_put,
+    ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DART, xf_importance_put,
 )
 from ensemble.forest_inference_model import (
     resident_prepare, resident_predict_into, resident_release, RF_CTX_SLOT,
@@ -177,7 +177,7 @@ comptime RegObj = RegressionObjectiveFunction[DT, RLT, RegressionBin]
 comptime WeightedRegObj = RegressionObjectiveFunction[DT, RLT, WeightedRegressionBin]
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import validate_forest_export_destinations, forest_export_counts_address
-from ensemble.mojolearn_rf_impl import rf_export_trees_into, rf_flatten_trees
+from ensemble.mojolearn_rf_impl import rf_export_trees_into
 
 
 comptime N_RF_FIT_PARAMS = 16
@@ -500,37 +500,6 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     registry[].put_back(id, entry^)
     if failed:
         raise Error(words)
-
-
-def _rf_export_verify_native(id: Int, dst: List[Int]) raises -> Int:
-    """XF_EXPORT_VERIFY (MOJOLEARN_FOREST_EXPORT=verify): the diagnostic
-    lists `forest_export_legacy` returns, against the exported arrays."""
-    var registry = RF_EXPORTS.get_or_create_ptr()
-    # THE LOCK (ensemble/forest_export_run.mojo): the entry is taken out, read with
-    # no lock held and put back on every path.
-    var entry = registry[].take(id)
-    var legacy_outputs = Int(entry.model[0].num_outputs) if len(entry.model) > 0 else 1
-    var same = (len(entry.meta) == 3 and Int(entry.meta[0]) == len(entry.model)
-                and Int(entry.meta[1]) == legacy_outputs)
-    var offsets = List[Int64]()
-    var colid = List[Int64]()
-    var quesval = List[Float64]()
-    var left_child = List[Int64]()
-    var leaves = List[Float64]()
-    var failed = False
-    var words = String("")
-    if same:
-        try:
-            rf_flatten_trees(entry.model, offsets, colid, quesval, left_child, leaves)
-        except problem:
-            failed = True
-            words = String(problem)
-    registry[].put_back(id, entry^)
-    if failed:
-        raise Error(words)
-    if not same:
-        return -1
-    return forest_export_verify_lists(offsets, colid, quesval, left_child, leaves, dst)
 
 
 # ---------------------------------------------------------------------------

@@ -55,7 +55,6 @@ from extratrees.mojolearn_trees_run import (
     et_predict_native,
     et_retain_handle,
     et_export_into_native,
-    et_export_verify_native,
 )
 
 
@@ -144,10 +143,6 @@ struct EtGpuForest(ForestImage):
     @staticmethod
     def export_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
         et_export_into_native(handle, dst, trees, nodes, outputs)
-
-    @staticmethod
-    def export_verify(handle: Int, dst: List[Int]) raises -> Int:
-        return et_export_verify_native(handle, dst)
 
     @staticmethod
     def export_release(handle: Int) raises:

@@ -19,7 +19,6 @@ from ensemble.mojolearn_rf_host_impl import (
     rf_host_col_major,
     rf_host_dart_member_xy,
     rf_host_export_into,
-    rf_host_forest_lists,
     rf_host_session_rows_x,
     rf_host_weights_from,
 )
@@ -44,7 +43,7 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from ensemble.forest_host_predict import rf_host_predict, rf_host_trees
-from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, XF_CAP_DART, forest_export_verify_lists, fit_loop_put
+from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, XF_CAP_DART, fit_loop_put
 from xtrees.dart_host import DART_HOST, DART_HOST_SESSIONS
 from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
 from core.host_finite_scan import host_all_finite_f32
@@ -431,36 +430,6 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     registry[].put_back(id, entry^)
     if failed:
         raise Error(words)
-
-
-def _rf_export_verify_native(id: Int, dst: List[Int]) raises -> Int:
-    """XF_EXPORT_VERIFY (MOJOLEARN_FOREST_EXPORT=verify): the diagnostic
-    lists `forest_export_legacy` returns, against the exported arrays."""
-    var registry = RF_HOST_EXPORTS.get_or_create_ptr()
-    # THE LOCK (ensemble/forest_export_run.mojo): the entry is taken out, read with
-    # no lock held and put back on every path.
-    var entry = registry[].take(id)
-    var same = (len(entry.meta) == 3 and Int(entry.meta[0]) == entry.model.n_trees
-                and Int(entry.meta[1]) == entry.model.num_outputs and Int(entry.meta[2]) == entry.model.notices)
-    var offsets = List[Int64]()
-    var colid = List[Int64]()
-    var quesval = List[Float64]()
-    var left_child = List[Int64]()
-    var leaves = List[Float64]()
-    var failed = False
-    var words = String("")
-    if same:
-        try:
-            rf_host_forest_lists(entry.model, offsets, colid, quesval, left_child, leaves)
-        except problem:
-            failed = True
-            words = String(problem)
-    registry[].put_back(id, entry^)
-    if failed:
-        raise Error(words)
-    if not same:
-        return -1
-    return forest_export_verify_lists(offsets, colid, quesval, left_child, leaves, dst)
 
 
 def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHostForest:
@@ -936,10 +905,6 @@ struct RfHostForestImage(ForestImage):
     @staticmethod
     def export_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
         _rf_export_into_native(handle, dst, trees, nodes, outputs)
-
-    @staticmethod
-    def export_verify(handle: Int, dst: List[Int]) raises -> Int:
-        return _rf_export_verify_native(handle, dst)
 
     @staticmethod
     def export_release(handle: Int) raises:

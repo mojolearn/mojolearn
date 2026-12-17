@@ -39,11 +39,6 @@ published in `core/forest_entry_table.mojo`; descriptor shape of
                       the fitted tree's `InstanceCount`, copied from the
                       kept fit as the other arrays are; no pass over the
                       data).
-  XF_EXPORT_VERIFY    addrs [handle, offsets, colid, quesval, left, leaves]:
-                      the diagnostic lists of the same fit, cast to the
-                      arrays' dtypes, against the arrays' bytes; returns 0
-                      when equal, k + 1 for the first differing array k, or
-                      -1 when the diagnostic metadata differs.
   XF_EXPORT_RELEASE   addrs [handle].
   XF_PREDICT          addrs [offsets, colid, quesval, left, leaves, x, out];
                       ints [rows, cols, trees, outputs, regression]: the
@@ -151,7 +146,8 @@ comptime XF_FIT = 3
 comptime XF_FIT_DART = 4
 comptime XF_EXPORT_SIZES = 5
 comptime XF_EXPORT_INTO = 6
-comptime XF_EXPORT_VERIFY = 7
+# 7 is unused: it was XF_EXPORT_VERIFY, a diagnostic no caller set; the op numbers cross the image entry's C
+# interface (FOREST_ENTRY_ABI), so the others keep their numbers.
 comptime XF_EXPORT_RELEASE = 8
 comptime XF_PREDICT = 9
 comptime XF_RESIDENT_PREPARE = 10
@@ -456,37 +452,3 @@ def forest_export_sizes_into(out_addr: Int, trees: Int, nodes: Int, outputs: Int
     for k in range(len(meta)):  # small-loop(meta: at most XF_META_MAX export metadata words)
         dst[4 + k] = Int(meta[k])
 
-
-def _same_i32(values: List[Int64], address: Int) -> Bool:
-    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
-    for k in range(len(values)):  # small-loop(diagnostic compare): MOJOLEARN_FOREST_EXPORT=verify only, never the default route
-        if Int32(values[k]) != p[k]:
-            return False
-    return True
-
-
-def _same_f32(values: List[Float64], address: Int) -> Bool:
-    var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
-    for k in range(len(values)):  # small-loop(diagnostic compare): MOJOLEARN_FOREST_EXPORT=verify only, never the default route
-        if bitcast[DType.uint32](Float32(values[k])) != bitcast[DType.uint32](p[k]):
-            return False
-    return True
-
-
-def forest_export_verify_lists(offsets: List[Int64], colid: List[Int64], quesval: List[Float64],
-                               left: List[Int64], leaves: List[Float64], dst: List[Int]) -> Int:
-    """XF_EXPORT_VERIFY's comparison (the former door's
-    `Array.from_list(old[i], dtype)` bytes against the exported arrays):
-    0 equal, else k + 1 for the first differing array k. `dst` holds the
-    five array addresses."""
-    if not _same_i32(offsets, dst[0]):
-        return 1
-    if not _same_i32(colid, dst[1]):
-        return 2
-    if not _same_f32(quesval, dst[2]):
-        return 3
-    if not _same_i32(left, dst[3]):
-        return 4
-    if not _same_f32(leaves, dst[4]):
-        return 5
-    return 0

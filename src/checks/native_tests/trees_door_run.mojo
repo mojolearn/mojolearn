@@ -20,7 +20,7 @@ from gbdt.trees_gbdt_fit_run import (
 )
 from gbdt.trees_gbdt_run import gbdt_mode_checked, gbdt_text_has_ctr
 from xtrees.trees_forest_run import (
-    forest_export_counts, forest_export_dtype, forest_export_verdict_check, forest_fit_notice_codes,
+    forest_export_counts, forest_export_dtype, forest_fit_notice_codes,
     trees_refuse, trees_check_features,
 )
 from xtrees.trees_boost_run import (
@@ -114,12 +114,6 @@ def case_forest() raises:
     var counts = forest_export_counts(ForestExport(0, 2, 5, 1, meta^))
     require(len(counts) == 5 and counts[0] == 3 and counts[4] == 5, "export counts")
     require(forest_export_dtype(2) == "<f4" and forest_export_dtype(3) == "<i4", "export dtypes")
-    forest_export_verdict_check(0)
-    try:
-        forest_export_verdict_check(3)
-        raise Error("no refusal")
-    except problem:
-        refuses(problem, "forest export byte mismatch: _quesval")
     var codes = forest_fit_notice_codes(5)
     require(len(codes) == 2 and codes[0] == 4 and codes[1] == 1, "notice order")
     try:

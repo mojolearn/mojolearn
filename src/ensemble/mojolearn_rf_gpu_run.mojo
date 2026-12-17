@@ -72,7 +72,6 @@ from ensemble.mojolearn_rf_run import (
     RF_EXPORTS,
     _retain_rf_handle,
     _rf_export_into_native,
-    _rf_export_verify_native,
     RfDataSession,
     rf_session_keep,
     rf_session_lease,
@@ -548,10 +547,6 @@ struct RfGpuForest(ForestImage):
     @staticmethod
     def export_into(handle: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
         _rf_export_into_native(handle, dst, trees, nodes, outputs)
-
-    @staticmethod
-    def export_verify(handle: Int, dst: List[Int]) raises -> Int:
-        return _rf_export_verify_native(handle, dst)
 
     @staticmethod
     def export_release(handle: Int) raises:

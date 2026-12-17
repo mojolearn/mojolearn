@@ -163,7 +163,6 @@ from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,
     xf_resident_predict, xf_resident_labels, xf_strict_prepare, xf_strict_predict, xf_snapshot_release,
-    xf_export_verify,
 )
 from ensemble.forest_fit_request import (
     XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE, XF_P_TREES,
@@ -183,7 +182,7 @@ from ensemble.forest_config_run import ForestConfig, forest_request
 from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
-from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts, forest_export_verdict_check
+from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
@@ -296,13 +295,6 @@ comptime FM_QUERY_TREE_SHAPE = MEMBER_BLOCK_FAMILY + 9
 #: whole life (bindings/forest_member_common_boundary_door.mojo `forest_member_state_lent`). A fit, a
 #: copying import or a free ends the borrow. Family-local flag; off (every older caller), nothing changes.
 comptime FM_FLAG_BORROW = 562949953421312   # 2^49
-#: THE EXPORT CHECK (lane TFIX2-TREES, 2026-12-05): a FIT whose `call.flags` has `FM_FLAG_EXPORT_VERIFY` compares
-#: the export it copied into the state with the image's own export (XF_EXPORT_VERIFY, the diagnostic
-#: `MOJOLEARN_FOREST_EXPORT=verify`) and refuses a difference (`forest_export_verdict_check`), as the public
-#: forest fit door did before wave 4d moved the fit here (7b019d6288^ bindings/trees_public_forest_door.mojo
-#: `_launch_on`). The public fit reads the selection once per fit (bindings/member_tree_boundary_door.mojo
-#: `_forest_member_fit`); family-local flag, off (every other caller and the default selection): nothing changes.
-comptime FM_FLAG_EXPORT_VERIFY = 1125899906842624   # 2^50
 #: THE HOSTFOREST MARK (parity-main G14): the COMPLETING import of a HostForest construction (core/host_forest_admit.mojo
 #: `host_forest_new_named` / `host_forest_from_file`, ArchiveLoad.done_flags) marks the state a saved model read by
 #: HostForest, so a regressor's predict_proba is refused in origin/main's HostForest words (bindings/
@@ -1412,9 +1404,9 @@ def _query_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
     return q^
 
 
-def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes: Int, verify: Bool) raises:
-    """The fit's export into the slot's five model arrays (XF_EXPORT_SIZES / XF_EXPORT_INTO; `verify`: the
-    FM_FLAG_EXPORT_VERIFY comparison), its shape words, scalars and notices; the export handle released on every
+def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes: Int) raises:
+    """The fit's export into the slot's five model arrays (XF_EXPORT_SIZES / XF_EXPORT_INTO), its shape words,
+    scalars and notices; the export handle released on every
     path. Moved unchanged out of `_fit` (lane M-TREES: RandomTreesEmbedding's fit, `_rte_fit`, stores its forest the
     same way); once per fit. The node counts are asked for as the export's sixth array by every fit (THE NODE
     COUNTS): the image writes each node's training row count, or, for a fit over its weighted objective, each node's
@@ -1439,8 +1431,6 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
             Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr()),
             Int(slot[].counts.unsafe_ptr())]
         xf_export_into(key, sizes, dst)
-        if verify:
-            forest_export_verdict_check(xf_export_verify(key, handle, dst))
         slot[].features = cols
         slot[].trees = sizes.trees
         slot[].nodes = sizes.nodes
@@ -1776,7 +1766,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     _ = len(fold.wide)
     # THE NODE COUNTS for every fit (`_store_export`): row counts, or the weight units of a fit over the image's
     # weighted objective (sample_weight, or the class_weight rows folded in above)
-    _store_export(slot, key, handle, cols, classes, (call[].flags & FM_FLAG_EXPORT_VERIFY) != 0)
+    _store_export(slot, key, handle, cols, classes)
     if mo.multi() and slot[].outputs != mo.planes():
         raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)
             + " leaf values a node for " + String(mo.planes()) + " class planes")
@@ -2669,7 +2659,7 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
     var row_major = rows > 1 and cols > 1
     var seed = slot[].ints[13]
     var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed)
-    _store_export(slot, key, handle, cols, 0, False)
+    _store_export(slot, key, handle, cols, 0)
     slot[].imp = List[Float32]()
     _clear_oob(slot)
     slot[].fit_loop = [-1.0, -1.0]
