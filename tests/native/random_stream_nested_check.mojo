@@ -28,8 +28,13 @@ a fresh equal stream repeats the fit, 1 and N workers (or devices) agree, an int
                                          n_jobs 1 and 4 agree
   test_bagging_member_stream_unused      Bagging sets its members' random_state from its own (scikit-learn's
                                          `_set_random_states`): a stream its member names is not drawn
+  test_bagging_over_a_meta_base          Bagging(Pipeline(tree(stream))): the stream below is not drawn, the members'
+                                         trees take seeds from the Bagging's own (not the stream's packed 0; another
+                                         stream gives the same fit); n_jobs 1 and 4 agree
   test_parallel_cross_val_score_folds    parallel_model_selection.cross_val_score(tree(stream), cv=3): 3 draws in fold
                                          order; fold f's score is tree(seed f)'s; devices (0,) and (0, 1) agree
+  test_parallel_cross_val_score_of_a_search  the same over GridSearchCV(tree(stream)): 3 draws, one per fold copy,
+                                         made before any device starts; devices (0,) and (0, 1) agree
 
 Fault arm ensemble/sabotage/seed_stream_nested_one_seed.patch (the seeds are drawn and none is set on the nested fits)
 fails test_ovr_each_class_its_seed, test_multioutput_each_output_its_seed and test_voting_each_member_its_seed here
@@ -563,6 +568,53 @@ def test_bagging_member_stream_unused() raises:
         pb_free(rng)
 
 
+def _bagging_meta(member_seed: Int, stream: Int, jobs: Int, x: List[Float32],
+                  codes: List[Int32]) raises -> List[Float64]:
+    """BaggingClassifier(Pipeline([("t", tree(stream or member_seed))]), 3 members, random_state=5, n_jobs=jobs)."""
+    var tree = _tree(member_seed, stream)
+    var names: List[String] = ["t"]
+    var handles: List[Int] = [tree]
+    var pkw = Kw()
+    pkw.put_estimators(String("steps"), names, handles)
+    var pipe = pb_new(String("Pipeline"), pkw)
+    var kw = Kw()
+    kw.put_estimator(String("estimator"), pipe)
+    kw.put_int(String("n_estimators"), 3)
+    kw.put_int(String("random_state"), 5)
+    if jobs > 0:
+        kw.put_int(String("n_jobs"), jobs)
+    var bag = pb_new(String("BaggingClassifier"), kw)
+    try:
+        pb_fit_codes(bag, x, 40, 3, codes, 2)
+        return _out(bag, String("predict_proba"), x, 40, 3)
+    finally:
+        pb_free(bag)
+        pb_free(pipe)
+        pb_free(tree)
+
+
+def test_bagging_over_a_meta_base() raises:
+    var x = det_x(40, 3, 13)
+    var codes = _classes2(x, 40, 3)
+    var a = _stream(31)
+    var b = _stream(77)
+    var c = _stream(31)
+    try:
+        var got = _bagging_meta(0, a, 1, x, codes)
+        require(_counter(a) == 0, "Bagging over a Pipeline drew from the stream below it (its own random_state sets "
+                + "its members'): " + String(_counter(a)))
+        # an undrawn stream packs as 0: the members' trees took seeds of their own, from the Bagging's seed
+        require(not same_values(got, _bagging_meta(0, 0, 1, x, codes)),
+                "the members' trees below the Pipeline all fitted with the stream's packed integer")
+        require(same_values(_bagging_meta(0, b, 1, x, codes), got),
+                "another stream below the Pipeline changed the fit (the Bagging's own seed decides)")
+        require(same_values(_bagging_meta(0, c, 4, x, codes), got), "n_jobs=4 fits other seeds than n_jobs=1")
+    finally:
+        pb_free(a)
+        pb_free(b)
+        pb_free(c)
+
+
 def _parallel_scores(estimator: Int, x: List[Float32], y: List[Float32],
                      var devices: List[Float64]) raises -> List[Float64]:
     var b = Block()
@@ -620,6 +672,44 @@ def test_parallel_cross_val_score_folds() raises:
         pb_free(one)
 
 
+def _fold_search(stream: Int) raises -> Int:
+    """GridSearchCV(tree(stream), max_depth in (1, 2), cv=2): the estimator of a parallel cross_val_score."""
+    var tree = _tree(0, stream)
+    var kw = Kw()
+    kw.put_estimator(String("estimator"), tree)
+    kw.put_int(String("cv"), 2)
+    var search = pb_new(String("GridSearchCV"), kw)
+    pb_free(tree)
+    var depths = List[SchemaValue]()
+    for d in range(1, 3):  # small-loop(two candidates)
+        depths.append(SchemaValue(SCHEMA_VALUE_INT, Float64(d), Int64(d), String("")))
+    pb_grid(search, 0, String("max_depth"), depths)
+    return search
+
+
+def test_parallel_cross_val_score_of_a_search() raises:
+    var x = det_x(30, 3, 14)
+    var y = _labels(_classes2(x, 30, 3))
+    var one = _stream(32)
+    var two = _stream(32)
+    var s1 = _fold_search(one)
+    var s2 = _fold_search(two)
+    try:
+        var on_one: List[Float64] = [0.0]
+        var got = _parallel_scores(s1, x, y, on_one^)
+        # each fold's copy is fitted from its settings on a device unit: its seed is drawn here, one per fold, in
+        # fold order (before, a search's estimator was skipped and every fold's search took the same integer)
+        require(_counter(one) == 3,
+                "a cross_val_score of a search over 3 folds is not 3 draws: " + String(_counter(one)))
+        var on_two: List[Float64] = [0.0, 1.0]
+        require(same_values(_parallel_scores(s2, x, y, on_two^), got), "two devices fit other seeds than one")
+    finally:
+        pb_free(s2)
+        pb_free(s1)
+        pb_free(two)
+        pb_free(one)
+
+
 def main() raises:
     var suite = TestSuite()
     suite.test[test_ovr_each_class_its_seed]()
@@ -631,5 +721,7 @@ def main() raises:
     suite.test[test_search_over_a_pipeline_step]()
     suite.test[test_ovr_inside_a_stack]()
     suite.test[test_bagging_member_stream_unused]()
+    suite.test[test_bagging_over_a_meta_base]()
     suite.test[test_parallel_cross_val_score_folds]()
+    suite.test[test_parallel_cross_val_score_of_a_search]()
     suite^.run()
