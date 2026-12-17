@@ -93,7 +93,7 @@
            {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Lower end of its interval."},
            {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+34", "doc": "Upper end of its interval."}]},
         {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
-         "doc": "The normal confidence interval of the fitted effect at level 1 - alpha: effect_ -/+ the normal quantile of 1 - alpha / 2 times stderr_. Returns (lower, upper), two floats. Raises AttributeError (no effect_) before fit and ValueError when alpha is not in (0, 1).",
+         "doc": "The normal confidence interval of the fitted effect at level 1 - alpha: effect_ -/+ the normal quantile of 1 - alpha / 2 times stderr_. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1).",
          "params": [
            {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -157,7 +157,7 @@
            {"name": "groups", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 6}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."},
            {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 7}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."}]},
         {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"],
-         "doc": "The conditional average treatment effect of each row of X from the final model, X . coef_ + intercept_: a float64 vector of n_samples values. X has the fit's n_features columns; a learner fitted without X takes no X and returns its one effect, intercept_. T0 must be 0 and T1 must be 1. Raises AttributeError before fit, and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width.",
+         "doc": "The conditional average treatment effect of each row of X from the final model, X . coef_ + intercept_: a float64 vector of n_samples values. X has the fit's n_features columns; a learner fitted without X takes no X and returns its one effect, intercept_. T0 must be 0 and T1 must be 1. Raises NotFittedError before fit, and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -167,7 +167,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (the one ATE for a learner fitted without X)."}]},
         {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],
-         "doc": "The average treatment effect: the mean of effect(X) over the rows of X, or, without X, the cross-fitted AIPW estimate ate_ (intercept_ for a learner fitted without X). Returns one float. T0 must be 0 and T1 must be 1. Raises AttributeError before fit and ValueError for an X of another width.",
+         "doc": "The average treatment effect: the mean of effect(X) over the rows of X, or, without X, the cross-fitted AIPW estimate ate_ (intercept_ for a learner fitted without X). Returns one float. T0 must be 0 and T1 must be 1. Raises NotFittedError before fit and ValueError for an X of another width.",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -177,7 +177,7 @@
             "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
          "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X), or the cross-fitted AIPW estimate without X."}]},
         {"name": "ate_interval", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]?"],
-         "doc": "The normal confidence interval of the cross-fitted ATE at level 1 - alpha: ate_ -/+ the normal quantile of 1 - alpha / 2 times ate_stderr_. X, T0 and T1 are accepted for econml's signature and not read. Returns (lower, upper), two floats. Raises AttributeError before fit and ValueError when alpha is not in (0, 1).",
+         "doc": "The normal confidence interval of the cross-fitted ATE at level 1 - alpha: ate_ -/+ the normal quantile of 1 - alpha / 2 times ate_stderr_. X, T0 and T1 are accepted for econml's signature and not read. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1).",
          "params": [
            {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -192,7 +192,7 @@
            {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Lower end of the normal interval of the cross-fitted ATE."},
            {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]},
         {"name": "att_interval", "op": "PREDICT", "query": 3, "inputs": [],
-         "doc": "The normal confidence interval of the doubly robust ATT at level 1 - alpha: att_ -/+ the normal quantile of 1 - alpha / 2 times att_stderr_. Returns (lower, upper), two floats. Raises AttributeError before fit and ValueError when alpha is not in (0, 1).",
+         "doc": "The normal confidence interval of the doubly robust ATT at level 1 - alpha: att_ -/+ the normal quantile of 1 - alpha / 2 times att_stderr_. Returns (lower, upper), two floats. Raises NotFittedError before fit and ValueError when alpha is not in (0, 1).",
          "params": [
            {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],

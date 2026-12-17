@@ -374,6 +374,22 @@
      "construct": [{"param": "power", "kind": "float", "value": "nan"}],
      "refusal": {"text": "NotImplementedError: GARCH: power != 2 is not implemented"}},
 
+    {"name": "ipw_conf_int_before_fit",
+     "fixture": "IPWEstimator(): conf_int before fit is scikit-learn's NotFittedError (it was the reference's AttributeError naming effect_)",
+     "estimator": "IPWEstimator",
+     "calls": [
+       {"method": "conf_int", "refusal": {"text": "NotFittedError: This IPWEstimator instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}}
+     ]},
+
+    {"name": "drlearner_reads_before_fit",
+     "fixture": "DRLearner(): ate, ate_interval and att_interval before fit are scikit-learn's NotFittedError (they were AttributeErrors naming coef_, ate_ and att_)",
+     "estimator": "DRLearner",
+     "calls": [
+       {"method": "ate", "refusal": {"text": "NotFittedError: This DRLearner instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}},
+       {"method": "ate_interval", "refusal": {"text": "NotFittedError: This DRLearner instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}},
+       {"method": "att_interval", "refusal": {"text": "NotFittedError: This DRLearner instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator."}}
+     ]},
+
     {"name": "garch_horizon_refusals",
      "fixture": "GARCH(mean='Zero') on one series of 12 observations: fit with horizon 0 refused (it once computed 1), fit with horizon 2 then forecast(2) finite; forecast with horizon 0, -1 (once read as a slice: no column, the last dropped) and 1.5 (once truncated to 1) refused, each naming the method and horizon (core/schema/forecast_x.json horizon min and whole_text; tsa/xseq_forecast_x_run.mojo forecast_run_garch_check_horizon)",
      "estimator": "GARCH",
