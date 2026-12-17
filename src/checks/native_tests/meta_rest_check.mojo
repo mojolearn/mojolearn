@@ -198,7 +198,8 @@ def test_unreachable_library_is_refused_in_words() raises:
     except error:
         words = String(error)
     _ = len(w.bytes)
-    require(words.find("install that library beside this one") >= 0, "refused in words naming it, got: " + words)
+    require(words.find("(library word 999)") >= 0 and words.find("library cannot load: install that library of the "
+            + "same Mojolearn version beside this one") >= 0, "refused in words naming it, got: " + words)
 
 
 def test_settings_made_by_a_library() raises:

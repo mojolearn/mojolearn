@@ -642,7 +642,7 @@ def column_forward_library_words(library: Int) -> String:
         return String("the CPU column's library (") + _cpu_file_name() + ")"
     if library == COLUMN_FORWARD_IDENTICAL_LIBRARY:
         return String("this column's identical library")
-    return String("the Mojolearn library of word ") + String(library)
+    return String("a Mojolearn library this one does not know (library word ") + String(library) + ")"
 
 
 # ---- the calls through a forwarded entry's address, one per arity of the C entries forwarded (every word an int64)
