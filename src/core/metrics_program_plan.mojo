@@ -242,6 +242,34 @@ struct MetricProgramPlan(Movable):
             words[2 * i + 1] = bitcast[DType.int32](UInt32(bits >> 32))
         return self.input_words(words^)
 
+    def with_maps(self, ats: List[Int], ns: List[Int], tables: List[List[Int32]]) raises -> MetricProgramPlan:
+        """THIS PROGRAM WITH ITS CODE INPUTS MAPPED FIRST (2026-12-17; core/arena_prog_run.mojo MetricKeptInputs): a
+        copy whose first stages are one in-place `gather_i32` per mapped input (the input at offset `ats[m]`, `ns[m]`
+        int32 codes, each replaced by its entry in `tables[m]`, a program-owned constant: one unit per row, each unit
+        reading and writing its own row), then this program's stages unchanged. The stages after the map read exactly
+        the codes the host map (metrics/metrics_fn_labels.mojo `fn_mapped`) would have handed as the input: the same
+        words, the same bits. The input region is the arena's copy of the input (never the caller's buffer or a
+        store slot). Once per mapped program run, inside a caller-held resident scope only."""
+        var p = MetricProgramPlan()
+        p.size = self.size
+        p.input_offsets = self.input_offsets.copy()
+        p.skip = self.skip.copy()
+        p.outputs = self.outputs.copy()
+        p.declared_outputs = self.declared_outputs
+        p.input_consts = self.input_consts.copy()
+        p.consts = self.consts.copy()
+        p.stages = List[Int32]()
+        for m in range(len(ats)):  # driver-loop: over the program's mapped code inputs (one or two)
+            var tab = p.input_words(tables[m].copy())
+            if ns[m] > 0:
+                p.stage_op("gather_i32", ns[m], [tab, ats[m], ats[m]])
+        if len(self.stages) >= 16:  # (a plan with no stage holds one placeholder word)
+            for w in range(len(self.stages)):  # driver-loop: over the program's stage words (fixed records)
+                p.stages.append(self.stages[w])
+        if len(p.stages) == 0:
+            p.stages.append(0)  # the ABI always receives a valid pointer, even for zero stages
+        return p^
+
     def group(mut self, key: Int, n: Int, m: Int, values: Int, vstride: Int, weights: Int,
               width: Int) raises -> Tuple[Int, Int]:
         """`_group`: the stable counting sort and the PairSums; (OFF, OUT)."""

@@ -246,18 +246,96 @@ struct MetricRoute(ImplicitlyCopyable, Movable):
     var ranges: Bool
     var output_ranges: Bool
     var store: Bool
+    # (2026-12-17) the address of the calling function entry's MetricKeptInputs (0: none), which it keeps alive
+    # through every run it hands this route to (`with_kept`)
+    var kept: Int
 
     def __init__(out self, program: NativeDescriptorCall, ranges: Bool, output_ranges: Bool):
         self.program = program
         self.ranges = ranges
         self.output_ranges = output_ranges
         self.store = False
+        self.kept = 0
 
     def __init__(out self, program: NativeDescriptorCall, ranges: Bool, output_ranges: Bool, store: Bool):
         self.program = program
         self.ranges = ranges
         self.output_ranges = output_ranges
         self.store = store
+        self.kept = 0
+
+    def with_kept(self, kept: MetricKeptInputs) -> MetricRoute:
+        """This route with `kept`'s inputs (`metric_slots_run_words`); a `kept` with no slot leaves it as it is. The
+        caller names `kept` again after the last run it hands the answer to."""
+        var route = self
+        if kept.active():
+            route.kept = Int(UnsafePointer(to=kept))
+        return route
+
+
+struct MetricKeptInputs(Movable):
+    """THE KEPT METRIC INPUTS OF ONE FUNCTION CALL (2026-12-17). Inside the calling thread's caller-held resident scope
+    (core/resident_scope.mojo), on an image with the resident store, a metric function entry keeps the inputs it hands
+    a program by rule: the caller's buffers and the scope's kept conversions in the scope's x_prep cache
+    (`resident_input_slot`), and the inputs it derives from a caller's buffer (a label vector's codes over its own
+    classes, int64 labels narrowed to int32) under that buffer (`resident_kept_slot`). Each entry names the buffer
+    input it stands for by its ADDRESS (the address the entry hands the program), the slot holding its words (-1: the
+    host words, uploaded by the run as before), and an optional class table: the input is a vector of codes the
+    program maps through the table FIRST, in place (`MetricProgramPlan.with_maps`), so the slot can hold the codes over
+    the side's own classes (a fixed function of the caller's words) while the stages read the codes the host map would
+    have handed. A program run whose route carries it (`MetricRoute.with_kept`) looks each buffer input up by its
+    address (`metric_slots_run_words`); the table metrics read the same entries (metrics/metrics_cluster_table.mojo
+    `cluster_slots_run`). Empty (inactive) outside a scope: the entry builds nothing else and every run is as
+    before. A handful of entries per call."""
+    var addresses: List[Int]
+    var slots: List[Int]
+    var tables: List[List[Int32]]
+    var slotted: Bool
+
+    def __init__(out self):
+        self.addresses = List[Int]()
+        self.slots = List[Int]()
+        self.tables = List[List[Int32]]()
+        self.slotted = False
+
+    def add(mut self, address: Int, slot: Int, var table: List[Int32]):
+        """The input at `address`: its words in `slot` (-1: the host words), mapped through `table` (empty: as
+        given)."""
+        self.addresses.append(address)
+        self.slots.append(slot)
+        self.tables.append(table^)
+        if slot >= 0:
+            self.slotted = True
+
+    def active(self) -> Bool:
+        """Some input is held in a slot (else the run keeps nothing: the route is left as it is)."""
+        return self.slotted
+
+    def find(self, address: Int) -> Int:
+        """The entry of the input at `address`, -1 for none."""
+        if address == 0:
+            return -1
+        for i in range(len(self.addresses)):  # small-loop(the call's kept inputs: a handful)
+            if self.addresses[i] == address:
+                return i
+        return -1
+
+    def slot_of(self, address: Int) -> Int:
+        """The slot of the input at `address`, -1 for none (its host words)."""
+        var i = self.find(address)
+        return self.slots[i] if i >= 0 else -1
+
+    def table_of(self, address: Int) -> Int:
+        """The address of the class table of the input at `address` (0: none: the input is read as given)."""
+        var i = self.find(address)
+        if i < 0 or len(self.tables[i]) == 0:
+            return 0
+        return Int(self.tables[i].unsafe_ptr())
+
+    def table_count(self, address: Int) -> Int:
+        """The entries of the class table of the input at `address` (0: none)."""
+        var i = self.find(address)
+        return len(self.tables[i]) if i >= 0 else 0
 
 
 def metric_inputs_run(route: MetricRoute, plan: MetricProgramPlan, addresses: List[Int],
@@ -317,9 +395,45 @@ def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresse
     # `resident_metric_slots`: found, or put once). Outside every such scope: one named-slot probe and one atomic load
     # per run, on an image with a store only; empty otherwise (no allocation)
     var resident = List[Int]()
-    if not any_slots and route.store:
+    if not any_slots and route.kept != 0:
+        # (2026-12-17) THE KEPT METRIC INPUTS of the calling function entry (MetricKeptInputs): each buffer input
+        # looked up by its address (its slot, or its host words), and the code inputs it names a class table for
+        # mapped FIRST in the program (`MetricProgramPlan.with_maps`). Only a function entry inside a caller-held
+        # scope sets it; every other run pays the one compare
+        ref kept = MutPointer[MetricKeptInputs, MutUntrackedOrigin](unsafe_from_address=route.kept)[]
+        resident = List[Int](length=count, fill=-1)
+        var ats = List[Int]()
+        var ns = List[Int]()
+        var tables = List[List[Int32]]()
+        var buffer = 0
+        for k in range(len(plan.input_offsets)):  # driver-loop: over the program's input records
+            if plan.input_consts[k] >= 0:
+                continue
+            var j = kept.find(addresses[buffer])
+            if j >= 0:
+                resident[buffer] = kept.slots[j]
+                if len(kept.tables[j]) > 0 and sizes[buffer] > 0:
+                    ats.append(plan.input_offsets[k])
+                    ns.append(sizes[buffer])
+                    tables.append(kept.tables[j].copy())
+            buffer += 1
+        if len(ats) > 0:
+            var mapped = plan.with_maps(ats, ns, tables)
+            return _slots_run_records(route, mapped, addresses_at, sizes_at, resident, True)
+        return _slots_run_records(route, plan, addresses_at, sizes_at, resident, True)
+    if any_slots:
+        return _slots_run_records(route, plan, addresses_at, sizes_at, slots, True)
+    if route.store:
         resident = resident_metric_slots(route.program, addresses_at, sizes_at, count)
-    var use_resident = len(resident) > 0
+    return _slots_run_records(route, plan, addresses_at, sizes_at, resident, len(resident) > 0)
+
+
+def _slots_run_records(route: MetricRoute, plan: MetricProgramPlan, addresses_at: Int, sizes_at: Int,
+                       slots: List[Int], use_slots: Bool) raises -> MetricArenaOwner:
+    """`metric_slots_run_words`' records and run: buffer input i read from `slots[i]` when `use_slots` and it is a
+    slot, else from its host words."""
+    var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses_at)
+    var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sizes_at)
     var records = List[MetricProgramInput](capacity=len(plan.input_offsets))
     var next_buffer = 0
     for k in range(len(plan.input_offsets)):  # driver-loop: over the program's input records
@@ -332,7 +446,7 @@ def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresse
         next_buffer += 1
         if sizes[at] == 0:
             continue
-        var slot = slots[at] if any_slots else (resident[at] if use_resident else -1)
+        var slot = slots[at] if use_slots else -1
         if slot >= 0 and not route.store:
             raise Error("RuntimeError: x_metrics: a device-resident input needs an image with a resident store")
         records.append(MetricProgramInput(plan.input_offsets[k], addresses[at], sizes[at], slot))
