@@ -1704,8 +1704,8 @@ classdef Session < mojolearn.Model
         function varargout = interpolate(obj, varargin)
             %INTERPOLATE  The Python method interpolate (keywords: x, size, scale_factor, mode, align_corners, recompute_scale_factor, antialias). x resized to `size` or by `scale_factor` (give exactly one) as torch.nn.functional.interpolate, with `mode` 'nearest', 'nearest-exact', 'area', 'linear' (N, C, L), 'bilinear' or 'bicubic' (N, C, H, W) or 'trilinear' (N, C, D, H, W), `align_corners` and `antialias`. Returns a new tensor.
             %   x: The input tensor, a tensor of this session (int, required).
-            %   size: The output length, or height and width: one positive int for every spatial axis or one per axis;
-            %     give this or scale_factor, not both (int|list|None, default null).
+            %   size: The output length, height and width, or depth, height and width: one positive int for every
+            %     spatial axis or one per axis; give this or scale_factor, not both (int|list|None, default null).
             %   scale_factor: The positive scale of each spatial axis, one number or one per axis: the output size is
             %     floor(input size * scale_factor); give this or size, not both (float|list|None, default null).
             %   mode: 'nearest', 'nearest-exact' (torch's index floor((o + 0.5) * scale)), 'area' (adaptive average

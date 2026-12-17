@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 98549927250383192
+const schemaHash int64 = 606374000824858998
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -37987,7 +37987,7 @@ type SessionCustomOpArgs struct {
 	Outputs Opt[int]       `ml:"outputs"` // How many leading forward outputs are the operation's results, from 1 to the forward's output count; None: all of them. Default: None.
 }
 type SessionInterpolateArgs struct {
-	Size                 Opt[Value]  `ml:"size"`                   // The output length, or height and width: one positive int for every spatial axis or one per axis; give this or scale_factor, not both. Default: None.
+	Size                 Opt[Value]  `ml:"size"`                   // The output length, height and width, or depth, height and width: one positive int for every spatial axis or one per axis; give this or scale_factor, not both. Default: None.
 	ScaleFactor          Opt[Value]  `ml:"scale_factor"`           // The positive scale of each spatial axis, one number or one per axis: the output size is floor(input size * scale_factor); give this or size, not both. Default: None.
 	Mode                 Opt[string] `ml:"mode"`                   // 'nearest', 'nearest-exact' (torch's index floor((o + 0.5) * scale)), 'area' (adaptive average windows), 'linear' (for (N, C, L)), 'bilinear' or 'bicubic' (for (N, C, H, W)) or 'trilinear' (for (N, C, D, H, W)). Default: 'nearest'.
 	AlignCorners         Opt[bool]   `ml:"align_corners"`          // Map the corner samples of input and output onto each other ('linear', 'bilinear', 'bicubic' and 'trilinear' only; with 'nearest', 'nearest-exact' or 'area' it raises); None means False. Default: None.
@@ -42117,8 +42117,8 @@ var sessionInterpolateMethod = &methodInfo{name: "interpolate", op: opPredict, f
 //
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
-//   - size: The output length, or height and width: one positive int for every spatial axis or one
-//     per axis; give this or scale_factor, not both (default None).
+//   - size: The output length, height and width, or depth, height and width: one positive int for
+//     every spatial axis or one per axis; give this or scale_factor, not both (default None).
 //   - scale_factor: The positive scale of each spatial axis, one number or one per axis: the output
 //     size is floor(input size * scale_factor); give this or size, not both (default None).
 //   - mode: 'nearest', 'nearest-exact' (torch's index floor((o + 0.5) * scale)), 'area' (adaptive
