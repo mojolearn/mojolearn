@@ -99,7 +99,7 @@ def spectral_predict_check_state(
 def spectral_predict_mu(eigenvalues: List[Float32]) raises -> List[Float32]:
     """`mu_c = ftz(1.0 + theta_c)` per column, refused by name below the
     DEVIATION 2860 threshold (a NaN fails `>=` and is refused too)."""
-    var out = List[Float32](capacity=len(eigenvalues))
+    var mus = List[Float32](capacity=len(eigenvalues))
     for c in range(len(eigenvalues)):
         var mu = ftz(Float32(1.0) + eigenvalues[c])
         if not (abs(mu) >= SPECTRAL_PREDICT_MIN_ABS_EIGENVALUE):
@@ -108,10 +108,10 @@ def spectral_predict_mu(eigenvalues: List[Float32]) raises -> List[Float32]:
                 + " has normalized affinity eigenvalue 1 + theta = " + String(mu)
                 + ", |value| below the threshold "
                 + String(SPECTRAL_PREDICT_MIN_ABS_EIGENVALUE)
-                + "; the Nystrom extension would divide by it, so predict is refused by name"
+                + "; predict cannot divide by it in the Nystrom extension"
             )
-        out.append(mu)
-    return out^
+        mus.append(mu)
+    return mus^
 
 
 @always_inline

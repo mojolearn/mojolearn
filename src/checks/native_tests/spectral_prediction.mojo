@@ -129,7 +129,7 @@ def refused_query(driver: SpectralDriver, values: List[Float32], training: Int,
         input[120] = bitcast[DType.float32](UInt32(0x7f800000))
     var labels = List[Int32](length=rows+2, fill=-31)
     var embedding = guarded(rows*3)
-    var expected = "DEVIATION 2860" if kind == 3 else ("negative" if kind == 4 else "non-finite")
+    var expected = "|value| below the threshold" if kind == 3 else ("negative" if kind == 4 else "non-finite")
     try:
         var refused = False
         try:
