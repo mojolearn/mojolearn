@@ -365,36 +365,38 @@ def _admit_entry(spec: SchemaArray, desc: Int, word: Int, mut block: MemberArray
 
 
 def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
-                   device_ok: Bool) raises -> Bool:
+                   device_ok: Bool) raises -> Int:
     """THE COMMON BLOCK (lane care-spine): positional (`keys` NULL), every fixed array given non-NULL in the declared
-    order (any extra ones the variadic list's), each passing `_array_check` and needing no float32 cast: True, and the
-    caller passes the caller's own words through with no list built. False (nothing raised for a block that is merely
-    not of this form): `member_array_block`'s general reading, which refuses in its words. Each array checked once."""
+    order (any extra ones the variadic list's), each passing `_array_check` and needing no float32 cast: answered -1, and
+    the caller passes the caller's own words through with no list built. Otherwise (nothing raised for a block
+    that is merely not of this form) `member_array_block`'s general reading, which refuses in its words: answered the
+    count of leading arrays whose rank and extents were checked here (lane w461a: the general reading does not check
+    them again). Each array checked once."""
     ref declared = method.arrays
     var variadic = declared[len(declared) - 1].variadic
     var fixed = len(declared) - (1 if variadic else 0)
     if n < fixed or (n > fixed and not variadic):
-        return False
+        return 0
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
     for i in range(n):  # small-loop(the arrays of one call)
         var data = data_words[i]
         if data == 0:
             if i < fixed:
-                return False  # an absent fixed array: the general reading (optional or refused)
+                return i  # an absent fixed array: the general reading (optional or refused)
             continue
         ref spec = declared[i if i < fixed else fixed]
         var word = Int(_array_word(dtypes, i))
         if (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
-            return False  # lane core11: a described array (lane caps-behind-c: or a table) is admitted first: the
-                          # general reading holds its words
+            return i  # lane core11: a described array (lane caps-behind-c: or a table) is admitted first: the
+                      # general reading holds its words
         if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-            return False  # a cast: the general reading holds it
+            return i  # a cast: the general reading holds it
         if _empty_word(spec, Int(_array_word(ranks, i)), Int(_array_word(shapes, i)), word) >= 0:
-            return False  # (no value of another dtype: the general reading holds its word)
+            return i  # (no value of another dtype: the general reading holds its word)
         # lane w461 (safe input): its rank and extents as given (once per array, the general reading's same rule)
         member_array_extents_check(data, Int(_array_word(ranks, i)), Int(_array_word(shapes, i)), word, spec.name, i)
         _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name, device_ok)
-    return True
+    return -1
 
 
 def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
@@ -488,10 +490,14 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             return block^
         block.through = True
         return block^
-    if keys == 0 and _block_through(method, est, n, arrays, ranks, shapes, dtypes, device_ok):
-        # lane care-spine: the caller's own words in the declared order, checked, no cast: no list built
-        block.through = True
-        return block^
+    # lane w461a: the leading arrays whose rank and extents the through reading checked (0 for a named block)
+    var extents_checked = 0
+    if keys == 0:
+        extents_checked = _block_through(method, est, n, arrays, ranks, shapes, dtypes, device_ok)
+        if extents_checked < 0:
+            # lane care-spine: the caller's own words in the declared order, checked, no cast: no list built
+            block.through = True
+            return block^
     var what = _what(est, method.name)  # the general reading's refusals (a named, reordered or cast block)
     var variadic = len(declared) > 0 and declared[len(declared) - 1].variadic
     var fixed = len(declared) - (1 if variadic else 0)
@@ -593,8 +599,10 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         var rank = Int(_array_word(ranks, i))
         var word = Int(_array_word(dtypes, i))
         var shape_at = shape_words[i] if shapes != 0 else 0
-        # lane w461 (safe input): its rank and extents as given (a described or table entry: its admission's words)
-        member_array_extents_check(data, rank, shape_at, word, spec.name, i)
+        # lane w461 (safe input): its rank and extents as given (a described or table entry: its admission's words);
+        # lane w461a: not again for an array the through reading checked
+        if i >= extents_checked:
+            member_array_extents_check(data, rank, shape_at, word, spec.name, i)
         if data != 0 and (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
             # lane core11 (py-thin R3): a DESCRIBED array (a `mojolearn_strided` descriptor) admitted once by the
             # core's one admission, as every X and function array is: its words from here on (one bit test otherwise).
