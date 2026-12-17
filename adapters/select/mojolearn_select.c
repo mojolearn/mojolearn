@@ -260,7 +260,7 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
     }
 #define SEL_VENDOR_OK(v) (!want_vendor || !strcmp(want_vendor, (v)))
     /* 2. the installed GPU library of the asked mode (identical by default) whose device is present */
-    char cuda_seen[160], hip_seen[160], metal_seen[64], arch[32];
+    char cuda_seen[160], hip_seen[160], metal_seen[160], arch[32];
     int cc = 0, any_cuda = 0, any_hip = 0, any_metal = 0, any_gpu = 0;
     for (int i = 0; i < n; i++) {
         if (strcmp(cols[i].mode, want_mode) != 0) continue;
@@ -272,9 +272,12 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
     any_hip = any_hip && SEL_VENDOR_OK("hip");
     any_metal = any_metal && SEL_VENDOR_OK("metal");
     any_gpu = any_cuda || any_hip || any_metal;
-    snprintf(cuda_seen, sizeof cuda_seen, "cuda: not probed (no NVIDIA library installed)");
-    snprintf(hip_seen, sizeof hip_seen, "hip: not probed (no AMD library installed)");
-    snprintf(metal_seen, sizeof metal_seen, "metal: not probed (no Metal library installed)");
+    snprintf(cuda_seen, sizeof cuda_seen, SEL_VENDOR_OK("cuda") ? "cuda: not probed (no `%s` NVIDIA library installed)"
+             : "cuda: not probed (MOJOLEARN_VENDOR names another; mode %s)", want_mode);
+    snprintf(hip_seen, sizeof hip_seen, SEL_VENDOR_OK("hip") ? "hip: not probed (no `%s` AMD library installed)"
+             : "hip: not probed (MOJOLEARN_VENDOR names another; mode %s)", want_mode);
+    snprintf(metal_seen, sizeof metal_seen, SEL_VENDOR_OK("metal") ? "metal: not probed (no `%s` Metal library installed)"
+             : "metal: not probed (MOJOLEARN_VENDOR names another; mode %s)", want_mode);
     if (any_cuda && (cc = sel_cuda_capability(cuda_seen, sizeof cuda_seen)) > 0) {
         char native[32];
         snprintf(native, sizeof native, "sm_%d", cc);

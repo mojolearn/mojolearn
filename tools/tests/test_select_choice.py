@@ -55,12 +55,13 @@ def _libdir(tmp_path, rows):
     return d
 
 
-def _choose(program, libdir, cc, mode):
+def _choose(program, libdir, cc, mode, probed=True):
     env = {k: v for k, v in os.environ.items()
            if k not in ("MOJOLEARN_LIB_NAME", "MOJOLEARN_VENDOR", "MOJOLEARN_NUMERIC_MODE", "MOJOLEARN_SELECT_KFD_ROOT")}
     env.update(MOJOLEARN_SELECT_CUDA_CC=str(cc), MOJOLEARN_NUMERIC_MODE=mode)
     p = subprocess.run([str(program), str(libdir)], capture_output=True, text=True, env=env)
-    assert "MOJOLEARN_SELECT_CUDA_CC is set (a test variable)" in p.stderr, p.stderr
+    # (the card is asked only when an NVIDIA library of the mode is installed)
+    assert ("MOJOLEARN_SELECT_CUDA_CC is set (a test variable)" in p.stderr) == probed, p.stderr
     return p.returncode, (p.stdout if p.returncode == 0 else p.stderr).strip().splitlines()[-1]
 
 
@@ -101,5 +102,5 @@ def test_planted_the_choice_follows_what_is_installed(tmp_path, program):
     other = tmp_path / "other"
     other.mkdir()
     libdir = _libdir(other, [r for r in RELEASE if r["library"] != "mojolearn_core_sm_80_fast"])
-    rc, text = _choose(program, libdir, 89, "fast")
-    assert rc == 1 and "no installed `fast` GPU library" in text and "compute capability 8.9" in text
+    rc, text = _choose(program, libdir, 89, "fast", probed=False)
+    assert rc == 1 and "no installed `fast` GPU library" in text and "no `fast` NVIDIA library installed" in text
