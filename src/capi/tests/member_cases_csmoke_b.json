@@ -573,7 +573,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:159-160 p3gbdt_rules R9 (:1897)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "subsample", "kind": "float", "value": 0.5}],
-     "refusal": {"text": "mojolearn: the default bootstrap_type='Bayesian' (CatBoost's GPU default, bootstrap_options.h:18) does not support subsample; pass bootstrap_type='Bernoulli' or 'Poisson' with it"}},
+     "refusal": {"text": "mojolearn: the default bootstrap_type='Bayesian' (CatBoost's GPU default) does not support subsample; pass bootstrap_type='Bernoulli' or 'Poisson' with it"}},
 
     {"name": "p3gbdt_rules_r10_bagging_temperature",
      "fixture": "capi/tests/smoke_p3gbdt.h:161-162 p3gbdt_rules R10 (:1904)",
@@ -639,19 +639,19 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:181-182 p3gbdt_rules R20 (:1964)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "max_leaves", "kind": "int", "value": 8}],
-     "refusal": {"text": "mojolearn: max_leaves option works only with lossguide tree growing (catboost_options.cpp:998); under grow_policy='SymmetricTree' CatBoost pins it to 2 ** max_depth == 64, got 8"}},
+     "refusal": {"text": "mojolearn: max_leaves option works only with lossguide tree growing; under grow_policy='SymmetricTree' CatBoost pins it to 2 ** max_depth == 64, got 8"}},
 
     {"name": "p3gbdt_rules_r21_min_data_in_leaf",
      "fixture": "capi/tests/smoke_p3gbdt.h:183-184 p3gbdt_rules R21 (:1976)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "min_data_in_leaf", "kind": "int", "value": 5}],
-     "refusal": {"text": "mojolearn: min_data_in_leaf=5 does nothing under grow_policy='SymmetricTree' -- CatBoost's IsTerminalLeaf tests the leaf size only for Depthwise and Lossguide (greedy_search_helper.cpp:685) and discards the value on oblivious trees. Use a non-symmetric grow_policy or leave it at 1."}},
+     "refusal": {"text": "mojolearn: min_data_in_leaf=5 does nothing under grow_policy='SymmetricTree': the leaf size is tested only under Depthwise and Lossguide. Use one of them or leave it at 1."}},
 
     {"name": "p3gbdt_rules_r22_score_function",
      "fixture": "capi/tests/smoke_p3gbdt.h:185-186 p3gbdt_rules R22 (:1989)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "score_function", "kind": "str", "value": "SolarL2"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Its calcer exists only on the pointwise searcher (pointwise_scores.mojo:1569). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
+     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine, so the fit would silently be a Cosine fit. It is scored only by the pointwise searcher (use_pointwise_searcher=True). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
 
     {"name": "p3gbdt_rules_r23_min_child_hessian",
      "fixture": "capi/tests/smoke_p3gbdt.h:187-188 p3gbdt_rules R23 (:2000)",
@@ -717,13 +717,13 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:207-208 p3gbdt_rules R33 (:2070)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "boosting_type", "kind": "str", "value": "Plain"}, {"param": "fold_len_multiplier", "kind": "float", "value": 3.0}],
-     "refusal": {"text": "mojolearn: fold_len_multiplier and fold_permutation_block are read only by Ordered boosting (dynamic_boosting.h:115-223); with boosting_type='Plain' they would be accepted and ignored"}},
+     "refusal": {"text": "mojolearn: fold_len_multiplier and fold_permutation_block are read only by Ordered boosting; with boosting_type='Plain' they would be accepted and ignored"}},
 
     {"name": "p3gbdt_rules_r34_plain_permutation_count",
      "fixture": "capi/tests/smoke_p3gbdt.h:209-210 p3gbdt_rules R34 (:2082)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "boosting_type", "kind": "str", "value": "Plain"}, {"param": "permutation_count", "kind": "int", "value": 2}],
-     "refusal": {"text": "mojolearn: permutation_count is read only by the categorical path (doc_parallel_dataset_builder.cpp:190-262) and by Ordered boosting; with no cat_features it would be accepted and ignored. Pass cat_features= or leave it unset."}},
+     "refusal": {"text": "mojolearn: permutation_count is read only by the categorical path and by Ordered boosting; with no cat_features it would be accepted and ignored. Pass cat_features= or leave it unset."}},
 
     {"name": "p3gbdt_rules_r35_max_ctr_complexity",
      "fixture": "capi/tests/smoke_p3gbdt.h:211-212 p3gbdt_rules R35 (:2097)",

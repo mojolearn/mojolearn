@@ -186,7 +186,7 @@ comptime _ORDERED_MIN_ITERATIONS = 500
 #: `_LEAF_ESTIMATION_NAMES["Newton"]`
 comptime _NEWTON_CODE = 1
 #: `_UNSUPPORTED_SCORE_FUNCTIONS`' reasons (T17), the two shapes of text
-comptime _SCORE_FALLS_THROUGH = " arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit"
+comptime _SCORE_FALLS_THROUGH = " arm and falls through to Cosine, so the fit would silently be a Cosine fit"
 
 
 # ---------------------------------------------------------------- values, as Python reads them
@@ -497,7 +497,7 @@ def _unsupported_score(v: SchemaValue) -> String:
     """`_UNSUPPORTED_SCORE_FUNCTIONS.get(v)`: the reason, "" for a score it does not list."""
     if _is(v, "SolarL2"):
         return ("the greedy searcher this implementation runs has no SolarL2" + _SCORE_FALLS_THROUGH
-            + ". Its calcer exists only on the pointwise searcher (pointwise_scores.mojo:1569)")
+            + ". It is scored only by the pointwise searcher (use_pointwise_searcher=True)")
     if _is(v, "LOOL2"):
         return "the greedy searcher this implementation runs has no LOOL2" + _SCORE_FALLS_THROUGH
     if _is(v, "SatL2"):
@@ -891,7 +891,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if _is(bootstrap, "Bayesian") and not _is_none(subsample):  # R9 :1896
         if bootstrap_defaulted:
             raise Error("ValueError: mojolearn: the default bootstrap_type='Bayesian' "
-                + "(CatBoost's GPU default, bootstrap_options.h:18) does "
+                + "(CatBoost's GPU default) does "
                 + "not support subsample; pass bootstrap_type='Bernoulli' "
                 + "or 'Poisson' with it")
         raise Error("ValueError: mojolearn: bootstrap_type='Bayesian' does not support "
@@ -947,7 +947,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
         var pinned = 1 << shift if shift >= 0 and shift < 63 else 0
         if not _is(grow, "Lossguide") and leaves != pinned:
             raise Error("ValueError: mojolearn: max_leaves option works only with lossguide "
-                + "tree growing (catboost_options.cpp:998); under "
+                + "tree growing; under "
                 + "grow_policy=" + _repr(grow) + " CatBoost pins it to "
                 + "2 ** max_depth == " + String(pinned) + ", got " + _str(max_leaves))
         if _is(grow, "Lossguide") and leaves > 65536:
@@ -959,10 +959,8 @@ def gbdt_store(v: List[SchemaValue]) raises:
         raise Error("ValueError: mojolearn: min_data_in_leaf must be >= 0, got " + _str(min_data))
     if symmetric and min_data_int != 1:
         raise Error("ValueError: mojolearn: min_data_in_leaf=" + _str(min_data) + " does "
-            + "nothing under grow_policy='SymmetricTree' -- CatBoost's "
-            + "IsTerminalLeaf tests the leaf size only for Depthwise and "
-            + "Lossguide (greedy_search_helper.cpp:685) and discards the "
-            + "value on oblivious trees. Use a non-symmetric grow_policy "
+            + "nothing under grow_policy='SymmetricTree': the leaf size is "
+            + "tested only under Depthwise and Lossguide. Use one of them "
             + "or leave it at 1.")
     var score = _score_resolved(v[_SCORE], loss, grow, kind)
     var unsupported = _unsupported_score(score)
@@ -1026,7 +1024,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
                 + "0..256 or None, got " + _repr(block))
     if _is(boosting, "Plain") and (fold_len.number != 2.0 or not _is_none(block)):  # R33 :2070
         raise Error("ValueError: mojolearn: fold_len_multiplier and fold_permutation_block are "
-            + "read only by Ordered boosting (dynamic_boosting.h:115-223); "
+            + "read only by Ordered boosting; "
             + "with boosting_type='Plain' they would be accepted and ignored")
     for i in range(2):  # small-loop(the two permutation arguments) R34 :2075
         var name = String("permutation_count") if i == 0 else String("ctr_estimation_permutation_id")
@@ -1039,7 +1037,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
         var may_be_ordered = i == 0 and not _is(boosting, "Plain") and symmetric
         if not _truthy(cat) and not may_be_ordered:
             raise Error("ValueError: mojolearn: " + name + " is read only by the categorical "
-                + "path (doc_parallel_dataset_builder.cpp:190-262)"
+                + "path"
                 + (" and by Ordered boosting" if i == 0 else "")
                 + "; with no cat_features it would be accepted and "
                 + "ignored. Pass cat_features= or leave it unset.")
