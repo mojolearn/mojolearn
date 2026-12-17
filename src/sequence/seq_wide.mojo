@@ -668,12 +668,30 @@ def _i32(p: BP, i: Int) -> Int:
     return Int(p.bitcast[Int32]().unsafe_load(i))
 
 
+#: `_len_at`'s "no lengths" word (no distance inside one arena is this large).
+comptime NO_LENGTHS = 1 << 62
+
+
 @always_inline
-def _len_at(addr: Int, b: Int) -> Int:
-    """Row b's sequence length (the batch's int32 lengths at addr), or a very large length when there are none."""
-    if addr == 0:
+def _f32p(p: BP) -> FP:
+    """A slot as the float32 path's pointer: a recast, never an address and back (`_len_at`'s rule)."""
+    return p.bitcast[Float32]()
+
+
+def _lengths_from(lens: Int, p: BP) -> Int:
+    """The lengths' place as a kernel reads it: their distance in bytes from slot pointer `p` (host side, before the
+    launch; every address of a run is in its one arena), or NO_LENGTHS."""
+    return lens - Int(p) if lens != 0 else NO_LENGTHS
+
+
+@always_inline
+def _len_at(p: BP, off: Int, b: Int) -> Int:
+    """Row b's sequence length (the batch's int32 lengths `off` bytes from slot pointer p, `_lengths_from`), or a very
+    large length when there are none. NEVER AN ADDRESS WORD (2026-12-17): a Metal kernel that makes a pointer from an
+    integer reads zeros (the float16 models of an Apple GPU column differed from every other column)."""
+    if off == NO_LENGTHS:
         return 1 << 40
-    return Int(_bp(addr).bitcast[Int32]().unsafe_load(b))
+    return Int((p + off).bitcast[Int32]().unsafe_load(b))
 
 
 comptime _SQRT1_2 = 0.70710678118654752440
@@ -1168,7 +1186,8 @@ def _rnn_step_body[S: DType, A: DType](t: Int, a: WArgs):
     cells: rnn tanh(xg + W_hh h + b_hh); lstm i, f, g, o = sig, sig, tanh, sig of xg + hg, c = f c' + i g, h = o
     tanh(c); gru r, z = sig(xr + hr), sig(xz + hz), n = tanh(xn + r (W_hn h + b_hn)), h = n + z (h' - n). A padded
     step (s at or past the row's length) carries the state. p0 xg (B, T, G H), p1 w_hh (G H, H), p2 b_hh, p3 hs, p4
-    cs, p5 gt, p6 hp (the previous state a step); i0 H | T << 32, i3 cell, i5 the lengths address."""
+    cs, p5 gt, p6 hp (the previous state a step); i0 H | T << 32, i3 cell, i5 the lengths' distance from p0
+    (`_lengths_from`)."""
     var H = _lo(a.i0)
     var T = _hi(a.i0)
     var s = a.i1
@@ -1188,7 +1207,7 @@ def _rnn_step_body[S: DType, A: DType](t: Int, a: WArgs):
         if cell == BLOCK_CELL_LSTM:
             cpj = _lds[S, A](a.p4, prow * H + j)
     _sts[S, A](a.p6, row * H + j, hpj)
-    if s >= _len_at(a.i5, b):
+    if s >= _len_at(a.p0, a.i5, b):
         _sts[S, A](a.p3, row * H + j, hpj)
         if cell == BLOCK_CELL_LSTM:
             _sts[S, A](a.p4, row * H + j, cpj)
@@ -1253,8 +1272,8 @@ def _rnn_bstep_body[S: DType, A: DType](t: Int, a: WArgs):
     sp (i6): dh = the output's gradient + W_hh^T dhg(sn) (+ z(sn) dh(sn) for a GRU; a padded next step passes dh
     and dc through); then the cell's gate gradients dxg (the input side) and dhg (the hidden side: a GRU's n gate
     takes r dxn), dh and dc kept for the step before. p0 gy, p1 w_hh, p2 gt, p3 cs, p4 hp, p5 dxg, p6 dhg, p7 dht
-    (A); f0 dct's address (A); i0 H | T << 32, i3 cell, i4 the final step's time (-1: every step is an output),
-    i5 the lengths address."""
+    (A); f0 dct's distance in bytes from p7 (A); i0 H | T << 32, i3 cell, i4 the final step's time (-1: every step
+    is an output), i5 the lengths' distance from p0 (`_lengths_from`)."""
     var H = _lo(a.i0)
     var T = _hi(a.i0)
     var s = a.i1
@@ -1263,11 +1282,11 @@ def _rnn_bstep_body[S: DType, A: DType](t: Int, a: WArgs):
     var G = _rnn_gates(cell)
     var GH = G * H
     var GT = _rnn_gt(cell, H)
-    var dct = _bp(Int(a.f0))
+    var dct = a.p7 + Int(a.f0)  # (a distance from p7, never an address: `_len_at`)
     var b = t // H
     var j = t - b * H
     var row = b * T + s
-    var L = _len_at(a.i5, b)
+    var L = _len_at(a.p0, a.i5, b)
     var dh = Scalar[A](0)
     if a.i4 < 0:
         dh = _lds[S, A](a.p0, row * H + j)
@@ -1355,7 +1374,8 @@ def _att_probs_body[S: DType, A: DType](t: Int, a: WArgs):
     storage type), the scores q . k (rounded to it), the causal (j > i) and key padding (j >= length) masks, the
     softmax, then the dropout of the weights (p2 the weights, p3 the dropped weights; a row with every key masked is
     NaN, as PyTorch's). p0 q buffer, p1 k / v buffer; i0 T | S << 32, i1 heads | head_dim << 32, i2 the q and k / v
-    row strides, i3 k and v column offsets, i4 flags, i5 lengths address, i6 mask id, i7 threshold; f0 scale, f1
+    row strides, i3 k and v column offsets, i4 flags, i5 the lengths' distance from p0
+    (`_lengths_from`), i6 mask id, i7 threshold; f0 scale, f1
     the dropout scale (A words), f2 the seed."""
     var T = _lo(a.i0)
     var Sk = _hi(a.i0)
@@ -1373,7 +1393,7 @@ def _att_probs_body[S: DType, A: DType](t: Int, a: WArgs):
     if (a.i4 & NN_MHA_CAUSAL) != 0:
         jmax = min(jmax, i + 1)
     if (a.i4 & NN_MHA_KEY_PADDING) != 0:
-        jmax = min(jmax, _len_at(a.i5, b))
+        jmax = min(jmax, _len_at(a.p0, a.i5, b))
     var base = t * Sk
     var qrow = (b * T + i) * qs + h * hd
     if jmax <= 0:
@@ -1841,7 +1861,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         _sts[S, A](a.p1, t, _raw[A](bits, a.i0, a.i1))
     elif OP == W_INIT32:
         var g = Args()
-        g.p0 = FP(unsafe_from_address=Int(a.p0))
+        g.p0 = _f32p(a.p0)
         g.i2 = a.i0
         g.i3 = a.i1
         g.i4 = a.i2
@@ -2143,9 +2163,9 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         _sts[S, A](a.p2, t, acc)
     elif OP == W_EMB_RUN:
         var g = Args()
-        g.p0 = FP(unsafe_from_address=Int(a.p0))
-        g.p1 = FP(unsafe_from_address=Int(a.p1))
-        g.p2 = FP(unsafe_from_address=Int(a.p2))
+        g.p0 = _f32p(a.p0)
+        g.p1 = _f32p(a.p1)
+        g.p2 = _f32p(a.p2)
         g.i0 = a.i0
         g.i1 = a.i1
         g.i2 = a.i2
@@ -3488,14 +3508,13 @@ def _pool_args(mut a: WArgs, p: _PoolShape):
 
 
 def _att_args[A: DType](mut a: WArgs, m: _Mha, qs: Int, ks: Int, koff: Int, voff: Int, drop: Bool, mask: Int,
-                        p: Float64, seed: UInt64, lens: Int):
+                        p: Float64, seed: UInt64):
     var hd = m.E // m.Hn
     a.i0 = m.T | (m.S << 32)
     a.i1 = m.Hn | (hd << 32)
     a.i2 = qs | (ks << 32)
     a.i3 = koff | (voff << 32)
     a.i4 = (m.flags & (NN_MHA_CAUSAL | NN_MHA_KEY_PADDING)) | (8 if drop else 0)
-    a.i5 = lens
     a.i6 = mask
     var thr = p * 4294967296.0
     a.i7 = Int(thr) if thr < 4294967295.0 else 4294967295
@@ -3620,7 +3639,7 @@ def _forward2[S: DType, A: DType, DEV: Bool](
         sa.p6 = _bp(rt.at(lay.f(i, 3)))
         sa.i0 = r.H | (r.T << 32)
         sa.i3 = cell
-        sa.i5 = lens
+        sa.i5 = _lengths_from(lens, sa.p0)
         for idx in range(r.T):  # driver-loop: over time steps (each step reads the previous one's state)
             sa.i1 = _rnn_walk(r, idx)
             sa.i2 = _rnn_walk(r, idx - 1)
@@ -3667,8 +3686,9 @@ def _forward2[S: DType, A: DType, DEV: Bool](
             rt.launch[S, A, W_LINEAR_FWD](pk, B * m.S * 2 * m.E, B * m.S * 2 * m.E * m.kd)
         var drop = train and plan.farg[i] > 0.0
         var at = WArgs()
-        _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed, lens)
+        _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed)
         at.p0 = _bp(q)
+        at.i5 = _lengths_from(lens, at.p0)
         at.p1 = _bp(kv)
         at.p2 = _bp(rt.at(lay.f(i, 2)))
         at.p3 = _bp(rt.at(lay.f(i, 3)))
@@ -3929,11 +3949,11 @@ def _backward2[S: DType, A: DType, DEV: Bool](
         ba.p5 = _bp(dxg)
         ba.p6 = _bp(dhg)
         ba.p7 = _bp(rt.at(lay.b(i, 2)))
-        ba.f0 = Int64(rt.at(lay.b(i, 3)))
+        ba.f0 = Int64(rt.at(lay.b(i, 3)) - Int(ba.p7))
         ba.i0 = r.H | (r.T << 32)
         ba.i3 = cell
         ba.i4 = _rnn_walk(r, r.T - 1) if r.final else -1
-        ba.i5 = lens
+        ba.i5 = _lengths_from(lens, ba.p0)
         for j in range(r.T):  # driver-loop: over time steps, the last walked first
             var idx = r.T - 1 - j
             ba.i1 = _rnn_walk(r, idx)
@@ -4074,7 +4094,7 @@ def _mha_backward[S: DType, A: DType, DEV: Bool](
     rt.launch[S, A, W_LINEAR_DX](dc, RT * E, RT * E * E)
     var drop = plan.farg[i] > 0.0
     var at = WArgs()
-    _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed, lens)
+    _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed)
     var dp = at
     dp.p0 = _bp(dctx)
     dp.p1 = _bp(rt.at(lay.f(i, 1)))

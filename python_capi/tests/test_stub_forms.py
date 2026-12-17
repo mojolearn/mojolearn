@@ -3557,3 +3557,15 @@ def test_an_eval_set_frame_and_arrow_backed_categories_go_as_table_pieces():
     arrow_categories = pd.CategoricalDtype(pd.Index(["blue", "green", "red", "teal"], dtype=pd.StringDtype("pyarrow")))
     got = _table_x(pd.DataFrame({"c": pd.Series(_TCAT, dtype=arrow_categories), "x": _TNUM}))
     assert "pieces=CODES@0:8:0,NUMBERS@1:8" in got, got
+
+
+def test_a_tuple_of_ints_is_sent_as_ints():
+    """(3, 1) as INTEGERS, exact; (3.0, 1.0) and (3, 1.0) as NUMBERS; ints outside int64 keep the double form. The
+    neural layers tell (3, 1) from (3.0, 1.0) (autograd/sequential_admit.mojo `_items`): sent as doubles,
+    Sequential(input_shape=(3, 1)), reshape((2, 8)) and permute((1, 0)) were refused (2026-12-17)."""
+    for given in ((3, 1), [3, 1], (-1,)):
+        named = rt._pack(rt._Named(), b"k", given, "")
+        assert named.kinds[0] & 255 == rt._VALUE["integers"], given
+    for given in ((3.0, 1.0), (3, 1.0), (1 << 70, 1)):
+        named = rt._pack(rt._Named(), b"k", given, "")
+        assert named.kinds == [rt._VALUE["tuple"]], given

@@ -63,8 +63,7 @@ def fold_x_store_into(ctx: DeviceContext, x_word: Int, src: DeviceBuffer[DType.f
     """`src`'s first `words` words into the slot a negative word names (an
     addition, lane vdf-scope-linear4); waits."""
     var store = FOLD_X_STORE.get_or_create_ptr()
-    store[].copy_from(ctx, fold_x_slot(x_word), src, words)
-    ctx.synchronize()
+    store[].store_from(ctx, fold_x_slot(x_word), src, words)  # (waits)
 
 
 def fold_x_emit(ctx: DeviceContext, src: DeviceBuffer[DType.float32], dst_word: Int, words: Int) raises:

@@ -17,6 +17,7 @@
 #   i0 .. i7   the eight size words n0 .. n7
 #   i8         the step's code (NO_LINEAR, NO_AGG, ..)
 #   f0, f1     the two coefficient words c0, c1
+from core.f32_pointer import FP
 from sequence.ops import Args
 from neuralops.no_body import NoPtr, NoIPtr, no_step_point
 
@@ -26,15 +27,24 @@ comptime OP_NGK_LAST = 7729
 
 
 @always_inline
+def _f32(p: FP) -> NoPtr:
+    return p.unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _i32(p: FP) -> NoIPtr:
+    return p.bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
 def op_ngk_step(t: Int, a: Args):
     """Element t of one neuralops step (the slots above)."""
+    # POINTERS STAY POINTERS (2026-12-17): the slots are recast, never turned into an address and back. A Metal kernel
+    # that makes a pointer from an integer reads zeros: every graph and spectral layer of an Apple GPU model answered
+    # zeros (NVIDIA and AMD read them), the same trap as multi_output_objective.mojo `codes`
     no_step_point(
-        a.i8, t,
-        NoPtr(unsafe_from_address=Int(a.p0)), NoPtr(unsafe_from_address=Int(a.p1)),
-        NoPtr(unsafe_from_address=Int(a.p2)), NoPtr(unsafe_from_address=Int(a.p3)),
-        NoPtr(unsafe_from_address=Int(a.p4)),
-        NoIPtr(unsafe_from_address=Int(a.p5)), NoIPtr(unsafe_from_address=Int(a.p6)),
-        NoIPtr(unsafe_from_address=Int(a.p7)), NoIPtr(unsafe_from_address=Int(a.p8)),
+        a.i8, t, _f32(a.p0), _f32(a.p1), _f32(a.p2), _f32(a.p3), _f32(a.p4),
+        _i32(a.p5), _i32(a.p6), _i32(a.p7), _i32(a.p8),
         a.i0, a.i1, a.i2, a.i3, a.i4, a.i5, a.i6, a.i7, a.f0, a.f1,
     )
 

@@ -39,6 +39,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast
 
+from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.device_zero import enqueue_fill
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
@@ -469,6 +470,24 @@ struct DeviceStore(Defaultable, Movable):
                 src_buf=src.create_sub_buffer[DType.float32](0, n_words),
             )
         _ = held^  # the queued copy holds its own reference
+
+    def store_from(self, ctx: DeviceContext, id: Int, src: DeviceBuffer[DType.float32], n_words: Int) raises:
+        """`copy_from` for a `src` another family's context `ctx` owns, WAITED: the slot holds the words on return.
+        METAL COPIES ONLY INTO THE ENQUEUING CONTEXT'S OWN BUFFER (2026-12-17: "device context does not match context
+        of dst", so a Pipeline of a scaler and a linear model failed on an Apple GPU): there `ctx` is waited on (src is
+        complete), then the slot's own context copies and is waited on. CUDA and HIP take the one copy on `ctx`."""
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            ctx.synchronize()
+            var held = self._held(id, n_words)
+            if n_words > 0:
+                var dst = held.create_sub_buffer[DType.float32](0, n_words)
+                var own = dst.context()
+                own.enqueue_copy(dst_buf=dst, src_buf=src.create_sub_buffer[DType.float32](0, n_words))
+                own.synchronize()
+            _ = held^
+        else:
+            self.copy_from(ctx, id, src, n_words)
+            ctx.synchronize()
 
     def ptr(self, id: Int, need: Int) raises -> StoreWP:
         """The slot's device pointer, for a binding's own launches."""

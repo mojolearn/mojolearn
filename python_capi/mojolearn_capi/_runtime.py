@@ -2854,6 +2854,11 @@ def _pack(named, key, x, vtype):
             # None where the parameter takes a tuple, else the TREE list it was
             if _push_untyped_tree(named, key, x) is None:
                 _pack_tree(named, key, list(x))
+        elif seq and x and all(_is_int(e) and not _is_bool(e) and -(1 << 63) <= e < (1 << 63) for e in x):
+            # a tuple / list of Python ints (Sequential's input_shape=(3, 1), kernel_size=(3, 3), hidden_layer_sizes):
+            # INTEGERS, exact, the kind that says they are ints. Sent as doubles (the arm below, until 2026-12-17) the
+            # neural layers, which tell (3, 1) from (3.0, 1.0) (autograd/sequential_admit.mojo `_items`), refused them
+            _array_value(named, key, _VALUE["integers"], _int64_buffer(x, key))
         elif seq and all(_is_real(e) or _is_int(e) for e in x):
             # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes): NUMBERS; the core takes it
             # as an ARRAY where the parameter takes one and not a list (lane thin7-core: core/member_schema.mojo
