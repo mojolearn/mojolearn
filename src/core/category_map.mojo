@@ -827,15 +827,21 @@ def category_keys_from_arrow_text(
     int32 offsets) or large_string (int64 offsets) array: the text key of
     its UTF-8 bytes (the key a str cell with the same text gets), a null
     element the missing key. Rows split across the workers; the GIL is not
-    needed (plain buffers). Offsets that run backwards are refused."""
+    needed (plain buffers). Offsets that run backwards are refused, and so
+    is a non-empty element of an array whose data buffer is NULL (lane w461:
+    was read at address lo); the caller has proved offset + n + 1 slots fit
+    (core/admission_table.mojo `_arrow_span`)."""
     if n <= 0:
         return
     var units = max(1, host_predict_task_count_work(n, n * 16))
     var chunk = host_predict_chunk(n, units)
     var flags = List[UInt8](length=units, fill=UInt8(0))
     var fp = _FlagPtr(unsafe_from_address=Int(flags.unsafe_ptr()))
+    # lane w461 (safe input): an array of empty strings may lend no data buffer; a span is known only at its row, so
+    # this one Bool joins the offsets compare the row already makes (nothing more on the served path)
+    var no_data = data == 0
 
-    def fill(unit: Int) {imm chunk, imm n, imm validity, imm offsets, imm data, imm wide, imm offset, imm dst, imm fp}:
+    def fill(unit: Int) {imm chunk, imm n, imm validity, imm offsets, imm data, imm wide, imm offset, imm dst, imm fp, imm no_data}:
         var bad = False
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
             var i = offset + r
@@ -850,7 +856,7 @@ def category_keys_from_arrow_text(
             else:
                 lo = Int(_CodeI32(unsafe_from_address=offsets + 4 * i)[0])
                 hi = Int(_CodeI32(unsafe_from_address=offsets + 4 * (i + 1))[0])
-            if lo < 0 or hi < lo:
+            if lo < 0 or hi < lo or (no_data and hi != lo):
                 dst[r] = CATEGORY_KEY_MISSING
                 bad = True
                 continue
@@ -859,7 +865,8 @@ def category_keys_from_arrow_text(
             fp[unit] = UInt8(1)
 
     host_parallelize(fill, units)
-    _arrow_refusal(flags, units, "mojolearn: an Arrow string array's offsets run backwards; the array is corrupt")
+    _arrow_refusal(flags, units, "mojolearn: an Arrow string array's offsets run backwards (or its data buffer is "
+                   + "NULL under non-empty strings); the array is corrupt")
     _ = flags^
 
 
