@@ -54,10 +54,21 @@ parallel read, bounded by the cast that just wrote it). So are a function's and 
 operation reads every word anyway. Same words: the device copy holds exactly those words, so the answer is the same
 bits with and without the scope (verify lanes identity.resident-scope.*, `same_as` their scope-less twins).
 
+THE KEPT CONVERSIONS (2026-12-17, `resident_conversion`). A function's admission converts a caller's array the entry
+does not take as given (float64 to float32, an integer to float, a column-major matrix to row order) into a copy of its
+own per call, whose address the next call's copy does not keep: a function input or metric input kept by its address
+was found again only by allocator chance. Inside a scope the copy is the scope's, kept under the caller's buffer
+(address, length, the conversion, the whole stamp of the caller's words) until the close: the next call on the same
+words finds the same copy, converts nothing, and every device copy kept by its address is found again by rule; a
+metric program puts such a copy on first sight (`resident_metric_slots`). The metric function entries' derived inputs
+(a label vector's codes over its own classes, int64 labels narrowed to int32, signed codes) are kept under the
+caller's buffer too (`resident_kept_slot`; metrics/metrics_fn_kept.mojo).
+
 COST. Outside every caller-held scope of the process: one named-slot probe (lock-free) and one atomic load per public
-call (`resident_active`). Inside a scope: one pthread_getspecific, one short lock to read the floor, and per offered
-buffer the sample stamp (constant) or the whole stamp (a core copy, a function's or a metric's input) and one short
-lock for its dictionary row. Nothing is added inside a member's loop.
+call (`resident_active`), per converted array, and per metric function call (metrics/metrics_fn_kept.mojo
+`fn_kept_open`); no allocation, no lock. Inside a scope: one pthread_getspecific, one short lock to read the floor,
+and per offered buffer the sample stamp (constant) or the whole stamp (a core copy, a function's or a metric's input,
+a converted array's caller words) and one short lock for its dictionary row. Nothing is added inside a member's loop.
 
 Serial by nature: the table is a handful of scopes' rows behind one lock word; the whole stamp splits across the cores.
 """

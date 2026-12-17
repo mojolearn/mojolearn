@@ -58,7 +58,7 @@
 
   {"lane": "identity.resident-scope.metric-regression", "old_case": "bindings/arena_prog_native_door.mojo metric_inputs_unpack (a metric's inputs inside resident(); doors-device-audit, part B)", "profile": "identity",
    "same_as": "identity.x-metrics-regression",
-   "note": "identity.x-metrics-regression inside a resident scope of its thread (floor 0): the x_metrics program reads y_true, y_pred and the weights from the scope's x_prep slots (core/arena_prog_run.mojo metric_slots_run_words, core/resident_scope.mojo resident_metric_slots). The same value as the scope-less lane (same_as).",
+   "note": "identity.x-metrics-regression inside a resident scope of its thread (floor 0): the x_metrics program reads y_true, y_pred and the weights from the scope's x_prep slots (core/arena_prog_run.mojo metric_slots_run_words, core/resident_scope.mojo resident_metric_slots). The admission's float32 copies of the float64 arrays are the scope's, kept under the caller's buffers (core/resident_scope.mojo resident_conversion), so the second run finds the first run's slots by rule. The same value as the scope-less lane (same_as).",
    "function": "metrics.r2_score",
    "values": [{"key": "multioutput", "kind": "str", "text": "variance_weighted"}, {"key": "force_finite", "kind": "bool", "number": 0.0}],
    "arrays": [{"key": "y_true", "dtype": "F64", "rows": 6, "cols": 2, "data": [1.0, 0.25, 2.5, 0.5, 0.5, 0.75, 3.0, 0.25, 2.0, 1.0, 4.5, 0.5]},
@@ -67,7 +67,7 @@
    "resident": true},
   {"lane": "identity.resident-scope.metric-classification", "old_case": "bindings/metrics_slot_door.mojo (mcls_classify's slots inside resident(); doors-device-audit, part B)", "profile": "identity",
    "same_as": "identity.x-metrics-classification",
-   "note": "identity.x-metrics-classification inside a resident scope of its thread (floor 0): each side's own label codes kept under the caller's label buffer (core/resident_scope.mojo resident_codes_slot; both runs hand the same buffers) and mapped in the program (metrics/mcls_classify_run.mojo McCodeMap). The same value as the scope-less lane (same_as).",
+   "note": "identity.x-metrics-classification inside a resident scope of its thread (floor 0): each side's own label codes kept under the caller's label buffer (core/resident_scope.mojo resident_codes_slot; both runs hand the same buffers) and mapped in the program (core/arena_prog_run.mojo MetricKeptInputs, MetricProgramPlan.with_maps). The same value as the scope-less lane (same_as).",
    "function": "metrics.cohen_kappa_score",
    "values": [{"key": "weights", "kind": "str", "text": "quadratic"}],
    "arrays": [{"key": "y1", "dtype": "I64", "rows": 10, "cols": 0, "data": [0, 1, 2, 3, 0, 1, 2, 3, 1, 2]},

@@ -21,6 +21,12 @@ were uploaded on every call.
                     caller's label buffer.
   `fn_kept_input`   a buffer the admission hands the entry as is (the caller's own, or the scope's kept conversion of
                     it: core/resident_scope.mojo `resident_conversion`), in the scope's x_prep cache.
+  `fn_kept_buffer`  `fn_kept_input` entered in the call's MetricKeptInputs (core/arena_prog_run.mojo).
+  `fn_code_input`   the address a program or table entry reads as a label vector's codes through a class table: the
+                    side's own codes kept (the table applied first by the program, or on the device by the cluster
+                    table's CLUSTER_OP_SLOTS), else the host map as before.
+The entries hand their MetricKeptInputs to a program run on the route (`MetricRoute.with_kept`) or to the cluster
+table's device-input form (metrics/metrics_cluster_table.mojo `cluster_slots_run`).
 Each answers the slot, or -1 (the words stay on the host and the run uploads them as before). The same words reach the
 kernels either way: the same bits.
 """
