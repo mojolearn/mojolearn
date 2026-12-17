@@ -77,24 +77,23 @@ def gbdt_check_ordered_options(boosting: String, facts: GbdtOrderedFacts) raises
         return
     if not facts.grow_symmetric:
         raise Error("mojolearn: Ordered boosting is not supported for nonsymmetric "
-                    + "trees. (catboost_options.cpp:757-759)")
+                    + "trees. Pass grow_policy='SymmetricTree' or boosting_type='Plain'")
     if facts.loss_multi_output:
         raise Error("mojolearn: On GPU loss " + facts.loss_str + " can't be used with ordered "
-                    + "boosting (catboost_options.cpp:949-967)")
+                    + "boosting; pass boosting_type='Plain'")
     if facts.loss_multi_regression:
         raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss=" + facts.loss_repr + " is not "
                     + "carried: the Ordered arm is one-dimensional; use "
                     + "boosting_type='Plain'")
     if not facts.score_cosine:
         raise Error("mojolearn: Score function " + facts.score_str + " can't be used with "
-                    + "ordered boosting (catboost_options.cpp:972-978)")
+                    + "ordered boosting; pass score_function='Cosine' or boosting_type='Plain'")
     if facts.leaf_exact:
         raise Error("mojolearn: Exact leaf estimation method don't work with ordered "
-                    + "boosting on GPU (catboost_options.cpp:346-350)")
+                    + "boosting on GPU; pass another leaf_estimation_method or boosting_type='Plain'")
     if facts.loss_querywise:
         raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss=" + facts.loss_repr + " is not "
-                    + "implemented: their folds follow the query grouping "
-                    + "(dynamic_boosting.h:189-223); use boosting_type='Plain'")
+                    + "implemented: its folds would follow the query grouping; use boosting_type='Plain'")
     if facts.pointwise:
         raise Error("mojolearn: use_pointwise_searcher selects the doc-parallel Plain "
                     + "searcher; an Ordered fit runs the feature-parallel fold searcher")

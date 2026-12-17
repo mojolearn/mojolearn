@@ -463,16 +463,13 @@ def _gbdt_fit_pointwise_arm(
     if grow_code == 0 and min_data_in_leaf != 1:
         raise Error(
             "min_data_in_leaf=" + String(min_data_in_leaf) + " does nothing"
-            " under grow_policy=SymmetricTree: CatBoost guards its leaf-size"
-            " test with `Policy != SymmetricTree`"
-            " (greedy_search_helper.cpp:685) and discards the value; refused"
-            " here rather than accepted and ignored. It is live under"
-            " Depthwise and Lossguide."
+            " under grow_policy=SymmetricTree: the leaf size is tested only"
+            " under Depthwise and Lossguide. Use one of them or leave it at 1."
         )
     if grow_code != GBDT_HOST_GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves != (1 << max_depth):
         raise Error(
             "max_leaves option works only with lossguide tree growing"
-            " (catboost_options.cpp:998): under grow_policy="
+            ": under grow_policy="
             + String("SymmetricTree" if grow_code == 0 else "Depthwise")
             + " CatBoost pins it to 1 << depth == "
             + String(1 << max_depth) + ", got " + String(max_leaves)
@@ -551,8 +548,8 @@ def _gbdt_fit_pointwise_arm(
     elif bootstrap_type == String("MVS"):
         # `train`'s words (gbdt/train.mojo), both columns
         raise Error(
-            "MVS is not reachable from their GPU oblivious searcher"
-            " (weak_objective_impl.h:30 asserts it away)"
+            "bootstrap_type='MVS' is not supported on the GPU oblivious"
+            " searcher; pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
         )
     elif bootstrap_type != String("No") and bootstrap_type != String(""):
         raise Error(
@@ -567,8 +564,8 @@ def _gbdt_fit_pointwise_arm(
     # gbdt-cpu-rest-4-pwl: on every one-output loss but RMSE, as `train`
     if n_class_weights != 0 and pw_is_rmse:
         raise Error(
-            "class weights take effect only with a classification loss,"
-            " their option check's words (catboost_options.cpp:617)"
+            "class weights take effect only with a classification loss;"
+            " pass a classification loss or no class_weights"
         )
     if n_class_weights != 0 and n_class_weights != 2:
         raise Error(
@@ -612,9 +609,7 @@ def _gbdt_fit_pointwise_arm(
         raise Error(
             "You can use boost_from_average only for these loss"
             " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-            " MAPE (catboost_options.cpp:705-709; their MultiQuantile"
-            " and RMSPE are not trained here, and MultiRMSE's"
-            " per-dimension start is refused above)."
+            " MAPE."
         )
     var bfa = boost_from_average == 1 or (
         boost_from_average == -1 and (
@@ -794,38 +789,36 @@ def _gbdt_fit_ordered_arm(
     if grow_code != 0:
         raise Error(
             "Ordered boosting is not supported for nonsymmetric trees."
-            " (catboost_options.cpp:757-759)"
+            " Pass grow_policy='SymmetricTree' or boosting_type='Plain'"
         )
     if loss == String("MultiRMSE"):
         # `train`'s words (`gbdt/train.mojo`)
         raise Error(
             "boosting_type='Ordered' with loss='MultiRMSE' is not carried"
-            " here: the Ordered arm (gbdt/methods/ordered_boosting.mojo)"
-            " is one-dimensional"
+            " here: Ordered boosting is one-dimensional; use"
+            " boosting_type='Plain'"
         )
     if loss == String("MultiClass") or loss == String("MultiClassOneVsAll"):
         raise Error(
-            "On GPU loss " + loss + " can't be used with ordered boosting"
-            " (catboost_options.cpp:949-967: their GPU trains this loss"
-            " doc-parallel and Plain only)"
+            "On GPU loss " + loss + " can't be used with ordered boosting;"
+            " pass boosting_type='Plain'"
         )
     if score_function != GBDT_HOST_SCORE_COSINE and score_function != GBDT_HOST_SCORE_NEWTON_COSINE:
         raise Error(
-            "Score function can't be used with ordered boosting"
-            " (catboost_options.cpp:972-978); Cosine and NewtonCosine are"
-            " the two with an ordered kernel"
+            "Score function can't be used with ordered boosting;"
+            " pass score_function='Cosine' or 'NewtonCosine'"
         )
     if loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("YetiRank") or uses_grouped_rank_workspace_name(loss):
         raise Error(
             "boosting_type='Ordered' with loss='" + loss + "' is not"
-            " implemented here: the reference's folds follow the query"
-            " grouping (dynamic_boosting.h:189-223), which this Ordered arm"
-            " does not restate"
+            " implemented here: its folds would follow the query"
+            " grouping; use boosting_type='Plain'"
         )
     if use_pointwise:
         raise Error(
-            "use_pointwise_searcher selects the doc-parallel Plain searcher;"
-            " an Ordered fit always runs the feature-parallel fold searcher"
+            "use_pointwise_searcher selects the doc-parallel Plain"
+            " searcher; an Ordered fit always runs the feature-parallel"
+            " fold searcher. Leave use_pointwise_searcher=False"
         )
     if feature_fraction != 1.0:
         raise Error(
@@ -835,7 +828,7 @@ def _gbdt_fit_ordered_arm(
     if leaf_method == GBDT_LEAF_EXACT:
         raise Error(
             "Exact leaf estimation method don't work with ordered boosting"
-            " on GPU (catboost_options.cpp:346-350)"
+            " on GPU; pass another leaf_estimation_method or boosting_type='Plain'"
         )
     # ---- the row weights (lane gbdt-ordered-weights, 2026-11-23) ----
     # sample weights and class weights train under Ordered as on the
@@ -850,8 +843,8 @@ def _gbdt_fit_ordered_arm(
         )
     if n_class_weights != 0 and loss == String("RMSE"):
         raise Error(
-            "class weights take effect only with a classification loss,"
-            " their option check's words (catboost_options.cpp:617)"
+            "class weights take effect only with a classification loss;"
+            " pass a classification loss or no class_weights"
         )
     if n_class_weights != 0 and n_class_weights != 2:
         raise Error(
@@ -909,9 +902,7 @@ def _gbdt_fit_ordered_arm(
         raise Error(
             "You can use boost_from_average only for these loss"
             " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-            " MAPE (catboost_options.cpp:705-709; their MultiQuantile"
-            " and RMSPE are not trained here, and MultiRMSE's"
-            " per-dimension start is refused above)."
+            " MAPE."
         )
     # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s limits in its
     # words (`check_tree_limits`; Ordered is SymmetricTree), the depth range
@@ -947,7 +938,7 @@ def _gbdt_fit_ordered_arm(
             # gbdt-cpu-rest-4, 2026-11-23)
             raise Error(
                 "Exact leaf estimation method don't work with ordered boosting"
-                " on GPU (catboost_options.cpp:346-350)"
+                " on GPU; pass another leaf_estimation_method or boosting_type='Plain'"
             )
         else:
             # an unknown code never reaches the walker, the device's words,
@@ -980,7 +971,7 @@ def _gbdt_fit_ordered_arm(
             # loss's own Exact default falls back to Gradient below
             raise Error(
                 "Exact leaf estimation method don't work with ordered boosting"
-                " on GPU (catboost_options.cpp:346-350)"
+                " on GPU; pass another leaf_estimation_method or boosting_type='Plain'"
             )
         hloss = _resolve_pointwise_loss(
             pw_objective, loss,
@@ -1316,10 +1307,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if tail_loss == String("PairLogit") and len(host_group_sizes) == 0:
         if len(host_pair_winners) > 0:
             raise Error(
-                "pairs without group_id are not implemented here: the"
-                " reference regroups and reorders the whole pool by the"
-                " pairs' connected components (data_providers.cpp:857-872,"
-                " 922-942)"
+                "pairs without group_id are not implemented here; pass"
+                " group_id with the pairs"
             )
         raise Error("Cannot generate pairs for data without groups")
     if tail_loss == String("QueryRMSE") or tail_loss == String("PairLogit") or tail_loss == String("YetiRank"):
@@ -1410,8 +1399,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # `train`'s words (`multiclass_targets.h:167`)
         raise Error(
             "Only one class found, can't learn multiclass objective"
-            " (MultiRMSE needs a target dimension >= 2,"
-            " multiclass_targets.h:167); got target_dim="
+            " (MultiRMSE needs a target dimension >= 2); got target_dim="
             + String(target_dim)
         )
     if loss != String("Logloss") and not is_rmse and not is_pointwise and not is_multi:
@@ -1467,8 +1455,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             "Error: optimization scheme is not supported for GPU learning"
             " Loss=MultiClass;OptimizationScheme="
             + String("Depthwise" if grow_code == 1 else "Lossguide")
-            + " (their TGpuTrainerFactory has no non-symmetric"
-            " multiclass trainer, multiclass.cpp:5-14, train.cpp:279)"
+            + "; pass grow_policy='SymmetricTree'"
         )
     # lane gbdt-cpu-rest-4-sym (2026-11-23): Exact leaves on the
     # multi-output losses refuse on both columns in `fit_with_test`'s words
@@ -1476,8 +1463,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # losses, `compute_exact_approx`)
     if is_multi_rmse and leaf_method == GBDT_LEAF_EXACT:
         raise Error(
-            "Exact leaves estimation is one-dimensional"
-            " (ComputeExactValue, permutation_der_calcer.h:98-110);"
+            "Exact leaves estimation is one-dimensional;"
             " MultiRMSE does not reach it"
         )
     if is_multi and leaf_method == GBDT_LEAF_EXACT:
@@ -1496,8 +1482,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         raise Error(
             "loss='" + loss + "' is implemented on SymmetricTree only here;"
             " grow_policy=" + String("Depthwise" if grow_code == 1 else "Lossguide")
-            + " is refused (the reference registers it,"
-            " querywise_non_symmetric.cpp:5-14)"
+            + " is refused; pass grow_policy='SymmetricTree'"
         )
     # lane gbdt-cpu-rest-4-ns / -sym (2026-11-23): RMSE leaves at any
     # iteration count on every greedy searcher (the non-symmetric estimator,
@@ -1536,7 +1521,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 "score_function=" + String(score_function)
                 + " has no calcer in this implementation; only Cosine, NewtonCosine,"
                 " L2 and NewtonL2 are implemented (SolarL2, SatL2 and LOOL2 are"
-                " theirs at compute_scores.cu:509-546 and are not written)"
+                " not)"
             )
     elif ranking_pointwise:
         if (
@@ -1574,8 +1559,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         ):
             raise Error(
                 "MultiClass loss doesn't support second derivatives in tree"
-                " structure search currently (their CB_ENSURE,"
-                " `multiclass_targets.cpp:27`)"
+                " structure search currently; pass score_function='Cosine'"
+                " or 'L2'"
             )
     # lane gbdt-cpu-rest-4-ns (2026-11-23): Depthwise's min_split_gain,
     # min_child_hessian and min_data_in_leaf are the one non-symmetric
@@ -1598,8 +1583,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # `train`'s bootstrap resolution, its words for the two it refuses
         if bootstrap_type == String("MVS"):
             raise Error(
-                "MVS is not reachable from their GPU oblivious searcher"
-                " (weak_objective_impl.h:30 asserts it away)"
+                "bootstrap_type='MVS' is not supported on the GPU oblivious"
+                " searcher; pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
             )
         if (
             bootstrap_type != String("") and bootstrap_type != String("No")
@@ -1635,8 +1620,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # are refused on both columns in `train`'s words
     if grow_code == 0 and bootstrap_type == String("MVS"):
         raise Error(
-            "MVS is not reachable from their GPU oblivious searcher"
-            " (weak_objective_impl.h:30 asserts it away)"
+            "bootstrap_type='MVS' is not supported on the GPU oblivious"
+            " searcher; pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
         )
     if grow_code == 0 and bootstrap_type != String("") and bootstrap_type != String("No") and bootstrap_type != String("Bayesian") and bootstrap_type != String("Bernoulli") and bootstrap_type != String("Poisson"):
         raise Error(
@@ -1684,8 +1669,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # refused there in `train`'s words
     if n_class_weights != 0 and grow_code != 0 and is_rmse:
         raise Error(
-            "class weights take effect only with a classification loss,"
-            " their option check's words (catboost_options.cpp:617)"
+            "class weights take effect only with a classification loss;"
+            " pass a classification loss or no class_weights"
         )
     var binary_class_weights = n_class_weights != 0 and (
         loss == String("Logloss")
@@ -1703,8 +1688,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             raise Error("class_weights do not apply to loss='MultiRMSE'")
         if is_rmse:
             raise Error(
-                "class weights take effect only with a classification loss,"
-                " their option check's words (catboost_options.cpp:617)"
+                "class weights take effect only with a classification loss;"
+                " pass a classification loss or no class_weights"
             )
         if is_pointwise:
             binary_class_weights = True
@@ -1799,9 +1784,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if is_multi_rmse:
             raise Error(
                 "boost_from_average=True with loss MultiRMSE is not carried here:"
-                " its StartingPoint is per-dimension"
-                " (optimal_const_for_loss.h:230-239) and this model's bias is one"
-                " value"
+                " its starting point is per dimension and this model's bias is one"
+                " value; pass boost_from_average=False"
             )
         if not (
             is_rmse or quantile_family or loss == String("Logloss")
@@ -1810,9 +1794,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE (catboost_options.cpp:705-709; their MultiQuantile"
-                " and RMSPE are not trained here, and MultiRMSE's"
-                " per-dimension start is refused above)."
+                " MAPE."
             )
     # lane gbdt-cpu-rest (2026-11-23): the non-symmetric driver samples
     # each tree's features for every loss and both policies
@@ -1867,11 +1849,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if min_data_in_leaf != 1 and grow_code == 0:
         raise Error(
             "min_data_in_leaf=" + String(min_data_in_leaf) + " does nothing"
-            " under grow_policy=SymmetricTree: CatBoost guards its leaf-size"
-            " test with `Policy != SymmetricTree`"
-            " (greedy_search_helper.cpp:685) and discards the value; refused"
-            " here rather than accepted and ignored. It is live under"
-            " Depthwise and Lossguide."
+            " under grow_policy=SymmetricTree: the leaf size is tested only"
+            " under Depthwise and Lossguide. Use one of them or leave it at 1."
         )
     # `fit_with_test`'s `ns_max_leaves` (`doc_parallel_boosting.mojo:
     # 1093-1113`) and `train`'s cap (`gbdt/train.mojo:968-983`)
@@ -1883,7 +1862,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if max_leaves >= 0 and max_leaves != (1 << max_depth):
             raise Error(
                 "max_leaves option works only with lossguide tree growing"
-                " (catboost_options.cpp:998): under grow_policy="
+                ": under grow_policy="
                 + String("SymmetricTree" if grow_code == 0 else "Depthwise")
                 + " CatBoost pins it to 1 << depth == "
                 + String(1 << max_depth) + ", got " + String(max_leaves)

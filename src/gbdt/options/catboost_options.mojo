@@ -175,9 +175,7 @@ def is_second_order_score_function(s: Int) raises -> Bool:
         return False
     raise Error(
         "Unknown score function " + score_function_name(s)
-        + ": `IsSecondOrderScoreFunction` (`enum_helpers.cpp:841-843`)"
-        " throws for it -- SatL2 included, which is missing from their"
-        " switch"
+        + "; pass Cosine, NewtonCosine, L2 or NewtonL2"
     )
 
 
@@ -316,10 +314,9 @@ def pointwise_policy_check(use_pointwise_searcher: Bool, grow_policy: Int) raise
     leaves refuses in this text on both."""
     if use_pointwise_searcher and grow_policy != GROW_SYMMETRIC:
         raise Error(
-            "use_pointwise_searcher is TDocParallelObliviousTreeSearcher, an"
-            " OBLIVIOUS searcher; grow_policy=" + grow_policy_name(grow_policy)
-            + " is grown by TGreedySubsetsSearcher<TNonSymmetricTree> only"
-            " (pointwise_non_symmetric.cpp:5-29)"
+            "use_pointwise_searcher grows symmetric (oblivious) trees only;"
+            " grow_policy=" + grow_policy_name(grow_policy)
+            + " needs use_pointwise_searcher=False"
         )
 
 
@@ -703,7 +700,7 @@ struct CatBoostOptions(Copyable, Movable):
                 "grow_policy="
                 + grow_policy_name(self.grow_policy)
                 + " has no searcher in this implementation; SymmetricTree, Depthwise"
-                " and Lossguide are grown, EGrowPolicy::Region is not"
+                " and Lossguide are grown, Region is not"
             )
         # `CB_ENSURE(MaxDepth <= 16, "Maximum tree depth is 16")` applies to
         # the FULL-BINARY-TREE policies (`IsBuildingFullBinaryTree`:
@@ -793,9 +790,8 @@ struct CatBoostOptions(Copyable, Movable):
                 + String(self.random_strength)
                 + " does nothing under score_function="
                 + score_function_name(self.score_function)
-                + ": only TCosineScoreCalcer carries the noise term"
-                " (`score_calcers.cuh:159-167`), the L2 calcer has none"
-                " (`:40-69`). Use Cosine or NewtonCosine, or set"
+                + ": only the Cosine scores carry the noise term, the L2"
+                " scores have none. Use Cosine or NewtonCosine, or set"
                 " random_strength to 0.0."
             )
         if self.rsm != 1.0:
@@ -1266,8 +1262,7 @@ struct TCatFeatureParams(Copyable, Movable):
                     raise Error(
                         "combinations_ctr="
                         + ctr_type_name(d.ctr_type)
-                        + " is not implemented; only Borders and FeatureFreq"
-                        " have a calcer in gbdt/ctrs/"
+                        + " is not implemented; pass Borders or FeatureFreq"
                     )
                 if len(d.priors) == 0:
                     raise Error("Provide at least one prior for CTR")
@@ -1293,10 +1288,8 @@ struct TCatFeatureParams(Copyable, Movable):
                 + border_selection_name(
                     self.target_binarization.border_selection_type
                 )
-                + " is not implemented; CatBoost's default is MinEntropy with one"
-                " border (cat_feature_options.cpp:230) and the GPU takes its"
-                " count from ctr_target_border_count, a per-CTR override"
-                " being refused outright (catboost_options.cpp:505)"
+                + " is not implemented; pass MinEntropy (CatBoost's default),"
+                " with its border count set by ctr_target_border_count"
             )
         if self.target_binarization.border_count < 1:
             raise Error(
@@ -1312,8 +1305,8 @@ struct TCatFeatureParams(Copyable, Movable):
                 if d.ctr_type == CTR_COUNTER:
                     extra = String(
                         "; Counter is CatBoost's CPU spelling of the same"
-                        " counts and is not a GPU ctr type at all"
-                        " (restrictions.h:33-43) -- use FeatureFreq"
+                        " counts and is not a GPU ctr type at all;"
+                        " use FeatureFreq"
                     )
                 raise Error(
                     "Ctr type "
@@ -1325,8 +1318,7 @@ struct TCatFeatureParams(Copyable, Movable):
                 raise Error(
                     "simple_ctr="
                     + ctr_type_name(d.ctr_type)
-                    + " is not implemented; only Borders and FeatureFreq have a"
-                    " calcer in gbdt/ctrs/"
+                    + " is not implemented; pass Borders or FeatureFreq"
                 )
             if len(d.priors) == 0:
                 raise Error("Provide at least one prior for CTR")
@@ -1601,7 +1593,7 @@ def set_leaves_estimation_default(
         # (`:346-350`), their words
         raise Error(
             "Exact leaf estimation method don't work with ordered boosting"
-            " on GPU (catboost_options.cpp:346-350)"
+            " on GPU; pass another leaf_estimation_method or boosting_type='Plain'"
         )
 
     return TResolvedLeavesEstimation(method, iterations, l2)

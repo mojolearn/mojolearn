@@ -1280,18 +1280,15 @@ def train(
     if policy == GROW_SYMMETRIC and min_data_in_leaf != 1:
         raise Error(
             "min_data_in_leaf=" + String(min_data_in_leaf) + " does nothing"
-            " under grow_policy=SymmetricTree: CatBoost guards its leaf-size"
-            " test with `Policy != SymmetricTree`"
-            " (greedy_search_helper.cpp:685) and discards the value; refused"
-            " here rather than accepted and ignored. It is live under"
-            " Depthwise and Lossguide."
+            " under grow_policy=SymmetricTree: the leaf size is tested only"
+            " under Depthwise and Lossguide. Use one of them or leave it at 1."
         )
     if policy != GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves != (
         1 << max_depth
     ):
         raise Error(
-            "max_leaves option works only with lossguide tree growing"
-            " (catboost_options.cpp:998): under grow_policy="
+            "max_leaves option works only with lossguide tree growing:"
+            " under grow_policy="
             + grow_policy_name(policy) + " CatBoost pins it to 1 << depth == "
             + String(1 << max_depth) + ", got " + String(max_leaves)
         )
@@ -1420,8 +1417,7 @@ def train(
             # `CB_ENSURE(NumClasses > 1, ...)` (`multiclass_targets.h:167`)
             raise Error(
                 "Only one class found, can't learn multiclass objective"
-                " (MultiRMSE needs a target dimension >= 2,"
-                " multiclass_targets.h:167); got target_dim="
+                " (MultiRMSE needs a target dimension >= 2); got target_dim="
                 + String(target_dim)
             )
         if tscan.first_nonfinite >= 0:
@@ -1429,8 +1425,8 @@ def train(
         if boosting_type == "Ordered":
             raise Error(
                 "boosting_type='Ordered' with loss='MultiRMSE' is not carried"
-                " here: the Ordered arm (gbdt/methods/ordered_boosting.mojo)"
-                " is one-dimensional"
+                " here: Ordered boosting is one-dimensional; use"
+                " boosting_type='Plain'"
             )
         for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
             if cat_features[f]:
@@ -1458,38 +1454,35 @@ def train(
         if policy != GROW_SYMMETRIC:
             raise Error(
                 "Ordered boosting is not supported for nonsymmetric trees."
-                " (catboost_options.cpp:757-759)"
+                " Pass grow_policy='SymmetricTree' or boosting_type='Plain'"
             )
         if (
             objective_code == OBJECTIVE_MULTICLASS
             or objective_code == OBJECTIVE_MULTICLASS_OVA
         ):
             raise Error(
-                "On GPU loss " + loss + " can't be used with ordered boosting"
-                " (catboost_options.cpp:949-967: their GPU trains this loss"
-                " doc-parallel and Plain only)"
+                "On GPU loss " + loss + " can't be used with ordered boosting;"
+                " pass boosting_type='Plain'"
             )
         if not (
             score_function == SCORE_FUNCTION_COSINE
             or score_function == SCORE_FUNCTION_NEWTON_COSINE
         ):
             raise Error(
-                "Score function can't be used with ordered boosting"
-                " (catboost_options.cpp:972-978); Cosine and NewtonCosine are"
-                " the two with an ordered kernel"
+                "Score function can't be used with ordered boosting;"
+                " pass score_function='Cosine' or 'NewtonCosine'"
             )
         if is_querywise:
             raise Error(
                 "boosting_type='Ordered' with loss='" + loss + "' is not"
-                " implemented here: the reference's folds follow the query"
-                " grouping (dynamic_boosting.h:189-223), which this Ordered"
-                " arm does not restate"
+                " implemented here: its folds would follow the query"
+                " grouping; use boosting_type='Plain'"
             )
         if use_pointwise_searcher:
             raise Error(
                 "use_pointwise_searcher selects the doc-parallel Plain"
                 " searcher; an Ordered fit always runs the feature-parallel"
-                " fold searcher (feature_parallel_pointwise_oblivious_tree.h)"
+                " fold searcher. Leave use_pointwise_searcher=False"
             )
         if feature_fraction < 1:
             raise Error(
@@ -1538,8 +1531,8 @@ def train(
         if not lightgbm_rank and policy != GROW_SYMMETRIC:
             raise Error(
                 "loss='" + loss + "' is implemented on SymmetricTree only here;"
-                " grow_policy=" + grow_policy_name(policy) + " is refused"
-                " (the reference registers it, querywise_non_symmetric.cpp:5-14)"
+                " grow_policy=" + grow_policy_name(policy) + " is refused;"
+                " pass grow_policy='SymmetricTree'"
             )
         if (len(eval_y) > 0) != (len(eval_group_sizes) > 0):
             raise Error("grouped validation needs one held-out query id per eval row")
@@ -1559,10 +1552,8 @@ def train(
         if len(group_sizes) == 0:
             if len(pair_winners) > 0:
                 raise Error(
-                    "pairs without group_id are not implemented here: the"
-                    " reference regroups and reorders the whole pool by the"
-                    " pairs' connected components (data_providers.cpp:857-872,"
-                    " 922-942)"
+                    "pairs without group_id are not implemented here; pass"
+                    " group_id with the pairs"
                 )
             raise Error("Cannot generate pairs for data without groups")
         if len(pair_winners) > 0:
@@ -2731,8 +2722,8 @@ def train(
     # the loss.
     if len(class_weights) > 0 and loss == "RMSE":
         raise Error(
-            "class weights take effect only with a classification loss,"
-            " their option check's words (catboost_options.cpp:617)"
+            "class weights take effect only with a classification loss;"
+            " pass a classification loss or no class_weights"
         )
     # `targets` and `weights` were uploaded and scanned at entry (`tscan`).
 
@@ -2828,9 +2819,8 @@ def train(
         # bias does not carry
         raise Error(
             "boost_from_average=True with loss MultiRMSE is not carried here:"
-            " its StartingPoint is per-dimension"
-            " (optimal_const_for_loss.h:230-239) and this model's bias is one"
-            " value"
+            " its starting point is per dimension and this model's bias is one"
+            " value; pass boost_from_average=False"
         )
     if boost_from_average == 1:
         if not (
@@ -2846,9 +2836,7 @@ def train(
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE (catboost_options.cpp:705-709; their MultiQuantile"
-                " and RMSPE are not trained here, and MultiRMSE's"
-                " per-dimension start is refused above)."
+                " MAPE."
             )
         bfa = True
     elif boost_from_average == 0:
@@ -2984,8 +2972,9 @@ def train(
             # (`weak_objective_impl.h:30`): their own GPU oblivious
             # searcher refuses MVS, so this implementation has nothing to implement.
             raise Error(
-                "MVS is not reachable from their GPU oblivious searcher"
-                " (weak_objective_impl.h:30 asserts it away)"
+                "bootstrap_type='MVS' is not supported on the GPU oblivious"
+                " searcher; pass bootstrap_type='Bayesian', 'Bernoulli',"
+                " 'Poisson' or 'No'"
             )
         else:
             raise Error(

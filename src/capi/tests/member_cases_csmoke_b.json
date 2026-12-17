@@ -699,7 +699,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:201-202 p3gbdt_rules R30 (RUN:77)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "boosting_type", "kind": "str", "value": "Ordered"}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}],
-     "refusal": {"text": "mojolearn: Ordered boosting is not supported for nonsymmetric trees. (catboost_options.cpp:757-759)"}},
+     "refusal": {"text": "mojolearn: Ordered boosting is not supported for nonsymmetric trees. Pass grow_policy='SymmetricTree' or boosting_type='Plain'"}},
 
     {"name": "p3gbdt_rules_r31_fold_len_multiplier",
      "fixture": "capi/tests/smoke_p3gbdt.h:203-204 p3gbdt_rules R31 (:2061)",

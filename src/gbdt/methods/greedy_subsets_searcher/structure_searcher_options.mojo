@@ -175,12 +175,8 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
             raise Error(
                 String("grow_policy=")
                 + grow_policy_name(self.policy)
-                + " has no searcher in this implementation. SymmetricTree is"
-                " gbdt/methods/greedy_subsets_searcher/"
-                "greedy_search_helper.mojo, Depthwise is"
-                " greedy_search_helper_depthwise.mojo, Lossguide is"
-                " greedy_search_helper_lossguide.mojo; EGrowPolicy::Region"
-                " is unimplemented."
+                + " has no searcher in this implementation; SymmetricTree, Depthwise"
+                " and Lossguide are grown, Region is not."
             )
         if self.max_depth < 1:
             raise Error(
@@ -225,7 +221,7 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
                 + String(self.score_function)
                 + " has no calcer in this implementation; only Cosine, NewtonCosine,"
                 " L2 and NewtonL2 are implemented (SolarL2, SatL2 and LOOL2 are"
-                " theirs at compute_scores.cu:509-546 and are not written)"
+                " not)"
             )
         if self.min_leaf_size < Float64(0.0):
             raise Error(
