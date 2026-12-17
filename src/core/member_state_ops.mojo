@@ -813,10 +813,15 @@ struct SeedRun(Movable):
     # the call is the caller's own fit of a table state (`_seed_fit`): a meta-estimator's fit is told so
     # (SEED_QUERY_TOP) and gives each of its nested fits a seed of its own (core/seed_fit_words.mojo THE RULE)
     var told: Bool
+    # the call makes copies that are fitted from their SETTINGS (`member_seed_fold_copies`: each fold's twin is made by
+    # name from them, where a stream is saved as its integer), so every value is drawn here, a search's estimator and
+    # grid too: nothing is left naming a stream for a fit on a worker
+    var whole: Bool
 
     def __init__(out self):
         self.fits = True
         self.told = False
+        self.whole = False
         self.taken = SeedTaken()
         self.temps = List[Int]()
         self.held = List[Int]()
@@ -940,7 +945,7 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
     nested handles `member_seed_end` puts back. A search over a plain estimator draws nothing here for that estimator
     or its grid: its fit admission draws one seed per fit (`_seed_per_fit`). Once per call that draws."""
     ref e = schema_estimator_ref(entry[].record.index)[]
-    var per_fit = _seed_per_fit(entry)
+    var per_fit = _seed_per_fit(entry) and not run.whole
     # the caller's own meta-estimator (`top`, whose fit is told so: `_seed_fit`) gives each nested fit its own seed; a
     # copy made inside another call draws one per fit here, as before, which its nested fits take
     var by_nested_fit = top and run.told and (per_fit or _seed_by_nested_fit(entry))
@@ -1159,6 +1164,11 @@ def member_seed_fold_copies(handle: Int, count: Int) raises -> List[Int]:
     if entry[].record.seeds == 0 or entry[].record.seeds == SEED_DRAWN:
         return copies^
     var run = SeedRun()
+    # each fold's twin is made by name from the copy's settings on a device unit (parallel/parallel_drive.mojo
+    # `par_twin_unfitted`), so the copy names no stream for it to draw from there: a search's estimator and grid are
+    # drawn here too (`SeedRun.whole`; before, a search's were skipped and every fold's search took the stream's last
+    # integer). The fits of one fold below a meta-estimator or a search take that fold's seeds (the help says so).
+    run.whole = True
     try:
         for _ in range(count):  # driver-loop: over the folds (one copy and its draws each, in fold order)
             var family = 0

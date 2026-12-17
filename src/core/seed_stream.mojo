@@ -42,7 +42,9 @@ before its workers run them. A nested meta-estimator's fit counts as one: it is 
 its own fits take theirs from a RandomStream started from that seed, so nothing below the caller's own fit draws from
 the caller's stream on a worker (a search over a Pipeline whose step names a stream: one seed per (candidate, fold) and
 the refit, each Pipeline fit's step from it). The multi-device parallel_model_selection.cross_val_score makes one copy of
-the estimator per fold, in fold order, each with its own seeds (core/member_state_ops.mojo `member_seed_fold_copies`).
+the estimator per fold, in fold order, each with its own seeds (core/member_state_ops.mojo `member_seed_fold_copies`);
+each fold's copy is fitted from its settings on a device unit, so the fits inside one fold of a meta-estimator or a
+search there take that fold's one seed per stream (the help says so).
 As in scikit-learn, where a meta-estimator sets its members' random_state from its OWN (Bagging, AdaBoost:
 `_set_random_states`), a stream a member names is never drawn: the meta-estimator's own seed decides; a Bagging whose
 member is itself a meta-estimator gives member u, for each stream below it, the u-th seed of a RandomStream started
