@@ -91,7 +91,8 @@ def _hex_digit(b: UInt8) raises -> Int:
         return v - 97 + 10
     if v >= 65 and v <= 70:  # 'A'..'F'
         return v - 65 + 10
-    raise Error("unicode_categories.tsv: bad hex digit: " + String(v))
+    raise Error("mojolearn: internal error in the tokenizer's Unicode category table: bad hex digit "
+        + String(v) + "; please report it")
 
 
 def _parse_hex(tok: StringSlice) raises -> Int:
@@ -101,7 +102,8 @@ def _parse_hex(tok: StringSlice) raises -> Int:
         v = (v << 4) | _hex_digit(b)
         n += 1
     if n == 0:
-        raise Error("unicode_categories.tsv: empty hex field")
+        raise Error("mojolearn: internal error in the tokenizer's Unicode category table: an empty hex field; "
+            + "please report it")
     return v
 
 
@@ -113,7 +115,7 @@ def builtin_unicode_classes() raises -> UnicodeClasses:
         UNICODE_TABLE_SHA256
     ) != String(UNICODE_TABLE_SHA256_PINNED):
         raise Error(
-            "unicode classes: tokenizer/impl/unicode_table_generated.mojo is unicodedata "
+            "mojolearn: internal error in the tokenizer: its Unicode class table is unicodedata "
             + String(UNICODE_TABLE_VERSION)
             + " sha256 "
             + String(UNICODE_TABLE_SHA256)
@@ -121,7 +123,7 @@ def builtin_unicode_classes() raises -> UnicodeClasses:
             + String(UNICODE_VERSION_PINNED)
             + " "
             + String(UNICODE_TABLE_SHA256_PINNED)
-            + "; rerun sh tools/tokenizer/gen_unicode_table.sh and rebuild"
+            + " (a build from another table); please report it"
         )
     return parse_unicode_classes(
         String(UNICODE_TABLE_TEXT), String("unicode_table_generated")
