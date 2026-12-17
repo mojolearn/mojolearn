@@ -641,6 +641,20 @@
      "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [1.0, 2.5, 0.0, 0.75, 1.0, 2.5, 0.0, 0.75, 1.0, 2.5, 0.0, 0.75]}]},
                {"method": "predict_proba", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
 
+    {"lane": "identity.trees-rf-best-first", "profile": "identity",
+     "note": "RandomForestClassifier(n_estimators=4, max_leaf_nodes=3, random_state=7): each tree grown best first to three leaves (ensemble/best_first.mojo: the key, the tie rule, the frontier); the fitted forest digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_leaf_nodes": 3, "random_state": 7}, "fixture": "shared"},
+
+    {"lane": "identity.trees-rf-best-first.weighted_reg", "profile": "identity",
+     "note": "RandomForestRegressor(n_estimators=4, max_leaf_nodes=4, bootstrap=False, max_features=0.6, random_state=7) fitted with per-row sample_weight (the weighted objective), best first; the fitted forest digested. Tamper: the fit's first X word.",
+     "estimator": "RandomForestRegressor", "construct": {"n_estimators": 4, "max_leaf_nodes": 4, "bootstrap": false, "max_features": 0.6, "random_state": 7}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [1.0, 2.5, 0.5, 0.75, 1.0, 2.5, 0.5, 0.75, 1.0, 2.5, 0.5, 0.75]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.trees-dt-best-first", "profile": "identity",
+     "note": "DecisionTreeClassifier(max_leaf_nodes=3, criterion='entropy', random_state=5), splitter='best': one tree grown best first to three leaves; the fitted tree digested.",
+     "estimator": "DecisionTreeClassifier", "construct": {"max_leaf_nodes": 3, "criterion": "entropy", "random_state": 5}, "fixture": "shared"},
+
     {"lane": "identity.trees-et-deviance", "old_case": "trees.py:trees-et-deviance", "profile": "identity",
      "note": "ExtraTreesRegressor(criterion='poisson', n_estimators=8, max_depth=8, random_state=7) on a strictly positive target: the Poisson deviance criterion; the fitted forest digested.",
      "estimator": "ExtraTreesRegressor", "construct": {"criterion": "poisson", "n_estimators": 8, "max_depth": 8, "random_state": 7}, "fixture": "positive_y"},
