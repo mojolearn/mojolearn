@@ -24,7 +24,8 @@ GPT-2 pattern, the ByteLevel decoder, no post_processor. The ids, worked by hand
                                 the check tells from 256, 0, 256.
   test_encode_batch_nul         encode_batch of the four texts (three holding NUL and one without) gives every text's
                                 ids back to back (0 256 256 0 256 256 0 256) and counts 2 3 2 1, equal to the four
-                                single calls.
+                                single calls; the Mojo API's typed Tokenizer.encode_batch(texts) (its texts a
+                                List[String], a text holding NUL sent as a TREE leaf) gives the same.
   test_decode_empty_and_hole    the file loads (its "" entry is a hole: no text gives it, it decodes to nothing);
                                 decode of 97 257 98 is 'ab' and of 257 alone ''; decode of 256 0 256 is 'he' NUL 'he'
                                 and of 256 0 is 'he' NUL: the text the core answers (ONE rank-0 TEXT value, its bytes
@@ -47,8 +48,9 @@ from native.parity_c_common import Block, field_at, kw_text, ints1, call0
 from native.parity_c_common2 import (
     scratch_dir, drop_dir, lm_write_tokenizer_json, method_call, i64_bytes, same_bytes, utf8_bytes, RESULT_DTYPE_TEXT,
 )
-from mojo_api.values import MemberMatrix
-from mojo_api.member import TreeValue
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.member import TreeValue, named_text
+from mojo_api.estimators_generated import Tokenizer
 from mojo_api.capi_extern import MEMBER_I64, MEMBER_I32, MEMBER_F64, MEMBER_U8
 
 comptime _PRE = "{\"type\": \"ByteLevel\", \"add_prefix_space\": false, \"trim_offsets\": true, \"use_regex\": true}"
@@ -194,6 +196,14 @@ def test_encode_batch_nul() raises:
                     singles.append(one[i])
             _require_ids(singles, flat, "the single calls, back to back")
             _ = len(wants)
+            # the same batch through the Mojo API's typed method: `texts` its first argument, a List[String] (it had
+            # no `texts` before the schema stated a list's items: encode_batch could not be called from Mojo)
+            var keys: List[String] = [String("path"), String("device")]
+            var values: List[SchemaValue] = [named_text(directory), named_text(String("cpu"))]
+            var typed = Tokenizer.from_pretrained(keys^, values^)
+            var answer = typed.encode_batch(texts, add_special_tokens=Optional[Bool](False))
+            _require_ids(answer.ints(String("ids")), flat, "the typed encode_batch's ids")
+            _require_ids(answer.ints(String("counts")), counts, "the typed encode_batch's counts")
         finally:
             pb_free(tok)
     finally:

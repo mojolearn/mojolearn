@@ -28,6 +28,47 @@ func TestFoldPairsAreOneTree(t *testing.T) {
 	}
 }
 
+// LISTS OF ID LISTS (2026-12-17; a list param whose schema items are "integer_lists": a tokenizer's decode_batch
+// batch): ONE TREE, a LIST of LISTs of INT leaves, every id exact and each list its own length (an empty one too); a
+// [][]int64 field of a typed struct is sent the same way. Worked by hand: [[256], [], [97, 0, 98]] is 8 nodes in
+// pre-order, LIST(3) LIST(1) INT 256 LIST(0) LIST(3) INT 97 INT 0 INT 98 (MOJOLEARN_TREE_LIST 20, MOJOLEARN_VALUE_INT
+// 0, a node's words kind | count << 8 and its exact value). The planted fault, the ids as one flat list (what a
+// []float64 argument sent), is told apart: 5 nodes, not 8.
+func TestIntegerListsAreOneTree(t *testing.T) {
+	words := func(v Value) (int64, []int64) {
+		p, err := pack([]string{"batch"}, []Value{v})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer p.free()
+		if int64(p.kinds[0]) != 16 || p.handles[0] == nil {
+			t.Fatalf("kind %d; want a TREE (16)", p.kinds[0])
+		}
+		n := int64(p.integers[0])
+		got := unsafe.Slice((*int64)(unsafe.Pointer(p.handles[0])), 2*n)
+		return n, append([]int64(nil), got...)
+	}
+	n, got := words(IntegerLists([]int64{256}, []int64{}, []int64{97, 0, 98}))
+	want := []int64{20 | 3<<8, 0, 20 | 1<<8, 0, 0, 256, 20, 0, 20 | 3<<8, 0, 0, 97, 0, 0, 0, 98}
+	if n != 8 || !reflect.DeepEqual(got, want) {
+		t.Errorf("decode_batch tree: %d nodes %v; want 8 nodes %v", n, got, want)
+	}
+	if flat, _ := words(ValueList(Int(256), Int(97), Int(0), Int(98))); flat == n {
+		t.Error("the ids as one flat list give the same tree: the check is blind")
+	}
+	type args struct {
+		Batch Opt[[][]int64] `ml:"batch"`
+	}
+	s := paramSetOf(reflect.TypeOf(args{}))
+	if s.err != nil || len(s.fields) != 1 || s.fields[0].kind != paramIntegerLists {
+		t.Fatalf("a [][]int64 field: %v %+v; want one field of kind [][]int64", s.err, s.fields)
+	}
+	opts, err := structOptions(s, reflect.ValueOf(args{Batch: Some([][]int64{{256}, {}, {97, 0, 98}})}))
+	if err != nil || len(opts) != 1 || !reflect.DeepEqual(opts[0].value, IntegerLists([]int64{256}, []int64{}, []int64{97, 0, 98})) {
+		t.Errorf("the field sent %#v, %v; want the same TREE as IntegerLists", opts, err)
+	}
+}
+
 // THE TYPED PARAMETER STRUCT (lane go-api, brief go-typed): the struct type is read once into its packed form; a field
 // not given is not sent, NoneOf sends None, a []float64 is sent untyped in a constructor and in a method's Args alike
 // (lane adopt-go-cpp, core-forms B5: the core chooses its kind), Set / Arg by name take the field's kind, and a struct
