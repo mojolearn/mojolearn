@@ -10,14 +10,19 @@ that score); `unk_id` (or null); `byte_fallback` (false when absent). The
 format has no key for joining unknown characters: the library always joins
 them (its `fuse_unk`), and so does this module.
 
-THE SEARCH (`unigram_encode_piece`), one piece at a time. best[0] = 0; for
+THE SEARCH (`unigram_encode_piece`), one piece at a time: the library's
+`encode_optimized` (tokenizers 0.22.2 models/unigram/model.rs:240), the form
+every loaded model uses (`is_optimized` is set true at model.rs:126 and no
+key of the format changes it; `fuse_unk` likewise at :125). best[0] = 0; for
 every character start p from left to right, every token that the text at p
 begins with, shortest first, gives best[p] + its score to its end; when no
 token is exactly the one character at p, the unknown token gives best[p] +
 (the lowest score of the vocabulary - 10) to the character's end. An end takes
 a candidate only when it has none yet or the candidate is STRICTLY larger, so
 of equal sums the one from the earliest start stays. Back from the end, a run
-of unknown characters is one text: the vocabulary's id for that whole text
+of unknown characters is one text (a match of the unknown token's own text
+joins it too: the library joins every step whose id is unk_id): the
+vocabulary's id for that whole text
 when it has one, else with `byte_fallback` the ids of `<0xXX>` for its bytes
 when every one is in the vocabulary, else `unk_id`. A piece that needs the
 unknown token of a model without one is refused, as the library refuses it.
@@ -197,10 +202,13 @@ struct Unigram(Copyable, Movable):
 
 
 def unigram_score(token: String) raises -> Float64:
-    """A JSON number's text as the library's reader (serde_json without
-    `float_roundtrip`) makes it a Float64: the digits as one UInt64 (the
-    digits past its range ignored), rounded to Float64, then one multiply or
-    divide by the power of ten."""
+    """A JSON number's text as the library's reader makes it a Float64: the
+    digits as one UInt64 (the digits past its range ignored), rounded to
+    Float64, then one multiply or divide by the power of ten. The reader is
+    serde_json 1.0.145 (the Python package's Cargo.lock) without the feature
+    `float_roundtrip` (tokenizers' Cargo.toml and bindings/python/Cargo.toml
+    name none), so its de.rs `f64_from_parts` is this form, not a correctly
+    rounded one."""
     var src = token.as_bytes()
     var n = len(src)
     var p = 0
@@ -216,6 +224,9 @@ def unigram_score(token: String) raises -> Float64:
         var c = Int(src[p])
         if c == 46 and not point:
             point = True
+            # serde_json 1.0.145 `parse_long_integer` hands the point to `parse_decimal`, which tries the next
+            # digits again: a fraction digit that still fits joins the integer (the digits it skipped stay counted)
+            full = False
         elif c >= 48 and c <= 57:
             seen = True
             var d = UInt64(c - 48)
