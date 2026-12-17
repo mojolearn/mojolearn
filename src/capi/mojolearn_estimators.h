@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 445
+#define MOJOLEARN_ESTIMATOR_COUNT 443
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 819029029054443218LL
+#define MOJOLEARN_SCHEMA_HASH 788968162977289930LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9939,66 +9939,6 @@
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]) -> self
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * MinMaxScaler attributes:
- *   n_features_in_         mojolearn_member_shape features scalar I64
- *   n_samples_seen_        MOJOLEARN_BLOCK_SCALARS scalar F64
- *   data_min_              MOJOLEARN_BLOCK_FAMILY [d] F32
- *   data_max_              MOJOLEARN_BLOCK_FAMILY [d] F32
- *   data_range_            MOJOLEARN_BLOCK_FAMILY [d] F32
- *   scale_                 MOJOLEARN_BLOCK_FAMILY [d] F32
- *   min_                   MOJOLEARN_BLOCK_FAMILY [d] F32
- *   clip_                  MOJOLEARN_BLOCK_FAMILY+3 scalar F64
- *   feature_range_         MOJOLEARN_BLOCK_FAMILY+5 [2] F64
- *   numeric_mode_          MOJOLEARN_BLOCK_FAMILY+4 scalar text
- */
-
-#define MOJOLEARN_EST_HOSTSTANDARDSCALER "HostStandardScaler"
-#define MOJOLEARN_EST_HOSTSTANDARDSCALER_FAMILY MOJOLEARN_FAMILY_SCALER
-#define MOJOLEARN_EST_HOSTSTANDARDSCALER_KIND 0
-#define MOJOLEARN_EST_HOSTSTANDARDSCALER_PARAMS 5
-#define MOJOLEARN_EST_HOSTSTANDARDSCALER_DEVICES 3
-#define MOJOLEARN_EST_HOSTSTANDARDSCALER_MODES 3
-/* HostStandardScaler parameters:
- *   copy                       ignored                fit       default true
- *   with_mean                  truthy                 fit       default true
- *   with_std                   truthy                 fit       default true
- *   numeric_mode               mode                   fit       default "identical"
- *   device                     device                 construct default "cpu"
- * HostStandardScaler methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d], *, copy=null) -> F32[n,d]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], sample_weight:F32[n]?) -> F32[n,d]
- *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d], *, copy=null) -> F32[n,d]
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
- *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
- * HostStandardScaler attributes:
- *   n_features_in_         mojolearn_member_shape features scalar I64
- *   mean_                  MOJOLEARN_BLOCK_FAMILY [d] F32
- *   var_                   MOJOLEARN_BLOCK_FAMILY [d] F32
- *   scale_                 MOJOLEARN_BLOCK_FAMILY [d] F32
- *   n_samples_seen_        MOJOLEARN_BLOCK_FAMILY+6 scalar I64
- *   numeric_mode_          MOJOLEARN_BLOCK_FAMILY+4 scalar text
- */
-
-#define MOJOLEARN_EST_HOSTMINMAXSCALER "HostMinMaxScaler"
-#define MOJOLEARN_EST_HOSTMINMAXSCALER_FAMILY MOJOLEARN_FAMILY_SCALER
-#define MOJOLEARN_EST_HOSTMINMAXSCALER_KIND 1
-#define MOJOLEARN_EST_HOSTMINMAXSCALER_PARAMS 5
-#define MOJOLEARN_EST_HOSTMINMAXSCALER_DEVICES 3
-#define MOJOLEARN_EST_HOSTMINMAXSCALER_MODES 3
-/* HostMinMaxScaler parameters:
- *   copy                       ignored                fit       default true
- *   clip                       truthy                 fit       default false
- *   numeric_mode               mode                   fit       default "identical"
- *   feature_range              numbers                fit       default [0, 1]
- *   device                     device                 construct default "cpu"
- * HostMinMaxScaler methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,d]
- *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]) -> self
- *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
- * HostMinMaxScaler attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_samples_seen_        MOJOLEARN_BLOCK_SCALARS scalar F64
  *   data_min_              MOJOLEARN_BLOCK_FAMILY [d] F32

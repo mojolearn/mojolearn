@@ -216,7 +216,6 @@ test_host_only_verifier.py	0	ok	11.6	200	-	logs/test_host_only_verifier.py.log
 test_host_path_resolution.py	0	ok	2.4	150	-	logs/test_host_path_resolution.py.log
 test_host_projection_native.py	0	ok	17.8	1685	682	logs/test_host_projection_native.py.log
 test_host_radius_bindings.py	0	ok	8.0	1639	682	logs/test_host_radius_bindings.py.log
-test_host_scaler_training_native.py	0	ok	8.8	1638	682	logs/test_host_scaler_training_native.py.log
 test_host_surface.py	1	failed	136.2	385	-	logs/test_host_surface.py.log
 test_host_svc_native.py	0	ok	41.9	1691	682	logs/test_host_svc_native.py.log
 test_host_svr_native.py	0	ok	17.3	1684	682	logs/test_host_svr_native.py.log

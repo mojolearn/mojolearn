@@ -12,9 +12,6 @@
 //! `forward_tensor`, Python's second `forward`), else the later one takes a trailing `_`, as does a core name that
 //! is Rust's own `clone`; its doc says so.
 //!
-//! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//!   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//!   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #![forbid(unsafe_code)]
 // the naming rule keeps a Python class name as it is (PCA, TSNE)
 #![allow(clippy::upper_case_acronyms)]
@@ -32,7 +29,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 819029029054443218;
+pub const SCHEMA_HASH: i64 = 788968162977289930;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {

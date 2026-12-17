@@ -4,10 +4,6 @@
 // The estimators of the Go adapter and the data its runtime (runtime.go) reads.
 // Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//
 // NAMES: a generated method or accessor keeps the core's name (Pascal of Python's). The model's own methods
 // (Release, ToSavedState, IdentityDigest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so
 // that no core name meets them. Two core names of one type that give one Go name are told apart by the core
@@ -20,7 +16,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 819029029054443218
+const schemaHash int64 = 788968162977289930
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}

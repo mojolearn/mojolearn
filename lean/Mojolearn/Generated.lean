@@ -187,8 +187,6 @@
 --   ImportedProgram.describe: the adapter's own call (a hidden method of the construction): no public method
 --   LabelEncoder.inverse_transform: its y is class codes the core does not take as labels here: encoding labels is the core's
 --   Sobol.random_base2: Lean: its argument m meets another argument or a name the wrapper uses
---   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
---   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 --   LSTMRegressor.load_state_dict: returns the model from an operation that is not a fit: the runtime has no such call
 --   LSTMClassifier.load_state_dict: returns the model from an operation that is not a fit: the runtime has no such call
 --   GRURegressor.load_state_dict: returns the model from an operation that is not a fit: the runtime has no such call

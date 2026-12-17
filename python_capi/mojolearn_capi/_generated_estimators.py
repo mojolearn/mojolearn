@@ -7,8 +7,6 @@
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-#   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   STL.seasonal: Python: the attribute seasonal has the name of a parameter or a method; offered as fit().seasonal (its DecomposeResult)
 #   STL.trend: Python: the attribute trend has the name of a parameter or a method; offered as fit().trend (its DecomposeResult)
 #   CausalLM.vendor_used: Python: the method vendor_used is the runtime's

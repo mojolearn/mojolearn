@@ -26,7 +26,7 @@ from core.member_schema_types import (
 )
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every row
-comptime SCHEMA_DECODE_STAMP = 4002046612
+comptime SCHEMA_DECODE_STAMP = 3878061636
 
 
 @no_inline
@@ -1464,120 +1464,117 @@ def schema_unpack_param(mut r: PackedReader, owner: String) raises -> SchemaPara
             _schema_set_text(r, v.req_text)
             continue
         if f == 135:
-            _schema_set_flag(r, v.alias_fixed)
-            continue
-        if f == 136:
             _schema_set_flag(r, v.hook_default)
             continue
-        if f == 137:
+        if f == 136:
             _schema_set_int_add(r, v.est_roles)
             continue
-        if f == 138:
+        if f == 137:
             _schema_set_text(r, v.est_role_text)
             continue
-        if f == 139:
+        if f == 138:
             _schema_set_text_add(r, v.est_needs)
             continue
-        if f == 140:
+        if f == 139:
             _schema_set_text_add(r, v.est_need_texts)
             continue
-        if f == 141:
+        if f == 140:
             _schema_set_text(r, v.est_default_name)
             continue
-        if f == 142:
+        if f == 141:
             _schema_set_text_add(r, v.est_default_keys)
             continue
-        if f == 143:
+        if f == 142:
             v.est_default_values.append(schema_unpack_value(r, owner))
             continue
-        if f == 144:
+        if f == 143:
             _schema_set_flag(r, v.est_prefit)
             continue
-        if f == 145:
+        if f == 144:
             _schema_set_int(r, v.est_prefit_when)
             continue
-        if f == 146:
+        if f == 145:
             _schema_set_flag(r, v.est_named)
             continue
-        if f == 147:
+        if f == 146:
             _schema_set_flag(r, v.est_allow_drop)
             continue
-        if f == 148:
+        if f == 147:
             _schema_set_flag(r, v.est_allow_passthrough)
             continue
-        if f == 149:
+        if f == 148:
             _schema_set_flag(r, v.grid_distributions)
             continue
-        if f == 150:
+        if f == 149:
             _schema_set_flag(r, v.scorer_multi)
             continue
-        if f == 151:
+        if f == 150:
             _schema_set_flag(r, v.tensor_list)
             continue
-        if f == 152:
+        if f == 151:
             _schema_set_flag(r, v.tensor_scalar_list)
             continue
-        if f == 153:
+        if f == 152:
             _schema_set_int(r, v.est_fitted)
             continue
-        if f == 154:
+        if f == 153:
             _schema_set_int(r, v.path)
             continue
-        if f == 155:
+        if f == 154:
             _schema_set_flag(r, v.takes_bytes)
             continue
-        if f == 156:
+        if f == 155:
             _schema_set_flag(r, v.one_text)
             continue
-        if f == 157:
+        if f == 156:
             _schema_set_flag(r, v.settable)
             continue
-        if f == 158:
+        if f == 157:
             _schema_set_int(r, v.state_word)
             continue
-        if f == 159:
+        if f == 158:
             _schema_set_int(r, v.handle_option)
             continue
-        if f == 160:
+        if f == 159:
             _schema_set_int(r, v.delivered_by)
             continue
-        if f == 161:
+        if f == 160:
             _schema_set_int(r, v.est_family)
             continue
-        if f == 162:
+        if f == 161:
             _schema_set_text_add(r, v.est_kinds)
             continue
-        if f == 163:
+        if f == 162:
             _schema_set_flag(r, v.keep_value)
             continue
-        if f == 164:
+        if f == 163:
             _schema_set_flag(r, v.json_text)
             continue
-        if f == 165:
+        if f == 164:
             _schema_set_flag(r, v.tree_structure)
             continue
-        if f == 166:
+        if f == 165:
             _schema_set_int(r, v.untyped_rule)
             continue
-        if f == 167:
+        if f == 166:
             _schema_set_int(r, v.untyped_parts)
             continue
-        if f == 168:
+        if f == 167:
             _schema_set_text(r, v.dict_lift)
             continue
-        if f == 169:
+        if f == 168:
             _schema_set_flag(r, v.positions)
             continue
-        if f == 170:
+        if f == 169:
             _schema_set_flag(r, v.numbers_tuple)
             continue
-        if f == 171:
+        if f == 170:
             _schema_set_text(r, v.positions_text)
             continue
-        if f == 172:
+        if f == 171:
             _schema_set_flag(r, v.positions_keys)
             continue
-        if f == 173:
+        if f == 172:
             var entry = r.next_pooled()
             var mask = entry.next_int()
             for k in range(SCHEMA_VALUE_KINDS):  # small-loop(the value kinds: ten)

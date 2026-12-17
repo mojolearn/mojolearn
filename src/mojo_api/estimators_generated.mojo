@@ -47,8 +47,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TransformerDecodeSession.decode: outputs of form rows through call_named: no Mojo form here yet
    TransformerDecodeSession.forward: outputs of form rows through call_named: no Mojo form here yet
    Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
-   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
    LSTMRegressor.fit: outputs of form self through call_named: no Mojo form here yet
    LSTMRegressor.partial_fit: outputs of form self through call_named: no Mojo form here yet
    LSTMRegressor.predict: outputs of form rows through call_named: no Mojo form here yet
@@ -891,7 +889,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 819029029054443218
+comptime MOJO_API_SCHEMA_HASH = 788968162977289930
 
 
 trait MojolearnModel:

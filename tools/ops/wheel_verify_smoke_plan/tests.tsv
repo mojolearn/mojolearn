@@ -170,7 +170,6 @@ test_host_only_verifier.py	0	ok	1.3	204
 test_host_path_resolution.py	0	ok	1.3	148
 test_host_projection_native.py	0	ok	7.8	164
 test_host_radius_bindings.py	0	ok	0.9	149
-test_host_scaler_training_native.py	0	ok	1.6	140
 test_host_surface.py	0	ok	14.1	245
 test_host_svc_native.py	0	ok	15.5	172
 test_host_svr_native.py	0	ok	4.9	169

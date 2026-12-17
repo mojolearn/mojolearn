@@ -1405,9 +1405,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 445;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 443;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 819029029054443218;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 788968162977289930;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -5358,30 +5358,6 @@ pub const MOJOLEARN_EST_MINMAXSCALER_PARAMS: i64 = 5;
 pub const MOJOLEARN_EST_MINMAXSCALER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_MINMAXSCALER_MODES` of the header.
 pub const MOJOLEARN_EST_MINMAXSCALER_MODES: i64 = 3;
-/// `#define MOJOLEARN_EST_HOSTSTANDARDSCALER` of the header.
-pub const MOJOLEARN_EST_HOSTSTANDARDSCALER: &CStr = c"HostStandardScaler";
-/// `#define MOJOLEARN_EST_HOSTSTANDARDSCALER_FAMILY` of the header.
-pub const MOJOLEARN_EST_HOSTSTANDARDSCALER_FAMILY: i64 = MOJOLEARN_FAMILY_SCALER;
-/// `#define MOJOLEARN_EST_HOSTSTANDARDSCALER_KIND` of the header.
-pub const MOJOLEARN_EST_HOSTSTANDARDSCALER_KIND: i64 = 0;
-/// `#define MOJOLEARN_EST_HOSTSTANDARDSCALER_PARAMS` of the header.
-pub const MOJOLEARN_EST_HOSTSTANDARDSCALER_PARAMS: i64 = 5;
-/// `#define MOJOLEARN_EST_HOSTSTANDARDSCALER_DEVICES` of the header.
-pub const MOJOLEARN_EST_HOSTSTANDARDSCALER_DEVICES: i64 = 3;
-/// `#define MOJOLEARN_EST_HOSTSTANDARDSCALER_MODES` of the header.
-pub const MOJOLEARN_EST_HOSTSTANDARDSCALER_MODES: i64 = 3;
-/// `#define MOJOLEARN_EST_HOSTMINMAXSCALER` of the header.
-pub const MOJOLEARN_EST_HOSTMINMAXSCALER: &CStr = c"HostMinMaxScaler";
-/// `#define MOJOLEARN_EST_HOSTMINMAXSCALER_FAMILY` of the header.
-pub const MOJOLEARN_EST_HOSTMINMAXSCALER_FAMILY: i64 = MOJOLEARN_FAMILY_SCALER;
-/// `#define MOJOLEARN_EST_HOSTMINMAXSCALER_KIND` of the header.
-pub const MOJOLEARN_EST_HOSTMINMAXSCALER_KIND: i64 = 1;
-/// `#define MOJOLEARN_EST_HOSTMINMAXSCALER_PARAMS` of the header.
-pub const MOJOLEARN_EST_HOSTMINMAXSCALER_PARAMS: i64 = 5;
-/// `#define MOJOLEARN_EST_HOSTMINMAXSCALER_DEVICES` of the header.
-pub const MOJOLEARN_EST_HOSTMINMAXSCALER_DEVICES: i64 = 3;
-/// `#define MOJOLEARN_EST_HOSTMINMAXSCALER_MODES` of the header.
-pub const MOJOLEARN_EST_HOSTMINMAXSCALER_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_MAKESCORER` of the header.
 pub const MOJOLEARN_EST_MAKESCORER: &CStr = c"make_scorer";
 /// `#define MOJOLEARN_EST_MAKESCORER_FAMILY` of the header.

@@ -22,8 +22,6 @@
 #   NAdam.bind_params: writes params in place: R writes no caller's array in place
 #   GradScaler.unscale_: writes grads in place: R writes no caller's array in place
 #   GradScaler.step: writes params, grads in place: R writes no caller's array in place
-#   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   chem.morgan_fingerprint.atom_ptr: LEFT: a C-only part of molecules: R passes molecules whole and the core reads no separate atom_ptr from R
 #   chem.morgan_fingerprint.atomic_num: LEFT: a C-only part of molecules: R passes molecules whole and the core reads no separate atomic_num from R
 #   chem.morgan_fingerprint.formal_charge: LEFT: a C-only part of molecules: R passes molecules whole and the core reads no separate formal_charge from R
@@ -716,7 +714,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "819029029054443218"
+.ml_schema_hash <- "788968162977289930"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)

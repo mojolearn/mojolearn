@@ -6,8 +6,6 @@
 # when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-#   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   Cholesky.profile_jitter: Julia: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
 #   FeatureUnion.named_transformers: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
 #   ColumnTransformer.named_transformers_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
