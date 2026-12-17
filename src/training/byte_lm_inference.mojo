@@ -27,9 +27,10 @@ and, by the identical contract, the CPU column's (verify: identity.byte-lm-infer
 twins on every GPU column).
 
 LIFETIME: `byte_inference_open` (operation 13) returns the address of a heap session; the member's state owns it
-(training/byte_lm_member.mojo LmInferenceCell.session) and frees it with `byte_inference_close` (operation 16) when
-the state is freed or its parameters are replaced. One caller uses a state at a time (capi/mojolearn_core.h
-THREADS), as with the cell's other kept buffers.
+(training/byte_lm_member.mojo LmInferenceCell.device, a ByteCoreInference) and frees it with `byte_inference_close`
+(operation 16) when the state is freed, its parameters are replaced or it is closed (the next call opens a new one).
+One caller uses a state at a time (capi/mojolearn_core.h THREADS), as with the cell's other kept buffers; every
+operation runs under the device-work lock (member_call's, or the close's own: a free takes no other lock).
 
 SECOND BINARY: compiled into every GPU column's library (its trainer dispatch, training/byte_lm_native_dispatch.mojo).
 Each session is its caller's heap object, so two libraries never share one; the one process-wide word is the upload
@@ -43,7 +44,9 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import neural_ctx
 from core.device_scan import device_first_token_oob
-from training.byte_lm_config import ByteConfig
+from training.byte_lm_config import ByteConfig, byte_loss_unignored
+from core.nan_canon import NAN_CANON_BITS
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from training.byte_lm import (
     byte_dims, _block_weights_dev, _param_dev_view, byte_require_tokens_device, _require_profile,
     _byte_validate_allocations,
@@ -203,8 +206,15 @@ def byte_inference_close(address: Int) raises:
     if address == 0:
         raise Error("byte LM inference: close takes one open session")
     var owner = _SessionPtr(unsafe_from_address=address)
+    # audit w452a: THE DEVICE-WORK LOCK around the frees and the wait on the process context (core/device_work_lock.mojo;
+    # the trainer's session entry holds it the same way, training/byte_lm_session_entry.mojo). A model's free
+    # (mojolearn_member_free takes no lock: core/process_lock.mojo) reached this with none held, so freeing one model
+    # while another thread ran a model on the same context enqueued and waited beside that thread's work. A nested
+    # level when the caller already holds it (close, load_parameters: inside member_call)
+    var hold = DeviceWorkHold(device_work_entry())
     owner.unsafe_deinit_pointee()
     owner.free()
+    hold.give()
 
 
 def byte_inference_logits(address: Int, tokens: Int, output: Int, lengths_address: Int, answer: Int, batch: Int,
@@ -249,8 +259,10 @@ def byte_inference_loss(address: Int, tokens: Int, loss_out: Int, config: ByteCo
     shape on the session's parameters, written as one float32 to `loss_out` (module note: the forward, the trainer's
     head and loss, no optimizer state; the inputs and targets split on their way up, as the trainer splits them,
     `afn_upload_ids`; the inputs refused on the device outside the vocabulary, the targets by the cross-entropy, which
-    ignores -100 as the CPU column does, or both strictly for the chunked head). A non-finite loss is refused (the
-    trainer's evaluate's rule). The loss scratch is built at the first loss and kept. Returns 1."""
+    ignores -100 as the CPU column does and divides by the targets it does not ignore, or both strictly for the chunked
+    head). A batch whose every target is -100 answers NaN (the one NaN word) on every column and either head; a
+    non-finite loss is answered, as the CPU column answers it. The loss scratch is built at the first loss and kept.
+    Returns 1."""
     var s = _session(address, config)
     _require_profile()
     _byte_validate_allocations(config)
@@ -262,6 +274,14 @@ def byte_inference_loss(address: Int, tokens: Int, loss_out: Int, config: ByteCo
     var cells: List[Int] = [count, 1]
     _validate_slot_table(slots, cells, 1)
     var ids = _read_ids(tokens, count)
+    # audit w452a (Andrew, 2026-12-17): THE MEAN'S DIVISOR is the count of targets not ignored (-100), as the CPU
+    # column's oracle divides (`ce_divisor(MEAN, ce_count(targets))`); was the row count m, so a batch with an ignored
+    # target gave a GPU loss m / count times smaller than the CPU column's. A batch whose every target is ignored has
+    # the loss NaN on every column (PyTorch's answer), the one NaN word, and runs nothing
+    var unignored = byte_loss_unignored(ids, batch, length)
+    if unignored == 0:
+        _write_loss(loss_out, bitcast[DType.float32](NAN_CANON_BITS))
+        return 1
     ref ctx = s[].ctx.value()
     if not s[].loss:
         s[].loss = ByteLossScratch(ctx, config)
@@ -289,10 +309,11 @@ def byte_inference_loss(address: Int, tokens: Int, loss_out: Int, config: ByteCo
             s[].lm_w, sc.fwd.head_ws, m, vocab, config.d_model, OP_NT)
         identical_ce_forward_into(ctx, sc.ce_max, sc.ce_shift, sc.ce_expo, sc.ce_denom, sc.ce_logdenom,
             sc.ce_logp_target, sc.ce_nll, sc.ce_logp, sc.ce_logp_sum, sc.ce_smooth, sc.ce_row, sc.ce_total,
-            sc.ce_loss, sc.fwd.logits, sc.targets, sc.ce_ones, sc.ce_ws, m, m, CeConfig.causal_lm(vocab))
+            sc.ce_loss, sc.fwd.logits, sc.targets, sc.ce_ones, sc.ce_ws, m, unignored, CeConfig.causal_lm(vocab))
     var losses = download_f32(ctx, sc.ce_loss, 1)  # waits for the loss
     _ = len(ids)  # read by the uploads: alive past their wait (AGENTS.md part 6)
-    if (bitcast[DType.uint32](losses[0]) & UInt32(0x7F800000)) == UInt32(0x7F800000):
-        raise Error("byte LM: nonfinite returned loss")
+    # audit w452a: a non-finite loss is ANSWERED, as the CPU column's host loss answers it (training/byte_lm_host.mojo
+    # `byte_host_loss`, no refusal); was refused here (the trainer evaluate's rule, which keeps its own refusal on both
+    # columns). Its NaN word is made the one word by the member (training/byte_lm_member.mojo `_inference_query`)
     _write_loss(loss_out, losses[0])
     return 1

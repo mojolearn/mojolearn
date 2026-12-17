@@ -1,0 +1,13 @@
+diff --git a/training/byte_lm_inference.mojo b/training/byte_lm_inference.mojo
+index f9e47b10f7..f16f282021 100644
+--- a/training/byte_lm_inference.mojo
++++ b/training/byte_lm_inference.mojo
+@@ -300,7 +300,7 @@ def byte_inference_loss(address: Int, tokens: Int, loss_out: Int, config: ByteCo
+             s[].lm_w, sc.fwd.head_ws, m, vocab, config.d_model, OP_NT)
+         identical_ce_forward_into(ctx, sc.ce_max, sc.ce_shift, sc.ce_expo, sc.ce_denom, sc.ce_logdenom,
+             sc.ce_logp_target, sc.ce_nll, sc.ce_logp, sc.ce_logp_sum, sc.ce_smooth, sc.ce_row, sc.ce_total,
+-            sc.ce_loss, sc.fwd.logits, sc.targets, sc.ce_ones, sc.ce_ws, m, unignored, CeConfig.causal_lm(vocab))
++            sc.ce_loss, sc.fwd.logits, sc.targets, sc.ce_ones, sc.ce_ws, m, m, CeConfig.causal_lm(vocab))  # SABOTAGE: the MEAN over the rows, ignored ones counted
+     var losses = download_f32(ctx, sc.ce_loss, 1)  # waits for the loss
+     _ = len(ids)  # read by the uploads: alive past their wait (AGENTS.md part 6)
+     # audit w452a: a non-finite loss is ANSWERED, as the CPU column's host loss answers it (training/byte_lm_host.mojo

@@ -36,7 +36,7 @@ from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace
-from training.byte_lm_config import ByteConfig
+from training.byte_lm_config import ByteConfig, byte_nonfinite_logit_text
 from training.byte_lm import (
     ByteTrainer,
     _bind_emb_head,
@@ -316,8 +316,7 @@ def _logits_blocks_enqueue(
 
 
 def _raise_nonfinite_logit(i: Int) raises:
-    raise Error("byte LM logits: non-finite logit at flat index " + String(i)
-                + "; the training diverged: lower the learning rate or check the inputs")
+    raise Error(byte_nonfinite_logit_text(i))  # (one text on every column: training/byte_lm_config.mojo)
 
 
 #: What a logits call answers (`_logits_answer`; the trainer dispatch's operations 2, 6, 7 and 14: the ABI's words,
@@ -377,14 +376,19 @@ def _logits_answer(ctx: DeviceContext, mut sc: ByteLogitsScratch, batch: Int, le
     timing_tick(ctx, ton, tk, "logits.scan")
     if bad >= 0:
         _raise_nonfinite_logit(bad)
-    var lengths_dev = ctx.enqueue_create_buffer[DType.int32](batch if ragged else 1)
+    # audit w452a (hot path): the lengths' device buffer only for a ragged batch (was one device allocation on every
+    # call, a one-word buffer when no lengths were given)
+    var lengths_dev = Optional[DeviceBuffer[DType.int32]]()
     if ragged:
-        ctx.enqueue_copy(dst_buf=lengths_dev, src_ptr=lengths.unsafe_ptr())
+        var held_lengths = ctx.enqueue_create_buffer[DType.int32](batch)
+        ctx.enqueue_copy(dst_buf=held_lengths, src_ptr=lengths.unsafe_ptr())
+        lengths_dev = held_lengths^
     if mode == BYTE_ANSWER_NEXT:
         var picked = ctx.enqueue_create_buffer[DType.int32](batch)
         if ragged:
             ctx.enqueue_function[byte_next_byte_rows_kernel](
-                picked.unsafe_ptr(), sc.logits.unsafe_ptr(), lengths_dev.unsafe_ptr(), Int32(length), Int32(vocab),
+                picked.unsafe_ptr(), sc.logits.unsafe_ptr(), lengths_dev.value().unsafe_ptr(), Int32(length),
+                Int32(vocab),
                 grid_dim=(batch, 1, 1), block_dim=(BYTE_NEXT_TPB, 1, 1),
             )
         else:
@@ -401,7 +405,7 @@ def _logits_answer(ctx: DeviceContext, mut sc: ByteLogitsScratch, batch: Int, le
         return batch
     if ragged:
         ctx.enqueue_function[byte_logits_ragged_kernel](
-            sc.logits.unsafe_ptr(), lengths_dev.unsafe_ptr(), Int32(length), Int32(vocab), Int32(cells),
+            sc.logits.unsafe_ptr(), lengths_dev.value().unsafe_ptr(), Int32(length), Int32(vocab), Int32(cells),
             grid_dim=((cells + BYTE_RAGGED_TPB - 1) // BYTE_RAGGED_TPB, 1, 1), block_dim=(BYTE_RAGGED_TPB, 1, 1),
         )
     var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=destination)

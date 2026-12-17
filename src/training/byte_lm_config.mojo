@@ -206,3 +206,32 @@ def byte_lm_arithmetic_suffix() -> String:
     # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
     var attention_version = String("")
     return neural_arithmetic_suffix() + loss_version + gemm_version + attention_version
+
+
+# ---- the words and counts both columns share (audit w452a, 2026-12-17)
+
+#: The target id a byte LM loss ignores (training/checks/loss_contract.mojo IGNORE_INDEX_DEFAULT, the causal LM's
+#: own; written here so this host leaf imports no loss module).
+comptime BYTE_LOSS_IGNORE = -100
+
+
+def byte_loss_unignored(ids: List[Int32], batch: Int, length: Int) -> Int:
+    """The targets of ids `[batch, length + 1]` (each row's positions 1..length) that are not BYTE_LOSS_IGNORE: the
+    MEAN's divisor of the causal LM loss (training/checks/loss_contract.mojo `ce_divisor`, contract 5.5: a host
+    integer), counted where both columns split the ids. 0: every target is ignored, and the loss is NaN on every
+    column (PyTorch's answer; Andrew, 2026-12-17), published as the one NaN word (core/nan_canon.mojo). Admission of the
+    caller's host ids, once per loss call, beside the copy that reads them (no device data)."""
+    var count = 0
+    for b in range(batch):  # cpu-route: admission of the caller's host ids (the CE's host count, contract 5.5)
+        for t in range(1, length + 1):  # cpu-route: the row's targets (positions 1..length)
+            if Int(ids[b * (length + 1) + t]) != BYTE_LOSS_IGNORE:
+                count += 1
+    return count
+
+
+def byte_nonfinite_logit_text(i: Int) -> String:
+    """The refusal of a non-finite logit, one text on every column and route (the GPU's device scan,
+    training/byte_lm_logits.mojo `_raise_nonfinite_logit`; the CPU column's for_inference logits and next bytes,
+    training/byte_lm_host_dispatch.mojo): `i` the first such logit's flat index."""
+    return ("byte LM logits: non-finite logit at flat index " + String(i)
+            + "; the training diverged: lower the learning rate or check the inputs")
