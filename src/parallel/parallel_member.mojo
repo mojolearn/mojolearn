@@ -526,9 +526,16 @@ def _outputs(holder: _HolderPtr, call: _CallPtr) raises:
         plan = kept[].plan.copy()
         state = kept[].state
     elif holder[].kind == PAR_KIND_IVF:
-        # the IVF search's own answer: distances float32 n x k (the indices are the second output)
+        # the IVF search's own answer: distances float32 n_queries x k (the indices, the second output, take the same
+        # shape), k the holder's n_neighbors as `_ivf_search` reads it. The rows are the queries' (as IVFPQIndex.search
+        # answers them, cluster/neighbors_member.mojo NB_QUERY_IVF_SEARCH): the core sizes a query only from the rows
+        # its member answers (core/member_host_door.mojo `member_host_call_result`), and without them every search
+        # with no dsts was refused "DistributedIVFIndex.search's output is not sized by the core" (AMD core verify
+        # 2026-12-17: DistributedIVFIndex.from_index, identity.ivf-distributed). Once per sizing call
+        call[].dst.rows = call[].x.rows
         call[].out_cols = holder[].k
         call[].out_dtype = MEMBER_F32
+        call[].classes = 0
         return
     else:
         var entry = _source(holder)

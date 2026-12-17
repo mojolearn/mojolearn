@@ -90,8 +90,9 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        NotFittedError words), chi2 on the centered (negative) transformed rows
    31  lu_factor then lu_solve the way every language but Python and C calls them: lu_factor's outputs lu, piv, a and
        pair given back by name (the RESULT is freed when lu_factor returns, so lu_and_piv cannot be held). Both the
-       plain pair and the kept pair's arrays solve [[4, 3], [6, 3]] x = [10, 12] to x = [1, 2] (float32, 1e-5); pair 2
-       without a, pair 5, and lu_and_piv beside the arrays are refused in their words
+       plain pair and the kept pair's arrays solve [[4, 3], [6, 3]] x = [10, 12] to x = [1, 2] (float32, 1e-5); pair is
+       0 or 1, and in identical 0 with no a on every column (the RESULT, and so its digest, is the CPU column's); pair 1
+       without a, pairs 2 and 5, and lu_and_piv beside the arrays are refused in their words
    32  host_model(path) by name of a saved IsolationForest answers the model as a state (one (family, handle) row,
        owned here) that predicts the fitted model's bits (was a bare handle with no family: no language could use it)
 
@@ -125,8 +126,9 @@ from mojo_api.estimators_generated import (
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U64, MEMBER_I16, MEMBER_BOOL, MEMBER_C128,
-    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_TRANSFORM, MEMBER_CLASSES_GIVEN,
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_TRANSFORM, MEMBER_CLASSES_GIVEN, MODE_IDENTICAL,
 )
+from mojo_api.capi_pack import core_column
 from mojo_api.member import named_dict
 
 comptime PARITY_TAIL4_CASES = 33
@@ -1596,6 +1598,14 @@ def _lu_pair_arrays() raises:
     if k >= 0 and factored.present[k]:
         kept_a = factored.get(String("a"))
     require(pair == 0 or len(kept_a) == 4, "lu_factor answered pair " + String(pair) + " without its a")
+    require(pair == 0 or pair == 1, "lu_factor answered pair " + String(pair) + " (0 or 1: what lu_solve computes)")
+    if core_column()[2] == MODE_IDENTICAL:
+        # the same RESULT on every column: in identical the solve never refines, so the pair is the plain one and no
+        # a is kept, on the GPU columns (whose factor stays held on the device) as on the CPU (was pair 2 with a on
+        # the GPU columns: lu_factor's digest differed from the CPU reference, AMD core verify 2026-12-17)
+        require(pair == 0 and len(kept_a) == 0,
+                "identical lu_factor answered pair " + String(pair) + " with " + String(len(kept_a))
+                + " words of a; every column answers pair 0 and no a")
     var none_keys = List[String]()
     var none_values = List[SchemaValue]()
     var plain = _lu_solve_arrays(lu, piv, List[Float64](), 0, none_keys, none_values)
@@ -1606,17 +1616,23 @@ def _lu_pair_arrays() raises:
             "lu_solve of the kept pair's arrays is not x = [1, 2]")
     var problem = String("")
     try:
-        _ = _lu_solve_arrays(lu, piv, List[Float64](), 2, none_keys, none_values)
+        _ = _lu_solve_arrays(lu, piv, List[Float64](), 1, none_keys, none_values)
     except error:
         problem = String(error)
-    _refused(problem, "needs the array a", "pair 2 without a")
+    _refused(problem, "needs the array a", "pair 1 without a")
+    problem = String("")
+    try:
+        _ = _lu_solve_arrays(lu, piv, lu.copy(), 2, none_keys, none_values)
+    except error:
+        problem = String(error)
+    _refused(problem, "pair must be 0 or 1", "pair 2")
     problem = String("")
     var some_a = kept_a.copy() if len(kept_a) == 4 else lu.copy()
     try:
         _ = _lu_solve_arrays(lu, piv, some_a, 5, none_keys, none_values)
     except error:
         problem = String(error)
-    _refused(problem, "pair must be 0, 1 or 2", "pair 5")
+    _refused(problem, "pair must be 0 or 1", "pair 5")
     problem = String("")
     try:
         _ = _lu_solve_arrays(lu, piv, List[Float64](), 0, one_key(String("lu_and_piv")), one_value(named_int(7)))
