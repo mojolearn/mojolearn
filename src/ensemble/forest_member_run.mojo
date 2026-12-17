@@ -284,17 +284,8 @@ comptime FM_BLOCK_SNAPSHOT = MEMBER_BLOCK_FAMILY + 8
 #: `call.dst` host int32 1 x 2 <- [depth, leaf count] of the first tree (`xtrees/ops.mojo` `tree_shape`, the
 #: kernel the export ran). Family-local block id; nothing else asks it.
 comptime FM_QUERY_TREE_SHAPE = MEMBER_BLOCK_FAMILY + 9
-#: THE BORROWED BLOCKS (wave 7b TREE-D D4; IMPORT of blocks 0 .. 4). Before, a hold miss imported a COPY of the
-#: five model arrays and kept it beside the arrays the importer read (HostForest's pinned saved arrays; a
-#: ParallelForestPredictor snapshot's fields; a loaded or unpickled forest's arrays): the forest twice on the host
-#: for the state's life (the old doors read the arrays by address per call). An IMPORT of a model block whose
-#: `call.flags` has FM_FLAG_BORROW records the view's address and word count instead of copying (the same dtype
-#: and density checks); every block 0 .. 4 of one import carries it or none does (block 0 decides; a mixed import
-#: is refused). Every reader of the five arrays goes through `_model_addresses` / `_model_count`; an EXPORT of a
-#: borrowed block is a view of the borrowed words. The caller borrows only arrays its owner pins for the state's
-#: whole life (bindings/forest_member_common_boundary_door.mojo `forest_member_state_lent`). A fit, a
-#: copying import or a free ends the borrow. Family-local flag; off (every older caller), nothing changes.
-comptime FM_FLAG_BORROW = 562949953421312   # 2^49
+#: An IMPORT of the five model blocks copies them into the state (the borrowed-block form, FM_FLAG_BORROW, was set
+#: by no caller once the Python doors were gone and is deleted with the state's lent words).
 #: THE HOSTFOREST MARK (parity-main G14): the COMPLETING import of a HostForest construction (core/host_forest_admit.mojo
 #: `host_forest_new_named` / `host_forest_from_file`, ArchiveLoad.done_flags) marks the state a saved model read by
 #: HostForest, so a regressor's predict_proba is refused in origin/main's HostForest words (bindings/
@@ -473,11 +464,6 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var host: EntryRef
     var has_host: Bool
     var host_groves: Int
-    # THE BORROWED BLOCKS (FM_FLAG_BORROW, wave 7b D4): True when the five model arrays are the words at
-    # `lent_addrs` (`lent_counts` words each), owned by the importer's pinned arrays; the five Lists are empty.
-    var lent: Bool
-    var lent_addrs: List[Int]
-    var lent_counts: List[Int]
     # THE TREE RESIDENT BOUND (wave 7b TREE-D D5, xtrees/trees_resident_lru.mojo): `lru_kept` the prepared route
     # keeps a snapshot listed in the process registry (written by `_prepare` under `prepare_lock`); `lru_pins` the
     # predicts running on it now; `lru_transient` 1 when the registry did not keep it within the bound (released
@@ -549,9 +535,6 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.host = entry_ref_unresolved()
         self.has_host = False
         self.host_groves = 0
-        self.lent = False
-        self.lent_addrs = List[Int]()
-        self.lent_counts = List[Int]()
         self.lru_kept = False
         self.lru_pins = 0
         self.lru_transient = 0
@@ -574,6 +557,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 # V13 / 13 (2026-12-15): the slot gained `counts` (THE NODE COUNTS, FM_BLOCK_NODE_COUNTS); the four names (Forest,
 # ExtraTrees, Tree, the hostent5 check's) and the store's version argument moved together. RUN OWED: re-record the slot
 # layout (tools/ops/check_hand_numbers.py --record-slots).
+# V14 / 14: the slot lost `lent` / `lent_addrs` / `lent_counts` (the borrowed-block import no caller used); the four
+# names and the version argument moved together; the slot layout is re-recorded with --record-slots.
 
 
 struct _ForestStore[name: StaticString]:
@@ -586,7 +571,7 @@ struct _ForestStore[name: StaticString]:
     through a generic from outside it, with no precedent in the tree). Each forward is inlined: the call costs what
     `MemberStore`'s own does."""
 
-    comptime S = MemberStore[ForestMemberSlot, Self.name, 13, "forest", _CHUNK, _INDEX_SPAN]
+    comptime S = MemberStore[ForestMemberSlot, Self.name, 14, "forest", _CHUNK, _INDEX_SPAN]
 
     @staticmethod
     @always_inline
@@ -659,22 +644,11 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
     return _ForestStore[name].mint(state^)
 
 
-def _end_borrow(slot: _SlotPtr):
-    slot[].lent = False
-    slot[].lent_addrs = List[Int]()
-    slot[].lent_counts = List[Int]()
-
-
 def _model_addresses(slot: _SlotPtr, extra: Int = 0) -> List[Int]:
-    """The five model arrays' addresses [offsets, colid, quesval, left_child, leaves]: the borrowed words (THE
-    BORROWED BLOCKS) or the slot's own Lists. The same one small List every caller built before. `extra`: room for
-    that many more words the caller appends (care-trees-stats: `_host_vote` appended x and dst per predict, a
-    second allocation and copy of the list each call)."""
+    """The five model arrays' addresses [offsets, colid, quesval, left_child, leaves]: the slot's own Lists. The
+    same one small List every caller built before. `extra`: room for that many more words the caller appends
+    (`_host_vote` appends x and dst per predict, so one allocation serves the call)."""
     var model = List[Int](capacity=5 + extra)
-    if slot[].lent:
-        for i in range(5):  # small-loop(the five model arrays)
-            model.append(slot[].lent_addrs[i])
-        return model^
     model.append(Int(slot[].offsets.unsafe_ptr()))
     model.append(Int(slot[].colid.unsafe_ptr()))
     model.append(Int(slot[].quesval.unsafe_ptr()))
@@ -685,8 +659,6 @@ def _model_addresses(slot: _SlotPtr, extra: Int = 0) -> List[Int]:
 
 def _model_count(slot: _SlotPtr, index: Int) -> Int:
     """The word count of model array `index` (0 .. 4)."""
-    if slot[].lent:
-        return slot[].lent_counts[index]
     if index == 0:
         return len(slot[].offsets)
     if index == 1:
@@ -1415,7 +1387,6 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
     try:
         var sizes = xf_export_sizes(key, handle)
         var counts = forest_export_counts(sizes)
-        _end_borrow(slot)
         slot[].offsets = List[Int32](length=counts[0], fill=0)
         slot[].colid = List[Int32](length=counts[1], fill=0)
         slot[].quesval = List[Float32](length=counts[2], fill=0.0)
@@ -2202,7 +2173,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_of(slot, block)
     if block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 4:
-        # The five model arrays: the slot's own, or the borrowed words (THE BORROWED BLOCKS).
+        # The five model arrays, the slot's own.
         var index = block - MEMBER_BLOCK_FAMILY
         var model = _model_addresses(slot)
         var address = model[index]
@@ -2347,51 +2318,18 @@ def _dtype_of(index: Int) -> Int:
     return MEMBER_F32 if index == 2 or index == 4 else MEMBER_I32
 
 
-def _borrow(slot: _SlotPtr, view: MemberMatrix, index: Int, estimator: String) raises:
-    """FM_FLAG_BORROW (module flag note): model array `index` is the words at `view` (checked as a copy would be)."""
-    _dense(view, _dtype_of(index), "a fitted block", estimator)
-    slot[].lent_addrs[index] = view.data
-    slot[].lent_counts[index] = view.rows * view.cols
-
-
 def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE checks the six blocks
     against each other (the estimator's `forest_shape_check`), prepares the
-    predict route and marks the state fitted. FM_FLAG_BORROW on the model
-    blocks: THE BORROWED BLOCKS (module flag note)."""
+    predict route and marks the state fitted."""
     var block = call[].block
     if block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         _release_snapshot(slot)
         slot[].fitted = False
-    var borrow = (call[].flags & FM_FLAG_BORROW) != 0
-    if block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 4:
-        if block == MEMBER_BLOCK_FAMILY:
-            # Block 0 decides the import's form: borrowed words or the slot's own copies.
-            _end_borrow(slot)
-            slot[].mo = MultiOutputShape()  # one output until FM_BLOCK_CLASSES_PER_OUTPUT (lane trees-multioutput)
-            if borrow:
-                slot[].lent = True
-                slot[].lent_addrs = List[Int](length=5, fill=0)
-                slot[].lent_counts = List[Int](length=5, fill=0)
-                slot[].offsets = List[Int32]()
-                slot[].colid = List[Int32]()
-                slot[].quesval = List[Float32]()
-                slot[].left = List[Int32]()
-                slot[].leaves = List[Float32]()
-        elif borrow != slot[].lent:
-            raise Error("member ABI: a forest import borrows all five model blocks or none")
-    if borrow and block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 4:
-        if block == MEMBER_BLOCK_FAMILY:
-            slot[].imp = List[Float32]()
-            slot[].tree_imp = List[Float32]()  # lane w6-core: imported again when the walk holds it
-            slot[].counts = List[Int32]()  # THE NODE COUNTS: imported again when the walk or the file holds them
-            _clear_oob(slot)
-            slot[].fit_loop = [-1.0, -1.0]
-            slot[].fit_loop_ms = List[Float64]()
-        _borrow(slot, call[].x, block - MEMBER_BLOCK_FAMILY, estimator)
-    elif block == MEMBER_BLOCK_FAMILY:
-        # The first block of an import: importances only when imported again;
-        # an imported state has no out-of-bag outputs.
+    if block == MEMBER_BLOCK_FAMILY:
+        # The first block of an import: one output until FM_BLOCK_CLASSES_PER_OUTPUT; importances only when
+        # imported again; an imported state has no out-of-bag outputs.
+        slot[].mo = MultiOutputShape()
         slot[].imp = List[Float32]()
         slot[].tree_imp = List[Float32]()  # lane w6-core: imported again when the walk holds it
         slot[].counts = List[Int32]()  # THE NODE COUNTS: imported again when the walk or the file holds them
