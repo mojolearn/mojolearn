@@ -296,14 +296,10 @@ def gp_validate_alpha(alpha: Float32) raises:
         )
     if alpha < Float32(0.0):
         raise Error(
-            "gpr_fit_host: alpha must be non-negative, got bits 0x"
-            + gp_hex32_bits(alpha)
-            + ". alpha is a RIDGE added to the diagonal of the kernel"
-            " matrix (scikit-learn _gpr.py:350); a negative one subtracts"
-            " from the diagonal and turns a positive-definite kernel"
-            " matrix indefinite, which the factorization would then report"
-            " as a pivot failure several stages downstream of the actual"
-            " mistake"
+            "GaussianProcessRegressor: alpha must be non-negative, got the"
+            " float32 bits 0x" + gp_hex32_bits(alpha)
+            + ". alpha is added to the diagonal of the kernel matrix; a"
+            " negative one can make the matrix indefinite. Pass alpha >= 0"
         )
     if alpha > Float32(3.4028234663852886e38):
         raise Error("gpr_fit_host: alpha is +inf; refused by name")

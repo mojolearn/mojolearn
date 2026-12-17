@@ -90,8 +90,8 @@ def gpc_validate_labels(y: List[Float32], n_train: Int) raises:
             )
     if zeros == 0 or ones == 0:
         raise Error(
-            "gpc_fit_host: a binary Laplace fit requires 2 classes; got 1"
-            " class. scikit-learn refuses the same data (_gpc.py:207-212)"
+            "GaussianProcessClassifier: a binary fit requires 2 classes; got 1"
+            " class. Pass y with both classes, as scikit-learn requires"
         )
 
 

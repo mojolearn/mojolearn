@@ -421,14 +421,13 @@ def gpr_host_validate_kernel(spec: GPHostKernelSpec, n_features: Int) raises:
         var off = Int(spec.ls_off[t])
         if ln != 1 and ln != n_features:
             raise Error(
-                "gp_validate_kernel: node "
+                "Gaussian process kernel: node "
                 + String(t)
                 + " has a length scale of "
                 + String(ln)
-                + " entries; scikit-learn's _check_length_scale"
-                " (kernels.py:34-48) accepts 1 (isotropic) or n_features="
+                + " entries; pass 1 (isotropic) or n_features="
                 + String(n_features)
-                + " (ARD) and nothing between"
+                + " (one per feature), as scikit-learn requires"
             )
         if off < 0 or off + ln > len(spec.length_scales):
             raise Error(
@@ -719,12 +718,10 @@ def gpr_host_validate_alpha(alpha: Float32) raises:
         )
     if alpha < Float32(0.0):
         raise Error(
-            "gpr_fit_host: alpha must be non-negative, got bits 0x"
-            + chol_host_hex32_bits(alpha)
-            + ". alpha is a RIDGE added to the diagonal of the kernel"
-            " matrix (scikit-learn _gpr.py:350); a negative one subtracts"
-            " from the diagonal and turns a positive-definite kernel"
-            " matrix indefinite"
+            "GaussianProcessRegressor: alpha must be non-negative, got the"
+            " float32 bits 0x" + chol_host_hex32_bits(alpha)
+            + ". alpha is added to the diagonal of the kernel matrix; a"
+            " negative one can make the matrix indefinite. Pass alpha >= 0"
         )
     if alpha > Float32(3.4028234663852886e38):
         raise Error("gpr_fit_host: alpha is +inf; refused by name")
