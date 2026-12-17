@@ -1076,6 +1076,9 @@ checks/native_tests/safe_input_formats.mojo	medimg/sabotage/safe_jpeg_scan_once.
 # faults-safe-minc-dimorder (two parts that must agree; lane w462a): formats/formats_minc.mojo:203 the zooms run to the
 # image's rank, a dimension `dimorder` does not name given a zoom. Caught by hdf5_check test_minc2_dimorder_short
 checks/native_tests/hdf5_check.mojo	medimg/sabotage/safe_minc_dimorder.patch
+# faults-safe-h5-chunk-ratio (allocation, lane w462a): formats/hdf5_data.mojo:301 a deflated chunk not held to deflate's
+# 1032:1 before the output is sized. Caught by hdf5_check test_chunk_ratio_refused
+checks/native_tests/hdf5_check.mojo	medimg/sabotage/safe_h5_chunk_ratio.patch
 # faults-safe-smiles-dup-one-list (lane w462a, the linear duplicate test): chem/smiles.mojo:267 the duplicate-bond test walks one
 # atom's bond list only. Caught by oracle_chem test_chem_duplicate_bonds (C(C(C)1)1)
 checks/native_tests/oracle_chem.mojo	chem/sabotage/safe_smiles_dup_one_list.patch
