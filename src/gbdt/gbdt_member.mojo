@@ -1554,7 +1554,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("mojolearn: " + config.loss + " needs y of shape (n_samples, "
                         + "n_targets) with n_targets >= 2, got " + String(target_dim) + " "
                         + "(CatBoost: \"Only one class found, can't learn "
-                        + "multiclass objective\", multiclass_targets.h:167)")
+                        + "multiclass objective\")")
         if call[].eval_x.rows > 0:
             raise Error("NotImplementedError: mojolearn: loss='" + config.loss + "' with eval_set is not "
                         + "carried: the held-out arm's target is one value per row")

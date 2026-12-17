@@ -1012,7 +1012,7 @@ def _gbdt_fit_ordered_arm(
 
     var perm_count = permutation_count if permutation_count != -1 else 4
     if perm_count < 1:
-        raise Error("Permutation count should be positive (boosting_options.cpp:67)")
+        raise Error("Permutation count should be positive")
     if n_flags != 0 and ctr_permutation_id != -1 and ctr_permutation_id != perm_count - 1:
         raise Error(
             "ctr_estimation_permutation_id " + String(ctr_permutation_id)

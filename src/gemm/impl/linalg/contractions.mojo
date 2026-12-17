@@ -211,11 +211,12 @@ def assert_col_policy_square[RPT: Int, CPT: Int, TR: Int, TC: Int]() raises:
     """
     if RPT * TR != CPT * TC:
         raise Error(
-            "ColKernelPolicy: Mblk should be equal to Nblk (raft"
-            " contractions.cuh:147); got Mblk="
+            "mojolearn: internal error in the matrix product: the row and"
+            " column tiles must be equal; got "
             + String(RPT * TR)
-            + " Nblk="
+            + " and "
             + String(CPT * TC)
+            + "; please report it"
         )
 
 
