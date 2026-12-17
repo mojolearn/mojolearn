@@ -1200,6 +1200,13 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
         # lane w64-r-int-arrays: R's logical (no NA) as one-byte bools, 0 / 1, where bools are taken; audit
         # w64a-admission: else the bool kind's integer target (`whole_to`), as a Python bool array is converted
         target = forced_target
+    if rows * cols == 0 and (source == MEMBER_F64 or source == MEMBER_F32) and not _takes(accept, target):
+        # an empty list is float64 (NumPy's dtype of []): with no value to convert it is an empty array of the first
+        # dtype the argument takes (Tokenizer.decode([]) is the empty text)
+        for code in range(16):  # small-loop(the dtype table, once per such array)
+            if _takes(accept, code) and code != MEMBER_DATETIME_NS:
+                target = code
+                break
     # 6. a converted value the argument still does not take (python_capi's "takes ... here" words)
     if not _takes(accept, target):
         var takes = String("")

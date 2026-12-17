@@ -2620,10 +2620,11 @@ def _estimator_list(x):
 
 
 def _texts_value(named, key, items):
-    """A TEXTS value (ABI 10): the items' UTF-8 bytes, each followed by a NUL, back to back in one buffer."""
+    """A TEXTS value (ABI 10): the items' UTF-8 bytes, each followed by a NUL, back to back in one buffer. Items holding
+    a NUL character travel as a TREE list, whose text leaves carry their lengths; the core takes it where it can."""
     if any("\0" in s for s in items):
-        raise ValueError("%s holds a text with a NUL character, which the core's text values cannot carry"
-                         % key.decode())
+        _pack_tree(named, key, list(items))
+        return
     buf = ("\0".join(items) + "\0").encode("utf-8")
     named.keep.append(buf)
     named.push(key, _VALUE["texts"], integer=len(items), text=buf)
@@ -2764,8 +2765,9 @@ def _pack(named, key, x, vtype):
     elif tid in _STR_IDS:
         x = str.__str__(x)  # (NumPy's str_ as the plain str it holds)
         if "\0" in x:
-            raise ValueError("%s holds a NUL character" % key.decode())
-        named.push(key, _STR_KIND, text=x.encode("utf-8"))
+            _pack_tree(named, key, x)  # (one text leaf with its length; the core refuses it where it takes no NUL)
+        else:
+            named.push(key, _STR_KIND, text=x.encode("utf-8"))
     elif tid in _NP_BYTES_IDS:
         # audit adopt-py (round 8, test_kmeans_scalar_forms...[bytes]: "tol holds elements of type |S6"): a NumPy bytes_
         # SCALAR is a plain value (the fix-py rule for NumPy scalars), the text its bytes hold, read as np.str_ is (the
@@ -3154,12 +3156,10 @@ def _tree_layout(value, key, arrays, digest):
         elif isinstance(v, str) if digest else _is_str(v):
             if not digest:
                 v = str.__str__(v)
-                if "\0" in v:
-                    raise ValueError("%s holds a text with a NUL character" % key.decode())
             kind, texts[j] = _STR_KIND, v.encode("utf-8", "surrogatepass" if digest else "strict")
             # (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH": word 2 the byte length + 1, so a digest's text
-            # holding NUL reaches the core whole; a call's text has no NUL: word 2 stays 0, as it was)
-            exact = len(texts[j]) + 1 if digest else 0
+            # holding NUL reaches the core whole, and so does a call's; a call's text without one keeps word 2 at 0)
+            exact = len(texts[j]) + 1 if digest or b"\0" in texts[j] else 0
         elif not digest and issubclass(t, _Estimator):
             held.append((v, _lent_now(v)))
             kind, exact = _VALUE["estimator"], v._live()
@@ -3190,7 +3190,7 @@ def _tree_layout(value, key, arrays, digest):
         elif issubclass(t, (bytes, bytearray)):
             # (digest: the RAW bytes with their length, word 2 = count + 1; the core writes their hex: lane thin3-core)
             kind, texts[j] = (_TREE_BYTES, bytes(v)) if digest else (_STR_KIND, bytes(v))
-            if digest:
+            if digest or b"\0" in texts[j]:
                 exact = len(texts[j]) + 1
         elif issubclass(t, dict) and (not digest or t is dict):
             # (fix-py audit: a dict subclass's entries read through dict's own slots: its Python `__len__` / `items`

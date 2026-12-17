@@ -625,11 +625,10 @@ def _table_from_spelled(doc: JsonDoc, entries: _Entries, added_ids: List[Int], m
                 is_int = False
         if is_int and id in owned:
             continue  # the added token's own entry: its id is a hole of the table
-        if entries.names[k].byte_length() == 0:
-            raise Error("ValueError: the vocabulary's empty spelling (id " + _json_value_repr(doc, val)
-                        + ") is not a token")
         if is_int and id > top:
             top = id
+        if is_int and id >= 0 and entries.names[k].byte_length() == 0:
+            continue  # (Whisper's "": no text gives it and it decodes to nothing, which is what a hole does)
         sv.id_is_int.append(is_int)
         sv.ids.append(id)
         sv.key_kind.append(0)
@@ -1082,6 +1081,8 @@ def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
         if t.gpu_table == 0:
             return vocab_decode_ids(t.tok, ids)  # `_finish`: a table kept on the host
         var nids = len(ids)
+        if nids == 0:
+            return List[UInt8]()
         var cap = nids * t.max_bytes
         var out = List[UInt8](length=max(cap, 1), fill=UInt8(0))
         var total = vocab_gpu_decode(t.gpu_table, Int(ids.unsafe_ptr()), nids, Int(out.unsafe_ptr()), cap)

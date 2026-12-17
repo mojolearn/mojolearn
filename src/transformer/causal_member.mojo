@@ -1925,6 +1925,12 @@ def _bytes_input(v: LmCall, final_index: Int, array_index: Int) raises -> List[U
             unsafe_memcpy(dest=out.unsafe_ptr(), src=_U8P(unsafe_from_address=x.data), count=n)
         out.resize(n, UInt8(0))
         return out^
+    # a text holding a NUL byte comes as a TREE of one TEXT leaf with its length (capi/mojolearn_core.h "A TEXT LEAF
+    # WITH ITS LENGTH"): a plain TEXT value ends at its NUL. Only the tokenizer's text takes it; a path never does
+    var value = v.borrow(final_index)
+    if (value[].kind == _VALUE_TREE and len(value[].exact) == 2 and len(value[].texts) == 1
+            and (Int(value[].exact[0]) & 255) == SCHEMA_VALUE_TEXT):
+        return _bytes(value[].texts[0])
     return _bytes(v.text(final_index, "text"))
 
 
