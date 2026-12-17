@@ -108,9 +108,8 @@ def grow_policy_from_name(name: String) raises -> Int:
         return GROW_LOSSGUIDE
     if name == "Region":
         raise Error(
-            "grow_policy='Region' is EGrowPolicy::Region, which no lane"
-            " implements (greedy_search_helper.cpp:325-350); SymmetricTree,"
-            " Depthwise and Lossguide are the three grown here"
+            "grow_policy='Region' is not implemented; pass SymmetricTree,"
+            " Depthwise or Lossguide"
         )
     raise Error(
         "grow_policy must be SymmetricTree, Depthwise or Lossguide, got '"

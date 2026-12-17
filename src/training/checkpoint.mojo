@@ -1434,10 +1434,10 @@ def load_checkpoint(
                 + path
                 + "' and '"
                 + expect_names[k]
-                + "' in the caller's layout. The parameter ORDER is part of"
-                + " the checkpoint hash specification (DEVIATION 1550) and"
-                + " loading these bytes into those tensors would give"
-                + " plausible, in-bounds, wrong numbers."
+                + "' in the caller's layout. The parameter order is part of"
+                + " the checkpoint hash, and loading these bytes into those"
+                + " tensors would give plausible, in-bounds, wrong numbers."
+                + " Load the checkpoint into a model with the same layout."
             )
         if ck.offsets[k] != expect_offsets[k]:
             raise Error(
