@@ -162,12 +162,12 @@
          "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None",
          "doc": "Only None is accepted (a Python function cannot run in the core): give a transformer instead."},
         {"name": "check_inverse", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
-         "doc": "Check at fit that the transformer's inverse_transform undoes its transform on a tenth of the targets; a UserWarning when it does not."}
+         "doc": "Check at fit that the transformer's inverse_transform undoes its transform on every max(1, n_samples // 10)-th target row (about ten rows); a UserWarning when it does not."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",
          "note": "One target or several (when the regressor takes several).",
-         "doc": "Fit transformer on y (a vector, or an (n_samples, n_targets) array when the regressor takes several targets), then fit regressor on X and the transformed y, with sample_weight passed to the regressor. Without a transformer the target is used as it is. Returns the estimator. func and inverse_func, Python callables, are refused: give a transformer instead. With check_inverse True, a transformer whose inverse_transform does not give y back on every tenth target row gives a warning (a UserWarning in Python); the fit goes on."},
+         "doc": "Fit transformer on y (a vector, or an (n_samples, n_targets) array when the regressor takes several targets), then fit regressor on X and the transformed y, with sample_weight passed to the regressor. Without a transformer the target is used as it is. Returns the estimator. func and inverse_func, Python callables, are refused: give a transformer instead. With check_inverse True, a transformer whose inverse_transform does not give y back on every max(1, n_samples // 10)-th target row (about ten rows) gives a warning (a UserWarning in Python); the fit goes on."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "member_dtype": true,
          "note": "The regressor's predict, then the transformer's inverse_transform (in its own dtype; so member_dtype: the first strict verify read 'has dtype 0, its case states 1').",
          "doc": "Predict the rows of X on the original target scale: the regressor's predictions mapped back through the transformer's inverse_transform. Returns a vector of n_samples values, or an (n_samples, n_targets) array for several targets, in the transformer's dtype. Raises NotFittedError before fit."},
