@@ -1413,7 +1413,8 @@ def mojolearn_core_version_probe(word: Int) abi("C") -> Int:
             + "version " + String(PACKAGE_VERSION) + ", got '" + text + "'")
     if String(getenv("MOJOLEARN_VERSION_PROBE", "")) != text:
         return _arguments("mojolearn_core_version_probe: an internal entry of the verify tool "
-            + "(tools/ops/core_verify_probe.py); refused unless MOJOLEARN_VERSION_PROBE holds the same word")
+            + "(it checks how the library reads its version); refused unless MOJOLEARN_VERSION_PROBE holds the same "
+            + "word")
     var refused = package_version_probe(text)
     if refused.byte_length() > 0:
         return _arguments("mojolearn_core_version_probe: " + refused)

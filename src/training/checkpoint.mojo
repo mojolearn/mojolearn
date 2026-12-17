@@ -1623,9 +1623,9 @@ def compare_checkpoint_files(path_a: String, path_b: String) raises -> String:
     report += (
         String("\n  This is the ADDRESS and not the diagnosis. A matching")
         + " h_all with differing descriptor bytes is two legs launched"
-        + " differently; a differing h_all is a real divergence and"
-        + " tools/identity_trace_diff.py on the two runs' traces names the"
-        + " first STEP it appeared at."
+        + " differently; a differing h_all is a real divergence, and a"
+        + " comparison of the two runs' identity traces names the first"
+        + " STEP it appeared at."
     )
     _ = a
     _ = b
