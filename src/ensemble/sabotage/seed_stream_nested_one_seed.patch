@@ -1,9 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -7348,4 +7348,4 @@ def _seed_unit(slot: _SlotPtr, u: Int, mut plan: MemberPlan) raises:
+@@ -7348,7 +7348,7 @@ def _seed_unit(slot: _SlotPtr, u: Int, mut plan: MemberPlan) raises:
          return
      var v = slot[].seed_origin[u] if u < len(slot[].seed_origin) else u
      var words = seed_unit_words(slot[].seed_specs, slot[].seed_streams, slot[].seed_source, v)
 -    words.apply(plan)
 +    _ = words^  # SABOTAGE seed-stream-nested-one-seed (every column): the seeds are drawn, and every nested fit keeps the one seed its plan was packed with
+
+
+ def _fit_gathered(slot: _SlotPtr, call: _CallPtr) raises:

@@ -48,9 +48,9 @@ Fault arm core/sabotage/seed_stream_stands_still.patch (a seed drawn for random_
 test_splits_are_a_sequence here, and the verify tests identity.random-stream-seeds.kfold-second and .kmeans-second-fit
 catch it too (tools/identity_lanes/native_faults.checks). Fault arm core/sabotage/seed_stream_one_seed_per_search.patch
 (every unit of a search fits with the first unit's seed) fails test_search_order_and_workers and test_functions (each
-fold's score against its own twin integer) here; it has no row in native_faults.checks: tools/ops/native_fault_runner.py takes
-drivers under src/ only, and no verify test digests a search's fold scores (the search tests digest the refit's
-predict, which the arm leaves alone). Apply it by hand with `git apply --directory=src`.
+fold's score against its own twin integer) here, its row in tools/identity_lanes/native_faults.checks (this file is a
+linked driver of tools/ops/native_fault_runner.py). The meta-estimators' nested fits:
+tests/native/random_stream_nested_check.mojo.
 
 Light: a dozen rows; serial but for the threaded case, whose point is the threads.
 """
