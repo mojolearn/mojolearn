@@ -736,11 +736,14 @@ def _number_checks(e: SchemaEstimator, c: SchemaCheck, value: SchemaValue, x: Fl
         if x == c.excluded[k]:
             return _refuse(validate, schema_format_at(c.excluded_text, value, e, finals, at))
     if c.whole_text.byte_length() > 0 and value.kind != SCHEMA_VALUE_INT and value.kind != SCHEMA_VALUE_BOOL:
-        if x != x:
+        # The value as given, never `x`: a `truncate` param passes its int() as `x` (GARCH.forecast horizon 1.5
+        # arrived here as 1.0 and was served as 1); a fraction is refused on every path, the C one included.
+        var given = value.number
+        if given != given:
             return _refuse(validate, "ValueError: cannot convert float NaN to integer")
-        if not _finite(x):
+        if not _finite(given):
             return _refuse(validate, "OverflowError: cannot convert float infinity to integer")
-        if x >= -_INT64_BOUND and x < _INT64_BOUND and Float64(Int(x)) != x:
+        if given >= -_INT64_BOUND and given < _INT64_BOUND and Float64(Int(given)) != given:
             return _refuse(validate, schema_format_at(c.whole_text, value, e, finals, at))
     if not range_on:
         return False

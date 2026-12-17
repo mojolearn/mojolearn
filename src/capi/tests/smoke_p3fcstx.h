@@ -202,7 +202,9 @@ static void fx_garch_case(void) {
         for (int j = 0; j < 2; j++)
             CHECK(two[s * 2 + j] == three[s * 3 + j], "GARCH.forecast(2) is not the first columns of forecast(3)");
     CHECK(fx_finite(three, FX_S * 3), "GARCH.forecast(3) is not finite");
-    OK(fx_int1(family, state, 0, "horizon", 0, fc, FX_S, 0)); /* the slice [:, :0]: no column */
+    /* horizon 0 is refused: a GARCH horizon is a whole number of at least 1 (core/schema/forecast_x.json) */
+    REFUSED(fx_int1(family, state, 0, "horizon", 0, fc, FX_S, 0), "GARCH.forecast(0)");
+    EXPECT_TEXT("ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got 0");
     OK(fx_int1(family, state, 0, "horizon", 5, fc, FX_S, 5)); /* longer than the fit's: a refit */
     CHECK(fx_finite(fc, FX_S * 5), "GARCH.forecast(5) after the refit is not finite");
     float params[FX_S * 4];
@@ -390,7 +392,7 @@ static void fx_garch_sim_case(void) {
     int64_t izero[4] = {0, 0, 4000, 3};
     REFUSED(fx_call(family, state, 0, 4, fk, fkk, zero, izero, ftt, NULL, 0, 0, simulated, 1, 0),
             "GARCH.forecast(0, method='simulation')");
-    EXPECT_TEXT("ValueError: horizon must be an integer >= 1.");
+    EXPECT_TEXT("ValueError: GARCH.forecast: horizon must be a whole number of at least 1, got 0");
     OK(mojolearn_member_free(family, state));
 }
 
