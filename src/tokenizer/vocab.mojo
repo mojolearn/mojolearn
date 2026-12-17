@@ -137,6 +137,14 @@ struct VocabTokenizer(Movable):
                     + String(k)
                     + " is not a non-empty content to a non-negative id"
                 )
+            # lane w464 (2026-12-17): two compares per added token, at construction. The contents lie inside the
+            # bytes given (they are copied from `arena` below), and an id is below 2**31, the id range of the
+            # vocabulary reader (tokenizer/bpe_model.mojo "model.vocab has an id of 2^31 or more"): the id table
+            # below runs to the largest id, and an id of 2**63 - 1 wrapped `id + 1` and was written past it
+            if lengths[k] > len(arena) - at:
+                raise Error("ValueError: added token " + String(k) + "'s content runs past the token bytes given")
+            if ids[k] >= 2147483648:
+                raise Error("ValueError: added token " + String(k) + " has an id of 2^31 or more")
             offs.append(at)
             at += lengths[k]
         # insertion sort of the indices by (-length, bytes)
