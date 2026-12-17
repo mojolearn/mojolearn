@@ -553,7 +553,7 @@ def native_archive_public_gbdt_ctr(members: List[NativeArchiveDecoded], mut plan
         plan.flags |= ARCHIVE_GBDT_CTR
 
 
-# `native_archive_gbdt_dim`: core/native_archive_gbdt_text.mojo (lane split-seams-b)
+# `native_archive_gbdt_dims`: core/native_archive_gbdt_text.mojo (lane split-seams-b)
 
 
 def native_archive_public_gbdt_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan,

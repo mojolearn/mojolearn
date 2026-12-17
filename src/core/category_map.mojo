@@ -413,7 +413,9 @@ def category_block_columns(block: CategoryKeyPtr, words: Int, n_features: Int) r
         raise Error("mojolearn: the model's category map is not a version "
                     + String(CATEGORY_MAP_VERSION) + " map; the file is corrupt")
     var c = Int(block[1])
-    if c < 0 or 2 + 2 * c > words:
+    # SAFE INPUT (w463): `2 + 2 * c` wrapped for a count near 2**62 and passed, so the column walk below read past
+    # the map; the count is compared against the words instead (the same refusal, no product)
+    if c < 0 or c > (words - 2) // 2:
         raise Error("mojolearn: the model's category map is truncated; the file is corrupt")
     var total = 2 + 2 * c
     var previous = -1
