@@ -951,6 +951,18 @@
      "note": "BayesianGaussianMixture(n_components=3, covariance_type='tied', max_iter=20, random_state=3): the pooled covariance; the fitted state digested.",
      "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "covariance_type": "tied", "max_iter": 20, "random_state": 3}, "fixture": "shared"},
 
+    {"lane": "identity.x-cluster-bgmm-sample", "old_case": "new (2026-12-16): BayesianGaussianMixture.sample", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, max_iter=20, random_state=3) fitted on the fixture, then sample(n_samples=6): the rows (GaussianMixture.sample's entry over weights_, means_ and the fit's full precision factors, keyed by random_state) and their components digested. Tamper: the fit's first X word.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "max_iter": 20, "random_state": 3}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}]},
+               {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 6}], "digest": true}]},
+
+    {"lane": "identity.x-cluster-bgmm-sample.diag", "old_case": "new (2026-12-16): BayesianGaussianMixture.sample (diag arm)", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, covariance_type='diag', max_iter=20, random_state=3) fitted on the fixture, then sample(n_samples=6): a diagonal model's draws through the full factors, rows and components digested. Tamper: the fit's first X word.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "covariance_type": "diag", "max_iter": 20, "random_state": 3}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}]},
+               {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 6}], "digest": true}]},
+
     {"lane": "identity.x-cluster-minibatch-partial", "old_case": "cluster.py:x-cluster-minibatch-partial", "profile": "identity",
      "note": "MiniBatchKMeans(n_clusters=3, batch_size=4, random_state=7).partial_fit twice with sample_weight (the first starts the centers by weighted k-means++; the stream and the reassignment counter carried between calls), then predict of the fixture digested. Tamper: the first partial_fit's first X word.",
      "estimator": "MiniBatchKMeans", "construct": {"n_clusters": 3, "batch_size": 4, "random_state": 7}, "fixture": "shared", "fit": false,

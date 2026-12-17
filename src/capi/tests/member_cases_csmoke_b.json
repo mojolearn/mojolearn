@@ -1446,6 +1446,35 @@
         "expect": [{"of": "x", "differs_from": "$s1.x"}]}
      ]},
 
+    {"name": "p3xcl_bgmm_sample",
+     "fixture": "BayesianGaussianMixture(n_components=2, covariance_type='diag', random_state=7, max_iter=50) on the shared fixture; sample(n_samples=5): components in {0, 1} grouped ascending, every x finite, the same rows twice (keyed by random_state); sample() with no keyword is served; n_samples=2.5 and n_samples=0 refused in scikit-learn's words",
+     "estimator": "BayesianGaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "max_iter", "kind": "int", "value": 50}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "sample", "as": "$s1", "values": [{"key": "n_samples", "kind": "int", "integer": 5}],
+        "expect": [{"of": "y", "in_set": [0, 1], "monotone": "up"}, {"of": "x", "finite": true}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 5}],
+        "expect": [{"of": "x", "same_as": "$s1.x"}, {"of": "y", "same_as": "$s1.y"}]},
+       {"method": "sample"},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "float", "number": 2.5}],
+        "refusal": {"text": "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int"}},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 0}],
+        "refusal": {"text": "ValueError: Invalid value for 'n_samples': 0 . The sampling requires at least one sample."}}
+     ]},
+
+    {"name": "p3xcl_bgmm_sample_random_state_none",
+     "fixture": "BayesianGaussianMixture(n_components=2, random_state=None) fits; sample(n_samples=8) draws components in {0, 1} grouped ascending and finite rows, and a second call draws other rows (a sampler's None: a new seed each call)",
+     "estimator": "BayesianGaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "None"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "sample", "as": "$s1", "values": [{"key": "n_samples", "kind": "int", "integer": 8}],
+        "expect": [{"of": "y", "in_set": [0, 1], "monotone": "up"}, {"of": "x", "finite": true}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 8}],
+        "expect": [{"of": "x", "differs_from": "$s1.x"}]}
+     ]},
+
     {"name": "p3mix_default_sample_before_fit",
      "fixture": "capi/tests/smoke_p3mix.h:216-221 p3mix_default: GaussianMixture(n_components=2, random_state=7, max_iter=50).sample(n_samples=1) before a fit refused",
      "estimator": "GaussianMixture",
