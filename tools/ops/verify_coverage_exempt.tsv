@@ -64,7 +64,6 @@ parallel_classical.device_plan_log	process-state	The placement record of the mul
 linalg_fast.matmul_bf16	fast-only	A fast-only BF16 GEMM, no identity claim (modes fast).
 linalg_fast.to_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
 linalg_fast.from_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
-host_model	covered-by:host_predict	Loads a saved model file into a state handle (a number that differs by run): host_predict's lane loads its saved file through the same body (core/host_fn_entry.mojo host_model_handle) and digests the loaded model's predictions.
 LanguageModelTrainer.parameter_registry	covered-by:SmallByteLanguageModelTrainer.parameter_registry	The alias of SmallByteLanguageModelTrainer.parameter_registry (the same class, entry and operation), whose lane covers it.
 model_selection.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
 ops.BatchSource.seal	host-io	Writes the content digests of a shard directory's index on the host (SHA-256 of files): no device arithmetic; the batch-source lanes read sealed shards.
