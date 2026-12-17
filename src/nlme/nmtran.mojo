@@ -49,6 +49,7 @@ and, once per fit of an estimator built by `from_nmtran`, in its PACK (one parse
 MODULE STATE: none (constants only).
 """
 from std.math import sqrt
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_exp64, identical_log64, identical_mul64
 from std.collections.string import chr
 from nlme.layout import (
@@ -3268,7 +3269,7 @@ def nmtran_report(m: NmModel, rep: List[Float64], se: List[Float64], cov: List[F
     their covariance (p x p), `om` / `om_se` OMEGA and its standard errors (q x q). Standard errors of transformed
     THETAs are by the delta method."""
     var rp = NmReport()
-    var nan0 = Float64(0.0) / Float64(0.0)
+    var nan0 = nan_f64()
     # without the covariance step the standard errors and the covariance may be absent: NaN standard errors
     var se_ = se.copy()
     while len(se_) < p:  # cpu-route: the parameter vector (model size)
@@ -3302,7 +3303,7 @@ def _report(m: NmModel, rep: List[Float64], se: List[Float64], cov: List[Float64
     var q = len(m.eta_names)
     var nom = q + (q * (q - 1)) // 2 if m.omega_full else q
     var sg = k + c + nom
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     for i in range(len(m.th_init)):  # cpu-route: the THETAs (model size)
         var role = m.th_role[i]
         var v = nan

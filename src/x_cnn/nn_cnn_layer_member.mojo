@@ -67,6 +67,7 @@ BINARY: compiled into the C library only; no Python image publishes or reads it.
 bookkeeping and the method dispatch (once per call); the numerical work is the image's own parallel kernels.
 """
 from std.memory import unsafe_memcpy
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from std.math import isnan
 from core.entry_table import EntryRef
 from core.member_abi import (
@@ -1339,7 +1340,7 @@ def _scalars(slot: _SlotP) -> List[Float64]:
                 Float64(s.divisor)]
     if kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
         ref b = slot[].bn
-        var nan = Float64(0.0) / Float64(0.0)
+        var nan = nan_f64()  # the one float64 NaN word, a constant
         return [Float64(b.features), b.eps, nan if b.momentum_none else b.momentum, 1.0 if b.affine else 0.0,
                 1.0 if b.track else 0.0, Float64(b.tracked), 1.0 if b.training else 0.0]
     if kind == NN_CNN_DROPOUT2D:

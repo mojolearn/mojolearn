@@ -11,6 +11,7 @@ old door's routes and units, nlme/route_*.mojo and nlme/unit_*.mojo, were delete
 by lane caps-behind-c; recoverable at fb7dc9295a). The same columns serve the
 native checks. Typed Mojo only."""
 from nlme.layout import MQ, METHOD_FO, DG_STRIDE
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from nlme.records import NlmeRecords
 from nlme.driver import (
     NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_covariance, nlme_reported,
@@ -73,7 +74,7 @@ def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises 
     else:
         var jac = List[Float64](length=req.sh.p * req.sh.p, fill=Float64(0.0))
         res.rep = nlme_reported(req.sh, res.phi, jac)
-        var nan = Float64(0.0) / Float64(0.0)
+        var nan = nan_f64()
         res.se = List[Float64](length=req.sh.p, fill=nan)
         res.cov_rep = List[Float64](length=req.sh.p * req.sh.p, fill=nan)
         res.corr = List[Float64](length=req.sh.p * req.sh.p, fill=nan)

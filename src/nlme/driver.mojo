@@ -42,6 +42,7 @@ float32 evaluation (about 1e-7 of its own terms, independent across
 subjects). The default tol 1e-6 is ten times that floor.
 """
 from std.math import sqrt
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from nlme.layout import MQ, OUT_STRIDE, OUT_LO, ERROR_ADDITIVE, ERROR_PROPORTIONAL, COVMAT_SANDWICH, COVMAT_R, COVMAT_S
 from nlme.bounds import NlmeFree, nlme_free_phi, nlme_free_chain
@@ -170,7 +171,7 @@ struct NlmeFitResult(Movable):
         self.eps_shrinkage = Float64(0.0)
         self.corr = List[Float64]()
         self.eig = List[Float64]()
-        self.cond = Float64(0.0) / Float64(0.0)
+        self.cond = nan_f64()
         self.cov_message = String("")
 
 
@@ -555,7 +556,7 @@ def _r_matrix[B: NlmeBackend, SUB: Bool = False](mut be: B, phi: List[Float64], 
 
 
 def _cov_fail(mut res: NlmeFitResult, p: Int, message: String):
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     res.cov_ok = False
     res.cov_message = message
     for i in range(p):  # driver-loop: over the outer parameters
@@ -649,7 +650,7 @@ def nlme_covariance_on[B: NlmeBackend, SUB: Bool](mut be: B, sh: NlmeShape, matr
     res.cov_rep = List[Float64](length=p * p, fill=Float64(0.0))
     res.corr = List[Float64](length=p * p, fill=Float64(0.0))
     res.eig = List[Float64](length=n, fill=Float64(0.0))
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     # S first: the cross products read the per-subject gradients of the
     # evaluation at the estimate, which R's evaluations overwrite
     var s = List[Float64](length=n * n, fill=Float64(0.0))
@@ -714,7 +715,7 @@ def _correlation_free(mut res: NlmeFitResult, p: Int, idx: List[Int]):
     """`nlme_correlation` over the free entries (lane pmx-gaps-2): a fixed entry's standard error, covariance and
     correlation rows and columns are NaN; the eigenvalues and condition number are those of the free entries'
     correlation matrix (the same operations as nlme_correlation on that n x n block)."""
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     var n = len(idx)
     var free = List[Bool](length=p, fill=False)
     for a in range(n):  # driver-loop: over the free outer parameters
@@ -743,7 +744,7 @@ def nlme_correlation(mut res: NlmeFitResult, p: Int):
     nlme_covariance's tail (lane nlme-2), shared with SAEM's Fisher-information
     covariance (nlme/saem_driver.mojo saem_fit_on, merge-wave-5): the same
     operations in the same order."""
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     for i in range(p):  # driver-loop: over the outer parameters
         for j in range(p):  # driver-loop: over the outer parameters
             res.corr[i * p + j] = res.cov_rep[i * p + j] / _m(res.se[i], res.se[j])

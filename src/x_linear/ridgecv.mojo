@@ -17,6 +17,7 @@ folds over the held-out rows ascending; the fold scores are summed folds
 ascending and divided by k. Without an intercept nothing is centered.
 """
 from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, cholesky, chol_solve, row_dot, seq_rows
+from core.nan_canon import nan_f32  # the one float32 NaN word, a constant (never a run-time 0 / 0)
 from x_linear.ridge import chol_trusted, ridge_ff_unit, ridge_ff_units, ridge_ff_solve
 from x_linear.tops import FOLD_BLOCK
 from core.classical_identical_controls.linear_controls import C13_FOLD_STATS
@@ -107,7 +108,7 @@ def kf_ff_solve(d: Int, fi: Bool, alpha: Float32, sh: FP, sl: FP, bh: FP, bl: FP
         for j in range(d):
             st(w, j, ld(tmp, j))
         return ld(tmp, d)
-    var nan = Float32(0) / Float32(0)
+    var nan = nan_f32()  # the one float32 NaN word, a constant
     for j in range(d):
         st(w, j, nan)
     return nan

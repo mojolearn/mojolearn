@@ -78,6 +78,7 @@ work table and the byte-LM device caches they reach are the column's named proce
 Python image of the same column (same source, same layout). A C trainer's session never crosses to Python.
 """
 from std.memory import alloc, unsafe_memcpy, bitcast
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from std.math import isfinite
 from std.ffi import c_int, c_uint, external_call
 from std.sys.info import CompilationTarget
@@ -1385,7 +1386,7 @@ def cross_log_append(path: String, line: List[UInt8]) raises:
 def _commit(c: CrossWorkerPtr, t: CrossTrainerPtr) raises:
     """PACK the step RUN just committed (the door's `cross_vendor_commit` :1095-1192): the event, the configured
     expectation's refusal (after the event and its log line), the checkpoint archive and the log line."""
-    var nan = Float64(0) / Float64(0)
+    var nan = nan_f64()  # the one float64 NaN word, a constant
     if c[].w.commit_mismatch.byte_length() != 0:
         _events_append(c, String(""), String(""), nan, nan)
         if c[].has_log:

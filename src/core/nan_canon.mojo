@@ -424,3 +424,17 @@ def nan_canon_npy_dtype(descr: String) -> Int:
     if descr == "bf16":
         return _BF16  # core/member_digest.mojo `_dtype_word`: a bfloat16 fitted value's word
     return -1
+
+
+@always_inline
+def nan_f64() -> Float64:
+    """The one float64 NaN word as a value (0x7FF8000000000000), a bitcast constant: the NaN a result field, a
+    missing value or a sentinel is written with. Never `0.0 / 0.0`: a division the compiler does not fold runs on the
+    hardware (x86-64 writes 0xFFF8000000000000)."""
+    return bitcast[DType.float64](NAN_CANON_BITS64)
+
+
+@always_inline
+def nan_f32() -> Float32:
+    """The one float32 NaN word as a value (0x7FC00000), a bitcast constant (`nan_f64`'s rule)."""
+    return bitcast[DType.float32](NAN_CANON_BITS)

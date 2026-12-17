@@ -148,6 +148,7 @@ linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.entry_table import entry_ref_unresolved, EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -915,7 +916,7 @@ def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, helpers
             + String(Float64(result[d + 1])) + "); rescale X or use a larger alpha")
     _keep_block(slot, result, d)
     # alpha_ the user's own value; best_score_ its mean R^2 (NaN when a split's R^2 was undefined)
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()  # the one float64 NaN word, a constant
     slot[].scalars = [Float64(result[d]), chosen[best], nan if undefined else means[best]]
     _ = len(means)
     slot[].cv_folds = k

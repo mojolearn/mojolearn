@@ -85,6 +85,7 @@ fit-time admission made the fit's state; `meta_state_kept_units` / `meta_state_b
 core/meta_admit_search.mojo `meta_search_fitted_words`; msel_fn_entry's helpers through their `msel_fn_*` names).
 """
 from std.memory import unsafe_memcpy
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from core.native_descriptor_call import native_descriptor_report
@@ -257,7 +258,7 @@ def _error_score(q: _IntP, f: _F64P) -> SchemaValue:
     if which == 1:
         return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise"))
     if which == 2:
-        return SchemaValue(SCHEMA_VALUE_FLOAT, Float64(0.0) / Float64(0.0), String(""))
+        return SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String(""))
     return SchemaValue(SCHEMA_VALUE_FLOAT, f[0], String(""))
 
 
@@ -1160,7 +1161,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise Error("TypeError: permutation_test_score() missing 1 required positional argument: 'y'")
     var count = max(q[18], 0)
     var folds = _base_folds(r)
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     var words = List[Int](length=MSEL_TARGETS_WORDS, fill=0)
     var means = List[Float64](length=max(count, 1), fill=0.0)
     var seeds = List[Int]()

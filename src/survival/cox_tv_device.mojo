@@ -16,6 +16,7 @@ params (p words), the driver loop over the reduction levels (about log_1024 n la
 No host loop over rows. Module state: this file's DeviceContext slot (one per tier), nothing else.
 """
 from max.gpu import block_dim, block_idx, thread_idx
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr
@@ -209,5 +210,5 @@ def cox_tv_concordance_on(ctx: DeviceContext, mut x: DeviceBuffer[DType.uint64],
     _ = eta^
     _ = level^
     if words[1] == 0:
-        return Float64(0) / Float64(0)
+        return nan_f64()  # the one float64 NaN word, a constant
     return Float64(words[0]) / (2.0 * Float64(words[1]))
