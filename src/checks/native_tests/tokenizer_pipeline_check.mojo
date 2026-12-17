@@ -30,8 +30,12 @@ names and the directory lacks fails.
             ByteLevel as normalizer with a decoder Sequence, by hand
     unit 7  the merge loop: random symbol strings give what scanning for the lowest merge position gives, and one
             piece of 200,000 characters ends
+    unit 8  every answer the reference library gave to a Split(Regex) probe (\\w without U+200C / U+200D but with the
+            Latin-1 table's superscripts, \\d, \\s, \\p{L} at Unicode 16.0, [[:punct:]], case folding with long
+            foldings, \\b, \\h, \\R, line anchors, \\p{P}, \\p{Alphabetic}), and Oniguruma's [\\w], [[:punct:]]
+            against \\p{Punct}, \\G and \\X worked from its source
 
-PARALLEL PLAN: the composed files are independent, one case each; the eight units too; both across the host cores with
+PARALLEL PLAN: the composed files are independent, one case each; the nine units too; both across the host cores with
 `check_cases`.
 """
 from std.testing import TestSuite
@@ -51,7 +55,7 @@ from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_decode, hf_tok_encode, hf_tok_from_json, hf_tok_pipeline_from_json, hf_tok_release,
 )
 
-comptime PIPELINE_UNITS = 8
+comptime PIPELINE_UNITS = 9
 comptime STEP_FAMILY = "tokenizer_steps"
 
 
@@ -216,6 +220,96 @@ def _unit_regex() raises:
     require(wrong.byte_length() == 0, "regular expressions:" + wrong)
 
 
+def _text(cps: List[Int]) -> String:
+    var s = String("")
+    for k in range(len(cps)):  # small-loop(one piece's characters)
+        s += chr(cps[k])
+    return s^
+
+
+def _pieces(pattern: String, text: String) raises -> String:
+    """The text cut at the pattern's matches, each match and each stretch between them one piece (a Split with
+    behavior Isolated), the pieces joined by U+0001."""
+    var tables = StepTables()
+    var r = regex_compile(pattern, tables)
+    var w = RegexScratch()
+    var found = List[Int]()
+    var b = text.as_bytes()
+    regex_find_all(r, b, w, found)
+    var cuts = List[Int]()
+    var at = 0
+    for k in range(0, len(found), 2):  # small-loop(one case's matches)
+        if found[k] != at:
+            cuts.append(found[k])
+        if found[k + 1] != found[k]:
+            cuts.append(found[k + 1])
+        at = found[k + 1]
+    var s = String("")
+    var last = 0
+    for k in range(len(cuts)):  # small-loop(one case's pieces)
+        if cuts[k] > last and cuts[k] < len(b):
+            s += String(StringSlice(unsafe_from_utf8=b[last : cuts[k]])) + chr(1)
+            last = cuts[k]
+    s += String(StringSlice(unsafe_from_utf8=b[last : len(b)]))
+    return s^
+
+
+def _add(mut cases: List[String], mut wants: List[List[List[Int]]], pattern: String, pieces: List[List[Int]]):
+    cases.append(pattern)
+    wants.append(pieces.copy())
+
+
+def _unit_library() raises:
+    """Every line of the reference library's own answers (tokenizers 0.22.2, `Split(Regex(p), "isolated")`, the
+    file probe2-out.txt beside the composed files' answers), and the Oniguruma rules this engine states for `\\w` in
+    and out of a class, `[[:punct:]]` against `\\p{Punct}`, `\\G` and `\\X`, worked from its source."""
+    var cases = List[String]()
+    var wants = List[List[List[Int]]]()
+    var zwj = 0x200D
+    var zwnj = 0x200C
+    _add(cases, wants, "\\w+", [[0x63], [zwj], [0x64], [32], [0x65], [zwnj], [0x66]])
+    _add(cases, wants, "\\w+",
+         [[0x61, 0x301, 0x62], [32], [0x5F, 0x78], [32], [0x39, 0xB2], [32], [0x2167], [32], [0x24D0]])
+    _add(cases, wants, "\\d+", [[0x31, 0x663], [0xB2, 32, 0x2167]])
+    _add(cases, wants, "\\s+", [[0x61], [0x85], [0x62], [0xA0], [0x63, 0x200B, 0x64], [0x2028], [0x65, 0x1C, 0x66],
+                                [0x0B], [0x67, 0x180E, 0x68]])
+    _add(cases, wants, "\\p{L}+", [[0x1E8D0], [0x78], [32, 0x11938], [0x79], [32], [0x1C89, 0x7A]])
+    _add(cases, wants, "[[:punct:]]+",
+         [[0x61], [0x24, 0x2B, 0x3C, 0x3D, 0x3E, 0x5E, 0x60, 0x7C, 0x7E, 0x21, 0x5F], [0x62]])
+    _add(cases, wants, "(?i)ss|ſ|k", [[0xDF], [32], [0x53, 0x53], [32], [0x212A], [32], [0x4B], [32], [0x17F]])
+    _add(cases, wants, "\\b.", [[0x61], [0x62], [32], [0x63], [zwj], [0x64]])
+    _add(cases, wants, "\\h+", [[0x30, 0x66, 0x46], [0x67, 0x47]])
+    _add(cases, wants, "\\R", [[0x61], [13, 10], [0x62], [10], [0x63], [0x2028], [0x64]])
+    _add(cases, wants, "(?i:'s)", [[0x69, 0x74], [0x27, 0x53], [32, 0x2019, 0x73], [0x27, 0x17F]])
+    _add(cases, wants, "^.", [[0x61], [10], [0x62]])
+    _add(cases, wants, ".$", [[0x61], [10], [0x62], [10]])
+    _add(cases, wants, ".", [[0x61], [10], [0x62]])
+    _add(cases, wants, "\\p{P}+", [[0x61, 0x24], [0x2D, 0x5F], [0x62]])
+    _add(cases, wants, "\\p{Alphabetic}+", [[0x61, 0x2167, 0x24D0, 0x345, 0x62]])
+    # by Oniguruma's source: [\w] is CR_Word, without the Latin-1 table's ² (so "9²" is cut); [[:punct:]] holds
+    # every symbol (€ U+20AC is Sc), \p{Punct} none; \G only where the search began (after "ab" and after "ab"
+    # again, then not at "x"); \X: a letter and its marks, a CRLF, an emoji with its modifier, and the two
+    # consonants Oniguruma keeps apart (no GB9c: U+0915 U+094D U+0937 is two clusters there)
+    _add(cases, wants, "[\\w]+", [[0x39], [0xB2, 32], [0x61]])
+    _add(cases, wants, "[[:punct:]]+", [[0x61], [0x20AC, 0x2B], [0x62]])
+    _add(cases, wants, "\\p{Punct}+", [[0x61, 0x20AC], [0x2C], [0x62]])
+    _add(cases, wants, "\\Gab", [[0x61, 0x62], [0x61, 0x62], [0x78, 0x61, 0x62]])
+    _add(cases, wants, "\\X", [[0x65, 0x301, 0x302], [13, 10], [0x1F44D, 0x1F3FD], [0x915, 0x94D], [0x937]])
+    var wrong = String("")
+    for k in range(len(cases)):  # small-loop(the answers)
+        var text = String("")
+        var want = String("")
+        for p in range(len(wants[k])):  # small-loop(one case's pieces)
+            text += _text(wants[k][p])
+            if p > 0:
+                want += chr(1)
+            want += _text(wants[k][p])
+        var got = _pieces(cases[k], text)
+        if got != want:
+            wrong += "\n    case " + String(k) + " (" + cases[k] + "): the pieces differ"
+    require(wrong.byte_length() == 0, "the library's answers and Oniguruma's rules:" + wrong)
+
+
 def _unit_time() raises:
     var n = 200000
     var run = String("a") * n
@@ -230,7 +324,7 @@ def _unit_time() raises:
 def _unit_refused() raises:
     var table: List[String] = [
         "(a)\\1", "\\1", "\\Ka", "\\K", "(?~ab)", "absent", "(?(1)a|b)", "conditional", "(?<=a+)b", "lookbehind",
-        "(?s:.)", "option (?s)", "\\X", "\\X", "\\p{InBasicLatin}", "InBasicLatin", "\\xE9", "raw byte",
+        "(?s:.)", "option (?s)", "(?<=\\Ga)b", "\\G inside", "\\p{InBasicLatin}", "InBasicLatin", "\\xE9", "raw byte",
         "(a", "group", "a)", ")", "[a", "class", "+a", "quantifier", "a{300}{300}{300}", "expand",
     ]
     for k in range(0, len(table), 2):  # small-loop(the refused constructs)
@@ -477,8 +571,10 @@ def _unit(unit: Int) raises:
         _unit_added()
     elif unit == 6:
         _unit_composed()
-    else:
+    elif unit == 7:
         _unit_merges()
+    else:
+        _unit_library()
 
 
 def test_pipeline_units() raises:

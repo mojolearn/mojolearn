@@ -119,9 +119,10 @@ def _joined(before: Int, after: Int, pict_zwj: Bool, linked: Bool, odd_regional:
     return before == _REGIONAL and after == _REGIONAL and odd_regional  # GB12, GB13
 
 
-def grapheme_end(t: GraphemeTables, src: Span[UInt8, _], p: Int) -> Int:
+def grapheme_end(t: GraphemeTables, src: Span[UInt8, _], p: Int, conjuncts: Bool = True) -> Int:
     """The end (byte offset) of the extended grapheme cluster starting at
-    `p` (`p < len(src)`)."""
+    `p` (`p < len(src)`). `conjuncts` False: without GB9c, as Oniguruma's
+    `\\X` breaks them (its unicode.c has GB3 .. GB13 but not GB9c)."""
     var width = 1
     var before = _class_of(t, utf8_char_at(src, p, width))
     var at = p + width
@@ -131,7 +132,7 @@ def grapheme_end(t: GraphemeTables, src: Span[UInt8, _], p: Int) -> Int:
     while at < len(src):  # small-loop(the characters of one cluster)
         var cp = utf8_char_at(src, at, width)
         var after = _class_of(t, cp)
-        if not _joined(before, after, pict == 2, conjunct == 2, regionals % 2 == 1):
+        if not _joined(before, after, pict == 2, conjuncts and conjunct == 2, regionals % 2 == 1):
             break
         if after == _PICT:
             pict = 1

@@ -5,7 +5,7 @@ meaning of Oniguruma's default syntax over UTF-8 (what Hugging Face's library
 runs), compiled once per load and matched without exponential time.
 
 SERVED. Literals and escapes (`\\t \\n \\r \\f \\v \\a \\e \\xHH \\x{H..} \\uHHHH`,
-octal, `\\cX`); `.`; `\\d \\D \\w \\W \\s \\S \\h \\H \\R \\N \\O`; `\\p{..}`, `\\P{..}`,
+octal, `\\cX`); `.`; `\\d \\D \\w \\W \\s \\S \\h \\H \\R \\N \\O \\X`; `\\p{..}`, `\\P{..}`,
 `\\p{^..}` with every general category (short and long names), every script and
 its short name, Alphabetic, Lowercase, Uppercase, the Emoji properties, the
 POSIX names, Any, Assigned, ASCII; classes with ranges, negation, nesting,
@@ -13,29 +13,55 @@ POSIX names, Any, Assigned, ASCII; classes with ranges, negation, nesting,
 `(?imx-imx)` and `(?imx-imx:..)`, comments; alternation, leftmost-first;
 quantifiers `? * + {n} {n,} {,m} {n,m}`, lazy (`?` after) and possessive (`+`
 after `? * +`; after an interval `+` repeats the group, as Oniguruma reads
-it); `^ $` (line edges), `\\A \\z \\Z \\b \\B`; lookahead, negative lookahead,
+it); `^ $` (line edges), `\\A \\z \\Z \\b \\B \\G`; lookahead, negative lookahead,
 lookbehind whose alternatives each have a fixed length. `(?i)` folds case by
 Unicode's case folding, foldings to several characters included.
 
+THE CLASSES as Oniguruma 6.9.9 has them (its tables are Unicode 16.0.0):
+`\\d` Decimal_Number, `\\s` White_Space, `\\h` the hex digits; `\\w` (and the
+word edges `\\b \\B`) Alphabetic, Mark, Decimal_Number and
+Connector_Punctuation, and outside a class a character below U+0100 is read
+from its Latin-1 table (regenc unicode.c `EncUNICODE_ISO_8859_1_CtypeTable`,
+which `onigenc_unicode_is_code_ctype` reads below 256), so ² ³ ¹ ¼ ½ ¾ are word
+characters for `\\w` but not for `[\\w]` or `\\p{Word}`; `[[:punct:]]`
+Punctuation and Symbol (its CR_PosixPunct), `\\p{Punct}` Punctuation only (its
+CR_P). `\\X` is one extended grapheme cluster as Oniguruma breaks them (rules
+GB3 .. GB13 without GB9c, which its unicode.c does not have). `\\G` is where the
+search began (the iterator's place after the previous match).
+
 REFUSED BY ITS NAME: back references and subexpression calls (`\\1`, `\\k`,
-`\\g`), conditionals, the absent operator, `\\K`, `\\G`, `\\X`, `\\y`, `\\Y`, raw
-bytes above `\\x7F`, lookbehind of no fixed length, options other than i, m
-and x, a property name that is none of the above (blocks, ages), and a
-pattern whose counted repeats expand past MAX_PROGRAM instructions.
+`\\g`), conditionals, the absent operator, `\\K`, `\\y`, `\\Y`, `\\G` inside a
+lookaround, raw bytes above `\\x7F`, lookbehind of no fixed length, options
+other than i, m and x, a property name that is none of the above (blocks,
+ages), a pattern whose counted repeats expand past MAX_PROGRAM instructions,
+and one whose classes hold more than MAX_RANGES range ends (the compiled form
+is then at most MAX_PROGRAM x 4 + MAX_RANGES words).
 
 THE BOUND. The compiled program is matched by backtracking that records every
-(branch, position) it has taken. Whether a branch succeeds from a position
-does not depend on how it was reached (there are no back references), so each
-pair is explored once for the whole text, over all starting points: the time
-is at most proportional to (program length) x (text length), for any pattern
-and any text. The record is one bit a branch and position, and for branches
-inside a lookaround or an atomic group one Int32, which keeps where they
-ended.
+(record, position) it has reached, a record being each branch (SPLIT) and each
+place where two paths of the program join (JOIN, written at the end of an
+alternation, of a counted repeat, at the head of a `+` loop and where a
+case-folded run's long foldings land; `regex_compile` checks that no other
+instruction has two ways in). Whether the program reaches its end from a record
+at a position does not depend on how it got there (there are no back
+references; `\\G` is the one thing that does, and its records at the new
+search's start are cleared before each search), so each (record, position) is
+explored once over the whole text and every starting point, and between two
+records a path is straight: each instruction runs at most once per position.
+The time is at most proportional to (program length) x (text length), for any
+accepted pattern and any text, lookarounds, lazy and possessive quantifiers
+and counted repeats included (a count is written out, so `{1,1000}` is 1000
+copies: the program's length, refused past MAX_PROGRAM). The record is one bit
+a record and position, and for the records inside a lookaround or an atomic
+group one Int32, which keeps where they ended: (records + 1) x (text bytes + 1)
+bits and 4 bytes per inner record and position, for the one text a step
+matches at a time.
 
 A byte that starts no well-formed UTF-8 sequence is a character that no class
 and no literal matches, a negated class included.
 """
 from std.builtin.sort import sort
+from tokenizer.impl.grapheme import GraphemeTables, grapheme_end
 from tokenizer.impl.unicode_steps import (
     StepTables, char_at, char_before, space_ranges, UC_LETTER, UC_MARK, UC_NUMBER, UC_PUNCTUATION, UC_SYMBOL,
     UC_SEPARATOR, UC_OTHER, UC_NAMES, UC_LU, UC_LL, UC_LT, UC_ND, UC_NL, UC_PC, UC_CN, UC_CC, UC_CS, UC_ZS,
@@ -43,6 +69,8 @@ from tokenizer.impl.unicode_steps import (
 
 comptime MAX_PROGRAM = 400000
 comptime MAX_NESTING = 250
+comptime MAX_RANGES = 1 << 22
+"""The range ends all of one pattern's classes may hold (4M Ints, 32 MB)."""
 comptime _TOP = 0x10FFFF
 
 # the program's instructions (op, x, y, z)
@@ -61,6 +89,9 @@ comptime OP_NOT_WORD_EDGE = 11
 comptime OP_LOOK = 12     # x: where to go on, y: 1 negative; the body follows, to its ACCEPT
 comptime OP_BEHIND = 13   # x, y as LOOK, z: how many characters back the body starts
 comptime OP_ATOMIC = 14   # x: where to go on; the body follows
+comptime OP_JOIN = 15     # z: the record of the place two paths join; then on
+comptime OP_SEARCH_START = 16  # \G
+comptime OP_CLUSTER = 17  # \X: one extended grapheme cluster
 
 # syntax tree nodes
 comptime _N_EMPTY = 0
@@ -74,6 +105,7 @@ comptime _N_LOOK = 7      # a: child, b: 1 negative
 comptime _N_BEHIND = 8    # a: child, b: 1 negative
 comptime _N_ATOMIC = 9    # a: child
 comptime _N_ASSERT = 10   # a: the OP_*
+comptime _N_CLUSTER = 11  # \X
 comptime _GREEDY = 0
 comptime _LAZY = 1
 comptime _POSSESSIVE = 2
@@ -165,9 +197,15 @@ struct Regex(Copyable, Movable):
     var ascii: List[UInt64]
     var word_set: Int
     var n_branches: Int
+    """The records: the branches (SPLIT) and the joins (JOIN)."""
     var n_inner: Int
-    """The branches inside a lookaround or atomic group are the records
-    0 .. n_inner - 1."""
+    """The records inside a lookaround or atomic group are 0 .. n_inner - 1."""
+    var uses_start: Bool
+    """The program holds `\\G`."""
+    var clusters: Optional[GraphemeTables]
+    """The program holds `\\X`: the cluster tables."""
+    var set_of: Dict[Int, Int]
+    """A set's hash to its index (an equal set is kept once)."""
 
     def __init__(out self):
         self.op = List[Int]()
@@ -180,21 +218,35 @@ struct Regex(Copyable, Movable):
         self.word_set = -1
         self.n_branches = 0
         self.n_inner = 0
+        self.uses_start = False
+        self.clusters = Optional[GraphemeTables]()
+        self.set_of = Dict[Int, Int]()
 
-    def add_set(mut self, pairs: List[Int]) -> Int:
-        """The index of the set (an equal one is kept once)."""
+    def add_set(mut self, pairs: List[Int]) raises -> Int:
+        """The index of the set (an equal one is kept once: one hash lookup, so the load stays linear in the
+        pattern); refused past MAX_RANGES range ends in all."""
         var n = len(self.set_start) - 1
-        for s in range(n):  # small-loop(the pattern's classes, at load)
+        var h = UInt64(14695981039346656037)
+        for k in range(len(pairs)):  # small-loop(one class's ranges)
+            h = (h ^ UInt64(pairs[k])) * UInt64(1099511628211)
+        var key = Int(h >> 1)
+        var seen = self.set_of.get(key)
+        if seen:
+            var s = seen.value()
             var at = self.set_start[s]
-            if self.set_start[s + 1] - at != len(pairs):
-                continue
-            var same = True
-            for k in range(len(pairs)):  # small-loop(one class's ranges)
-                if self.ranges[at + k] != pairs[k]:
-                    same = False
-                    break
+            var same = self.set_start[s + 1] - at == len(pairs)
+            if same:
+                for k in range(len(pairs)):  # small-loop(one class's ranges)
+                    if self.ranges[at + k] != pairs[k]:
+                        same = False
+                        break
             if same:
                 return s
+        if len(self.ranges) + len(pairs) > MAX_RANGES:
+            raise Error("tokenizer: the pattern's classes hold more than " + String(MAX_RANGES)
+                        + " range ends, which is not supported")
+        if not seen:
+            self.set_of[key] = n
         self.ranges.extend(pairs.copy())
         self.set_start.append(len(self.ranges))
         var low = UInt64(0)
@@ -287,6 +339,8 @@ struct _Compiler(Movable):
     """Above 0 while the body of a lookaround or atomic group is written."""
     var pending: List[Int]
     """Branches outside every such body: their records follow the inner ones."""
+    var looking: Int
+    """Above 0 while a lookaround's body is read (`\\G` is refused there)."""
 
     def __init__(out self, pattern: String):
         self.cps = List[Int]()
@@ -301,6 +355,7 @@ struct _Compiler(Movable):
         self.r = Regex()
         self.inner = 0
         self.pending = List[Int]()
+        self.looking = 0
 
     # ------------------------------------------------ reading
 
@@ -332,7 +387,7 @@ struct _Compiler(Movable):
         self.nodes.append(node^)
         return len(self.nodes) - 1
 
-    def _set_node(mut self, pairs: List[Int]) -> Int:
+    def _set_node(mut self, pairs: List[Int]) raises -> Int:
         var s = self.r.add_set(pairs)
         return self._node(_Node(_N_SET, s))
 
@@ -520,7 +575,10 @@ struct _Compiler(Movable):
         var saved_i = self.ignore
         var saved_m = self.dotall
         var saved_x = self.extended
+        var around = 1 if kind == _N_LOOK or kind == _N_BEHIND else 0
+        self.looking += around
         var body = self._alternatives(tables)
+        self.looking -= around
         self._close()
         self.ignore = saved_i
         self.dotall = saved_m
@@ -618,7 +676,7 @@ struct _Compiler(Movable):
             self.at += 1
         return v
 
-    def _escape(mut self, mut tables: StepTables, mut literal: Int, mut pairs: List[Int]) raises -> Bool:
+    def _escape(mut self, mut tables: StepTables, mut literal: Int, mut pairs: List[Int], inside: Bool) raises -> Bool:
         """An escape that is the same in and out of a class, `\\` just read: a
         character (`literal`) or a class (`pairs`); False when it is neither
         (the place is then at the letter)."""
@@ -677,7 +735,7 @@ struct _Compiler(Movable):
             if c == ord("S"):
                 pairs = set_not(pairs)
         elif c == ord("w") or c == ord("W"):
-            pairs = word_ranges(tables)
+            pairs = word_ranges(tables, not inside)
             if c == ord("W"):
                 pairs = set_not(pairs)
         elif c == ord("h") or c == ord("H"):
@@ -699,7 +757,7 @@ struct _Compiler(Movable):
             if not self._more():
                 self._wrong("\\p{ without }")
             self.at += 1
-            pairs = property_set(name, tables)
+            pairs = property_set(name, tables, False)
             if negative:
                 pairs = set_not(pairs)
         else:
@@ -733,7 +791,7 @@ struct _Compiler(Movable):
             literal = c
         else:
             var pairs = List[Int]()
-            if self._escape(tables, literal, pairs):
+            if self._escape(tables, literal, pairs, False):
                 if literal < 0:
                     node = self._set_node(pairs)
                 return
@@ -746,8 +804,17 @@ struct _Compiler(Movable):
             elif c == ord("Z"):
                 node = self._node(_Node(_N_ASSERT, OP_TEXT_END_LINE))
             elif c == ord("b") or c == ord("B"):
-                self.r.word_set = self.r.add_set(word_ranges(tables))
+                self.r.word_set = self.r.add_set(word_ranges(tables, True))
                 node = self._node(_Node(_N_ASSERT, OP_WORD_EDGE if c == ord("b") else OP_NOT_WORD_EDGE))
+            elif c == ord("G"):
+                if self.looking > 0:
+                    self._refuse("\\G inside a lookaround")
+                self.r.uses_start = True
+                node = self._node(_Node(_N_ASSERT, OP_SEARCH_START))
+            elif c == ord("X"):
+                if not self.r.clusters:
+                    self.r.clusters = GraphemeTables()
+                node = self._node(_Node(_N_CLUSTER))
             elif c == ord("N"):
                 node = self._set_node(set_not([10, 10]))
             elif c == ord("O"):
@@ -763,8 +830,8 @@ struct _Compiler(Movable):
                 var body = self._node(either^)
                 node = self._node(_Node(_N_ATOMIC, body))
             elif (
-                (c >= ord("1") and c <= ord("9")) or c == ord("k") or c == ord("g") or c == ord("K") or c == ord("G")
-                or c == ord("X") or c == ord("y") or c == ord("Y") or c == ord("C") or c == ord("M")
+                (c >= ord("1") and c <= ord("9")) or c == ord("k") or c == ord("g") or c == ord("K")
+                or c == ord("y") or c == ord("Y") or c == ord("C") or c == ord("M")
             ):
                 self._refuse("\\" + String(chr(c)))
             else:
@@ -801,7 +868,7 @@ struct _Compiler(Movable):
                 var name = self._posix()
                 if name.byte_length() > 0:
                     var inverted = name.startswith("^")
-                    var pairs = property_set(String(name[byte=1:]) if inverted else name, tables)
+                    var pairs = property_set(String(name[byte=1:]) if inverted else name, tables, True)
                     have = set_union(have, set_not(pairs) if inverted else pairs)
                     continue
                 self.at += 1
@@ -854,7 +921,7 @@ struct _Compiler(Movable):
         if c != ord("\\"):
             cp = c
             return
-        if self._escape(tables, cp, pairs):
+        if self._escape(tables, cp, pairs, True):
             return
         c = self._peek()
         self.at += 1
@@ -904,7 +971,15 @@ struct _Compiler(Movable):
 
     def _branch(mut self) raises -> Int:
         """A SPLIT whose targets are filled in later."""
-        var at = self._emit(OP_SPLIT)
+        return self._recorded(OP_SPLIT)
+
+    def _join(mut self) raises -> Int:
+        """A JOIN here: the place two paths of the program meet gets its record (module note, THE BOUND)."""
+        return self._recorded(OP_JOIN)
+
+    def _recorded(mut self, op: Int) raises -> Int:
+        """An instruction with a record of its own (a SPLIT or a JOIN)."""
+        var at = self._emit(op)
         if self.inner > 0:
             self.r.z[at] = self.r.n_inner
             self.r.n_inner += 1
@@ -916,7 +991,7 @@ struct _Compiler(Movable):
         """Whether the node can match nothing."""
         ref node = self.nodes[n]
         var k = node.kind
-        if k == _N_CHAR or k == _N_SET or k == _N_RUN:
+        if k == _N_CHAR or k == _N_SET or k == _N_RUN or k == _N_CLUSTER:
             return False
         if k == _N_CAT:
             for i in range(len(node.kids)):  # small-loop(a node's children)
@@ -940,6 +1015,8 @@ struct _Compiler(Movable):
         var k = node.kind
         if k == _N_CHAR or k == _N_SET:
             return 1
+        if k == _N_CLUSTER:
+            return -1
         if k == _N_RUN:
             for i in range(len(node.kids)):  # small-loop(a run's characters)
                 if len(_long_folds_at(node.kids, i, 2, tables)) + len(_long_folds_at(node.kids, i, 3, tables)) > 0:
@@ -988,8 +1065,12 @@ struct _Compiler(Movable):
                 self._write(node.kids[i], tables)
                 ends.append(self._emit(OP_JUMP))
                 self.r.y[split] = len(self.r.op)
+            # the alternatives meet after the last one: a JOIN there
+            var meet = self._join() if len(ends) > 0 else len(self.r.op)
             for i in range(len(ends)):  # small-loop(a node's children)
-                self.r.x[ends[i]] = len(self.r.op)
+                self.r.x[ends[i]] = meet
+        elif k == _N_CLUSTER:
+            _ = self._emit(OP_CLUSTER)
         elif k == _N_REPEAT:
             if node.b == _POSSESSIVE:
                 var head = self._open(OP_ATOMIC, 0, 0)
@@ -1040,8 +1121,9 @@ struct _Compiler(Movable):
             if split >= 0:
                 ends.append(self._emit(OP_JUMP))
                 self.r.y[split] = len(self.r.op)
+        var meet = self._join() if len(ends) > 0 else len(self.r.op)
         for i in range(len(ends)):  # small-loop(a lookbehind's alternatives)
-            self.r.x[ends[i]] = len(self.r.op)
+            self.r.x[ends[i]] = meet
 
     def _aim(mut self, split: Int, lazy: Bool, body: Int, after: Int):
         """The SPLIT of a repeat: the body first, or what follows when lazy."""
@@ -1057,7 +1139,8 @@ struct _Compiler(Movable):
         for _ in range(node.lo - 1 if plus else node.lo):  # small-loop(one repeat's copies)
             self._write(node.a, tables)
         if plus:
-            var body = len(self.r.op)
+            # the body's head is reached from before the loop and from the loop's SPLIT: a JOIN
+            var body = self._join()
             self._write(node.a, tables)
             var split = self._branch()
             self._aim(split, lazy, body, split + 1)
@@ -1071,8 +1154,10 @@ struct _Compiler(Movable):
             for _ in range(node.hi - node.lo):  # small-loop(one repeat's copies)
                 splits.append(self._branch())
                 self._write(node.a, tables)
+            # every optional copy may end the repeat here: a JOIN where they meet
+            var meet = self._join() if len(splits) > 0 else len(self.r.op)
             for i in range(len(splits)):  # small-loop(one repeat's copies)
-                self._aim(splits[i], lazy, splits[i] + 1, len(self.r.op))
+                self._aim(splits[i], lazy, splits[i] + 1, meet)
 
     def _write_run(mut self, run: List[Int], tables: StepTables) raises:
         """Case-insensitive literals: at each folded character, the characters
@@ -1081,8 +1166,16 @@ struct _Compiler(Movable):
         var label = List[Int](length=len(run) + 1, fill=0)
         var jump_at = List[Int]()
         var jump_to = List[Int]()
+        # where a long folding lands is reached by its jump and from the character before: a JOIN there
+        var lands = List[Bool](length=len(run) + 1, fill=False)
+        for i in range(len(run)):  # small-loop(one run's characters)
+            for width in range(3, 1, -1):  # small-loop(the long foldings' lengths)
+                if len(_long_folds_at(run, i, width, tables)) > 0:
+                    lands[i + width] = True
         for i in range(len(run)):  # small-loop(one run's characters)
             label[i] = len(self.r.op)
+            if lands[i]:
+                _ = self._join()
             for width in range(3, 1, -1):  # small-loop(the long foldings' lengths)
                 var whole = _long_folds_at(run, i, width, tables)
                 if len(whole) == 0:
@@ -1101,6 +1194,8 @@ struct _Compiler(Movable):
                 var s = self.r.add_set(same)
                 _ = self._emit(OP_SET, s)
         label[len(run)] = len(self.r.op)
+        if lands[len(run)]:
+            _ = self._join()
         for i in range(len(jump_at)):  # small-loop(one run's long foldings)
             self.r.x[jump_at[i]] = label[jump_to[i]]
 
@@ -1146,13 +1241,28 @@ def _case_closed(pairs: List[Int], tables: StepTables) raises -> List[Int]:
     return set_union(pairs, more)
 
 
-def word_ranges(mut tables: StepTables) raises -> List[Int]:
-    """`\\w`: Alphabetic, Mark, Decimal_Number and Connector_Punctuation
-    (Unicode's regex annex). Alphabetic outside the letters, letter numbers
-    and marks is the circled and squared Latin letters."""
+def _binary_property(plain: String, mut tables: StepTables) raises -> List[Int]:
+    """A binary property of the properties table by its plain name ("alphabetic", ..), empty for none."""
+    tables.need_properties()
+    for k in range(len(tables.property_names)):  # small-loop(a few properties)
+        if _plain_name(tables.property_names[k]) == plain:
+            return tables.property_ranges[k].copy()
+    return List[Int]()
+
+
+def word_ranges(mut tables: StepTables, outside: Bool) raises -> List[Int]:
+    """`\\w` as Oniguruma has it (module note, THE CLASSES): Alphabetic, Mark, Decimal_Number and
+    Connector_Punctuation (its CR_Word: make_unicode_property_data.py `add_posix_props`); `outside` a class, also the
+    six characters below U+0100 its Latin-1 table counts as word characters and CR_Word does not (² ³ ¹ ¼ ½ ¾:
+    unicode.c EncUNICODE_ISO_8859_1_CtypeTable, bit 12, at 0xB2 0xB3 0xB9 0xBC 0xBD 0xBE)."""
     tables.need_characters()
-    var pairs = tables.category_ranges(UC_LETTER | UC_MARK | (1 << UC_ND) | (1 << UC_NL) | (1 << UC_PC))
-    return set_union(pairs, [0x24B6, 0x24E9, 0x1F130, 0x1F149, 0x1F150, 0x1F169, 0x1F170, 0x1F189])
+    var alphabetic = _binary_property(String("alphabetic"), tables)
+    if len(alphabetic) == 0:
+        raise Error("tokenizer: the properties table has no Alphabetic")
+    var pairs = set_union(alphabetic, tables.category_ranges(UC_MARK | (1 << UC_ND) | (1 << UC_PC)))
+    if outside:
+        pairs = set_union(pairs, [0xB2, 0xB3, 0xB9, 0xB9, 0xBC, 0xBE])
+    return pairs^
 
 
 def _plain_name(name: String) -> String:
@@ -1201,8 +1311,9 @@ def _category_bits(name: String) -> Int:
     return 0
 
 
-def property_set(name: String, mut tables: StepTables) raises -> List[Int]:
-    """The characters of `\\p{name}` or `[:name:]`."""
+def property_set(name: String, mut tables: StepTables, posix: Bool) raises -> List[Int]:
+    """The characters of `\\p{name}`, or of `[:name:]` when `posix` (the two differ only for punct: module note,
+    THE CLASSES)."""
     tables.need_characters()
     var plain = _plain_name(name)
     if plain == "any":
@@ -1220,14 +1331,12 @@ def property_set(name: String, mut tables: StepTables) raises -> List[Int]:
     if plain == "xdigit":
         return [48, 57, 65, 70, 97, 102]
     if plain == "word":
-        return word_ranges(tables)
+        return word_ranges(tables, False)
     if plain == "blank":
         return set_union(tables.category_ranges(1 << UC_ZS), [9, 9])
     if plain == "punct":
-        # P and the nine ASCII symbols $ + < = > ^ ` | ~
-        return set_union(
-            tables.category_ranges(UC_PUNCTUATION), [36, 36, 43, 43, 60, 62, 94, 94, 96, 96, 124, 124, 126, 126]
-        )
+        # [[:punct:]] is Oniguruma's CR_PosixPunct (P and S, every symbol); \p{Punct} its CR_P (P alone)
+        return tables.category_ranges(UC_PUNCTUATION | (UC_SYMBOL if posix else 0))
     if plain == "graph" or plain == "print":
         var none = set_union(space_ranges(), tables.category_ranges((1 << UC_CC) | (1 << UC_CS) | (1 << UC_CN)))
         var graph = set_not(none)
@@ -1275,7 +1384,33 @@ def regex_compile(pattern: String, mut tables: StepTables) raises -> Regex:
     for i in range(len(c.pending)):  # small-loop(the program's branches)
         c.r.z[c.pending[i]] = c.r.n_inner + i
     c.r.n_branches = c.r.n_inner + len(c.pending)
+    _check_joins(c.r)
     return c.r.copy()
+
+
+def _check_joins(r: Regex) raises:
+    """THE BOUND's premise, checked once per load: every instruction with two ways in (fallthrough, jump, branch)
+    is a SPLIT or a JOIN, so a straight path between two records runs each instruction once per position."""
+    var n = len(r.op)
+    var ways = List[Int](length=n + 1, fill=0)
+    ways[0] = 1
+    for pc in range(n):  # small-loop(the program, at load)
+        var op = r.op[pc]
+        if op == OP_SPLIT:
+            ways[r.x[pc]] += 1
+            ways[r.y[pc]] += 1
+        elif op == OP_JUMP:
+            ways[r.x[pc]] += 1
+        elif op == OP_ATOMIC or op == OP_LOOK or op == OP_BEHIND:
+            ways[pc + 1] += 1
+            ways[r.x[pc]] += 1
+        elif op != OP_ACCEPT:
+            ways[pc + 1] += 1
+    for pc in range(n):  # small-loop(the program, at load)
+        var op = r.op[pc]
+        if ways[pc] > 1 and op != OP_SPLIT and op != OP_JOIN and op != OP_ACCEPT:
+            raise Error("tokenizer: the regex compiler left instruction " + String(pc)
+                        + " with two ways in and no record (a defect of the compiler)")
 
 
 # ---------------------------------------------------------------- matching
@@ -1295,6 +1430,9 @@ struct RegexScratch(Movable):
     """The alternatives not yet tried: where, and the trail's length then."""
     var next_pos: List[Int]
     var next_trail: List[Int]
+    var cluster_end: List[Int]
+    """With `\\X`: per position q, the first cluster boundary at or after q (one pass over the text, Oniguruma's
+    breaks)."""
 
     def __init__(out self):
         self.taken = List[UInt64]()
@@ -1303,18 +1441,42 @@ struct RegexScratch(Movable):
         self.next_pc = List[Int]()
         self.next_pos = List[Int]()
         self.next_trail = List[Int]()
+        self.cluster_end = List[Int]()
 
-    def start(mut self, r: Regex, n: Int):
-        """A new text of `n` bytes."""
+    def start(mut self, r: Regex, text: Span[UInt8, _]):
+        """A new text."""
+        var n = len(text)
         self.taken.clear()
         self.taken.resize((r.n_branches * (n + 1) + 63) // 64, UInt64(0))
         self.ended.clear()
         self.ended.resize(r.n_inner * (n + 1), Int32(0))
+        self.cluster_end.clear()
+        if r.clusters:
+            self.cluster_end.resize(n + 1, n)
+            var bound = List[Bool](length=n + 1, fill=False)
+            bound[n] = True
+            var p = 0
+            while p < n:  # small-loop(the clusters of one text: one pass)
+                bound[p] = True
+                p = grapheme_end(r.clusters.value(), text, p, False)
+            var q = n
+            while q >= 0:  # small-loop(the positions of one text, backwards)
+                self.cluster_end[q] = q if bound[q] else self.cluster_end[q + 1]
+                q -= 1
+
+    def forget_at(mut self, r: Regex, n: Int, pos: Int):
+        """Every record at `pos` taken back (a search starting there may read `\\G` there)."""
+        for b in range(r.n_branches):  # small-loop(the program's records)
+            var at = b * (n + 1) + pos
+            self.taken[at >> 6] &= ~(UInt64(1) << UInt64(at & 63))
+            if b < r.n_inner:
+                self.ended[at] = Int32(0)
 
 
-def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, start: Int, inner: Bool) -> Int:
+def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, start: Int, inner: Bool,
+         origin: Int) -> Int:
     """The end of the match of the program at `start_pc` (to its ACCEPT) from
-    `start`, or -1."""
+    `start`, or -1; `origin` is where the search began (`\\G`)."""
     var n = len(text)
     var floor = len(w.next_pc)
     var trail_floor = len(w.trail)
@@ -1343,19 +1505,36 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
                 on = True
             elif inner and w.ended[at] > 0:
                 return _succeed(w, Int(w.ended[at]) - 1, floor, trail_floor, inner)
+        elif op == OP_JOIN:
+            # a place two paths meet: reached here before, its outcome is known (or still open: then this is a
+            # cycle that matched nothing, and it fails)
+            var at = r.z[pc] * (n + 1) + pos
+            var bit = UInt64(1) << UInt64(at & 63)
+            if w.taken[at >> 6] & bit == 0:
+                w.taken[at >> 6] |= bit
+                w.trail.append(at)
+                pc += 1
+                on = True
+            elif inner and w.ended[at] > 0:
+                return _succeed(w, Int(w.ended[at]) - 1, floor, trail_floor, inner)
         elif op == OP_JUMP:
             pc = r.x[pc]
             on = True
+        elif op == OP_CLUSTER:
+            if pos < n:
+                pos = w.cluster_end[pos + char_at(text, pos)[1]]
+                pc += 1
+                on = True
         elif op == OP_ACCEPT:
             return _succeed(w, pos, floor, trail_floor, inner)
         elif op == OP_ATOMIC:
-            var end = _run(r, text, w, pc + 1, pos, True)
+            var end = _run(r, text, w, pc + 1, pos, True, origin)
             if end >= 0:
                 pos = end
                 pc = r.x[pc]
                 on = True
         elif op == OP_LOOK:
-            if (_run(r, text, w, pc + 1, pos, True) >= 0) == (r.y[pc] == 0):
+            if (_run(r, text, w, pc + 1, pos, True, origin) >= 0) == (r.y[pc] == 0):
                 pc = r.x[pc]
                 on = True
         elif op == OP_BEHIND:
@@ -1364,11 +1543,11 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
             while left > 0 and back > 0:  # small-loop(a lookbehind's fixed length)
                 back -= char_before(text, back)[1]
                 left -= 1
-            var found = left == 0 and _run(r, text, w, pc + 1, back, True) == pos
+            var found = left == 0 and _run(r, text, w, pc + 1, back, True, origin) == pos
             if found == (r.y[pc] == 0):
                 pc = r.x[pc]
                 on = True
-        elif _holds(r, text, op, pos):
+        elif _holds(r, text, op, pos, origin):
             pc += 1
             on = True
         if on:
@@ -1401,9 +1580,11 @@ def _succeed(mut w: RegexScratch, end: Int, floor: Int, trail_floor: Int, inner:
     return end
 
 
-def _holds(r: Regex, text: Span[UInt8, _], op: Int, pos: Int) -> Bool:
+def _holds(r: Regex, text: Span[UInt8, _], op: Int, pos: Int, origin: Int) -> Bool:
     """A zero-width test."""
     var n = len(text)
+    if op == OP_SEARCH_START:
+        return pos == origin
     if op == OP_LINE_START:
         return pos == 0 or (text[pos - 1] == 10 and pos < n)
     if op == OP_LINE_END:
@@ -1424,14 +1605,16 @@ def regex_find_all(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, mut foun
     An empty match right after the previous match is passed over, as the
     library's iterator does."""
     var n = len(text)
-    w.start(r, n)
+    w.start(r, text)
     var at = 0
     var last_end = -1
     while at <= n:  # small-loop(the matches of one text)
+        if r.uses_start:
+            w.forget_at(r, n, at)  # module note, THE BOUND: `\\G` holds at `at` from now on
         var start = at
         var end = -1
         while start <= n:  # small-loop(the starting points: each branch of each is explored once)
-            end = _run(r, text, w, 0, start, False)
+            end = _run(r, text, w, 0, start, False, at)
             if end >= 0 or start == n:
                 break
             start += char_at(text, start)[1]
