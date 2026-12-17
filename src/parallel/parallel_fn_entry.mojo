@@ -62,6 +62,7 @@ State: none of its own (the RESULT is the caller's; a fit's state is the caller'
 core/parallel_drive.mojo's).
 """
 from std.memory import unsafe_memcpy
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
@@ -1436,10 +1437,10 @@ def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], sco
                     var words_at = Int(words.unsafe_ptr())
                     var own = _Request(_IntP(unsafe_from_address=ca_at), _IntP(unsafe_from_address=words_at))
                     carrier = _carrier(own, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
-                                       SchemaValue(SCHEMA_VALUE_FLOAT, Float64(0.0) / Float64(0.0), String("")), False)
+                                       SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
                 else:
                     carrier = _carrier(req, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
-                                       SchemaValue(SCHEMA_VALUE_FLOAT, Float64(0.0) / Float64(0.0), String("")), False)
+                                       SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
                 var one = MselSides()
                 one.train.append(fs.train[fold].copy())
                 one.test.append(fs.test[fold].copy())

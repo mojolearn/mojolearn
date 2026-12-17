@@ -18,7 +18,8 @@ head's own fixed fold of the row losses (leaves of LM_HEAD_V2_LOSS_LEAF rows asc
 over the leaves, training/chunked_lm_head_v2.mojo), carried beside the kept-row count, divided by the count instead
 of the rows. The VJP divides each dlogit by the rows (training/chunked_lm_head_panel_math.mojo
 lmhead_gp_dlogit_body), so the masked VJP passes the upstream factor `upstream * (rows / kept)` in place of the
-upstream (`lmi_factor_body`). All rows ignored gives 0 / 0 (NaN), as PyTorch's mean does.
+upstream (`lmi_factor_body`). All rows ignored gives PyTorch's values: the loss NaN (its mean's 0 / 0, written as the
+one quiet NaN word) and every gradient +0.0 (the factor is +0.0 when no row is kept).
 
 One body per operation: the mask, leaf, level, finish and factor bodies below are the device kernels' and the host
 column's. The kept count is a float sum of ones, exact below 2^24 rows (`lmi_check`).
@@ -31,6 +32,7 @@ from std.math import inf
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from checks.numerics import ftz, identical_div, identical_mul
+from core.canonical_nan import canonicalize_nan
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.chunked_lm_head_v2 import LM_HEAD_V2_LOSS_LEAF, LM_HEAD_V2_TPB
@@ -101,14 +103,22 @@ def lmi_level_body(q: Int, dst: _F, src: _F, width: Int):
 def lmi_finish_body(loss: _F, kept: _F, total: Float32, count: Float32):
     """loss = the kept rows' mean; kept[0] = their count (the VJP's factor reads it)."""
     kept.unsafe_store(0, count)
-    loss.unsafe_store(0, ftz(identical_div(ftz(total), count)))
+    # Every row ignored: count 0, total +0.0, so 0 / 0, whose word is the hardware's (x86-64 0xFFC00000, NVIDIA
+    # 0x7FFFFFFF, arm64 and Metal 0x7FC00000). Published as the one quiet NaN word (2026-12-17); one compare.
+    loss.unsafe_store(0, canonicalize_nan(ftz(identical_div(ftz(total), count))))
 
 
 @always_inline
 def lmi_factor_body(factor: _F, kept: _F, upstream: _F, rows: Int):
-    """factor[0] = upstream * (rows / kept): the VJP divides each dlogit by the rows."""
+    """factor[0] = upstream * (rows / kept): the VJP divides each dlogit by the rows. Every row ignored (kept 0):
+    factor +0.0, so every gradient is +0.0, PyTorch's values (its nll_loss backward leaves ignored rows at zero);
+    rows / 0 = +inf times the zero dlogit rows made 0 * inf, a hardware NaN word in every gradient. One compare."""
+    var count = kept.unsafe_load(0)
+    if count == Float32(0.0):
+        factor.unsafe_store(0, Float32(0.0))
+        return
     factor.unsafe_store(0, ftz(identical_mul(upstream.unsafe_load(0),
-                                             ftz(identical_div(Float32(rows), kept.unsafe_load(0))))))
+                                             ftz(identical_div(Float32(rows), count)))))
 
 
 # ---------------------------------------------------------------- device

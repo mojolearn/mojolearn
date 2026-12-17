@@ -25,10 +25,14 @@ comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
 
 @always_inline
 def sortable64(w: UInt64) -> UInt64:
-    """The unsigned key of a non-NaN float64 word: integer order = float order, -0 read as +0."""
+    """The unsigned key of a float64 word: integer order = float order, -0 read as +0, and any NaN word read as the
+    one quiet NaN 0x7FF8000000000000 (a NaN is keyed by value: its payload and sign, the hardware's, never move its
+    place; one compare)."""
     var v = w
     if (v & ~SF64_SIGN) == 0:
         v = UInt64(0)
+    elif (v & ~SF64_SIGN) > UInt64(0x7FF0000000000000):
+        v = UInt64(0x7FF8000000000000)
     if (v & SF64_SIGN) != 0:
         return ~v
     return v | SF64_SIGN

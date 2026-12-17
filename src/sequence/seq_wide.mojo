@@ -459,6 +459,20 @@ def _sts[S: DType, A: DType](p: BP, i: Int, v: Scalar[A]):
 
 
 @always_inline
+def _quiet_nan[S: DType]() -> Scalar[S]:
+    """The one quiet NaN word of storage type S (sign clear, quiet bit set, payload empty): float32 0x7FC00000,
+    float64 0x7FF8000000000000, float16 0x7E00, bfloat16 0x7FC0 (core/nan_canon.mojo), a constant."""
+    comptime if S == DType.float64:
+        return rebind[Scalar[S]](bitcast[DType.float64](UInt64(0x7FF8000000000000)))
+    elif S == DType.float16:
+        return rebind[Scalar[S]](bitcast[DType.float16](UInt16(0x7E00)))
+    elif S == DType.bfloat16:
+        return rebind[Scalar[S]](bitcast[DType.bfloat16](UInt16(0x7FC0)))
+    else:
+        return rebind[Scalar[S]](bitcast[DType.float32](UInt32(0x7FC00000)))
+
+
+@always_inline
 def _lda[A: DType](p: BP, i: Int) -> Scalar[A]:
     return p.bitcast[Scalar[A]]().unsafe_load(i)
 
@@ -1363,9 +1377,12 @@ def _att_probs_body[S: DType, A: DType](t: Int, a: WArgs):
     var base = t * Sk
     var qrow = (b * T + i) * qs + h * hd
     if jmax <= 0:
+        # every key masked: PyTorch's NaN row, written as the one quiet NaN word of the storage type (a constant: a
+        # computed 0 / 0 is the hardware's word, and a NaN cast to bfloat16 / float16 is the converter's)
+        var nan = _quiet_nan[S]()
         for j in range(Sk):
-            _sts[S, A](a.p2, base + j, Scalar[A](0) / Scalar[A](0))
-            _sts[S, A](a.p3, base + j, Scalar[A](0) / Scalar[A](0))
+            a.p2.bitcast[Scalar[S]]().unsafe_store(base + j, nan)
+            a.p3.bitcast[Scalar[S]]().unsafe_store(base + j, nan)
         return
     var m = Scalar[A](0)
     for j in range(jmax):

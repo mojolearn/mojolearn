@@ -9,8 +9,9 @@ native library mechanism. Supported wheel hosts are LP64 Linux/macOS:
 libz.so.1 and /usr/lib/libz.1.dylib respectively. No Python codec fallback.
 """
 from std.ffi import OwnedDLHandle, c_uint
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import CompilationTarget
+from core.nan_canon import NAN_CANON_ON, nan_canon_npy_dtype, nan_canon_words, nan_words_any
 from core.host_parallel import host_parallelize
 from core.native_archive_copy import archive_copy_bytes
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -108,7 +109,10 @@ struct NativeArchiveMember(Movable):
             if self.shape[axis] > 1 and self.strides[axis] != step:
                 contiguous = False
             step *= self.shape[axis]
-        if contiguous or self.size == 0:
+        if self.size == 0:
+            return
+        if contiguous:
+            self._publish()
             return
         var storage = List[UInt8](length=self.size, fill=0)
         archive_copy_bytes(self.source, self.shape, self.strides, self.size // self.width,
@@ -125,6 +129,32 @@ struct NativeArchiveMember(Movable):
         _ = storage
         _ = self.shape
         _ = self.strides
+        self._publish()
+
+    def _publish(mut self):
+        """THE PUBLISHING PASS (core/nan_canon.mojo) over a float member's C-order bytes, so two machines' saved files
+        (and every hash of them) are equal: each NaN word becomes its format's one word. Bytes the member owns are
+        rewritten in place; a VIEW of words it was lent (a fitted state's own words, a caller's array) is never
+        modified: it is read once and copied into `owned` only when it holds a NaN. A non-float member pays one text
+        compare chain; `fast` compiles nothing. Once per member per save."""
+        comptime if NAN_CANON_ON:
+            var code = nan_canon_npy_dtype(self.dtype)
+            if code < 0 or self.size == 0 or self.width <= 0:
+                return
+            var count = self.size // self.width
+            if len(self.owned) > 0 and self.source == Int(self.owned.unsafe_ptr()):
+                _ = nan_canon_words(self.source, code, count)
+                return
+            if not nan_words_any(self.source, code, count):
+                return
+            var copy = List[UInt8](length=self.size, fill=0)
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(copy.unsafe_ptr())),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=self.source),
+                          count=self.size)
+            swap(self.owned, copy)
+            self.source = Int(self.owned.unsafe_ptr())
+            _ = copy
+            _ = nan_canon_words(self.source, code, count)
 
 
 def archive_owned(name: String, dtype: String, var shape: List[Int], width: Int,

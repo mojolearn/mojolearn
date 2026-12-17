@@ -175,6 +175,8 @@ from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
 from core.member_convert import member_convert, member_reorder_words
+from core.member_convert import member_convert_published  # 2026-12-17: an output's conversion writes the one NaN word
+from core.nan_canon import NAN_CANON_ON, nan_canon_dtype, nan_canon_rows
 from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
@@ -792,8 +794,23 @@ def _out_close(sink: _Out, labels: List[MemberLabels]) raises:
         else:
             member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major, sink.member.dtype)
     else:
-        member_convert(src, sink.member.dtype, cols, dst, dtype, rows, cols, sink.column_major)
+        # published: a float NaN is written as its format's one word in this copy (core/nan_canon.mojo)
+        member_convert_published(src, sink.member.dtype, cols, dst, dtype, rows, cols, sink.column_major)
     _ = len(sink.held)  # read through `src` above
+
+
+def member_publish_view(view: MemberMatrix):
+    """THE PUBLISHING PASS (core/nan_canon.mojo) over an output view a member wrote ITSELF into the caller's host
+    memory (no conversion copy to fold it into): every NaN word of a float view becomes its format's one word, so a
+    NaN a host kernel computed (x86-64 0xFFC00000, arm64 0x7FC00000), one the GPU wrote (NVIDIA 0x7FFFFFFF, AMD the
+    operand's word) and a caller's NaN carried through arithmetic leave as the same bits on every column. An integer,
+    bool or label view pays one dtype compare; a device-resident hand-off view (a carrier's step between two device
+    steps, never the caller's memory) is not read; `fast` compiles nothing. Cost: one read of the view's words over
+    the host's cores right after the member wrote them, a store only where a NaN is."""
+    comptime if NAN_CANON_ON:
+        if view.given() and view.home == MEMBER_HOME_HOST and nan_canon_dtype(view.dtype):
+            _ = nan_canon_rows(view.data + view.offset * view.stride * view.element_bytes(), view.dtype, view.rows,
+                               view.cols, view.stride)
 
 
 # ---- fit
@@ -2285,6 +2302,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     swap(kept.refusal, refusal)
     # the fit output into the caller's dst (its sink never decodes labels: opened with labels False)
     _out_close(sink, kept.labels)
+    if not sink.convert:
+        member_publish_view(sink.caller)  # written by the member itself: the one NaN word (a converted one already is)
+    if call.dst_count == 2 and call.fit_output != 0 and (call.flags & MEMBER_PAIRED) != 0:
+        member_publish_view(call.weights)  # a two-output fit_transform's second dst (`_fit_second_pair`), the same
     member_host_sparse_dst_close(sp_held)  # a SAME output's values and structure (lane sparse; one Bool otherwise)
     # THE LIFETIME RULE. The forecast members answer MEMBER_BORROWS_FIT state-exactly (only while a series-major fit
     # borrows: lane PASS2-WIRE, afam2-g W5, so a meta path that never borrows holds no gathered block), so they are
@@ -2722,13 +2743,17 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         _out_close(sink, outlier_decode_labels(record))
     else:
         _out_close(sink, record.labels)  # read only when the predict was decoded to labels
+    if not sink.convert:
+        member_publish_view(sink.caller)  # written by the member itself: the one NaN word (a converted one already is)
     if in_place:
         _write_back(caller_x, sink.caller, len(x_held) > 0)  # P9 (lane doors-data): copy=False only (one Bool otherwise)
     member_host_sparse_dst_close(sp_held)  # a SAME output's values and structure (lane sparse; one Bool otherwise)
     if second_convert:
         var column_major = (second.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and second.rows > 1 and second.cols > 1
-        member_convert(Int(second_held.unsafe_ptr()), second_dtype, second.cols, second.data,
-                       second.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1), second.rows, second.cols, column_major)
+        member_convert_published(Int(second_held.unsafe_ptr()), second_dtype, second.cols, second.data,
+                                 second.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1), second.rows, second.cols, column_major)
+    elif second.given():
+        member_publish_view(second)  # the caller's own view, written by the member: the one NaN word
     _ = len(second_held)  # written by the member through `call.y` above
     _ = sp_held.form  # its CSR, dense copy and record are read through call's views (lane sparse)
     _ = len(x_held)  # read through call's views: keep them alive past the operation

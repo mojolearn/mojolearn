@@ -80,6 +80,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 # TOMBSTONE: MOJOLEARN_GBDT_SEG_SUMS_BLOCK (DROPPED-noise) deleted 2026-10-03 by 7ca37fd0b; code recoverable at 7ca37fd0b^.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_SEG_SUMS_BLOCK.patch; record in docs/TOMBSTONES.md.
 from std.memory import bitcast
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from max.gpu.primitives.block import prefix_sum
 from max.gpu import block_dim, block_idx, thread_idx
 
@@ -88,7 +89,12 @@ from gbdt.gpu_util.kernel.reorder_one_bit import REORDER_BLOCK
 
 @always_inline
 def float_to_sortable(bits: UInt32) -> UInt32:
-    """CUB's `NumericTraits<float>::Digit`, the forward half."""
+    """CUB's `NumericTraits<float>::Digit`, the forward half. In `identical` every NaN word is keyed as the one quiet
+    NaN 0x7FC00000 (core/segmented_sort.mojo `float_to_sortable`: a NaN sorts by value, in one place on every
+    column); one compare a key, `fast` keeps the raw bits."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+            return UInt32(0x7FC00000) | UInt32(0x80000000)
     if (bits & UInt32(0x80000000)) != UInt32(0):
         return ~bits
     return bits | UInt32(0x80000000)

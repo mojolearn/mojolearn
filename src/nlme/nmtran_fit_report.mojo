@@ -18,6 +18,7 @@ by the Python door, which keeps only its PACK into Python objects.
 Cost: once per fit (the door's, unchanged: model-size loops, nothing per record) and once per to_nmtran call.
 """
 from nlme.nmtran import NmModel, NmReport, nmtran_report, nmtran_write
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from nlme.driver import NlmeShape, nlme_omega
 
 
@@ -61,7 +62,7 @@ def nmtran_fit_report(m: NmModel, sh: NlmeShape, rep: List[Float64], se: List[Fl
         out.message = String("the estimator's model no longer matches its control stream: no NONMEM-order outputs")
         return out^
     var om = nlme_omega(sh, phi)
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     var om_se = List[Float64](length=q * q, fill=nan)
     var at = sh.k + sh.c
     if len(se) >= sh.p:

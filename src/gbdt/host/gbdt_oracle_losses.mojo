@@ -85,6 +85,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_pow,
 )
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL  # the NaN key of `_float_to_sortable`
 from core.host_parallel import host_parallelize
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from gbdt.targets.pointwise_bodies import (
@@ -790,7 +791,10 @@ comptime _BoolPtr = MutPointer[Bool, MutUntrackedOrigin]
 
 
 def _float_to_sortable(bits: UInt32) -> UInt32:
-    """`float_to_sortable` (`segmented_sort.mojo:88-93`)."""
+    """`float_to_sortable` (gbdt/gpu_util/kernel/segmented_sort.mojo; a NaN keyed as the one quiet NaN in `identical`)."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+            return UInt32(0x7FC00000) | UInt32(0x80000000)
     if (bits & UInt32(0x80000000)) != UInt32(0):
         return ~bits
     return bits | UInt32(0x80000000)

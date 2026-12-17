@@ -27,6 +27,8 @@ from core.member_dtypes import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte
 from core.member_dtypes import MEMBER_DATETIME_NS  # w2-core: a datetime field read as its int64 nanoseconds
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from std.memory import bitcast
+from core.nan_canon import NAN_CANON_ON, NAN_CANON_BITS, NAN_CANON_BITS64, NAN_CANON_BITS_F16, NAN_CANON_BITS_BF16
 
 
 @always_inline
@@ -136,8 +138,8 @@ def _hi_f64[D: DType]() -> Float64:
 comptime MEMBER_NARROW_TEXT = "OverflowError: mojolearn core: a value does not fit the integer dtype the caller asked for (refused, never wrapped): ask int64 or float64"
 
 
-def _convert[S: DType, D: DType, TRUTH: Bool = False](src: Int, src_stride: Int, dst: Int, rows: Int, cols: Int,
-                                                      column_major: Bool) raises:
+def _convert[S: DType, D: DType, TRUTH: Bool = False, CANON: Bool = False](
+        src: Int, src_stride: Int, dst: Int, rows: Int, cols: Int, column_major: Bool) raises:
     """dst (dtype D, dense, row- or column-major) <- src (dtype S, row stride `src_stride` elements). A value an
     integer D cannot hold (a float64 / float32 into an int32 or int64, an int64 into an int32) is refused, never
     wrapped: the test is compiled only into those narrowing forms (`comptime`), so a widening or same-dtype write
@@ -166,7 +168,13 @@ def _convert[S: DType, D: DType, TRUTH: Bool = False](src: Int, src_stride: Int,
                             MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bad)[t] = Int32(1)
                             d[at] = Scalar[D](0)
                             continue
-                    d[at] = v.cast[D]()
+                    comptime if CANON and S.is_floating_point() and D.is_floating_point():
+                        # a published float (`member_convert_published`): a NaN written as its format's one word,
+                        # in this same pass (core/nan_canon.mojo); one compare an element, `identical` only
+                        var w = v.cast[D]()
+                        d[at] = _canon_nan[D]() if w != w else w
+                    else:
+                        d[at] = v.cast[D]()
 
     if tasks <= 1:
         _rows(0)
@@ -226,16 +234,16 @@ def _member_code[S: DType]() -> Int:
         return -1
 
 
-def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
-                  column_major: Bool) raises:
+def _to[S: DType, CANON: Bool](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                               column_major: Bool) raises:
     if dst_dtype == MEMBER_F64:
-        _convert[S, DType.float64](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.float64, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_F32:
-        _convert[S, DType.float32](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.float32, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_I32:
-        _convert[S, DType.int32](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.int32, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_I64:
-        _convert[S, DType.int64](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.int64, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     else:
         # lane doors-data (D1): a classifier's classes_ / predict in the label dtype of its fit's y. The label tables
         # are int64 (integer and bool labels) or float64 (float16 labels) (core/member_labels.mojo `_encode_numeric`),
@@ -246,21 +254,21 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
         # bits (lowbit.BF16Weight) into an int8 / uint16 input, converted once with the range refusal (`member_fits`,
         # never wrapped). (lane w3-audit: folded onto `_to_label`, which held the same int8 / uint16 forms)
         comptime if S == DType.int64 or S == DType.float64 or S == DType.int32:
-            _to_label[S](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+            _to_label[S, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
         elif S == DType.uint8:
             # lane core-audit (thin7-core's bool attributes): one-byte flags (a U8 / BOOL source) written as booleans,
             # v != 0, by the same row tasks (was a serial loop of its own in member_schema_run `_copy_converted`)
             if dst_dtype == MEMBER_BOOL:
-                _convert[S, DType.bool](src, src_stride, dst, rows, cols, column_major)
+                _convert[S, DType.bool, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
             elif dst_dtype == MEMBER_U8:
                 # core-owed-a (2026-12-11; adapter audit cxa-adapters-a: R / MATLAB image.resize of a uint8 image,
                 # conformal.classification_*_score's U8 sets): a one-byte source into a uint8 dst, the bytes as they
                 # are (was refused "not dtype 4": every one-byte source to a one-byte dst). Same row tasks
-                _convert[S, DType.uint8](src, src_stride, dst, rows, cols, column_major)
+                _convert[S, DType.uint8, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
             elif dst_dtype == MEMBER_BOOL32:
                 # core-owed-a: R's logical answer of a one-byte flag output as int32 words; core-owed-d: each byte's
                 # truth, 0 / 1 (a uint8 source above 1 was written as itself: no canonical TRUE)
-                _convert[S, DType.int32, True](src, src_stride, dst, rows, cols, column_major)
+                _convert[S, DType.int32, True, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
             else:
                 raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, bool, "
                     + "uint8 or R's logical, not dtype " + String(dst_dtype))
@@ -270,39 +278,39 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
                 # codes, uint32 counts, int16 / uint16 / uint64 / float16 words) into a dst of its OWN dtype, the words
                 # as they are in the caller's layout (a Julia Matrix asks column-major: every such output was refused).
                 # Same row tasks, one compare more only for a dst that was refused before
-                _convert[S, S](src, src_stride, dst, rows, cols, column_major)
+                _convert[S, S, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
             else:
                 raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, "
                     + "not dtype " + String(dst_dtype))
 
 
-def _to_label[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
-                        column_major: Bool) raises:
+def _to_label[S: DType, CANON: Bool](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                                     column_major: Bool) raises:
     """An int64 / float64 source (a classifier's label table), or an int32 one (R's integer codes / bits into a narrow
     input), into a label dtype (lane doors-data D1: bool, int8 /
     int16, uint8 / 16 / 32 / 64, float16: numpy's np.unique keeps y's dtype); an integer value the dtype cannot hold
     is refused (`member_narrows` / `member_fits`), a bool written v != 0. Reached only by a caller asking one of these
     dtypes."""
     if dst_dtype == MEMBER_BOOL:
-        _convert[S, DType.bool](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.bool, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_I8:
-        _convert[S, DType.int8](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.int8, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_I16:
-        _convert[S, DType.int16](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.int16, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_U8:
-        _convert[S, DType.uint8](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.uint8, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_U16:
-        _convert[S, DType.uint16](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.uint16, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_U32:
-        _convert[S, DType.uint32](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.uint32, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_U64:
-        _convert[S, DType.uint64](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.uint64, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_F16:
-        _convert[S, DType.float16](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.float16, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_BOOL32:
         # lane thin4-core (D2): R's logical labels, 0 / 1 as int32 words (the label table's 0 / 1 values; core-owed-d:
         # written as each value's truth, as the bool dst above, so no label is ever a non-canonical TRUE)
-        _convert[S, DType.int32, True](src, src_stride, dst, rows, cols, column_major)
+        _convert[S, DType.int32, True, CANON=CANON](src, src_stride, dst, rows, cols, column_major)
     else:
         raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, bool, int8, "
             + "int16, uint8, uint16, uint32, uint64 or float16, not dtype " + String(dst_dtype))
@@ -311,49 +319,78 @@ def _to_label[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, row
 def member_convert(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
                    column_major: Bool) raises:
     """`src` (rows x cols of `src_dtype`, row stride `src_stride` elements) into the caller's dense `dst` of
-    `dst_dtype`, row- or column-major (module note). Once per output; row tasks inside."""
+    `dst_dtype`, row- or column-major (module note). Once per output; row tasks inside. The words as converted: for
+    an input or an internal copy (an output the caller receives goes through `member_convert_published`)."""
+    _member_convert[False](src, src_dtype, src_stride, dst, dst_dtype, rows, cols, column_major)
+
+
+def member_convert_published(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int,
+                             cols: Int, column_major: Bool) raises:
+    """`member_convert` for words the CALLER receives (an output, a RESULT field read into its buffer, a fitted
+    attribute): in `identical` a float NaN is written as its format's one word in the same pass (core/nan_canon.mojo,
+    one compare an element of a float-to-float conversion; an integer source or destination compiles no test). In
+    `fast` it is `member_convert`."""
+    _member_convert[NAN_CANON_ON](src, src_dtype, src_stride, dst, dst_dtype, rows, cols, column_major)
+
+
+@always_inline
+def _canon_nan[D: DType]() -> Scalar[D]:
+    """The one NaN word of float format D (core/nan_canon.mojo): float32 0x7FC00000, float64 0x7FF8000000000000,
+    float16 0x7E00, bfloat16 0x7FC0."""
+    comptime if D == DType.float64:
+        return rebind[Scalar[D]](bitcast[DType.float64](NAN_CANON_BITS64))
+    elif D == DType.float16:
+        return rebind[Scalar[D]](bitcast[DType.float16](NAN_CANON_BITS_F16))
+    elif D == DType.bfloat16:
+        return rebind[Scalar[D]](bitcast[DType.bfloat16](NAN_CANON_BITS_BF16))
+    else:
+        return rebind[Scalar[D]](bitcast[DType.float32](NAN_CANON_BITS))
+
+
+def _member_convert[CANON: Bool](src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int,
+                                 cols: Int, column_major: Bool) raises:
     if rows <= 0 or cols <= 0:
         return
     if src_dtype == MEMBER_F32:
-        _to[DType.float32](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.float32, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_F64:
-        _to[DType.float64](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.float64, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_I32:
-        _to[DType.int32](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.int32, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_I64:
-        _to[DType.int64](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.int64, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_U8:
         # a uint8 SOURCE (audit-p3-f6b SN-U8IN: fingerprint / mask bytes, a U8 field read into a wider dst): read
         # unsigned, as numpy reads it
-        _to[DType.uint8](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.uint8, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_U32:
-        _to[DType.uint32](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # audit-p3-f6b SN-U32 (chem counts)
+        _to[DType.uint32, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # audit-p3-f6b SN-U32 (chem counts)
     elif src_dtype == MEMBER_I8:
-        _to[DType.int8](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # int8 codes read wider (f3a D1)
+        _to[DType.int8, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # int8 codes read wider (f3a D1)
     elif src_dtype == MEMBER_BF16:
         # lane fnfix2: bfloat16 BITS (Python's uint16 arrays: to_bf16's and BF16Weight's `bits`) read into a wider dst
         # as their unsigned integer values, as numpy reads a uint16 array into float64 / int64 (0x3F80 -> 16256); the
         # bits are never widened as floats here (that is from_bf16's job). RESULT reads of such a field were refused.
-        _to[DType.uint16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.uint16, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     # lane doors-data D1: a classifier's labels of the label dtypes beyond the core reals (a dense y of bool, int16,
     # uint16, uint64 or float16) widened once for the encoder (core/member_labels.mojo `_widen_labels`)
     elif src_dtype == MEMBER_BOOL:
-        _to[DType.uint8](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # one byte, 0 false
+        _to[DType.uint8, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # one byte, 0 false
     elif src_dtype == MEMBER_I16:
-        _to[DType.int16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.int16, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_U16:
-        _to[DType.uint16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.uint16, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_U64:
-        _to[DType.uint64](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.uint64, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_F16:
-        _to[DType.float16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        _to[DType.float16, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_BOOL32:
-        _to[DType.int32](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # lane thin4-core: R's logical
+        _to[DType.int32, CANON](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # lane thin4-core: R's logical
     elif src_dtype == MEMBER_DATETIME_NS:
         # w2-core (wave 2; r.log resample.resample datetime cases, the Mojo runner): a datetime field (resample's
         # rows of a datetime64[ns] array) read as its stored int64 nanoseconds; asked as a datetime it is those same
         # words (was refused "not dtype 15" whatever the caller asked). Same row tasks, one compare per output
-        _to[DType.int64](src, src_stride, dst, MEMBER_I64 if dst_dtype == MEMBER_DATETIME_NS else dst_dtype, rows,
+        _to[DType.int64, CANON](src, src_stride, dst, MEMBER_I64 if dst_dtype == MEMBER_DATETIME_NS else dst_dtype, rows,
                          cols, column_major)
     else:
         raise Error("TypeError: mojolearn core: the core converts float32, float64, int32, int64, uint8, uint32, "

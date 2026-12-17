@@ -37,6 +37,7 @@ settings_words.mojo and the reader's value types. Cost: once per construction: t
 hundred words; serial by nature (one control stream).
 """
 from std.collections.string import chr
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_NONE_UNSET,
@@ -122,7 +123,7 @@ def _bounds(has_lo: List[Bool], lo: List[Float64], has_hi: List[Bool], hi: List[
             seen = True
     if not seen:
         return _none()
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     var n = len(has_lo)
     var v = SchemaValue(SCHEMA_VALUE_ARRAY, 0.0, String(""))
     v.numbers = List[Float64](length=2 * n, fill=nan)

@@ -46,6 +46,7 @@ information S/4 (NONMEM $COV MATRIX=S). The diagnostics and shrinkage are the
 FOCEI ones at the conditional modes (nlme/fit.mojo nlme_fit_on's tail).
 """
 from std.math import sqrt
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from nlme.arith import ml, dv
 from nlme.layout import MQ, MC, OUT_LO, COVMAT_SANDWICH, ERROR_ADDITIVE, ERROR_PROPORTIONAL
@@ -324,7 +325,7 @@ def _cov_from_info(sh: NlmeShape, phi: List[Float64], info: List[Float64], mut r
     var p = sh.p
     var jac = List[Float64](length=p * p, fill=Float64(0.0))
     rep = nlme_reported(sh, phi, jac)
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     se = List[Float64](length=p, fill=nan)
     cov = List[Float64](length=p * p, fill=nan)
     var a = info.copy()
@@ -449,7 +450,7 @@ def saem_fit_on[S: SaemBackend, B: NlmeBackend](mut sb: S, mut be: B, req: NlmeR
         if fim:
             for i in range(p * p):  # driver-loop: over the information's entries (p <= 30)
                 gacc[i] = gacc[i] + _m(gamma, Float64(gs[i]) - gacc[i])
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     if fim:
         var cross = sb.fim_cross()
         var info = List[Float64](length=p * p, fill=Float64(0.0))

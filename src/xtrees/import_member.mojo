@@ -45,6 +45,7 @@ from core.member_abi import (
     MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
 )
 from core.admission_table import TABLE_INFO_WORDS, TABLE_WHY_NONE, table_family_refusal
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -187,7 +188,7 @@ def _flag(call: _Call, k: Int, default: Bool) -> Bool:
 
 def _missing(call: _Call) -> Float64:
     """`missing` (default NaN: none set; the schema packs the keyword's default_number nan)."""
-    return _option(call, _O_MISSING, Float64(0.0) / Float64(0.0))
+    return _option(call, _O_MISSING, nan_f64())  # the one float64 NaN word, a constant
 
 
 struct _Ask(Copyable, Movable):

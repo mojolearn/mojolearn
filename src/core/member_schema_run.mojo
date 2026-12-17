@@ -54,6 +54,8 @@ from core.member_schema_types import (
     SCHEMA_VALUE_TEXT,  # lane leftovers-b (`_given_spelling`)
 )
 from core.member_convert import member_convert
+from core.member_convert import member_convert_published  # 2026-12-17: an attribute read writes the one NaN word
+from core.nan_canon import NAN_CANON_ON, nan_canon_dtype, nan_canon_words
 from core.admitted_values import admitted_values_finite  # lane w15-audit: an assigned attribute's finite scan
 from core.admitted_refusals import admitted_finite_wording  # (its words, the one non-finite text)
 
@@ -1178,15 +1180,29 @@ def schema_attribute_copy(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, d
     if len(attr.owned) > 0:
         unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=Int(attr.owned.unsafe_ptr())),
                       count=need)
+        _publish_copy(attr, dst, need)
         return
     var element = attr.element_bytes()
     var row_bytes = attr.cols * element
     if attr.stride == attr.cols or attr.rows == 1:
         unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=attr.data), count=need)
+        _publish_copy(attr, dst, need)
         return
     for i in range(attr.rows):  # small-loop(the rows of one fitted attribute, once per read)
         unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst + i * row_bytes),
                       src=_BYTES(unsafe_from_address=attr.data + i * attr.stride * element), count=row_bytes)
+    _publish_copy(attr, dst, need)
+
+
+@always_inline
+def _publish_copy(attr: SchemaAttributeRead, dst: Int, need: Int):
+    """A fitted attribute copied as stored into the reader's buffer leaves with the one NaN word of its float format
+    (core/nan_canon.mojo publishing pass over the `need` bytes just copied: a NaN the fit computed on the device or the
+    host, or a caller's NaN kept in the state). A text, integer or flag attribute pays one dtype compare; `fast`
+    compiles nothing. Once per attribute read."""
+    comptime if NAN_CANON_ON:
+        if not attr.text and nan_canon_dtype(attr.dtype):
+            _ = nan_canon_words(dst, attr.dtype, need // max(attr.element_bytes(), 1))
 
 
 def _copy_converted(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
@@ -1208,4 +1224,5 @@ def _copy_converted(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dty
     # lane thin7-core (item 1, bool attributes; was python_capi `_read_present`'s astype(bool) and MATLAB's as_dtypes -2
     # map): a PRESENT_BOOL attribute's one-byte flags asked as MEMBER_BOOL are written v != 0 by member_convert's row
     # tasks (lane core-audit: its U8 / BOOL source into a BOOL dst; was a serial loop here)
-    member_convert(src, attr.dtype, attr.stride, dst, dtype, attr.rows, attr.cols, column_major)
+    # published: a float NaN written as its format's one word in this copy (core/nan_canon.mojo)
+    member_convert_published(src, attr.dtype, attr.stride, dst, dtype, attr.rows, attr.cols, column_major)

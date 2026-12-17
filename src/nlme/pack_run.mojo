@@ -10,6 +10,7 @@ same expressions. The door allocates each public array (PACK), hands its data ad
 is released by the door around each call exactly where it was released before. Typed values and addresses only: no
 Python object, no Python import. Split across the host's cores as before (host_parallelize over chunks)."""
 from core.host_parallel import host_parallelize
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.host_predict_threads import host_predict_task_count_work
 from checks.numerics import identical_mul64, identical_log64
 from nlme.layout import MQ
@@ -115,7 +116,7 @@ def nlme_omega_se_words(dst_address: Int, sh: NlmeShape, se: List[Float64]):
     off-diagonal of a diagonal OMEGA). The door's `_omega_se`."""
     var q = sh.q
     var p = _F64P(unsafe_from_address=dst_address)
-    var nan = Float64(0.0) / Float64(0.0)
+    var nan = nan_f64()
     for i in range(q * q):  # driver-loop: over OMEGA's entries
         p[i] = nan
     var base = sh.k + sh.c
