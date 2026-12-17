@@ -142,12 +142,12 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,t]?"], "output": "self", "none_positional": ["X"],
          "note": "lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.1(c)): graph= is a SPARSE keyword array (C54 dtypes SPARSE: a mojolearn_sparse descriptor, MOJOLEARN_LAYOUT_SPARSE in its dtype word), read by the member (umap/manifold_member.mojo `_fit_graph_keyword`, the Python door's `_umap_public_fit_graph` order and words; a CSC / COO graph refused as Python's unpack refuses it) and fitted by the one graph body (`_fit_supplied`); X is None (fit(None, graph=G)) or the training rows. Was: graph refused by name (refuse_unless_default) until a CSR keyword value had a C form.",
          "arrays": [
-           {"name": "graph", "role": "input", "dtypes": ["SPARSE"], "rank": 2, "optional": true, "note": "A precomputed n x n graph (CSR): the fuzzy connectivities, or the k-NN distances with metric='precomputed'."}
+           {"name": "graph", "role": "input", "dtypes": ["SPARSE"], "rank": 2, "optional": true, "note": "A precomputed n x n graph (CSR): the fuzzy connectivities, or the k-NN distances with metric='precomputed'.", "doc": "A precomputed sparse n x n graph (CSR): the fuzzy connectivities, or the k nearest neighbors' distances with metric='precomputed'; left out, the graph is built from X."}
          ]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,t]?"], "output": "F32[n,c]", "none_positional": ["X"],
          "note": "lane sparse2: Python's fit_transform(X, y=None, *, graph=None) (old mojolearn._umap_impl) takes fit's graph keyword: the same sparse keyword array and body as fit's above",
          "arrays": [
-           {"name": "graph", "role": "input", "dtypes": ["SPARSE"], "rank": 2, "optional": true, "note": "A precomputed n x n graph (CSR): the fuzzy connectivities, or the k-NN distances with metric='precomputed'."}
+           {"name": "graph", "role": "input", "dtypes": ["SPARSE"], "rank": 2, "optional": true, "note": "A precomputed n x n graph (CSR): the fuzzy connectivities, or the k-NN distances with metric='precomputed'.", "doc": "A precomputed sparse n x n graph (CSR): the fuzzy connectivities, or the k nearest neighbors' distances with metric='precomputed'; left out, the graph is built from X."}
          ]},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "get_feature_names_out", "doc": "The names of the embedding's columns, `umap0`, `umap1`, ... up to n_components - 1, as an array of str. `input_features` is only checked against the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
