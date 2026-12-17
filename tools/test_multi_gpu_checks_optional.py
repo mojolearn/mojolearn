@@ -182,11 +182,11 @@ def test_the_fault_arm_must_be_seen_so_every_check_is_shown_able_to_fail():
 
 
 def test_the_box_environment_never_reaches_a_worker(monkeypatch):
-    monkeypatch.setenv("MOJOLEARN_GBDT_SHARD_ONE_DEVICE", "1")
+    monkeypatch.setenv("MOJOLEARN_VENDOR", "cpu")  # a MOJOLEARN_* knob that is not a device count
     monkeypatch.setenv("MOJOLEARN_GP_DEVICE_COUNT", "1")
     monkeypatch.setenv("PYTHONPATH", "/somewhere")
     env = MG.worker_env("multi", "input")
-    assert "MOJOLEARN_GBDT_SHARD_ONE_DEVICE" not in env and "MOJOLEARN_GP_DEVICE_COUNT" not in env
+    assert "MOJOLEARN_VENDOR" not in env and "MOJOLEARN_GP_DEVICE_COUNT" not in env
     assert "PYTHONPATH" not in env
 
 

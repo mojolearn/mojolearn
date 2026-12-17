@@ -6,7 +6,6 @@ device indices, the installed vendor's refusals and the numeric-mode word.
 arguments and binds the plan in the family's binding; no Python object
 reaches this file. A handful of words per driver call: nothing to split
 across cores."""
-from core.device_plan import device_plan_logical
 from core.mode_answer import fast_is_answered_by_identical
 
 comptime PLAN_DEVICES_REFUSAL = "ValueError: devices must be distinct nonnegative integer indices"
@@ -14,17 +13,12 @@ comptime PLAN_VENDOR_REFUSAL = "ValueError: device selection is unavailable for 
 
 
 def plan_indices_admit(devices: List[Int]) raises:
-    """At least one index, none negative, none repeated. The logical-device
-    test option (core/device_plan.mojo) admits a repeated index; nothing
-    else about the route changes."""
+    """At least one index, none negative, none repeated."""
     if len(devices) == 0:
         raise Error(PLAN_DEVICES_REFUSAL)
-    var logical = device_plan_logical()
     for i in range(len(devices)):  # small-loop(selected device indices)
         if devices[i] < 0:
             raise Error(PLAN_DEVICES_REFUSAL)
-        if logical:
-            continue
         for j in range(i):  # small-loop(earlier selected device indices)
             if devices[j] == devices[i]:
                 raise Error(PLAN_DEVICES_REFUSAL)

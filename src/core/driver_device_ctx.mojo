@@ -17,8 +17,7 @@ it is a stream plus a context handle per rank per call.
 The rule (the one `sequence/x_sequence_impl.mojo` `device_executors` uses):
 the FIRST rank on a physical device takes a process-lifetime context of that
 device; a rank whose device an earlier rank of the same call already holds
-(the logical-shard test option, core/device_plan.mojo
-`DEVICE_PLAN_LOGICAL_VARIABLE`) still opens its own context, so every rank
+(a repeated device in the rank list) still opens its own context, so every rank
 keeps its own stream. Kernels, fold order and devices are unchanged: no bit
 moves.
 

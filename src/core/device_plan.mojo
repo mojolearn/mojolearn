@@ -89,9 +89,7 @@ comptime DEVICE_PLAN_WORKER = (1 << 16) - 1
 
 #: Words of the read-once environment cache (`_DevicePlanTable.env_state`).
 comptime _ENV_FAMILIES = 17
-comptime _ENV_LOGICAL = 17
-comptime _ENV_GBDT_ONE_DEVICE = 18
-comptime _ENV_WORDS = 19
+comptime _ENV_WORDS = 17
 comptime _ENV_UNREAD = 0
 comptime _ENV_UNSET = 1
 comptime _ENV_INT = 2
@@ -167,18 +165,16 @@ struct _DevicePlanTable(Defaultable, Movable):
     # `device_plan_ranks_take`. Every owner loop asks for a rank's device
     # exactly where it opens that rank's DeviceContext for its shard, so the
     # number of set words is the number of ranks (logical or physical
-    # devices) that received work. Read by the one-GPU multi-device gate
-    # (tools/logical_shard_identity.py) through `device_plan_log`; it fails a
-    # 2- or 3-device arm that ran on fewer than two ranks (lane
-    # perf3-cluster-gp-gate). Integer flags only.
+    # devices) that received work. Read through `device_plan_log` by THE
+    # SPREAD RULE of the release's multi-GPU check (core/multi_gpu_evidence.mojo):
+    # work of N > 1 devices must reach two or more ranks. Integer flags only.
     var used: List[Int64]
     # THE ENVIRONMENT, READ ONCE PER PROCESS (lane envgate-classical-deviceplan,
     # plan ENV_GATES_2026-11-15 (git history)). env_state[i]: 0 until word i was
     # read, then 1 (unset or empty), 2 (a canonical integer, in env_value[i])
     # or 3 (other text: parsed again only on that error path). Words 0..16
     # are the `MOJOLEARN_<FAMILY>_DEVICE_COUNT` settings in DEVICE_PLAN_* bit
-    # order, 17 is MOJOLEARN_DEVICE_PLAN_LOGICAL, 18 is
-    # MOJOLEARN_GBDT_SHARD_ONE_DEVICE. Before, each was a `getenv` per call,
+    # order. Before, each was a `getenv` per call,
     # per fit, per predict or per shard.
     var env_state: List[Int64]
     var env_value: List[Int64]
@@ -242,20 +238,11 @@ def _own_slot_in(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin]) -> Int:
     return -1
 
 
-#: THE LOGICAL-DEVICE TEST OPTION (lane multi-gpu-logical-shard-gate,
-#: Andrew 2026-11-06). Set to "1" only by tools/logical_shard_identity.py
-#: (the release's one-GPU multi-device gate); not a user feature and not
-#: documented. With it, a device list may name the same physical device more
-#: than once (`devices=(0, 0, 0)`): each rank is still its own owner, opens
-#: its own `DeviceContext(device_id=...)` (its own stream/queue) and moves its
-#: data through the same peer_clone / transfer_bytes calls a real N-GPU run
-#: uses. Only the three distinctness refusals consult it (here,
-#: bindings/parallel_plan_door.mojo `plan_devices`,
-#: bindings/parallel_public_native.mojo `_devices`); no dispatcher, split or
-#: fold reads it, so the logical run takes exactly the real multi-GPU path.
-#: Read once per process (`_env_once`): the tool sets it in the environment
-#: of the process it starts, never inside a running process.
-comptime DEVICE_PLAN_LOGICAL_VARIABLE = "MOJOLEARN_DEVICE_PLAN_LOGICAL"
+# The logical-device test option (MOJOLEARN_DEVICE_PLAN_LOGICAL: repeated device indices on one card) and the GBDT
+# one-device option (MOJOLEARN_GBDT_SHARD_ONE_DEVICE) were set only by the one-card gate tools/logical_shard_identity.py,
+# which nothing ran; the release's multi-GPU check (tests/native/release_multi_gpu_check.mojo over
+# core/schema/verify_lanes.d/multi_gpu_drivers.json, THE SPREAD RULE) runs the same drivers on real devices. Both
+# options and the tool were deleted on 2026-12-16 (recoverable in git history before that commit).
 
 
 def _env_once(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin], index: Int, name: String) -> Int:
@@ -284,39 +271,6 @@ def _env_once(table: UnsafePointer[_DevicePlanTable, MutAnyOrigin], index: Int, 
     return kind
 
 
-def _env_once_is_one(index: Int, name: String) -> Bool:
-    """True when environment word `index` holds the integer 1 (the "=1" test
-    options), read once per process."""
-    try:
-        var table = _plan_table()
-        if _env_once(table, index, name) != _ENV_INT:
-            return False
-        return _words(table[].env_value)[index] == Int64(1)
-    except:
-        return False
-
-
-def device_plan_logical() -> Bool:
-    """True when the logical-device test option is set (repeated device
-    indices admitted). Read once per process, at the first device plan."""
-    return _env_once_is_one(_ENV_LOGICAL, DEVICE_PLAN_LOGICAL_VARIABLE)
-
-
-#: THE GBDT ONE-DEVICE TEST OPTION: with MOJOLEARN_GBDT_SHARD_ONE_DEVICE=1 in
-#: the process environment every GBDT shard maps to device 0
-#: (core/multi_gpu.mojo `gbdt_shard_device_id`,
-#: gbdt/methods/pointwise_multi_gpu.mojo `gbdt_plan_shard_device`). Set only
-#: by tools/logical_shard_identity.py in the environment of the process it
-#: starts; read once per process here (before: a getenv per shard).
-comptime GBDT_SHARD_ONE_DEVICE_VARIABLE = "MOJOLEARN_GBDT_SHARD_ONE_DEVICE"
-
-
-def device_plan_gbdt_one_device() -> Bool:
-    """True when MOJOLEARN_GBDT_SHARD_ONE_DEVICE=1 was in the process
-    environment at the first ask."""
-    return _env_once_is_one(_ENV_GBDT_ONE_DEVICE, GBDT_SHARD_ONE_DEVICE_VARIABLE)
-
-
 def device_plan_enter(devices: List[Int], families: Int = DEVICE_PLAN_WORKER) raises:
     """Bind `devices` (rank r runs on physical device `devices[r]`) to the
     calling thread until `device_plan_exit`, for the owner families in
@@ -329,12 +283,9 @@ def _plan_bind(devices: List[Int], families: Int, log: Bool) raises:
     var count = len(devices)
     if count < 1 or count > DEVICE_PLAN_MAX_DEVICES:
         raise Error("ValueError: a device plan names 1.." + String(DEVICE_PLAN_MAX_DEVICES) + " devices, got " + String(count))
-    var logical = device_plan_logical()
     for i in range(count):  # driver-loop: over the selected device indices
         if devices[i] < 0:
             raise Error("ValueError: devices must be distinct nonnegative integer indices")
-        if logical:
-            continue
         for j in range(i):  # driver-loop: over the earlier selected device indices
             if devices[j] == devices[i]:
                 raise Error("ValueError: devices must be distinct nonnegative integer indices")
