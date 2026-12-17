@@ -1263,9 +1263,9 @@ def _x_view(x: Int, rows: Int, cols: Int, x_dtype: Int) -> MemberMatrix:
     return _y_view(x, rows, cols, x_dtype)
 
 
-#: The largest element count of a caller's matrix (2^59: its byte count, at most 16 bytes an element, fits an int64);
+#: The largest element count of a caller's matrix (2^59 - 1: its byte count, at most 16 bytes an element, fits an int64);
 #: the header's COUNTS rule (lane AUDIT-W2-CAPI). The most named values one call takes (the largest array value).
-comptime _ELEMENTS_MAX = 576460752303423488
+comptime _ELEMENTS_MAX = 576460752303423487
 comptime _NAMED_MAX = 16777216
 
 

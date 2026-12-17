@@ -33,6 +33,7 @@ WRITE: nibabel writes no MINC file; write_nifti's targets are unchanged (a `.mnc
 
 CARE: once per file: one read (one inflate for `.mnc.gz`), one header / object parse, the image's chunks inflated in
 parallel (core/hdf5_data.mojo), one parallel pass writing every voxel. State: none."""
+from core.checked_size import checked_mul
 from std.math import isfinite
 # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: _scaling 1/0, _volume 1/0 through mi_minc_affine, and
 # its voxel task 1/0): the products that feed an add or a subtract are pinned (two roundings, numpy's); bits change on
@@ -210,7 +211,7 @@ def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
     for k in range(len(m.dims)):  # small-loop(the image's axes)
         n *= m.dims[k]
     var item = 8 if wide else 4
-    f.body = List[UInt8](unsafe_uninit_length=max(n * item, 1))  # unfilled: the pass writes every voxel
+    f.body = List[UInt8](unsafe_uninit_length=max(checked_mul(n, item, "a MINC volume's bytes"), 1))  # unfilled: the pass writes every voxel
     if n == 0:
         return f^
     var dst = Int(f.body.unsafe_ptr())
