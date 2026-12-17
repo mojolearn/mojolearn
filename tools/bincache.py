@@ -131,8 +131,8 @@ NON_BUILD_ENV = ("MOJOLEARN_COMMIT", "MOJOLEARN_CPU_THREADS", "MOJOLEARN_SKIP_BU
                  "MOJOLEARN_BUILD_LOCK_HELD", "MOJOLEARN_PYTHON", "MOJOLEARN_SMOKE_SO",
                  # THE RELEASE BUILD'S SCHEDULING AND WITNESSES (2026-09-22,
                  # lane/release-cpu-build-box). MOJOLEARN_BUILD_JOBS is how many
-                 # build SCRIPTS bindings/linux/build_sets.sh runs at once; no
-                 # script under bindings/ reads it (each compiler keeps
+                 # build SCRIPTS the old release build ran at once (its scripts were
+                 # deleted with the old package); no compile reads it (each compiler keeps
                  # MOJOLEARN_COMPILE_JOBS, 1 since 2026-12-06, which stays keyed), and the proof
                  # at d181d9792 measured it byte-neutral: 4 jobs on the GPU
                  # boxes and 16 on the CPU box gave the same sha256 for every
@@ -497,7 +497,7 @@ def pixi_toml_build_part(text):
 # verifiable through source_digest/local_inputs/build_env, which are kept
 # unchanged) every merged group of every release missed. Measured from the
 # keys/<key>.json the releases kept (docs/build/COMPILE_CLOSURES.md):
-#   * bindings/merged_build.sh compiles a generated root ("$root"), which
+#   * the merged-group build (deleted with the old package) compiled a generated root ("$root"), which
 #     script_plan cannot read literally, so EVERY merged key hashed all ~3,950
 #     .mojo files of the tree: any edit anywhere rebuilt all 13 macOS groups and
 #     all 9 groups of every Linux leg;
@@ -1385,7 +1385,7 @@ def claim_slot(map_path, puts):
 # the Mac: a LOCAL directory cache for the macOS release build (2026-09-21)
 # ---------------------------------------------------------------------------
 #
-# WHY. bindings/macos/build_release_wheel.sh compiles every extension from
+# WHY. The macOS release build of the old package (deleted with it) compiled every extension from
 # source on every run: about 45 builds (22 identical GPU bindings, the tree
 # bindings in two more tiers, the byte LM and 32 host families), and the
 # release workflow ran them one at a time, 30 to 60 minutes. Between two
@@ -2486,7 +2486,7 @@ def cmd_promote(argv, store=None):
         else:
             conflicts += 1
             print("  " + line)
-    # The summary stays the last line (tools/release_github_build.py promote reads it).
+    # The summary stays the last line (a caller reads the last line).
     print("BINCACHE PROMOTED %d refused_or_failed=%d already_same=%d conflicts=%d" % (ok, bad, same, conflicts))
     # A key that would hold two byte contents is a loud failure of this command;
     # every current caller (the leg scripts' `|| true`, release_github_build's
