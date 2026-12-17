@@ -1552,7 +1552,11 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
             case V_TEXT:
             case V_BIGINT: {  /* (a bigint: the header's one form, UNTYPED | INT with its digits as texts[i]) */
                 lean_object *s = lean_ctor_get(v, 0);
-                if (!ml_text_ok(s)) return ml_fail("%s: a text holding a NUL byte cannot be passed", key);
+                /* a TEXT value ends at its NUL: a text holding one travels as a TREE of one TEXT leaf with its length
+                 * (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it; the core takes it where
+                 * it can (a tokenizer's text) and refuses it in its own words elsewhere */
+                if (tag == V_TEXT && !ml_text_ok(s)) goto as_tree;
+                if (!ml_text_ok(s)) return ml_fail("%s: a big integer's digits holding a NUL byte cannot be passed", key);
                 pk->kinds[i] = tag == V_BIGINT ? MOJOLEARN_VALUE_INT | MOJOLEARN_VALUE_UNTYPED : MOJOLEARN_VALUE_TEXT;
                 pk->texts[i] = lean_string_cstr(s);
                 break;
@@ -1582,7 +1586,9 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 size_t m = lean_array_size(a), bytes = 1;
                 for (size_t j = 0; j < m; j++) {
                     lean_object *s = lean_array_get_core(a, j);
-                    if (!ml_text_ok(s)) return ml_fail("%s: a text holding a NUL byte cannot be passed", key);
+                    /* a text holding a NUL would end there: the list travels as a TREE list of TEXT leaves with their
+                     * lengths instead (ml_tree_walk's V_TEXTS), as Python sends it */
+                    if (!ml_text_ok(s)) goto as_tree;
                     bytes += lean_string_size(s);
                 }
                 char *t = (char *)ml_salloc(sc, bytes);
@@ -1686,6 +1692,7 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                     pk->needs_handles = 1;
                     break;
                 }
+            as_tree:;  /* (also a TEXT or TEXTS value holding a NUL byte, above: walked as its TEXT leaves) */
                 ml_tree t;
                 memset(&t, 0, sizeof t);
                 t.blk = blk;
