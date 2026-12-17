@@ -2230,8 +2230,9 @@ def leaf_kernel[
             while cover_at < cover_planes:
                 cover_units += histogram[unsafe_offset=cover_at].WeightUnits()
                 cover_at += 1
-            var cover_range = InstanceRange(range.begin, Int(cover_units))
-            instance_ranges[unsafe_offset=node_id] = cover_range
+            # the one word, not the two-field struct: with the struct's store Apple's `air-lld` crashes on the library
+            # (segmentation fault at the link, 2026-12-16; docs/MODULAR_ASKS.md)
+            instance_ranges[unsafe_offset=node_id].count = Int(cover_units)
 
 
 # DEVIATION 129a IS CLOSED. Until `objectives.mojo` declared

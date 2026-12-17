@@ -521,3 +521,10 @@ kind, autograd/fold_ops.mojo OP_AGS_LOSS_PART / _DP / _DY + kind), chosen once p
 (autograd/loss_launch.mojo), on every column, with the words of before. checks/native_tests/loss_kind_kernels.mojo
 launches every kind in every form on the device. This form is kept even when the compiler is fixed: a kernel per
 kind does no per-element switch.
+
+## A struct stored whole into device memory crashes Apple's metallib link (found 2026-12-16; local note, not sent)
+
+`leaf_kernel` with `cover=True` (ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) stored a
+two-`Int` struct into a slot of a global-memory array, after a loop that reads threadgroup memory. `mojo build` for
+Metal ends in "Metal Compiler failed to compile metallib ... air-lld command failed due to signal" (segmentation
+fault 11), every time; storing only the one changed field builds and runs. Mojo reports no source location.
