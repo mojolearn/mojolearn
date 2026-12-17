@@ -1,11 +1,11 @@
 $ cd lean && lake build Mojolearn:shared && lib=$(ls .lake/build/lib/*Mojolearn*.dylib 2> /dev/null | head -n 1) && [ -n "$lib" ] && lake env lean --load-dynlib="$lib" --run StubForms.lean && lake env lean --load-dynlib="$lib" --run StubFormsTyped.lean
-ℹ [52/53] Built mojolearn/mojolearn_lean_o (1.8s)
+ℹ [52/53] Built mojolearn/mojolearn_lean_o (1.2s)
 info: stderr:
-/Users/andrewhendel/mojolearn-wt/src-move/lean/c/mojolearn_lean.c:2861:15: warning: '/*' within block comment [-Wcomment]
- 2861 |  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
+/Users/andrewhendel/mojolearn-wt/src-move/lean/c/mojolearn_lean.c:2876:15: warning: '/*' within block comment [-Wcomment]
+ 2876 |  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
       |               ^
 1 warning generated.
-✔ [53/53] Built Mojolearn:shared (309ms)
+✔ [53/53] Built Mojolearn:shared (284ms)
 Build completed successfully (53 jobs).
 PASS library is the stub
 PASS matrix sent
@@ -72,7 +72,6 @@ PASS a named verify test
 PASS the verify coverage and its rows
 PASS the table X's words
 lean stub forms: 0 failure(s)
-PASS refine
 PASS neighbors_graph
 PASS astro.quaternion_multiply
 PASS astro.quaternion_slerp
@@ -89,14 +88,10 @@ PASS astro.kepler_propagate
 PASS astro.propagate_orbits
 PASS bayes.rhat
 PASS bayes.summary
-PASS ecg.pan_tompkins_detect
-PASS ecg.correct_peaks
-PASS ecg.compare_annotations
 PASS ecg.calc_rr
 PASS ecg.calc_mean_hr
 PASS ecg.hrv_time_domain
-PASS survival.add_covariate_to_timeline
-PASS survival.schoenfeld_residuals
+PASS survival.proportional_hazard_test
 PASS survival.survival_along_path
 PASS survival.concordance_index_time_varying
 PASS survival.cox_elastic_net_path
@@ -130,18 +125,22 @@ PASS connected_components
 PASS tanimoto_similarity
 PASS fingerprint_distances
 PASS spatial_neighbors
-PASS spatial_autocorr
 PASS ripley
+PASS nhood_enrichment
 PASS co_occurrence
-PASS host_model
 PASS host_predict
 PASS image.map_coordinates
+PASS image.spline_filter
+PASS linalg.numeric_mode
+PASS linalg.profile
+PASS linalg.dequantize_int15
+PASS linalg.svd
+PASS linalg.expm_multiply
 PASS IVFPQIndex
 PASS CagraIndex
 PASS CoxTimeVaryingFitter
-PASS ComBat
 PASS LogisticRegressionPropensityModel
-PASS IPWEstimator
+PASS DRLearner
 PASS NearestNeighborMatch
 PASS SLearner
 PASS Cholesky
@@ -161,7 +160,10 @@ PASS SafetensorsFile
 PASS HFConfig
 PASS TokenizedCorpus
 PASS TokenBatches
+PASS BatchNorm2d
 PASS BasicBlock
+PASS GCNConv
+PASS SAGEConv
 PASS Embedding
 PASS StepLR
 PASS ExponentialLR

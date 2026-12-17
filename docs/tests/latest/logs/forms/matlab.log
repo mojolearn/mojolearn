@@ -10,17 +10,17 @@ warning: stub warning one
 warning: called from
     ml_warn at line 20 column 5
     call_function_all at line 746 column 13
-    run_stub_forms>stub_call at line 64 column 2
-    run_stub_forms>t_state_warnings_errors at line 229 column 1
-    run_stub_forms at line 41 column 9
+    run_stub_forms>stub_call at line 65 column 2
+    run_stub_forms>t_state_warnings_errors at line 230 column 1
+    run_stub_forms at line 42 column 9
 
 warning: stub warning two
 warning: called from
     ml_warn at line 20 column 5
     call_function_all at line 746 column 13
-    run_stub_forms>stub_call at line 64 column 2
-    run_stub_forms>t_state_warnings_errors at line 229 column 1
-    run_stub_forms at line 41 column 9
+    run_stub_forms>stub_call at line 65 column 2
+    run_stub_forms>t_state_warnings_errors at line 230 column 1
+    run_stub_forms at line 42 column 9
 
 PASS t_state_warnings_errors
 PASS t_refused_set_params
@@ -40,6 +40,8 @@ PASS t_table_x
 PASS t_error_fields_and_mat_file
 PASS t_verify_call_and_rows
 PASS t_method_output_marked_absent
+PASS t_given_positions_as_matlab_holds_them
+PASS t_genes_as_matlab_counts_them
 PASS t_typed_function_1
 PASS t_typed_function_2
 PASS t_typed_function_3
@@ -140,8 +142,10 @@ PASS t_typed_construction_33
 PASS t_typed_construction_34
 PASS t_typed_construction_35
 PASS t_typed_construction_36
+PASS t_typed_construction_37
+PASS t_typed_construction_38
 OMITTED t_library: an explicit library name refused by the selector needs a session that has not loaded a library yet (this test loads the stub once)
 OMITTED t_table_x: this interpreter has no table or categorical (GNU Octave): the table X is MATLAB's
 OMITTED t_error_fields_and_mat_file: GNU Octave has no MException class to extend and saves no classdef object: mojolearn.Error and MAT-file models are MATLAB's
-matlab stub forms: 0 of 124 tests failed, 3 omitted
+matlab stub forms: 0 of 128 tests failed, 3 omitted
 
