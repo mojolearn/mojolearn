@@ -29,10 +29,7 @@ from tokenizer.step_types import (
     PRE_BERT, PRE_WHITESPACE, PRE_WHITESPACE_SPLIT, PRE_PUNCTUATION, DEC_WORDPIECE, SPLIT_REMOVED, SPLIT_ISOLATED,
 )
 from tokenizer.token_model import MODEL_WORDPIECE
-
-comptime _CLEANUP = " .|.| ?|?| !|!| ,|,| ' |'| n't|n't| 'm|'m| do not| don't| 's|'s| 've|'ve| 're|'re"
-"""tokenizer/wordpiece_decoder.mojo `wordpiece_cleanup`'s eleven (pattern, replacement) pairs in order, '|' between
-the texts (no text holds one)."""
+from tokenizer.wordpiece_decoder import WORDPIECE_CLEANUP
 
 
 def wordpiece_device_form(p: Pipeline) -> Bool:
@@ -149,7 +146,7 @@ def wordpiece_route_load(p: Pipeline) raises -> Int:
         cleanup = p.decoder[0].flag_a
     var pat = List[UInt8]()
     var pat_off: List[Int] = [0]
-    var texts = StaticString(_CLEANUP).as_bytes()
+    var texts = StaticString(WORDPIECE_CLEANUP).as_bytes()
     for i in range(len(texts)):  # small-loop(the clean-up texts, at load)
         if texts[i] == 124:  # '|'
             pat_off.append(len(pat))
