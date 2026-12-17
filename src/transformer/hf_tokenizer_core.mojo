@@ -28,8 +28,8 @@ that id, the others follow the vocabulary one by one in the file's order, whatev
 agree in every file the library wrote.) A vocabulary whose ids are not dense would make that count land on a token's
 own id; there the file's `id` is taken.
 
-TRUNCATION AND PADDING. The file's own are not applied (transformers' tokenizer call switches both off unless the
-caller asks; nothing the caller gave is dropped), so encode answers every id of the text.
+TRUNCATION AND PADDING. The file's own are not read (tokenizer/post_process.mojo: as in transformers they belong to a
+call, and encode has no argument for them), so encode answers every id of the text.
 
 Typed Mojo, no module state. Cost (AGENTS.md "Care"): the tokenizer.json is read and parsed once per load, the tables
 built once; per encode one copy of the text, NFC only when the file names it and the text is not ASCII, one host or
@@ -685,9 +685,7 @@ def _post_settings(doc: JsonDoc, root: Int, cfg_doc: JsonDoc, cfg: Int, mut s: H
     """The post-processor, and the ids it puts around one text in `s.bos_ids` / `s.eos_ids`; tokenizer_config.json's
     add_bos_token / add_eos_token false take the ids before / after the text out. `simple`: those two lists are all it
     does."""
-    post = post_processor_from_json(doc, root)
-    post.truncate = False  # module note TRUNCATION AND PADDING
-    post.pad = False
+    post = post_processor_from_json(doc, root)  # module note TRUNCATION AND PADDING
     var mark: List[Int] = [-1]
     var around = post_encode(post, mark^, List[Int](), False, True).ids.copy()
     var texts = 0

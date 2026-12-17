@@ -96,12 +96,14 @@ trained vocabulary (`checks/native_tests/bpe_gpu_identity.mojo`,
 | pre-tokenizer `WhitespaceSplit` | none | `split_pretokenize.mojo` |
 | pre-tokenizer `Punctuation` | `behavior` (`Removed`, `Isolated`, `MergedWithPrevious`, `MergedWithNext`, `Contiguous`) | `split_pretokenize.mojo` |
 | decoder `WordPiece` | `prefix` (`##`), `cleanup` (true) | `wordpiece_decoder.mojo` |
-| post-processor `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`, `Sequence`; `truncation`, `padding` | the templates `single` and `pair` with type ids and `special_tokens`; `cls`, `sep`; `max_length`, `strategy`, `direction`; `strategy` (`BatchLongest`, `Fixed`), `direction`, `pad_to_multiple_of`, `pad_id`, `pad_type_id` | `post_process.mojo` |
+| post-processor `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`, `Sequence` | the templates `single` and `pair` with type ids and `special_tokens`; `cls`, `sep` | `post_process.mojo` |
+
+A file's stored `truncation` and `padding` are not read: as in transformers they belong to a call, and encode has no
+argument for them, so every id of the text is answered.
 
 Refused: a `WordPiece` piece that needs an `unk_token` the vocabulary does not hold, a template that names a special
-token `special_tokens` lacks, a `Sequence` whose second template is given more than two sequences, a truncation
-`max_length` below the ids the post-processor adds, `OnlySecond` without a second sequence, and a sequence too short
-for `OnlyFirst` / `OnlySecond` (Hugging Face refuses each of these too).
+token `special_tokens` lacks, and a `Sequence` whose second template is given more than two sequences (Hugging Face
+refuses each of these too).
 
 The "other", nonspacing mark and punctuation classes of these steps are the lists of the Rust crate Hugging Face
 calls (`unicode_categories` 0.1.1), in `impl/bert_classes_table.mojo` (tracked; `tools/tokenizer/gen_bert_classes.py`

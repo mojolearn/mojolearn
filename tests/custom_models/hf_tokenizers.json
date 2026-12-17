@@ -43,6 +43,6 @@
     "google-bert--bert-base-multilingual-cased": {"repo": "google-bert/bert-base-multilingual-cased", "revision": null, "url": "https://huggingface.co/google-bert/bert-base-multilingual-cased/resolve/main/tokenizer.json", "file": "hf_tokenizers/google-bert--bert-base-multilingual-cased.tokenizer.json", "sha256": null, "bytes": 1961828,
       "layout": "WordPiece, 119547 entries; BertNormalizer lowercase false (no accent stripping)"},
     "sentence-transformers--all-MiniLM-L6-v2": {"repo": "sentence-transformers/all-MiniLM-L6-v2", "revision": null, "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer.json", "file": "hf_tokenizers/sentence-transformers--all-MiniLM-L6-v2.tokenizer.json", "sha256": null, "bytes": 466247,
-      "layout": "WordPiece with model.type; the file's truncation (128, LongestFirst) and padding (Fixed 128, pad_id 0) apply to every encode"}
+      "layout": "WordPiece with model.type; the file stores truncation (128, LongestFirst) and padding (Fixed 128, pad_id 0), which encode does not apply (they belong to a call)"}
   }
 }

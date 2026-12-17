@@ -1,19 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The post-processor of a tokenizer.json, with the type ids, and the file's truncation and padding around it
-(Hugging Face tokenizers 0.22.2: src/processors/{template,bert,roberta,sequence,byte_level}.rs,
-src/utils/{truncation,padding}.rs and `TokenizerImpl::post_process`).
+"""The post-processor of a tokenizer.json, with the type ids (Hugging Face tokenizers 0.22.2:
+src/processors/{template,bert,roberta,sequence,byte_level}.rs and `TokenizerImpl::post_process`, tokenizer/mod.rs).
 
-ENCODE WITH SPECIAL TOKENS (`post_encode`), for one text or a pair:
-
-  1. truncation (the file's `truncation`, null: none). Its max_length is lowered by the ids the post-processor adds
-     when special tokens are added (`post_added`); a max_length below that is refused. One text keeps its first
-     max_length ids (direction Right) or its last (Left); a pair is cut by the strategy: LongestFirst (the longer
-     first, as truncation.rs divides it), OnlyFirst, OnlySecond (a sequence too short to lose what it must is
-     refused, as the format refuses it).
-  2. the post-processor, over the list of sequences (one or two), each with its type ids (0 for the first text,
-     1 for the second, as the format's encode gives them):
+ENCODE WITH SPECIAL TOKENS (`post_encode`), for one text or a pair: the post-processor, over the list of sequences
+(one or two), each with its type ids (0 for the first text, 1 for the second: the trait's `process`, mod.rs:107-114):
        TemplateProcessing  the `single` or `pair` template (by the number of sequences in the list: a list of other
                            length is refused): a Sequence item is that sequence with every type id set to the item's;
                            a SpecialToken item is its ids with the item's type id, only when special tokens are added
@@ -23,17 +15,16 @@ ENCODE WITH SPECIAL TOKENS (`post_encode`), for one text or a pair:
        Sequence            each step in turn over the list the step before left (so a second template meets the
                            first one's pieces, as the format's does)
      and the list is joined in order.
-  3. padding (the file's `padding`, null: none): to Fixed n, or to the encoding's own length (BatchLongest, one
-     encoding), raised to a multiple of pad_to_multiple_of; pad_id / pad_type_id after (Right) or before (Left).
 
-Truncation and padding apply with or without special tokens, as the format's encode applies them.
+TRUNCATION AND PADDING. A file's stored `truncation` and `padding` are not read and not applied: as in transformers,
+they belong to a call (the library's `no_truncation` / `no_padding`), and the API has no call argument for them, so
+encode answers every id of the text and nothing is cut or added silently.
 
 Cost (AGENTS.md "Care"): the templates are read once per load; per encode one pass over the ids of each step.
 Serial by nature per encoding; documents are encoded in parallel by the callers.
 """
 from core.native_json_value import (
-    JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT, json_member, json_count, json_item,
-    json_number_int,
+    JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_ARRAY, json_member, json_count, json_item, json_number_int,
 )
 
 comptime POST_TEMPLATE = 0
@@ -44,10 +35,6 @@ comptime POST_BYTE_LEVEL = 3
 comptime ITEM_A = 0
 comptime ITEM_B = 1
 comptime ITEM_SPECIAL = 2
-
-comptime TRUNC_LONGEST_FIRST = 0
-comptime TRUNC_ONLY_FIRST = 1
-comptime TRUNC_ONLY_SECOND = 2
 
 
 struct PostStep(Copyable, Movable):
@@ -79,33 +66,12 @@ struct PostStep(Copyable, Movable):
 
 
 struct PostProcessor(Copyable, Movable):
-    """The post-processor steps in order, the truncation and the padding."""
+    """The post-processor steps in order."""
 
     var steps: List[PostStep]
-    var truncate: Bool
-    var max_length: Int
-    var strategy: Int
-    var trunc_left: Bool
-    var pad: Bool
-    var pad_fixed: Int
-    """-1: BatchLongest."""
-    var pad_multiple: Int
-    var pad_id: Int
-    var pad_type_id: Int
-    var pad_left: Bool
 
     def __init__(out self):
         self.steps = List[PostStep]()
-        self.truncate = False
-        self.max_length = 0
-        self.strategy = TRUNC_LONGEST_FIRST
-        self.trunc_left = False
-        self.pad = False
-        self.pad_fixed = -1
-        self.pad_multiple = 0
-        self.pad_id = 0
-        self.pad_type_id = 0
-        self.pad_left = False
 
 
 struct Encoded(Copyable, Movable):
@@ -231,150 +197,15 @@ def _post_step(doc: JsonDoc, node: Int, mut steps: List[PostStep]) raises:
 
 
 def post_processor_from_json(doc: JsonDoc, root: Int) raises -> PostProcessor:
-    """The file's post_processor, truncation and padding (each null: none)."""
+    """The file's post_processor (null: none). Its truncation and padding are not read (module note)."""
     var pp = PostProcessor()
     var node = json_member(doc, root, "post_processor")
     if node >= 0 and doc.kind[node] != JSON_NULL:
         _post_step(doc, node, pp.steps)
-    var tr = json_member(doc, root, "truncation")
-    if tr >= 0 and doc.kind[tr] != JSON_NULL:
-        pp.truncate = True
-        pp.max_length = _int(doc, json_member(doc, tr, "max_length"), "truncation max_length")
-        if pp.max_length < 0:
-            raise Error("ValueError: tokenizer: truncation max_length is negative")
-        var st = json_member(doc, tr, "strategy")
-        var s = doc.text[st].copy() if st >= 0 and doc.kind[st] == JSON_STRING else String("LongestFirst")
-        if s == "LongestFirst":
-            pp.strategy = TRUNC_LONGEST_FIRST
-        elif s == "OnlyFirst":
-            pp.strategy = TRUNC_ONLY_FIRST
-        elif s == "OnlySecond":
-            pp.strategy = TRUNC_ONLY_SECOND
-        else:
-            raise Error("tokenizer: truncation strategy " + s + " is not one of the format")
-        var dr = json_member(doc, tr, "direction")
-        var d = doc.text[dr].copy() if dr >= 0 and doc.kind[dr] == JSON_STRING else String("Right")
-        if d != "Right" and d != "Left":
-            raise Error("tokenizer: truncation direction " + d + " is not Right or Left")
-        pp.trunc_left = d == "Left"
-    var pd = json_member(doc, root, "padding")
-    if pd >= 0 and doc.kind[pd] != JSON_NULL:
-        pp.pad = True
-        var st = json_member(doc, pd, "strategy")
-        if st >= 0 and doc.kind[st] == JSON_OBJECT:
-            pp.pad_fixed = _int(doc, json_member(doc, st, "Fixed"), "padding strategy Fixed")
-        elif st >= 0 and doc.kind[st] == JSON_STRING and doc.text[st] == "BatchLongest":
-            pp.pad_fixed = -1
-        elif st >= 0 and doc.kind[st] != JSON_NULL:
-            raise Error("tokenizer: padding strategy is not BatchLongest or Fixed")
-        var dr = json_member(doc, pd, "direction")
-        var d = doc.text[dr].copy() if dr >= 0 and doc.kind[dr] == JSON_STRING else String("Right")
-        if d != "Right" and d != "Left":
-            raise Error("tokenizer: padding direction " + d + " is not Right or Left")
-        pp.pad_left = d == "Left"
-        var mult = json_member(doc, pd, "pad_to_multiple_of")
-        if mult >= 0 and doc.kind[mult] != JSON_NULL:
-            pp.pad_multiple = _int(doc, mult, "padding pad_to_multiple_of")
-        var pid = json_member(doc, pd, "pad_id")
-        if pid >= 0 and doc.kind[pid] != JSON_NULL:
-            pp.pad_id = _int(doc, pid, "padding pad_id")
-        var ptid = json_member(doc, pd, "pad_type_id")
-        if ptid >= 0 and doc.kind[ptid] != JSON_NULL:
-            pp.pad_type_id = _int(doc, ptid, "padding pad_type_id")
     return pp^
 
 
 # ---------------------------------------------------------------- encoding
-
-
-def post_added(pp: PostProcessor, is_pair: Bool) -> Int:
-    """The ids the post-processor adds with special tokens (`added_tokens(is_pair)`, summed over the steps)."""
-    var total = 0
-    for s in range(len(pp.steps)):  # small-loop(the post-processor steps)
-        ref step = pp.steps[s]
-        if step.kind == POST_TEMPLATE:
-            var kinds = step.pair_kind.copy() if is_pair else step.single_kind.copy()
-            var sp = step.pair_special.copy() if is_pair else step.single_special.copy()
-            for i in range(len(kinds)):  # small-loop(the template's items)
-                if kinds[i] == ITEM_SPECIAL:
-                    total += len(step.special_ids[sp[i]])
-        elif step.kind == POST_BERT:
-            total += 3 if is_pair else 2
-        elif step.kind == POST_ROBERTA:
-            total += 4 if is_pair else 2
-    return total
-
-
-def _cut(mut ids: List[Int], keep: Int, left: Bool):
-    """Keep `keep` ids: the first (Right) or the last (Left)."""
-    if len(ids) <= keep:
-        return
-    if left:
-        var kept = List[Int](capacity=keep)
-        for i in range(len(ids) - keep, len(ids)):  # small-loop(the kept ids)
-            kept.append(ids[i])
-        ids = kept^
-    else:
-        ids.resize(keep, 0)
-
-
-def truncate_ids(pp: PostProcessor, mut a: List[Int], mut b: List[Int], has_b: Bool, add_special: Bool) raises:
-    """Step 1 (truncation.rs `truncate_encodings`, the max_length lowered by the added ids)."""
-    if not pp.truncate:
-        return
-    var limit = pp.max_length
-    var added = post_added(pp, has_b)
-    if add_special and added > 0:
-        if limit < added:
-            raise Error("ValueError: tokenizer: truncation max_length " + String(limit) + " is below the "
-                        + String(added) + " ids the post_processor adds")
-        limit -= added
-    if limit == 0:
-        # every sequence emptied, whatever the strategy (truncation.rs: max_length 0)
-        a.clear()
-        b.clear()
-        return
-    var total = len(a) + (len(b) if has_b else 0)
-    if total <= limit:
-        return
-    var to_remove = total - limit
-    if pp.strategy == TRUNC_LONGEST_FIRST:
-        if not has_b:
-            _cut(a, total - to_remove, pp.trunc_left)
-            return
-        var n1 = len(a)
-        var n2 = len(b)
-        var swap = False
-        if n1 > n2:
-            swap = True
-            var t = n1
-            n1 = n2
-            n2 = t
-        if n1 > limit:
-            n2 = n1
-        else:
-            n2 = max(n1, limit - n1)
-        if n1 + n2 > limit:
-            n1 = limit // 2
-            n2 = n1 + limit % 2
-        if swap:
-            var t = n1
-            n1 = n2
-            n2 = t
-        _cut(a, n1, pp.trunc_left)
-        _cut(b, n2, pp.trunc_left)
-        return
-    if pp.strategy == TRUNC_ONLY_SECOND and not has_b:
-        raise Error("ValueError: tokenizer: truncation OnlySecond needs a second sequence")
-    var first = pp.strategy == TRUNC_ONLY_FIRST
-    var n = len(a) if first else len(b)
-    if n <= to_remove:
-        raise Error("ValueError: tokenizer: truncation: the sequence is too short to remove " + String(to_remove)
-                    + " ids")
-    if first:
-        _cut(a, n - to_remove, pp.trunc_left)
-    else:
-        _cut(b, n - to_remove, pp.trunc_left)
 
 
 def _fill(n: Int, value: Int) -> List[Int]:
@@ -424,21 +255,21 @@ def _apply_step(step: PostStep, seqs: List[List[Int]], types: List[List[Int]], a
         if i == 0:
             ids.append(step.cls_id)
             ty.append(0)
-            ids.extend(seqs[i].copy())
+            ids.extend(Span(seqs[i]))
             if step.kind == POST_BERT:
-                ty.extend(types[i].copy())
+                ty.extend(Span(types[i]))
             else:
                 ty.extend(_fill(len(seqs[i]), 0))
             ids.append(step.sep_id)
             ty.append(0)
         elif step.kind == POST_BERT:
-            ids.extend(seqs[i].copy())
-            ty.extend(types[i].copy())
+            ids.extend(Span(seqs[i]))
+            ty.extend(Span(types[i]))
             ids.append(step.sep_id)
             ty.append(1)
         else:
             ids.append(step.sep_id)
-            ids.extend(seqs[i].copy())
+            ids.extend(Span(seqs[i]))
             ids.append(step.sep_id)
             ty.extend(_fill(len(seqs[i]) + 2, 0))
         out_seqs.append(ids^)
@@ -446,8 +277,7 @@ def _apply_step(step: PostStep, seqs: List[List[Int]], types: List[List[Int]], a
 
 
 def post_encode(pp: PostProcessor, var a: List[Int], var b: List[Int], has_b: Bool, add_special: Bool) raises -> Encoded:
-    """Truncation, the post-processor and padding over the model's ids of one text (`a`) or a pair (`a`, `b`)."""
-    truncate_ids(pp, a, b, has_b, add_special)
+    """The post-processor over the model's ids of one text (`a`) or a pair (`a`, `b`)."""
     var seqs = List[List[Int]]()
     var types = List[List[Int]]()
     types.append(_fill(len(a), 0))
@@ -463,22 +293,6 @@ def post_encode(pp: PostProcessor, var a: List[Int], var b: List[Int], has_b: Bo
         types = next_types^
     var enc = Encoded()
     for i in range(len(seqs)):  # small-loop(the joined sequences)
-        enc.ids.extend(seqs[i].copy())
-        enc.type_ids.extend(types[i].copy())
-    if pp.pad:
-        var target = pp.pad_fixed if pp.pad_fixed >= 0 else len(enc.ids)
-        if pp.pad_multiple > 0 and target % pp.pad_multiple != 0:
-            target += pp.pad_multiple - target % pp.pad_multiple
-        if len(enc.ids) < target:
-            var n = target - len(enc.ids)
-            if pp.pad_left:
-                var ids = _fill(n, pp.pad_id)
-                var ty = _fill(n, pp.pad_type_id)
-                ids.extend(enc.ids.copy())
-                ty.extend(enc.type_ids.copy())
-                enc.ids = ids^
-                enc.type_ids = ty^
-            else:
-                enc.ids.extend(_fill(n, pp.pad_id))
-                enc.type_ids.extend(_fill(n, pp.pad_type_id))
+        enc.ids.extend(Span(seqs[i]))
+        enc.type_ids.extend(Span(types[i]))
     return enc^

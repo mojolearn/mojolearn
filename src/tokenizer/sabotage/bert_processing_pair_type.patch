@@ -1,12 +1,12 @@
 diff --git a/tokenizer/post_process.mojo b/tokenizer/post_process.mojo
 --- a/tokenizer/post_process.mojo
 +++ b/tokenizer/post_process.mojo
-@@ -435,7 +435,7 @@
-             ids.extend(seqs[i].copy())
-             ty.extend(types[i].copy())
+@@ -266,7 +266,7 @@
+             ids.extend(Span(seqs[i]))
+             ty.extend(Span(types[i]))
              ids.append(step.sep_id)
 -            ty.append(1)
 +            ty.append(0)  # SABOTAGE faults-bert-processing-pair-type: the second sequence's [SEP] gets type id 0 (BertProcessing pair, every column)
          else:
              ids.append(step.sep_id)
-             ids.extend(seqs[i].copy())
+             ids.extend(Span(seqs[i]))
