@@ -201,8 +201,7 @@ def _vendor_how() -> String:
     comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_VENDOR == VENDOR_CPU:
         return String("no GPU binary set loaded; the CPU column's core library (libmojolearn_core)")
     else:
-        return String("read back from this core library's compiled accelerator target (checks/vendor.mojo "
-            + "COMPILED_VENDOR)")
+        return String("read back from this core library's compiled accelerator target")
 
 
 def runtime_report_json() raises -> String:
