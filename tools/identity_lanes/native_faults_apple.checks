@@ -1,7 +1,7 @@
 # The Apple-GPU-only native fault arms (lane faults, 2026-12-07): faults in code only the Apple GPU column runs, so a
 # run on NVIDIA or AMD could never catch them. Same row format and runner as native_faults.checks, run on the laptop's
 # Apple GPU only, one job at a time:
-#   bash tools/compile_slot.sh python3 tools/algos_lane_check.py --native-faults tools/identity_lanes/native_faults_apple.checks --column gpu --jobs 1
+#   bash tools/compile_slot.sh python3 tools/ops/native_fault_runner.py --checks tools/identity_lanes/native_faults_apple.checks --column gpu --jobs 1
 # No fragment owns this file (lane_select credits it nothing).
 
 # faults-linalg-matmul-int8-flat-gpu: gemm/checks/gemm_lowbit.mojo:503 (the flat int8 plan's dequant exponent + 1);

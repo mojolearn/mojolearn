@@ -1,8 +1,8 @@
 # The coverage sabotage arms, run on the Mac (lane run-sabotage-arms, 2026-10-21).
-# tools/verify_coverage_audit.py renders this as the doc's "Arms proven" table.
+# (tools/verify_coverage_audit.py, deleted since, rendered this as the doc's "Arms proven" table; no tool reads it now.)
 # Clean set: the merged Metal (identical) and host builds of 51bf10f4f (kernel sources equal to 79982adaa);
 # per arm: the patch applied, the named per-binding builds rebuilt (each own .so wins over the merged file),
-# the arm's lanes run with tools/identity_break.py --fixtures base --repeats 1 on Metal and on the host
+# the arm's lanes were run with tools/identity_break.py (deleted since) --fixtures base --repeats 1 on Metal and on the host
 # column (MOJOLEARN_VENDOR=cpu) for the columns whose bindings were rebuilt, then the patch reverted, the
 # own .so removed, and the lanes run again. A lane is caught when one column it runs on moved or refused.
 # TAB separated: arm, builds, verdict, lanes, reference, reverted, seconds
@@ -77,7 +77,7 @@ coverage-native-optimizer-io-query	build_training_host rc 0, 19s	CAUGHT	optim-io
 coverage-native-optimizer-io-download	build_training rc 0, 197s	CAUGHT	optim-resident-io (Metal MOVED)	1 OWED (no reference)	STABLE, exact clean source/bindings/results restored	222
 coverage-native-sequence-release	build_x_sequence rc 0, 272s	CAUGHT	sequence-device-release (Metal MOVED)	1 OWED (no reference)	STABLE, exact clean source/bindings/results restored	298
 # Lane sabotage-proven-20261024 (2026-10-24): clean set = the development identical (Metal) and host builds of
-# 9b04b92c5 (tools/development_build.py, all 79 groups); same per-arm procedure, records via `pixi run -e test`
+# 9b04b92c5 (built by tools/development_build.py, deleted since, all 79 groups); same per-arm procedure, records via `pixi run -e test`
 # (the default env's Python 3.13 cannot import mojolearn at 9b04b92c5), one column JSON each for clean, faulted
 # and restored, judged by coverage_sabotage.py check --restored per column; a lane is caught when one column moved.
 # Follow-up 2026-10-24 (evidence out2/): rerun over the development set of 79e45a53f (native-identical to cc3b222c2)

@@ -45,6 +45,6 @@ Check: `tools/with_identical_mode.sh pixi run mojo run -I . x_linear/checks/seam
 its pinned spelling from the unpinned one first). Sabotage arms:
 `x_linear/checks/sabotage/seam_50NN_*.patch`, listed in
 `tools/identity_lanes/linear.checks` and run by
-`tools/algos_lane_check.sh <lanes> --pass 2`. Card:
+`python3 tools/ops/native_fault_runner.py --checks tools/identity_lanes/linear.checks`. Card:
 `$MOJOLEARN_XLINEAR_CARD`, compared across boxes with
 `tools/identity_trace_diff.py`.

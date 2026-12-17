@@ -42,7 +42,8 @@ alternative (VACUOUS otherwise), then holds the device and the CPU column to
 the host oracle (`checks/oracles.mojo`) bit for bit. Each seam has a
 source-patch sabotage arm that makes its check fail
 (`checks/sabotage/`, paired with its driver in
-`tools/identity_lanes/cluster.checks`; `tools/algos_lane_check.sh --pass 2`
+`tools/identity_lanes/cluster.checks`; `python3 tools/ops/native_fault_runner.py --checks
+tools/identity_lanes/cluster.checks`
 applies, runs and reverses each). The host binding's negative control
 is `-D MOJOLEARN_HOST_SABOTAGE=1` (the `REV` arm of the bodies).
 
