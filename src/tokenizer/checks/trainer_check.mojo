@@ -50,7 +50,7 @@ tie-break. `check_agreement` must then fail. If it passes, the fixture never
 reached a tie and the gate is not testing the rule it claims to test.
 """
 
-from tokenizer.encoding import GPT2_ENDOFTEXT, GPT2_PAT_STR, string_bytes
+from tokenizer.encoding import END_OF_TEXT, SPACE_LED_PAT_STR, string_bytes
 from tokenizer.impl.bpe import bpe_append
 from tokenizer.impl.pretokenize import pretokenize
 from tokenizer.impl.ranks import RankTable
@@ -219,7 +219,7 @@ def main() raises:
 
         var ranks = render_ranks(vocab)
         var tj = render_tokenizer_json(
-            vocab, String(GPT2_PAT_STR), String(GPT2_ENDOFTEXT)
+            vocab, String(SPACE_LED_PAT_STR), String(END_OF_TEXT)
         )
         bad += compare(
             f.name + " ranks.tsv",
