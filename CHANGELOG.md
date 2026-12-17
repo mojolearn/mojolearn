@@ -43,10 +43,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Tokenizers
 
-- **More Hugging Face tokenizers load from their `tokenizer.json`.** `Tokenizer.from_pretrained` reads the BPE files of
-  GPT-2, RoBERTa, GPT-NeoX and Pythia, Mamba, OLMo, Phi-2, Falcon-RW, SmolLM and SmolLM2, StarCoder2, Qwen2.5, Qwen3 and
-  Llama 3.2, and gives the same ids as Hugging Face's library. A file it does not read (SentencePiece-style byte
-  fallback, WordPiece, Unigram) is refused by name.
+- **Every Hugging Face `tokenizer.json` loads.** `Tokenizer.from_pretrained` runs the file's own steps, in any order the
+  format allows: every normalizer, pre-tokenizer, post-processor and decoder, and the BPE, WordPiece, Unigram and
+  WordLevel models with their options, `Split` and `Replace` with regular expressions included. The ids and the decoded
+  text are those of Hugging Face's library, checked on 31 public files, among them GPT-2, Llama 2 and 3.2, Mistral,
+  Gemma 2, Qwen3, DeepSeek-V3, Phi-3, CLIP, Whisper, BERT, T5 and XLM-RoBERTa.
 - **BPE vocabularies are trained in parallel**, across the CPU's cores or on the GPU, with the same vocabulary either way.
 
 ### Fixed

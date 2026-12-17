@@ -1,0 +1,12 @@
+diff --git a/tokenizer/wordpiece.mojo b/tokenizer/wordpiece.mojo
+--- a/tokenizer/wordpiece.mojo
++++ b/tokenizer/wordpiece.mojo
+@@ -117,7 +117,7 @@
+         var found = -1
+         while start < end:  # small-loop(the candidate ends of one start)
+             var id: Int
+-            if start > 0:
++            if start > 1:  # SABOTAGE faults-wordpiece-prefix: a match at byte 1 is looked up without the prefix (WordPiece model, every column)
+                 id = m.vocab.find_joined(Span(m.prefix), piece[start:end], Span(empty))
+             else:
+                 id = m.vocab.find(piece[start:end])

@@ -1,25 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""NFC IN THE CORE (lane lm3b, 2026-12-07): Unicode Normalization Form C of UAX #15, the normalization
-`models.Tokenizer.encode` applies when its tokenizer.json names an NFC normalizer (bindings/mojolearn/models/
-tokenizer.py; the Python door calls `unicodedata.normalize("NFC", text)`, bindings/tokenizer_public_native_door.mojo
-`_vocab_encode`). The C library has no Python, so the core normalizes here.
+"""The Unicode normalization forms NFC, NFD, NFKC and NFKD of UAX #15 (2026-12-07; the last three 2026-12-16): the
+steps of those names of a tokenizer.json's normalizer.
 
 THE DATA is generated, never written by hand: tools/tokenizer/gen_unicode_nfc.py writes
 tokenizer/impl/unicode_nfc_generated.mojo (untracked) from Python's `unicodedata` at the version the tokenizer pins
 (`UNICODE_VERSION_PINNED`, tokenizer/impl/unicode_class.mojo): the canonical combining classes and the one-step
 canonical decompositions with the primary-composite flag. `nfc_tables` parses that text ONCE (per tokenizer load: the
-record keeps the tables) and refuses a generated file of another version. Hangul syllables are algorithmic.
+record keeps the tables) and refuses a generated file of another version. Hangul syllables are algorithmic. The
+compatibility decompositions (`NfcTables.compat`) are the rows of tokenizer/impl/unicode_steps_generated.mojo, filled
+by tokenizer/impl/unicode_steps.mojo only for a file that names NFKC or NFKD.
 
-THE ALGORITHM (UAX #15 section 3 and the Unicode reference composer): full canonical decomposition (recursive, Hangul
-by arithmetic), canonical ordering (a stable sort of each run of nonzero combining classes), canonical composition
-(a mark composes with the last starter unless blocked: the reference `lastClass < chClass or lastClass == 0` test,
-with a leading non-starter treated as blocked).
+THE ALGORITHM (UAX #15 section 3 and the Unicode reference composer), one body for the four forms
+(`normalize_form[compat, compose]`): full decomposition (recursive, Hangul by arithmetic; canonical, or with
+`compat` also the compatibility ones), canonical ordering (a stable sort of each run of nonzero combining classes),
+and with `compose` the canonical composition (a mark composes with the last starter unless blocked: the reference
+`lastClass < chClass or lastClass == 0` test, with a leading non-starter treated as blocked).
 
-Cost (AGENTS.md "Care"): an ASCII text (every byte < 0x80) is already NFC and is not touched: the caller keeps its
-bytes (one scan). Otherwise one decode, one decomposition pass, one ordering pass and one composition pass over the
-text's code points, each a dictionary lookup per code point: the same order of work as CPython's normalizer. Serial by
-nature: composition reads the starter the scan before it left.
+Cost (AGENTS.md "Care"): an ASCII text (every byte < 0x80) is already in every form and is not touched: the caller
+keeps its bytes (one scan). Otherwise one decode, one decomposition pass, one ordering pass and one composition pass
+over the text's code points, each a dictionary lookup per code point: the same order of work as CPython's normalizer.
+The ordering is linear for any text (a long run of marks is sorted by counting). Serial by nature: composition reads
+the starter the scan before it left.
 """
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 from tokenizer.impl.unicode_nfc_generated import UNICODE_NFC_TEXT, UNICODE_NFC_VERSION
@@ -37,16 +39,19 @@ comptime _S_COUNT = _L_COUNT * _N_COUNT
 
 struct NfcTables(Copyable, Movable, Defaultable):
     """The parsed tables: combining class by code point (nonzero only), the one-step canonical decomposition of each
-    code point that has one, and the primary composite of each composing pair (key `(a << 21) | b`)."""
+    code point that has one, the primary composite of each composing pair (key `(a << 21) | b`), and the one-step
+    compatibility decompositions (empty until a step needs them)."""
     var ccc: Dict[Int, Int]
     var decomposition: Dict[Int, List[Int]]
     var composite: Dict[Int, Int]
+    var compat: Dict[Int, List[Int]]
     var loaded: Bool
 
     def __init__(out self):
         self.ccc = Dict[Int, Int]()
         self.decomposition = Dict[Int, List[Int]]()
         self.composite = Dict[Int, Int]()
+        self.compat = Dict[Int, List[Int]]()
         self.loaded = False
 
 
@@ -134,7 +139,7 @@ def nfc_tables() raises -> NfcTables:
 
 
 @always_inline
-def _class(t: NfcTables, cp: Int) -> Int:
+def combining_class(t: NfcTables, cp: Int) -> Int:
     if cp < 0x300:
         return 0
     var found = t.ccc.get(cp)
@@ -143,10 +148,11 @@ def _class(t: NfcTables, cp: Int) -> Int:
     return 0
 
 
-def _decompose_into(t: NfcTables, cp: Int, mut dst: List[Int]) raises:
-    """The full canonical decomposition of one code point (recursive; Hangul by arithmetic). The table's parts are
-    read in place (audit-lm: `Dict.get` returned an Optional COPY of the parts list and the old code copied it once
-    more: two list allocations per decomposable code point of the text)."""
+def _decompose_into[compat: Bool](t: NfcTables, cp: Int, mut dst: List[Int]) raises:
+    """The full decomposition of one code point (recursive; Hangul by arithmetic), canonical, or with `compat` also
+    the compatibility decompositions. The table's parts are read in place (audit-lm: `Dict.get` returned an Optional
+    COPY of the parts list and the old code copied it once more: two list allocations per decomposable code point of
+    the text)."""
     if cp >= _S_BASE and cp < _S_BASE + _S_COUNT:
         var s = cp - _S_BASE
         dst.append(_L_BASE + s // _N_COUNT)
@@ -155,15 +161,21 @@ def _decompose_into(t: NfcTables, cp: Int, mut dst: List[Int]) raises:
         if tail != 0:
             dst.append(_T_BASE + tail)
         return
-    if cp < 0xC0:
+    if cp < (0xA0 if compat else 0xC0):
         dst.append(cp)
         return
-    if cp not in t.decomposition:
-        dst.append(cp)
+    if cp in t.decomposition:
+        ref parts = t.decomposition[cp]
+        for i in range(len(parts)):  # small-loop(one code point's decomposition: at most a few)
+            _decompose_into[compat](t, parts[i], dst)
         return
-    ref parts = t.decomposition[cp]
-    for i in range(len(parts)):  # small-loop(one code point's decomposition: at most a few)
-        _decompose_into(t, parts[i], dst)
+    comptime if compat:
+        if cp in t.compat:
+            ref parts = t.compat[cp]
+            for i in range(len(parts)):  # small-loop(one code point's decomposition: at most eighteen)
+                _decompose_into[compat](t, parts[i], dst)
+            return
+    dst.append(cp)
 
 
 def _compose(t: NfcTables, a: Int, b: Int) -> Int:
@@ -210,7 +222,7 @@ def _utf8_decode(src: Span[UInt8, _], mut cps: List[Int]) raises:
         i += 1 + need
 
 
-def _utf8_append(mut dst: List[UInt8], cp: Int):
+def utf8_append_codepoint(mut dst: List[UInt8], cp: Int):
     if cp < 0x80:
         dst.append(UInt8(cp))
     elif cp < 0x800:
@@ -235,54 +247,93 @@ def nfc_is_ascii(src: Span[UInt8, _]) -> Bool:
     return True
 
 
-def nfc_normalize(t: NfcTables, src: Span[UInt8, _]) raises -> List[UInt8]:
-    """`unicodedata.normalize("NFC", text)` of a UTF-8 text, as UTF-8 bytes."""
+def _order_marks(mut d: List[Int], mut classes: List[Int]):
+    """Canonical ordering: each run of nonzero combining classes sorted by class, stable. A short run by insertion, a
+    long one (no real text holds it) by counting its 254 classes, so the work is linear in the text."""
+    var n = len(d)
+    var i = 0
+    while i < n:  # small-loop(the decomposed code points: the ordering pass)
+        if classes[i] == 0:
+            i += 1
+            continue
+        var stop = i + 1
+        while stop < n and classes[stop] != 0:  # small-loop(one run of marks)
+            stop += 1
+        if stop - i <= 32:
+            for m in range(i + 1, stop):  # small-loop(one run of at most 32 marks)
+                var cp = d[m]
+                var cc = classes[m]
+                var j = m
+                while j > i and classes[j - 1] > cc:  # small-loop(the marks before one mark in its run)
+                    d[j] = d[j - 1]
+                    classes[j] = classes[j - 1]
+                    j -= 1
+                d[j] = cp
+                classes[j] = cc
+        else:
+            var start = List[Int](length=256, fill=0)
+            for m in range(i, stop):  # small-loop(one run of marks: the count)
+                start[classes[m] + 1] += 1
+            for c in range(255):  # small-loop(the combining classes)
+                start[c + 1] += start[c]
+            var sorted_cp = List[Int](length=stop - i, fill=0)
+            var sorted_class = List[Int](length=stop - i, fill=0)
+            for m in range(i, stop):  # small-loop(one run of marks: the placement)
+                var at = start[classes[m]]
+                start[classes[m]] += 1
+                sorted_cp[at] = d[m]
+                sorted_class[at] = classes[m]
+            for m in range(i, stop):  # small-loop(one run of marks: the copy back)
+                d[m] = sorted_cp[m - i]
+                classes[m] = sorted_class[m - i]
+        i = stop
+
+
+def normalize_form[compat: Bool, compose: Bool](t: NfcTables, src: Span[UInt8, _]) raises -> List[UInt8]:
+    """A UTF-8 text in the normalization form NFC (compose), NFD (neither), NFKC (both) or NFKD (compat), as UTF-8
+    bytes: `unicodedata.normalize`."""
     var cps = List[Int](capacity=len(src))
     _utf8_decode(src, cps)
-    # 1. full canonical decomposition
+    # 1. full decomposition
     var d = List[Int](capacity=len(cps) + 8)
     for i in range(len(cps)):  # small-loop(the text's code points: one decomposition pass)
-        _decompose_into(t, cps[i], d)
-    # 2. canonical ordering: a stable insertion sort inside each run of nonzero classes
+        _decompose_into[compat](t, cps[i], d)
+    # 2. canonical ordering
     var classes = List[Int](capacity=len(d))
     for i in range(len(d)):  # small-loop(the decomposed code points)
-        classes.append(_class(t, d[i]))
-    for i in range(1, len(d)):  # small-loop(the decomposed code points: the ordering pass)
-        var cc = classes[i]
-        if cc == 0:
-            continue
-        var j = i
-        while j > 0 and classes[j - 1] > cc:  # small-loop(the marks before one mark in its run)
-            var held = d[j]
-            d[j] = d[j - 1]
-            d[j - 1] = held
-            classes[j] = classes[j - 1]
-            classes[j - 1] = cc
-            j -= 1
-    # 3. canonical composition (the Unicode reference composer)
+        classes.append(combining_class(t, d[i]))
+    _order_marks(d, classes)
     var dst = List[UInt8](capacity=len(src))
     if len(d) == 0:
         return dst^
-    var starter_pos = 0
-    var starter = d[0]
-    var last_class = classes[0]
-    if last_class != 0:
-        last_class = 256  # a leading non-starter blocks every composition with it
-    var kept = 1
-    for i in range(1, len(d)):  # small-loop(the ordered code points: the composition pass)
-        var ch = d[i]
-        var ch_class = classes[i]
-        var made = _compose(t, starter, ch)
-        if made >= 0 and (last_class < ch_class or last_class == 0):
-            d[starter_pos] = made
-            starter = made
-        else:
-            if ch_class == 0:
-                starter_pos = kept
-                starter = ch
-            last_class = ch_class
-            d[kept] = ch
-            kept += 1
-    for i in range(kept):  # small-loop(the composed code points: one encode pass)
-        _utf8_append(dst, d[i])
+    var kept = len(d)
+    comptime if compose:
+        # 3. canonical composition (the Unicode reference composer)
+        var starter_pos = 0
+        var starter = d[0]
+        var last_class = classes[0]
+        if last_class != 0:
+            last_class = 256  # a leading non-starter blocks every composition with it
+        kept = 1
+        for i in range(1, len(d)):  # small-loop(the ordered code points: the composition pass)
+            var ch = d[i]
+            var ch_class = classes[i]
+            var made = _compose(t, starter, ch)
+            if made >= 0 and (last_class < ch_class or last_class == 0):
+                d[starter_pos] = made
+                starter = made
+            else:
+                if ch_class == 0:
+                    starter_pos = kept
+                    starter = ch
+                last_class = ch_class
+                d[kept] = ch
+                kept += 1
+    for i in range(kept):  # small-loop(the form's code points: one encode pass)
+        utf8_append_codepoint(dst, d[i])
     return dst^
+
+
+def nfc_normalize(t: NfcTables, src: Span[UInt8, _]) raises -> List[UInt8]:
+    """`unicodedata.normalize("NFC", text)` of a UTF-8 text, as UTF-8 bytes."""
+    return normalize_form[False, True](t, src)
