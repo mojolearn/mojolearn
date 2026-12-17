@@ -13,7 +13,11 @@ and DerivedCoreProperties.txt.
 Unicode 9.0.0 for `MARK_RANGES_UNICODE_9`, General_Category Mark (Mn, Mc and
 Me): the library's StripAccents asks unicode-normalization-alignments 0.1.12
 `is_combining_mark`, whose tables are Unicode 9.0.0, so a mark encoded later
-(U+0898, U+1ABF, ...) is no mark to it and stays.
+(U+0898, U+1ABF, ...) is no mark to it and stays. This is the one Unicode 9.0
+table kept apart from the Age rule of `impl/unicode_properties_table.mojo`
+(which limits the normalization forms, `impl/unicode_nfc.mojo`): three
+characters assigned by 9.0 have another General_Category today than they had
+in 9.0, so today's Mark ranges cut at Age 9.0 would not be 9.0's Mark set.
 
 EACH TABLE is one ascending list of boundaries b0 b1 b2 ...: the property
 holds on [b0, b1), [b2, b3), ... (decimal, the last bound of a range

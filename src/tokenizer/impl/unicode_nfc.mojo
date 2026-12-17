@@ -38,10 +38,12 @@ tables against the pinned 16.0 data: 120 code points with a nonzero class (e.g. 
 canonical decompositions, each a primary composite (U+105C9, U+105E4, U+11383.., U+11938, U+16121..16128,
 U+16D68..16D6A), and 170 compatibility decompositions (U+32FF, U+A7F2..A7F4, U+AB69, U+10781..107BA, U+1CCD6..1CCF9,
 U+1E030..1E06D, U+1F16C, U+1FBF0..1FBF9); none the other way, and no class or mapping of an older character differs
-(the stability policy). The crate orders marks by a stable sort and composes as the Unicode reference composer
-(its decompose.rs `push_back`/`sort_pending`, recompose.rs `next`): the same as `normalize_form`. The limit is the
-Age property of the one properties table (tools/tokenizer/gen_unicode_properties.py, DerivedAge.txt), applied when
-the tables are read; every other table of the library stays at the pinned version."""
+(the stability policy), which is why the Age rows alone give 9.0's forms. StripAccents' marks are the one Unicode 9.0
+rule kept in a table of their own (impl/unicode_ranges.mojo `MARK_RANGES_UNICODE_9`): General_Category has no such
+policy, and three characters assigned by 9.0 changed it since. The crate orders marks by a stable sort and composes
+as the Unicode reference composer (its decompose.rs `push_back`/`sort_pending`, recompose.rs `next`): the same as
+`normalize_form`. The limit is the Age property of the one properties table (tools/tokenizer/gen_unicode_properties.py,
+DerivedAge.txt), applied when the tables are read; every other table of the library stays at the pinned version."""
 
 comptime _S_BASE = 0xAC00
 comptime _L_BASE = 0x1100

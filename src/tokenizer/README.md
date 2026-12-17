@@ -184,7 +184,9 @@ The Unigram search adds Float64 scores and runs on the host's cores in every lib
 Float64, and the rounding of the sums decides ties. `impl/unicode_ranges.mojo` holds the properties Python's
 `unicodedata` does not give: the grapheme cluster tables at Unicode 16.0.0 (the library's unicode-segmentation
 1.12.0), and General_Category Mark at Unicode 9.0.0 for `StripAccents` (the library's
-unicode-normalization-alignments 0.1.12). `checks/native_tests/unigram_steps_check.mojo` checks all of it.
+unicode-normalization-alignments 0.1.12). That mark table is the one Unicode 9.0 rule not read from the Age rows the
+normalization forms use: three characters assigned by 9.0 changed General_Category since, so today's Mark ranges cut
+at Age 9.0 are not 9.0's Mark set. `checks/native_tests/unigram_steps_check.mojo` checks all of it.
 
 ## The trainer (2026-09-16)
 
