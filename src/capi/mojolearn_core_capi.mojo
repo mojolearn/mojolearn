@@ -8579,7 +8579,8 @@ def _estimator_get_param_locked(state: Int, key: Int, kind: Int, number: Int, in
             # COLUMN COUNT, as the value encoding's numbers[i] (0 a vector); a DATETIMES value's likewise
             var shown = (Float64(value.cols) if value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DATETIMES
                          else value.number)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=number)[] = shown
+            # published: a NaN value (a caller's payload, a 'nan' default) as the one float64 NaN word (one compare)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=number)[] = nan_canon_value_f64(shown)
         if integer != 0:
             var whole = Int(value.integer)
             if (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY
@@ -8755,10 +8756,11 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
             if numbers_column and matrix_cols > 0 and doubles % matrix_cols == 0:
                 var m_rows = doubles // matrix_cols
                 for k in range(doubles):  # small-loop(the value's doubles, once per read)
-                    dst[(k % matrix_cols) * m_rows + k // matrix_cols] = src[k]
+                    dst[(k % matrix_cols) * m_rows + k // matrix_cols] = nan_canon_value_f64(src[k])
             else:
+                # published: a NaN element as the one float64 NaN word in this same copy (one compare an element)
                 for k in range(doubles):  # small-loop(the value's doubles, once per read)
-                    dst[k] = src[k]
+                    dst[k] = nan_canon_value_f64(src[k])
             _ = len(value.numbers)  # read through `src` above: named again past the copy (AGENTS.md part 6)
         if integers != 0:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
@@ -10744,7 +10746,7 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
             if doubles != 0:
                 var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=doubles)
                 for k in range(n):  # small-loop(the node numbers)
-                    d[k] = value.numbers[k]
+                    d[k] = nan_canon_value_f64(value.numbers[k])  # published: the one NaN word (one compare)
             if texts_buf != 0:
                 var t = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=texts_buf)
                 var at = 0
