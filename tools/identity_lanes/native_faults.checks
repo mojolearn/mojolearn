@@ -1582,3 +1582,6 @@ checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/bpe_model_f
 # faults-added-raw-first: tokenizer/pipeline.mojo:194 a raw added token is looked for in the normalized text with the
 # others (every pipeline file, every column). Caught by unit 5 ("xab xa"). C smoke: none.
 checks/native_tests/tokenizer_pipeline_check.mojo	tokenizer/sabotage/added_raw_first.patch
+# faults-ranks-rise-always: tokenizer/impl/ranks.mojo:200 every table is taken to rise (the choice of the GPU's rounds,
+# every column). Caught by test_ranks_rise_is_read_from_the_merges (vocabulary 1, "cdc" = "cd" + "c"). C smoke: none.
+checks/native_tests/bpe_long_word.mojo	tokenizer/sabotage/ranks_rise_always.patch

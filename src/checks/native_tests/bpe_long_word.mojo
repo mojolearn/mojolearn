@@ -102,5 +102,17 @@ def test_a_word_of_a_million_bytes_is_not_quadratic() raises:
         require(back[i] == word[i], "byte " + String(i) + " of the word is lost")
 
 
+def test_ranks_rise_is_read_from_the_merges() raises:
+    """tokenizer/impl/ranks.mojo `ranks_rise`, worked by hand on every vocabulary of bpe_encode_cases.mojo. Rise:
+    0 ("aaaa" = "aa" + "aa" at 259 > 256, "abcd" = "ab" + "cd" and "a" + "bcd", all below 264), 4 to 6 (the same without
+    'd', "bc" at 261), 7 (2^k letters = two halves of a lower id), 8 (three merges of single bytes). Do not: 1 ("cdc"
+    at 256 is "cd" + "c", and "cd" is 258), 2 and 3 (the pair rule's merge 0 makes "abab" of "ab" + "ab", and "ab"
+    is made by merge 1)."""
+    var want: List[Bool] = [True, False, False, False, True, True, True, True, True]
+    for t in range(BPE_ENCODE_TABLES):
+        require(bpe_encode_table(t).ranks_rise() == want[t], "vocabulary " + String(t) + ": ranks_rise is "
+                + String(not want[t]))
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

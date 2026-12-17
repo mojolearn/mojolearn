@@ -47,6 +47,8 @@ from tokenizer.gpu.bpe_gpu import (
 )
 from tokenizer.gpu.bpe_train_gpu import PART_BYTES, BpeGpuGroups, bpe_gpu_merge, bpe_gpu_train_into, _distinct
 from tokenizer.gpu.vocab_gpu import vocab_gpu_decode, vocab_gpu_encode, vocab_gpu_free, vocab_gpu_load_tokenizer
+from tokenizer.gpu.bpe_gpu_entry import BpeGpuStatePtr, bpe_gpu_handle_encode, bpe_gpu_handle_free, bpe_gpu_handle_load
+from tokenizer.impl.vocab_build import ranks_text
 from tokenizer.train.bpe_train import train_bpe
 
 
@@ -352,6 +354,44 @@ def test_ids_of_long_words_worked_by_hand() raises:
         _ = len(text)
         _ = len(ids)
         vocab_gpu_free(handle)
+
+
+def test_a_table_whose_ranks_do_not_rise_stays_on_the_host() raises:
+    """A table whose merges do not rank above the merges their parts need (vocabulary 1 of bpe_encode_cases.mojo,
+    tokenizer/impl/ranks.mojo `ranks_rise`) is encoded on the host's cores by the GPU library's entry: the state
+    says so at load, so no long word enters the device's rounds, and the ids and counts are the host column's."""
+    var tok = BpeTokenizer(bpe_encode_table(1), builtin_unicode_classes())
+    var text = ranks_text(tok.ranks)
+    var handle = bpe_gpu_handle_load(Int(text.unsafe_ptr()), text.byte_length())
+    _ = text.byte_length()
+    var state = BpeGpuStatePtr(unsafe_from_address=handle)
+    assert_true(not state[].ranks_rise, "the table whose ranks do not rise would enter the device's rounds")
+    var docs = List[List[UInt8]]()
+    docs.append(_repeat("cd", 3000))
+    docs.append(_repeat("ab", 2000))
+    docs.append(_letters(5000, 4, 74))
+    var all = List[UInt8]()
+    var lengths = List[Int64]()
+    for d in range(len(docs)):
+        all.extend(docs[d].copy())
+        lengths.append(Int64(len(docs[d])))
+    var ids = List[Int32](length=len(all), fill=Int32(-1))
+    var counts = List[Int64](length=len(docs), fill=Int64(-1))
+    var total = bpe_gpu_handle_encode(handle, Int(all.unsafe_ptr()), Int(lengths.unsafe_ptr()), Int(ids.unsafe_ptr()),
+                                      Int(counts.unsafe_ptr()), len(docs), len(all), len(all), False)
+    var at = 0
+    for d in range(len(docs)):
+        var want = tok.encode_bytes(docs[d], False)
+        assert_equal(Int(counts[d]), len(want), "document " + String(d) + ": the count")
+        for k in range(len(want)):
+            assert_equal(Int(ids[at + k]), want[k], "document " + String(d) + ", id " + String(k))
+        at += len(want)
+    assert_equal(total, at, "the id total")
+    _ = len(all)
+    _ = len(lengths)
+    _ = len(ids)
+    _ = len(counts)
+    bpe_gpu_handle_free(handle)
 
 
 def test_a_million_bytes_without_a_break() raises:

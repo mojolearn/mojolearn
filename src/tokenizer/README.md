@@ -210,8 +210,14 @@ on such a word either: the host merges a pre-token above 64 bytes with a heap
 (`impl/bpe.mojo`), the GPU one above 512 bytes in parts (`gpu/bpe_gpu.mojo`).
 No GPU thread's work grows with the text, so no input runs into a driver's time
 limit (`checks/native_tests/bpe_long_word.mojo`, `bpe_gpu_identity.mojo`). The GPU
-merges a long word in rounds, at most one per rank its words merge; a table whose
-ranks do not rise with its merges (no trained one) may take a round per merge.
+merges a long word in rounds. A table enters them only when every merge ranks
+above the merges its two parts need (`impl/ranks.mojo` `ranks_rise`, read once at
+load, linear in the merges): a round of rank r then makes only pairs of rank above r,
+so each round's rank is above the last and the rounds are at most the distinct ranks
+the long words merge (and at most their bytes, since each round merges a pair). Every
+other table (no trained one) is encoded on the host's cores, the heap's n log n, on
+every library: `models.Tokenizer` runs such a file on the pipeline, `BpeTokenizer`
+and `lm_corpus` on the host body (`bpe_long_word.mojo`, `bpe_gpu_identity.mojo`).
 
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm

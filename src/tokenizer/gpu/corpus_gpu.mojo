@@ -325,7 +325,9 @@ def corpus_gpu_encode(
     bounds_addr: Int, stats_addr: Int,
 ) raises -> Int:
     """TOK_GPU_OP_CORPUS_ENCODE (core/tokenizer_gpu_entry_table.mojo): the host
-    `bpe_encode_corpus_into` on the device. Returns the id count."""
+    `bpe_encode_corpus_into` on the device. Returns the id count. Its one caller
+    (tokenizer/lm_corpus_prepare_run.mojo) enters it only for a table with
+    tokenizer/impl/ranks.mojo `ranks_rise`, the bound on its rounds."""
     _check_span(n, width)
     var npoints = len(points)
     var bounds = I64P(unsafe_from_address=bounds_addr)

@@ -216,7 +216,7 @@ def _settle(s: HfTokSettings) raises:
         seen[s.added_ids[k]] = True
 
 
-def _finish(var tok: VocabTokenizer, s: HfTokSettings) raises -> HfTokenizer:
+def _finish(var tok: VocabTokenizer, s: HfTokSettings, ranks_rise: Bool) raises -> HfTokenizer:
     """`_vocab_finish` :1463-1483: the added tokens set, the counts, a GPU library's tables uploaded once."""
     var arena = List[UInt8]()
     var lengths = List[Int]()
@@ -249,10 +249,12 @@ def _finish(var tok: VocabTokenizer, s: HfTokSettings) raises -> HfTokenizer:
     t.max_bytes = t.tok.max_token_bytes()
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         # device None on a GPU library, or 'gpu': the tables uploaded ONCE (`_vocab_gpu_load`'s words, laid out
-        # by tokenizer/gpu/vocab_gpu.mojo `vocab_gpu_load_tokenizer`)
-        t.gpu_table = vocab_gpu_load_tokenizer(t.tok)
-        if t.gpu_table == 0:
-            raise Error("RuntimeError: tokenizer (gpu): the device table was not created")
+        # by tokenizer/gpu/vocab_gpu.mojo `vocab_gpu_load_tokenizer`); a table whose merges do not rank above the
+        # merges their parts need (`ranks_rise`) is encoded and decoded on the host's cores (gpu_table 0)
+        if ranks_rise:
+            t.gpu_table = vocab_gpu_load_tokenizer(t.tok)
+            if t.gpu_table == 0:
+                raise Error("RuntimeError: tokenizer (gpu): the device table was not created")
     return t^
 
 
@@ -287,7 +289,8 @@ def hf_tok_from_tokens(arena: List[UInt8], lengths: List[Int], lefts: List[List[
     vocab_check_pairs(table, lefts, rights, checks)
     check_loose(table, checks, s.ignore_merges)
     var tok = VocabTokenizer(table^, builtin_unicode_classes(), _pattern_code(s.pattern))
-    return _finish(tok^, s)
+    var rising = tok.ranks.ranks_rise()
+    return _finish(tok^, s, rising)
 
 
 # ---------------------------------------------------------------- tokenizer.json
@@ -853,9 +856,13 @@ def _from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cfg: Int
             _settle(s)
             var tok = _table_from_spelled(doc, entries, s.added_ids, merges, s.ignore_merges,
                                           _unk_id(doc, model, entries, added), step_flag(doc, model, String("fuse_unk"), False))
-            tok.pattern = _pattern_code(s.pattern)
-            var t = _finish(tok^, s)
-            return _with_post(t^, post^, simple, cfg_doc, cfg)
+            # the form's last property, read from the table once: every merge ranks above the merges its parts need
+            # (tokenizer/impl/ranks.mojo `ranks_rise`, the bound on the GPU's rounds over a long word); a file
+            # without it runs on the pipeline (the heap, n log n, on the host's cores)
+            if tok.ranks.ranks_rise():
+                tok.pattern = _pattern_code(s.pattern)
+                var t = _finish(tok^, s, True)
+                return _with_post(t^, post^, simple, cfg_doc, cfg)
     var p = _pipeline_of(doc, root, model, normalizer^, pre^, decoder^, dec >= 0, tables^, added)
     var t = _pipeline_tokenizer(p^, added, step_name(doc, norm) if norm >= 0 else String(), s)
     return _with_post(t^, post^, simple, cfg_doc, cfg)
@@ -979,6 +986,8 @@ def _encode_bytes(t: HfTokenizer, bytes: List[UInt8], allow: Bool) raises -> Lis
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return vocab_encode_ids(t.tok, bytes, allow)
     else:
+        if t.gpu_table == 0:
+            return vocab_encode_ids(t.tok, bytes, allow)  # `_finish`: a table the GPU's rounds are not bounded on
         var n = len(bytes)
         var ids32 = List[Int32](length=max(n, 1), fill=Int32(0))
         var count = vocab_gpu_encode(t.gpu_table, Int(bytes.unsafe_ptr()), n, allow, Int(ids32.unsafe_ptr()))
@@ -999,6 +1008,8 @@ def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return vocab_decode_ids(t.tok, ids)
     else:
+        if t.gpu_table == 0:
+            return vocab_decode_ids(t.tok, ids)  # `_finish`: a table kept on the host
         var nids = len(ids)
         var cap = nids * t.max_bytes
         var out = List[UInt8](length=max(cap, 1), fill=UInt8(0))

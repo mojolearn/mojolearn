@@ -169,6 +169,64 @@ struct RankTable(Copyable, Movable):
                 return p
         return -1
 
+    def _rank_hashed(self, h: UInt64, data: List[UInt8], start: Int, count: Int) -> Int:
+        """`rank` with the key's hash already taken."""
+        if count <= 0 or count > self.longest:
+            return -1
+        var slot = Int(h & UInt64(self.mask))
+        while self.buckets[slot] != 0:  # small-loop(one probe run)
+            var id = self.buckets[slot] - 1
+            if self._equals(id, data, start, count):
+                return id
+            slot = (slot + 1) & self.mask
+        return -1
+
+    def ranks_rise(self) -> Bool:
+        """Whether every merge ranks above the merges its two parts need: the property the GPU encoder's rounds over
+        a long word rely on (tokenizer/gpu/bpe_gpu.mojo, THE ROUNDS END). A table without it is encoded on the host's
+        cores (the heap of impl/bpe.mojo), on every library; nothing is refused.
+
+        A merge is, under the pair rule, a listed (x, y) at its position; otherwise every way to write a token t as
+        two tokens x + y, at the rank t. A token's need is the highest rank of a merge that makes it (none: below
+        every rank; without the pair rule a token of several bytes is taken to need its own rank). The test is one
+        pass at load: each merge's two parts are looked up once (a part's prefix hash grows byte by byte, so a token
+        of L bytes reads L bytes for its prefixes and the suffix of each prefix that is a token), so the time is
+        linear in the merges' bytes.
+
+        WHAT IT BUYS (the bound): a round merges every pair of its rank r in the words it reaches. A merge of rank r
+        makes a token whose new pairs are merges with that token as a part, so of rank above r: no pair of rank r or
+        below is made by a round of rank r, the next round's rank is above r, and the rounds are at most the distinct
+        ranks the long words merge (at most the table's merges), whatever the words' length."""
+        var n = len(self.length)
+        if len(self.pair_start) > 0:
+            var need = List[Int](length=n, fill=-1)
+            for t in range(n):  # driver-loop: over the tokens, once per load
+                for q in range(self.pair_start[t], self.pair_start[t + 1]):  # small-loop(the merges making one token)
+                    need[t] = max(need[t], self.prio[q])
+            for t in range(n):  # driver-loop: over the tokens, once per load
+                var at = self.offset[t]
+                for q in range(self.pair_start[t], self.pair_start[t + 1]):  # small-loop(the merges making one token)
+                    var x = self.rank(self.arena, at, self.left[q])
+                    var y = self.rank(self.arena, at + self.left[q], self.length[t] - self.left[q])
+                    if x < 0 or y < 0 or need[x] >= self.prio[q] or need[y] >= self.prio[q]:
+                        return False
+            return True
+        for t in range(n):  # driver-loop: over the tokens, once per load
+            var at = self.offset[t]
+            var size = self.length[t]
+            var h = FNV_OFFSET64
+            for m in range(1, size):  # small-loop(one token's prefixes)
+                h = (h ^ UInt64(self.arena[at + m - 1])) * FNV_PRIME64
+                var x = self._rank_hashed(h, self.arena, at, m)
+                if x < 0:
+                    continue
+                var y = self.rank(self.arena, at + m, size - m)
+                # a part of one byte is made by no merge; a longer one is taken as made at its own rank (a token
+                # of several bytes that no split makes counts too: the answer may only err towards the host)
+                if y >= 0 and ((m > 1 and x >= t) or (size - m > 1 and y >= t)):
+                    return False
+        return True
+
     def wide_tokens(self, over: Int) -> List[Int]:
         """The ids of the tokens of more than `over` bytes, ascending (the GPU encoder reads these by their ids,
         tokenizer/gpu/bpe_gpu.mojo; a vocabulary trained on words or code has none above a few hundred bytes)."""
