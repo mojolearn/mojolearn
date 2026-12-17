@@ -4325,6 +4325,8 @@ def _member_export_locked(family: Int, state: Int, block: Int, flags: Int, dst: 
         if need > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
                 src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data), count=need)
+            # the exported copy of a float block: the one NaN word (core/nan_canon.mojo; the state's words untouched)
+            _ = nan_canon_words(dst, view.dtype, view.rows * view.cols)
         return CAPI_OK
     except error:
         return _refused(String(error))
