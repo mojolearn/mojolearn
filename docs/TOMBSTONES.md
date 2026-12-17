@@ -27155,7 +27155,12 @@ each marker now live. Nothing here was deleted or rewritten.
   on a GPU; `load_model(path, device=)` and the model's own `predict` / `predict_proba`.
 - Also deleted as unnecessary with them: the Gbdt member's kind 5, the forest member's kinds 2 / 3 and its saved-model
   host route, the HostForest refusal mark FM_FLAG_HOST_SAVED, `MemberSchemaRecord.made_as`, the core entry
-  `mojolearn.host.functions.v1` (src/core/host_fn_entry.mojo) and the HostGBDT CPU-forward route rule.
+  `mojolearn.host.functions.v1` (src/core/host_fn_entry.mojo) and the HostGBDT CPU-forward route rule. With the
+  saved-model host route gone, the forest host entry table it was the last caller of went too (audit post091a):
+  src/ensemble/host_entry_table.mojo, host_entry_table_calls.mojo, host_entry_table_forest.mojo (the table, its
+  owner and grove slots MojolearnForestHostEntryOwnerV1 / MojolearnForestHost{RF,ET}GrovesV3) and its native check
+  src/checks/native_tests/host_entry_forest.mojo. The kernels it dispatched stay where the ordinary forest routes call
+  them (ensemble/mojolearn_forest_host_impl.mojo `forest_host_vote_into`, ensemble/forest_host_groves.mojo).
 - Bits: the replacements' answers are the old ones on the CPU column; the GPU columns now answer them too. Verify lanes
   were renamed (references re-recorded: the result file of agent task post091-one-name lists them).
 - Recoverable at: `31e9f5079a` (the branch base, before the first deletion commit). No patch: not an experiment.
