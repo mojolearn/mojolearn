@@ -474,7 +474,7 @@
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "monotonic_cst is not implemented: sklearn enforces it as a fourth rejection branch in the split search (_splitter.pyx:679-689) and cuML has no counterpart at all. DEVIATION 154.",
+          "refuse_text": "monotonic_cst is not implemented: sklearn enforces it as a fourth rejection branch in the split search and cuML has no counterpart; pass monotonic_cst=None.",
           "kind_texts": [
             "",
             "",
@@ -1041,7 +1041,7 @@
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "monotonic_cst is not implemented: sklearn enforces it as a fourth rejection branch in the split search (_splitter.pyx:679-689) and cuML has no counterpart at all. DEVIATION 154.",
+          "refuse_text": "monotonic_cst is not implemented: sklearn enforces it as a fourth rejection branch in the split search and cuML has no counterpart; pass monotonic_cst=None.",
           "kind_texts": [
             "",
             "",

@@ -1825,7 +1825,7 @@ def train_tree_exact_bestfirst(
         raise Error(
             "max_leaf_nodes needs max_batch_size >= 2: a best-first cycle"
             " searches both children of the node it expands, and a batch of"
-            " one cannot hold them (DEVIATION 469). Got max_batch_size "
+            " one cannot hold them. Got max_batch_size "
             + String(params.max_batch_size)
         )
     var k = n_sampled_cols_for(params, dataset.n)
@@ -7961,7 +7961,7 @@ def train_forest_classification_device_timed(
             + String(MAX_ACC)
             + " classes; got "
             + String(n_classes)
-            + " (DEVIATION 172: shared sizing is comptime here)"
+            + " (its shared memory is sized when it is compiled); use fewer classes"
         )
 
     # --- identity trace (`core/identity_trace.mojo`) -- NO REFERENCE FILE --------
@@ -8008,7 +8008,7 @@ def train_forest_classification_device_timed(
         raise Error(
             "max_leaf_nodes needs max_batch_size >= 2: a best-first cycle"
             " searches both children of the node it expands, and a batch of"
-            " one cannot hold them (DEVIATION 469). Got max_batch_size "
+            " one cannot hold them. Got max_batch_size "
             + String(params.max_batch_size)
         )
     var out = List[TreeMetaDataNode[DType.float32]]()
@@ -9151,7 +9151,7 @@ def train_forest_regression_device_timed(
         raise Error(
             "max_leaf_nodes needs max_batch_size >= 2: a best-first cycle"
             " searches both children of the node it expands, and a batch of"
-            " one cannot hold them (DEVIATION 469). Got max_batch_size "
+            " one cannot hold them. Got max_batch_size "
             + String(params.max_batch_size)
         )
     var out = List[TreeMetaDataNode[DType.float32]]()

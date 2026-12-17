@@ -364,13 +364,13 @@ def refuse_unported(config: ExtraTreesConfig) raises:
     if config.has_monotonic_cst:
         raise Error(
             "monotonic_cst is not implemented: sklearn enforces it as a fourth"
-            " rejection branch in the split search (_splitter.pyx:679-689)"
-            " and cuML has no counterpart at all. DEVIATION 154."
+            " rejection branch in the split search and cuML has no counterpart;"
+            " pass monotonic_cst=None."
         )
     if config.has_class_weight:
         raise Error(
             "class_weight is not implemented: it becomes a per-sample weight, and"
-            " sample_weight is unimplemented. See NOT_IMPLEMENTED.tsv."
+            " sample_weight is unimplemented; pass class_weight=None."
         )
     # `bootstrap=True` is HONOURED since DEVIATION 460 (cuML's
     # `get_row_sample` bootstrap arm, `randomforest.cuh:64-67`, through the
@@ -379,10 +379,9 @@ def refuse_unported(config: ExtraTreesConfig) raises:
     if config.oob_score:
         raise Error(
             "oob_score=True is not implemented: out-of-bag scoring needs the"
-            " per-tree bootstrap MASK (cuML RowSampler::store_bootstrap_mask,"
-            " randomforest.cuh:170-183), which neither this lane nor"
-            " ensemble/ carries. The bootstrap itself IS implemented"
-            " (DEVIATION 460); only its complement set is not."
+            " per-tree bootstrap mask, which is not kept. The bootstrap itself"
+            " IS implemented; only its complement set is not. Pass"
+            " oob_score=False and score on a held-out set."
         )
     if config.max_samples != 0 and not config.bootstrap:
         raise Error(
@@ -590,9 +589,8 @@ def classifier_plan(
     """
     if config.criterion != CRITERION_GINI and config.criterion != CRITERION_ENTROPY:
         raise Error(
-            "the classification criterion must be gini or entropy"
-            " (DEVIATION 459); the regression criteria are refused by"
-            " validity_check"
+            "the classification criterion must be gini or entropy; the"
+            " regression criteria apply to the regressor only"
         )
     return resolve(config, Int(n_rows), Int(n_features), fold_min_weight)
 
