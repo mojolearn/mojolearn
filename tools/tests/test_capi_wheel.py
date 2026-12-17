@@ -319,3 +319,129 @@ def test_every_front_of_a_split_set_holds_every_unit():
     single = {"libmojolearn_core.so": img, "libmojolearn_core_gfx942_fast.so": img,
               "libmojolearn_unit_linear_gfx942_fast.so": img}
     assert any("libmojolearn_core.so ships without the units linear" in p for p in lacking(single))
+
+
+# ---- the NVIDIA wheel ships each library once (2026-12-16: the 0.9.1 NVIDIA wheel was 378,301,554 bytes, over PyPI's
+# 262,144,000): no sm_89 `fast` set, every Linux library stripped as it is packed, each wheel's share of its limit
+
+def test_the_release_builds_no_sm_89_fast_library(capsys):
+    assert W.release_libraries("linux") == [("sm_80", "identical"), ("sm_80", "fast"), ("sm_89", "identical"),
+                                            ("gfx942", "identical"), ("gfx942", "fast")]
+    assert W.release_libraries("linux", ("fast",)) == [("sm_80", "fast"), ("gfx942", "fast")]
+    assert W.release_libraries("macos") == [("metal", "identical"), ("metal", "fast")]
+    # what the release build job asks before it queues a library (tools/ops/capi_release_build_job.sh)
+    for target, want in (("sm_89", "identical"), ("sm_80", "identical,fast"), ("gfx942", "identical,fast"),
+                         ("host", "identical")):
+        assert W.main(["modes", target]) == 0
+        assert capsys.readouterr().out.strip() == want
+    assert W.main(["modes", "sm_75"]) == 2  # PLANTED: an unknown target is refused
+
+
+def test_pack_takes_no_sm_89_fast_library_and_wants_every_release_one(tmp_path, capsys):
+    libs = tmp_path / "libs"
+    libs.mkdir()
+    for n in ("libmojolearn_core.so", "libmojolearn_core_sm_80_identical.so", "libmojolearn_core_sm_80_fast.so",
+              "libmojolearn_core_sm_89_identical.so", "libmojolearn_core_sm_89_fast.so",
+              "libmojolearn_core_gfx942_identical.so", "libmojolearn_core_gfx942_fast.so"):
+        (libs / n).write_bytes(b"\x7fELF")
+    found = W.core_libraries("linux", libs, ("identical", "fast"))
+    assert [p.name for p in found["sm_89"]] == ["libmojolearn_core_sm_89_identical.so"]
+    assert "libmojolearn_core_sm_89_fast.so is not a library of the release" in capsys.readouterr().out
+    # PLANTED: the sm_80 fast library missing is refused by name (it is NVIDIA's only `fast` library)
+    (libs / "libmojolearn_core_sm_80_fast.so").unlink()
+    try:
+        W.core_libraries("linux", libs, ("identical", "fast"))
+    except SystemExit as e:
+        assert "libmojolearn_core_sm_80_fast.so" in str(e)
+    else:
+        raise AssertionError("a release without the sm_80 fast library was packed")
+
+
+def test_the_set_audit_refuses_an_sm_89_fast_library_and_a_native_set_without_fatbins():
+    from test_host_math import elf
+    from test_cubin_contract import fake_fatbin
+    img = elf(["memcpy"], [], ["libc.so.6"])
+
+    def audited(libs):
+        return W.audit_set([{"platform": "linux", "libs": libs, "columns": None, "units": None, "role": "nvidia"}])
+    # PLANTED: an sm_89 fast front and its unit are no library of the release
+    bad = [p for p in audited({"libmojolearn_core_sm_89_fast.so": img, "libmojolearn_unit_linear_sm_89_fast.so": img})
+           if "is no library of the release" in p]
+    assert bad == ["linux: libmojolearn_core_sm_89_fast.so is no library of the release (sm_89 fast is not built: "
+                   "MODES_OF)",
+                   "linux: libmojolearn_unit_linear_sm_89_fast.so is no library of the release (sm_89 fast is not "
+                   "built: MODES_OF)"]
+    assert not [p for p in audited({"libmojolearn_core_sm_80_fast.so": img}) if "no library of the release" in p]
+    # the sm_89 identical front with no device code passes alone (the 0.9.1 false alarm) when a unit holds the fatbins
+    ok = audited({"libmojolearn_core_sm_89_identical.so": img,
+                  "libmojolearn_unit_linear_sm_89_identical.so": img + fake_fatbin(89)})
+    assert not [p for p in ok if "fatbin" in p]
+    # PLANTED: the whole set without a fatbin is refused, naming the set
+    none = audited({"libmojolearn_core_sm_89_identical.so": img, "libmojolearn_unit_linear_sm_89_identical.so": img})
+    assert "wheel audit: the set sm_89_identical embeds no fatbin in any of its 2 libraries" in none
+
+
+def _fake_tools(tmp_path, strip_appends=b""):
+    """strip and patchelf stand-ins that log their calls in order; this strip appends `strip_appends` to the file (so
+    the stripped bytes differ from the built ones)."""
+    log = tmp_path / "calls.log"
+    tools = {}
+    for name in ("strip", "patchelf"):
+        p = tmp_path / name
+        body = '#!/bin/sh\necho "%s $*" >> "%s"\n' % (name, log)
+        if name == "strip" and strip_appends:
+            body += 'for f; do :; done\nprintf "%s" >> "$f"\n' % strip_appends.decode()
+        p.write_text(body)
+        p.chmod(0o755)
+        tools[name] = str(p)
+    return tools, log
+
+
+def test_relocate_strips_every_linux_library_before_patchelf_and_the_digest_is_of_the_stripped_bytes(tmp_path):
+    from test_host_math import elf
+    tools, log = _fake_tools(tmp_path, strip_appends=b"S")
+    built = elf(["memcpy"], ["mojolearn_fit"], ["libc.so.6"])
+    src = tmp_path / "libmojolearn_core_sm_80_fast.so"
+    src.write_bytes(built)
+    (tmp_path / "stage").mkdir()
+    dst = tmp_path / "stage" / src.name
+    W.relocate("linux", src, dst, tools)
+    # strip first, then patchelf (a strip after patchelf can break the image); the built file is never touched
+    assert log.read_text().splitlines() == ["strip --strip-unneeded %s" % dst, "patchelf --set-rpath $ORIGIN %s" % dst]
+    assert src.read_bytes() == built and dst.read_bytes() == built + b"S"
+    # what ships is named by the stripped bytes' digest (columns.json's row of the staged file)
+    assert W.column_row(dst)["sha256"] == W.sha256_bytes(built + b"S") != W.sha256_bytes(built)
+    # PLANTED: no strip is refused, never a wheel of unstripped libraries
+    try:
+        W.relocate("linux", src, dst, {"patchelf": tools["patchelf"]})
+    except SystemExit as e:
+        assert "no strip" in str(e)
+    else:
+        raise AssertionError("a Linux library was packed without strip")
+
+
+def test_the_audit_says_each_wheels_size_and_share_warns_at_90_and_fails_over(tmp_path, monkeypatch, capsys):
+    import argparse
+    w = wheel(tmp_path, "mojolearn", {}, ["mojolearn-core==9.9.9", "mojolearn-nvidia==9.9.9", "mojolearn-amd==9.9.9"])
+    size = w.stat().st_size
+    text, level = W.size_line(w.name, size, size * 2, "mojolearn")
+    assert level == "ok" and text == "%s: %d bytes, 50.0%% of PyPI's %d for mojolearn" % (w.name, size, size * 2)
+    assert W.size_line("x", 90, 100, "p") == ("x: 90 bytes, 90.0% of PyPI's 100 for p (WARNING: at 90% of the limit "
+                                              "or more)", "warn")
+    assert W.size_line("x", 89, 100, "p")[1] == "ok" and W.size_line("x", 101, 100, "p")[1] == "over"
+    args = argparse.Namespace(wheels=[str(w)], version="9.9.9", json=str(tmp_path / "audit.json"))
+    # PLANTED: at 95 % of the limit the audit passes with a warning in its output and JSON
+    limit = int(size / 0.95)
+    monkeypatch.setattr(W, "file_limits", lambda: (limit, {}))
+    W.audit(args)
+    out = capsys.readouterr().out
+    assert "capi_wheel audit: size " + W.size_line(w.name, size, limit, "mojolearn")[0] in out and "WARNING" in out
+    assert "1 size warnings" in out
+    import json
+    doc = json.loads((tmp_path / "audit.json").read_text())
+    assert doc["sizes"][0]["level"] == "warn" and doc["warnings"] and doc["wheels"][0]["size"] == size
+    # PLANTED: one byte over the limit fails, as before
+    monkeypatch.setattr(W, "file_limits", lambda: (size - 1, {}))
+    assert W.audit(args) == 1
+    out = capsys.readouterr().out
+    assert "OVER the limit" in out and "over PyPI's %d for mojolearn" % (size - 1) in out
