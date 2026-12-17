@@ -141,8 +141,7 @@ def native_archive_cd_members(var admitted: List[NativeArchiveMember], estimator
 
 
 # ---- forests (RandomForest* / DecisionTree* / ExtraTrees* save, `mojolearn-randomforest-1` /
-# `mojolearn-extratrees-1`, each with its `-parallel-groves-1` form; read by native_archive_public_forest_plan
-# and, for HostForest / host_model, native_archive_forest_plan) ----
+# `mojolearn-extratrees-1`, each with its `-parallel-groves-1` form; read by native_archive_public_forest_plan) ----
 
 comptime ARCHIVE_FOREST_RF_FORMAT = "mojolearn-randomforest-1"
 comptime ARCHIVE_FOREST_ET_FORMAT = "mojolearn-extratrees-1"
@@ -329,7 +328,7 @@ def native_archive_hdbscan_members(var admitted: List[NativeArchiveMember], esti
 def native_archive_gbdt_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                 meta: List[Int], bias: Float64) -> List[NativeArchiveMember]:
     """GradientBoosting* save (`mojolearn-gbdt-1`; read by
-    native_archive_public_gbdt_plan / native_archive_gbdt_plan). `admitted`
+    native_archive_public_gbdt_plan). `admitted`
     in name order: category_map (when held), feature_importances (when held),
     loss (text), model (the model text's UTF-8 bytes, `<u1`). Typed: head,
     meta <i8 [n_features_in_, approx_dim_, n_classes_ or -1,
@@ -441,7 +440,7 @@ def native_archive_svc_members(var admitted: List[NativeArchiveMember], estimato
 def native_archive_iforest_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                    ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
     """IsolationForest save (`mojolearn-iforest-2`; read by
-    native_archive_public_iforest_plan / native_archive_iforest_plan).
+    native_archive_public_iforest_plan).
     `admitted` in name order: node_feature, node_left, node_right,
     node_threshold, tree_offsets (the fitted forest's five blocks). Typed:
     head, ints <i8 (eleven knob words), reals <f8 [max_samples_frac,
