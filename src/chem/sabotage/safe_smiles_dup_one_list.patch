@@ -1,0 +1,12 @@
+diff --git a/chem/smiles.mojo b/chem/smiles.mojo
+--- a/chem/smiles.mojo
++++ b/chem/smiles.mojo
+@@ -264,7 +264,7 @@
+             return False
+         var p = Int(g[l.bb() + b])
+         var q = Int(g[l.be() + b])
+-        if (p == gu and q == gv) or (p == gv and q == gu):
++        if ((p == gu and q == gv) or (p == gv and q == gu)) and False:  # SABOTAGE safe-smiles-dup-one-list (lane w462a): the duplicate-bond test reads the first atom's list only (a pair bonded before the ring opened, on the second atom's shorter list, is missed)
+             return False
+         a = Int(link[l.a + 2 * a + (0 if x == gu else 1)])
+         b = Int(link[l.a + 2 * b + (0 if p == gv else 1)])

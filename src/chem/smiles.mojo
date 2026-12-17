@@ -241,35 +241,55 @@ def _fail(stat: IP, m: Int, code: Int, pos: Int, lo: Int) -> Int:
 
 
 def _add_bond(
-    fill: Bool, g: IP, l: GL, atom_base: Int, bond_base: Int, nb: Int, u: Int, v: Int, sym: Int,
+    fill: Bool, g: IP, l: GL, link: IP, atom_base: Int, bond_base: Int, nb: Int, u: Int, v: Int, sym: Int,
 ) -> Bool:
     """Bond nb of the molecule between its atoms u and v (local indices); `sym` 0 is the implicit bond: aromatic
-    between two aromatic atoms, else single. False when the pair is already bonded (fill pass only)."""
+    between two aromatic atoms, else single. False when the pair is already bonded (fill pass only).
+
+    `link` (fill pass): each atom's bonds as a list, newest first: link[atom] the atom's last bond (-1: none), and
+    link[l.a + 2 e] / link[l.a + 2 e + 1] the next bond of bond e's first / second atom. SAFE INPUT (w462a,
+    2026-12-17): the duplicate test walks the two atoms' lists in step and stops when either ends, a pair's bond being
+    on both lists (was every earlier bond of the molecule for every bond: quadratic in a long SMILES). A chain bond
+    to a new atom finds its list empty at once. The same bonds are found, so the same strings are refused."""
     if not fill:
         return True
     var gu = atom_base + u
     var gv = atom_base + v
-    for e in range(bond_base, bond_base + nb):
-        var x = Int(g[l.bb() + e])
-        var y = Int(g[l.be() + e])
+    var a = Int(link[gu])
+    var b = Int(link[gv])
+    while a >= 0 and b >= 0:  # small-loop(as many steps as the atom of fewer bonds has bonds)
+        var x = Int(g[l.bb() + a])
+        var y = Int(g[l.be() + a])
         if (x == gu and y == gv) or (x == gv and y == gu):
             return False
+        var p = Int(g[l.bb() + b])
+        var q = Int(g[l.be() + b])
+        if (p == gu and q == gv) or (p == gv and q == gu):
+            return False
+        a = Int(link[l.a + 2 * a + (0 if x == gu else 1)])
+        b = Int(link[l.a + 2 * b + (0 if p == gv else 1)])
     var t = sym
     if t == 0:
         t = BOND_AROMATIC if (Int(g[l.arom() + gu]) != 0 and Int(g[l.arom() + gv]) != 0) else BOND_SINGLE
-    g[l.bb() + bond_base + nb] = Int32(gu)
-    g[l.be() + bond_base + nb] = Int32(gv)
-    g[l.bt() + bond_base + nb] = Int32(t)
+    var e = bond_base + nb
+    g[l.bb() + e] = Int32(gu)
+    g[l.be() + e] = Int32(gv)
+    g[l.bt() + e] = Int32(t)
+    link[l.a + 2 * e] = link[gu]
+    link[gu] = Int32(e)
+    link[l.a + 2 * e + 1] = link[gv]
+    link[gv] = Int32(e)
     return True
 
 
 def smiles_body(
-    m: Int, text: BP, offs: LP, fill: Bool, g: IP, l: GL, stat: IP,
+    m: Int, text: BP, offs: LP, fill: Bool, g: IP, l: GL, link: IP, stat: IP,
 ) -> Int:
     """Read molecule m: its text is bytes [offs[m], offs[m + 1]). Count pass (`fill` False): stat[4m + 2] and
     stat[4m + 3] get its atom and bond counts. Fill pass: the atoms at atom_ptr[m] on and the bonds at bond_ptr[m]
-    on are written (num_hs -1 for an organic-subset atom, whose hydrogens `implicit_h_item` sets). Returns the
-    status code; on a refusal stat[4m] is the code and stat[4m + 1] its byte position in the string."""
+    on are written (num_hs -1 for an organic-subset atom, whose hydrogens `implicit_h_item` sets). `link` (fill pass
+    only): the per-atom bond lists of `_add_bond` (l.a + 2 l.b words), every word -1 on entry. Returns the status
+    code; on a refusal stat[4m] is the code and stat[4m + 1] its byte position in the string."""
     var lo = Int(offs[m])
     var end = Int(offs[m + 1])
     stat[4 * m] = 0
@@ -353,7 +373,7 @@ def smiles_body(
                 if s1 != 0 and pend != 0 and s1 != pend:
                     return _fail(stat, m, SM_RING_MISMATCH, pos - 1, lo)
                 var s = s1 if s1 != 0 else pend
-                if not _add_bond(fill, g, l, atom_base, bond_base, nb, other, prev, s):
+                if not _add_bond(fill, g, l, link, atom_base, bond_base, nb, other, prev, s):
                     return _fail(stat, m, SM_DUPLICATE_BOND, pos - 1, lo)
                 nb += 1
                 ring_atom[r] = -1
@@ -439,7 +459,7 @@ def smiles_body(
             g[l.hs() + ga] = Int32(hs)
             g[l.iso() + ga] = Int32(iso)
         if prev >= 0:
-            if not _add_bond(fill, g, l, atom_base, bond_base, nb, prev, na, pend):
+            if not _add_bond(fill, g, l, link, atom_base, bond_base, nb, prev, na, pend):
                 return _fail(stat, m, SM_DUPLICATE_BOND, pos - 1, lo)
             nb += 1
         elif have_pend:

@@ -310,6 +310,31 @@ def test_chem_azulene_aromatic_spelling() raises:
     require(refused, "c1cccc1 (no Kekule structure) was not refused")
 
 
+def test_chem_duplicate_bonds() raises:
+    """Two bonds between one pair of atoms are refused at the ring digit that makes the second (chem/smiles.mojo
+    _add_bond walks the two atoms' bond lists in step; SAFE INPUT, w462a, 2026-12-17): a ring bond over a chain bond
+    (C1C1), over an earlier ring bond (C12CCC12), and over a chain bond made before the ring opened, found on the
+    second atom's list only (C(C(C)1)1). Rings over distinct pairs in one call still read, with their bond counts."""
+    var good: List[String] = ["C1CC1", "C(C1)C1", "C12CC1C2", "CCCCCC"]
+    var b = _read(good)
+    var l = b.layout()
+    var want: List[Int] = [3, 3, 5, 5]
+    for i in range(4):  # small-loop(the four molecules)
+        var nb = Int(b.words[l.bond_ptr() + i + 1]) - Int(b.words[l.bond_ptr() + i])
+        require(nb == want[i], good[i] + " reads " + String(nb) + " bonds, not " + String(want[i]))
+    var bad: List[String] = ["C1C1", "C12CCC12", "C(C(C)1)1"]
+    var at: List[Int] = [3, 7, 8]
+    for i in range(3):  # small-loop(the three refusals)
+        var text = String("")
+        try:
+            var one: List[String] = [bad[i].copy()]
+            _ = _read(one)
+        except e:
+            text = String(e)
+        require(text.find("at character " + String(at[i]) + ": two bonds join the same pair of atoms") >= 0,
+                bad[i] + " was not refused at character " + String(at[i]) + " as a duplicate bond: " + text)
+
+
 def test_chem_relevant_cycles() raises:
     """The ring set is RDKit's symmetrised SSSR, the relevant cycles (lane audit-num, 2026-12-05), counted by hand:
     cubane all six faces (cyclomatic number 5, every face a 4-ring, any five a basis); bicyclo[2.2.2]octane all
