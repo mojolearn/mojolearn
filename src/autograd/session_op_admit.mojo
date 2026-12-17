@@ -2178,6 +2178,11 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(a.integer(0, "hidden", 1))
         hs.append(a.integer(1, "weight", 1))
         hs.append(a.integer(2, "codes", 1))
+        # ignore_index (3): torch's -100 by default; None ignores no code (every code must then be a token)
+        if not a.nil(3) and not a.is_int(3):
+            raise Error("TypeError: lm_head_loss: ignore_index must be an integer or None")
+        ints.append(0 if a.nil(3) else 1)
+        ints.append(0 if a.nil(3) else a.integer(3, "ignore_index"))
     elif op == _SOP_ACCURACY or op == _SOP_LOG_LOSS or op == _SOP_ROC_AUC:
         var metric = 1 if op == _SOP_ACCURACY else (2 if op == _SOP_LOG_LOSS else 3)
         hs.append(session_h(a, 0))

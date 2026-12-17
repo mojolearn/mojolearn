@@ -74,7 +74,7 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
-from autograd.session_loss_options import slo_leading_shape
+from autograd.session_loss_options import slo_leading_shape, slo_codes_ids, slo_admit_ids, SLO_NO_IGNORE
 from autograd.data import permutation, gather_rows
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
 from core.cast_in import CastIn, cast_in_kind
@@ -2418,7 +2418,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         width), codes (rows class values)] -> the (1, 1) mean loss. Recorded:
         one custom node over [hidden, weight] (LM_HEAD_V2_TAG, VJP in
         StepOpRules); the row statistics are tape storage until the reset."""
-        _need("lm_head_v2", len(x), 3, 0, len(ints), 0, len(fs))
+        # ints: none (torch's ignore_index -100) or [ignore given, ignore_index]
+        var lm_has_ignore = True
+        var lm_ignore = -100
+        if len(ints) == 2:
+            lm_has_ignore = ints[0] == 1
+            lm_ignore = ints[1]
+            _need("lm_head_v2", len(x), 3, 2, len(ints), 0, len(fs))
+        else:
+            _need("lm_head_v2", len(x), 3, 0, len(ints), 0, len(fs))
         var hslot = self._slot(hs[0])
         var wslot = self._slot(hs[1])
         var cslot = self._slot(hs[2])
@@ -2437,7 +2445,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: ops: lm_head_v2 takes one class code per hidden row")
         # lane neural-blocks-3-lm: the op's one recording (autograd/lm_head_v2_graph.mojo), shared with the
         # Sequential lm_head layer's token cross-entropy
-        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width)
+        # 2026-12-16: the codes admitted where they are (one two-word read-back): a code that is neither a token in
+        # [0, vocab) nor ignore_index is refused by value and position; an ignored code's row trains nothing and the
+        # mean is over the kept rows (the head's masked form, autograd/lm_head_ignore.mojo), as torch
+        var lm_words = self.tape.value_of(self.ex, x[2])
+        var lm_ids = slo_codes_ids(self.tape, self.ex, lm_words, rows)
+        var lm_ignored = slo_admit_ids(self.tape, self.ex, lm_ids, rows, vocab,
+                                       lm_ignore if lm_has_ignore else SLO_NO_IGNORE, lm_words, True, "lm_head_loss",
+                                       "target code")
+        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width, lm_ignored, lm_ignore)
         if not self.tape.is_recording():
             return self._add(rt, 0, False, 0)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
