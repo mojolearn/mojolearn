@@ -250,7 +250,7 @@ def _seq_record(ck: Checkpoint, path: String) raises -> _SeqRecord:
     r.is_export = xi[1] != 0
     var P = Int(xi[2])
     var fixed = SEQ_OPT_INTS + SEQ_MODEL_INTS + 1 + FIT_STATE_WORDS + NN_SCHED_ARGS + 4
-    if P < 3 or len(xi) < 3 + P + fixed:
+    if P < 3 or P > len(xi) - 3 - fixed:  # lane w464: compared without a sum that a huge P wraps
         raise _damaged(path)
     var at = 3
     for _ in range(P):  # driver-loop: over description words
@@ -259,7 +259,7 @@ def _seq_record(ck: Checkpoint, path: String) raises -> _SeqRecord:
     # lane nn-norms (2026-11-23): a version-2 description (input_shape) keeps its layer count after the shape
     # slots; prog[2] is its first sample axis, so every rank-n model's checkpoint was refused as damaged
     var n_layers = r.prog[SPEC2_HEADER - 1] if r.prog[0] == SPEC2_VERSION and len(r.prog) >= SPEC2_HEADER else r.prog[2]
-    if n_layers < 1 or len(xi) < 3 + P + fixed + SEQ_OPT_FLOATS + n_layers:
+    if n_layers < 1 or n_layers > len(xi) - (3 + P + fixed + SEQ_OPT_FLOATS):  # lane w464: no wrapping sum
         raise _damaged(path)
     for _ in range(SEQ_OPT_INTS + SEQ_MODEL_INTS):  # driver-loop: over option words
         r.opts.append(Int(xi[at]))
@@ -284,6 +284,11 @@ def _seq_record(ck: Checkpoint, path: String) raises -> _SeqRecord:
     r.class_size = Int(xi[at + 3])
     at += 4
     r.class_at = at
+    if r.k < 0 or r.k > len(xi) - at:
+        # lane w464 (2026-12-17): the class count is held to the words present before `at + k` is formed (a huge k
+        # wrapped it negative and xi[end] was read below the record); a count the record cannot hold was refused as
+        # damaged further down before, so the outcome for every other file is the same
+        raise _damaged(path)
     # nn-blocks-pgseq: after the class words, optionally [PGSEQ_RECORD_MARK, count, the group words' float64 bits]
     var end = at + r.k
     # lane seq-dtypes: then, optionally, the wide record [SEQ_WIDE_MARK, ...] of a float64 / float16 model (its words
@@ -291,7 +296,7 @@ def _seq_record(ck: Checkpoint, path: String) raises -> _SeqRecord:
     var tail = end
     if r.k >= 0 and len(xi) > end + 1 and xi[end] == Int64(PGSEQ_RECORD_MARK):
         var count = Int(xi[end + 1])
-        if count < 0 or len(xi) < end + 2 + count:
+        if count < 0 or count > len(xi) - end - 2:  # lane w464: no wrapping sum
             raise _damaged(path)
         for j in range(count):  # driver-loop: over the saved group words
             r.groups.append(bitcast[DType.float64](xi[end + 2 + j]))
@@ -301,6 +306,10 @@ def _seq_record(ck: Checkpoint, path: String) raises -> _SeqRecord:
     elif len(xi) != tail:
         raise _damaged(path)
     if r.n_run < 0 or r.k < 0 or r.class_size < 0 or r.class_size > 8:
+        raise _damaged(path)
+    if r.n_run > len(xf) - SEQ_OPT_FLOATS - n_layers:
+        # lane w464 (2026-12-17): the curve is held to the floats present before `third_at` is formed (a huge n_run
+        # wrapped it and passed the third-buffer test, and the load copied the curve past the floats)
         raise _damaged(path)
     # lane stream-fits: centered RMSprop's third buffer after the curve (a checkpoint, not an export)
     r.third_at = SEQ_OPT_FLOATS + n_layers + r.n_run
@@ -347,7 +356,9 @@ def _session_record(ck: Checkpoint, path: String) raises -> List[Int64]:
     for i in range(K):  # driver-loop: over parameter tensors
         var rows = Int(xi[2 + 2 * i])
         var cols = Int(xi[3 + 2 * i])
-        if rows < 1 or cols < 1 or ck.offsets[i + 1] - ck.offsets[i] != rows * cols:
+        var held = ck.offsets[i + 1] - ck.offsets[i]
+        # lane w464: cols is held to held // rows first, so rows * cols cannot wrap to the count the layout holds
+        if rows < 1 or cols < 1 or cols > held // rows or rows * cols != held:
             raise Error(String(CKPT_REFUSE_SHAPE) + ": '" + path + "' tensor p" + String(i)
                         + " does not hold its recorded shape")
         var third = Int(xi[2 + 2 * K + 1 + SESSION_PER_PARAM_INTS * i + 3])
@@ -720,7 +731,7 @@ def model_checkpoint_wide_read(ck: Checkpoint, at: Int, path: String) raises -> 
     """The wide record at ext_ints[at] (SeqCheckpointInfo.wide_at), every count checked against the record's length
     and the layout before it is used."""
     ref xi = ck.ext_ints
-    if at <= 0 or len(xi) < at + SEQ_WIDE_HEAD or xi[at] != Int64(SEQ_WIDE_MARK):
+    if at <= 0 or at > len(xi) - SEQ_WIDE_HEAD or xi[at] != Int64(SEQ_WIDE_MARK):  # lane w464: no wrapping sum
         raise _damaged(path)
     var out = SeqWideRecord()
     out.dtype = Int(xi[at + 1])
@@ -729,6 +740,11 @@ def model_checkpoint_wide_read(ck: Checkpoint, at: Int, path: String) raises -> 
     var keeps = buffers != 0
     var e = Int(xi[at + 4])
     if (out.dtype != 1 and out.dtype != 6) or n != ck.n_total() or e < 0 or buffers < 0 or buffers > 2:
+        raise _damaged(path)
+    if e > len(xi) - at - SEQ_WIDE_HEAD:
+        # lane w464 (2026-12-17): the curve's length is held to the words present before `words` is formed (n is the
+        # container's own count, below 2**32; a huge e wrapped the sum to the record's length and the curve loop read
+        # past it). Such a record was refused as damaged below whenever the sum did not wrap.
         raise _damaged(path)
     var words = n * (1 + 2 * (1 if keeps else 0) + (1 if buffers == 2 else 0)) + e
     if len(xi) != at + SEQ_WIDE_HEAD + words:

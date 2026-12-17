@@ -497,8 +497,10 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
             var seed_hi = r.take(ck.ext_ints, what)
             out.array.seed = _word(seed_hi, r.take(ck.ext_ints, what))
             out.array.shuffle = shuffled == 1
+            # lane w464 (2026-12-17): "batch * m >= rows" is tested as "batch > (rows - 1) // m" (the same for positive
+            # numbers), without the product that a huge saved batch wrapped
             if (out.array.epoch < 0 or out.array.rows < 1 or out.array.batch_size < 1 or out.array.batch < 1
-                    or out.array.batch * min(out.array.batch_size, out.array.rows) >= out.array.rows
+                    or out.array.batch > (out.array.rows - 1) // min(out.array.batch_size, out.array.rows)
                     or (shuffled != 0 and shuffled != 1) or out.array.epoch != epoch):
                 raise Error(what + ": invalid array position")
     if r.at != len(ck.ext_ints) or float_at != len(ck.ext_floats):
