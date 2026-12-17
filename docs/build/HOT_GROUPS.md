@@ -254,17 +254,17 @@ every lane whose closure holds any of the twelve split bindings (in practice eve
 same functions compile from the same sources with the same flags into different link units, and the two doors run
 the moved branches unchanged; a digest that differs is a bug.
 
-**Regenerated after the first compile:** `bindings/mojolearn/_verification_light_reference.py`
-(`tools/light_verifier_reference.py`, at the next release), the sizing rows above from measured peaks, and this
-table's expected seconds from the measured ones.
+**Was regenerated after the first compile (the old package's light-verifier reference and its generator were
+deleted with it):** the sizing rows above from measured peaks, and this table's expected seconds from the measured
+ones.
 
 ## 7. The 2026-11-28 regroup: one release family per merged file
 
 A release rebuilds and re-records only the families that changed (`bindings/release_families.json`,
 `tools/release_families.py`). A merged file is one `mojo build` and one `.so`, so a file that held two families tied
 them: a build of either rebuilt the other's bytes. Until this regroup every family was tied to `shared` that way.
-Now no merged file holds bindings of two families, on any directory set; `python3 tools/release_families.py check`
-refuses one that does (`merged_span_problems`).
+After it no merged file held bindings of two families, on any directory set; the release-families check
+(`merged_span_problems`, deleted with the merged groups) refused one that did.
 
 **The rule that kept memory bounded.** Every group is a subset of exactly one group it was split from. No two
 members compile together that did not already, so each compile's peak is at most its parent's measured peak
