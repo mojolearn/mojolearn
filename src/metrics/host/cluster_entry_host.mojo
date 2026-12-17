@@ -35,6 +35,7 @@ from metrics.metrics_cluster_table import (
     CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
     CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_TRUSTWORTHINESS, CLUSTER_OP_ROC_AUC, CLUSTER_OP_PR_CURVE,
     ClusterWordPtr, ClusterFloatPtr, cluster_ops_check_spans,
+    CLUSTER_OP_SLOTS,
     CLUSTER_OP_LOAD, CLUSTER_OP_ON_LOADED, CLUSTER_OP_FREE, ClusterLoaded, cluster_loaded_words, cluster_loaded_keep,
     cluster_loaded_at, cluster_loaded_free,
 )
@@ -199,6 +200,10 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var p = ClusterWordPtr(unsafe_from_address=pp)
         var f = ClusterFloatPtr(unsafe_from_address=ff)
         var r = ClusterWordPtr(unsafe_from_address=result)
+        if operation == CLUSTER_OP_SLOTS:
+            # (2026-12-17) the device-input form: a host image has no resident store (no caller asks it here: the
+            # entries keep nothing on the host column)
+            raise Error("RuntimeError: metrics cluster ops: the host image keeps no device-resident inputs")
         if operation == CLUSTER_OP_LOAD:
             if p[0] == CLUSTER_OP_CONFUSION or p[0] == CLUSTER_OP_ENTROPY:
                 # lane R3-FUN, wave 7 round 3: the host confusion and entropy bodies read the codes in place (their

@@ -4,10 +4,13 @@
 """The device-input form of the `_mojolearn_metrics` kernel entries (lane
 vdf-xm-kernels, 2026-11-24): ONE typed body per entry over inputs that are
 each a resident store slot (read in place) or a host address (uploaded
-once), `metrics/slot_inputs.mojo`. The binding export `metric_slots`
-(bindings/_mojolearn_metrics.mojo) is its UNPACK / PACK; the metric doors
-call it when at least one input of the call is device-resident, and the old
-by-name entries otherwise (`device=None` on host inputs is today's route).
+once), `metrics/slot_inputs.mojo`. (2026-12-17) The C function entries
+reach it through the cluster label-pair table's CLUSTER_OP_SLOTS
+(metrics/cluster_entry_device.mojo, metrics/metrics_cluster_table.mojo
+`cluster_slots_run`) when at least one input of the call is kept in the
+caller-held resident scope, and the table's host-input operations
+otherwise; a label input may carry a class table, mapped on the device
+(`_codes_in`).
 
 Every body is the host-list entry's body of `metrics/estimator.mojo` with
 the upload replaced by the view: the SAME hand-tuned metrics/impl kernels on
@@ -164,24 +167,54 @@ def _floats_in(mut inputs: MetricInputs, a: Int, s: Int, n: Int) raises -> Devic
     return inputs.f32(s, a, n)
 
 
+def _codes_in(mut inputs: MetricInputs, tables: List[Int], counts: List[Int], i: Int, a: Int, s: Int,
+              n: Int) raises -> DeviceBuffer[DType.int32]:
+    """Label input `i` (`_labels_in`), MAPPED through its class table when the caller names one (`tables[i]`: the
+    host address of `counts[i]` int32 per-class values, 0: none; 2026-12-17, the C function entries' kept label
+    codes): the slot or host words are a side's codes over its own classes and the kernel reads `table[code]` per
+    row, gathered on the device into a buffer of this call (`metric_gather_resident`: the table uploaded once, one
+    wait). The same codes the host map hands: the same words, the same bits. No table: the input as before."""
+    var src = _labels_in(inputs, a, s, n)
+    if len(tables) == 0 or tables[i] == 0:
+        return src
+    var ctx = inputs.ctx.copy()
+    var dst = ctx.enqueue_create_buffer[DType.int32](n)
+    _ = metric_gather_resident(ctx, tables[i], counts[i], Int(src.unsafe_ptr()), n, Int(dst.unsafe_ptr()))
+    _ = src^  # read by the gather above (it waits for its answer word)
+    return dst^
+
+
 def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int], floats: List[Float64],
                     outs: List[Int], mut values: List[Float64]) raises -> Int:
+    """`metric_slot_run` with no class table (every label input read as given)."""
+    return metric_slot_run(op, addrs, slots, List[Int](), List[Int](), ints, floats, outs, values)
+
+
+def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], tables: List[Int], counts: List[Int],
+                    ints: List[Int], floats: List[Float64], outs: List[Int], mut values: List[Float64]) raises -> Int:
     """THE body of one device-input entry call (module table). Writes the
     scalar answers into `values` and returns the count the host entry
-    returns (1 / 3 for scalars). Called with the GIL released.
+    returns (1 / 3 for scalars). Called with the GIL released. `tables` /
+    `counts` (empty, or one word each per input): a label input's class
+    table (`_codes_in`). The C function entries reach it through the cluster
+    table's CLUSTER_OP_SLOTS (metrics/cluster_entry_device.mojo) inside a
+    caller-held resident scope.
 
     THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): MetricInputs launches on the
     x_prep store's context (x_prep/store_slot.mojo `x_prep_ctx`, fixed at device 0), while the calling entry holds
     the caller's plan-root record only: the run holds the caller's record and device 0's (a nested pair)."""
     var hold = DeviceWorkHold(device_work_entry_root0())
-    var count = _metric_slot_run_body(op, addrs, slots, ints, floats, outs, values)
+    var count = _metric_slot_run_body(op, addrs, slots, tables, counts, ints, floats, outs, values)
     hold.give()
     return count
 
 
-def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int], floats: List[Float64],
-                          outs: List[Int], mut values: List[Float64]) raises -> Int:
+def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: List[Int], counts: List[Int],
+                          ints: List[Int], floats: List[Float64], outs: List[Int],
+                          mut values: List[Float64]) raises -> Int:
     var want = metric_slot_schema(op)
+    if len(tables) != 0 and (len(tables) != want[0] or len(counts) != want[0]):
+        raise Error("ValueError: metric_slots: operation " + String(op) + " takes no class table or one per input")
     if (len(addrs) != want[0] or len(slots) != want[0] or len(ints) != want[1] or len(floats) != want[2]
             or len(outs) != want[3]):
         raise Error("ValueError: metric_slots: operation " + String(op) + " takes " + String(want[0]) + " inputs, "
@@ -192,8 +225,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
     values.clear()
     var count = 1
     if op == MS_ACCURACY or op == MS_RAND or op == MS_ARI:
-        var dt = _labels_in(inputs, addrs[0], slots[0], n)
-        var dp = _labels_in(inputs, addrs[1], slots[1], n)
+        var dt = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
+        var dp = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], n)
         if op == MS_ACCURACY:
             values.append(Float64(accuracy_score_py(ctx, dt, dp, n)))
         elif op == MS_RAND:
@@ -203,8 +236,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
         _ = dt^
         _ = dp^
     elif op == MS_ACCURACY_W:
-        var dt = _labels_in(inputs, addrs[0], slots[0], n)
-        var dp = _labels_in(inputs, addrs[1], slots[1], n)
+        var dt = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
+        var dp = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], n)
         var dw = _floats_in(inputs, addrs[2], slots[2], n)
         values.append(Float64(weighted_accuracy_score(ctx, dt, dp, dw, n)))
         _ = dt^
@@ -214,8 +247,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
         var lower = Int32(ints[1])
         var upper = Int32(ints[2])
         metrics_check_range(lower, upper)
-        var dt = _labels_in(inputs, addrs[0], slots[0], n)
-        var dp = _labels_in(inputs, addrs[1], slots[1], n)
+        var dt = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
+        var dp = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], n)
         if op == MS_MI:
             values.append(mutual_info_score(ctx, dt, dp, n, lower, upper))
         elif op == MS_FM:
@@ -240,7 +273,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
         var lower = Int32(ints[1])
         var upper = Int32(ints[2])
         metrics_check_range(lower, upper)
-        var dl = _labels_in(inputs, addrs[0], slots[0], n)
+        var dl = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
         values.append(entropy(ctx, dl, n, lower, upper))
         _ = dl^
     elif op == MS_R2 or op == MS_R2_W:
@@ -268,7 +301,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
         # binary_ranking_host's refusals, on the device
         if n <= 0 or n > 2147483647:
             raise Error("ValueError: binary ranking: invalid input length")
-        var dy = _labels_in(inputs, addrs[0], slots[0], n)
+        var dy = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
         var ds = _floats_in(inputs, addrs[1], slots[1], n)
         inputs.scan_i32(dy, n, 0, 2, 0)
         inputs.scan_f32(ds, n, False, 3)
@@ -298,7 +331,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
             raise Error("ValueError: log_loss: invalid input dimensions")
         if normalize < 0 or normalize > 1:
             raise Error("ValueError: log_loss: invalid input length or normalization")
-        var dy = _labels_in(inputs, addrs[0], slots[0], n)
+        var dy = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
         var dp = _floats_in(inputs, addrs[1], slots[1], n * k)
         inputs.scan_i32(dy, n, 0, k, 0)
         inputs.scan_f32(dp, n * k, True, 3)
@@ -317,8 +350,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
         if outs[0] == 0:
             raise Error("ValueError: confusion_matrix: null output")
         var minimum = -1 if op == MS_CONFUSION else 0
-        var dy = _labels_in(inputs, addrs[0], slots[0], n)
-        var dp = _labels_in(inputs, addrs[1], slots[1], n)
+        var dy = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
+        var dp = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], n)
         inputs.scan_i32(dy, n, minimum, k, 0)
         inputs.scan_i32(dp, n, minimum, k, 0)
         _refuse(inputs.flags(), 0, "classification metrics: encoded label out of range")
@@ -363,7 +396,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: Lis
             var caller = "silhouette_score" if ints[4] == 1 else "silhouette_samples"
             _refuse(inputs.flags(), 0, "mojolearn " + caller + ": X contains NaN or infinity; remove or impute "
                     + "those values first (a NaN distance would otherwise count as zero instead of failing)")
-        var dl = _labels_in(inputs, addrs[1], slots[1], rows)
+        var dl = _codes_in(inputs, tables, counts, 1, addrs[1], slots[1], rows)
         var ds = ctx.enqueue_create_buffer[DType.float32](rows)
         ctx.synchronize()
         var mean = silhouette_score(ctx, dx, rows, cols, dl, ints[2], ds, ints[3], DISTANCE_L2_SQRT_UNEXPANDED)

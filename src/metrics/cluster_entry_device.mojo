@@ -33,10 +33,12 @@ from metrics.metrics_cluster_table import (
     CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
     CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_TRUSTWORTHINESS, CLUSTER_OP_ROC_AUC, CLUSTER_OP_PR_CURVE,
     ClusterWordPtr, ClusterFloatPtr, cluster_ops_check_spans, CLUSTER_OP_CONFUSION, CLUSTER_OP_PRF,
+    CLUSTER_OP_SLOTS, CLUSTER_SLOTS_VALUES,
     CLUSTER_OP_LOAD, CLUSTER_OP_ON_LOADED, CLUSTER_OP_FREE, ClusterLoaded, cluster_loaded_words, cluster_loaded_keep,
     cluster_loaded_at, cluster_loaded_free,
 )
 from metrics.mojolearn_metrics_run import precision_recall_curve_run, confusion_matrix_run
+from metrics.slot_entry_device import metric_slot_run  # CLUSTER_OP_SLOTS (2026-12-17)
 from metrics.estimator import (
     adjusted_rand_score_host, completeness_score_host, fowlkes_mallows_score_host, homogeneity_score_host,
     mutual_info_score_host, rand_score_host, v_measure_score_host, homogeneity_completeness_v_measure_host,
@@ -253,6 +255,43 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 
+def _metrics_slots_device_run(a: ClusterWordPtr, p: ClusterWordPtr) raises -> Int:
+    """CLUSTER_OP_SLOTS (metrics/metrics_cluster_table.mojo module note, 2026-12-17): the request's words as the
+    device-input body's lists (`metric_slot_run`, the same kernels as this table's host-input operations), its
+    float64 answers written at a[7]; answers its count. Once per call; the lists are a handful of words."""
+    var inputs = p[1]
+    var n_ints = p[2]
+    var n_floats = p[3]
+    var n_outs = p[4]
+    if inputs < 0 or n_ints < 0 or n_floats < 0 or n_outs < 0:
+        raise Error("ValueError: metrics cluster ops: negative CLUSTER_OP_SLOTS word counts")
+    var addrs = List[Int](capacity=inputs)
+    var slots = List[Int](capacity=inputs)
+    var tables = List[Int](capacity=inputs)
+    var counts = List[Int](capacity=inputs)
+    for i in range(inputs):  # small-loop(the operation's inputs: at most three)
+        addrs.append(ClusterWordPtr(unsafe_from_address=a[0])[i])
+        slots.append(ClusterWordPtr(unsafe_from_address=a[1])[i])
+        tables.append(ClusterWordPtr(unsafe_from_address=a[2])[i])
+        counts.append(ClusterWordPtr(unsafe_from_address=a[3])[i])
+    var ints = List[Int](capacity=n_ints)
+    for i in range(n_ints):  # small-loop(the operation's integer words: at most six)
+        ints.append(ClusterWordPtr(unsafe_from_address=a[4])[i])
+    var floats = List[Float64](capacity=n_floats)
+    for i in range(n_floats):  # small-loop(the operation's float words: at most one)
+        floats.append(ClusterFloatPtr(unsafe_from_address=a[5])[i])
+    var outs = List[Int](capacity=n_outs)
+    for i in range(n_outs):  # small-loop(the operation's outputs: at most three)
+        outs.append(ClusterWordPtr(unsafe_from_address=a[6])[i])
+    var values = List[Float64]()
+    var count = metric_slot_run(p[0], addrs, slots, tables, counts, ints, floats, outs, values)
+    if len(values) > CLUSTER_SLOTS_VALUES:
+        raise Error("RuntimeError: metrics cluster ops: CLUSTER_OP_SLOTS answered more values than its request holds")
+    for i in range(len(values)):  # small-loop(the scalar answers: one or three)
+        ClusterFloatPtr(unsafe_from_address=a[7])[i] = values[i]
+    return count
+
+
 def metrics_cluster_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
@@ -283,6 +322,9 @@ def _metrics_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
         if operation == CLUSTER_OP_FREE:
             cluster_loaded_free(a[0])
             r[] = 0
+            return 0
+        if operation == CLUSTER_OP_SLOTS:
+            r[] = _metrics_slots_device_run(a, p)
             return 0
         if (operation == CLUSTER_OP_SILHOUETTE or operation == CLUSTER_OP_ROC_AUC or operation == CLUSTER_OP_PR_CURVE
                 or operation == CLUSTER_OP_KL_DIVERGENCE or operation == CLUSTER_OP_TRUSTWORTHINESS):

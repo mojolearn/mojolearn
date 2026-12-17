@@ -66,6 +66,17 @@ CLUSTER_OP_FREE: a [handle, 0, 0], p [0, 0, 0]: the handle's copies and the hand
   answers 0. The door calls it after ON_LOADED, and on every refusal after LOAD answered.
 The one-call operations 8 and 10 .. 13 run the same two steps in one call (load, then the loaded body), so one body
 serves both forms.
+CLUSTER_OP_SLOTS (2026-12-17): THE DEVICE-INPUT FORM of the kernel entries (metrics/slot_entry_device.mojo
+`metric_slot_run`, the same metrics/impl kernels on the same words as the operations above, each input a resident
+store slot read in place or host words uploaded once, a label input optionally mapped through a class table on the
+device). The C function entries call it inside a caller-held resident scope (core/resident_scope.mojo) for an input
+they keep there (`cluster_slots_run`); the host image has no store and refuses it.
+  a [inputs' addresses, their slots, their class tables (host int32 addresses, 0 none), the tables' entry counts
+     (each n_inputs Int words), ints, floats (Float64 words), outs (Int words), values out (CLUSTER_SLOTS_VALUES
+     float64 words)]
+  p [the MS_* operation, n_inputs, n_ints, n_floats, n_outs]
+  f [unread]
+  answers the operation's count (1 or 3 scalars, k * k cells, the curve's m, the PRF words).
 Lane R3-FUN (wave 7 round 3), the same decision for CLUSTER_OP_CONFUSION and CLUSTER_OP_PRF (their by-name exports,
 f2ed0dbf1e bindings/_mojolearn_metrics.mojo `confusion_matrix_binding` / `precision_recall_fscore_binding`, and the
 host `precision_recall_fscore_binding`, copied both code vectors with the GIL HELD): CLUSTER_OP_LOAD takes them as
@@ -78,6 +89,7 @@ the door then runs the one-call operation released, as before. Handle 0 never co
 """
 from std.memory import unsafe_memcpy, alloc
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
+from core.arena_prog_run import MetricKeptInputs  # CLUSTER_OP_SLOTS' kept inputs (`cluster_slots_run`)
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_score_encode import score_encode_signed
 
@@ -108,7 +120,15 @@ comptime CLUSTER_OP_PRF = 15
 comptime CLUSTER_OP_LOAD = 16
 comptime CLUSTER_OP_ON_LOADED = 17
 comptime CLUSTER_OP_FREE = 18
-comptime CLUSTER_OPERATION_COUNT = 19
+# (2026-12-17) the device-input form of the kernel entries (module note "CLUSTER_OP_SLOTS"; appended, 0 .. 18
+# unchanged)
+comptime CLUSTER_OP_SLOTS = 19
+comptime CLUSTER_OPERATION_COUNT = 20
+#: CLUSTER_OP_SLOTS' request: eight addresses, five words
+comptime CLUSTER_SLOTS_ADDRESSES = 8
+comptime CLUSTER_SLOTS_WORDS = 5
+#: the most float64 answers one CLUSTER_OP_SLOTS call writes (MS_HCV's three)
+comptime CLUSTER_SLOTS_VALUES = 3
 
 comptime ClusterWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime ClusterFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -133,6 +153,9 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     if operation == CLUSTER_OP_ON_LOADED:
         spans = 4
         ints = 1
+    if operation == CLUSTER_OP_SLOTS:
+        spans = CLUSTER_SLOTS_ADDRESSES
+        ints = CLUSTER_SLOTS_WORDS
     if na != spans or np != ints or nf != 1 or not aa or not pp or not ff:
         raise Error("ValueError: metrics cluster ops: request spans differ from operation " + String(operation))
 
@@ -477,3 +500,47 @@ def cluster_prf_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int, aver
     var p: Array[Int, 6] = [n, k, average, positive, zero, selected]
     var f: Array[Float64, 1] = [0.0]
     return entry_ref_call(entry, CLUSTER_OP_PRF, a, p, f)
+
+
+def cluster_slots_run(entry: EntryRef, ms_op: Int, kept: MetricKeptInputs, addrs: List[Int], ints: List[Int],
+                      floats: List[Float64], outs: List[Int], mut values: List[Float64]) raises -> Int:
+    """THE TYPED RUN of CLUSTER_OP_SLOTS (module note, 2026-12-17): the device-input form of kernel entry `ms_op`
+    (metrics/slot_ops.mojo MS_*) over the inputs at `addrs`, each read from the slot `kept` holds for it, or its
+    host words (uploaded once), a label input mapped through the class table `kept` names for it on the device;
+    `values` gets the CLUSTER_SLOTS_VALUES float64 answer words. Answers the operation's count. Called only by an
+    entry that kept some input in the caller-held resident scope (on the host image it is refused). Once per call."""
+    var count = len(addrs)
+    var slots = List[Int](capacity=max(count, 1))
+    var tables = List[Int](capacity=max(count, 1))
+    var counts = List[Int](capacity=max(count, 1))
+    for i in range(count):  # small-loop(the operation's inputs: at most three)
+        slots.append(kept.slot_of(addrs[i]))
+        tables.append(kept.table_of(addrs[i]))
+        counts.append(kept.table_count(addrs[i]))
+    values = List[Float64](length=CLUSTER_SLOTS_VALUES, fill=0.0)
+    var none = List[Int](length=1, fill=0)  # a real address for an empty word list (its count says 0)
+    var none_f = List[Float64](length=1, fill=0.0)
+    var a: Array[Int, CLUSTER_SLOTS_ADDRESSES] = [
+        Int(addrs.unsafe_ptr()) if count > 0 else Int(none.unsafe_ptr()),
+        Int(slots.unsafe_ptr()) if count > 0 else Int(none.unsafe_ptr()),
+        Int(tables.unsafe_ptr()) if count > 0 else Int(none.unsafe_ptr()),
+        Int(counts.unsafe_ptr()) if count > 0 else Int(none.unsafe_ptr()),
+        Int(ints.unsafe_ptr()) if len(ints) > 0 else Int(none.unsafe_ptr()),
+        Int(floats.unsafe_ptr()) if len(floats) > 0 else Int(none_f.unsafe_ptr()),
+        Int(outs.unsafe_ptr()) if len(outs) > 0 else Int(none.unsafe_ptr()),
+        Int(values.unsafe_ptr()),
+    ]
+    var p: Array[Int, CLUSTER_SLOTS_WORDS] = [ms_op, count, len(ints), len(floats), len(outs)]
+    var f: Array[Float64, 1] = [0.0]
+    var answer = entry_ref_call(entry, CLUSTER_OP_SLOTS, a, p, f)
+    # the request's words are addresses, not owners: the lists are named again past the call
+    _ = len(slots)
+    _ = len(tables)
+    _ = len(counts)
+    _ = len(none)
+    _ = len(none_f)
+    _ = len(addrs)
+    _ = len(ints)
+    _ = len(floats)
+    _ = len(outs)
+    return answer
