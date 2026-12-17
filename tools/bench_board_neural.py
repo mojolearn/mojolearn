@@ -242,9 +242,9 @@ MOJOLEARN_NUMERIC_MODE=fast, the FAST binaries the wheel ships on Apple; its
 worker refuses to start under any other mode and refuses a binary that reads
 back another tier. Quality columns of `ours-fast` are against `ours` like an
 opponent's (loss differences on the train lanes, max abs / rel output
-difference on the forward lanes). Neither arm runs on a CPU lane. The A/B tool
-tools/afn_ab.sh races `ours-fast` alone (`--arms ours-fast`) and keeps each
-arm's outputs (`--keep-outputs`) for its own judge.
+difference on the forward lanes). Neither arm runs on a CPU lane. An A/B of a
+define races `ours-fast` alone (`--arms ours-fast`) once per arm's library and
+keeps each arm's outputs (`--keep-outputs`) for its judge.
 """
 import argparse
 import glob
