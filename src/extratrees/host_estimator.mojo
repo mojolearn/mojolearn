@@ -156,9 +156,7 @@ def fit_extra_trees_classifier_host_exact(
     `classifier_plan`, the same resolver both GPU arms call, so every
     refusal is theirs; the label plane is `class_ids_for_host`, the device's
     cast with its range refusal. Takes no DeviceContext; what
-    `bindings/_mojolearn_trees_host.mojo` runs, and what
-    the core verify's CPU column (tools/ops/core_verify_column.sh; the old
-    `tools/identity_break.py --diff` is at 838ad63a2e) holds to the three GPU
+    the core verify's CPU column (tools/ops/core_verify_column.sh) holds to the three GPU
     columns.
 
     lane sk-kernels: `weights` (empty: none) is the per-row weight

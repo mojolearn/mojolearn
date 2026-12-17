@@ -4,7 +4,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn.
 """Full-model A/B witness for unchanged-leaf partition statistics caching.
 
-Run tools/gbdt_partition_cache_ab.py: reference and cached builds must match
+Run `pixi run check-native-gpu gbdt_partition_cache_check`: reference and cached builds must match
 all tree fields, prediction bits, loss bits and quantization borders. The
 mixed-policy direct fixture exercises binary/half-byte/one-byte histograms;
 weighted boosting exercises repeated trees and workspace reuse. A negative
