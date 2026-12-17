@@ -32,6 +32,6 @@ def check_finite_ptr(
     if first >= 0:
         raise Error(
             "svm: " + what + " contains a non-finite value at flat index "
-            + String(first) + " (DEVIATION 636: a NaN or inf input cannot be"
-            " fitted; a computed NaN has a vendor-specific payload)"
+            + String(first) + "; a NaN or inf input cannot be"
+            " fitted: remove or impute it first"
         )

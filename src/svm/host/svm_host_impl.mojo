@@ -47,9 +47,10 @@ def _kernel_params(
     kernel)."""
     if kernel != KERNEL_LINEAR and kernel != KERNEL_RBF and kernel != KERNEL_POLYNOMIAL and kernel != KERNEL_TANH and kernel != KERNEL_PRECOMPUTED:
         raise Error(
-            "svm: kernel=" + String(kernel) + " is not implemented in rung 1;"
-            + " only LINEAR (" + String(KERNEL_LINEAR) + ") and RBF ("
-            + String(KERNEL_RBF) + ") are (svm/NOT_IMPLEMENTED.tsv)"
+            "svm: kernel=" + String(kernel) + " is not a kernel this solver knows; pass LINEAR ("
+            + String(KERNEL_LINEAR) + "), POLYNOMIAL (" + String(KERNEL_POLYNOMIAL) + "), RBF ("
+            + String(KERNEL_RBF) + "), TANH (" + String(KERNEL_TANH) + ") or PRECOMPUTED ("
+            + String(KERNEL_PRECOMPUTED) + ")"
         )
     return KernelParams(kernel, degree, gamma, coef0)
 
