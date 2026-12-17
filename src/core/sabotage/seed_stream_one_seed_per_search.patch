@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -1998,7 +1998,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
+             var f = u - c * used
+             var p = plan.plans[c].copy()
+             if len(plan.seeded) > 0:
+-                plan.seeded[plan.seeded_from + u].apply(p)  # THE SEED OF EVERY FIT (one length test otherwise)
++                plan.seeded[plan.seeded_from].apply(p)  # SABOTAGE seed-stream-one-seed-per-search (every column): every unit fits with the first unit's seed
+             p.classes = k
+             p.class_counts = plan.class_counts.copy()
+             var target = plan.y
