@@ -195,7 +195,7 @@
           ],
           "output": "self"
         },
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn.preprocessing :170 / :440 _names_rule(_ONE_TO_ONE), old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns: the input feature names seen at fit (x0, x1, ... when the fit saw none), one to one, as an array of str. `input_features`, when given, must match them. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn.preprocessing :170 / :440 _names_rule(_ONE_TO_ONE), old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {
@@ -399,7 +399,7 @@
           ],
           "output": "self"
         },
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn.preprocessing :170 / :440 _names_rule(_ONE_TO_ONE), old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns: the input feature names seen at fit (x0, x1, ... when the fit saw none), one to one, as an array of str. `input_features`, when given, must match them. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn.preprocessing :170 / :440 _names_rule(_ONE_TO_ONE), old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {

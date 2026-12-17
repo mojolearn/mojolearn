@@ -1,0 +1,13 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+index 549b5b166a..cf08eb0d8d 100644
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -1647,7 +1647,7 @@ def _bgmm_sample(slot: _Slot, call: _Call) raises:
+         raise Error("ValueError: the component buffer holds " + String(n) + " x 1 int32 values")
+     # the scalars block is [lower_bound, n_iter, converged, ...]; the entry's model prefix carries them unread
+     var request = GmmScoreRequest(Int(slot[].mixture[0].unsafe_ptr()), Int(slot[].mixture[1].unsafe_ptr()),
+-        Int(slot[].mixture[2].unsafe_ptr()), Int(slot[].mixture[3].unsafe_ptr()), Int(slot[].mixture[12].unsafe_ptr()),
++        Int(slot[].mixture[2].unsafe_ptr()), Int(slot[].mixture[2].unsafe_ptr()), Int(slot[].mixture[12].unsafe_ptr()),  # SABOTAGE (bgmm-sample-factors): the covariances for the precision factors
+         0, call[].dst.data, k, d, Int(slot[].scalars[1]), slot[].scalars[2] != 0.0, n, slot[].scalars[0])
+     GmmDriver(call[].route.fourth.call).sample(request, call[].y.data, seed)
+ 

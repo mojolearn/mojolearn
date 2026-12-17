@@ -209,7 +209,7 @@
      "refusal": {"text": "FileNotFoundError: SCVI.load: no saved model at capi_smoke_nnscvi_absent/model.npz"}},
 
     {"name": "p3prep_label_encoder",
-     "fixture": "capi/tests/smoke_p3prep.h:57-140 p3prep_label_encoder (_prep_encode.py:797-800, the class's own example; prep_labels_native_door.mojo:1365 UNSEEN; classical_labels_door.mojo:600 the ORDER RULE): fit [10, 30, 20, 10] -> classes_ [10, 20, 30]; transform [30, 10] -> [2, 0]; an unseen 40 refused naming it; inverse_transform [0, 2] (int32) -> [10, 30]; code 3 refused; fit_transform -> [0, 2, 1, 0]; float labels fit; +-inf labels fit; an unseen 2.5 refused; a NaN label refused; TEXT labels [b, a, B, a]: transform [b, B] -> [2, 0] (code-point order); unseen TEXT labels named as Python prints them. (The two-call sizing and the TEXT classes_ bytes stay C.)",
+     "fixture": "capi/tests/smoke_p3prep.h:57-140 p3prep_label_encoder (_prep_encode.py:797-800, the class's own example; prep_labels_native_door.mojo:1365 UNSEEN; classical_labels_door.mojo:600 the ORDER RULE): fit [10, 30, 20, 10] -> classes_ [10, 20, 30]; transform [30, 10] -> [2, 0]; an unseen 40 refused naming it; inverse_transform [0, 2] (int32) -> [10, 30]; code 3 refused naming it, int64 codes -1 and 7 refused naming them (never looked up); fit_transform -> [0, 2, 1, 0]; float labels fit; +-inf labels fit; an unseen 2.5 refused; a NaN label refused; TEXT labels [b, a, B, a]: transform [b, B] -> [2, 0] (code-point order); unseen TEXT labels named as Python prints them. (The two-call sizing and the TEXT classes_ bytes stay C.)",
      "estimator": "LabelEncoder",
      "calls": [
        {"method": "fit", "arrays": [{"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [10, 30, 20, 10]}]},
@@ -221,7 +221,9 @@
        {"method": "inverse_transform", "arrays": [{"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}],
         "expect": [{"values": [10, 30]}]},
        {"method": "inverse_transform", "arrays": [{"key": "y", "dtype": "I32", "rows": 1, "cols": 0, "data": [3]}],
-        "refusal": {"any": true}},
+        "refusal": {"text": "ValueError: mojolearn: y contains previously unseen labels: [3]"}},
+       {"method": "inverse_transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, -1, 2, 7]}],
+        "refusal": {"text": "ValueError: mojolearn: y contains previously unseen labels: [-1  7]"}},
        {"method": "fit_transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [10, 30, 20, 10]}],
         "expect": [{"values": [0, 2, 1, 0]}]},
        {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.5, -1.25, 0.5]}]},

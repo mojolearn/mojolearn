@@ -60,22 +60,22 @@
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "filter", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
+        {"name": "filter", "doc": "Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
          "note": "X is (n_timesteps, n_dim_obs) for one filter (a vector is n_timesteps x 1), or with MOJOLEARN_X_STEPS(n_timesteps) n_filters rows of n_timesteps * n_dim_obs; NaN marks a missing observation. The outputs are kept in a RESULT read by name in pykalman's shapes, decided by the member (\"rank\": \"call\"; lane doors-data D2, the deleted door statespace_door.mojo `_outputs`): one filter (n_timesteps, n_dim_state), (n_timesteps, n_dim_state, n_dim_state) and a scalar log-likelihood; n_filters filters (n_filters, n_timesteps, n_dim_state), (n_filters, n_timesteps, n_dim_state, n_dim_state) and (n_filters,).",
          "outputs": [
            {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The mean of each state given the observations up to its step; one row per (filter, step)."},
            {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "Their covariances, each n_dim_state x n_dim_state row-major in one row."}
          ]},
-        {"name": "smooth", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,m]"],
+        {"name": "smooth", "doc": "Run the Rauch-Tung-Striebel smoother over the observations X, shape (n_timesteps, n_dim_obs); a NaN marks a missing observation. Returns (smoothed_state_means, smoothed_state_covariances): the mean of the state at each step given every observation, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,m]"],
          "outputs": [
            {"name": "smoothed_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The mean of each state given every observation; one row per (filter, step)."},
            {"name": "smoothed_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "Their covariances, each n_dim_state x n_dim_state row-major in one row."}
          ]},
-        {"name": "loglikelihood", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
+        {"name": "loglikelihood", "doc": "The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation). Returns a float for one series.", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
          "outputs": [
            {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "rank": "call", "doc": "The log-likelihood of each filter's observations (one value for one filter, a float in Python)."}
          ]},
-        {"name": "filter_information", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,m]"], "python_positional": ["initial_information_vector", "initial_information_matrix"],
+        {"name": "filter_information", "doc": "Run the filter in information form (the inverse covariance and the information vector) over the observations X, shape (n_timesteps, n_dim_obs). Start from `initial_information_vector` and `initial_information_matrix` (give both or neither; by default they come from the initial state mean and covariance). Returns (information_vectors, information_matrices) after each step's update, shapes (n_timesteps, n_dim_state) and (n_timesteps, n_dim_state, n_dim_state).", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,m]"], "python_positional": ["initial_information_vector", "initial_information_matrix"],
          "note": "The two information arrays are this call's keywords, packed matrix_words into its option words: the vector's header at option 3 and the matrix's at option 0, so the vector (packed first, the positional order) appends its data after option 5 and the matrix's data follows it (core/member_schema.mojo `_put_at` grows the words; statespace_member.mojo `_info_prior` walks them in that order).",
          "params": [
            {"name": "initial_information_vector", "type": "array", "default": null, "pack": {"matrix_words": 3},
@@ -144,13 +144,13 @@
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "filter", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
+        {"name": "filter", "doc": "Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
          "note": "X is (n_timesteps, 2) for one filter, or with MOJOLEARN_X_STEPS(n_timesteps) n_filters rows of n_timesteps * 2.",
          "outputs": [
            {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The filtered means; one row per (filter, step)."},
            {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "Their covariances, n_dim_state x n_dim_state row-major in one row."}
          ]},
-        {"name": "loglikelihood", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
+        {"name": "loglikelihood", "doc": "The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation). Returns a float for one series.", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
          "outputs": [
            {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "rank": "call", "doc": "The sum of each step's Gaussian innovation term, per filter."}
          ]}
@@ -231,13 +231,13 @@
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "filter", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
+        {"name": "filter", "doc": "Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
          "note": "X is (n_timesteps, 2) for one filter, or with MOJOLEARN_X_STEPS(n_timesteps) n_filters rows of n_timesteps * 2.",
          "outputs": [
            {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The filtered means; one row per (filter, step)."},
            {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "Their covariances, n_dim_state x n_dim_state row-major in one row."}
          ]},
-        {"name": "loglikelihood", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
+        {"name": "loglikelihood", "doc": "The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation). Returns a float for one series.", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
          "outputs": [
            {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "rank": "call", "doc": "The sum of each step's Gaussian innovation term, per filter."}
          ]}
@@ -346,7 +346,7 @@
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["start_params", "method", "maxiter", "disp", "callback"],
+        {"name": "fit", "doc": "Estimate the model's variances by maximum likelihood over the series given at construction, with Nelder-Mead on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model.", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["start_params", "method", "maxiter", "disp", "callback"],
          "note": "No X and no y (the series is endog, lent by the core). The keywords pack into the fit's option words: maxiter at option 0, start_params' matrix header at options 1-3 and its float32 data after them (statespace_member.mojo `_uc_fit`).",
          "params": [
            {"name": "start_params", "type": "array", "default": null, "pack": {"matrix_words": 1},
@@ -368,7 +368,7 @@
             "kind_texts": ["", "", "", "", "", "", "", ""],
             "stage": "fit", "value": "None", "doc": "A Python callable is not supported; anything but None raises TypeError."}
          ]},
-        {"name": "predict", "op": "PREDICT", "squeeze_series": true, "python_positional": ["start", "end", "dynamic", "information_set", "signal_only"], "inputs": [],
+        {"name": "predict", "doc": "In-sample predictions and out-of-sample forecasts of the fitted model for the indices `start` to `end` (both included; negative values count from the end of the sample), as statsmodels' predict: one-step-ahead predictions inside the sample, forecasts past it. Returns float32 of shape (end - start + 1,) for one series, (n_series, end - start + 1) for several. Raises before fit.", "op": "PREDICT", "squeeze_series": true, "python_positional": ["start", "end", "dynamic", "information_set", "signal_only"], "inputs": [],
          "note": "statsmodels' UnobservedComponentsResults.predict (2026-12-15): the one-step-ahead predictions of indices start .. end INCLUSIVE; the in-sample part is the block the fit body wrote (statespace/structural.mojo `uc_fit_one`), the part past nobs runs the forecast body on the state's route (`uc_forecast_one`). Keywords: start option 0 (None 0), end option 1 with its given flag in option 2 (None: nobs - 1). dst series x (end - start + 1), sized by the member's OUTPUTS from the keywords (statespace/statespace_member.mojo `_uc_outputs`).",
          "params": [
            {"name": "start", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0},
@@ -389,7 +389,7 @@
             "kind_texts": ["TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False"],
             "stage": "call", "value": "bool", "doc": "Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same."}
          ], "output": "F32[s,h]"},
-        {"name": "forecast", "op": "PREDICT", "query": 1, "squeeze_series": true, "python_positional": ["steps", "signal_only"], "inputs": [],
+        {"name": "forecast", "doc": "Forecast the next `steps` values (at least 1) past the end of the fitted sample from each series' last filtered state, as statsmodels' forecast does. Returns float32 of shape (steps,) for one series, (n_series, steps) for several. Raises before fit.", "op": "PREDICT", "query": 1, "squeeze_series": true, "python_positional": ["steps", "signal_only"], "inputs": [],
          "note": "statsmodels' UnobservedComponentsResults.forecast (2026-12-15): predict(start=nobs, end=nobs + steps - 1), the forecast body on the state's route from each series' last filtered state (statespace/structural.mojo `uc_forecast_one`). Query 1 (statespace_member.mojo SS_QUERY_UC_FORECAST); steps option 0. dst series x steps, sized by the member's OUTPUTS.",
          "params": [
            {"name": "steps", "type": "number", "default": 1, "pack": {"option": 0},

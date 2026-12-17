@@ -41,7 +41,7 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -161,7 +161,7 @@
          ]},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -217,7 +217,7 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "n_components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -278,7 +278,7 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "n_components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -363,7 +363,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]", "python_positional": ["copy"],
          "note": "lane P3-M-XDEC: Python's inverse_transform(X, copy=True) (old mojolearn._decomp_owner), as transform's",
          "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; the input is never modified."}]},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -431,11 +431,11 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "get_covariance", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
+        {"name": "get_covariance", "doc": "The covariance the fitted factor model implies, components_.T @ components_ + diag(noise_variance_), float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: the member's derived block 1 (decomposition/xdecomp_member.mojo `_derived_fa`, the public door's MEMBER_DERIVED form) named by its query; no X; the caller sizes dst n_features_in_ x n_features_in_"},
-        {"name": "get_precision", "op": "TRANSFORM", "query": 2, "inputs": [], "output": "F32[d,d]",
+        {"name": "get_precision", "doc": "The inverse of `get_covariance`, the factor model's precision matrix, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.", "op": "TRANSFORM", "query": 2, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: the member's derived block 2 (`_derived_fa`) named by its query; no X"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -543,7 +543,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -651,7 +651,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -721,7 +721,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0, "word": 9, "unfitted": true},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0, "word": 9, "unfitted": true},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used. Lane lack-b2: Python counts the dictionary parameter's rows and needs no fit (scikit-learn's SparseCoder is stateless): the count is NEW word 9 (the dictionary's matrix header: word 8 given, 9 rows, 10 columns; core/member_names.mojo names_word), answered unfitted (names_unfitted), input_features checked against the dictionary's columns before a fit",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -793,7 +793,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -869,7 +869,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -914,9 +914,9 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+        {"name": "mahalanobis", "doc": "The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
          "note": "lane P3-M-XDEC: the squared distances (decomposition/xdecomp_member.mojo `_query_mcd` under XDECOMP_MCD_MAHALANOBIS, the public door's form) named by query 2 (`_MCD_QUERY_MAHALANOBIS`)"},
-        {"name": "get_precision", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
+        {"name": "get_precision", "doc": "The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: the fitted precision (`_derived_mcd`, the public door's MEMBER_DERIVED block 1) named by query 1; no X; dst n_features_in_ x n_features_in_"}
       ],
       "attributes": [
@@ -975,9 +975,9 @@
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:I32codes[n]", "sample_weight:F32[n]?"], "output": "F64",
          "note": "spec 2.5 Also / afam1-e2 A9: the accuracy of predict's +1 / -1 against y given as int32 (C25; old door mcd_native_door `elliptic_score`), not the member's SCORE (MinCovDet's log-likelihood). Lane parity-classic: the door's sample_weight (Python's score(X, y, sample_weight=None)) is the composed SCORE's call.weights: the weighted accuracy of core/member_host_door.mojo `_score_composed` (`_score_weights`: n entries, finite, nonnegative, a positive total), once per score call. Lane parity-classic2: before those, the door's own words (`elliptic_score` :98-108): 'y and X have different numbers of rows', 'mojolearn: sample_weight must be 1-D, got 2-D' and 'sample_weight and X have different numbers of rows' (core/member_host_door.mojo `_score_composed`, `envelope`)."},
-        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+        {"name": "mahalanobis", "doc": "The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
          "note": "lane P3-M-XDEC: as MinCovDet's (inherited in Python): query 2, the squared distances, not negated"},
-        {"name": "get_precision", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
+        {"name": "get_precision", "doc": "The fitted precision matrix, the inverse of the robust covariance, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: as MinCovDet's: query 1, the fitted precision, no X"}
       ],
       "attributes": [
@@ -1075,10 +1075,10 @@
          "note": "lane P3-M-XDEC: Python's fit_transform(X, y=None, *, normalize=True) (:945): the fit's option word 0, read by the transform of the fit",
          "params": [{"name": "normalize", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Normalize each row of the document-topic distribution to sum to one."}]},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "perplexity", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64", "python_positional": ["sub_sampling"],
+        {"name": "perplexity", "doc": "The perplexity of the document-word counts X under the fitted topics, exp(-bound / word count), a float; lower is better. With `sub_sampling=True` the document count is scaled to total_samples, as the online updates do. Raises before fit.", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64", "python_positional": ["sub_sampling"],
          "note": "lane P3-M-XDEC: Python's perplexity(X, sub_sampling=False) (:974): the member's LDA op 4 (the public door's XDECOMP_LDA_PERPLEXITY flag) named by query 1 (`_LDA_QUERY_PERPLEXITY`); sub_sampling is option word 0; total_samples is NEW word 13",
          "params": [{"name": "sub_sampling", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Scale the document count by total_samples, as the online updates do."}]},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -1169,9 +1169,9 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (old door manifold_lifecycle_native_door `manifold_ignored_target`): taken as given (any dtype), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (x_decomp/decomp_families_host_admit.mojo `manifold_ignored_y`); the member never reads it"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "reconstruction_error", "op": "SCORE", "query": 1, "inputs": [], "output": "F64",
+        {"name": "reconstruction_error", "doc": "How well the embedding keeps the geodesic distances of the training data, as scikit-learn's Isomap computes it: the Frobenius norm of the difference between the centred geodesic kernel and the embedding's kernel, divided by the number of training rows. Takes no data; returns a float. Raises before fit.", "op": "SCORE", "query": 1, "inputs": [], "output": "F64",
          "note": "lane P3-M-XDEC: Python's reconstruction_error() (old mojolearn._decomp_manifold): the member's `_iso_reconstruction_error` (the public door's XDECOMP_ISO_RECON transform) named by SCORE query 1 (`_ISO_QUERY_RECONSTRUCTION`), its scalar the call's value; no X"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -1255,7 +1255,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (x_decomp/decomp_families_host_admit.mojo `manifold_ignored_y`)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
@@ -1439,15 +1439,15 @@
          "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "input_names": {"X": "user_items"}, "python_no_y": true, "python_positional": ["show_progress"],
+        {"name": "fit", "doc": "Factor the user-item interaction matrix `user_items` (users x items; nonzero entries are interactions, their values the confidence) into user_factors_ and item_factors_ by alternating least squares for implicit feedback. Takes no y; `show_progress` is accepted and ignored. Returns the model.", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "input_names": {"X": "user_items"}, "python_no_y": true, "python_positional": ["show_progress"],
          "note": "lane P3-M-XDEC: Python's fit(user_items, show_progress=False) (old mojolearn._decomp_als): show_progress accepted, not read",
          "params": [{"name": "show_progress", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for compatibility with implicit; no progress is shown."}]},
-        {"name": "recommend", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["userid", "user_items", "N", "filter_already_liked_items"],
-         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The top item ids, at most N."},
+        {"name": "recommend", "doc": "The best `N` items for user `userid`, ranked by the dot product of the user's and the items' factors, highest first, skipping items the user already has in `user_items` when `filter_already_liked_items` is true. Returns (ids, scores): int32 item ids and their float32 scores, at most N of each. Raises before fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a negative N.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["userid", "user_items", "N", "filter_already_liked_items"],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "positions": true, "doc": "The top item ids, at most N."},
                      {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their scores."}],
          "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's recommend(userid, user_items, N=10, filter_already_liked_items=True) (old mojolearn._decomp_als) as a RESULT of two outputs, the member's `_query_als_result` (decomposition/xdecomp_member.mojo: the door's checks in its order, then the same `_query_als` body into the state's result lists, exported by name: XDECOMP_BLOCK_ALS_IDS / _SCORES); userid option 0, N option 1, filter option 2, user_items matrix_words 3 (header words 3 .. 5, its values from word 6). Needs G1 (a method keyword's matrix_words) as NMF's W / H.",
          "params": [
-           {"name": "userid", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0},
+           {"name": "userid", "type": "number", "required": true, "default": null, "truncate": true, "positions": true, "pack": {"option": 0},
             "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
             "stage": "call", "value": "int", "doc": "Row of the user."},
            {"name": "user_items", "type": "array", "required": true, "default": null, "pack": {"matrix_words": 3},
@@ -1459,12 +1459,12 @@
            {"name": "filter_already_liked_items", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Skip items with a nonzero entry in the user's row."}
          ]},
-        {"name": "similar_items", "op": "PREDICT", "query": 2, "inputs": [], "python_positional": ["itemid", "N"],
-         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The ids of the most similar items, at most N."},
+        {"name": "similar_items", "doc": "The `N` items most similar to item `itemid` by cosine similarity of their factors, most similar first. Returns (ids, scores): int32 item ids and their float32 similarities, at most N of each. Raises before fit, IndexError naming the id and the valid range for an item outside the fitted items, and for a negative N.", "op": "PREDICT", "query": 2, "inputs": [], "python_positional": ["itemid", "N"],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "positions": true, "doc": "The ids of the most similar items, at most N."},
                      {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their cosine similarities."}],
          "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's similar_items(itemid, N=10) (old mojolearn._decomp_als) as a RESULT, as recommend's; itemid option 0, N option 1.",
          "params": [
-           {"name": "itemid", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0},
+           {"name": "itemid", "type": "number", "required": true, "default": null, "truncate": true, "positions": true, "pack": {"option": 0},
             "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
             "stage": "call", "value": "int", "doc": "Row of the item."},
            {"name": "N", "type": "number", "default": 10, "truncate": true, "pack": {"option": 1},
