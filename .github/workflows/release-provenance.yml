@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # THE PUBLICATION of a release (lane old-python-release, 2026-12-08; Andrew: "DO NOT USE OLD PYTHON ONLY CODE"). What it
 # publishes is the core's C library and the Python adapter over it (`pip install mojolearn`, `import mojolearn`), packed
-# by tools/ops/capi_wheel.py and held, with SHA256SUMS, in ONE GitHub prerelease `release-candidate-<version>-<commit12>`
+# by tools/ops/capi_wheel.py and published with SHA256SUMS in the sealed prerelease `release-candidate-<version>-<commit12>`
 # that tools/release_capi.py made after the audit, the macOS smoke and the NVIDIA and AMD gates passed on those exact
 # bytes. This workflow builds nothing and verifies nothing again: it takes the candidate's files, proves they are the
 # bytes the release gated (the SHA256SUMS digest is an input; every file hashes to its line), audits them once more
@@ -72,6 +72,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$TAG" in release-candidate-*) ;; *) echo "::error::candidate_tag must be release-candidate-*"; exit 2 ;; esac
+          test "$GITHUB_REF" = "refs/tags/$TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .immutable)" = true
           mkdir -p dist
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist
           ls -la dist

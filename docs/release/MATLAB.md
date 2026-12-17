@@ -57,7 +57,7 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
 
 ## The release steps, in order
 
-1. The candidate prerelease `release-candidate-<v>-<commit12>` exists (`tools/release_capi.py` candidate: it holds
+1. The candidate prerelease `gate-inputs-<v>-<commit12>` exists (`tools/release_capi.py` candidate: it holds
    the native archives and `NATIVE-SHA256SUMS`).
 2. Orchestrator: run the workflow on that tag:
    `gh workflow run matlab-toolbox.yml --repo mojolearn/mojolearn --ref <tag> -f tag=<tag>`
@@ -65,9 +65,9 @@ check of `tools/ops/install_checks.sh` is unchanged and stays its own `install m
 3. When it is green: `gh run download <run id> --repo mojolearn/mojolearn -n mltbx-result -D <dir>` and, on the frozen
    checkout, `python3 tools/ops/verdict_table.py install --unit mltbx --run <dir> --job gh-<run id>`. The publish gate
    (`tools/release_capi.py --publish`) refuses until this row is passed, of that commit and of these native archives.
-4. Download the toolbox: `gh run download <run id> --repo mojolearn/mojolearn -n mltbx -D <dir>`, and attach
-   `mojolearn-<v>.mltbx` to the GitHub release of the version File Exchange follows:
-   `gh release upload <release tag> <dir>/mojolearn-<v>.mltbx --repo mojolearn/mojolearn`.
+4. The publish step downloads the toolbox from the successful workflow run recorded in that row.
+   It checks the tag, commit and checksum, then attaches the toolbox and its checksum file to the draft
+   before publishing the immutable prerelease.
 5. Andrew, once: on File Exchange, Publish, Connect to GitHub, choose `mojolearn/mojolearn` and GitHub Releases. Each
    later release with a `.mltbx` attached becomes a new File Exchange version.
 

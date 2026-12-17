@@ -65,7 +65,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "the release's tag (release-candidate-<version>-<commit12>): its GitHub release holds the native archives; dispatch on the same tag (--ref)"
+        description: "the release's tag (gate-inputs-<version>-<commit12>): its GitHub release holds the native archives; dispatch on the same tag (--ref)"
         required: true
       matlab_release:
         description: "the MATLAB release that builds and tests (R2023b or later, or latest); it becomes the toolbox's minimum release"
@@ -214,7 +214,7 @@ jobs:
           if command -v sha256sum > /dev/null; then (cd "$top" && sha256sum -c --quiet SHA256SUMS); else (cd "$top" && shasum -a 256 -c --quiet SHA256SUMS); fi
           echo "include=$top/include" >> "$GITHUB_OUTPUT"
           echo "lib=$top/lib" >> "$GITHUB_OUTPUT"
-      - uses: matlab-actions/setup-matlab@v2
+      - uses: matlab-actions/setup-matlab@aa8bbc7b76daa63c5d456d1430cbd6cb5b626ab4 # v2.7.0
         with:
           release: ${{ needs.guard.outputs.matlab_release }}
           cache: true
@@ -265,7 +265,7 @@ jobs:
               exit 1
             fi
           fi
-      - uses: prefix-dev/setup-pixi@v0.10.1
+      - uses: prefix-dev/setup-pixi@f00437f565399d418b0acc85936d12c1fb668347 # v0.10.1
         with:
           run-install: true
           cache: true
@@ -285,7 +285,7 @@ jobs:
           echo "stub=$stub" >> "$GITHUB_OUTPUT"
           echo "rt=$rt" >> "$GITHUB_OUTPUT"
       - name: The MATLAB adapter's forms test on real MATLAB (run_stub_forms.m over the stand-in)
-        uses: matlab-actions/run-command@v2
+        uses: matlab-actions/run-command@37b454c384483087929a3d652be474ba585a9659 # v2.4.1
         env:
           # tools/ops/adapter_forms.sh's environment for every language's forms test (the gateway opens the runtime and
           # the stand-in by full path, so no loader path is needed on macOS)
@@ -305,7 +305,7 @@ jobs:
             addpath('matlab/mojolearn/tests'); rc = run_stub_forms(); diary('off');
             assert(rc == 0, 'mojolearn:forms', 'the MATLAB forms test failed (its log: forms-${{ matrix.arch }}.log)');
       - name: The toolbox's MEX by MATLAB's mex, against the release's header (build_mojolearn('-relocatable'))
-        uses: matlab-actions/run-command@v2
+        uses: matlab-actions/run-command@37b454c384483087929a3d652be474ba585a9659 # v2.4.1
         env:
           MOJOLEARN_CAPI_DIR: ${{ steps.unpack.outputs.include }}
           ML_LOG: ${{ runner.temp }}/logs/mex-${{ matrix.arch }}.log
@@ -385,12 +385,12 @@ jobs:
           ls -l "$RUNNER_TEMP/mex"/*/
           echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
           echo "toolbox platforms: $platforms" >> "$GITHUB_STEP_SUMMARY"
-      - uses: matlab-actions/setup-matlab@v2
+      - uses: matlab-actions/setup-matlab@aa8bbc7b76daa63c5d456d1430cbd6cb5b626ab4 # v2.7.0
         with:
           release: ${{ needs.guard.outputs.matlab_release }}
           cache: true
       - name: The toolbox file (matlab/package_toolbox.m)
-        uses: matlab-actions/run-command@v2
+        uses: matlab-actions/run-command@37b454c384483087929a3d652be474ba585a9659 # v2.4.1
         env:
           ML_VERSION: ${{ needs.guard.outputs.version }}
           ML_OUT: ${{ runner.temp }}/mltbx/mojolearn-${{ needs.guard.outputs.version }}.mltbx
@@ -466,12 +466,12 @@ jobs:
         with:
           name: mltbx
           path: ${{ runner.temp }}/mltbx
-      - uses: matlab-actions/setup-matlab@v2
+      - uses: matlab-actions/setup-matlab@aa8bbc7b76daa63c5d456d1430cbd6cb5b626ab4 # v2.7.0
         with:
           release: ${{ needs.guard.outputs.matlab_release }}
           cache: true
       - name: Install the .mltbx; one fit and one predict over its own library, no MOJOLEARN_* set
-        uses: matlab-actions/run-command@v2
+        uses: matlab-actions/run-command@37b454c384483087929a3d652be474ba585a9659 # v2.4.1
         env:
           ML_MLTBX: ${{ runner.temp }}/mltbx/mojolearn-${{ needs.guard.outputs.version }}.mltbx
           ML_LOG: ${{ runner.temp }}/logs/install-${{ matrix.arch }}.log
