@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A RandomStream GIVEN AS A SEED, THROUGH THE C FUNCTIONS (core/seed_stream.mojo): `random_state=RandomStream(42)`
 gives different splits in a reproducible sequence, on one rule for every class.
 
@@ -60,7 +60,7 @@ from mojo_api.capi_extern import SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_INT, SCHEM
 from mojo_api.values import SchemaValue
 from native.parity_b_common import (
     Kw, ResultArray, pb_new, pb_free, pb_fit, pb_fit_codes, pb_call_kw, pb_call_refusal, pb_attr, pb_param,
-    pb_set_params, pb_field, pb_clone, pb_grid, pb_result, pb_state_save, pb_state_load, f64s, same_values, det_x,
+    pb_set_params, pb_field, pb_test_rows, pb_clone, pb_grid, pb_result, pb_state_save, pb_state_load, f64s, same_values, det_x,
     pb_call, pb_call_y, pb_new_refusal, pb_set_params_refusal,
 )
 from mojo_api.member import TreeValue
@@ -113,7 +113,7 @@ def _kfold_int(seed: Int) raises -> Int:
 
 
 def _split(splitter: Int, rows: Int = 12) raises -> List[Float64]:
-    return pb_field(pb_call_kw(splitter, String("split"), det_x(rows, 2, 1), rows, 2, Kw()), String("test"))
+    return pb_test_rows(pb_call_kw(splitter, String("split"), det_x(rows, 2, 1), rows, 2, Kw()))
 
 
 def _split_of(seed: Int) raises -> List[Float64]:
@@ -194,8 +194,8 @@ def test_every_splitter_draws() raises:
             var y = List[Float32](capacity=24)
             for i in range(24):  # small-loop(24 rows: two classes)
                 y.append(Float32(i % 2))
-            var a = pb_field(_split_y(h, x, y, call), String("test"))
-            var b = pb_field(_split_y(h, x, y, call), String("test"))
+            var a = pb_test_rows(_split_y(h, x, y, call))
+            var b = pb_test_rows(_split_y(h, x, y, call))
             require(not same_values(a, b), names[s] + ": two splits from one stream are the same split")
             require(_counter(rng) == 2, names[s] + ": two splits are not two draws")
         finally:
