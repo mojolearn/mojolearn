@@ -228,6 +228,40 @@ struct MselOtherTier(Copyable, Movable, Defaultable):
         self.own_score = False
 
 
+struct MselSeeded(Copyable, Movable):
+    """THE SEED OF ONE FIT (core/seed_stream.mojo EVERY FIT DRAWS): an estimator given a RandomStream fits each unit and
+    the refit with a seed of its own, drawn by the search's fit admission before any worker starts
+    (model_selection/meta_admit_search.mojo `_seeded_fits`). The words its candidate's plan holds at the places that seed
+    packs into (`at` in its NEW words, `fit_at` in its fit option words), set on that fit's plan copy (`apply`): a seed
+    packs into one or two words, so a fit pays a copy of those few words, never a construction."""
+    var at: List[Int]
+    var words: List[Float64]
+    var fit_at: List[Int]
+    var fit_words: List[Float64]
+    # the fit's whole fit option words when its seed packs into one (empty otherwise): a tree family's candidate whose
+    # option words are all 0 carries none (ensemble/meta_admit.mojo `meta_nested_carry`), so the fit takes these
+    var fit_full: List[Float64]
+
+    def __init__(out self):
+        self.at = List[Int]()
+        self.words = List[Float64]()
+        self.fit_at = List[Int]()
+        self.fit_words = List[Float64]()
+        self.fit_full = List[Float64]()
+
+    def apply(self, mut plan: MemberPlan):
+        """This fit's seed words on `plan` (a unit's or the refit's own copy of its candidate's plan)."""
+        for i in range(len(self.at)):  # small-loop(the seed's words: one or two)
+            if self.at[i] < len(plan.params):
+                plan.params[self.at[i]] = self.words[i]
+        if len(self.fit_at) > 0 and len(plan.fit_options) == 0:
+            plan.fit_options = self.fit_full.copy()  # (no option word was carried: nothing of the candidate's to keep)
+            return
+        for i in range(len(self.fit_at)):  # small-loop(the seed's fit option words: none, one or two)
+            if self.fit_at[i] < len(plan.fit_options):
+                plan.fit_options[self.fit_at[i]] = self.fit_words[i]
+
+
 struct MselSearchPlan(Movable):
     """Everything typed the search RUN reads (module note). Built by the
     caller's UNPACK; `plans[c]` is candidate c's member plan."""
@@ -344,6 +378,15 @@ struct MselSearchPlan(Movable):
     # knows every class of its fit), and the state stays the caller's (never
     # released here). Every other search: 0, the statements as before.
     var prefit: Int
+    # THE SEED OF EVERY FIT (`MselSeeded`; empty: no RandomStream given, one length test per wave unit): unit u of this
+    # RUN (candidate c, fold f: u = c * `seeded_folds` + f) fits with `seeded[seeded_from + u]`, the refit of candidate
+    # c with `seeded_refit[c]`. `seeded_from` moves by `seeded_block` per permuted target (`msel_search_run_targets`);
+    # a halving search hands each iteration its own (model_selection/msel_halving_run.mojo).
+    var seeded: List[MselSeeded]
+    var seeded_refit: List[MselSeeded]
+    var seeded_from: Int
+    var seeded_folds: Int
+    var seeded_block: Int
 
     def __init__(out self, var plans: List[MemberPlan], var masks: List[Int], x: Int, rows: Int, cols: Int, y: Int,
                  classes: Int, n_splits: Int, glue: EntryRef, metric: MetricRoute):
@@ -395,6 +438,11 @@ struct MselSearchPlan(Movable):
         self.given_dtype = MEMBER_F64
         self.other = MselOtherTier()
         self.prefit = 0
+        self.seeded = List[MselSeeded]()
+        self.seeded_refit = List[MselSeeded]()
+        self.seeded_from = 0
+        self.seeded_folds = 0
+        self.seeded_block = 0
 
 
 struct MselSearchResult(Movable):
@@ -1914,6 +1962,12 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     host_parallelize(_gather_y, used * sides)
     # 2-4. The units, wave by wave.
     var units = m * used
+    if len(plan.seeded) > 0 and (used != plan.seeded_folds or plan.seeded_from + units > len(plan.seeded)):
+        # THE SEED OF EVERY FIT: the admission drew one per (candidate, fold) of the folds its cv answers; a RUN over
+        # other folds would fit with seeds of other fits
+        raise Error("member ABI: a search given a RandomStream drew seeds for " + String(plan.seeded_folds)
+                    + " folds and " + String(len(plan.seeded) - plan.seeded_from) + " fits, and runs " + String(used)
+                    + " folds of " + String(m) + " candidates")
     var test = List[Float64](length=max(units * nsc, 1), fill=0.0)
     var train = List[Float64](length=max(units * nsc, 1), fill=0.0)
     res.fit_seconds = List[Float64](length=units, fill=0.0)
@@ -1943,6 +1997,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var c = u // used
             var f = u - c * used
             var p = plan.plans[c].copy()
+            if len(plan.seeded) > 0:
+                plan.seeded[plan.seeded_from + u].apply(p)  # THE SEED OF EVERY FIT (one length test otherwise)
             p.classes = k
             p.class_counts = plan.class_counts.copy()
             var target = plan.y
@@ -2417,6 +2473,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             _drop_kept(plan, res)
             raise Error(plan.x_refusal.copy())
         var best = plan.plans[res.best].copy()
+        if res.best < len(plan.seeded_refit):
+            plan.seeded_refit[res.best].apply(best)  # THE SEED OF EVERY FIT: the refit's, drawn after every fold's
         best.classes = k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]
@@ -2716,6 +2774,9 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
                         plan.fold_test_at.append(Int(te32[f].unsafe_ptr()))
                         plan.fold_test_n.append(len(te32[f]))
                     plan.n_splits = k
+                if len(plan.seeded) > 0:
+                    # THE SEED OF EVERY FIT: this permutation's fits, after the base target's and the earlier ones'
+                    plan.seeded_from = (t + 1) * plan.seeded_block
                 var res = _target_search(plan, y_at, n)
                 _ = len(tr32)  # keep-alive: the search read this target's folds through their addresses
                 _ = len(te32)

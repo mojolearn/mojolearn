@@ -598,6 +598,33 @@ func TestStubFormsAMatrixSampleWeightKeepsItsShape(t *testing.T) {
 	mustHave(t, recordLine(t, stubLast(t), "array sample_weight"), "dtype=F64 layout=C", "rank=1 shape=2", "sum=2")
 }
 
+// TestStubFormsARandomStreamIsGivenAsASeed (core/seed_stream.mojo): random_state takes the RandomStream itself, a
+// field of several kinds (Opt[Value]: Some(Nested(rng)), Some(Int(42))), sent as the stream's handle; SetParams too.
+func TestStubFormsARandomStreamIsGivenAsASeed(t *testing.T) {
+	rng, err := NewRandomStream(RandomStreamParams{Seed: Some(Int(42))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rng.Release()
+	handle := "handle=" + strconv.FormatInt(rng.base().state.Load(), 10)
+	kf, err := NewKFold(KFoldParams{NSplits: Some(3), Shuffle: Some(true), RandomState: Some(Nested(rng))})
+	if err != nil {
+		t.Fatalf("KFold(random_state=rng): %v", err)
+	}
+	defer kf.Release()
+	mustHave(t, recordLine(t, stubLast(t), "value random_state"), "kind=ESTIMATOR", handle)
+	fixed, err := NewKFold(KFoldParams{NSplits: Some(3), Shuffle: Some(true), RandomState: Some(Int(42))})
+	if err != nil {
+		t.Fatalf("KFold(random_state=42): %v", err)
+	}
+	defer fixed.Release()
+	mustHave(t, recordLine(t, stubLast(t), "value random_state"), "kind=INT", "integer=42")
+	if err := fixed.SetParams(Set("random_state", Nested(rng))); err != nil {
+		t.Fatalf("SetParams(random_state=rng): %v", err)
+	}
+	mustHave(t, recordLine(t, stubLast(t), "value random_state"), "kind=ESTIMATOR", handle)
+}
+
 // stubLast is the stub's record of the last estimator call (stub.last).
 func stubLast(t *testing.T) string {
 	t.Helper()

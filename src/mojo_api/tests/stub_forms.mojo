@@ -34,7 +34,7 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.estimators_generated import (
     StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
-    GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors,
+    GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold,
 )
 
 
@@ -249,6 +249,17 @@ def adapter_own_forms(mut failures: Int) raises:
     var ct = ColumnTransformer(Value.tree(ct_tree))
     check(failures, has(record_line(last_member(), "value transformers"), "kind=TREE"), "an estimator leaf in a TREE")
     _ = ct^
+    # a RandomStream given as random_state (core/seed_stream.mojo): the stream itself, as any estimator-valued
+    # parameter takes a model (a seed parameter is None, an int or a RandomStream: a Value), sent as its handle
+    var rng = RandomStream(Value.integer(42))
+    var folds = KFold(3, shuffle=True, random_state=Value.estimator(rng.core_words()))
+    check(failures, has(record_line(last_member(), "value random_state"), "kind=ESTIMATOR"),
+          "a RandomStream as random_state")
+    var fixed = KFold(3, shuffle=True, random_state=Value.integer(42))
+    check(failures, has(record_line(last_member(), "value random_state"), "kind=INT"), "an int as random_state")
+    _ = fixed^
+    _ = folds^
+    _ = rng.core_words()
     _ = pipe.core_words()
     _ = scale.core_words()
     _ = lr.core_words()

@@ -1205,6 +1205,9 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var categories = List[Int]()
     try:
         _explicit_folds(handle, folds)
+        # a RandomStream given as the estimator's seed: the carrier's admission draws one seed per fit of the base
+        # target's run and of every permutation's (core/seed_stream.mojo EVERY FIT DRAWS); one store for every call
+        member_state_find(handle)[].record.seed_runs = max(count, 0) + 1
         _carrier_fit(handle, r, List[Float64](), Int(words.unsafe_ptr()) if count > 0 else 0)
         var s = _scores(handle, False, False)
         var one = List[List[Float64]]()

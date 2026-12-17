@@ -168,6 +168,10 @@ from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec
 from model_selection.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
 )
+# a RandomStream given as the estimator's seed: the seed of every fit (`_seeded_fits`, core/seed_stream.mojo)
+from model_selection.msel_search_run import MselSeeded
+from core.seed_stream import SeedTaken, seed_draw, seed_marked
+from ensemble.ensemble_member import meta_plan_search_seeded
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV (their settings, schedule and fitted tail)
 from model_selection.meta_halving import (
     HalvingSettings, halving_serves, halving_read, halving_scoring_words, halving_resources, halving_first_count,
@@ -1712,6 +1716,118 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     return nested^
 
 
+def _seeds_named(cand_values: List[List[SchemaValue]]) -> Bool:
+    """Whether a candidate's values name a RandomStream given as a seed (core/seed_stream.mojo `seed_marked`). One
+    compare per value, once per fit."""
+    for c in range(len(cand_values)):  # small-loop(the candidates)
+        for k in range(len(cand_values[c])):  # small-loop(one candidate's named values)
+            if seed_marked(cand_values[c][k]):
+                return True
+    return False
+
+
+def _seed_pack(ne: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> MemberPlan:
+    """The NEW and fit option words a leaf candidate's plan holds for these values: `_candidate_nested`'s packing,
+    route words and carry, nothing else (no state, no lent array, no splitter)."""
+    var packed = schema_words_staged_on(ne, keys, values)
+    var plan = member_route(ne.family, ne.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    member_route_words(ne.family, ne.kind, plan, packed.words)
+    var words = List[Float64]()
+    swap(words, packed.words)
+    plan.params = words^
+    meta_nested_carry(plan, ne.family, ne.name, packed.fit_words, packed.fit_flags, packed.call_words, keys, values, 0)
+    return plan^
+
+
+def _seed_one(ne: SchemaEstimator, keys: List[String], values: List[SchemaValue], base: MemberPlan,
+              streams: List[Int], seeds: List[Int64]) raises -> MselSeeded:
+    """One fit's seed words (model_selection/msel_search_run.mojo `MselSeeded`): the candidate's values with each value
+    that names stream `streams[i]` made the integer `seeds[i]`, packed, and the words that differ from the candidate's
+    own (`base`) kept with their places."""
+    var given = values.copy()
+    for k in range(len(given)):  # small-loop(the candidate's named values)
+        if not seed_marked(given[k]):
+            continue
+        for i in range(len(streams)):  # small-loop(the streams of this fit: one or two)
+            if Int(given[k].handles[0]) == streams[i]:
+                given[k] = SchemaValue(SCHEMA_VALUE_INT, 0.0, seeds[i], String(""))
+    var unit = _seed_pack(ne, keys, given)
+    var one = MselSeeded()
+    for i in range(min(len(unit.params), len(base.params))):  # small-loop(the NEW words: a few dozen)
+        if bitcast[DType.uint64](unit.params[i]) != bitcast[DType.uint64](base.params[i]):
+            one.at.append(i)
+            one.words.append(unit.params[i])
+    var longer = len(unit.fit_options) > len(base.fit_options)
+    for i in range(len(unit.fit_options)):  # small-loop(the fit option words: a few)
+        if longer or bitcast[DType.uint64](unit.fit_options[i]) != bitcast[DType.uint64](base.fit_options[i]):
+            one.fit_at.append(i)
+            one.fit_words.append(unit.fit_options[i])
+    if len(one.fit_at) > 0:
+        one.fit_full = unit.fit_options.copy()
+    return one^
+
+
+def _seed_streams(ne: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> List[Int]:
+    """The streams one candidate's values name, in the order of its class's parameters (core/seed_stream.mojo THE
+    ORDER), each once."""
+    var streams = List[Int]()
+    for j in range(len(ne.params)):  # small-loop(the class's parameters)
+        for k in range(min(len(keys), len(values))):  # small-loop(the candidate's named values)
+            if keys[k] != ne.params[j].name or not seed_marked(values[k]):
+                continue
+            var h = Int(values[k].handles[0])
+            var seen = False
+            for i in range(len(streams)):  # small-loop(the streams found: one or two)
+                seen = seen or streams[i] == h
+            if not seen:
+                streams.append(h)
+    return streams^
+
+
+def _seeded_fits(ne: SchemaEstimator, cand_keys: List[List[String]], cand_values: List[List[SchemaValue]],
+                 slots: Int, folds: Int, runs: Int, refit: Bool, mut seeded: List[MselSeeded],
+                 mut seeded_refit: List[MselSeeded]) raises:
+    """THE SEED OF EVERY FIT (core/seed_stream.mojo EVERY FIT DRAWS) of a search over a plain estimator whose values (or
+    grid) name a RandomStream: in the order the fits would run one after another, `runs` times (permutation_test_score:
+    the base target, then each permutation; else once), each of `slots` candidate slots (candidate c = slot mod the
+    candidates: a halving search by samples has one slot per iteration and candidate, iteration-major), each of `folds`
+    folds, one draw from every stream the candidate names; then, with `refit`, one more draw from every stream any
+    candidate names (first named first), the refit seed of every candidate that names it. Each fit's words are packed
+    from the candidate's values with its seeds (`_seed_one`), on this thread, before any unit runs: the RUN only copies
+    them onto that unit's plan. Metadata only: one schema packing and one draw per fit, nothing per row."""
+    var n = len(cand_values)
+    var bases = List[MemberPlan](capacity=n)
+    var named = List[List[Int]](capacity=n)
+    for c in range(n):  # driver-loop: over the candidates (their own words, packed once)
+        bases.append(_seed_pack(ne, cand_keys[c], cand_values[c]))
+        named.append(_seed_streams(ne, cand_keys[c], cand_values[c]))
+    var taken = SeedTaken()
+    seeded = List[MselSeeded](capacity=runs * slots * folds)
+    for _ in range(runs):  # driver-loop: over the runs of one fit (permutation_test_score's targets)
+        for sl in range(slots):  # driver-loop: over the candidate slots
+            var c = sl % n
+            for _ in range(folds):  # driver-loop: over the folds (one fit each)
+                var seeds = List[Int64](capacity=len(named[c]))
+                for i in range(len(named[c])):  # small-loop(the candidate's streams: one or two)
+                    seeds.append(seed_draw(named[c][i], taken))
+                seeded.append(_seed_one(ne, cand_keys[c], cand_values[c], bases[c], named[c], seeds))
+    if not refit:
+        return
+    var streams = List[Int]()
+    var seeds = List[Int64]()
+    for c in range(n):  # small-loop(the candidates: every stream they name, first named first)
+        for i in range(len(named[c])):  # small-loop(one candidate's streams)
+            var seen = False
+            for s in range(len(streams)):  # small-loop(the streams drawn: a few)
+                seen = seen or streams[s] == named[c][i]
+            if not seen:
+                streams.append(named[c][i])
+                seeds.append(seed_draw(named[c][i], taken))
+    seeded_refit = List[MselSeeded](capacity=n)
+    for c in range(n):  # driver-loop: over the candidates (the refit's words of each)
+        seeded_refit.append(_seed_one(ne, cand_keys[c], cand_values[c], bases[c], streams, seeds))
+
+
 def _handles_live(values: List[SchemaValue]) -> Bool:
     """Whether every nested estimator handle in a candidate's named values is a live state (None, 'drop' and
     'passthrough' are no estimator). Lane w50-core (wave49-core-causes.md entry 6): was `_meta_handles_live`, which
@@ -2643,7 +2759,26 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                 scoring.codes.append(SCORER_ACCURACY if scoring.own_score == _OWN_ACCURACY
                                      else msel_scorer_code(String("r2"), False))
                 scoring.own_row = True
+        # THE SEED OF EVERY FIT (core/seed_stream.mojo EVERY FIT DRAWS): a plain estimator given a RandomStream (its own
+        # random_state, or a grid of streams) fits each (run, candidate, fold) and the refit with a seed of its own, all
+        # drawn here, before the RUN hands any unit to a worker. One compare per candidate value for every other search
+        var seeded = List[MselSeeded]()
+        var seeded_refit = List[MselSeeded]()
+        var seed_folds = 0
+        var seed_slots = len(candidates) * (settings.halving.n_iterations if settings.halving.on
+                                            and settings.halving.by_samples else 1)
+        if not meta_base and _seeds_named(cand_values):
+            seed_folds = _halving_splits(settings, entry, fit_keys, fit_values, rows)
+            _seeded_fits(ne, cand_keys, cand_values, seed_slots, seed_folds, max(record.seed_runs, 1),
+                         not settings.refit_false, seeded, seeded_refit)
         var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^, c0)
+        if len(seeded) > 0:
+            try:
+                meta_plan_search_seeded(meta_admit_handle(plan), seeded^, seeded_refit^, seed_folds,
+                                        seed_slots * seed_folds)
+            except error:
+                meta_admit_release(plan)
+                raise error^
         if swap:
             meta_renew_state(entry, plan)
         else:

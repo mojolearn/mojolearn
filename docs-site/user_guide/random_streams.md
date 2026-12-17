@@ -25,6 +25,54 @@ own id. The methods are `random`, `uniform`, `normal`, `standard_normal`, `expon
 `standard_exponential`, `gamma`, `standard_gamma`, `integers` and `permutation`. `state_dict()` and
 `load_state_dict(state)` save and restore the position in a stream.
 
+## A stream as `random_state`
+
+Every `random_state` (and `seed` or `rng`) takes a `RandomStream`, in every language:
+
+| Given | Splits of `KFold(shuffle=True, random_state=...)` |
+|---|---|
+| `None` | fresh randomness: a new split every call |
+| `42` | the same split every call |
+| `RandomStream(42)` | different splits in a reproducible sequence |
+
+```python
+rng = mojolearn.RandomStream(42)
+folds = mojolearn.KFold(n_splits=5, shuffle=True, random_state=rng)
+first = list(folds.split(X))
+second = list(folds.split(X))        # other folds; running the program again gives the same two
+```
+
+Each call that needs a seed takes one from the stream: the value `rng.integers(0, 2**31)` would have returned next. A
+split, a fit, `GaussianMixture.sample` or `train_test_split(X, random_state=rng)` moves the stream on by one call. A
+call that raises has still used its seed. The seeds are the same on the CPU and on Apple, NVIDIA and AMD GPUs.
+
+Inside `GridSearchCV`, `RandomizedSearchCV`, the halving searches, `cross_validate`, `cross_val_score`,
+`cross_val_predict`, `validation_curve`, `learning_curve` and `permutation_test_score`, an estimator given a stream draws
+a new seed for every fit, as scikit-learn's clones do from a shared generator. The folds' seed comes first, then one seed
+per fit in the order the fits would run one after another (candidate, then fold), then the refit's. All of them are drawn
+before any work starts, so the result does not depend on `n_jobs`. An integer gives every fit the same seed. A clone
+shares its original's stream. A saved model holds the last seed as an integer, not the stream.
+
+Threads may share one stream: each call gets its own place in the sequence, in the order the calls arrive, and no seed
+is lost or handed out twice. For a result that does not depend on timing, give each thread its own stream id:
+`RandomStream(42, stream=i)`. An estimator keeps its stream alive, so the stream may be closed once it is given.
+
+Every language takes the stream object itself where it takes the integer. Go, Rust and Mojo write `random_state` as a
+value of several kinds:
+
+```go
+folds, err := mojolearn.NewKFold(mojolearn.KFoldParams{Shuffle: mojolearn.Some(true),
+	RandomState: mojolearn.Some(mojolearn.Nested(rng))})
+```
+
+```rust
+let folds = KFold::builder().shuffle(true).random_state(&rng).build()?;
+```
+
+```mojo
+var folds = KFold(5, shuffle=True, random_state=Value.estimator(rng.core_words()))
+```
+
 ## Sobol and Halton points
 
 ```python
