@@ -680,9 +680,14 @@ static char *ml_utf8(const mxArray *a, const char *what, size_t *len) {
 #endif
 }
 
+/* A NUL-ended text the core reads up to its NUL (a name, a key, a path, a callable's description): one holding char(0)
+ * is refused, never cut there in silence (a text VALUE holding one travels as a TREE leaf with its length instead:
+ * ml_value_of). */
 static char *ml_text(const mxArray *a, const char *what) {
     size_t len = 0;
-    return ml_utf8(a, what, &len);
+    char *s = ml_utf8(a, what, &len);
+    if (memchr(s, '\0', len) != NULL) ml_fail("%s holds a NUL character", what);
+    return s;
 }
 
 /* `n` UTF-8 bytes as a MATLAB char row (invalid bytes as U+FFFD). */
@@ -784,7 +789,13 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
         }
         parts[i] = ml_utf8(e, what, &lens[i]);
         if (memchr(parts[i], '\0', lens[i]) != NULL) {
-            ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", what);
+            if (labels) ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", what);
+            /* a keyword's texts: NULL, and the caller sends the cell as a TREE list of TEXT leaves with their lengths
+             * (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it */
+            for (size_t k = 0; k <= i; k++) mxFree(parts[k]);
+            mxFree(parts);
+            mxFree(lens);
+            return NULL;
         }
         bytes += lens[i] + 1;
     }
@@ -2135,8 +2146,24 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         /* lane adopt-r-matlab (core-forms B5): ONE text, UNTYPED: the core makes it a list of one where the parameter's
          * type takes texts and not a str (get_feature_names_out's input_features). (Deleted: that rule here, read from
          * the value type.) */
+        size_t len = 0;
+        char *s = ml_utf8(v, key, &len);
+        if (memchr(s, '\0', len) != NULL) {
+            /* a TEXT value ends at its NUL, so a char row holding char(0) was cut there in silence: it travels as ONE
+             * TREE of one TEXT leaf with its length (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python
+             * sends it; the core takes it where it can (a tokenizer's text) and refuses it in its own words elsewhere */
+            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+            ml_tree_leaf_text(&t, ml_tree_slot(&t), s, len);
+            mxFree(s);  /* (copied into the tree's texts) */
+            out->kinds[i] = MOJOLEARN_VALUE_TREE;
+            out->integers[i] = t.n;
+            out->handles[i] = t.words;
+            out->tuples[i] = t.numbers;
+            out->texts[i] = t.texts;
+            return;
+        }
         out->kinds[i] = MOJOLEARN_VALUE_TEXT | MOJOLEARN_VALUE_UNTYPED;
-        out->texts[i] = ml_text(v, key);
+        out->texts[i] = s;
         return;
     }
     if (mxIsCell(v)) {
@@ -2185,8 +2212,22 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             return;
         }
         int64_t count = 0;
+        char *packed = ml_pack_texts(v, key, &count, NULL, 0);
+        if (packed == NULL) {
+            /* a text holding a NUL byte (which would end it in the TEXTS form): the cell travels as ONE TREE, a list of
+             * TEXT leaves each with its length (ml_tree_node), as Python sends it; the core takes it where it can (a
+             * tokenizer's encode_batch) and refuses it in its own words elsewhere */
+            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+            ml_tree_node(&t, v, key);
+            out->kinds[i] = MOJOLEARN_VALUE_TREE;
+            out->integers[i] = t.n;
+            out->handles[i] = t.words;
+            out->tuples[i] = t.numbers;
+            out->texts[i] = t.texts;
+            return;
+        }
         out->kinds[i] = MOJOLEARN_VALUE_TEXTS;
-        out->texts[i] = ml_pack_texts(v, key, &count, NULL, 0);
+        out->texts[i] = packed;
         out->integers[i] = count;
         return;
     }
