@@ -176,6 +176,17 @@ from checks.numerics import (
     identical_div,
     identical_mul,
 )
+from ensemble.best_first import (
+    BESTFIRST_SAB_FIFO,
+    BESTFIRST_SAB_NONE,
+    BESTFIRST_SAB_NO_BUDGET,
+    BESTFIRST_SAB_TIE_MAX_IDX,
+    BESTFIRST_SAB_UNSCALED_KEY,
+    BestFirstHeap,
+    BestFirstRecord,
+    bestfirst_before,
+    frontier_key,
+)
 from core.philox import launch_uniform_int
 from xtrees.common.label_bounds_host import weighted_label
 from xtrees.common.weight_scan_device import device_label_bounds, device_scan_weights, weighted_labels_kernel
@@ -418,55 +429,13 @@ def max_nodes(max_depth: Int32) -> Int:
 # ==========================================================================
 
 
-comptime BESTFIRST_SAB_NONE: Int32 = 0
-"""No sabotage. The shipping value."""
-
-comptime BESTFIRST_SAB_FIFO: Int32 = 1
-"""Order the frontier by arrival instead of by improvement -- what an implementation
-that kept cuML's deque and only added the leaf budget would build. The mode
-becomes cuML's `max_leaves` under sklearn's name, so the TREE must move on
-any fixture where the best node is not the oldest. DEVIATION 466's gate."""
-
-comptime BESTFIRST_SAB_TIE_MAX_IDX: Int32 = 2
-"""Invert the third arm of the tie rule: on an equal key, the GREATER node
-id wins. DEVIATION 468's gate -- the pop order must move on a frontier
-carrying two equal keys, and it must NOT move on one that carries none."""
-
-comptime BESTFIRST_SAB_UNSCALED_KEY: Int32 = 3
-"""Key on the raw gain, dropping DEVIATION 467's `count / total` factor --
-which is what "just use best_metric_val" would build. The order must move
-whenever two frontier nodes of different sizes are ranked against each
-other. DEVIATION 467's gate."""
-
-comptime BESTFIRST_SAB_NO_BUDGET: Int32 = 4
-"""Ignore the leaf budget at pop time. The LEAF COUNT must move: this is the
-arm that proves `max_leaf_nodes` is spent one pop at a time rather than
-merely accepted."""
-
-
-def frontier_key(gain: Float32, count: Int32, total: Int32) -> Float32:
-    """sklearn's `improvement` for a split, as DEVIATION 467 derives it.
-
-    `(count / total) * gain`, every operation a pinned primitive so the
-    number and every comparison on it are bit-identical on Apple, NVIDIA and
-    AMD under IDENTICAL. Computed on the HOST, where the pins matter for the
-    same reason they matter in a kernel: the host CPU is a different CPU on
-    each vendor's box.
-
-    A degenerate node (`count <= 0`, or an empty tree) keys at `+0.0`; it
-    cannot reach the frontier anyway, because a split over no rows is never
-    valid.
-    """
-    if count <= 0 or total <= 0:
-        return Float32(0.0)
-    var q = identical_div(
-        ftz(Float32(Int(count))), ftz(Float32(Int(total)))
-    )
-    return ftz(identical_mul(ftz(q), ftz(gain)))
+# The planted faults `BESTFIRST_SAB_*`, the key `frontier_key`, the tie rule `bestfirst_before` and the heap are
+# ONE BODY with the RandomForest / DecisionTree builder's best-first growth: ensemble/best_first.mojo (imported
+# above; this module's importers keep reading the names from here).
 
 
 @fieldwise_init
-struct FrontierRecord(ImplicitlyCopyable, Movable):
+struct FrontierRecord(BestFirstRecord):
     """One searched, splittable node waiting to be expanded.
 
     `FrontierRecord` (`_tree.pyx:341-357`), minus the members this implementation does
@@ -501,35 +470,21 @@ struct FrontierRecord(ImplicitlyCopyable, Movable):
         self.key = copy.key
         self.tree_id = copy.tree_id
 
+    @always_inline
+    def bf_key(self) -> Float32:
+        return self.key
 
-def bestfirst_before(
-    a: FrontierRecord, b: FrontierRecord, sabotage: Int32
-) -> Bool:
-    """Whether `a` is popped before `b`. DEVIATION 468's total order.
+    @always_inline
+    def bf_gain(self) -> Float32:
+        return Float32(self.split.best_metric_val)
 
-    Greater `key`; then smaller `tree_id`; then smaller `idx`. The last two
-    are unique across the frontier, so this never returns False both ways
-    for distinct records and the heap's layout is unobservable.
-    """
-    var ka = a.key
-    var kb = b.key
-    if sabotage == BESTFIRST_SAB_FIFO:
-        # No key at all: arrival order, which for node ids allocated in
-        # expansion order is exactly `idx` ascending.
-        ka = Float32(0.0)
-        kb = Float32(0.0)
-    elif sabotage == BESTFIRST_SAB_UNSCALED_KEY:
-        ka = a.split.best_metric_val
-        kb = b.split.best_metric_val
-    if ka > kb:
-        return True
-    if ka < kb:
-        return False
-    if a.tree_id != b.tree_id:
-        return a.tree_id < b.tree_id
-    if sabotage == BESTFIRST_SAB_TIE_MAX_IDX:
-        return a.item.idx > b.item.idx
-    return a.item.idx < b.item.idx
+    @always_inline
+    def bf_tree(self) -> Int32:
+        return self.tree_id
+
+    @always_inline
+    def bf_node(self) -> Int:
+        return Int(self.item.idx)
 
 
 struct NodeQueue[dtype: DType](Movable):
@@ -550,9 +505,9 @@ struct NodeQueue[dtype: DType](Movable):
     var head: Int
     """Index of the front of `work_items`; everything below it is popped."""
 
-    var frontier: List[FrontierRecord]
+    var frontier: BestFirstHeap[FrontierRecord]
     """DEVIATION 466's BEST-FIRST frontier, a binary max-heap under
-    `bestfirst_before`. EMPTY AND UNTOUCHED unless `params.max_leaf_nodes`
+    `bestfirst_before` (ensemble/best_first.mojo, the one body). EMPTY AND UNTOUCHED unless `params.max_leaf_nodes`
     selects the mode, which is what makes the default fit bit-unchanged:
     `pop`, `push` and `is_expandable` never read it."""
 
@@ -605,7 +560,7 @@ struct NodeQueue[dtype: DType](Movable):
         self.node_instances.append(InstanceRange(row_base, sampled_rows))
         self.work_items = List[NodeWorkItem]()
         self.head = 0
-        self.frontier = List[FrontierRecord]()
+        self.frontier = BestFirstHeap[FrontierRecord]()
         self.total_rows = sampled_rows
         self.bf_sabotage = BESTFIRST_SAB_NONE
         if self.is_expandable(self.tree.sparsetree[0], 0):
@@ -831,51 +786,6 @@ struct NodeQueue[dtype: DType](Movable):
             self.head += 1
         return out^
 
-    def _heap_swap(mut self, a: Int, b: Int):
-        """One swap, through two LOCAL COPIES rather than two live element
-        references. `FrontierRecord` is a handful of scalars, so the copies
-        are free, and taking one mutable reference into a `List` at a time
-        is the rule this file follows everywhere else."""
-        var ra = self.frontier[a]
-        var rb = self.frontier[b]
-        self.frontier[a] = rb
-        self.frontier[b] = ra
-
-    def _heap_up(mut self, start: Int):
-        """Sift `start` toward the root. `std::push_heap`'s half."""
-        var i = start
-        while i > 0:
-            var parent = (i - 1) // 2
-            var ri = self.frontier[i]
-            var rp = self.frontier[parent]
-            if not bestfirst_before(ri, rp, self.bf_sabotage):
-                return
-            self._heap_swap(i, parent)
-            i = parent
-
-    def _heap_down(mut self, start: Int):
-        """Sift `start` toward the leaves. `std::pop_heap`'s half."""
-        var i = start
-        var n = len(self.frontier)
-        while True:
-            var l = 2 * i + 1
-            var r = l + 1
-            var best = i
-            if l < n:
-                var rl = self.frontier[l]
-                var rb = self.frontier[best]
-                if bestfirst_before(rl, rb, self.bf_sabotage):
-                    best = l
-            if r < n:
-                var rr = self.frontier[r]
-                var rb2 = self.frontier[best]
-                if bestfirst_before(rr, rb2, self.bf_sabotage):
-                    best = r
-            if best == i:
-                return
-            self._heap_swap(i, best)
-            i = best
-
     def bestfirst_admit(
         mut self, item: NodeWorkItem, split: Split, tree_id: Int32
     ) -> Bool:
@@ -896,7 +806,7 @@ struct NodeQueue[dtype: DType](Movable):
             item.instances.count,
         ):
             return False
-        self.frontier.append(
+        self.frontier.push(
             FrontierRecord(
                 item,
                 split,
@@ -906,9 +816,9 @@ struct NodeQueue[dtype: DType](Movable):
                     self.total_rows,
                 ),
                 tree_id,
-            )
+            ),
+            self.bf_sabotage,
         )
-        self._heap_up(len(self.frontier) - 1)
         return True
 
     def bestfirst_pop(mut self) raises -> FrontierRecord:
@@ -927,14 +837,7 @@ struct NodeQueue[dtype: DType](Movable):
                 + " leaves against max_leaf_nodes "
                 + String(self.params.max_leaf_nodes)
             )
-        var best = self.frontier[0]
-        var last = len(self.frontier) - 1
-        var moved = self.frontier[last]
-        self.frontier[0] = moved
-        _ = self.frontier.pop()
-        if len(self.frontier) > 0:
-            self._heap_down(0)
-        return best
+        return self.frontier.pop(self.bf_sabotage)
 
     def bestfirst_expand(
         mut self, item: NodeWorkItem, split: Split
