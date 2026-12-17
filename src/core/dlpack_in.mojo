@@ -33,6 +33,7 @@ CARE: once per array per public call (a handful of word reads, at most eight axe
 """
 from core.admission_array import ADMIT_LAYOUT_STRIDED, ADMIT_STRIDED_WORDS, admission_item_bytes
 from core.device_route import VENDOR_CUDA, VENDOR_HIP, DEVICE_ARRAY_WORDS
+from core.checked_size import checked_mul  # lane w461 (safe input): a tensor's count and strides cannot wrap
 
 #: capi MOJOLEARN_LAYOUT_DEVICE (core/member_host_door.mojo MEMBER_LAYOUT_DEVICE, restated: that module imports this
 #: one's neighbours)
@@ -129,12 +130,17 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
         raise Error("TypeError: a DLPack tensor on " + _device_words(device_type))
     var words = _I64P(unsafe_from_address=dst)
     var count = 1
+    var span = 1  # lane w461: the compact strides' product below (an extent 0 counted as 1)
     var sp = _I64P(unsafe_from_address=shape)
     for a in range(rank):  # small-loop(the tensor's axes: at most 8)
         var extent = Int(sp[a])
         if extent < 0:
             raise Error("ValueError: a DLPack tensor with the negative extent " + String(extent))
-        count *= extent
+        # lane w461 (safe input): the element count (a wrapped one passed the NULL data test) and the compact strides
+        # written below cannot wrap; once per tensor, in this same loop over the axes
+        count = checked_mul(count, extent, "a DLPack tensor's extents")
+        span = checked_mul(span, max(extent, 1), "a DLPack tensor's extents")
+    _ = checked_mul(span, item, "a DLPack tensor's byte count")
     if data == 0 and count > 0:
         raise Error("ValueError: a DLPack tensor of " + String(count) + " elements with a NULL data pointer")
     # nothing is written before every refusal above: the words now
