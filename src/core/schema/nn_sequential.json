@@ -500,7 +500,7 @@
          "arrays": [
            {"name": "lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "Each sample's number of valid steps (float32, float64 and float16 models alike).", "doc": "Each sample's number of valid steps, (n_samples,); left out, every step is valid."},
            {"name": "target_lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "'ctc': each target sequence's length.", "doc": "With loss 'ctc': each target sequence's number of labels, (n_samples,)."},
-           {"name": "graph", "role": "input", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "rank": 2, "optional": true, "note": "The edge index (2, E) the graph layers read.", "doc": "The graph's edge index, integer (2, n_edges): source and target node of each edge, for the graph layers."},
+           {"name": "graph", "role": "input", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "rank": 2, "optional": true, "positions": true, "note": "The edge index (2, E) the graph layers read: node positions in the state's index base, as GCNConv's edge_index (nn_graph_layers.json).", "doc": "The graph's edge index, integer (2, n_edges): source and target node positions of each edge (rows of X), counted from this language's first index, for the graph layers."},
            {"name": "graph_weight", "role": "input", "dtypes": ["F32", "F64", "F16"], "rank": 1, "optional": true, "note": "One weight per edge (gcn_conv).", "doc": "One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1."},
            {"name": "validation_data", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": [1, 8], "optional": true, "variadic": true, "note": "(X, y) or (X, y, lengths) evaluated after every epoch.", "doc": "A held-out (X, y) or (X, y, lengths) whose loss is evaluated after every epoch."}
          ],
@@ -522,7 +522,7 @@
          "python_tuple_keyword": {"graph": ["graph", "graph_weight"]}, "python_positional": ["lengths", "dtype", "graph"],
          "arrays": [
            {"name": "lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "Each sample's number of valid steps (float32, float64 and float16 models alike).", "doc": "Each sample's number of valid steps, (n_samples,); left out, every step is valid."},
-           {"name": "graph", "role": "input", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "rank": 2, "optional": true, "note": "The edge index (2, E).", "doc": "The graph's edge index, integer (2, n_edges), for the graph layers."},
+           {"name": "graph", "role": "input", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "rank": 2, "optional": true, "positions": true, "note": "The edge index (2, E): node positions in the state's index base, as GCNConv's edge_index (nn_graph_layers.json).", "doc": "The graph's edge index, integer (2, n_edges): source and target node positions of each edge, counted from this language's first index, for the graph layers."},
            {"name": "graph_weight", "role": "input", "dtypes": ["F32", "F64", "F16"], "rank": 1, "optional": true, "note": "One weight per edge.", "doc": "One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1."}
          ],
          "params": [
@@ -531,7 +531,7 @@
          "python_tuple_keyword": {"graph": ["graph", "graph_weight"]}, "python_positional": ["lengths", "dtype", "graph"],
          "arrays": [
            {"name": "lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "Each sample's number of valid steps (float32, float64 and float16 models alike).", "doc": "Each sample's number of valid steps, (n_samples,); left out, every step is valid."},
-           {"name": "graph", "role": "input", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "rank": 2, "optional": true, "note": "The edge index (2, E).", "doc": "The graph's edge index, integer (2, n_edges), for the graph layers."},
+           {"name": "graph", "role": "input", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "rank": 2, "optional": true, "positions": true, "note": "The edge index (2, E): node positions in the state's index base, as GCNConv's edge_index (nn_graph_layers.json).", "doc": "The graph's edge index, integer (2, n_edges): source and target node positions of each edge, counted from this language's first index, for the graph layers."},
            {"name": "graph_weight", "role": "input", "dtypes": ["F32", "F64", "F16"], "rank": 1, "optional": true, "note": "One weight per edge.", "doc": "One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1."}
          ],
          "params": [
