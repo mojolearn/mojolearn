@@ -1553,3 +1553,6 @@ checks/native_tests/trees_multi_output_device.mojo	ensemble/sabotage/trees_multi
 # mixture-full-precisions: mixture/full_precisions.mojo gmm_full_precisions writes a diag factor one place off the diagonal (both columns); GaussianMixture.sample of a covariance_type 'diag' fit
 # C smoke: conformance.cases p3mix_option_route_diag checks the draws' components and finiteness only (a zero diagonal factor gives infinite rows there)
 checks/native_tests/mixture_full_precisions.mojo	mixture/sabotage/full_precisions_diag_transposed.patch
+# als-id-range: x_decomp/als_run.mojo als_id_check lets an id equal to the row count through (both columns); AlternatingLeastSquares.recommend / similar_items
+# C smoke: conformance.cases p3xdec_als_queries (itemid 100000, -1, userid 12) does not catch it (no id equal to the row count)
+checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_id_range_last_row.patch
