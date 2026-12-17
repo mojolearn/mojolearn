@@ -7664,7 +7664,18 @@ def _rows(slot: _SlotPtr, call: _CallPtr, name: String) raises -> VoteRows:
     if not call[].x.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + name + " member reads X as a dense host float32 view")
     if not _index_given(call):
-        return VoteRows(call[].x.data, call[].x.rows, call[].x.cols)
+        if call[].scope == MEMBER_SCOPE_NONE:
+            return VoteRows(call[].x.data, call[].x.rows, call[].x.cols)
+        # (2026-12-17) THE CALLER'S SCOPE ON A PREDICT BY VIEW: the caller's X, its resident scope and X's pin offered
+        # on every nested call (xtrees/trees_meta_vote_run.mojo `vote_rows_point`), as the fit offers them
+        # (`_offer_scope`), under the same ONE TAKER PER REFERENCE rule; was: no scope, so a member that keeps X
+        # resident uploaded it again on every predict, predict_proba and score inside the caller's scope. Outside
+        # every scope: the one compare above
+        call[].pin_kept = 0
+        var view_pin = call[].pin if _one_cache(slot) else 0
+        var view_took = Int(UnsafePointer(to=call[].pin_kept)) if view_pin != 0 else 0
+        return VoteRows(call[].x.data, call[].x.rows, call[].x.cols, 0, call[].x.rows, call[].scope, view_pin,
+                        view_took)
     if not call[].row_index.dense_host(MEMBER_I32):
         raise Error("TypeError: a " + name + " member reads its row index as dense host int32 row numbers")
     call[].pin_kept = 0
@@ -7677,8 +7688,9 @@ def _rows(slot: _SlotPtr, call: _CallPtr, name: String) raises -> VoteRows:
 
 
 def _rows_again(x: Int, base_rows: Int, d: Int, index: Int, n: Int, scope: Int, pin: Int, took: Int) -> VoteRows:
-    """`VoteRows` rebuilt from its words inside a host task (a closure captures plain words only)."""
-    if index == 0:
+    """`VoteRows` rebuilt from its words inside a host task (a closure captures plain words only); rows by view keep
+    their scope and pin too (`_rows`)."""
+    if index == 0 and scope == MEMBER_SCOPE_NONE:
         return VoteRows(x, n, d)
     return VoteRows(x, base_rows, d, index, n, scope, pin, took)
 

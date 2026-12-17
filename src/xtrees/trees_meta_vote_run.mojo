@@ -150,9 +150,8 @@ struct VoteRows(Movable):
 
     def member_rows(self, j: Int) -> VoteRows:
         """The rows member j's call reads: these rows, and under `took_each`
-        its own answer byte (`took + j`). A few words, no allocation."""
-        if self.index == 0:
-            return VoteRows(self.x, self.n, self.d)
+        its own answer byte (`took + j`). A few words, no allocation. (2026-12-17)
+        Rows read by view keep the caller's scope and pin too (`vote_rows_point`)."""
         var r = VoteRows(self.x, self.base_rows, self.d, self.index, self.n, self.scope, self.pin, self.took)
         if self.took_each and self.took != 0:
             r.took = self.took + j
@@ -161,9 +160,18 @@ struct VoteRows(Movable):
 
 def vote_rows_point(mut call: MemberCall, rows: VoteRows):
     """Point `call` at `rows` (THE INDEXED ROWS: the base, the row index, the
-    scope and the offered pin)."""
+    scope and the offered pin). (2026-12-17) Rows read BY VIEW that carry the
+    caller's resident scope (a meta estimator's predict, predict_proba or
+    score on the caller's own X: ensemble/ensemble_member.mojo `_rows`) hand
+    the member the scope and the offered pin, as its fit is handed them, so a
+    member that keeps X resident finds the caller's X in the scope; rows with
+    no scope (a gathered or built block of this call) change nothing (one
+    compare per member call)."""
     if rows.index == 0:
         call.x = MemberMatrix(rows.x, rows.n, rows.d)
+        if rows.scope != MEMBER_SCOPE_NONE:
+            call.scope = rows.scope
+            call.pin = rows.pin
         return
     call.x = MemberMatrix(rows.x, rows.base_rows, rows.d)
     call.row_index = MemberMatrix(rows.index, rows.n, 1, MEMBER_I32)
@@ -174,7 +182,7 @@ def vote_rows_point(mut call: MemberCall, rows: VoteRows):
 def vote_rows_call(plan: MemberPlan, operation: Int, mut call: MemberCall, rows: VoteRows) raises:
     """One member call over `rows`; an offered pin's answer is read whether
     the call returns or raises (THE PIN RULE)."""
-    if rows.index == 0 or call.pin == 0:
+    if call.pin == 0:
         _ = member_call(plan.member, operation, call)
         return
     try:
