@@ -1740,9 +1740,9 @@ def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: 
     try:
         noticed = _state_fit_result(entry, call, query, sparse, keys, values, kept)
     except error:
-        member_seed_end(run, True)
+        member_seed_end(run)
         raise error^
-    member_seed_end(run, False)
+    member_seed_end(run)
     return noticed
 
 

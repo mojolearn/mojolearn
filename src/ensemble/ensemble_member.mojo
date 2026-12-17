@@ -239,6 +239,7 @@ from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
+from model_selection.msel_search_run import MselSeeded  # the seed of every fit (core/seed_stream.mojo)
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV, iterations of the one search RUN
 from model_selection.msel_halving_run import (
     msel_halving_at, msel_halving_run, msel_halving_length, msel_halving_fitted_at, msel_halving_slot,
@@ -716,6 +717,12 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # Lane mf-r9d: THE SEARCH KIND's other numeric_mode tier
     # (`meta_plan_metric_other`; core/msel_search_run.mojo `MselOtherTier`).
     var other: MselOtherTier
+    # THE SEARCH KIND's seed of every fit (`meta_plan_search_seeded`; model_selection/msel_search_run.mojo
+    # `MselSeeded`; empty: no RandomStream given), copied into the state NEW makes from it.
+    var seeded: List[MselSeeded]
+    var seeded_refit: List[MselSeeded]
+    var seeded_folds: Int
+    var seeded_block: Int
     # Lane mf-meta5: THE RFE KIND's x_prep image (the rounds' programs, `meta_plan_rfe`; the admission
     # pins its selection) and the words its first round raises (empty: none).
     var rfe_run: ClsRunPlan
@@ -799,6 +806,10 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.label_words = List[String]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
+        self.seeded = List[MselSeeded]()
+        self.seeded_refit = List[MselSeeded]()
+        self.seeded_folds = 0
+        self.seeded_block = 0
         self.rfe_run = ClsRunPlan(entry_ref_unresolved(), False, False, False, False, False)
         self.refusal = String("")
         self.refusal_late = False
@@ -833,7 +844,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV9", 9]  # V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV10", 10]  # V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1429,6 +1440,27 @@ def meta_plan_search_labels(handle: Int, cluster: EntryRef, var label_words: Lis
         shared_slot_unlock(lock)
 
 
+def meta_plan_search_seeded(handle: Int, var seeded: List[MselSeeded], var refit: List[MselSeeded], folds: Int,
+                            block: Int) raises:
+    """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_seeded_fits`): the seed of
+    every fit of an estimator given a RandomStream (model_selection/msel_search_run.mojo `MselSeeded`): one per
+    (candidate, fold) of each run, `folds` folds a candidate and `block` fits a run, then one refit seed per candidate;
+    copied into every state NEW makes from the plan. Written only for a search given a stream (a plan is one
+    admission's, so it starts empty)."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=address)
+        entry[].seeded = seeded^
+        entry[].seeded_refit = refit^
+        entry[].seeded_folds = folds
+        entry[].seeded_block = block
+    finally:
+        shared_slot_unlock(lock)
+
+
 def meta_plan_search_x_refusal(handle: Int, var words: String) raises:
     """UNPACK (THE SEARCH KIND's fit caller, lane gs-fix-3): X holds a NaN
     or an infinity; `words` are check_array's words for it, copied into every
@@ -1950,6 +1982,11 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var x_refusal: String
     # Lane mf-r9d: the search's other numeric_mode tier (`MselOtherTier`).
     var other: MselOtherTier
+    # The search's seed of every fit (`MetaPlanSlot.seeded`; empty: no RandomStream given).
+    var seeded: List[MselSeeded]
+    var seeded_refit: List[MselSeeded]
+    var seeded_folds: Int
+    var seeded_block: Int
     # Lane mf-msel5, THE CV TOOLS: the kept unit states (owned; 0: a failed
     # fit), each unit's candidate (its plan in `base_plans`), and their
     # handles as export words (META_BLOCK_FOLDS).
@@ -2102,6 +2139,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.label_words = List[String]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
+        self.seeded = List[MselSeeded]()
+        self.seeded_refit = List[MselSeeded]()
+        self.seeded_folds = 0
+        self.seeded_block = 0
         self.fold_states = List[Int]()
         self.fold_owner = List[Int]()
         self.fold_words = List[Int64]()
@@ -2155,7 +2196,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV18", 18, "meta", _CHUNK, _INDEX_SPAN]  # V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV19", 19, "meta", _CHUNK, _INDEX_SPAN]  # V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2577,6 +2618,10 @@ def _new(call: _CallPtr) raises:
         slot[].label_words = entry[].label_words.copy()
         slot[].x_refusal = entry[].x_refusal.copy()
         slot[].other = entry[].other.copy()
+        slot[].seeded = entry[].seeded.copy()  # (empty lists for a search given no RandomStream)
+        slot[].seeded_refit = entry[].seeded_refit.copy()
+        slot[].seeded_folds = entry[].seeded_folds
+        slot[].seeded_block = entry[].seeded_block
         slot[].rfe_run = entry[].rfe_run
         slot[].refusal = entry[].refusal.copy()
         slot[].refusal_late = entry[].refusal_late
@@ -5546,6 +5591,12 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     plan.label_words = slot[].label_words.copy()
     plan.x_refusal = slot[].x_refusal.copy()
     plan.other = slot[].other.copy()  # lane mf-r9d: the other numeric_mode tier
+    if len(slot[].seeded) > 0:
+        # THE SEED OF EVERY FIT (core/seed_stream.mojo): an estimator given a RandomStream (one length test otherwise)
+        plan.seeded = slot[].seeded.copy()
+        plan.seeded_refit = slot[].seeded_refit.copy()
+        plan.seeded_folds = slot[].seeded_folds
+        plan.seeded_block = slot[].seeded_block
     # THE SPLITTER CV and a user's index list (lane mf-search4b item 6): the
     # folds of this fit's rows, as Stacking's and Calibrated's (`_split_folds`;
     # the user's are the entry's typed folds), handed to the RUN.
@@ -5624,6 +5675,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].words[at + HALVING_BY_SAMPLES] == 0.0:
             best_slot += rows_iter[res.best] * Int(slot[].words[at + HALVING_CANDIDATES])
     var best = slot[].base_plans[best_slot].copy()
+    if best_slot < len(slot[].seeded_refit):
+        slot[].seeded_refit[best_slot].apply(best)  # (the refitted best's plan holds the seed its refit ran with)
     best.classes = k
     best.class_counts = plan.class_counts.copy()
     slot[].plans = [best.copy()]
@@ -9610,7 +9663,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV18) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV9) here, the member state
+# (MojolearnEnsembleMemberStoreV19) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV10) here, the member state
 # table (MojolearnMemberStateTableV23), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
