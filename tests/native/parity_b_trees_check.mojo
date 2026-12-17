@@ -51,7 +51,8 @@ xtrees_shap_interactions_check.mojo. X = [[.25, -1], [.75, 1], [NaN, 0], [.5, Na
                                fits with sample_weight additive too (a bootstrap forest: the draws' counts; a
                                decision tree, an ExtraTrees forest and a weighted classifier: each node's summed
                                weights, also from the saved file); all weights equal give the unweighted fit's
-                               values; a HostForest made from arrays is refused in the explainer's words
+                               values; a RandomForestRegressor.from_arrays (was HostForest) is refused in the
+                               explainer's words
                                without n_node_samples and answers the hand values with them; counts that do not sum,
                                are no whole numbers or are too few refused; a weighted ExtraTrees bootstrap that draws
                                one heavy row several times: every root cover the hand value of its draws, additive;
@@ -81,7 +82,7 @@ from native.parity_b_common import (
 # TreeExplainer's refusal of a model without node counts (xtrees/explain_member.mojo `_NO_COUNTS`), the words the
 # forest refusals check asserts
 comptime _NO_COUNTS = "holds no training node counts"
-comptime _NO_COUNTS_ARGUMENT = "a HostForest made from arrays without the n_node_samples argument"
+comptime _NO_COUNTS_ARGUMENT = "it was made by from_arrays without the n_node_samples argument"
 
 
 def _xgb() -> String:
@@ -1039,7 +1040,7 @@ def _adaboost_round_additive() raises:
 
 
 def _stump_refusal(counts: List[Float64]) -> String:
-    """The refusal words of the stump HostForest made with `counts`, "" when it was made."""
+    """The refusal words of the stump RandomForestRegressor.from_arrays made with `counts`, "" when it was made."""
     try:
         pb_free(_stump_forest(counts))
     except error:
@@ -1048,15 +1049,14 @@ def _stump_refusal(counts: List[Float64]) -> String:
 
 
 def _stump_forest(counts: List[Float64]) raises -> Int:
-    """HostForest made from the arrays of one stump (x0 <= 0.5 predicts 1.0, else 2.0; three features); `counts` the
-    optional n_node_samples, empty: not given."""
+    """RandomForestRegressor.from_arrays (was HostForest) of one stump (x0 <= 0.5 predicts 1.0, else 2.0; three
+    features); `counts` the optional n_node_samples, empty: not given."""
     var offsets: List[Float64] = [0.0, 3.0]
     var colid: List[Float64] = [0.0, 0.0, 0.0]
     var quesval: List[Float64] = [0.5, 0.0, 0.0]
     var left_child: List[Float64] = [1.0, -1.0, -1.0]
     var leaves: List[Float64] = [1.5, 1.0, 2.0]
     var hkw = Kw()
-    hkw.put_text(String("estimator"), String("RandomForestRegressor"))
     hkw.put_array(String("offsets"), offsets^, 0)
     hkw.put_array(String("colid"), colid^, 0)
     hkw.put_array(String("quesval"), quesval^, 0)
@@ -1067,7 +1067,7 @@ def _stump_forest(counts: List[Float64]) raises -> Int:
     hkw.put_int(String("num_outputs"), 1)
     if len(counts) > 0:
         hkw.put_array(String("n_node_samples"), counts.copy(), 0)
-    return pb_new(String("HostForest"), hkw)
+    return pb_new(String("RandomForestRegressor.from_arrays"), hkw)
 
 
 def check_forest_refusals_close() raises:
@@ -1184,8 +1184,8 @@ def check_forest_refusals_close() raises:
     finally:
         pb_free(plain)
         pb_free(even)
-    # HostForest made from its arrays (loaded by core/archive_member_common.mojo `archive_load_state`, the tail a model
-    # file goes through; the stump of capi/tests/member_cases_csmoke_c.json host_forest_attributes_random_forest):
+    # RandomForestRegressor.from_arrays (was HostForest; loaded by core/archive_load_state.mojo `archive_load_state`,
+    # the tail a model file goes through; the stump of capi/tests/member_cases_csmoke_c.json host_forest_attributes_random_forest):
     # without the optional n_node_samples it holds no counts and the explainer without data is refused in words that
     # name the argument; with them (4, 1, 3) the explainer reads them as its covers: expected_value
     # (1 x 1.0 + 3 x 2.0) / 4 = 1.75, and a row's value for x0 (the one split) is its prediction minus that

@@ -8,7 +8,8 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
     0  oR111 test_parity_dbscan `test_precomputed_prediction_refusal_precedes_eps_validation`: DBSCAN(metric=
        'precomputed', algorithm='rbc', eps=-1, prediction_data=True).fit(zeros 5x5) is refused naming
        prediction_data=True with metric='precomputed' (that refusal comes before the eps check)
-    1  oR159 test_parity_gbdt_options `test_ctr_lookup_unseen_seen_once_and_nan`: HostGBDT over the old CTR-table text
+    1  oR159 test_parity_gbdt_options `test_ctr_lookup_unseen_seen_once_and_nan`: GradientBoosting.from_text (was
+       HostGBDT) over the old CTR-table text
        predicts [1, 1, 0.5, 0.25, 0.25] for codes 0, 1, 2, 3, 40; NaN, 1.5 and -1 refused by name
     2  oR160 `test_tensor_combination_and_past_cardinality`: the tensor CTR text predicts [1, 1, 0.5, 0.5, 0.25];
        NaN refused "cannot quantize NaN"
@@ -93,8 +94,8 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        plain pair and the kept pair's arrays solve [[4, 3], [6, 3]] x = [10, 12] to x = [1, 2] (float32, 1e-5); pair is
        0 or 1, and in identical 0 with no a on every column (the RESULT, and so its digest, is the CPU column's); pair 1
        without a, pairs 2 and 5, and lu_and_piv beside the arrays are refused in their words
-   32  host_model(path) by name of a saved IsolationForest answers the model as a state (one (family, handle) row,
-       owned here) that predicts the fitted model's bits (was a bare handle with no family: no language could use it)
+   32  load_model of a saved IsolationForest (was host_model(path) by name, deleted 2026-12-17) answers a state on
+       this library's column that predicts the fitted model's bits
 
 Not written here: oR258 (`test_ivf_search_refuses_an_unordered_or_repeated_list`) is PRODUCT GAP 4 (checks-a-RESULT.md):
 the core checks list_indices' dtype and length only (core/native_archive_reader.mojo:2294-2295), never its order or
@@ -120,7 +121,7 @@ from mojo_api.member import (
 )
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import (
-    HostGBDT, RadiusNeighbors, IsolationForest, IVFIndex, KernelDensity, KernelRidge, KernelPCA, Ridge,
+    GradientBoosting, RadiusNeighbors, IsolationForest, IVFIndex, KernelDensity, KernelRidge, KernelPCA, Ridge,
     LinearRegression, Cholesky, ConstantLR, MLPClassifier, CNNClassifier,
 )
 from mojo_api.values import MemberMatrix, SchemaValue
@@ -172,7 +173,7 @@ def _dbscan_precedence() raises:
     _refused(problem, "precomputed", "DBSCAN(precomputed, eps=-1, prediction_data=True)")
 
 
-# ---- 1 / 2 HostGBDT CTR texts (the old test's literals)
+# ---- 1 / 2 GradientBoosting.from_text (was HostGBDT) CTR texts (the old test's literals)
 
 
 def _ctr_text() -> String:
@@ -198,12 +199,18 @@ def _tensor_text() -> String:
         + "leaf 0 0 0.25/3e800000\nleaf 0 1 0.5/3f000000\nleaf 0 2 0.75/3f400000\nleaf 0 3 1/3f800000\n")
 
 
-def _host_gbdt(text: String, inputs: Int) raises -> HostGBDT:
-    return HostGBDT(loss=Optional[Value](Value.text("RMSE")), text=Optional[Value](Value.text(text)),
-                    n_features_in=Optional[Value](Value.integer(inputs)), approx_dim=Optional[Value](Value.integer(1)))
+def _host_gbdt(text: String, inputs: Int) raises -> GradientBoosting:
+    """GradientBoosting.from_text (was HostGBDT) of a saved model text: the booster on this library's column."""
+    var keys: List[String] = [String("loss"), String("text"), String("n_features_in"), String("approx_dim")]
+    var values = List[SchemaValue]()
+    values.append(named_text(String("RMSE")))
+    values.append(named_text(text))
+    values.append(named_int(inputs))
+    values.append(named_int(1))
+    return GradientBoosting.from_text(keys^, values^)
 
 
-def _host_refusal(mut h: HostGBDT, x: List[Float32], cols: Int) -> String:
+def _host_refusal(mut h: GradientBoosting, x: List[Float32], cols: Int) -> String:
     try:
         _ = h.predict(x, 1, cols)
     except problem:
@@ -1642,24 +1649,16 @@ def _lu_pair_arrays() raises:
 
 
 def _host_model_object() raises:
+    """load_model of a saved IsolationForest (the C library's model load; host_model, which ran it on the CPU only, was
+    deleted 2026-12-17): the loaded state, on this library's column, predicts the fitted model's bits."""
     var x = pseudo(200 * 3, 71)
     var q = pseudo(10 * 3, 72)
     var model = IsolationForest(n_estimators=8, max_samples=Optional[Value](Value.integer(64)),
                                 contamination=Optional[Value](Value.number(0.1)), random_state=Optional[Int](13))
     model.fit(x, 200, 3)
     var want = predict64(model.member, q, 10, 3)
-    var d = scratch_dir(String("host_model"))
-    var path = d + "/forest.mojolearn"
-    try:
-        write_bytes(path, model.save())
-        var answered = call(String("host_model"), one_key(String("path")), one_value(named_text(path)),
-                            List[String](), List[FunctionArray]())
-        var loaded = adopt_output(answered, String("model"))
-        require(same_f64(predict64(loaded, q, 10, 3), want), "host_model's model does not predict as the fitted one")
-    except error:
-        drop_dir(d)
-        raise error^
-    drop_dir(d)
+    var loaded = Member.load(model.save())
+    require(same_f64(predict64(loaded, q, 10, 3), want), "load_model's model does not predict as the fitted one")
 
 
 def tail4_case(index: Int) raises:

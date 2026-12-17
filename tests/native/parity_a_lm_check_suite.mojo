@@ -19,7 +19,8 @@ literals or equalities of two routes.
     4  oR42 from_checkpoint(device='metal') is refused in the device words; a plain restore's device is None
     5  oR46 a device='cpu' trainer's binary checkpoint restores with device='cpu' at step 1, and the next step is 2
        (device='cpu' is served on every column: decided item 8)
-    6  oR47 LanguageModelInference owns its parameters (its SHA-256 is the zeros' after the source changes) and logits
+    6  oR47 SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference) owns its parameters (its SHA-256
+       is the zeros' after the source changes) and logits
        answer (1, 4, 32) finite float32, the same bytes twice, threaded and not
     7  oR48 a device='cpu' LanguageModelTrainer owns its parameters; a step's loss is finite, step_ 1; parameters, m,
        v and the flat gradients are n_total finite values
@@ -63,10 +64,11 @@ from mojo_api.member import (
     named_integers, named_numbers,
 )
 from mojo_api.estimators_generated import (
-    ByteLanguageModelConfig, SmallByteLanguageModelTrainer, LanguageModelTrainer, LanguageModelInference,
+    ByteLanguageModelConfig, SmallByteLanguageModelTrainer, LanguageModelTrainer,
     SafetensorsFile, Checkpoint, TensorInfo,
 )
 from mojo_api.values import MemberMatrix, SchemaValue
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE
 
 comptime PARITY_LM_CASES = 19
@@ -308,13 +310,18 @@ def _tiny(batch: Int) raises -> ByteLanguageModelConfig:
 
 def _inference(params: List[Float32], threaded: Bool, threads: Int, batch: Int) raises -> Member:
     var cfg = _tiny(batch)
-    var k: List[String] = ["parameters", "shape", "threaded", "threads"]
+    # SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference, 2026-12-17). threaded and threads choose
+    # CPU threads: on a GPU column they stay at their defaults (a GPU model refuses a setting it would not obey)
+    var k: List[String] = ["parameters", "shape"]
     var v = List[SchemaValue]()
     v.append(named_array(_f64(params), 0))
     v.append(cfg.member.estimator_value())
-    v.append(named_bool(threaded))
-    v.append(named_int(threads))
-    var m = made(String("LanguageModelInference"), k, v)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        k.append(String("threaded"))
+        k.append(String("threads"))
+        v.append(named_bool(threaded))
+        v.append(named_int(threads))
+    var m = made(String("SmallByteLanguageModelTrainer.for_inference"), k, v)
     # keep the config's state alive through the construction that reads its handle: Mojo frees a local at its last
     # named use (AGENTS.md part 6), which was the estimator_value() above (box run 0090, lm rows 6-8: "shape must be a
     # ByteLanguageModelConfig")
@@ -327,14 +334,14 @@ def _owned_inference() raises:
     for which in range(2):  # small-loop(serial, threaded)
         var source = List[Float32](length=n, fill=0.0)
         var expected = sha256_hex(_raw(source))
-        var m = LanguageModelInference(wrapped=_inference(source, which == 1, 2, 1))
+        var m = SmallByteLanguageModelTrainer(wrapped=_inference(source, which == 1, 2, 1))
         require(_sha_field(m) == expected, "parameters_sha256 is not the zeros' SHA-256")
         for i in range(n):  # small-loop(the caller's source)
             source[i] = 7.0
         require(_sha_field(m) == expected, "the model follows a change of the caller's source")
         var tokens: List[Int32] = [1, 3, 5, 7]
-        var first = _bytes_of(_query(m.member, MEMBER_OP_TRANSFORM, 20, tokens, 1, 4, _no_k(), _no_v()), String("logits"))
-        var second = _bytes_of(_query(m.member, MEMBER_OP_TRANSFORM, 20, tokens, 1, 4, _no_k(), _no_v()), String("logits"))
+        var first = _bytes_of(_query(m.member, MEMBER_OP_TRANSFORM, 4, tokens, 1, 4, _no_k(), _no_v()), String("logits"))
+        var second = _bytes_of(_query(m.member, MEMBER_OP_TRANSFORM, 4, tokens, 1, 4, _no_k(), _no_v()), String("logits"))
         require(len(first) == 4 * 1 * 4 * 32 and same_bytes(first, second), "logits are not (1, 4, 32) twice the same")
         var p = first.unsafe_ptr().bitcast[Float32]()
         for i in range(128):  # small-loop(logits)
@@ -342,7 +349,7 @@ def _owned_inference() raises:
         _ = len(first)
 
 
-def _sha_field(mut m: LanguageModelInference) raises -> String:
+def _sha_field(mut m: SmallByteLanguageModelTrainer) raises -> String:
     var r = m.parameters_sha256()
     if r.field_count() == 0:
         return String("")
@@ -393,29 +400,29 @@ def _ragged() raises:
         params[i] = params[i] * Float32(0.02)
     var m = _inference(params, False, 1, 2)
     var tokens: List[Int32] = [1, 3, 5, 7, 2, 4, 6, 8]
-    var full = _query(m, MEMBER_OP_TRANSFORM, 20, tokens, 2, 4, _no_k(), _no_v()).f64(String("logits"))
+    var full = _query(m, MEMBER_OP_TRANSFORM, 4, tokens, 2, 4, _no_k(), _no_v()).f64(String("logits"))
     require(len(full) == 2 * 4 * 32, "logits are not (2, 4, 32)")
     var last = List[Int](length=2, fill=0)
     for r in range(2):  # small-loop(rows)
         last[r] = _argmax(full, (r * 4 + 3) * 32)
-    var nb = _query(m, MEMBER_OP_TRANSFORM, 23, tokens, 2, 4, _no_k(), _no_v()).ints(String("next"))
+    var nb = _query(m, MEMBER_OP_TRANSFORM, 5, tokens, 2, 4, _no_k(), _no_v()).ints(String("next"))
     require(nb[0] == last[0] and nb[1] == last[1], "next_bytes is not the argmax of the last logits")
     var padded = tokens.copy()
     padded[2] = 999
     padded[3] = 999
     var lengths: List[Int64] = [2, 4]
     var lk = one_key(String("lengths"))
-    var ragged = _query(m, MEMBER_OP_TRANSFORM, 20, padded, 2, 4, lk, one_value(named_integers(lengths, 0))).f64(String("logits"))
+    var ragged = _query(m, MEMBER_OP_TRANSFORM, 4, padded, 2, 4, lk, one_value(named_integers(lengths, 0))).f64(String("logits"))
     for j in range(2 * 32):  # small-loop(row 0's real positions)
         require(ragged[j] == full[j], "row 0's real logits differ under lengths")
     for j in range(2 * 32, 4 * 32):  # small-loop(row 0's padding)
         require(ragged[j] == 0.0, "row 0's padding logits are not zero")
     for j in range(4 * 32, 8 * 32):  # small-loop(row 1)
         require(ragged[j] == full[j], "row 1 differs under lengths")
-    var nr = _query(m, MEMBER_OP_TRANSFORM, 23, padded, 2, 4, lk, one_value(named_integers(lengths, 0))).ints(String("next"))
+    var nr = _query(m, MEMBER_OP_TRANSFORM, 5, padded, 2, 4, lk, one_value(named_integers(lengths, 0))).ints(String("next"))
     require(nr[0] == _argmax(full, 1 * 32) and nr[1] == _argmax(full, 7 * 32), "next_bytes under lengths")
     var wide: List[Int64] = [3, 1, 4, 2]
-    var r64 = m.call_named(MEMBER_OP_TRANSFORM, 20, MemberMatrix(Int(wide.unsafe_ptr()), 2, 2, MEMBER_I64),
+    var r64 = m.call_named(MEMBER_OP_TRANSFORM, 4, MemberMatrix(Int(wide.unsafe_ptr()), 2, 2, MEMBER_I64),
                            MemberMatrix(), MemberMatrix(), _no_k(), _no_v(), MemberMatrix(), MemberMatrix())
     _ = len(wide)
     require(len(r64.f64(String("logits"))) == 2 * 2 * 32, "int64 ids are not admitted as (2, 2)")
@@ -423,7 +430,7 @@ def _ragged() raises:
     # `_inference_query`, the door's rule); was one row of a batch-2 model (box run 0098, lm row 8: "ids must be [2, 5]")
     var train: List[Int32] = [1, 3, 5, 7, -100, 2, 4, 6, 8, -100]
     var bits = _query(m, MEMBER_OP_TRANSFORM, 21, train, 2, 5, _no_k(), _no_v()).ints(String("bits"))[0]
-    var loss = _query(m, MEMBER_OP_SCORE, 22, train, 2, 5, _no_k(), _no_v()).value
+    var loss = _query(m, MEMBER_OP_SCORE, 3, train, 2, 5, _no_k(), _no_v()).value
     require(Int(bitcast[DType.uint32](Float32(loss))) == bits, "loss_bits is not the float32 loss's bits")
 
 
