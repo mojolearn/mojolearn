@@ -19,13 +19,21 @@ from training.checks.optimizer_contract import OptimizerConfig
 from training.byte_lm import byte_validate_optimizer
 from training.byte_lm_logits import BYTE_LOGITS_MAX_BATCH, BYTE_LOGITS_MAX_CELLS
 from core.shared_slot import SharedSlot
+from training.byte_lm_glue_abi import (
+    BYTE_LM_TRAINER_OPS, BYTE_LM_OP_INFER_OPEN, BYTE_LM_OP_INFER_LOGITS, BYTE_LM_OP_INFER_LOSS, BYTE_LM_OP_INFER_CLOSE,
+)
+from training.byte_lm_inference import (
+    byte_inference_open, byte_inference_logits, byte_inference_loss, byte_inference_close,
+)
 
 comptime BYTE_LM_NATIVE_ABI_NAME = "mojolearn.training.byte_lm.v1"
 # Operation 12 (2026-11-07, plan section 2C): `n_steps` training steps on an
 # open session from its admitted configuration; a = [session, ids, losses,
 # flags], p = [n_steps, completed], no scalars.
 comptime BYTE_LM_OPERATION_STEPS = 12
-comptime BYTE_LM_NATIVE_OPERATION_COUNT = 13
+# 2026-12-17: operations 13 to 16, an inference model's parameters kept on the device (training/byte_lm_inference.mojo;
+# training/byte_lm_glue_abi.mojo BYTE_LM_OP_INFER_*)
+comptime BYTE_LM_NATIVE_OPERATION_COUNT = BYTE_LM_TRAINER_OPS
 
 
 def byte_lm_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -43,6 +51,11 @@ def byte_lm_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
         return 0
     if op == 4:
         owner[].close()
+        return 0
+    if op == BYTE_LM_OP_INFER_CLOSE:
+        if len(a) != 1:
+            raise Error("byte LM native ABI: close takes one inference session")
+        byte_inference_close(a[0])
         return 0
     if op == 11:
         if len(a) != 2 or a[1] == 0 or len(p) != 1 or len(f) != 0:
@@ -73,7 +86,7 @@ def byte_lm_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
         raise Error("byte LM: chunked head selector must be 0 or 1")
     var shape = ByteConfig(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9] == 1)
     shape.validate()
-    if op == 2 or op == 6 or op == 7:
+    if op == 2 or op == 6 or op == 7 or op == BYTE_LM_OP_INFER_LOGITS:
         var batch = p[14]
         var length = p[15]
         if batch < 1 or batch > BYTE_LOGITS_MAX_BATCH or length < 1 or length > shape.length:
@@ -82,6 +95,18 @@ def byte_lm_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
             raise Error("byte LM logits: batch * length * vocab exceeds the admitted span")
     if op == 7:
         return byte_lm_stateless_logits_native(a, p[14], p[15], shape)
+    if op == BYTE_LM_OP_INFER_OPEN:
+        if len(a) != 1:
+            raise Error("byte LM native ABI: open takes the parameters")
+        return byte_inference_open(a[0], shape)
+    if op == BYTE_LM_OP_INFER_LOGITS:
+        if len(a) != 5:
+            raise Error("byte LM native ABI: inference logits take [session, ids, out, lengths, answer]")
+        return byte_inference_logits(a[0], a[1], a[2], a[3], a[4], p[14], p[15], shape)
+    if op == BYTE_LM_OP_INFER_LOSS:
+        if len(a) != 3:
+            raise Error("byte LM native ABI: the inference loss takes [session, ids, loss]")
+        return byte_inference_loss(a[0], a[1], a[2], shape)
     var action = p[10]
     var completed = p[11]
     if action != 0 and action != 1 or p[13] != 0 and p[13] != 1:

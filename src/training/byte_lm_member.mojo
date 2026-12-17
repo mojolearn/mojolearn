@@ -139,7 +139,7 @@ from training.byte_lm_trainer_core import (
     byte_core_require_live, byte_core_is_resident, byte_core_step, byte_core_stateless_step, byte_core_export,
     byte_core_suspend, byte_core_close_forget, byte_core_replace, byte_core_logits, byte_core_logits_stateless,
     byte_core_gradients_check, byte_core_export_gradients, byte_core_stage_info, byte_core_next_indices,
-    byte_core_forward_logits,
+    ByteCoreInference, byte_core_inference_logits, byte_core_inference_loss, byte_core_inference_close,
 )
 from training.byte_lm_checkpoint_codec import (
     ByteShape, byte_shape_default, byte_shape_check, byte_shape_of_words, byte_shape_of_data, byte_state_text,
@@ -159,6 +159,7 @@ from training.byte_lm_config import ByteConfig
 from training.byte_lm_host_dispatch import byte_host_operation
 from training.byte_lm_glue_abi import (
     BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, BG_VENDOR, byte_lm_glue_read_text, byte_lm_glue_read_int,
+    BYTE_LM_ANSWER_LOGITS, BYTE_LM_ANSWER_NEXT,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.byte_lm_format import byte_lm_model_format_is  # lane split-build round 2: moved there, unchanged (untangle-front: then to core/)
@@ -385,8 +386,9 @@ struct LmTrainerCell(Movable):
 struct LmInferenceCell(Movable):
     """A model made by SmallByteLanguageModelTrainer.for_inference (2026-12-17; was LanguageModelInference): its
     parameters and shape, no optimizer state. The CPU column runs the host inference dispatch over them (threaded,
-    threads); a GPU column runs the column's trainer dispatch (`entries`) over the same host parameters: the
-    stateless forward for logits and next_bytes, a stateless evaluation for the loss."""
+    threads); a GPU column runs the column's trainer dispatch (`entries`) over the same parameters, uploaded once
+    per model and kept on the device (`device`: training/byte_lm_inference.mojo, freed with the model): logits,
+    next_bytes and the loss on them, only the answer downloaded."""
     var shape: ByteShape
     var parameters: List[Float32]
     var threaded: Int
@@ -397,12 +399,17 @@ struct LmInferenceCell(Movable):
     var padded: List[Int32]
     var logits: List[Float32]
     var next: List[Int32]
+    # a ragged batch's row lengths as the GPU column's request words (kept: a repeated call allocates nothing)
+    var lengths: List[Int32]
     # lane lm2b: parameters=None until load_parameters delivers the dict (as the trainer's), and the format of the
     # tensors given (0 float32, 1 bfloat16, 2 int8: `weight_format`'s codes; the packed forms expanded exactly)
     var awaiting: Bool
     var weight_format: Int
     # the column's three entries (a GPU column's forward and evaluation; unread on the CPU column)
     var entries: ByteCoreEntries
+    # a GPU column's device session of the parameters and its request words (opened at the first call; unused on the
+    # CPU column)
+    var device: ByteCoreInference
 
     def __init__(out self, var shape: ByteShape, var parameters: List[Float32], threaded: Int, threads: Int,
                  var profile: String, entries: ByteCoreEntries):
@@ -416,9 +423,15 @@ struct LmInferenceCell(Movable):
         self.padded = List[Int32]()
         self.logits = List[Float32]()
         self.next = List[Int32]()
+        self.lengths = List[Int32]()
         self.awaiting = False
         self.weight_format = 0
         self.entries = entries
+        self.device = ByteCoreInference()
+
+    def __deinit__(deinit self):
+        """The device session of the parameters goes with the model (quiet; none on the CPU column)."""
+        byte_core_inference_close(self.entries, self.device)
 
 
 struct LmConfigCell(Movable):
@@ -943,9 +956,15 @@ def _logits(state: Int, call: _CallPtr, next_bytes: Bool) raises:
         neural_copy_row_prefixes(Int(c[].padded.unsafe_ptr()), token_address, sizes, batch, length, 1)
         token_address = Int(c[].padded.unsafe_ptr())
     var resident = byte_core_is_resident(c[].core)
-    var direct_next = next_bytes and resident
+    # A GPU column answers on the device (2026-12-17; AGENTS.md "The GPU path"): the next byte is picked there and a
+    # ragged batch's logits are masked there, on the resident session (operations 6 and 2 with the row lengths) and
+    # on the stateless route alike (operation 7's five-descriptor form); only the answer is downloaded. The CPU
+    # column's host session picks the next byte itself (operation 6) and masks the logits here
+    var device_answer = not _CPU_COLUMN
+    var direct_next = next_bytes and (resident or device_answer)
+    var device_mask = ragged and not next_bytes and device_answer
     var lengths_address = 0
-    if direct_next and ragged:
+    if ragged and (direct_next or device_mask):
         c[].lengths.resize(batch, Int32(0))
         for row in range(batch):  # small-loop(batch: one admitted length per row)
             c[].lengths[row] = Int32(sizes[row])
@@ -953,8 +972,8 @@ def _logits(state: Int, call: _CallPtr, next_bytes: Bool) raises:
     var expected = batch if direct_next else batch * length * vocab
     var output = 0
     # CARE (audit-lm): full-batch logits go straight into the kept RESULT block (the old code wrote the kept scratch
-    # and copied all b*l*V words into the block once more per call)
-    var into_block = not next_bytes and not ragged
+    # and copied all b*l*V words into the block once more per call); a GPU column's masked ragged logits too
+    var into_block = not next_bytes and (not ragged or device_mask)
     if direct_next:
         output = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I32, 4)
     elif into_block:
@@ -967,7 +986,9 @@ def _logits(state: Int, call: _CallPtr, next_bytes: Bool) raises:
     if resident:
         written = byte_core_logits(c[].core, token_address, output, lengths_address, direct_next, batch, length)
     else:
-        written = byte_core_logits_stateless(c[].core, token_address, output, batch, length)
+        written = byte_core_logits_stateless(c[].core, token_address, output, batch, length, device_answer,
+                                             lengths_address,
+                                             BYTE_LM_ANSWER_NEXT if direct_next else BYTE_LM_ANSWER_LOGITS)
     if written != expected:
         raise Error("RuntimeError: byte LM returned an unexpected number of logits")
     if next_bytes:
@@ -977,7 +998,7 @@ def _logits(state: Int, call: _CallPtr, next_bytes: Bool) raises:
                       count=batch)
         _ = indices^
         return
-    if ragged:
+    if ragged and not device_mask:
         var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
         c[].blocks.steps[LM_B_LOGITS] = length
         var dst = _F32P(unsafe_from_address=base)
@@ -1719,6 +1740,7 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
         if not finite:
             raise Error("ValueError: " + names[i] + " must be finite")
         offset += count
+    byte_core_inference_close(c[].entries, c[].device)  # (a GPU column's kept copy of older parameters: none while awaiting)
     c[].parameters = parameters^
     c[].weight_format = format
     c[].awaiting = False
@@ -1761,37 +1783,16 @@ def _inference_method(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     raise Error("AttributeError: query " + String(query) + _NO_OPTIMIZER)
 
 
-def _gpu_loss(c: _InferencePtr, tokens: Int) raises -> Float32:
-    """The mean cross-entropy on a GPU column: one stateless evaluation through the column's trainer dispatch (the
-    trainer's own evaluate, operation 8 with train 0: the same program, so the same bits as a trainer's evaluate and
-    as the CPU column's loss). The model holds no optimizer state: the zero moments the dispatch reads and the
-    evaluation's scratch are this call's and freed with it (CARE: three host vectors of n_total floats per loss call,
-    the cost of a loss without held moments; the forward itself runs on the GPU)."""
-    var shape = c[].shape.copy()
-    var total = shape.n_total()
-    var data = ByteCoreData(shape.words(), total, shape.n_tensors(), True, shape.profile(), GLOBAL_NUMERIC_MODE, True)
-    unsafe_memcpy(dest=data.parameters.unsafe_ptr(), src=c[].parameters.unsafe_ptr(), count=total)
-    # the trainer's default optimizer words (lr 1e-3, betas (0.9, 0.999), eps 1e-8, weight decay 0.01, rounded
-    # through float32 as `_new_trainer` rounds them): an evaluation reads none of them, the dispatch checks them
-    var given: List[Float64] = [1e-3, 0.9, 0.999, 1e-8, 0.01]
-    var names = [String("lr"), String("beta1"), String("beta2"), String("eps"), String("weight_decay")]
-    var scalars = List[Float64](capacity=BYTE_CORE_SCALARS)
-    for i in range(5):  # small-loop(the five optimizer configuration scalars)
-        scalars.append(byte_f32_value(given[i], "Byte-LM " + names[i]))
-    byte_optimizer_check(scalars)
-    scalars.append(0.0)
-    scalars.append(0.0)
-    scalars.append(0.0)
-    data.scalars = scalars^
-    var core = ByteCoreTrainer(data^, c[].entries, 0, False)
-    _ = byte_core_stateless_step(core, tokens, False, False, Int(core.loss.unsafe_ptr()), 0, List[Int](), List[Int]())
-    return core.loss[0]
+# `_gpu_loss` (a for_inference model's loss on a GPU column as one stateless evaluation: a whole trainer, two zero
+# moment vectors and the step's scratch built and freed per call) deleted 2026-12-17: its one caller,
+# `_inference_query`, runs the loss on the parameters kept on the device (`byte_core_inference_loss`).
 
 
 def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     """The inference bodies of a model made by for_inference (the old door's `byte_lm_host_infer` /
     `byte_lm_host_metadata`), on either column: the CPU column runs the host dispatch on the model's threaded /
-    threads settings, a GPU column the column's trainer dispatch (`byte_core_forward_logits`, `_gpu_loss`). Call
+    threads settings, a GPU column the column's trainer dispatch on the parameters it keeps on the device
+    (training/byte_lm_trainer_core.mojo `byte_core_inference_logits`, `byte_core_inference_loss`). Call
     options as the trainer's methods take them: logits / next_bytes [0] lengths given, [1] their count, then the
     lengths. (LanguageModelInference's per-call threaded / threads overrides are gone with it: a model's threads
     are its construction's.)"""
@@ -1855,7 +1856,9 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         comptime if _CPU_COLUMN:
             bits = byte_host_operation(2, addresses, words, List[Float64]())
         else:
-            bits = Int(bitcast[DType.uint32](_gpu_loss(c, token_address)))
+            # the loss on the kept device parameters: a forward and the loss, no moments (operation 15)
+            bits = Int(bitcast[DType.uint32](byte_core_inference_loss(
+                c[].entries, c[].device, words, Int(c[].parameters.unsafe_ptr()), token_address)))
         if query == LM_Q_INF_LOSS:
             result = Float64(bitcast[DType.float32](UInt32(bits)))
         else:
@@ -1875,40 +1878,70 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     if batch * length > 268435456 // vocab:
         raise Error("ValueError: byte LM: logits exceed the admitted span")
     var expected = batch * length * vocab
-    # CARE (audit-lm): full-batch logits are written straight into the kept RESULT block (the old code wrote the
-    # kept scratch, then copied all b*l*V words into the block); ragged and next_bytes still read the scratch
-    var direct = query != LM_Q_INF_NEXT_BYTES and not ragged
-    var target: Int
-    if direct:
-        target = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+    comptime if not _CPU_COLUMN:
+        # THE GPU (2026-12-17; AGENTS.md "The GPU path"): the forward on the parameters kept on the device
+        # (operation 14), and only the answer comes back: each row's next byte picked on the device, or the logits
+        # (a ragged batch's masked there) straight into the kept RESULT block. Was a host argmax and a host row copy
+        # over the downloaded logits, with every parameter uploaded per call
+        var lengths_address = 0
+        if ragged:
+            c[].lengths.resize(batch, Int32(0))
+            for row in range(batch):  # small-loop(batch: one admitted length per row, the request's words)
+                c[].lengths[row] = Int32(sizes[row])
+            lengths_address = Int(c[].lengths.unsafe_ptr())
+        if query == LM_Q_INF_NEXT_BYTES:
+            c[].next.resize(batch, Int32(0))
+            var picked = byte_core_inference_logits(c[].entries, c[].device, words, Int(c[].parameters.unsafe_ptr()),
+                                                    token_address, Int(c[].next.unsafe_ptr()), lengths_address,
+                                                    BYTE_LM_ANSWER_NEXT, batch, length)
+            if picked != batch:
+                raise Error("RuntimeError: byte LM wrote an unexpected number of next bytes")
+            var chosen = byte_core_next_indices(Int(c[].next.unsafe_ptr()), True, sizes, batch, length, vocab)
+            var base_next = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
+            unsafe_memcpy(dest=_I64P(unsafe_from_address=base_next),
+                          src=_I64P(unsafe_from_address=Int(chosen.unsafe_ptr())), count=batch)
+            _ = chosen^
+            return result
+        var block = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
         c[].blocks.steps[LM_B_LOGITS] = length
-    else:
-        c[].logits.resize(expected, Float32(0))
-        target = Int(c[].logits.unsafe_ptr())
-    var written = 0
-    comptime if _CPU_COLUMN:
-        addresses.append(target)
-        written = byte_host_operation(0, addresses, words, List[Float64]())
-    else:
-        written = byte_core_forward_logits(c[].entries, shape.words(), Int(c[].parameters.unsafe_ptr()), token_address,
-                                           target, batch, length)
-    if written != expected:
-        raise Error("RuntimeError: byte LM wrote an unexpected number of logits")
-    if query == LM_Q_INF_NEXT_BYTES:
-        var indices = byte_core_next_indices(Int(c[].logits.unsafe_ptr()), False, sizes, batch, length, vocab)
-        var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
-        unsafe_memcpy(dest=_I64P(unsafe_from_address=base), src=_I64P(unsafe_from_address=Int(indices.unsafe_ptr())),
-                      count=batch)
-        _ = indices^
+        var wrote = byte_core_inference_logits(c[].entries, c[].device, words, Int(c[].parameters.unsafe_ptr()),
+                                               token_address, block, lengths_address, BYTE_LM_ANSWER_LOGITS, batch,
+                                               length)
+        if wrote != expected:
+            raise Error("RuntimeError: byte LM wrote an unexpected number of logits")
         return result
-    if ragged:
-        var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
-        c[].blocks.steps[LM_B_LOGITS] = length
-        var dst = _F32P(unsafe_from_address=base)
-        for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
-            dst[i] = Float32(0)
-        neural_copy_row_prefixes(base, Int(c[].logits.unsafe_ptr()), sizes, batch, length, vocab)
-    return result
+    comptime if _CPU_COLUMN:
+        # THE CPU COLUMN: the host dispatch
+        # CARE (audit-lm): full-batch logits are written straight into the kept RESULT block (the old code wrote the
+        # kept scratch, then copied all b*l*V words into the block); ragged and next_bytes still read the scratch
+        var direct = query != LM_Q_INF_NEXT_BYTES and not ragged
+        var target: Int
+        if direct:
+            target = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+            c[].blocks.steps[LM_B_LOGITS] = length
+        else:
+            c[].logits.resize(expected, Float32(0))
+            target = Int(c[].logits.unsafe_ptr())
+        addresses.append(target)
+        var written = byte_host_operation(0, addresses, words, List[Float64]())
+        if written != expected:
+            raise Error("RuntimeError: byte LM wrote an unexpected number of logits")
+        if query == LM_Q_INF_NEXT_BYTES:
+            var indices = byte_core_next_indices(Int(c[].logits.unsafe_ptr()), False, sizes, batch, length, vocab)
+            var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
+            unsafe_memcpy(dest=_I64P(unsafe_from_address=base),
+                          src=_I64P(unsafe_from_address=Int(indices.unsafe_ptr())), count=batch)
+            _ = indices^
+            return result
+        if ragged:
+            var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+            c[].blocks.steps[LM_B_LOGITS] = length
+            var dst = _F32P(unsafe_from_address=base)
+            for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
+                dst[i] = Float32(0)
+            neural_copy_row_prefixes(base, Int(c[].logits.unsafe_ptr()), sizes, batch, length, vocab)
+        return result
+    return result  # (each column's branch above has answered)
 
 
 # ================================================================ ByteLanguageModelConfig

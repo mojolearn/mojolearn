@@ -33,7 +33,7 @@ from training.byte_lm import (
     byte_validate_state, byte_validate_tokens,
 )
 from training.byte_lm_logits import (
-    byte_logits_validate, byte_logits_resident_into, byte_next_bytes_resident_into,
+    byte_logits_validate, byte_logits_resident_into, BYTE_ANSWER_LOGITS, BYTE_ANSWER_NEXT,
 )
 from training.byte_lm_binding_impl import (
     ByteLMSession,
@@ -356,12 +356,15 @@ def byte_session_logits_run(mut session: ByteLMSession, ids: List[Int32], batch:
 def byte_session_logits_rows_run(mut session: ByteLMSession, ids: List[Int32], batch: Int,
                                  length: Int, out_addr: Int, claimed: Int,
                                  cfg_shape: ByteConfig, next_bytes: Bool,
-                                 last_rows: List[Int32]) raises -> Int:
+                                 lengths: List[Int32]) raises -> Int:
     """Forward-only logits (or, with `next_bytes`, the greedy next byte of
     every row, argmax on the device) on an open session, after the ids were
-    read and admitted. `claimed` is the caller's committed step, which must
-    equal the session's. Writes no parameter, moment, flag or step. Returns
-    the number of values written."""
+    read and admitted. `lengths` (empty: every row is whole) are a ragged
+    batch's row lengths: the next byte is picked at each row's last real
+    position, and the logits past it are +0.0, both on the device
+    (training/byte_lm_logits.mojo `_logits_answer`). `claimed` is the
+    caller's committed step, which must equal the session's. Writes no
+    parameter, moment, flag or step. Returns the number of values written."""
     var owner = MutPointer(to=session).unsafe_origin_cast[MutAnyOrigin]()
     _require_open(owner[])
     if owner[].trainer.value().config.profile() != cfg_shape.profile():
@@ -372,18 +375,14 @@ def byte_session_logits_rows_run(mut session: ByteLMSession, ids: List[Int32], b
     owner[].busy = True
     try:
         ref ctx = owner[].ctx.value()
-        if next_bytes:
-            byte_next_bytes_resident_into(ctx, owner[].trainer.value(), ids, batch, length,
-                                          owner[].logits_scratch, i32_ptr(out_addr), last_rows)
-            if owner[].trainer.value().completed_steps != step_before:
+        # lane/neural-net-experiment: one device-to-host copy of the answer
+        # into the caller's array (`byte_logits_resident_into`).
+        _ = byte_logits_resident_into(ctx, owner[].trainer.value(), ids, batch, length, owner[].logits_scratch,
+                                      BYTE_ANSWER_NEXT if next_bytes else BYTE_ANSWER_LOGITS, lengths, out_addr)
+        if owner[].trainer.value().completed_steps != step_before:
+            if next_bytes:
                 raise Error("byte LM next bytes changed the completed step")
-        else:
-            # lane/neural-net-experiment: one device-to-host copy into the
-            # caller's array (`byte_logits_resident_into`).
-            byte_logits_resident_into(ctx, owner[].trainer.value(), ids, batch, length,
-                                      owner[].logits_scratch, f32_ptr(out_addr))
-            if owner[].trainer.value().completed_steps != step_before:
-                raise Error("byte LM logits changed the completed step")
+            raise Error("byte LM logits changed the completed step")
         ctx.synchronize()
     except error:
         owner[].busy = False
@@ -673,11 +672,12 @@ def byte_owner_logits(mut session: ByteLMSession, addr: List[Int], batch: Int, l
     var s = MutPointer(to=session).unsafe_origin_cast[MutAnyOrigin]()
     var n = cfg_shape.n_total()
     var n_tensors = cfg_shape.n_tensors()
-    # A seventh address (next bytes only, plan row N091): the int32 length of
-    # every row of a ragged batch, each in [1, length]; the greedy pick then
-    # reads each row's last real position on the device.
-    if len(addr) != 6 and not (next_bytes and len(addr) == 7):
-        raise Error("byte LM trainer: expected 6 addresses")
+    # A seventh address (plan row N091; logits too since 2026-12-17): the
+    # int32 length of every row of a ragged batch, each in [1, length]; the
+    # greedy pick then reads each row's last real position, and the logits
+    # past it are +0.0, on the device (`_logits_answer`).
+    if len(addr) != 6 and len(addr) != 7:
+        raise Error("byte LM trainer: expected 6 or 7 addresses")
     var m = batch * length
     var admit = addr[3] != 0 or addr[4] != 0 or addr[5] != 0
     var slots: List[Int] = [addr[0], addr[2]]
@@ -696,13 +696,12 @@ def byte_owner_logits(mut session: ByteLMSession, addr: List[Int], batch: Int, l
     _validate_slot_table(slots, cells, n_inputs)
     var ids = _read_ids(addr[0], m)
     byte_logits_validate(ids, batch, length, cfg_shape)
-    var last_rows = List[Int32]()
+    var lengths = List[Int32]()
     if ragged:
-        var lengths = _read_ids(addr[6], batch)
+        lengths = _read_ids(addr[6], batch)
         for row in range(batch):  # small-loop(batch: one admitted length per row): checks the lengths, no data
             if lengths[row] < 1 or Int(lengths[row]) > length:
                 raise Error("byte LM next bytes: row length outside [1, length]")
-            last_rows.append(lengths[row] - 1)
     if not s[].trainer:
         if not admit:
             raise Error("byte LM: session is not open")
@@ -711,7 +710,7 @@ def byte_owner_logits(mut session: ByteLMSession, addr: List[Int], batch: Int, l
     var written = 0
     try:
         written = byte_session_logits_rows_run(s[], ids, batch, length, addr[1], completed,
-                                               cfg_shape, next_bytes, last_rows)
+                                               cfg_shape, next_bytes, lengths)
     except error:
         byte_owner_mark(s[], completed)
         raise error
