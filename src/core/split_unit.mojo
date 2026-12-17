@@ -415,7 +415,7 @@ def split_table_at(address: Int) -> MutPointer[String, MutUntrackedOrigin]:
 def split_not_here(unit: StaticString, what: String) -> Error:
     """A request the map sent to the wrong unit (tools/ops/capi_units.json and the rows differ)."""
     return Error("RuntimeError: mojolearn core: " + what + " is not in the " + String(unit) + " unit "
-        + "(tools/ops/capi_units.json and the rows differ)")
+        + "(an internal error: the tables of this build disagree; please report it)")
 
 
 def split_unit_fail(problem: Error, context: Int, sink: NativeDescriptorError) -> Int:

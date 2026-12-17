@@ -100,7 +100,7 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
     if causal_route_serves(family):
         return _with_kind(causal_route(family, device, mode, vendor), kind)
     raise Error("RuntimeError: mojolearn core: the " + member_family_name(family) + " member family (" + String(family)
-        + ") is not in the stats unit (tools/ops/capi_units.json and the rows differ)")
+        + ") is not in the stats unit (an internal error: the tables of this build disagree; please report it)")
 
 
 def _function_route(table_at: Int, route_at: Int) raises:
@@ -122,7 +122,7 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_biomed_route(table[]))
     else:
         raise Error("RuntimeError: mojolearn core: the function entry table '" + table[] + "' is not in the stats "
-            + "unit (tools/ops/capi_units.json and the rows differ)")
+            + "unit (an internal error: the tables of this build disagree; please report it)")
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:

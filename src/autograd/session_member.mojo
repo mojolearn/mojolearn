@@ -1345,8 +1345,8 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         # (op, *inputs): `inputs` a tensor list (C52)
         sink.put_ids("outputs", s[].cbw_call(a.integer(0, "op", 1), a.ints(1, "input", 1)))
         return
-    raise Error("NotImplementedError: mojolearn core: Session method of query " + String(query)
-        + " is not served through the C library (core/schema/nn_session.json names its reason)")
+    raise Error("NotImplementedError: mojolearn core: Session method number " + String(query)
+        + " is not offered through the C functions; call one of the Session methods the library's manifest lists")
 
 
 def _program_copy[E: Exec & Movable & Deinitable](program: _SlotPtr, which: String) raises -> OpsProgram:
@@ -1972,8 +1972,8 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         sink.put_int(0, "bytes", control_save[E, KIND](sid, sid, pid, sid, condition, loop, 0 if loop else sid, other,
                                                        not a.nil(3), limit, a.text(0), optimizer, a.seed64(5, "seed")))
         return
-    raise Error("NotImplementedError: mojolearn core: Program method of query " + String(query)
-        + " is not served through the C library (core/schema/nn_session.json names its reason)")
+    raise Error("NotImplementedError: mojolearn core: Program method number " + String(query)
+        + " is not offered through the C functions; call one of the Program methods the library's manifest lists")
 
 
 def _json_shapes(mut doc: JsonDoc, shapes: List[ShapeN]) -> Int:

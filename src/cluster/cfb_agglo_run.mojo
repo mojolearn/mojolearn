@@ -76,8 +76,8 @@ def agglo_check_connectivity(name: String) raises:
 def agglo_metric_refusal(metric_repr: String) -> Error:
     return Error("NotImplementedError: mojolearn AgglomerativeClustering: metric=" + metric_repr + " is "
                  + "refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable "
-                 + "metric would compute the dissimilarities outside every "
-                 + "identity column. See x_cluster/NOT_IMPLEMENTED.tsv")
+                 + "metric is not supported; compute the dissimilarities first and pass them with "
+                 + "metric='precomputed'")
 
 
 def agglo_ward_accepts(linkage: Int, metric: Int) -> Bool:
@@ -116,10 +116,9 @@ def agglo_check_solver_rows(rows: Int, features: Int, fast_mst: Bool) raises:
                     + String(features) + ")) while a minimum of 2 is required.")
     if rows > AGGLO_PAIRWISE_MAX_ROWS and not fast_mst:
         raise Error("mojolearn AgglomerativeClustering: n_rows=" + String(rows) + " > "
-                    + String(AGGLO_PAIRWISE_MAX_ROWS) + "; the dense connectivity matrix is "
-                    + "m * m of cuVS's int and overflows past that "
-                    + "(hierarchy/impl/cluster/detail/connectivities.mojo "
-                    + "refuses it by name too)")
+                    + String(AGGLO_PAIRWISE_MAX_ROWS) + "; the dense n x n connectivity matrix "
+                    + "overflows its 32-bit index past that. Fit at most "
+                    + String(AGGLO_PAIRWISE_MAX_ROWS) + " rows (a sample of X)")
 
 
 def agglo_check_solver_clusters(clusters: Int, rows: Int) raises:
@@ -163,8 +162,8 @@ def agglo_check_tree_rows(rows: Int, linkage: Int) raises:
         raise Error("mojolearn AgglomerativeClustering: n_rows=" + String(rows) + " > "
                     + String(AGGLO_PAIRWISE_MAX_ROWS) + "; linkage='" + agglo_linkage_name(linkage) + "' builds its "
                     + "tree from the dense n x n float32 dissimilarity matrix (" + String(tenths // 10) + "."
-                    + String(tenths % 10) + " GiB at this n), whose 32-bit index overflows past that "
-                    + "(x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at most "
+                    + String(tenths % 10) + " GiB at this n), whose 32-bit index overflows past that. "
+                    + "Fit at most "
                     + String(AGGLO_PAIRWISE_MAX_ROWS) + " rows (a sample of X), or use a clustering that keeps no "
                     + "n x n matrix (KMeans, MiniBatchKMeans, BisectingKMeans or HDBSCAN)")
 

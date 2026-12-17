@@ -56,14 +56,14 @@
           "default": "euclidean",
           "pack": {"word": 4},
           "spellings": {"euclidean": -1, "l2": -1, "l1": 1, "manhattan": 1, "cityblock": 1, "cosine": 4, "precomputed": 5},
-          "enum_text": "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv",
+          "enum_text": "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
           "refuse_when": [{"if": {"all": [{"param": "linkage", "in": ["ward"]}, {"param": "@self", "not_in": ["euclidean", "l2"]}]}, "text": "{str} was provided as metric. Ward can only work with euclidean distances (i.e. 'euclidean' and 'l2')."}],
           "kind_texts": [
-            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv",
-            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv",
-            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv",
+            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
+            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
+            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
             "",
-            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric would compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv"
+            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'"
           ],
           "stage": "fit_xy",
           "value": "str",

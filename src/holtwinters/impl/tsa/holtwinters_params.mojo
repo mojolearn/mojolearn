@@ -69,7 +69,7 @@ def seasonal_from_name(name: String) raises -> Int:
         return SEASONAL_MULTIPLICATIVE
     raise Error(
         "seasonal='" + name + "': Seasonal must be either 'additive'/'add' or"
-        " 'multiplicative'/'mul' (holtwinters.pyx:197)"
+        " 'multiplicative'/'mul'"
     )
 
 

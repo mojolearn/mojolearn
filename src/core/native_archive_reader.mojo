@@ -1148,8 +1148,8 @@ def native_archive_agglomerative_plan(members: List[NativeArchiveDecoded], numpy
     var metric = archive_text_points(members, "metric", numpy, print_mode)
     if not _archive_listed(metric, metrics):
         raise Error("NotImplementedError: mojolearn AgglomerativeClustering: metric=" + archive_repr_text("metric")
-                    + " is refused by name; one of " + archive_sorted_table(0) + ". A callable metric would "
-                    + "compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv")
+                    + " is refused by name; one of " + archive_sorted_table(0) + ". A callable metric is not "
+                    + "supported; compute the dissimilarities first and pass them with metric='precomputed'")
     archive_ancestry(members, ancestry, numpy, print_mode)
     plan.flags = archive_mode(members, numpy, print_mode)
     var x = archive_exact(members, "x", "<f4")
@@ -2247,7 +2247,7 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
     if (not archive_text_equal(seasonal, "additive") and not archive_text_equal(seasonal, "add")
             and not archive_text_equal(seasonal, "multiplicative") and not archive_text_equal(seasonal, "mul")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: seasonal=" + archive_repr_text("seasonal")
-                    + " is refused; it must be 'additive'/'add' or 'multiplicative'/'mul' (holtwinters.pyx:197)")
+                    + " is refused; it must be 'additive'/'add' or 'multiplicative'/'mul'")
     if saved_init and (not archive_text_equal(initialization, "estimated")
             and not archive_text_equal(initialization, "heuristic") and not archive_text_equal(initialization, "cuml")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: initialization_method="
