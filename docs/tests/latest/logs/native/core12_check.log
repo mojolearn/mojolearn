@@ -1,17 +1,17 @@
 
 Running 12 tests for bin/tsgen/ts_core12_check.mojo 
-    PASS [ 0.276 ] test_none_item_in_the_lists_words
-    PASS [ 13.204 ] test_none_item_in_the_default_words
-    PASS [ 0.009 ] test_import_problems_carry_the_class_word
-    PASS [ 0.288 ] test_closed_words_default
-    PASS [ 0.012 ] test_dict_tree_read_as_a_dict
-    PASS [ 0.004 ] test_dict_tree_names_mark
-    PASS [ 0.003 ] test_dict_tree_takes_bool_values
+    PASS [ 0.331 ] test_none_item_in_the_lists_words
+    PASS [ 0.920 ] test_none_item_in_the_default_words
+    PASS [ 0.006 ] test_import_problems_carry_the_class_word
+    PASS [ 0.254 ] test_closed_words_default
+    PASS [ 0.010 ] test_dict_tree_read_as_a_dict
+    PASS [ 0.003 ] test_dict_tree_names_mark
+    PASS [ 0.002 ] test_dict_tree_takes_bool_values
     PASS [ 0.004 ] test_dict_tree_tuple_values_only_for_a_dict_param
-    PASS [ 0.011 ] test_per_output_fields_are_a_list
-    PASS [ 0.088 ] test_sparse_parts_described
+    PASS [ 0.009 ] test_per_output_fields_are_a_list
+    PASS [ 0.097 ] test_sparse_parts_described
     PASS [ 0.001 ] test_ids_x_admitted_exactly
     PASS [ 0.001 ] test_bool32_y_taken_as_given
 --------
-Summary [ 13.905 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 1.643 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

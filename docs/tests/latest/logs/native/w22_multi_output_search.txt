@@ -1,15 +1,15 @@
 check: w22_multi_output_search
 own_sha256: 2646933710cf233dced55b2844b9540088be1909f84f231b8bba6759cd112759
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/w22_multi_output_search.mojo 
-    PASS [ 2.886 ] test_multi_output_search
+    PASS [ 3.607 ] test_multi_output_search
 --------
-Summary [ 2.886 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.607 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

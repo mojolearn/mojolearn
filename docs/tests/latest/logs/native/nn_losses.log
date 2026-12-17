@@ -29,8 +29,8 @@ NN_LOSSES tape_fit_10 digest 126689270136654276
 PASS NN_LOSSES fits 5
 
 Running 2 tests for bin/tsgen/ts_nn_losses.mojo 
-    PASS [ 0.438 ] test_nn_losses_tape
-    PASS [ 16.674 ] test_nn_losses_fit
+    PASS [ 0.482 ] test_nn_losses_tape
+    PASS [ 26.882 ] test_nn_losses_fit
 --------
-Summary [ 17.112 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 27.365 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

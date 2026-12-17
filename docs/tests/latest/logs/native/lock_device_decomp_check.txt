@@ -5,15 +5,15 @@ seconds: 2
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/lock_device_decomp_check.mojo 
-    PASS [ 10.211 ] test_pca_threads
-    PASS [ 5.701 ] test_truncated_svd_threads
-    PASS [ 1090.804 ] test_nmf_threads
-    PASS [ 23.771 ] test_factor_analysis_threads
-    PASS [ 6.466 ] test_gaussian_random_projection_threads
+    PASS [ 7.521 ] test_pca_threads
+    PASS [ 3.715 ] test_truncated_svd_threads
+    PASS [ 1395.539 ] test_nmf_threads
+    PASS [ 26.467 ] test_factor_analysis_threads
+    PASS [ 3.391 ] test_gaussian_random_projection_threads
 --------
-Summary [ 1136.954 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 1436.635 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

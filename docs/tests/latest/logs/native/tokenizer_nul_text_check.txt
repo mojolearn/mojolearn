@@ -1,18 +1,18 @@
 check: tokenizer_nul_text_check
 own_sha256: 26a7d33bb86e6d804154dc226dc59d0060f0cb5ba2e824b30eafcf64ffd8387e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/tokenizer_nul_text_check.mojo 
-    PASS [ 3.787 ] test_encode_nul
-    PASS [ 5.771 ] test_encode_batch_nul
-    PASS [ 3.014 ] test_decode_empty_and_hole
-    PASS [ 2.995 ] test_decode_batch_empty
+    PASS [ 3.233 ] test_encode_nul
+    PASS [ 3.931 ] test_encode_batch_nul
+    PASS [ 1.879 ] test_decode_empty_and_hole
+    PASS [ 2.063 ] test_decode_batch_empty
 --------
-Summary [ 15.568 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 11.107 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 62464
+maxrss_kb: 61440
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_b_device_check.mojo 
-    PASS [ 143.776 ] test_device_words
-    PASS [ 34.481 ] test_scaler_device_bytes
+    PASS [ 120.162 ] test_device_words
+    PASS [ 58.100 ] test_scaler_device_bytes
 --------
-Summary [ 178.258 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 178.263 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -8,7 +8,7 @@ SCVI_SAMPLERS 1 10489575105855639387
 PASS SCVI_SAMPLERS units 7
 
 Running 1 tests for bin/tsgen/ts_scvi_samplers.mojo 
-    PASS [ 3.238 ] test_scvi_samplers
+    PASS [ 5.744 ] test_scvi_samplers
 --------
-Summary [ 3.238 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.744 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

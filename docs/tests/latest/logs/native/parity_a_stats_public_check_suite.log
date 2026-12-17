@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_stats_public_check_suite.mojo 
-    PASS [ 3.403 ] test_stats_public
+    PASS [ 10.555 ] test_stats_public
 --------
-Summary [ 3.403 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.555 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

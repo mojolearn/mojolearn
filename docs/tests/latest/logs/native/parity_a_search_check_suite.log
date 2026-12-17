@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_search_check_suite.mojo 
-    PASS [ 1086.369 ] test_searches_scorers_and_splitters
+    PASS [ 1356.113 ] test_searches_scorers_and_splitters
 --------
-Summary [ 1086.369 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1356.113 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_neural_fit_loop.mojo 
-    PASS [ 4.399 ] test_neural_fit_loop
+    PASS [ 5.053 ] test_neural_fit_loop
 --------
-Summary [ 4.399 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.053 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

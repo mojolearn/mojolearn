@@ -1,7 +1,7 @@
 check: packed_rows_check
 own_sha256: f6997540217f97a2f2ee3fd9fb076eb9abf5a9bbb0d310a719fe0ae5736c1639
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
@@ -9,11 +9,11 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_packed_rows_check.mojo 
-    PASS [ 0.015 ] test_cells_are_taken_in_order
+    PASS [ 0.011 ] test_cells_are_taken_in_order
     PASS [ 0.011 ] test_malformed_rows_are_refused
     PASS [ 0.009 ] test_a_row_of_another_decoder_is_refused
-    PASS [ 59.516 ] test_every_estimator_decodes_from_its_row
-    PASS [ 0.031 ] test_one_estimator_in_depth
+    PASS [ 45.317 ] test_every_estimator_decodes_from_its_row
+    PASS [ 0.027 ] test_one_estimator_in_depth
 --------
-Summary [ 59.583 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 45.377 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

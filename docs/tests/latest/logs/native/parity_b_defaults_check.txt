@@ -9,10 +9,10 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_defaults_check.mojo 
-    PASS [ 1.853 ] test_survival_defaults
-    PASS [ 1.148 ] test_survx_defaults
-    PASS [ 0.752 ] test_radius_defaults
-    PASS [ 0.492 ] test_scrublet_params
+    PASS [ 1.467 ] test_survival_defaults
+    PASS [ 3.415 ] test_survx_defaults
+    PASS [ 4.839 ] test_radius_defaults
+    PASS [ 0.662 ] test_scrublet_params
 --------
-Summary [ 4.246 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 10.384 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

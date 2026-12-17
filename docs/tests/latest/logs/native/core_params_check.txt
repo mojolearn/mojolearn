@@ -1,22 +1,22 @@
 check: core_params_check
 own_sha256: 0ec69dfb6168af63955f46bcb06cd068f9e6f6e502031ab90db9db328c80097d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_core_params_check.mojo 
-    PASS [ 0.030 ] test_parsnip_logistic_c
-    PASS [ 0.005 ] test_parsnip_logistic_mixture
-    PASS [ 0.014 ] test_parsnip_linear_reg
-    PASS [ 0.010 ] test_parsnip_counts_and_both
-    PASS [ 0.039 ] test_tree_json_text
+    PASS [ 0.034 ] test_parsnip_logistic_c
+    PASS [ 0.006 ] test_parsnip_logistic_mixture
+    PASS [ 0.015 ] test_parsnip_linear_reg
+    PASS [ 0.009 ] test_parsnip_counts_and_both
+    PASS [ 0.040 ] test_tree_json_text
     PASS [ 0.029 ] test_grid_entries
     PASS [ 0.008 ] test_param_groups
     PASS [ 0.003 ] test_block_keywords
 --------
-Summary [ 0.142 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.148 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

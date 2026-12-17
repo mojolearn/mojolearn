@@ -5,13 +5,13 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_core_state_check.mojo 
-    PASS [ 4.593 ] test_fitted_blob_round_trips_bit_for_bit
-    PASS [ 0.234 ] test_settings_blob_round_trips_unfitted
-    PASS [ 0.895 ] test_meta_clone_is_made_from_settings
+    PASS [ 1.595 ] test_fitted_blob_round_trips_bit_for_bit
+    PASS [ 0.195 ] test_settings_blob_round_trips_unfitted
+    PASS [ 0.761 ] test_meta_clone_is_made_from_settings
 --------
-Summary [ 5.723 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 2.552 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

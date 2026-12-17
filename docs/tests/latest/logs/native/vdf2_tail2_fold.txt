@@ -1,15 +1,15 @@
 check: vdf2_tail2_fold
 own_sha256: 80f9ac35527e15df3797257d429c1f644585371d996ad40375e3b6a6057fb01c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf2_tail2_fold.mojo 
-    PASS [ 0.073 ] test_host_fixtures
+    PASS [ 0.157 ] test_host_fixtures
 --------
-Summary [ 0.073 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.157 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

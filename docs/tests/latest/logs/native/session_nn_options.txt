@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_session_nn_options.mojo 
-    PASS [ 7.000 ] test_session_nn_options
+    PASS [ 0.926 ] test_session_nn_options
 --------
-Summary [ 7.000 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.926 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

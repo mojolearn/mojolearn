@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_hostent5_kinds.mojo 
-    PASS [ 0.589 ] test_mf_hostent5_kinds
+    PASS [ 1.570 ] test_mf_hostent5_kinds
 --------
-Summary [ 0.589 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.570 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

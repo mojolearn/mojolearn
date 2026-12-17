@@ -1,17 +1,17 @@
 
 Running 12 tests for bin/tsgen/ts_prep_feature_selection.mojo 
-    PASS [ 6.953 ] test_variance_threshold
-    PASS [ 8.733 ] test_scores_and_kbest
-    PASS [ 12.477 ] test_chi2_negative_count
-    PASS [ 9.967 ] test_score_edges
-    PASS [ 47.530 ] test_mutual_info
-    PASS [ 346.030 ] test_mutual_info_discrete
-    PASS [ 3.546 ] test_rfe
-    PASS [ 4.903 ] test_rfe_getter
-    PASS [ 8.074 ] test_rfe_lda
-    PASS [ 8.599 ] test_rfe_fit_run
-    PASS [ 0.715 ] test_rfe_refusals
+    PASS [ 5.422 ] test_variance_threshold
+    PASS [ 9.622 ] test_scores_and_kbest
+    PASS [ 3.672 ] test_chi2_negative_count
+    PASS [ 1.739 ] test_score_edges
+    PASS [ 18.117 ] test_mutual_info
+    PASS [ 218.199 ] test_mutual_info_discrete
+    PASS [ 5.846 ] test_rfe
+    PASS [ 4.998 ] test_rfe_getter
+    PASS [ 12.919 ] test_rfe_lda
+    PASS [ 3.449 ] test_rfe_fit_run
+    PASS [ 6.430 ] test_rfe_refusals
     PASS [ 0.001 ] test_rfe_source_xneighbors
 --------
-Summary [ 457.533 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 290.420 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

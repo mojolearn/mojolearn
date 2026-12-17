@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 27648
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/parity_c_unet_check.mojo 
-    PASS [ 3.426 ] test_unet_layers
-    PASS [ 56.434 ] test_unet_fits
-    PASS [ 8.210 ] test_float16
+    PASS [ 3.255 ] test_unet_layers
+    PASS [ 96.526 ] test_unet_fits
+    PASS [ 9.305 ] test_float16
 --------
-Summary [ 68.072 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 109.087 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

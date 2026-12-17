@@ -1,15 +1,15 @@
 check: mf_refuse5_door_words
 own_sha256: 2b15fc407b64151f326904d7f3ed8d163f1f1ce282c7b493fc37834d7afdea39
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_refuse5_door_words.mojo 
-    PASS [ 8.728 ] test_mf_refuse5_door_words
+    PASS [ 3.056 ] test_mf_refuse5_door_words
 --------
-Summary [ 8.728 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.056 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

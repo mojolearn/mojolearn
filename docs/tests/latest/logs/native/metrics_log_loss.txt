@@ -1,15 +1,15 @@
 check: metrics_log_loss
 own_sha256: ee3b6dbb2de2d7a191020021b8275487592a04b75ae3b0791398c4f46094dc8b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_metrics_log_loss.mojo 
-    PASS [ 8.983 ] test_log_loss
+    PASS [ 4.500 ] test_log_loss
 --------
-Summary [ 8.983 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.500 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

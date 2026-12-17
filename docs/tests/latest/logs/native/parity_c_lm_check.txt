@@ -5,18 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 31744
 --- first error ---
 
 Running 8 tests for bin/tslink-inc/native/parity_c_lm_check.mojo 
-    PASS [ 3.178 ] test_counts
-    PASS [ 2.315 ] test_eos
-    PASS [ 1.134 ] test_failed_read
-    PASS [ 0.703 ] test_positions
-    PASS [ 7.702 ] test_checkpoint_policy
-    PASS [ 1.636 ] test_fingerprint
-    PASS [ 0.142 ] test_tokenizer_devices
-    PASS [ 1.812 ] test_bpe_devices
+    PASS [ 3.177 ] test_counts
+    PASS [ 2.139 ] test_eos
+    PASS [ 0.957 ] test_failed_read
+    PASS [ 0.754 ] test_positions
+    PASS [ 4.637 ] test_checkpoint_policy
+    PASS [ 1.711 ] test_fingerprint
+    PASS [ 0.164 ] test_tokenizer_devices
+    PASS [ 0.548 ] test_bpe_devices
 --------
-Summary [ 18.625 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 14.090 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

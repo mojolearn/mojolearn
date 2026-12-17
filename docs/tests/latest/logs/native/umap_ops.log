@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_umap_ops.mojo 
-    PASS [ 32.556 ] test_cases
+    PASS [ 16.570 ] test_cases
 --------
-Summary [ 32.556 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.570 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

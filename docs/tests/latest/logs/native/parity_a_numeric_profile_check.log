@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_parity_a_numeric_profile_check.mojo 
-    PASS [ 4.503 ] test_parity_numeric_profile_registry
-    PASS [ 3.064 ] test_parity_numeric_profile_models
-    PASS [ 0.440 ] test_parity_numeric_profile_process
+    PASS [ 7.103 ] test_parity_numeric_profile_registry
+    PASS [ 2.533 ] test_parity_numeric_profile_models
+    PASS [ 0.521 ] test_parity_numeric_profile_process
 --------
-Summary [ 8.009 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 10.158 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_spectral_member_scope.mojo 
-    PASS [ 13.298 ] test_spectral_member_scope
+    PASS [ 14.034 ] test_spectral_member_scope
 --------
-Summary [ 13.298 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.034 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

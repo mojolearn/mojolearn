@@ -1,15 +1,15 @@
 check: parity_a_inputs_check_suite
 own_sha256: f878a61bf51a5c7eec3d5808008004871bf26fee099b6d54fc27bf33b369d3e3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_inputs_check_suite.mojo 
-    PASS [ 5.040 ] test_input_safety
+    PASS [ 5.561 ] test_input_safety
 --------
-Summary [ 5.040 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.561 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

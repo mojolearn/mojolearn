@@ -1,11 +1,11 @@
 check: msel_split_stratified_res
 own_sha256: 62d249547444f91a38a78b19df68276cb7e4a035d6ad3a810f71dfbdae42e989
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_msel_split_stratified_res.mojo 

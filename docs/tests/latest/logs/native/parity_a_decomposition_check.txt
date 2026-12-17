@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_decomposition_check.mojo 
-    PASS [ 2.954 ] test_pca_host_component_bound
+    PASS [ 4.346 ] test_pca_host_component_bound
 --------
-Summary [ 2.954 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.346 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

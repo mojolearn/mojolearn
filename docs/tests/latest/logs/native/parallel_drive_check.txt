@@ -1,11 +1,11 @@
 check: parallel_drive_check
 own_sha256: b9e87f776fd202a920b3a39d9173120b653177aa1908da75007d01eb8b25d705
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parallel_drive_check.mojo 

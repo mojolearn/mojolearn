@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_numeric_profile_default_check.mojo 
-    PASS [ 3.906 ] test_default_selects_the_profile
+    PASS [ 0.997 ] test_default_selects_the_profile
 --------
-Summary [ 3.906 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.997 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

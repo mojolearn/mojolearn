@@ -1,17 +1,17 @@
 check: nested_meta_exports
 own_sha256: a812381fc8414851931998cca0c492336e7949f62e4e92d9434b5f412475e0fd
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 28672
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/nested_meta_exports.mojo 
-    PASS [ 30.422 ] test_exports_outlive_their_meta
-    PASS [ 12.123 ] test_fitted_copies_answer_their_shape
-    PASS [ 9.319 ] test_fingerprint_gp_copy_answers_bits
+    PASS [ 49.521 ] test_exports_outlive_their_meta
+    PASS [ 25.477 ] test_fitted_copies_answer_their_shape
+    PASS [ 7.607 ] test_fingerprint_gp_copy_answers_bits
 --------
-Summary [ 51.865 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 82.605 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

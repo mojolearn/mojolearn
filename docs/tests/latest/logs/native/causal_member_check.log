@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_causal_member_check.mojo 
-    PASS [ 1.749 ] test_propensity_intercept
-    PASS [ 0.196 ] test_ipw_horvitz_thompson
-    PASS [ 5.063 ] test_dr_intercept_without_x
-    PASS [ 0.126 ] test_match_pairs
-    PASS [ 2.285 ] test_s_learner_coef_row
-    PASS [ 0.590 ] test_t_learner_effect
-    PASS [ 5.028 ] test_x_learner_coef_rows
+    PASS [ 5.643 ] test_propensity_intercept
+    PASS [ 0.154 ] test_ipw_horvitz_thompson
+    PASS [ 7.555 ] test_dr_intercept_without_x
+    PASS [ 0.107 ] test_match_pairs
+    PASS [ 6.051 ] test_s_learner_coef_row
+    PASS [ 0.405 ] test_t_learner_effect
+    PASS [ 1.135 ] test_x_learner_coef_rows
 --------
-Summary [ 15.041 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 21.052 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

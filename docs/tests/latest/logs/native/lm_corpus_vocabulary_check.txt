@@ -1,15 +1,15 @@
 check: lm_corpus_vocabulary_check
 own_sha256: 6854313d5cf6d4a82d05e90345a3c2071ff8f9d6cd24ac1e2ca4e9988dc786cc
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/lm_corpus_vocabulary_check.mojo 
-    PASS [ 6.164 ] test_require_vocabulary_and_tokenizer_for
+    PASS [ 4.512 ] test_require_vocabulary_and_tokenizer_for
 --------
-Summary [ 6.164 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.512 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

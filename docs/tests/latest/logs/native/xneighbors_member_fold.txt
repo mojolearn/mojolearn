@@ -1,15 +1,15 @@
 check: xneighbors_member_fold
 own_sha256: 1109845840286f8e64c17bb85a9b1af79edfce9adcb033075e63e1629e404068
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 33792
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xneighbors_member_fold.mojo 
-    PASS [ 0.497 ] test_host_fixtures
+    PASS [ 0.195 ] test_host_fixtures
 --------
-Summary [ 0.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.195 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

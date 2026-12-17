@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ops_lm_head_v2.mojo 
-    PASS [ 12.782 ] test_lm_head_v2
+    PASS [ 7.968 ] test_lm_head_v2
 --------
-Summary [ 12.782 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.968 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

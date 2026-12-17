@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tslink-inc/native/lock_device_cluster2_check.mojo 
-    PASS [ 8.829 ] test_gaussian_mixture_threads
-    PASS [ 29.491 ] test_kernel_pca_threads
-    PASS [ 105.746 ] test_dbscan_threads
-    PASS [ 5.963 ] test_kernel_density_threads
-    PASS [ 2.128 ] test_agglomerative_threads
-    PASS [ 12.244 ] test_hdbscan_threads
-    PASS [ 11.801 ] test_spectral_clustering_threads
-    PASS [ 65.044 ] test_tsne_threads
+    PASS [ 14.239 ] test_gaussian_mixture_threads
+    PASS [ 11.041 ] test_kernel_pca_threads
+    PASS [ 87.856 ] test_dbscan_threads
+    PASS [ 7.890 ] test_kernel_density_threads
+    PASS [ 5.582 ] test_agglomerative_threads
+    PASS [ 10.303 ] test_hdbscan_threads
+    PASS [ 12.387 ] test_spectral_clustering_threads
+    PASS [ 90.085 ] test_tsne_threads
 --------
-Summary [ 241.251 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 239.387 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

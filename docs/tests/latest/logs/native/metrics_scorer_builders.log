@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_metrics_scorer_builders.mojo 
-    PASS [ 3.658 ] test_metrics_scorer_builders
+    PASS [ 3.816 ] test_metrics_scorer_builders
 --------
-Summary [ 3.658 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.816 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

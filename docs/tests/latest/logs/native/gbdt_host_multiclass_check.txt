@@ -1,16 +1,16 @@
 check: gbdt_host_multiclass_check
 own_sha256: f5ea2dfdde8df09c23e30b969444cd7f28d0c58750fbda1f5aa025f57cb1803f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/gbdt_host_multiclass_check.mojo 
-    PASS [ 11.314 ] test_host_gbdt_multiclass_proba
-    PASS [ 6.782 ] test_host_gbdt_one_vs_all_proba
+    PASS [ 9.253 ] test_host_gbdt_multiclass_proba
+    PASS [ 8.546 ] test_host_gbdt_one_vs_all_proba
 --------
-Summary [ 18.097 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 17.800 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

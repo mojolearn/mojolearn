@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tslink-inc/native/lock_device_cluster_check.mojo 
-    PASS [ 14.464 ] test_kmeans_threads
-    PASS [ 2.437 ] test_minibatch_kmeans_threads
-    PASS [ 4.017 ] test_bisecting_kmeans_threads
-    PASS [ 11.930 ] test_bayesian_gaussian_mixture_threads
-    PASS [ 6.729 ] test_optics_threads
+    PASS [ 10.707 ] test_kmeans_threads
+    PASS [ 5.016 ] test_minibatch_kmeans_threads
+    PASS [ 3.779 ] test_bisecting_kmeans_threads
+    PASS [ 16.443 ] test_bayesian_gaussian_mixture_threads
+    PASS [ 1.003 ] test_optics_threads
 --------
-Summary [ 39.579 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 36.951 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

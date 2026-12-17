@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/lock_device_forecast_check.mojo 
-    PASS [ 2.755 ] test_theta_threads
-    PASS [ 2.274 ] test_auto_theta_threads
-    PASS [ 6.981 ] test_ets_threads
-    PASS [ 34.602 ] test_arima_threads
+    PASS [ 3.824 ] test_theta_threads
+    PASS [ 7.056 ] test_auto_theta_threads
+    PASS [ 8.855 ] test_ets_threads
+    PASS [ 22.808 ] test_arima_threads
 --------
-Summary [ 46.613 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 42.545 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tslink-inc/native/lock_device_forecast_x_check.mojo 
-    PASS [ 9.141 ] test_croston_classic_threads
-    PASS [ 2.922 ] test_croston_sba_threads
+    PASS [ 4.940 ] test_croston_classic_threads
+    PASS [ 2.988 ] test_croston_sba_threads
 --------
-Summary [ 12.064 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 7.929 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

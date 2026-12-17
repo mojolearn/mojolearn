@@ -1,18 +1,18 @@
 check: parity_b_score_check
 own_sha256: fac8154c70af8dc2f561797ce651fe13eac124eb8efc14455d9328351695251b
 rc: 0
-seconds: 2
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_score_check.mojo 
-    PASS [ 326.366 ] test_regressor_score_is_r2
-    PASS [ 631.624 ] test_classifier_score_is_accuracy
-    PASS [ 11.535 ] test_score_refusals
-    PASS [ 0.200 ] test_ridgecv
+    PASS [ 301.533 ] test_regressor_score_is_r2
+    PASS [ 690.078 ] test_classifier_score_is_accuracy
+    PASS [ 6.268 ] test_score_refusals
+    PASS [ 0.199 ] test_ridgecv
 --------
-Summary [ 969.728 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 998.079 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

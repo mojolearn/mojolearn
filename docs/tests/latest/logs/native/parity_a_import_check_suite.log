@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_import_check_suite.mojo 
-    PASS [ 9.815 ] test_import_fixtures_and_sweeps
+    PASS [ 10.403 ] test_import_fixtures_and_sweeps
 --------
-Summary [ 9.815 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.403 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
