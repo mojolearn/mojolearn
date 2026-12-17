@@ -5,6 +5,7 @@
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
 from std.memory import bitcast
+from core.nan_canon import NAN_CANON_ON
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_archive_span import ArchiveSpan
@@ -242,7 +243,10 @@ def _writer(unit: Int) raises:
     _require(_word(jitter, 0, 8) == 0xBFF0000000000000, "None sentinel bytes")
     members[0].prepare()
     var raw = ArchiveSpan(members[0].source, members[0].size)
-    _require(_word(raw, 4, 4) == (UInt64(0x3F800000) if unit == 0 else UInt64(0x7FC12345)), "writer gather preserves the logical second word")
+    # the second word of unit 1 is a NaN with payload 0x12345: the writer publishes it as the one quiet NaN word in
+    # `identical` (core/nan_canon.mojo; two machines' saved files are equal), the payload as given in `fast`
+    var nan_word = UInt64(0x7FC00000) if NAN_CANON_ON else UInt64(0x7FC12345)
+    _require(_word(raw, 4, 4) == (UInt64(0x3F800000) if unit == 0 else nan_word), "writer gather preserves the logical second word")
     _ = bytes
     _ = members
 
