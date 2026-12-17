@@ -5049,6 +5049,21 @@ def _made_values(e: SchemaEstimator, made_e: SchemaEstimator, keys: List[String]
             record.keys.append(String("device"))
             record.values.append(values[k].copy())
             break
+    # 1a (audit post091a, 2026-12-17). GradientBoosting.from_text's `loss` packs no word of its own (its text hook,
+    # gbdt/gbdt_schema.mojo `gbdt_text_model_hook`, packs the admitted loss into the kind-6 words the booster reads),
+    # so 1b below never carried it: the made GradientBoosting answered get_params()['loss'] with the default 'RMSE',
+    # and its save wrote loss 'RMSE' for a Logloss or MultiClass model (gbdt/archive_member_gbdt.mojo `_loss_text`
+    # reads the record), whose load_model then refused predict_proba. The hook admitted the text as one of the class's
+    # losses, so it is the constructed class's own `loss`. One name compare for every other named constructor.
+    # A model text carries no feature importances: feature_importances_ is absent (AttributeError, as the deleted
+    # HostGBDT refused it, and as a loaded file without them is), never an empty array; a later fit clears the mark.
+    if e.name == "GradientBoosting.from_text":
+        for k in range(len(keys)):  # small-loop(the named constructor's named values)
+            if keys[k] == "loss" and values[k].kind == SCHEMA_VALUE_TEXT:
+                record.keys.append(String("loss"))
+                record.values.append(values[k].copy())
+                break
+        record.absent_attributes.append(String("feature_importances_"))
     # 1b. a constructor value that packs THE SAME NEW WORDS as a parameter of the constructed class (same pack form and
     # word: the member reads them as that parameter) is that parameter, under its name: from_pretrained's `embeddings`
     # (matrix words 6) is Embedding's `weight`, its padding_idx and plan Embedding's own
