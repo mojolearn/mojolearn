@@ -4554,8 +4554,8 @@ def _is_gpu_only_here(lane: VerifyLane) -> Bool:
 
 
 def _is_cpu_column_here(lane: VerifyLane) -> Bool:
-    """audit verify-cover2 (VerifyLane.cpu_column): a lane of the CPU route (a CPU-only class, or device='cpu'), on a GPU column (one Bool
-    and one compile-time compare a lane)."""
+    """audit verify-cover2 (VerifyLane.cpu_column): a lane of the CPU route (a CPU-only class, or device='cpu'), on a
+    GPU column (one Bool and one compile-time compare a lane)."""
     return lane.cpu_column and MEMBER_ROUTE_DEVICE != DEVICE_CPU
 
 
@@ -4722,8 +4722,9 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept
         # column's verify compares the lane
         _free_handle(pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
-                             String("it runs on the CPU route (a class served on the CPU only, or device='cpu': a GPU "
-                                    + "library forwards it to the CPU column's library), and this library is a GPU column"))
+                             String("it runs on the CPU route (a class served on the CPU only, or device='cpu': a "
+                                    + "GPU library forwards it to the CPU column's library), and this library is a GPU "
+                                    + "column"))
     if lane.refusal_cpu_only and MEMBER_ROUTE_DEVICE != DEVICE_CPU:
         # lane verify-in-core round 2 (VerifyLane.refusal_cpu_only): the CPU library's refusal; a GPU column serves it
         _free_handle(pending)
