@@ -44,27 +44,27 @@
         {
           "name": "solver", "type": "enum", "default": "auto",
           "spellings": {"auto": 0, "cd": 0},
-          "refused": {"qn": "NotImplementedError: mojolearn ElasticNet: solver='qn' is not implemented. cuML's solver='auto' picks 'qn' only for SPARSE input (elastic_net.py:243-244), and 'qn' under an l1 penalty is OWL-QN (min_owlqn, qn_solvers.cuh), which glm/NOT_IMPLEMENTED.tsv lists as not implemented. solver='cd' (cuML's 'auto' for dense input) is the implemented arm; see solver/NOT_IMPLEMENTED.tsv"},
+          "refused": {"qn": "NotImplementedError: mojolearn {estimator}: solver='qn' (OWL-QN, a quasi-Newton solver for an l1 penalty) is not implemented; use solver='cd', coordinate descent, which 'auto' chooses for dense input"},
           "enum_text": "solver={repr} is not supported",
           "kind_texts": ["solver={repr} is not supported", "solver={repr} is not supported", "solver={repr} is not supported", "", "solver={repr} is not supported"],
           "stage": "fit", "value": "str", "doc": "Both 'auto' and 'cd' mean coordinate descent; 'qn' raises `NotImplementedError`."
         },
         {
           "name": "positive", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn ElasticNet: positive=True is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:143)",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: positive=True is not supported",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "Only False is supported; True raises `NotImplementedError`."
         },
         {
           "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn ElasticNet: warm_start=True is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:146). cdFit reads coef as its starting point and solver/estimator.mojo zeroes it on every fit",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: warm_start=True is not supported; every fit starts from zero coefficients",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "Only False is supported (every fit starts from zero); True raises `NotImplementedError`."
         },
         {
           "name": "precompute", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)",
-          "kind_texts": ["NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)", "NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)", "", "NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)", "NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)"],
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: precompute is not supported",
+          "kind_texts": ["NotImplementedError: mojolearn {estimator}: precompute is not supported", "NotImplementedError: mojolearn {estimator}: precompute is not supported", "", "NotImplementedError: mojolearn {estimator}: precompute is not supported", "NotImplementedError: mojolearn {estimator}: precompute is not supported"],
           "stage": "fit", "value": "bool", "doc": "Only False is supported; anything else raises `NotImplementedError`."
         },
         {
@@ -142,27 +142,27 @@
         {
           "name": "solver", "type": "enum", "default": "auto",
           "spellings": {"auto": 0, "cd": 0},
-          "refused": {"qn": "NotImplementedError: mojolearn ElasticNet: solver='qn' is not implemented. cuML's solver='auto' picks 'qn' only for SPARSE input (elastic_net.py:243-244), and 'qn' under an l1 penalty is OWL-QN (min_owlqn, qn_solvers.cuh), which glm/NOT_IMPLEMENTED.tsv lists as not implemented. solver='cd' (cuML's 'auto' for dense input) is the implemented arm; see solver/NOT_IMPLEMENTED.tsv"},
+          "refused": {"qn": "NotImplementedError: mojolearn {estimator}: solver='qn' (OWL-QN, a quasi-Newton solver for an l1 penalty) is not implemented; use solver='cd', coordinate descent, which 'auto' chooses for dense input"},
           "enum_text": "solver={repr} is not supported",
           "kind_texts": ["solver={repr} is not supported", "solver={repr} is not supported", "solver={repr} is not supported", "", "solver={repr} is not supported"],
           "stage": "fit", "value": "str", "doc": "As on `ElasticNet`."
         },
         {
           "name": "positive", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn ElasticNet: positive=True is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:143)",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: positive=True is not supported",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
         },
         {
           "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn ElasticNet: warm_start=True is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:146). cdFit reads coef as its starting point and solver/estimator.mojo zeroes it on every fit",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: warm_start=True is not supported; every fit starts from zero coefficients",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
         },
         {
           "name": "precompute", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)",
-          "kind_texts": ["NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)", "NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)", "", "NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)", "NotImplementedError: mojolearn ElasticNet: precompute is not supported (cuML raises UnsupportedOnGPU for it too, elastic_net.py:149)"],
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: precompute is not supported",
+          "kind_texts": ["NotImplementedError: mojolearn {estimator}: precompute is not supported", "NotImplementedError: mojolearn {estimator}: precompute is not supported", "", "NotImplementedError: mojolearn {estimator}: precompute is not supported", "NotImplementedError: mojolearn {estimator}: precompute is not supported"],
           "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
         },
         {
