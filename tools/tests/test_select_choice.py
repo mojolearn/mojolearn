@@ -104,3 +104,20 @@ def test_planted_the_choice_follows_what_is_installed(tmp_path, program):
     libdir = _libdir(other, [r for r in RELEASE if r["library"] != "mojolearn_core_sm_80_fast"])
     rc, text = _choose(program, libdir, 89, "fast", probed=False)
     assert rc == 1 and "no installed `fast` GPU library" in text and "no `fast` NVIDIA library installed" in text
+
+
+def test_a_packed_fast_set_counts_as_installed_by_its_archive(tmp_path, program):
+    """THE PACKED SETS (tools/ops/packed_sets.py): the sm_80 fast front travels in its archive, named by the row's
+    "packed" field, and the adapter unpacks it at its first use; the choice counts the column installed when the
+    archive is there (the library file is not yet), and only then."""
+    rows = [dict(r, packed="libmojolearn_core_sm_80_fast.tar.xz") if r["library"] == "mojolearn_core_sm_80_fast"
+            else r for r in RELEASE]
+    libdir = _libdir(tmp_path, rows)
+    (libdir / "libmojolearn_core_sm_80_fast.so").unlink()
+    (libdir / "libmojolearn_core_sm_80_fast.tar.xz").write_bytes(b"")
+    assert _choose(program, libdir, 89, "fast") == (0, "mojolearn_core_sm_80_fast")
+    assert _choose(program, libdir, 89, "identical") == (0, "mojolearn_core_sm_89_identical")
+    # PLANTED: neither the library nor its archive: refused by name, as any library that is not installed
+    (libdir / "libmojolearn_core_sm_80_fast.tar.xz").unlink()
+    rc, text = _choose(program, libdir, 89, "fast", probed=False)
+    assert rc == 1 and "no installed `fast` GPU library" in text
