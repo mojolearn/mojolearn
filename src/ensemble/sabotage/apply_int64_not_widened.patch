@@ -1,0 +1,13 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+index 4e79ae5ea0..881e1373b1 100644
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2852,7 +2852,7 @@ def _auxiliary[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, MutU
+     if wrote != rows:
+         raise Error("RuntimeError: forest auxiliary wrote " + String(wrote) + " of " + String(rows) + " rows")
+     if leaf_dst != 0:
+-        host_widen_index_i64(Int(ids.unsafe_ptr()), leaf_dst, rows * trees)
++        pass  # SABOTAGE (trees-apply-int64): the int32 leaf ids are not widened into the int64 buffer
+     _ = len(ids)  # written through its address by the glue above
+ 
+ 
