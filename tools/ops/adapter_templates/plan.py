@@ -446,6 +446,33 @@ def tuple_texts(p):
     return isinstance(p.get("tuple_items"), list)
 
 
+#: the items a list param may state (gen_member_schema.LIST_ITEMS, the one list; restated for the templates, which
+#: import nothing of the generator)
+LIST_ITEMS = ("number", "text", "integer_lists", "any")
+
+
+class ListItemsMissing(Exception):
+    """A list param of the manifest that states no items: generation FAILS (not a ValueError, which a template's
+    caller turns into a LEFT line): the manifest is regenerated, never the param typed by guess or left out."""
+
+
+def list_items(p):
+    """(2026-12-17) What the items of a list param are: its manifest "items" (one of LIST_ITEMS) when its one value
+    type besides None is "list" and no other key states them (tensor ids, byte strings, tuples), else None. A list
+    param of the manifest without them fails here in words (the schema generator refuses it, so only a stale manifest
+    reaches this): no template types a list by guess."""
+    parts = set(str(p.get("value", "")).split("|")) - {"None"}
+    # (the schema generator's list_items_owned: tensor ids, byte strings, tuples, an array block's or held / named
+    # arrays, a value kept as given state their items otherwise)
+    if (parts != {"list"} or p.get("reading") in ("tensor", "held_arrays", "named_arrays") or p.get("bytes")
+            or tuple_texts(p) or p.get("array_block") or p.get("named_value")):
+        return None
+    if p.get("items") not in LIST_ITEMS:
+        raise ListItemsMissing("plan: list param %s states no items (one of %s): regenerate capi/mojolearn_api.json "
+                               "with tools/ops/gen_member_schema.py" % (p.get("name"), ", ".join(LIST_ITEMS)))
+    return p["items"]
+
+
 #: the separator of a tuple's fields in one text of a TEXTS value (`tuple_texts`)
 TUPLE_TEXT_SEPARATOR = "\x1f"
 
@@ -967,6 +994,9 @@ def param_plan(p):
         "bytes": bool(p.get("bytes")),
         "tuple_texts": tuple_texts(p),
         "tuple_items_given": bool(p.get("tuple_items")),
+        # (2026-12-17) a list's items (gen_member_schema.LIST_ITEMS: "number", "text", "integer_lists", "any"; None
+        # for a value that is not a list alone): the typed languages' argument type (list_items)
+        "items": list_items(p),
         # lane parity-wiring (round 2): an array param the core keeps as a named value (INTEGERS / ARRAY / TEXTS, as
         # the language's list holds it: ints exact, numbers, texts); every runtime's value encoder sends it as such
         "named_value": bool(p.get("named_value")),

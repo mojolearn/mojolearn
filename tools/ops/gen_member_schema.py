@@ -2250,8 +2250,10 @@ def check_wave1_param(e, p, t, where, ctx):
 
 def list_items_owned(p, t):
     """True for a list param whose items another key states (LIST_ITEMS): tensor ids ("list"), byte strings
-    ("bytes"), tuples ("tuple_items" [item types])."""
-    return t == "tensor" or p.get("bytes") is True or isinstance(p.get("tuple_items"), list)
+    ("bytes"), tuples ("tuple_items" [item types]), or whose value is no named value at all (an array block's or
+    held / named arrays, "array_block"; a value kept as given, "named_value")."""
+    return (t in ("tensor", "held_arrays", "named_arrays") or p.get("bytes") is True
+            or isinstance(p.get("tuple_items"), list) or p.get("array_block") is True or p.get("named_value") is True)
 
 
 def check_list_items(p, t, where):
