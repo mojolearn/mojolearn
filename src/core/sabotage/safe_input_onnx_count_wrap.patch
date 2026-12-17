@@ -1,0 +1,16 @@
+diff --git a/core/onnx_model_proto.mojo b/core/onnx_model_proto.mojo
+index f593e1f19a..cca52d548f 100644
+--- a/core/onnx_model_proto.mojo
++++ b/core/onnx_model_proto.mojo
+@@ -438,7 +438,10 @@ def _tensor_count(t: RawTensor) raises -> Int:
+     """The element count its dims say (no dims: one scalar), refused when a dim is negative or the count is larger
+     than any memory (lane w464, 2026-12-17: the product wrapped, and a wrapped count times the width could equal the
+     raw bytes present, so the read loop below walked past them)."""
+-    return checked_count(t.dims, "an ONNX tensor's shape")
++    var count = 1  # SABOTAGE faults-safe-input-onnx-count-wrap (lane w464, 2026-12-17): the element count wraps (both columns)
++    for d in range(len(t.dims)):
++        count *= t.dims[d]
++    return count
+ 
+ 
+ def onnx_tensor_reals(buf: List[UInt8], t: RawTensor, what: String, mut dst: List[Float64]) raises:

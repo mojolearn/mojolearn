@@ -1658,3 +1658,17 @@ tests/native/byte_lm_inference_device_check.mojo	training/sabotage/byte_inferenc
 # byte-inference-cpu-nonfinite-answered (audit w452a, 2026-12-17): training/byte_lm_member.mojo `_inference_query` skips the CPU column's non-finite logit scan, so a for_inference model's logits on the CPU column answer +inf where every GPU route refuses it (CPU column: the GPU's own device scan is unchanged); caught by tests/native/byte_lm_inference_device_check.mojo test_non_finite_logit_refused_on_every_column (logits of an overflowing head refused at flat index 8), a LINKED driver
 # C smoke: none (the verify's models hold no overflowing head)
 tests/native/byte_lm_inference_device_check.mojo	training/sabotage/byte_inference_cpu_nonfinite_answered.patch
+# ---- safe input, imported models and tokenizers (lane w464, 2026-12-17): a damaged or hostile model file, checkpoint
+# record or tokenizer argument ends in one error; one arm per class of gap. C smoke: none (no adapter writes a hostile file)
+# faults-safe-input-onnx-count-wrap: core/onnx_model_proto.mojo _tensor_count multiplies the dims unchecked (2^32 x 2^32
+# is 0 elements, which 0 raw bytes hold; both columns). Caught by test_safe_input_import (hand case 2)
+checks/native_tests/safe_input_import.mojo	core/sabotage/safe_input_onnx_count_wrap.patch
+# faults-safe-input-weight-rank-span: autograd/weight_import.mojo wi_record_starts moves its walk by a rank past the words
+# (a rank of 2^62 wraps the walk; both columns). Caught by test_safe_input_import (hand case 18)
+checks/native_tests/safe_input_import.mojo	autograd/sabotage/safe_input_weight_rank_span.patch
+# faults-safe-input-safetensors-overlap: transformer/safetensors_core.mojo st_file_open admits two tensors over one byte
+# range (both columns). Caught by test_safe_input_import (hand case 0)
+checks/native_tests/safe_input_import.mojo	transformer/sabotage/safe_input_safetensors_overlap.patch
+# faults-safe-input-added-id-range: tokenizer/vocab.mojo set_specials takes an added id of 2^63 - 1 (its id + 1 wraps and
+# the id table is written past its end; both columns). Caught by test_safe_input_import (hand case 19)
+checks/native_tests/safe_input_import.mojo	tokenizer/sabotage/safe_input_added_id_range.patch

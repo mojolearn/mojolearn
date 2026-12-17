@@ -1,0 +1,13 @@
+diff --git a/autograd/weight_import.mojo b/autograd/weight_import.mojo
+index 0647303c57..009d321e28 100644
+--- a/autograd/weight_import.mojo
++++ b/autograd/weight_import.mojo
+@@ -128,7 +128,7 @@ def wi_record_starts(recs: List[Int], n: Int, what: String) raises -> List[Int]:
+         var nd = recs[at + 7]
+         if nd < 1:
+             raise Error(what + ": record " + String(r) + " has rank " + String(nd) + "; a weight has 1 or more dimensions")
+-        if nd > (len(recs) - at - WI_RECORD_HEAD) // 2:
++        if False:  # SABOTAGE faults-safe-input-weight-rank-span (lane w464, 2026-12-17): a rank past the words moves the walk freely (both columns)
+             raise Error(what + ": the import records end inside record " + String(r))
+         starts.append(at)
+         at += wi_record_words(nd)
