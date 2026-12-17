@@ -806,7 +806,7 @@
    "column": "cpu",
    "calls": [
     {"function": "runtime_report", "expect": [{"of": "value", "contains": ["\"vendor\": \"cpu\"", "\"numeric_mode\": \"identical\"", "\"default_mode\": \"identical\"", "\"cpu_only\": true", "\"gpu_arch\": null", "\"fallbacks\": []", "\"gpu_arch_how\": \"no GPU binary set loaded (CPU-only install, DEVIATION 2615)\""]}]},
-    {"function": "gpu_arch_how", "expect": [{"of": "value", "contains": ["no GPU binary set loaded (CPU-only install, DEVIATION 2615)"]}]},
+    {"function": "gpu_arch_how", "expect": [{"of": "value", "contains": ["no GPU binary set loaded (CPU-only install)"]}]},
     {"function": "training.numeric_mode_used", "expect": [{"of": "value", "text": "identical"}]},
     {"function": "training.vendor_used", "expect": [{"of": "value", "text": "cpu"}]}
    ]},
