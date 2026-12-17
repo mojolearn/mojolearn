@@ -25,15 +25,19 @@ def test_bounds_by_dtype() raises:
     var small: List[Int32] = [0, 2, 3, -1]
     var dst = List[Int32](length=4, fill=Int32(9))
     var bad = _label_c_inverse_codes(Int(small.unsafe_ptr()), MEMBER_I32, 4, 3, Int(dst.unsafe_ptr()))
+    # Mojo frees a list at its last named use: each list read through its address is named after the call
+    _ = len(small)
     require(bad == 2, "int32: 2 bad codes, counted " + String(bad))
     require(dst[0] == 0 and dst[1] == 2 and dst[2] == 0 and dst[3] == 0, "int32: bad codes written as 0")
     var wide: List[Int64] = [1, 5, -7]
     var dst_wide = List[Int32](length=3, fill=Int32(9))
     bad = _label_c_inverse_codes(Int(wide.unsafe_ptr()), MEMBER_I64, 3, 3, Int(dst_wide.unsafe_ptr()))
+    _ = len(wide)
     require(bad == 2 and dst_wide[0] == 1 and dst_wide[1] == 0 and dst_wide[2] == 0, "int64: 2 bad codes as 0")
     var real: List[Float32] = [1.0, 1.5, nan[DType.float32](), 3.0, 2.0]
     var dst_real = List[Int32](length=5, fill=Int32(9))
     bad = _label_c_inverse_codes(Int(real.unsafe_ptr()), MEMBER_F32, 5, 3, Int(dst_real.unsafe_ptr()))
+    _ = len(real)
     require(bad == 3 and dst_real[0] == 1 and dst_real[4] == 2, "float32: 1.5, NaN and 3.0 are bad")
 
 
@@ -44,18 +48,23 @@ def test_refusal_names_codes() raises:
     var WORDS = String("ValueError: mojolearn: y contains previously unseen labels: ")
     var codes: List[Int32] = [0, 3, 1, -2, 4, 5, 6, 7, 8, 3, -2]
     var text = _label_c_bad_codes_text(MemberMatrix(Int(codes.unsafe_ptr()), 11, 1, MEMBER_I32), 11, 3)
+    _ = len(codes)  # read through its address: named after the call (Mojo frees a list at its last named use)
     require(text == WORDS + "[-2  3  4  5  6  7  8]", text)
     var wide: List[Int64] = [0, 7, 2, -1]
     text = _label_c_bad_codes_text(MemberMatrix(Int(wide.unsafe_ptr()), 4, 1, MEMBER_I64), 4, 3)
+    _ = len(wide)
     require(text == WORDS + "[-1  7]", text)
     var real: List[Float32] = [2.0, 1.5]
     text = _label_c_bad_codes_text(MemberMatrix(Int(real.unsafe_ptr()), 2, 1, MEMBER_F32), 2, 3)
+    _ = len(real)
     require(text == WORDS + "[1.5]", text)
     var mixed: List[Float32] = [3.0, 1.5, 0.0]
     text = _label_c_bad_codes_text(MemberMatrix(Int(mixed.unsafe_ptr()), 3, 1, MEMBER_F32), 3, 3)
+    _ = len(mixed)
     require(text == WORDS + "[1.5 3. ]", text)
     var with_nan: List[Float32] = [nan[DType.float32](), 3.0, nan[DType.float32]()]
     text = _label_c_bad_codes_text(MemberMatrix(Int(with_nan.unsafe_ptr()), 3, 1, MEMBER_F32), 3, 3)
+    _ = len(with_nan)
     require(text == WORDS + "[ 3. nan]", text)
 
 
@@ -66,6 +75,7 @@ def test_refusal_long_lists_as_numpy() raises:
     for c in range(39, 9, -1):  # small-loop(thirty codes, given descending)
         thirty.append(Int32(c))
     var text = _label_c_bad_codes_text(MemberMatrix(Int(thirty.unsafe_ptr()), 30, 1, MEMBER_I32), 30, 3)
+    _ = len(thirty)  # read through its address: named after the call
     require(text == WORDS + "[10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33\n"
         + " 34 35 36 37 38 39]", text)
     # more than 1000 bad codes: the first and last three around "...", padded to the widest shown
@@ -73,6 +83,7 @@ def test_refusal_long_lists_as_numpy() raises:
     for c in range(3, 1203):  # small-loop(1200 codes)
         many.append(Int64(c))
     text = _label_c_bad_codes_text(MemberMatrix(Int(many.unsafe_ptr()), 1200, 1, MEMBER_I64), 1200, 3)
+    _ = len(many)
     require(text == WORDS + "[   3    4    5 ... 1200 1201 1202]", text)
 
 
