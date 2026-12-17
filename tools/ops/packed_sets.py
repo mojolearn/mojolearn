@@ -52,10 +52,17 @@ ARCHIVE_RE = re.compile(r"^libmojolearn_core_(metal|sm_[0-9]+|gfx[0-9]+)_(identi
 #: the members' fixed time (1980-01-01, the wheels' and the native archives'), mode and owner
 MEMBER_TIME = 315532800
 MEMBER_MODE = 0o755
-#: xz: LZMA2 preset 6 with a 256 MiB dictionary (spans a whole set: the measured gain), CRC64 per block
+#: xz: LZMA2 preset 6 with a 256 MiB dictionary (spans a whole set: the measured gain), CRC64 per block. A smaller input
+#: gets a dictionary of its own size (at least 1 MiB), as the xz program does: the same output size, a fraction of the
+#: memory (the compressor's match finder is about 11 x the dictionary)
 XZ_DICT = 256 << 20
-XZ_FILTERS = [{"id": lzma.FILTER_LZMA2, "preset": 6, "dict_size": XZ_DICT}]
+XZ_PRESET = 6
 XZ_CHECK = lzma.CHECK_CRC64
+
+
+def xz_filters(size):
+    """The LZMA2 filter chain for an input of `size` bytes (XZ_DICT, or the input's size when smaller)."""
+    return [{"id": lzma.FILTER_LZMA2, "preset": XZ_PRESET, "dict_size": min(XZ_DICT, max(1 << 20, size))}]
 
 
 def packed(platform):
@@ -92,17 +99,17 @@ def _info(name, size):
 
 def write_archive(members):
     """The archive's bytes from {file name: bytes}: a GNU tar of the members in sorted order (fixed time, mode and
-    owner), compressed as one xz stream (XZ_FILTERS). Deterministic: the same members give the same bytes."""
+    owner), compressed as one xz stream (xz_filters). Deterministic: the same members give the same bytes."""
     for name in members:
         if "/" in name or name in ("", ".", "..") or name.startswith("."):
             raise ValueError("packed_sets: %r is not a plain file name" % name)
     raw = io.BytesIO()
-    with lzma.LZMAFile(raw, "wb", format=lzma.FORMAT_XZ, check=XZ_CHECK, filters=XZ_FILTERS) as xz:
-        with tarfile.open(fileobj=xz, mode="w", format=tarfile.GNU_FORMAT) as tar:
-            for name in sorted(members):
-                data = members[name]
-                tar.addfile(_info(name, len(data)), io.BytesIO(data))
-    return raw.getvalue()
+    with tarfile.open(fileobj=raw, mode="w", format=tarfile.GNU_FORMAT) as tar:
+        for name in sorted(members):
+            data = members[name]
+            tar.addfile(_info(name, len(data)), io.BytesIO(data))
+    tar_bytes = raw.getvalue()
+    return lzma.compress(tar_bytes, format=lzma.FORMAT_XZ, check=XZ_CHECK, filters=xz_filters(len(tar_bytes)))
 
 
 def read_archive(data):
