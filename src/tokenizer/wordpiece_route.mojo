@@ -23,7 +23,7 @@ from tokenizer.gpu.wordpiece_gpu import (
     wordpiece_gpu_decodes,
 )
 from tokenizer.impl.category_lists_table import CATEGORY_PUNCTUATION_RANGES
-from tokenizer.impl.unicode_steps import UC_MARK, UC_ND, UC_PC
+from tokenizer.impl.unicode_steps import is_word_char
 from tokenizer.pipeline import Pipeline, pipeline_sections
 from tokenizer.step_types import (
     PRE_BERT, PRE_WHITESPACE, PRE_WHITESPACE_SPLIT, PRE_PUNCTUATION, DEC_WORDPIECE, SPLIT_REMOVED, SPLIT_ISOLATED,
@@ -61,30 +61,6 @@ def _punct_pairs() -> List[Int]:
     return pairs^
 
 
-def _union(a: List[Int], b: List[Int]) -> List[Int]:
-    """Two ascending [first, last] pair lists as one, overlapping and touching runs merged."""
-    var merged = List[Int](capacity=len(a) + len(b))
-    var i = 0
-    var j = 0
-    while i < len(a) or j < len(b):  # small-loop(the runs of two classes, at load)
-        var first: Int
-        var last: Int
-        if j >= len(b) or (i < len(a) and a[i] <= b[j]):
-            first = a[i]
-            last = a[i + 1]
-            i += 2
-        else:
-            first = b[j]
-            last = b[j + 1]
-            j += 2
-        var m = len(merged)
-        if m > 0 and first <= merged[m - 1] + 1:
-            merged[m - 1] = max(merged[m - 1], last)
-        else:
-            merged.append(first)
-            merged.append(last)
-    return merged^
-
 
 def wordpiece_route_load(p: Pipeline) raises -> Int:
     """The device tables of a pipeline in its device form, uploaded once: their handle; 0 for any other pipeline."""
@@ -109,9 +85,15 @@ def wordpiece_route_load(p: Pipeline) raises -> Int:
             steps.append(WPG_WORDS)
             steps.append(0)
             if len(word) == 0:
-                # \w: Alphabetic (the step's property index), every mark, Nd, Pc (Join_Control in the kernel)
-                word = _union(p.tables.property_ranges[p.pre[s].number],
-                              p.tables.category_ranges(UC_MARK | (1 << UC_ND) | (1 << UC_PC)))
+                # \w as the host's split reads it (Join_Control too): the one rule, asked once per code point at
+                # load, so the two bodies cannot differ
+                for cp in range(0x110000):  # driver-loop: over code points, once per load of such a file
+                    if is_word_char(cp, p.tables):
+                        if len(word) > 0 and word[len(word) - 1] == cp - 1:
+                            word[len(word) - 1] = cp
+                        else:
+                            word.append(cp)
+                            word.append(cp)
     ref vocab = p.model.vocab
     # each id's spelling: an added token's content first, then the vocabulary's (pipeline.mojo `pipeline_tokens`)
     var top = -1
