@@ -200,7 +200,7 @@
           ],
           "stage": "construct",
           "value": "None",
-          "doc": "Refused by name: scikit-learn's best-first growth to exactly k leaves is not available here."
+          "doc": "Only None is accepted: scikit-learn's best-first growth (at most k leaves) is not available for the random forest; max_leaves caps the leaves of its level-order grower."
         },
         {
           "name": "oob_score",
