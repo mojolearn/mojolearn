@@ -277,7 +277,7 @@ own worker count stays the runtime's until Modular ships the knob.
 
 **What we see.** Release 0.8.63 (source 6b2e4bc320, mojo-1.0.0 / max-core-26.5.0, the same pixi lock and the same
 container image on every leg) compiles each merged CPU host shared library with `mojo build --target-cpu x86-64-v3`
-(`bindings/merged_build.sh host --group <stem> --rootdir /tmp/mojolearn-merged-roots/host`) on three GitHub
+(that release's merged-group build script, deleted since with the old package) on three GitHub
 ubuntu-24.04 runners. The recorded inputs (source closure digest, compiler bytes, flags, environment except a
 CUDA-only staging variable no host command reads) are identical on all three. Four of the five host libraries come
 out byte-identical. `_mojolearn_native_neural_host.so` does not: the runners on AMD EPYC 9V45 and EPYC 9V74 produce

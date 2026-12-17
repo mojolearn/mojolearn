@@ -2031,8 +2031,8 @@ def cmd_build(argv, environ=None):
         urls = read_map(map_path)
     rec = Record(environ.get("MOJOLEARN_BINCACHE_OUT", DEFAULT_OUT))
     rel_script = os.path.relpath(Path(script).resolve(), repo)
-    # DECLARED OUTPUTS (MOJOLEARN_BINCACHE_OUTPUTS; the release build,
-    # bindings/linux/build_sets.sh, 2026-09-22). That script runs several
+    # DECLARED OUTPUTS (MOJOLEARN_BINCACHE_OUTPUTS; first for the old release build,
+    # deleted with the old package, 2026-09-22). A script that runs several
     # builds at once in one tree, where the snapshot diff below would archive
     # a neighbour's .so under this key. A declared build is keyed WIDER, with
     # the local cache's `inputs` (every shell or Python file the script names,
