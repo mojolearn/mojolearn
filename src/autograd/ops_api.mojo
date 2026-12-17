@@ -149,7 +149,7 @@ from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
 from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_op
 # scvi-1 end
 # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
-from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, gnn_session_op
+from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, OPS_GNN_DMPNN, gnn_session_op
 from autograd.gnn_rules import GnnIndexCache
 # gnn-edge-1 end
 # Lane rnn-parity-B: the weighted per-step losses (session code 95) and the
@@ -2709,6 +2709,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 if self._buffer_kind_of(addr) == OPS_BUFFER_UPLOAD:
                     key = addr
             keys.append(key)
+        if code == OPS_GNN_DMPNN and len(ints) == 18 and ints[17] == 1 and ints[11] == 1:
+            # dmpnn(batch_norm=True) in training writes its running statistics (the last two operands) in place:
+            # carried state only, as Session.batch_norm
+            for k in range(len(hs) - 2, len(hs)):  # small-loop(2: running mean, running var): buffer metadata
+                if self._buffer_kind_of(Int(self.tape.value_of(self.ex, x[k]))) != OPS_BUFFER_STATE:
+                    raise Error("ValueError: ops: dmpnn: bn_running_mean and bn_running_var are updated in place in "
+                                + "training; make them with Session.state")
         var t = gnn_session_op(self.tape, self.ex, code, x, iw, ints, fs, self.gnn_cache, keys)
         return self._add(t, 0, False, 0)
 

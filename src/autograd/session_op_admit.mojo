@@ -1507,10 +1507,15 @@ def gnn_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         ints.append(1 if pair else 0)
         return OPS_GNN_NN_CONV
     if op == _SOP_GNN_DMPNN:
-        if a.flag(29, "batch_norm") == 1:
-            raise Error("ValueError: dmpnn: batch_norm=True is not part of this operation; pass ffn=() and X_d=None, "
-                        + "apply Session.batch_norm to the fingerprints, join X_d, then the head's Session.linear "
-                        + "layers")
+        # batch_norm (29): chemprop's MPNN(batch_norm=True), the fingerprints batch-normalized before X_d is joined;
+        # its four tensors (31..34) are the last operands, momentum and eps (35, 36) the last floats
+        var has_bn = a.flag(29, "batch_norm")
+        if has_bn == 1 and (a.nil(31) or a.nil(32) or a.nil(33) or a.nil(34)):
+            raise Error("ValueError: dmpnn: batch_norm=True needs bn_weight, bn_bias, bn_running_mean and "
+                        + "bn_running_var")
+        if has_bn == 0 and not (a.nil(31) and a.nil(32) and a.nil(33) and a.nil(34)):
+            raise Error("ValueError: dmpnn: bn_weight, bn_bias, bn_running_mean and bn_running_var are the "
+                        + "batch normalization's; pass batch_norm=True")
         hs.append(a.integer(0, "atom_features", 1))
         hs.append(a.integer(1, "bond_features", 1))
         hs.append(a.integer(2, "src", 1))
@@ -1584,6 +1589,18 @@ def gnn_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         fs.append(p)
         fs.append(a.number(16, "aggregation_norm"))
         fs.append(p_ffn)
+        # batch_norm: ints[17], hs [..., bn_weight, bn_bias, bn_running_mean, bn_running_var], fs [momentum, eps]
+        ints.append(has_bn)
+        if has_bn == 1:
+            hs.append(a.integer(31, "bn_weight", 1))
+            hs.append(a.integer(32, "bn_bias", 1))
+            hs.append(a.integer(33, "bn_running_mean", 1))
+            hs.append(a.integer(34, "bn_running_var", 1))
+            var momentum = a.number(35, "bn_momentum")
+            if not (momentum >= 0 and momentum <= 1):
+                raise Error("ValueError: dmpnn: bn_momentum must be in [0, 1]")
+            fs.append(Float32(momentum))
+            fs.append(_sor_eps(a, 36, "dmpnn"))
         return OPS_GNN_DMPNN
     if op == _SOP_GNN_MESH_BLOCK:
         hs.append(a.integer(0, "grid_nodes", 1))
