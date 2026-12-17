@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_svc_accuracy_native.mojo 
-    PASS [ 12.644 ] test_host_fixtures
+    PASS [ 23.303 ] test_host_fixtures
 --------
-Summary [ 12.644 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 23.303 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/lm_corpus_vocabulary_check.mojo 
-    PASS [ 4.512 ] test_require_vocabulary_and_tokenizer_for
+    PASS [ 9.910 ] test_require_vocabulary_and_tokenizer_for
 --------
-Summary [ 4.512 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.910 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

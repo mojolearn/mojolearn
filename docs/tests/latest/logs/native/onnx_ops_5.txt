@@ -5,18 +5,18 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 ONNX_OPS_5 scatter_grad digest 2802399735519616787
-ONNX_OPS_5 unit 1 seconds 0.000143499
+ONNX_OPS_5 unit 1 seconds 0.00012283900000000002
 ONNX_OPS_5 bernoulli digest 5145735781052134275
-ONNX_OPS_5 unit 2 seconds 0.00022991800000000002
+ONNX_OPS_5 unit 2 seconds 0.00029726700000000004
 ONNX_OPS_5 nms digest 15073991016364028176
-ONNX_OPS_5 unit 0 seconds 0.0020328
+ONNX_OPS_5 unit 0 seconds 0.002723641
 PASS ONNX_OPS_5 units 3
 
 Running 1 tests for bin/tsgen/ts_onnx_ops_5.mojo 
-    PASS [ 2.770 ] test_onnx_ops_5
+    PASS [ 3.841 ] test_onnx_ops_5
 --------
-Summary [ 2.770 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.841 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

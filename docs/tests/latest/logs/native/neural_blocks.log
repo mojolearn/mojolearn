@@ -28,9 +28,9 @@ PASS NEURAL_BLOCKS lm_head token loss 2
 PASS NEURAL_BLOCKS embedding seeded probe 7 ids 32 outputs
 
 Running 3 tests for bin/tsgen/ts_neural_blocks.mojo 
-    PASS [ 4183.462 ] test_neural_blocks
-    PASS [ 1.792 ] test_lm_head_token_loss
-    PASS [ 0.045 ] test_embedding_seeded_probe
+    PASS [ 4888.586 ] test_neural_blocks
+    PASS [ 1.568 ] test_lm_head_token_loss
+    PASS [ 0.043 ] test_embedding_seeded_probe
 --------
-Summary [ 4185.300 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 4890.199 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

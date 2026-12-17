@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 35840
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_driver_gaps_check.mojo 
-    PASS [ 12.969 ] test_driver_gaps
+    PASS [ 1.439 ] test_driver_gaps
 --------
-Summary [ 12.969 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.439 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

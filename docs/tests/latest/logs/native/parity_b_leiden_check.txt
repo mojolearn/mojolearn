@@ -9,11 +9,11 @@ maxrss_kb: 28672
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/parity_b_leiden_check.mojo 
-    PASS [ 4.202 ] test_defaults
-    PASS [ 0.329 ] test_two_triangles
-    PASS [ 0.200 ] test_kl_partition_types
-    PASS [ 0.146 ] test_refusals
-    PASS [ 0.504 ] test_names_and_resolution
+    PASS [ 0.788 ] test_defaults
+    PASS [ 0.390 ] test_two_triangles
+    PASS [ 0.324 ] test_kl_partition_types
+    PASS [ 0.188 ] test_refusals
+    PASS [ 0.617 ] test_names_and_resolution
 --------
-Summary [ 5.384 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 2.310 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

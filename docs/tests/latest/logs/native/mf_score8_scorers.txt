@@ -1,7 +1,7 @@
 check: mf_score8_scorers
 own_sha256: 9be2cde518710315f6bf719e99b8dbba144c0d394db0058a45cd2422f3bb2d50
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_score8_scorers.mojo 
-    PASS [ 4.490 ] test_mf_score8_scorers
+    PASS [ 16.666 ] test_mf_score8_scorers
 --------
-Summary [ 4.490 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.666 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

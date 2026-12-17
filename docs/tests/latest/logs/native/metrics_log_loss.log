@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_metrics_log_loss.mojo 
-    PASS [ 4.500 ] test_log_loss
+    PASS [ 13.209 ] test_log_loss
 --------
-Summary [ 4.500 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.209 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

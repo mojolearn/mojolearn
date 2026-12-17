@@ -1,22 +1,22 @@
 check: nested_meta_words
 own_sha256: 9a05b21004a30b402fc88986a63fbf8acb80d78aa431ce1643f319e04ee6c2ab
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_nested_meta_words.mojo 
     PASS [ 0.001 ] test_call_options
-    PASS [ 0.006 ] test_fit_lent
+    PASS [ 0.007 ] test_fit_lent
     PASS [ 0.024 ] test_cw_codes
-    PASS [ 0.007 ] test_cw_held
-    PASS [ 0.051 ] test_cw_plan_tables
+    PASS [ 0.005 ] test_cw_held
+    PASS [ 0.055 ] test_cw_plan_tables
     PASS [ 0.001 ] test_cw_option_table
-    PASS [ 0.008 ] test_own_words_round_trip
-    PASS [ 1.538 ] test_lent_words_outlive_the_source
+    PASS [ 0.009 ] test_own_words_round_trip
+    PASS [ 0.425 ] test_lent_words_outlive_the_source
 --------
-Summary [ 1.639 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.531 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

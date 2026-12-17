@@ -1,20 +1,20 @@
 check: parity_c_session_check
 own_sha256: a63e78e9279cf989a31d8197657fd5386039221c17428cd0435b4c9b2dc69021
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 6 tests for bin/tslink-inc/native/parity_c_session_check.mojo 
-    PASS [ 4.575 ] test_conv
-    PASS [ 0.768 ] test_pool
-    PASS [ 0.814 ] test_resize_pad
-    PASS [ 0.491 ] test_extra
-    PASS [ 0.889 ] test_rest
-    PASS [ 0.663 ] test_flip_scatter
+    PASS [ 9.314 ] test_conv
+    PASS [ 1.450 ] test_pool
+    PASS [ 1.351 ] test_resize_pad
+    PASS [ 0.548 ] test_extra
+    PASS [ 0.898 ] test_rest
+    PASS [ 0.681 ] test_flip_scatter
 --------
-Summary [ 8.202 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 14.244 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

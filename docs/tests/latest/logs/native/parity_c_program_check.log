@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tslink-inc/native/parity_c_program_check.mojo 
-    PASS [ 37.881 ] test_round_trips
-    PASS [ 0.664 ] test_pool_scan_custom
-    PASS [ 0.082 ] test_create_graph
-    PASS [ 1.110 ] test_custom_op
-    PASS [ 0.769 ] test_checkpoint
-    PASS [ 0.344 ] test_scan
-    PASS [ 4.944 ] test_projected_lstm
-    PASS [ 0.095 ] test_mask_kinds
-    PASS [ 1.866 ] test_onnx_import
+    PASS [ 28.622 ] test_round_trips
+    PASS [ 0.633 ] test_pool_scan_custom
+    PASS [ 0.094 ] test_create_graph
+    PASS [ 1.124 ] test_custom_op
+    PASS [ 0.990 ] test_checkpoint
+    PASS [ 0.421 ] test_scan
+    PASS [ 4.282 ] test_projected_lstm
+    PASS [ 0.132 ] test_mask_kinds
+    PASS [ 2.267 ] test_onnx_import
 --------
-Summary [ 47.759 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 38.570 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

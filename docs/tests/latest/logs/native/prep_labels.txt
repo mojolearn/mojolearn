@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_labels.mojo 
-    PASS [ 1.188 ] test_label_encoder
-    PASS [ 5.613 ] test_label_binarizer
-    PASS [ 18.877 ] test_multilabel_binarizer
-    PASS [ 1.363 ] test_multilabel_indicator
+    PASS [ 9.916 ] test_label_encoder
+    PASS [ 2.359 ] test_label_binarizer
+    PASS [ 17.633 ] test_multilabel_binarizer
+    PASS [ 0.503 ] test_multilabel_indicator
 --------
-Summary [ 27.044 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 30.412 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

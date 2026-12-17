@@ -1,7 +1,7 @@
 check: generator_threads_check
 own_sha256: e1a9d0600f085c103d171334e8fa5b850e289de5af0d1fa0caf9c37678960622
 rc: 0
-seconds: 4
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_generator_threads_check.mojo 
-    PASS [ 3084.191 ] test_twelve_outside_threads
+    PASS [ 631.732 ] test_twelve_outside_threads
 --------
-Summary [ 3084.191 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 631.732 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

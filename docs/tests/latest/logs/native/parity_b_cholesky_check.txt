@@ -1,18 +1,18 @@
 check: parity_b_cholesky_check
 own_sha256: 49ba9dbd93524e0f61a18cfe8060d7dcf8928900419f138779992a7695fe435c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28468
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_cholesky_check.mojo 
-    PASS [ 11.308 ] test_failed_factor
-    PASS [ 5.120 ] test_loaded_solves
-    PASS [ 1.544 ] test_load_refusals
-    PASS [ 6.798 ] test_round_trip
+    PASS [ 9.279 ] test_failed_factor
+    PASS [ 2.456 ] test_loaded_solves
+    PASS [ 0.929 ] test_load_refusals
+    PASS [ 6.389 ] test_round_trip
 --------
-Summary [ 24.772 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 19.055 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

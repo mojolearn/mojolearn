@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_partitioned_program.mojo 
-    PASS [ 1.054 ] test_partitioned_program
+    PASS [ 15.720 ] test_partitioned_program
 --------
-Summary [ 1.054 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.720 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequential_block_kinds.mojo 
-    PASS [ 606.709 ] test_sequential_block_kinds
+    PASS [ 139.017 ] test_sequential_block_kinds
 --------
-Summary [ 606.709 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 139.017 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

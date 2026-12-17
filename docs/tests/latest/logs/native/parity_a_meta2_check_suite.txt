@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_meta2_check_suite.mojo 
-    PASS [ 678.298 ] test_meta_members_and_rfe_rounds
+    PASS [ 792.298 ] test_meta_members_and_rfe_rounds
 --------
-Summary [ 678.298 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 792.298 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

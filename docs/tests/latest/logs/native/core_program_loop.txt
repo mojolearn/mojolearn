@@ -1,15 +1,15 @@
 check: core_program_loop
 own_sha256: 40753fc5ded7faa2eee5ce9d7db21ff67719de8d56c3c08e74a85d1fc70f34a5
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_program_loop.mojo 
-    PASS [ 1.121 ] test_program_loop
+    PASS [ 3.584 ] test_program_loop
 --------
-Summary [ 1.121 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.584 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

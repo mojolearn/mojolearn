@@ -1,23 +1,23 @@
 check: thin6_core_check
 own_sha256: b26f88c40fb600fad9b6edb9cf6fbb881a61409346e9ffa9ea02a90d09a060db
 rc: 0
-seconds: 0
+seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_thin6_core_check.mojo 
-    PASS [ 0.378 ] test_fold_sizes_rows
-    PASS [ 0.237 ] test_fold_sizes_not_whole_rows_refused
-    PASS [ 0.171 ] test_band_tuple_leaf
-    PASS [ 0.030 ] test_butina_parts_are_tuples
-    PASS [ 0.083 ] test_npde_tests_named
-    PASS [ 0.206 ] test_scalar_flag_is_bool
-    PASS [ 0.112 ] test_empty_and_one_containers
-    PASS [ 0.002 ] test_index_base_none_stays
-    PASS [ 0.080 ] test_index_base_take_given_positions
+    PASS [ 0.375 ] test_fold_sizes_rows
+    PASS [ 0.027 ] test_fold_sizes_not_whole_rows_refused
+    PASS [ 0.174 ] test_band_tuple_leaf
+    PASS [ 0.029 ] test_butina_parts_are_tuples
+    PASS [ 0.089 ] test_npde_tests_named
+    PASS [ 0.214 ] test_scalar_flag_is_bool
+    PASS [ 7.515 ] test_empty_and_one_containers
+    PASS [ 0.001 ] test_index_base_none_stays
+    PASS [ 0.122 ] test_index_base_take_given_positions
 --------
-Summary [ 1.304 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 8.550 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

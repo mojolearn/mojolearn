@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 33792
 --- first error ---
 
 Running 3 tests for bin/tsstage/checks/native_tests/training_small_mlp_relations.mojo 
-    PASS [ 0.391 ] test_predict
-    PASS [ 0.165 ] test_apply
-    PASS [ 0.151 ] test_steps
+    PASS [ 0.374 ] test_predict
+    PASS [ 0.166 ] test_apply
+    PASS [ 0.154 ] test_steps
 --------
-Summary [ 0.709 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.694 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

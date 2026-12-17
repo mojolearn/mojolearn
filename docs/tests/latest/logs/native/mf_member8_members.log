@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_mf_member8_members.mojo 
-    PASS [ 0.196 ] test_nn_points_round_trip
-    PASS [ 0.091 ] test_nn_metric_input_checked
+    PASS [ 26.411 ] test_nn_points_round_trip
+    PASS [ 0.097 ] test_nn_metric_input_checked
     PASS [ 0.001 ] test_neighbors_unknown_kind
-    PASS [ 0.086 ] test_optics_words_and_sizes
-    PASS [ 0.043 ] test_mds_words_and_mask
-    PASS [ 3.072 ] test_se_refusals_before_entry
-    PASS [ 0.005 ] test_rfe_named_rows
+    PASS [ 0.089 ] test_optics_words_and_sizes
+    PASS [ 0.050 ] test_mds_words_and_mask
+    PASS [ 0.049 ] test_se_refusals_before_entry
+    PASS [ 0.004 ] test_rfe_named_rows
 --------
-Summary [ 3.498 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 26.703 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

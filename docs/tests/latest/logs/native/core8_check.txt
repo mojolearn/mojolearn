@@ -1,21 +1,21 @@
 check: core8_check
 own_sha256: 1d06c9a65240628c4c9fbaec3fec3836a3f62d11408ce0dd4a183108ecdd42bd
 rc: 0
-seconds: 1
+seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_core8_check.mojo 
     PASS [ 0.004 ] test_extras_keep_the_given_id_dtypes
-    PASS [ 0.092 ] test_extras_table_eval_x
-    PASS [ 0.011 ] test_label_sets_numbers
-    PASS [ 0.009 ] test_label_sets_texts_and_refusals
-    PASS [ 0.004 ] test_label_sets_one_set_and_empty_sets
-    PASS [ 0.330 ] test_tree_depth_one_and_the_maximum
-    PASS [ 0.003 ] test_untyped_tree_leaf_stays_marked
+    PASS [ 0.102 ] test_extras_table_eval_x
+    PASS [ 0.010 ] test_label_sets_numbers
+    PASS [ 0.007 ] test_label_sets_texts_and_refusals
+    PASS [ 0.003 ] test_label_sets_one_set_and_empty_sets
+    PASS [ 0.146 ] test_tree_depth_one_and_the_maximum
+    PASS [ 0.004 ] test_untyped_tree_leaf_stays_marked
 --------
-Summary [ 0.456 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.280 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

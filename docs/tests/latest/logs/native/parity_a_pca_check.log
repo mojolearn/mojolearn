@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_parity_a_pca_check.mojo 
-    PASS [ 11.930 ] test_pca_shape_and_solver_refusals
-    PASS [ 0.535 ] test_pca_whitening_state_refusals
+    PASS [ 13.524 ] test_pca_shape_and_solver_refusals
+    PASS [ 1.147 ] test_pca_whitening_state_refusals
 --------
-Summary [ 12.466 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 14.671 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

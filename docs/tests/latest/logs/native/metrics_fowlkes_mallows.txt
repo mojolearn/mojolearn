@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_metrics_fowlkes_mallows.mojo 
-    PASS [ 2.800 ] test_fowlkes_mallows
+    PASS [ 2.158 ] test_fowlkes_mallows
 --------
-Summary [ 2.800 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.158 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

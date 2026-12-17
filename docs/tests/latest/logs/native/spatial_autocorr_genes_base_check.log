@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/spatial_autocorr_genes_base_check.mojo 
-    PASS [ 1.605 ] test_spatial_autocorr_genes_in_the_callers_base
+    PASS [ 4.869 ] test_spatial_autocorr_genes_in_the_callers_base
 --------
-Summary [ 1.605 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.869 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

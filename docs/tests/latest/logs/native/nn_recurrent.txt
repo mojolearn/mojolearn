@@ -1,15 +1,15 @@
 check: nn_recurrent
 own_sha256: 61e68988f01b8c0c25139675d09bc428fc7f27ceee5caecaddb83e5302f8c803
 rc: 0
-seconds: 2
+seconds: 3
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 333684
+maxrss_kb: 390804
 --- first error ---
+NN_RECURRENT layer rnn reverse / final: forward vs float64, every gradient vs central differences; digest 11762076726752378451
 NN_RECURRENT layer rnn lengths reverse / final: forward vs float64, every gradient vs central differences; digest 14306986049143316240
-NN_RECURRENT layer gru lengths reverse / final: forward vs float64, every gradient vs central differences; digest 1969699226985441637
-NN_RECURRENT layer lstm reverse / final: forward vs float64, every gradient vs central differences; digest 13478880864642842582
+NN_RECURRENT layer lstm lengths reverse / final: forward vs float64, every gradient vs central differences; digest 5337865808305877124
 NN_RECURRENT layer gru reverse / final: forward vs float64, every gradient vs central differences; digest 3108320167402405474
 NN_RECURRENT lstm two-layer bidirectional, final state: 6 rows, one SGD step padded == unpadded (every parameter word); padded batch predictions == each row alone; digest 6500941250199491951
 NN_RECURRENT gru two-layer bidirectional, final state: 6 rows, one SGD step padded == unpadded (every parameter word); padded batch predictions == each row alone; digest 17491449438389348445
@@ -18,7 +18,7 @@ NN_RECURRENT baseline digest 14787608941171805635
 PASS NN_RECURRENT 11
 
 Running 1 tests for bin/tsgen/ts_nn_recurrent.mojo 
-    PASS [ 1245.365 ] test_nn_recurrent
+    PASS [ 1428.476 ] test_nn_recurrent
 --------
-Summary [ 1245.365 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1428.476 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

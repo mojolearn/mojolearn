@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_prep_encoders.mojo 
-    PASS [ 0.677 ] test_ordinal
-    PASS [ 4.537 ] test_ordinal_missing_and_inverse
-    PASS [ 3.996 ] test_onehot
-    PASS [ 0.594 ] test_given_categories
-    PASS [ 7.335 ] test_infrequent
+    PASS [ 0.341 ] test_ordinal
+    PASS [ 0.639 ] test_ordinal_missing_and_inverse
+    PASS [ 0.873 ] test_onehot
+    PASS [ 0.547 ] test_given_categories
+    PASS [ 3.294 ] test_infrequent
 --------
-Summary [ 17.141 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 5.695 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

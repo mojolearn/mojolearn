@@ -1,17 +1,17 @@
 check: metrics_selection_host_p2
 own_sha256: b4144df9da8fe09e9061cdf61c271adb2bd75d053cdd503e6b04b7653ca98114
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 PASS metrics_selection_host_p2_cpu: precision_recall_curve counts at every threshold
 
 Running 2 tests for bin/tsgen/ts_metrics_selection_host_p2.mojo 
-    PASS [ 0.162 ] test_precision_recall_curve
-    PASS [ 5.070 ] test_binary_ranking
+    PASS [ 0.165 ] test_precision_recall_curve
+    PASS [ 0.676 ] test_binary_ranking
 --------
-Summary [ 5.232 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.842 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

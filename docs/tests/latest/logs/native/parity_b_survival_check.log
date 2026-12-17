@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tslink-inc/native/parity_b_survival_check.mojo 
-    PASS [ 1.279 ] test_km_attributes
-    PASS [ 0.186 ] test_km_reads
-    PASS [ 0.077 ] test_km_weights_timeline
-    PASS [ 0.091 ] test_km_refusals
+    PASS [ 1.212 ] test_km_attributes
+    PASS [ 0.134 ] test_km_reads
+    PASS [ 0.078 ] test_km_weights_timeline
+    PASS [ 0.121 ] test_km_refusals
 --------
-Summary [ 1.635 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1.546 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

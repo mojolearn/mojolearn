@@ -2,8 +2,8 @@ PASS NN_LOSSES_IGNORE search and drop
 PASS NN_LOSSES_IGNORE 4 loss cases
 
 Running 2 tests for bin/tsgen/ts_nn_losses_ignore.mojo 
-    PASS [ 0.124 ] test_ignore_class_search_and_drop
-    PASS [ 0.133 ] test_masked_and_multi_margin
+    PASS [ 0.181 ] test_ignore_class_search_and_drop
+    PASS [ 0.139 ] test_masked_and_multi_margin
 --------
-Summary [ 0.257 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.321 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

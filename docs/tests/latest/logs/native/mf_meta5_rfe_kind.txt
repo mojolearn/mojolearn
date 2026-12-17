@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_mf_meta5_rfe_kind.mojo 
-    PASS [ 301.403 ] test_rfe_kind_equals_run
-    PASS [ 725.763 ] test_rfe_kind_over_meta_base
+    PASS [ 292.953 ] test_rfe_kind_equals_run
+    PASS [ 397.812 ] test_rfe_kind_over_meta_base
 --------
-Summary [ 1027.167 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 690.766 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

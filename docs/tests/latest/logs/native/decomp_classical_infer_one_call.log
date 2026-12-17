@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_decomp_classical_infer_one_call.mojo 
-    PASS [ 13.796 ] test_decomp_classical_infer_one_call
+    PASS [ 17.921 ] test_decomp_classical_infer_one_call
 --------
-Summary [ 13.796 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.921 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

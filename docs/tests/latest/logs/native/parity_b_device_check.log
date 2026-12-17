@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_parity_b_device_check.mojo 
-    PASS [ 120.162 ] test_device_words
-    PASS [ 58.100 ] test_scaler_device_bytes
+    PASS [ 242.659 ] test_device_words
+    PASS [ 140.634 ] test_scaler_device_bytes
 --------
-Summary [ 178.263 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 383.294 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

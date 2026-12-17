@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_xneighbors.mojo 
-    PASS [ 0.476 ] test_ocsvm_precomputed_member_equals_run
+    PASS [ 0.484 ] test_ocsvm_precomputed_member_equals_run
     PASS [ 0.006 ] test_ocsvm_precomputed_refuses_rectangle
-    PASS [ 0.017 ] test_kpca_precomputed_words
+    PASS [ 0.018 ] test_kpca_precomputed_words
     PASS [ 0.011 ] test_imputer_k0_fits_then_refuses
-    PASS [ 0.003 ] test_schi2_takes_five_words
-    PASS [ 0.318 ] test_svgp_given_inducing_equals_run
+    PASS [ 0.004 ] test_schi2_takes_five_words
+    PASS [ 0.331 ] test_svgp_given_inducing_equals_run
 --------
-Summary [ 0.834 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.858 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tslink-inc/native/boundary_models_lifetime_check.mojo 
-    PASS [ 1.145 ] test_replaced_centers_answer_the_next_query_and_are_detached
-    PASS [ 9.558 ] test_a_replacement_of_the_same_values_keeps_the_answers
-    PASS [ 0.979 ] test_module_functions_leave_their_inputs
-    PASS [ 0.085 ] test_an_assigned_projection_answers_the_next_transform
-    PASS [ 1.048 ] test_assigned_fitted_arrays_are_the_models
-    PASS [ 220.101 ] test_a_copy_outlives_the_original
-    PASS [ 104.814 ] test_inputs_may_change_after_fit
-    PASS [ 97.948 ] test_calls_leave_their_inputs
+    PASS [ 1.244 ] test_replaced_centers_answer_the_next_query_and_are_detached
+    PASS [ 33.052 ] test_a_replacement_of_the_same_values_keeps_the_answers
+    PASS [ 1.411 ] test_module_functions_leave_their_inputs
+    PASS [ 0.161 ] test_an_assigned_projection_answers_the_next_transform
+    PASS [ 1.627 ] test_assigned_fitted_arrays_are_the_models
+    PASS [ 607.331 ] test_a_copy_outlives_the_original
+    PASS [ 474.810 ] test_inputs_may_change_after_fit
+    PASS [ 462.090 ] test_calls_leave_their_inputs
 --------
-Summary [ 435.682 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 1581.729 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,18 @@
 check: prep_discriminant
 own_sha256: 4d81aa81ec34d8fba7db8b417d7dd6dc948f8ad40f925cd9ee5a2becad8e4408
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_discriminant.mojo 
-    PASS [ 27.065 ] test_lda
-    PASS [ 26.591 ] test_qda
-    PASS [ 4.093 ] test_priors
-    PASS [ 25.781 ] test_solvers_and_shrinkage
+    PASS [ 4.510 ] test_lda
+    PASS [ 2.537 ] test_qda
+    PASS [ 1.097 ] test_priors
+    PASS [ 8.436 ] test_solvers_and_shrinkage
 --------
-Summary [ 83.531 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 16.581 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

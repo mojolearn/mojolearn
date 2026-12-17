@@ -1,7 +1,7 @@
 check: iterimp_save_check
 own_sha256: 7f34445ffaa76812446553f6061d57643c3b889fa3d556bdad1d17df51059293
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/iterimp_save_check.mojo 
-    PASS [ 341.777 ] test_iterimp_save_round_trips
+    PASS [ 345.160 ] test_iterimp_save_round_trips
 --------
-Summary [ 341.777 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 345.160 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

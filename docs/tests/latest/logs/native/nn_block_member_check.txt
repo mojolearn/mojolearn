@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_block_member_check.mojo 
-    PASS [ 0.590 ] test_nn_block_member_check
+    PASS [ 0.681 ] test_nn_block_member_check
 --------
-Summary [ 0.590 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.681 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

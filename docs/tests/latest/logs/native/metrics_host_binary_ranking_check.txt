@@ -1,11 +1,11 @@
 check: metrics_host_binary_ranking_check
 own_sha256: 9f0b8b75cd552ab4ed2158430aef95ced7d31ed7839d9e3bd794879bd0a1e054
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 33792
 --- first error ---
 PASS host binary ranking: AUC, tie groups, curve and signed zero
 

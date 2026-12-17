@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 27648
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_split5_spec.mojo 
-    PASS [ 25.510 ] test_mf_split5_spec
+    PASS [ 21.753 ] test_mf_split5_spec
 --------
-Summary [ 25.510 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.753 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

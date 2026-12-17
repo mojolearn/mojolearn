@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_x_linear_bayes_std.mojo 
-    PASS [ 6.300 ] test_bayes_predict_std
+    PASS [ 0.547 ] test_bayes_predict_std
 --------
-Summary [ 6.300 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.547 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

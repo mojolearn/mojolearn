@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_finance.mojo 
-    PASS [ 26519.007 ] test_finance_oracle
+    PASS [ 31668.488 ] test_finance_oracle
 --------
-Summary [ 26519.007 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 31668.488 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

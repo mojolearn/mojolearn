@@ -5,18 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_c_smoke_fixes_check.mojo 
-    PASS [ 1.308 ] test_set_params_held_nested
-    PASS [ 0.016 ] test_sparse_dst_values_only
+    PASS [ 1.816 ] test_set_params_held_nested
+    PASS [ 0.015 ] test_sparse_dst_values_only
     PASS [ 0.001 ] test_index_base_add_body
-    PASS [ 0.917 ] test_gp_kernel_handle
-    PASS [ 0.436 ] test_index_base_positions
-    PASS [ 0.514 ] test_causal_lm_generate_and_stream_ids
+    PASS [ 1.954 ] test_gp_kernel_handle
+    PASS [ 0.624 ] test_index_base_positions
+    PASS [ 0.513 ] test_causal_lm_generate_and_stream_ids
     PASS [ 0.001 ] test_index_base_add
-    PASS [ 0.296 ] test_streamed_class_weight_keys_reaching_no_class
+    PASS [ 0.313 ] test_streamed_class_weight_keys_reaching_no_class
 --------
-Summary [ 3.490 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 5.238 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

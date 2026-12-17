@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_hostent5_kinds.mojo 
-    PASS [ 1.570 ] test_mf_hostent5_kinds
+    PASS [ 1.221 ] test_mf_hostent5_kinds
 --------
-Summary [ 1.570 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.221 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

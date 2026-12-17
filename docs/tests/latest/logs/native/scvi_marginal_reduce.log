@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_scvi_marginal_reduce.mojo 
-    PASS [ 0.216 ] test_marginal_reduce
+    PASS [ 0.209 ] test_marginal_reduce
 --------
-Summary [ 0.216 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.209 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

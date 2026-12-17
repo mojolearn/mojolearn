@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ops_optimizer_requests.mojo 
-    PASS [ 3.165 ] test_optimizer_requests
+    PASS [ 8.731 ] test_optimizer_requests
 --------
-Summary [ 3.165 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.731 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

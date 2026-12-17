@@ -1,7 +1,0 @@
-release reference tests/native/fixtures/release_references/byte_lm.tsv: 770 digests equal on the cpu column (a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct)
-
-Running 1 tests for bin/tslink-inc/native/release_byte_lm_check.mojo 
-    PASS [ 3496.467 ] test_byte_lm_128_steps
---------
-Summary [ 3496.467 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
-

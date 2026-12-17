@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_c_optim_signature_check.mojo 
-    PASS [ 2.960 ] test_param_group_optimizer_signature
+    PASS [ 5.084 ] test_param_group_optimizer_signature
 --------
-Summary [ 2.960 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.084 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

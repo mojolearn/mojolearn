@@ -1,0 +1,23 @@
+check: seq_optimizer_state_read_check
+own_sha256: 03f928f69cdb4074b6a883c75fe1fac43265a6cf1e308e1e42ada375fd329a52
+rc: 0
+seconds: 0
+cases: 9
+failed_cases: 0
+skipped: 0
+maxrss_kb: 29696
+--- first error ---
+
+Running 9 tests for bin/tslink-inc/native/seq_optimizer_state_read_check.mojo 
+    PASS [ 1.130 ] test_rmsprop_plain
+    PASS [ 0.146 ] test_rmsprop_momentum_centered
+    PASS [ 0.258 ] test_adagrad_initial_accumulator
+    PASS [ 0.235 ] test_lion
+    PASS [ 0.213 ] test_adamax
+    PASS [ 0.228 ] test_nadam
+    PASS [ 0.623 ] test_lamb
+    PASS [ 0.237 ] test_adafactor_matrix_and_vector
+    PASS [ 0.115 ] test_adafactor_maximize
+--------
+Summary [ 3.190 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+

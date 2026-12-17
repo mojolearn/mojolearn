@@ -1,24 +1,24 @@
 check: parity_b_neighbors2_check
 own_sha256: eab8f63d997bcfc559724242b4b018deef6593babd4d52f224c6506d423175e1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 27648
 --- first error ---
-    PASS [ 1.884 ] test_leiden_fit_predict
-    PASS [ 0.385 ] test_leiden_csr_twin
-    PASS [ 0.180 ] test_centroid_empty_query
-    PASS [ 13.161 ] test_saved_cluster_model
-    PASS [ 17.527 ] test_sparse_twins
-    PASS [ 0.187 ] test_radius_returned
-    PASS [ 5.934 ] test_radius_x_none
-    PASS [ 3.545 ] test_radius_multi_output
-    PASS [ 0.109 ] test_radius_text_labels
-    PASS [ 0.097 ] test_radius_fingerprint
-    PASS [ 19.260 ] test_text_form_after_load
-    PASS [ 19.731 ] test_label_dtype_after_load
+    PASS [ 1.692 ] test_leiden_fit_predict
+    PASS [ 0.860 ] test_leiden_csr_twin
+    PASS [ 0.223 ] test_centroid_empty_query
+    PASS [ 13.414 ] test_saved_cluster_model
+    PASS [ 15.508 ] test_sparse_twins
+    PASS [ 0.182 ] test_radius_returned
+    PASS [ 4.574 ] test_radius_x_none
+    PASS [ 2.762 ] test_radius_multi_output
+    PASS [ 0.133 ] test_radius_text_labels
+    PASS [ 0.108 ] test_radius_fingerprint
+    PASS [ 13.222 ] test_text_form_after_load
+    PASS [ 19.987 ] test_label_dtype_after_load
 --------
-Summary [ 82.006 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 72.670 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

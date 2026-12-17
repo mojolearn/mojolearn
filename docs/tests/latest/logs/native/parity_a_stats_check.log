@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_parity_a_stats_check.mojo 
-    PASS [ 4.423 ] test_mwu_sizes
-    PASS [ 1.302 ] test_wilcoxon_sizes
-    PASS [ 4.684 ] test_multitest_words
-    PASS [ 0.008 ] test_trim_sizes
-    PASS [ 1.008 ] test_t_interval
+    PASS [ 5.720 ] test_mwu_sizes
+    PASS [ 0.676 ] test_wilcoxon_sizes
+    PASS [ 0.876 ] test_multitest_words
+    PASS [ 0.004 ] test_trim_sizes
+    PASS [ 0.648 ] test_t_interval
 --------
-Summary [ 11.427 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 7.926 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

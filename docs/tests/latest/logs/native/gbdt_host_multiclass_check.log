@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tslink-inc/native/gbdt_host_multiclass_check.mojo 
-    PASS [ 9.253 ] test_host_gbdt_multiclass_proba
-    PASS [ 8.546 ] test_host_gbdt_one_vs_all_proba
+    PASS [ 8.484 ] test_host_gbdt_multiclass_proba
+    PASS [ 7.392 ] test_host_gbdt_one_vs_all_proba
 --------
-Summary [ 17.800 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 15.877 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

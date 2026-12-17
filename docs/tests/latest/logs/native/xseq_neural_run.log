@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_xseq_neural_run.mojo 
-    PASS [ 0.097 ] test_saved_mlp_shuffle_order_requires_every_row_once
+    PASS [ 0.083 ] test_saved_mlp_shuffle_order_requires_every_row_once
     PASS [ 0.001 ] test_saved_mlp_counters_leave_room_for_the_next_schedule_step
-    PASS [ 3.760 ] test_cases
+    PASS [ 16.717 ] test_cases
 --------
-Summary [ 3.858 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 16.801 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

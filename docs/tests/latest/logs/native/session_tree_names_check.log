@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_session_tree_names_check.mojo 
-    PASS [ 0.022 ] test_tree_of_tuples
+    PASS [ 0.025 ] test_tree_of_tuples
     PASS [ 0.003 ] test_unreadable_tree
 --------
-Summary [ 0.025 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.029 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,19 +1,19 @@
 check: xneighbors_member_label_prop
 own_sha256: be1b28f478080f2deea46c865a31a43386ace4f6ad7d711a2e8d2edf3aad148d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_xneighbors_member_label_prop.mojo 
-    PASS [ 0.976 ] test_lp_knn_member_equals_run
-    PASS [ 0.715 ] test_ls_rbf_member_equals_run
-    PASS [ 0.134 ] test_lp_member_import_round_trip
-    PASS [ 0.010 ] test_lp_member_refuses_absent_class
-    PASS [ 0.229 ] test_lp_member_unlabeled_marker
+    PASS [ 0.767 ] test_lp_knn_member_equals_run
+    PASS [ 5.269 ] test_ls_rbf_member_equals_run
+    PASS [ 0.177 ] test_lp_member_import_round_trip
+    PASS [ 0.018 ] test_lp_member_refuses_absent_class
+    PASS [ 0.244 ] test_lp_member_unlabeled_marker
 --------
-Summary [ 2.065 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 6.477 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

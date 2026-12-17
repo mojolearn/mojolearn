@@ -1,7 +1,7 @@
 check: nn_conv
 own_sha256: ebf6096bab1dae592c3e98f9c063ac7f03676220113058a117473be1b24a7bc6
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -18,7 +18,7 @@ NN_CONV decoder digest 15320939220376713660
 PASS NN_CONV units 31
 
 Running 1 tests for bin/tsgen/ts_nn_conv.mojo 
-    PASS [ 1475.775 ] test_nn_conv
+    PASS [ 1072.595 ] test_nn_conv
 --------
-Summary [ 1475.775 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1072.595 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

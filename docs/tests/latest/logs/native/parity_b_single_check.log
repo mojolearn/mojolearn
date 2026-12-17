@@ -1,17 +1,17 @@
 
 Running 12 tests for bin/tslink-inc/native/parity_b_single_check.mojo 
-    PASS [ 97.876 ] test_scrublet_shapes
-    PASS [ 67.962 ] test_scrublet_sim_higher
-    PASS [ 110.672 ] test_scrublet_csr_twin
-    PASS [ 139.448 ] test_scrublet_seed
-    PASS [ 82.263 ] test_scrublet_fit_predict
-    PASS [ 25.944 ] test_scrublet_gene_mask
-    PASS [ 3.583 ] test_scrublet_mask_refusals
-    PASS [ 10.643 ] test_embedding_eigen_tol
-    PASS [ 2.985 ] test_embedding_shape_repeat
-    PASS [ 0.230 ] test_embedding_refusals
-    PASS [ 13.028 ] test_predict_nearest
-    PASS [ 33.995 ] test_predict_precomputed
+    PASS [ 41.908 ] test_scrublet_shapes
+    PASS [ 34.629 ] test_scrublet_sim_higher
+    PASS [ 72.010 ] test_scrublet_csr_twin
+    PASS [ 95.882 ] test_scrublet_seed
+    PASS [ 59.418 ] test_scrublet_fit_predict
+    PASS [ 34.204 ] test_scrublet_gene_mask
+    PASS [ 1.515 ] test_scrublet_mask_refusals
+    PASS [ 17.512 ] test_embedding_eigen_tol
+    PASS [ 2.437 ] test_embedding_shape_repeat
+    PASS [ 0.244 ] test_embedding_refusals
+    PASS [ 10.122 ] test_predict_nearest
+    PASS [ 31.043 ] test_predict_precomputed
 --------
-Summary [ 588.633 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 400.929 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

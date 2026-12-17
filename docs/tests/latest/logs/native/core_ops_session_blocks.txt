@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 57344
+maxrss_kb: 55296
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_ops_session_blocks.mojo 
-    PASS [ 1084.280 ] test_ops_session_blocks
+    PASS [ 1041.301 ] test_ops_session_blocks
 --------
-Summary [ 1084.280 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1041.301 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: pca_whitening
 own_sha256: 8e5dcb1fcebfd209c6bd213d1ad1a4f02b94588848a177eb10f7ea7bd8af65ed
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_pca_whitening.mojo 
-    PASS [ 0.445 ] test_pca_whitening
+    PASS [ 8.625 ] test_pca_whitening
 --------
-Summary [ 0.445 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.625 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

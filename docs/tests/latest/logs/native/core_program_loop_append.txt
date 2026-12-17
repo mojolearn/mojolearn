@@ -1,15 +1,15 @@
 check: core_program_loop_append
 own_sha256: 2d24909b1c986c3280b63357c03b4802a40681c95751ccad967e8ae310dfdbff
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_program_loop_append.mojo 
-    PASS [ 1.342 ] test_program_loop_append
+    PASS [ 2.115 ] test_program_loop_append
 --------
-Summary [ 1.342 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.115 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

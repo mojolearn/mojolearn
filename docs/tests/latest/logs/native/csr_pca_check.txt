@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_csr_pca_check.mojo 
-    PASS [ 63.252 ] test_csr_pca_check
+    PASS [ 33.714 ] test_csr_pca_check
 --------
-Summary [ 63.252 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 33.714 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

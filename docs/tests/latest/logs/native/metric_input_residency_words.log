@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_metric_input_residency_words.mojo 
-    PASS [ 0.396 ] test_metric_input_residency_words
+    PASS [ 3.049 ] test_metric_input_residency_words
 --------
-Summary [ 0.396 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.049 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

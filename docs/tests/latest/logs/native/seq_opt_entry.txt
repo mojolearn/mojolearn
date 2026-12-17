@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_seq_opt_entry.mojo 
-    PASS [ 3.542 ] test_run_case
+    PASS [ 4.088 ] test_run_case
 --------
-Summary [ 3.542 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.088 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

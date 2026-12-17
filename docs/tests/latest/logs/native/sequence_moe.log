@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequence_moe.mojo 
-    PASS [ 10.625 ] test_moe
+    PASS [ 2.964 ] test_moe
 --------
-Summary [ 10.625 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.964 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

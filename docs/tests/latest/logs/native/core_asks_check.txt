@@ -1,21 +1,21 @@
 check: core_asks_check
 own_sha256: 15cbb6a8fe3317dedf9ef994d32ccd68d73aa32ad0f36ff71b786f5507e3ddce
 rc: 0
-seconds: 0
+seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_core_asks_check.mojo 
-    PASS [ 0.032 ] test_a_byte_string_by_the_type
-    PASS [ 0.009 ] test_a_name_by_the_parameter
-    PASS [ 0.015 ] test_a_listed_container_by_the_type
-    PASS [ 0.005 ] test_a_dict_by_the_type
-    PASS [ 0.006 ] test_a_tuple_holding_none_by_the_type
+    PASS [ 0.033 ] test_a_byte_string_by_the_type
+    PASS [ 0.008 ] test_a_name_by_the_parameter
+    PASS [ 0.016 ] test_a_listed_container_by_the_type
+    PASS [ 0.006 ] test_a_dict_by_the_type
+    PASS [ 0.009 ] test_a_tuple_holding_none_by_the_type
     PASS [ 0.013 ] test_a_function_values_by_its_params
-    PASS [ 0.008 ] test_column_names_and_label_keys
+    PASS [ 0.009 ] test_column_names_and_label_keys
 --------
-Summary [ 0.092 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 0.097 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 
