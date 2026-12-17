@@ -148,14 +148,62 @@ def mc_proba_code(arena: MetricArenaOwner, flags: Int) raises -> Int:
 # the bits do not move.
 
 
+struct McCodeMap(Movable):
+    """THE KEPT LABEL CODES' MAP (2026-12-17; the old door's resident label pair, e8b04101e1^
+    bindings/metrics_slot_door.mojo `mc_resident_pair` / `mc_resident_order`, mapped a resident side's codes on the
+    device): a program's two code inputs are each side's codes over ITS OWN sorted classes (a fixed function of the
+    caller's label words, which a caller-held resident scope keeps under the caller's buffer:
+    core/resident_scope.mojo `resident_codes_slot`), and each side's class -> program code table (-1: a class outside
+    the program's labels) is applied in the program, one `gather_i32` per side (`mc_code_inputs`), so the stages read
+    exactly the codes the host map (metrics/metrics_fn_labels.mojo `fn_mapped`) would have uploaded: the same words,
+    the same bits. Empty tables (the default): no map; the inputs are the mapped codes, the program unchanged."""
+    var true_table: List[Int32]
+    var pred_table: List[Int32]
+
+    def __init__(out self):
+        self.true_table = List[Int32]()
+        self.pred_table = List[Int32]()
+
+    def __init__(out self, var true_table: List[Int32], var pred_table: List[Int32]):
+        self.true_table = true_table^
+        self.pred_table = pred_table^
+
+    def active(self) -> Bool:
+        return len(self.true_table) > 0 and len(self.pred_table) > 0
+
+
+def mc_code_inputs(mut plan: MetricProgramPlan, n: Int, codes_map: McCodeMap) raises -> Tuple[Int, Int]:
+    """The true and the predicted codes a program's stages read (n int32 words each): its first two buffer inputs,
+    or, under an active `codes_map`, those inputs (each side's own codes) gathered through the side's table (two
+    program-owned constants, its classes long) into two scratch blocks: one unit per row and side. Once per program."""
+    var a = plan.input(n)
+    var b = plan.input(n)
+    if not codes_map.active() or n <= 0:
+        return (a, b)
+    var ta = plan.input_words(codes_map.true_table.copy())
+    var tb = plan.input_words(codes_map.pred_table.copy())
+    var ma = plan.scratch(n)
+    var mb = plan.scratch(n)
+    plan.stage_op("gather_i32", n, [ta, a, ma])
+    plan.stage_op("gather_i32", n, [tb, b, mb])
+    return (ma, mb)
+
+
 def mc_sums_stages(mut plan: MetricProgramPlan, n: Int, labels: Int, weighted: Bool) raises -> McSums:
     """`_Sums(true, pred, w, order)` up to its epilogues over `labels` codes."""
+    return mc_sums_stages(plan, n, labels, weighted, McCodeMap())
+
+
+def mc_sums_stages(mut plan: MetricProgramPlan, n: Int, labels: Int, weighted: Bool,
+                   codes_map: McCodeMap) raises -> McSums:
+    """`mc_sums_stages` whose code inputs may be mapped in the program (`mc_code_inputs`)."""
     var s = McSums()
     s.n = n
     s.labels = labels
     s.weighted = weighted
-    var a = plan.input(n)
-    var b = plan.input(n)
+    var ab = mc_code_inputs(plan, n, codes_map)
+    var a = ab[0]
+    var b = ab[1]
     var match_off = plan.scratch(n)
     plan.stage_op("pair_key", n, [a, b, match_off, labels, 1])
     var w_off = MC_NONE
@@ -693,10 +741,17 @@ def kappa_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, wm
     them) and, weighted, the weights (n), in that order (the door's pins:
     `_confusion`'s two `put_i32`, then `put(w)` after the pair key). The
     4-word result slot (flags, then the binary64 kappa at +2)."""
+    return kappa_stages(plan, n, k, weighted, wm, McCodeMap())
+
+
+def kappa_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, wm: Int,
+                 codes_map: McCodeMap) raises -> Int:
+    """`kappa_stages` whose code inputs may be mapped in the program (`mc_code_inputs`)."""
     if k > 4096:
         raise Error("ValueError: mojolearn metrics: at most 4096 labels in a confusion matrix")
-    var a = plan.input(n)
-    var b = plan.input(n)
+    var ab = mc_code_inputs(plan, n, codes_map)
+    var a = ab[0]
+    var b = ab[1]
     var key = plan.scratch(n)
     plan.stage_op("pair_key", n, [a, b, key, k, 0])
     var w_off = MC_NONE
@@ -797,8 +852,14 @@ def clr_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool) raises -> In
     predicted codes among the two chosen labels (n int32 words each, -1 for
     a label outside them) and, weighted, the weights, in that order. The
     6-word slot (flags, LR+ at +2, LR- at +4, binary64)."""
-    var a = plan.input(n)
-    var b = plan.input(n)
+    return clr_stages(plan, n, weighted, McCodeMap())
+
+
+def clr_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, codes_map: McCodeMap) raises -> Int:
+    """`clr_stages` whose code inputs may be mapped in the program (`mc_code_inputs`)."""
+    var ab = mc_code_inputs(plan, n, codes_map)
+    var a = ab[0]
+    var b = ab[1]
     var key = plan.scratch(n)
     plan.stage_op("pair_key", n, [a, b, key, 2, 0])
     var w_off = MC_NONE
@@ -920,19 +981,28 @@ def cls_request_run(route: MetricRoute, program: Int, t: Int, p: Int, w: Int, n:
     `a0`..`a3` (0: not wanted): CLS_PRFS / CLS_REPORT precision, recall, F,
     support; CLS_JACCARD the per-label scores (a0); CLS_MLCM the k x 2 x 2
     matrix's 8k words (a0)."""
+    cls_request_run(route, program, t, p, w, n, labels, k, avg, zd, fmode, b2, wm, slots, head, a0, a1, a2, a3,
+                    McCodeMap())
+
+
+def cls_request_run(route: MetricRoute, program: Int, t: Int, p: Int, w: Int, n: Int, labels: Int, k: Int,
+                    avg: Int, zd: Int, fmode: Int, b2: Float64, wm: Int, slots: List[Int], head: Int,
+                    a0: Int, a1: Int, a2: Int, a3: Int, codes_map: McCodeMap) raises:
+    """`cls_request_run` whose `t` / `p` (or their slots) may be each side's own codes, mapped in the program
+    through `codes_map` (THE KEPT LABEL CODES' MAP, `McCodeMap`); the same stages after the map."""
     var plan = MetricProgramPlan()
     var weighted = w != 0
     var out = MC_NONE
     var words = 0
     var s = McSums()
     if program == CLS_KAPPA:
-        out = kappa_stages(plan, n, k, weighted, wm)
+        out = kappa_stages(plan, n, k, weighted, wm, codes_map)
         words = 4
     elif program == CLS_CLR:
-        out = clr_stages(plan, n, weighted)
+        out = clr_stages(plan, n, weighted, codes_map)
         words = 6
     else:
-        s = mc_sums_stages(plan, n, labels, weighted)
+        s = mc_sums_stages(plan, n, labels, weighted, codes_map)
         var col = 1 if weighted else 0
         if program == CLS_PRFS or program == CLS_JACCARD or program == CLS_BALANCED:
             var kind = 2 if program == CLS_PRFS else (0 if program == CLS_JACCARD else 1)
