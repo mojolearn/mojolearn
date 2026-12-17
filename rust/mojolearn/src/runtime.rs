@@ -6225,6 +6225,14 @@ fn result_texts(bytes: &[u8]) -> Result<Vec<String>> {
         .collect()
 }
 
+/// A rank-0 TEXT answer (decode's text) as ONE text: its bytes less the one NUL that ends it, a NUL inside kept (the
+/// first of `result_texts`' values was cut at it).
+fn result_text(bytes: &[u8]) -> Result<String> {
+    let body = bytes.strip_suffix(&[0u8]).unwrap_or(bytes);
+    String::from_utf8(body.to_vec())
+        .map_err(|_| Error::adapter("RuntimeError", "mojolearn core: a TEXT answer is not UTF-8 (the core's rule)".to_string()))
+}
+
 fn empty_attribute(attribute: &CStr) -> Error {
     Error::adapter("ValueError", format!("attribute {} is empty", attribute.to_string_lossy()))
 }
@@ -7376,11 +7384,10 @@ impl ResultRead {
         }
         let bytes = self.bytes_in(&e);
         if e.dtype == sys::MOJOLEARN_DTYPE_TEXT {
-            let texts = result_texts(bytes)?;
             if e.rank == 0 {
-                return Ok(Some(FunctionOutput::Text(texts.into_iter().next().unwrap_or_default())));
+                return Ok(Some(FunctionOutput::Text(result_text(bytes)?)));
             }
-            return Ok(Some(FunctionOutput::Texts(texts)));
+            return Ok(Some(FunctionOutput::Texts(result_texts(bytes)?)));
         }
         let rank = whole(e.rank, "a result's rank")?.min(8);
         let shape = e.extents.iter().take(rank).map(|&x| whole(x, "a result's extent")).collect::<Result<Vec<usize>>>()?;
@@ -7811,16 +7818,15 @@ fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
         let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), dst, cap, -1, &mut rows, &mut cols, &mut dtype) };
         check("result_get", rc)?;
     }
-    let texts = result_texts(&bytes)?;
-    // adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 is ONE text
+    // adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 is ONE text (whole, less its ending NUL)
     let mut rank = 0i64;
     let mut extents = [0i64; 8];
     // SAFETY: rank and extents are live locals (extents MOJOLEARN_FUNCTION_RANK_MAX long).
     let rc = unsafe { sys::mojolearn_result_shape(result, name.as_ptr(), &mut rank, extents.as_mut_ptr()) };
     if rc == 0 && rank == 0 {
-        return Ok(Some(FunctionOutput::Text(texts.into_iter().next().unwrap_or_default())));
+        return Ok(Some(FunctionOutput::Text(result_text(&bytes)?)));
     }
-    Ok(Some(FunctionOutput::Texts(texts)))
+    Ok(Some(FunctionOutput::Texts(result_texts(&bytes)?)))
 }
 
 /// parity-api (2026-12-09): mojolearn_result_get's *cols for a zero-width field (the header's MOJOLEARN_COLS_ZERO_WIDTH).
@@ -8823,6 +8829,15 @@ mod forms_tests {
         assert_eq!(&p.owned_bytes[0][..10], b"\0a\0b\0\0k\0\0\0");
         // a node whose text stays NUL-ended (a big int's digits) is still refused with a NUL
         assert!(Packed::values(&[Value::List(vec![Value::BigInt("1\0".into())])]).is_err());
+    }
+
+    #[test]
+    fn a_rank0_text_answer_keeps_a_nul_inside() {
+        // decode's text 'he' NUL 'he' as the core answers it (its bytes and the one ending NUL): read whole
+        assert_eq!(result_text(b"he\0he\0").unwrap(), "he\0he");
+        assert_eq!(result_text(b"he\0\0").unwrap(), "he\0");
+        assert_eq!(result_text(b"\0").unwrap(), "");
+        assert_eq!(result_text(b"").unwrap(), "");
     }
 
     #[test]
