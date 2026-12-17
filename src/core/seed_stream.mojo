@@ -17,13 +17,24 @@ THE CALLS THAT DRAW (`seed_method_draws`): a fit (and the first `partial_fit`: l
 splitter's `split`, ParameterSampler's iteration, GaussianMixture's `sample`, the conformal classes' `fit`,
 `conformalize` and `fit_conformalize`, an explainer's `shap_values`, NearestNeighborMatch's `match`, and a function or a
 method given the stream as its own argument. Nothing else draws: get_n_splits, predict, get_params, clone and save leave
-the stream where it is, and a refused call gives back what it drew. A class with none of these calls (a neural layer, a
-RandomStream given a stream as its seed, a Sobol sequence) reads its seed when it is made, so it draws then.
+the stream where it is. A call refused after it drew has used its seeds (core/seed_stream_words.mojo NO GIVING BACK). A
+class with none of these calls (a neural layer, a RandomStream given a stream as its seed, a Sobol sequence) reads its
+seed when it is made, so it draws then.
 
 THE ORDER, when one call has several: the parameters in the schema's order, the call's own first, then each nested
 estimator's and the `cv` splitter's, depth first. All are drawn on the calling thread BEFORE any work is handed to
-workers, so the result does not depend on their number: a search or cross_validate draws one seed for `cv` (one set of
-folds for every candidate) and one for the estimator (every candidate and fold fits with it, as with an integer).
+workers, so the result does not depend on their number.
+EVERY FIT DRAWS (Andrew, 2026-12-16): an estimator given a stream inside a search (GridSearchCV, RandomizedSearchCV, the
+halving searches) or a cross-validation function (cross_validate, cross_val_score, cross_val_predict, validation_curve,
+learning_curve, permutation_test_score) draws a new seed for EVERY fit, as scikit-learn's clones do from their shared
+generator. The search's or the function's own seeds and its `cv` splitter's come first (the folds are made before any
+fit), then one seed per fit in the order the fits would run one after another: candidate, then fold (a halving search:
+iteration, candidate, fold, a seed kept for every candidate of every iteration; permutation_test_score: the base target,
+then each permutation), then the refit. All are drawn by the search's fit admission before its units go to the workers
+(model_selection/meta_admit_search.mojo `_seeded_fits`), so the result is the same at any n_jobs. An integer keeps giving
+every fit the same seed. Not yet per fit (one seed per fit of the outer object, which every nested fit of that fit
+takes): a stream inside a meta-estimator that is itself the searched estimator (a Pipeline's step in a search), and the
+other meta-estimators that fit a nested estimator more than once (OneVsRest, calibration, stacking, the selectors).
 
 HOW A VALUE SAYS IT. A stream given for a seed parameter is kept as an INT value (the seed last drawn, 0 before the
 first) whose `handles` holds the stream's handle (`seed_marked`). Every reader of the named values meets an integer, as it
@@ -32,15 +43,24 @@ share the ONE stream, as scikit-learn's clones share a RandomState. get_params a
 the integer, never the stream. The state holds the stream's state alive (core/member_state_table.mojo
 `member_state_hold_more`).
 
+LIFETIME. Every state whose values (its own, its grid's, its kept copies of its nested estimators') name a stream holds
+the stream's state (`seed_handles`), so the user may close or free the stream at once: the estimator goes on drawing from
+it, and the stream's memory goes with the last holder. Only a stream freed BEFORE it is given is refused, in the state
+table's words.
+
 THREADS. A draw takes its place under the stream's own lock word (randstreams/stream_member.mojo `_turn`): two threads on
-one stream get two different seeds, in the order they arrive; give each thread its own stream id for an order that does
-not depend on timing.
+one stream get two different seeds, in the order they arrive, and no draw is lost or repeated; give each thread its own
+stream id for an order that does not depend on timing. A forked child takes over a word its parent's thread held.
 
-LIBRARIES. The draw is the member entry of the library that made the stream, so a stream of the GPU library seeds an
-estimator made with device='cpu' and the other way round.
+LIBRARIES. The draw is the member entry of the library that made the stream, on that library's state and lock word, so a
+stream of the GPU library seeds an estimator made with device='cpu' and the other way round. A construction or function
+call that one library hands whole to the other draws in the library that runs it, never in both
+(core/member_state_ops.mojo `member_seed_elsewhere`).
 
-Cost: once per public call that has a stream; one kind compare per value for every other construction, one integer
-compare for every other fit and call. Nothing per row, fold or candidate."""
+Cost: nothing while no stream was ever given in the process: each seed step of a fit, call, mint, set_params and
+function call is behind one load and compare of the state table's word (core/member_state_table.mojo
+`member_state_streams_seen`). After that, one kind compare per value for a construction or call given none and one
+integer compare for a fit. Draws: once per call that has a stream, before its workers; nothing per row."""
 from core.member_abi import (
     MemberCall, member_call, MEMBER_OP_TRANSFORM, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_FAMILY_QUERY,
 )
@@ -52,8 +72,8 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.member_state_table import member_state_find_held
-from core.seed_stream_words import SEED_STREAM_TAKE, SEED_STREAM_BACK
+from core.member_state_table import member_state_find_held, member_state_streams_note
+from core.seed_stream_words import SEED_STREAM_TAKE
 
 #: `MemberSchemaRecord.seeds`: the state's own values (or its grid's) hold a stream / a state it names does
 comptime SEED_OWN = 1
@@ -88,7 +108,8 @@ def seed_marked(value: SchemaValue) -> Bool:
 
 
 def seed_value_of(stream: Int) -> SchemaValue:
-    """A stream given as a seed, before its first draw."""
+    """A stream given as a seed, before its first draw. The process notes that one was given (COST below)."""
+    member_state_streams_note()
     var value = SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String(""))
     value.handles.append(Int64(stream))
     return value^
@@ -105,50 +126,35 @@ def seed_value_given(name: String, mut value: SchemaValue):
         value = seed_value_of(stream)
 
 
-def seed_stream_value(value: SchemaValue) -> SchemaValue:
+def seed_stream_value(var value: SchemaValue) -> SchemaValue:
     """What get_params answers for a marked value: the stream's state, as it was given (the seed when the stream is
-    gone: a copy handed out after its maker let the stream go); any other value as it is."""
+    gone: a copy handed out after its maker let the stream go); any other value as it is, moved through (no copy: one
+    compare per get_params key)."""
     if not seed_marked(value) or not seed_is_stream(Int(value.handles[0])):
-        return value.copy()
+        return value^
     var handles: List[Int64] = [value.handles[0]]
     return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
 
 
 struct SeedTaken(Movable):
-    """The seeds one call drew: each stream and the call index it gave, so a refused call gives them back."""
+    """The streams one call drew from, in draw order (a stream once per draw): what the call holds alive while it puts
+    values in place (core/member_state_ops.mojo `_seed_foreign`). Nothing is given back (module note)."""
     var streams: List[Int]
-    var places: List[Int]
 
     def __init__(out self):
         self.streams = List[Int]()
-        self.places = List[Int]()
-
-    def give_back(mut self):
-        """The draws undone, last first (a place another thread drew past stays used). Never raises. Refusal path."""
-        while len(self.streams) > 0:  # small-loop(the seeds of one call: one to a few)
-            var stream = self.streams.pop()
-            var place = self.places.pop()
-            try:
-                var entry = member_state_find_held(stream)
-                var call = MemberCall(entry[].plan.route, entry[].state)
-                call.flags = MEMBER_FAMILY_QUERY
-                call.block = SEED_STREAM_BACK
-                call.classes = place
-                _ = member_call(entry[].plan.member, MEMBER_OP_TRANSFORM, call)
-            except:
-                pass
 
 
 def seed_draw(stream: Int, mut taken: SeedTaken) raises -> Int64:
     """One seed from the stream (module note, THE DRAW), noted in `taken`. Refused in the stream's words when its 2**32
-    calls are made, or in the state table's when it is gone."""
+    calls are made, or in the state table's when it is gone (it is held by every state that names it, so only a stream
+    freed before it was given is)."""
     var entry = member_state_find_held(stream)
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.flags = MEMBER_FAMILY_QUERY
     call.block = SEED_STREAM_TAKE
     _ = member_call(entry[].plan.member, MEMBER_OP_TRANSFORM, call)
     taken.streams.append(stream)
-    taken.places.append(call.classes)
     return Int64(Int(call.value))
 
 

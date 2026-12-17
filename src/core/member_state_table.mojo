@@ -42,6 +42,7 @@ Cost: mint and release are one locked append / free-list operation each; `member
 lookup a C call of a state makes. Serial by nature (one state per call).
 """
 from std.sys.info import size_of
+from std.atomic import Atomic, Ordering  # `member_state_streams_seen` / `_note`
 from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
 from core.member_schema_state import MemberSchemaRecord
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
@@ -384,6 +385,29 @@ def _hold_alive(lock: MutPointer[Int64, MutUntrackedOrigin], handle: Int) -> Boo
         held = False
     shared_slot_unlock(lock)
     return held
+
+
+def member_state_streams_seen() -> Bool:
+    """Whether a RandomStream was ever given for a seed parameter in this process (`member_state_streams_note`): the one
+    test every fit, call, mint and set_params pays for the seed steps (core/seed_stream.mojo) while none was. One
+    named-slot fetch and one acquire load; True when the table cannot be read (the steps then run as they would)."""
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].streams.unsafe_ptr())
+        return Atomic.load[ordering=Ordering.ACQUIRE](word) != 0
+    except:
+        return True
+
+
+def member_state_streams_note():
+    """A RandomStream is given for a seed parameter (core/seed_stream.mojo `seed_value_of`): `member_state_streams_seen`
+    answers True from now on in this process. Never raises."""
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].streams.unsafe_ptr())
+        Atomic.store[ordering=Ordering.RELEASE](word, Int64(1))
+    except:
+        pass
 
 
 def member_state_hold_held(handle: Int) -> Bool:

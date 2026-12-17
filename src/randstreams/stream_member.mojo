@@ -43,10 +43,17 @@ C values are doubles, exact to 2**53; an entry past it is refused in words namin
 other than int64 is refused (Python refuses it too). Everything of the three classes is served.
 
 ONE STREAM, SEVERAL THREADS. A stream's seed, stream id and call counter are read and advanced under the state's own
-lock word (`_turn`), so every call and every seed drawn for a `random_state` parameter (queries 12 and 13,
+lock word (`_turn`), so every call and every seed drawn for a `random_state` parameter (query 12,
 core/seed_stream_words.mojo) takes its own call index: two threads on one stream never draw the same values, in
-whatever order they arrive. The word is a leaf: nothing else is locked while it is held. The answer's buffers belong to
-the state, so its public calls also hold the state's lock to the end of the call (MEMBER_STATE_LOCKED).
+whatever order they arrive, and no draw is lost or handed out twice. The word is a leaf: nothing else is locked while it
+is held. The answer's buffers belong to the state, so its public calls also hold the state's lock to the end of the call
+(MEMBER_STATE_LOCKED). A draw is never given back (core/seed_stream_words.mojo NO GIVING BACK).
+A FORKED PROCESS: the lock word holds the process id of its holder (`_turn_lock`), so a child forked while a thread of its
+parent held the word (that thread does not exist in the child) takes the word over instead of spinning forever; the
+child's stream is a copy of its parent's and goes on from the same place (as a forked NumPy Generator does: give the
+child its own stream id). ANOTHER LIBRARY OF THE PROCESS (the GPU library beside the CPU one): a seed drawn there for one
+of its estimators calls THIS library's member entry on this store's state (core/seed_stream.mojo LIBRARIES), so both
+take this one word.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
 process slot by name, `MojolearnRandStreamMemberStoreV4` (core/member_store.mojo): a second C library in the process has its own store and
@@ -62,8 +69,9 @@ family's parallel body (every host core on the CPU column, the device fill on a 
 """
 from std.memory import bitcast
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
-from core.seed_stream_words import SEED_STREAM_TAKE, SEED_STREAM_BACK, SEED_STREAM_SPAN
-from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from std.atomic import Atomic, Ordering
+from std.ffi import c_int, external_call
+from core.seed_stream_words import SEED_STREAM_TAKE, SEED_STREAM_SPAN
 from randstreams.stream import rs_stream, rs_integer_at
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
@@ -298,38 +306,49 @@ def _turn_word(slot: _SlotPtr) -> MutPointer[Int64, MutUntrackedOrigin]:
     return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].turn_lock.unsafe_ptr()))
 
 
+def _turn_lock(word: MutPointer[Int64, MutUntrackedOrigin]):
+    """Spin until this thread holds the stream's lock word: 0 free, else the process id of its holder (module note, A
+    FORKED PROCESS). A word held by another process id was copied from the parent at a fork while a parent thread held
+    it: no thread here will let it go, so it is taken over. One getpid and one compare-exchange when free."""
+    var me = Int64(Int(external_call["getpid", c_int]()))
+    while True:  # driver-loop: spin on a stream's lock word (held for a few loads and stores)
+        var expected = Int64(0)
+        if Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.RELAXED](
+                word, expected, me):
+            return
+        if expected != me and expected != Int64(0):
+            var stale = expected
+            if Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.RELAXED](
+                    word, stale, me):
+                return
+
+
+def _turn_unlock(word: MutPointer[Int64, MutUntrackedOrigin]):
+    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+
+
 def _turn(slot: _SlotPtr, who: String, advance: Bool = True) raises -> _Turn:
     """The stream's next call index, taken and counted under its lock word (module note); refused in the stream's words
     when its 2**32 calls are made. `advance` False: the place as it is (state_dict, a read). One uncontended lock per
     call of a stream."""
     var word = _turn_word(slot)
-    shared_slot_lock(word)
+    _turn_lock(word)
     var t = _Turn(slot[].seed, (slot[].stream << 32) | slot[].counter, slot[].counter)
     var stream = slot[].stream
     if advance and stream < UInt64(RS_TWO_POW_32) and t.index < UInt64(RS_TWO_POW_32):
         slot[].counter = t.index + 1
-    shared_slot_unlock(word)
+    _turn_unlock(word)
     rs_check_stream_state(stream, t.index, who)  # (nothing was counted when this refuses)
     return t
 
 
 def _seed_take(slot: _SlotPtr, call: _CallPtr) raises:
     """SEED_STREAM_TAKE (core/seed_stream_words.mojo): the seed of one `random_state` parameter, the value
-    `integers(0, 2**31)` returns at this place of the stream; `call.classes` the place, for SEED_STREAM_BACK. Host integer
-    arithmetic on every column."""
+    `integers(0, 2**31)` returns at this place of the stream; `call.classes` the place. Host integer arithmetic on every
+    column."""
     var t = _turn(slot, String("RandomStream"))
     call[].value = Float64(Int(rs_integer_at(rs_stream(t.seed, t.stream), UInt64(0), Int64(0), SEED_STREAM_SPAN)))
     call[].classes = Int(t.index)
-
-
-def _seed_back(slot: _SlotPtr, call: _CallPtr):
-    """SEED_STREAM_BACK: the place `call.classes` given back by a call that was refused after it drew, when nothing was
-    drawn after it (another thread's draw keeps the counter where it is: a place is never handed out twice)."""
-    var word = _turn_word(slot)
-    shared_slot_lock(word)
-    if slot[].counter == UInt64(call[].classes) + 1:
-        slot[].counter = UInt64(call[].classes)
-    shared_slot_unlock(word)
 
 
 def _shape_words(mut slot: RandStreamSlot, dims: List[Int], sized: Bool):
@@ -459,11 +478,11 @@ def _load_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
     var counter = UInt64(Int(o.word(RS_O_LOAD_COUNTER, 0.0)))
     rs_load_state_check(stream, counter, who)  # the hook checked it; one compare keeps a hand-made word list honest
     var word = _turn_word(slot)
-    shared_slot_lock(word)
+    _turn_lock(word)
     slot[].seed = o.bits(RS_O_LOAD_SEED)
     slot[].stream = stream
     slot[].counter = counter
-    shared_slot_unlock(word)
+    _turn_unlock(word)
     slot[].state[2] = Int64(Int(counter))
 
 
@@ -630,8 +649,6 @@ def _randstream_member(operation: Int, address: Int) raises -> Int:
             _load_state_dict(slot, call)
         elif query == SEED_STREAM_TAKE:
             _seed_take(slot, call)
-        elif query == SEED_STREAM_BACK:
-            _seed_back(slot, call)
         else:
             member_unsupported(randstream_kind_name(kind), operation)
     else:

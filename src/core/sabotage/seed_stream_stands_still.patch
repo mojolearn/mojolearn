@@ -1,12 +1,11 @@
 diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
 --- a/randstreams/stream_member.mojo
 +++ b/randstreams/stream_member.mojo
-@@ -317,7 +317,7 @@ def _seed_take(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -346,6 +346,6 @@ def _seed_take(slot: _SlotPtr, call: _CallPtr) raises:
      """SEED_STREAM_TAKE (core/seed_stream_words.mojo): the seed of one `random_state` parameter, the value
-     `integers(0, 2**31)` returns at this place of the stream; `call.classes` the place, for SEED_STREAM_BACK. Host integer
-     arithmetic on every column."""
+     `integers(0, 2**31)` returns at this place of the stream; `call.classes` the place. Host integer arithmetic on every
+     column."""
 -    var t = _turn(slot, String("RandomStream"))
 +    var t = _turn(slot, String("RandomStream"), False)  # SABOTAGE seed-stream-stands-still (every column): a seed drawn for random_state does not advance the stream
      call[].value = Float64(Int(rs_integer_at(rs_stream(t.seed, t.stream), UInt64(0), Int64(0), SEED_STREAM_SPAN)))
      call[].classes = Int(t.index)
-

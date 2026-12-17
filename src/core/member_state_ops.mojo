@@ -97,6 +97,8 @@ from core.meta_words import meta_iterimp_renews  # lane w35-core: an IterativeIm
 # lane integ2 (lm3c (2)): a state output of another family takes that family's route (the door imports it too)
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE  # `member_seed_elsewhere`
+from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.seam_trees import seam_explain_publish_late
 # lane w55-schema-tables (2026-12-13): the count and each estimator's family and kind from the index
 # (`member_state_schema_of` decodes only the estimators of the family and kind it looks for)
@@ -145,6 +147,7 @@ from core.seed_stream import (
 )
 from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_state_table import member_state_hold_more, member_state_hold_held, member_state_unhold
+from core.member_state_table import member_state_streams_seen
 from core.member_host_params import _set_plain
 from core.member_schema import schema_cond_holds
 from core.member_schema_types import SCHEMA_FITTED_CLONE, SCHEMA_CV
@@ -180,7 +183,8 @@ def member_state_mint_made(var made: MemberNamed) raises -> Int:
         meta_children_free(children)
         raise error^
     meta_children_adopt(handle, children)
-    _seed_keep(member_state_find(handle))  # (a stream given as a seed: held; one kind compare per value otherwise)
+    if member_state_streams_seen():
+        _seed_keep(member_state_find(handle))  # (a stream given as a seed: held; one kind compare per value otherwise)
     return handle
 
 
@@ -345,7 +349,10 @@ def member_seed_keep(entry: MemberStatePtr):
 def _seed_want(entry: MemberStatePtr, mut want: List[Int]):
     """The streams the state's seed parameters name (and those of a replacement WAITING on it, which takes its place at
     the next fit) appended to `want`, and the record's `seeds` word set (core/seed_stream.mojo `seed_handles`). Never
-    raises. Once per mint, set_params and waiting replacement."""
+    raises. Once per mint, set_params and waiting replacement; one load and compare while no stream was ever given (the
+    word stays 0)."""
+    if not member_state_streams_seen():
+        return
     entry[].record.seeds = seed_handles(entry[].record, want)
     if entry[].record.pending != 0:
         try:
@@ -701,6 +708,18 @@ def _seed_cloned(entry: MemberStatePtr, name: String) raises -> Bool:
     return False
 
 
+def _seed_per_fit(entry: MemberStatePtr) -> Bool:
+    """Whether the state is a search (GridSearchCV, RandomizedSearchCV, the halving searches, the cross-validation
+    functions' carrier) over a PLAIN estimator: every fit of that estimator draws its own seed at the search's fit
+    admission (model_selection/meta_admit_search.mojo `_seeded_fits`, core/seed_stream.mojo EVERY FIT DRAWS), so
+    `_seed_into` draws nothing for it or for its grid. A search over a meta-estimator draws one seed per search fit here.
+    Two compares for every other state."""
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    if not meta_admit_search_serves(e) or len(entry[].record.nested_index) != 1:
+        return False
+    return schema_estimator_ref(entry[].record.nested_index[0])[].family != MEMBER_FAMILY_ENSEMBLE
+
+
 def _own_kept_copy(entry: MemberStatePtr, k: Int, j: Int) -> Int:
     """Nested handle `j` of the state's value `k` made by name from the copy of its values the state's construction kept
     (core/meta_kept_copy.mojo), minted; 0 when it kept none or the construction refuses. Never raises."""
@@ -849,8 +868,10 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
     parameters in the schema's order, then, with `nested`, each nested estimator's, depth first): the body of
     set_params (core/member_host_params.mojo `_set_plain`), so a fitted state keeps its fit until the fit that follows
     replaces it, a warm start included. `keep`: the values go on naming their streams. `top`: the caller's state, whose
-    nested handles `member_seed_end` puts back. Once per call that draws."""
+    nested handles `member_seed_end` puts back. A search over a plain estimator draws nothing here for that estimator
+    or its grid: its fit admission draws one seed per fit (`_seed_per_fit`). Once per call that draws."""
     ref e = schema_estimator_ref(entry[].record.index)[]
+    var per_fit = _seed_per_fit(entry)
     var keys = List[String]()
     var values = List[SchemaValue]()
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
@@ -861,7 +882,7 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
             keys.append(e.params[j].name.copy())
             values.append(value^)
     for g in range(len(entry[].record.grid_values)):  # small-loop(a search's candidate values: kept by the remake)
-        if seed_marked(entry[].record.grid_values[g]):
+        if seed_marked(entry[].record.grid_values[g]) and not per_fit:
             seed_redraw(entry[].record.grid_values[g], run.taken, keep)
             if len(keys) == 0 and len(entry[].record.keys) > 0:
                 # the search reads its grid when it is admitted: a value it has sent again, so it is
@@ -873,7 +894,7 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
             if k < 0 or (entry[].record.values[k].kind != SCHEMA_VALUE_ESTIMATOR
                          and entry[].record.values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST):
                 continue
-            if not _seed_cloned(entry, e.params[j].name):
+            if not _seed_cloned(entry, e.params[j].name) or (per_fit and e.params[j].name == "estimator"):
                 continue
             var value = entry[].record.values[k].copy()
             var changed = False
@@ -925,8 +946,9 @@ def _seed_into(entry: MemberStatePtr, nested: Bool, keep: Bool, top: Bool, mut r
 def member_seed_begin(entry: MemberStatePtr, nested: Bool, mut run: SeedRun) raises:
     """Before a call that draws (core/seed_stream.mojo THE CALLS THAT DRAW): the state at `entry` made again with the
     seeds this call runs with. The caller reads the entry's plan and state word after it, and ends with `member_seed_end`
-    on every path. A refusal here leaves the state as it was and the streams where they were. A replacement WAITING for
-    the next fit goes on waiting through a call that is no fit: that call reads the fit the old values made."""
+    on every path. A refusal here leaves the state as it was (the seeds it drew are used: core/seed_stream_words.mojo NO
+    GIVING BACK). A replacement WAITING for the next fit goes on waiting through a call that is no fit: that call reads
+    the fit the old values made."""
     run.entry = Int(entry)
     run.seeds = entry[].record.seeds
     var waiting = 0
@@ -941,7 +963,7 @@ def member_seed_begin(entry: MemberStatePtr, nested: Bool, mut run: SeedRun) rai
         if waiting != 0:
             entry[].record.pending = waiting
             entry[].record.pending_text = waiting_text^
-        member_seed_end(run, True)
+        member_seed_end(run)
         raise error^
     if waiting != 0:
         entry[].record.pending = waiting
@@ -949,9 +971,10 @@ def member_seed_begin(entry: MemberStatePtr, nested: Bool, mut run: SeedRun) rai
     entry[].record.seeds = SEED_DRAWN  # (a fit this call makes of the same state draws no second seed)
 
 
-def member_seed_end(mut run: SeedRun, refused: Bool):
-    """After a call that drew: the caller's nested estimators back in the state's values, the copies freed; the seeds of
-    a refused call given back to their streams. Never raises; nothing for a call that drew nothing."""
+def member_seed_end(mut run: SeedRun):
+    """After a call that drew, returned or refused: the caller's nested estimators back in the state's values, the copies
+    freed. The seeds stay drawn (core/seed_stream_words.mojo NO GIVING BACK). Never raises; nothing for a call that drew
+    nothing."""
     if run.idle():
         return
     if run.entry != 0:
@@ -973,8 +996,6 @@ def member_seed_end(mut run: SeedRun, refused: Bool):
         except:
             pass
     run.temps = List[Int]()
-    if refused:
-        run.taken.give_back()
     run.taken = SeedTaken()
 
 
@@ -999,13 +1020,15 @@ def member_seed_call(entry: MemberStatePtr, operation: Int, query: Int, mut run:
 
 def member_seed_function(name: String, params: List[SchemaParam], answered: List[String], keys: List[String],
                          mut values: List[SchemaValue], mut run: SeedRun) raises:
-    """Before a FUNCTION runs: the streams among its arguments made the seeds they draw (`seed_given_draw`'s order),
+    """Before FUNCTION `name` (its public path: model_selection.cross_validate) runs: the streams among its arguments made
+    the seeds they draw (`seed_given_draw`'s order),
     then, in the order of its parameters, what it is given that HOLDS a stream: a splitter or a resampling method, and an
-    estimator it clones and fits (a function with a `cv`, or an unfitted one), replaced by a copy with its seeds drawn;
-    the estimator of a `fit_*` function, fitted in place, with them drawn on it. A fitted estimator given to be read is
-    left as it is, and so is a state the function may answer back (`answered`: check_cv's cv). One seed per parameter:
-    every fold and candidate of one cross_validate fits with the same one. Once per call; one kind compare per value for
-    a call without."""
+    estimator it clones and fits (an unfitted one, or a meta-estimator given to a function with a `cv`), replaced by a
+    copy with its seeds drawn; the estimator of a `fit_*` function, fitted in place, with them drawn on it. A PLAIN
+    estimator given to a function with a `cv` (cross_validate, cross_val_score, ...) is left marked: the function's
+    carrier search draws one seed for each of its fits (core/seed_stream.mojo EVERY FIT DRAWS), after the `cv` drawn here.
+    A fitted estimator given to be read is left as it is, and so is a state the function may answer back (`answered`:
+    check_cv's cv). Once per call; one kind compare per value for a call without."""
     seed_given_draw(keys, values, run.taken)
     var any_state = False
     for k in range(len(values)):  # small-loop(the call's named values)
@@ -1027,8 +1050,12 @@ def member_seed_function(name: String, params: List[SchemaParam], answered: List
             var entry = member_state_find(Int(values[k].handles[i]))
             if entry[].record.seeds == 0 or entry[].record.seeds == SEED_DRAWN:
                 continue
+            if (takes_cv and entry[].family != MEMBER_FAMILY_SPLIT and entry[].family != MEMBER_FAMILY_ENSEMBLE
+                    and not name.startswith("parallel_model_selection.")):
+                continue  # (its fits draw at the carrier's admission, one seed each; the multi-device
+                # parallel_model_selection.cross_val_score has no carrier: one copy, one seed per call, below)
             if entry[].family != MEMBER_FAMILY_SPLIT and not takes_cv:
-                if name.startswith("fit_"):
+                if name.startswith("fit_") or name.find(".fit_") >= 0:
                     if run.entry == 0:
                         member_seed_begin(entry, True, run)
                     continue
@@ -1045,6 +1072,27 @@ def member_seed_function(name: String, params: List[SchemaParam], answered: List
                 values[k].nested[i] = tree_nested_of(Int64(copy))
 
 
+def member_seed_elsewhere(devices: Int, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether a construction or function call given a RandomStream is one THIS library hands whole to another library
+    of the process, which then draws its seeds (a draw is never given back, core/seed_stream_words.mojo, so this one
+    draws none): on a GPU library, device='cpu' named or a class / function with CPU kernels only (`devices`, the
+    schema's 1 << DEVICE_* bits; 0 unknown); on a fast library, numeric_mode='identical' named (the C root's forwards,
+    capi/mojolearn_core_capi.mojo `_construction_column` and `_function_call_body`). A scan of the given values, asked
+    only of a call given a stream; False at compile time on the CPU library."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    if devices != 0 and (devices & (1 << DEVICE_GPU)) == 0 and (devices & (1 << DEVICE_CPU)) != 0:
+        return True
+    for k in range(min(len(keys), len(values))):  # small-loop(the call's named values)
+        if values[k].kind != SCHEMA_VALUE_TEXT:
+            continue
+        if keys[k] == "device" and values[k].text == "cpu":
+            return True
+        if MEMBER_ROUTE_MODE == 0 and keys[k] == "numeric_mode" and values[k].text == "identical":
+            return True
+    return False
+
+
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
     """THE construction by name of schema estimator `index` into the state table, after the caller's argument decoding
     and the c_pending / unrouted refusal: its handle. Was the body of capi/mojolearn_core_capi.mojo `_new_named` after
@@ -1059,19 +1107,16 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
     (audit-p3-n-seqss SN2 (c)). Once per construction."""
     ref e = schema_estimator_ref(index)[]
     var streams = False
-    for k in range(len(values)):  # small-loop(the given values: one kind compare each)
-        streams = streams or seed_marked(values[k])
-    if streams and not seed_class_draws(e):
+    if member_state_streams_seen():
+        for k in range(len(values)):  # small-loop(the given values: one kind compare each)
+            streams = streams or seed_marked(values[k])
+    if streams and not seed_class_draws(e) and not member_seed_elsewhere(e.devices, keys, values):
         # a class that reads its seed when it is made (a neural layer, a RandomStream seeded by a stream, a Sobol
-        # sequence): the seed is drawn now, and given back when the construction is refused (core/seed_stream.mojo)
+        # sequence): the seed is drawn now (core/seed_stream.mojo), and used also when the construction is refused
         var drawn = values.copy()
         var taken = SeedTaken()
-        try:
-            seed_given_draw(keys, drawn, taken)
-            return member_state_new_named(index, keys, drawn)
-        except error:
-            taken.give_back()
-            raise error^
+        seed_given_draw(keys, drawn, taken)
+        return member_state_new_named(index, keys, drawn)
     if (e.family == MEMBER_FAMILY_PARALLEL or e.family == MEMBER_FAMILY_NN_SCVI or e.family == MEMBER_FAMILY_CONFORMAL
             or e.family == MEMBER_FAMILY_EXPLAIN):
         member_state_publish_late(e.family)  # lane wire-core2 / integ2: four compares for every other construction
@@ -1530,7 +1575,9 @@ def _seed_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, mut r
     """Before a fit or a partial step: the seeds of a state given a RandomStream (core/seed_stream.mojo). A replacement
     WAITING for this fit takes the state's place first (its values are the ones that name the streams). Two integer
     compares for every state given none; a meta-estimator also reads its nested states' words once (a stream given to its
-    splitter after it was made)."""
+    splitter after it was made). Before all of it, one load and compare while no stream was ever given in the process."""
+    if not member_state_streams_seen():
+        return
     if entry[].record.seeds == SEED_DRAWN:
         return  # (the function call this fit is part of drew them)
     if entry[].record.pending != 0 and entry[].record.seeds != 0 and operation != MEMBER_OP_PARTIAL_FIT:
@@ -1550,15 +1597,15 @@ def _seed_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, mut r
 def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,
                      keys: List[String], values: List[SchemaValue]) raises:
     """A fit (or partial step) of a table state: `_state_fit`, with the seeds of a state given a RandomStream drawn
-    before it and given back when it is refused (`_seed_fit`)."""
+    before it (`_seed_fit`; a refused fit has used them)."""
     var run = SeedRun()
     _seed_fit(entry, call, operation, run)
     try:
         _state_fit(entry, call, operation, rows, cols, keys, values)
     except error:
-        member_seed_end(run, True)
+        member_seed_end(run)
         raise error^
-    member_seed_end(run, False)
+    member_seed_end(run)
 
 
 def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,

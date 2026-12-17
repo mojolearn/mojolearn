@@ -1994,8 +1994,10 @@ int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, cons
  * A SEED PARAMETER (random_state, seed, rng) of any construction, set_params, grid, method or function takes the handle
  * of a RandomStream as a MOJOLEARN_VALUE_ESTIMATOR value beside an INT or NONE: each call that needs the seed (a fit, a
  * splitter's split, a function given it) draws the stream's next integers(0, 2**31), before any work is split across
- * workers; a refused call gives it back. The state keeps the stream alive: the caller may free its handle. Several
- * threads may draw from one stream at once (each draw a place of its own, in the order they arrive). */
+ * workers; inside a search or a cross-validation function every fit of the estimator draws its own, in the order
+ * candidate, fold, then the refit. A refused call has used its draws. The state keeps the stream alive: the caller may
+ * free its handle. Several threads may draw from one stream at once (each draw a place of its own, in the order they
+ * arrive; none lost or repeated). */
 int64_t mojolearn_estimator_new_with_handles(const char *name, int64_t n, const char *const *keys,
                                              const int64_t *kinds, const double *numbers, const int64_t *integers,
                                              const char *const *texts, const double *const *tuples,
