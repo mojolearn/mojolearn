@@ -190,7 +190,7 @@
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored.",
+          "refuse_text": "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves, and this forest has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that spends the budget on whichever nodes that order reaches first, so the same k gives a DIFFERENT TREE. Pass max_leaves= for cuML's cap, which these classes carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -927,7 +927,7 @@
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored.",
+          "refuse_text": "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves, and this forest has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that spends the budget on whichever nodes that order reaches first, so the same k gives a DIFFERENT TREE. Pass max_leaves= for cuML's cap, which these classes carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",

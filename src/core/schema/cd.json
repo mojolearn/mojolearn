@@ -69,7 +69,7 @@
         },
         {
           "name": "copy_X", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written (DEVIATION 880); there is no in-place arm to select",
+          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written; there is no in-place form to select, so leave copy_X=True",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "Only True is supported; False raises `NotImplementedError`."
         },
@@ -167,7 +167,7 @@
         },
         {
           "name": "copy_X", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written (DEVIATION 880); there is no in-place arm to select",
+          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written; there is no in-place form to select, so leave copy_X=True",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
         },

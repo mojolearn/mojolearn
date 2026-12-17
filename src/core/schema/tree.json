@@ -158,7 +158,7 @@
             "slot": 5
           },
           "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, old door trees_public_forest_door `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); xtrees/tree_schema.mojo moves it to ET slot 19.",
-          "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder; pass splitter='random'. Refused by name rather than accepted and ignored.",
           "text_read": "int",
           "kind_texts": [
             "",
@@ -681,7 +681,7 @@
             "slot": 5
           },
           "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, old door trees_public_forest_door `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); xtrees/tree_schema.mojo moves it to ET slot 19.",
-          "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder; pass splitter='random'. Refused by name rather than accepted and ignored.",
           "text_read": "int",
           "kind_texts": [
             "",
