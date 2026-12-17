@@ -389,6 +389,13 @@ def test_hand_table() raises:
     c[_T + 6] = 0
     got = _table_refusal(c)
     require(got.find("NULL") >= 0, "NULL text under a text cell: " + got)
+    # NULL text under an EMPTY text cell is no corrupt piece (lane w461a: the NULL-text rows variant takes it; any
+    # refusal left is the column's own words, never the NULL one)
+    var empty_offs: List[Int64] = [0, 0]
+    c[_T + 7] = Int64(Int(empty_offs.unsafe_ptr()))
+    got = _table_refusal(c)
+    require(got.find("NULL") < 0, "NULL text under an empty text cell: " + got)
+    _ = len(empty_offs)
     # a CODES piece whose codes are NULL
     var ext: List[Int] = [2]
     var one: List[Int] = [1]
