@@ -30,7 +30,7 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
-      - uses: prefix-dev/setup-pixi@v0.10.1
+      - uses: prefix-dev/setup-pixi@f00437f565399d418b0acc85936d12c1fb668347 # v0.10.1
         with:
           run-install: true
           environments: default
@@ -52,7 +52,7 @@ jobs:
             > native-only-results/controller.log 2>&1
       - name: Retain all evidence, binaries and interpreter-free runtime
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: native-only-${{ github.run_id }}
           path: native-only-results
