@@ -2618,6 +2618,8 @@ def render(manifest, conformance, function_conformance=None):
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,",
              "    named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,",
              "    named_tensors, named_bytes,",
+             # (2026-12-17) a list of id lists (a list param whose items are "integer_lists": decode_batch's batch)
+             "    named_integer_lists,",
              # lane adapt2: None at a construction, a list of tuples' texts, a sparse X and its CSR answer
              "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
              # lane forms-b: the NN blocks' lent float32 state (pinned by the Member)

@@ -353,13 +353,12 @@ def named_bools(values: List[Bool]) raises -> SchemaValue:
 
 def named_texts(values: List[String]) raises -> SchemaValue:
     """A LIST OF TEXTS (C MOJOLEARN_VALUE_TEXTS: Harmony's reference values, a categories list, a partial_fit's text
-    classes). A value holding a NUL byte is refused (the C form cannot pass one)."""
+    classes, a tokenizer's encode_batch texts). A text holding a NUL byte is kept whole: the packer sends such a list
+    as a TREE of TEXT leaves with their lengths (mojo_api/capi_pack.mojo `CNamed.add`), as Python sends it, and the
+    core takes it where it can (a tokenizer's texts) and refuses it in its own words elsewhere. (Was: refused here,
+    which the packer's TREE form made wrong: encode_batch of a text holding NUL could not be given from Mojo.)"""
     var joined = String("")
     for k in range(len(values)):  # small-loop(the items of one parameter value, once per value)
-        var view = values[k].as_bytes()
-        for j in range(len(view)):  # the NUL check of the C form, over the item's bytes
-            if view[j] == 0:
-                raise mojo_api_error("texts[" + String(k) + "] holds a NUL byte")
         if k > 0:
             joined += chr(31)
         joined += values[k]
@@ -403,6 +402,18 @@ def named_bytes(items: List[List[UInt8]]) -> SchemaValue:
         value.texts.append(String(StringSlice(unsafe_from_utf8=Span(raw))))
         _ = len(raw)
     return value^
+
+
+def named_integer_lists(lists: List[List[Int64]]) -> SchemaValue:
+    """A LIST OF LISTS OF WHOLE NUMBERS (Python's list of lists of int: a tokenizer's decode_batch id sequences, each
+    its own length): ONE TREE, a list of lists of INT leaves, every id exact (as Python and the other adapters send it)."""
+    var tree = TreeValue()
+    tree.list(len(lists))
+    for k in range(len(lists)):  # small-loop(the lists of one parameter value, once per call)
+        tree.list(len(lists[k]))
+        for j in range(len(lists[k])):  # small-loop(the ids of one list)
+            tree.integer(Int(lists[k][j]))
+    return tree.value()
 
 
 struct SparseInput(Movable):
