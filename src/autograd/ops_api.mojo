@@ -211,6 +211,7 @@ from autograd.session_ops_resize import (
     OPS_INTERPOLATE, OPS_PIXEL_SHUFFLE, OPS_PIXEL_UNSHUFFLE, OPS_PAD_MODE, OPS_INTERPOLATE3D, session_interpolate3d,
     session_interpolate, session_pixel_shuffle, session_pad_mode,
 )
+from autograd.session_resample import OPS_RESAMPLE, session_resample
 # session-ops-resize end
 # session-ops-conv begin: conv1d, conv2d with dilation / per-axis words, conv3d, conv_transpose1d / 2d (130..134)
 from autograd.session_ops_conv import session_conv_forward, session_conv_name
@@ -3010,6 +3011,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if code == OPS_INTERPOLATE3D:
             # lane onnx-ops-3 (after every older code): the 3-D upsampling the ONNX importer records
             return session_interpolate3d(self.tape, self.ex, x[0], ints, fs)
+        if code == OPS_RESAMPLE:
+            # 2026-12-16: interpolate's 'bicubic', 'trilinear', 'area', 'nearest-exact' and antialias=True
+            return session_resample(self.tape, self.ex, x[0], ints, fs)
         raise Error("ops: unknown operation code " + String(code))
     # session-ops-resize end
 

@@ -89,6 +89,9 @@ from autograd.session_ops_resize import (
     OPS_INTERPOLATE, OPS_PIXEL_SHUFFLE, OPS_PIXEL_UNSHUFFLE, OPS_PAD_MODE, RSZ_NEAREST, RSZ_LINEAR, RSZ_BILINEAR,
     RSZ_PAD_REFLECT, RSZ_PAD_REPLICATE,
 )
+from autograd.session_resample import (
+    OPS_RESAMPLE, RS_LINEAR, RS_LINEAR_AA, RS_CUBIC, RS_CUBIC_AA, RS_NEAREST_EXACT, RS_AREA,
+)
 from autograd.session_ops_conv import (
     OPS_CONV1D, OPS_CONV2D_ND, OPS_CONV3D, OPS_CONV_TRANSPOSE1D, OPS_CONV_TRANSPOSE2D, OPS_CONV_TRANSPOSE3D,
     session_conv_same_padding,
@@ -956,10 +959,8 @@ def _interpolate_words(a: SessionArgs) raises -> List[Int]:
         mode = RSZ_LINEAR
     elif name == "bilinear":
         mode = RSZ_BILINEAR
-    elif name == "trilinear" or name == "bicubic" or name == "area" or name == "nearest-exact":
-        raise Error("ValueError: interpolate: mode '" + name + "' is not available; use 'nearest', 'linear' "
-                    + "(N, C, L) or 'bilinear' (N, C, H, W)")
     else:
+        # 'trilinear', 'bicubic', 'area', 'nearest-exact' never come here (_resample_wanted takes them)
         raise Error("ValueError: interpolate: unknown mode '" + name + "'")
     var align = 0
     if not a.nil(4):
@@ -967,8 +968,7 @@ def _interpolate_words(a: SessionArgs) raises -> List[Int]:
             raise Error("ValueError: interpolate: align_corners can only be set with mode 'linear' or 'bilinear'")
         align = Int(a.truthy(4))
     var recompute = 0 if a.nil(5) else Int(a.truthy(5))
-    if a.truthy(6):
-        raise Error("ValueError: interpolate: antialias=True is not available")
+    # antialias=True never comes here (_resample_wanted takes it)
     var size_kind = 0
     var s0 = 0
     var s1 = 0
@@ -1002,6 +1002,90 @@ def _interpolate_scales(a: SessionArgs) raises -> List[Float32]:
         fs[1] = Float32(a.real_item(2, 1, text)) if a.count(2) == 2 else fs[0]
     if not (fs[0] > Float32(0)) or not (fs[1] > Float32(0)):
         raise Error("ValueError: interpolate: scale_factor must be positive")
+    return fs^
+
+
+def _resample_wanted(a: SessionArgs) raises -> Bool:
+    """interpolate's call takes the separable resampling body (OPS_RESAMPLE): a mode without a kernel of its own
+    ('bicubic', 'trilinear', 'area', 'nearest-exact') or antialias=True. Decided from the words, once a call."""
+    if not a.is_text(3):
+        return False
+    var name = a.text(3)
+    return (name == "trilinear" or name == "bicubic" or name == "area" or name == "nearest-exact"
+            or a.truthy(6))
+
+
+def _resample_words(a: SessionArgs) raises -> List[Int]:
+    """OPS_RESAMPLE's words (autograd/session_resample.mojo session_resample): [filter, align_corners,
+    recompute_scale_factor, sizes given (-1 one int for every axis, else the list's length), size 0..2, scales given
+    (likewise)] from interpolate's (x, size, scale_factor, mode, align_corners, recompute_scale_factor, antialias)."""
+    if a.nil(1) == a.nil(2):
+        raise Error("ValueError: interpolate: give exactly one of size or scale_factor")
+    var name = a.text(3)
+    var aa = a.truthy(6)
+    var kind = RS_LINEAR
+    if name == "nearest-exact":
+        kind = RS_NEAREST_EXACT
+    elif name == "area":
+        kind = RS_AREA
+    elif name == "bicubic":
+        kind = RS_CUBIC_AA if aa else RS_CUBIC
+    elif name == "linear" or name == "bilinear" or name == "trilinear":
+        kind = RS_LINEAR_AA if aa else RS_LINEAR
+    else:
+        raise Error("ValueError: interpolate: antialias=True takes mode 'bilinear' or 'bicubic' (torch's), not '"
+                    + name + "'")
+    if aa and name != "bilinear" and name != "bicubic":
+        raise Error("ValueError: interpolate: antialias=True takes mode 'bilinear' or 'bicubic' (torch's), not '"
+                    + name + "'")
+    var align = 0
+    if not a.nil(4):
+        if kind == RS_NEAREST_EXACT or kind == RS_AREA:
+            raise Error("ValueError: interpolate: align_corners can only be set with mode 'linear', 'bilinear', "
+                        + "'bicubic' or 'trilinear'")
+        align = Int(a.truthy(4))
+    var recompute = 0 if a.nil(5) else Int(a.truthy(5))
+    if recompute == 1 and not a.nil(1):
+        raise Error("ValueError: interpolate: recompute_scale_factor needs scale_factor, not size")
+    var words: List[Int] = [kind, align, recompute, 0, 0, 0, 0, 0]
+    if not a.nil(1):
+        if a.is_int(1):
+            words[3] = -1
+            words[4] = a.integer(1, "size", 1)
+        else:
+            var n = a.count(1)
+            if n < 1 or n > 3:
+                raise Error("ValueError: interpolate: size takes one to three values")
+            words[3] = n
+            for k in range(n):  # small-loop(at most three spatial axes): admission words
+                words[4 + k] = a.item(1, k, "size", 1)
+    else:
+        var kind2 = a.kind(2)
+        if kind2 == SCHEMA_VALUE_INT or kind2 == SCHEMA_VALUE_FLOAT or kind2 == SCHEMA_VALUE_BOOL:
+            words[7] = -1
+        else:
+            var n = a.count(2)
+            if n < 1 or n > 3:
+                raise Error("ValueError: interpolate: scale_factor takes one to three values")
+            words[7] = n
+    return words^
+
+
+def _resample_scales(a: SessionArgs) raises -> List[Float32]:
+    """OPS_RESAMPLE's three scale_factor slots (0 where not given)."""
+    var fs: List[Float32] = [Float32(0), Float32(0), Float32(0)]
+    if a.nil(2):
+        return fs^
+    var kind = a.kind(2)
+    if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
+        fs[0] = a.f32(2, "scale_factor")
+    else:
+        var text = String("TypeError: scale_factor must be a native real scalar without conversion hooks")
+        for k in range(min(a.count(2), 3)):  # small-loop(at most three spatial axes): admission words
+            fs[k] = Float32(a.real_item(2, k, text))
+    for k in range(3):  # small-loop(three slots)
+        if fs[k] < Float32(0):
+            raise Error("ValueError: interpolate: scale_factor must be positive")
     return fs^
 
 
@@ -2222,6 +2306,15 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(a.integer(0, "data", 1))
         hs.append(a.integer(1, "segment_ids", 1))
         ints.append(a.integer(2, "num_segments"))
+    elif op == _SOP_INTERPOLATE and _resample_wanted(a):
+        # 'bicubic', 'trilinear', 'area', 'nearest-exact' and antialias=True: the separable resampling body
+        # (autograd/session_resample.mojo); the other modes keep OPS_INTERPOLATE below, word for word
+        code = OPS_RESAMPLE
+        hs.append(a.integer(0, "input", 1))
+        _append(ints, _resample_words(a))
+        var rs = _resample_scales(a)
+        for k in range(3):  # small-loop(three scale slots): admission words
+            fs.append(rs[k])
     elif op == _SOP_INTERPOLATE:
         code = OPS_INTERPOLATE
         hs.append(a.integer(0, "input", 1))

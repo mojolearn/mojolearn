@@ -31,7 +31,7 @@
 # the op records): g * exp(x - m) / total, never exp(x - result), whose shift is rounded at the scores' magnitude.
 from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, add, sub, mul
-from checks.numerics import ftz, identical_log
+from checks.numerics import ftz, identical_log, identical_mul, identical_div
 from autograd.row_ops import ROW_COOP, row_first_max, row_expsum32, row_exp, row_div
 
 comptime OP_SOX_TOPK_PACK = 6980
@@ -42,6 +42,14 @@ comptime OP_SOX_LSE_VJP = 6983
 comptime OP_SOX_IDS_KEEP = 6984
 comptime OP_SOX_ONE_HOT_IGNORE = 6985
 comptime OP_SOX_CODES_IDS = 6986
+# 2026-12-16: the separable resampling weights of interpolate's modes without a kernel of their own
+# (autograd/session_resample.mojo): one code per filter (the filter a compile-time parameter, never a run-time switch)
+comptime OP_SOX_RS_LINEAR = 6987
+comptime OP_SOX_RS_LINEAR_AA = 6988
+comptime OP_SOX_RS_CUBIC = 6989
+comptime OP_SOX_RS_CUBIC_AA = 6990
+comptime OP_SOX_RS_NEAREST_EXACT = 6991
+comptime OP_SOX_RS_AREA = 6992
 comptime OP_SOX_FIRST = 6980
 comptime OP_SOX_LAST = 6999
 
@@ -231,9 +239,128 @@ def op_sox_codes_ids(t: Int, a: Args):
     _sox_st_i(a.p1, t, id)
 
 
+# ---------------------------------------------------------------- resampling weights (2026-12-16)
+# One thread an output index o: row o of W (OUT x IN, p0) is zeroed, then the filter's weights of the input
+# indices o reads are added (a clamped index can be met twice: its weights add, as torch's clamped reads sum).
+# i0 IN, i1 OUT, i2 align_corners, f0 the axis's scale (torch's area_pixel_compute_scale, nearest-exact's
+# compute_scales_value), rounded to float32 once on the host. torch's formulas (aten UpSample.h, UpSampleKernel.cpp).
+comptime _RS_CUBIC_A = Float32(-0.75)      # torch's bicubic convolution
+comptime _RS_CUBIC_AA_A = Float32(-0.5)    # torch's antialiased bicubic filter
+
+
+@always_inline
+def _rs_floor(x: Float32) -> Int:
+    var f = Int(x)
+    if Float32(f) > x:
+        f -= 1
+    return f
+
+
+@always_inline
+def _rs_add(a: Args, o: Int, i: Int, w: Float32):
+    var at = o * a.i0 + i
+    a.p0.unsafe_store(at, ftz(a.p0.unsafe_load(at) + w))
+
+
+@always_inline
+def _m(x: Float32, y: Float32) -> Float32:
+    """x * y, never fused with a neighbouring add (identical_mul: the same word on every vendor)."""
+    return ftz(identical_mul(x, y))
+
+
+@always_inline
+def _rs_cc1(x: Float32) -> Float32:
+    """torch's cubic_convolution1: ((A + 2) x - (A + 3)) x x + 1."""
+    return ftz(_m(_m(ftz(_m(_RS_CUBIC_A + 2, x) - (_RS_CUBIC_A + 3)), x), x) + 1)
+
+
+@always_inline
+def _rs_cc2(x: Float32) -> Float32:
+    """torch's cubic_convolution2: ((A x - 5 A) x + 8 A) x - 4 A."""
+    var t = ftz(_m(_RS_CUBIC_A, x) - _m(Float32(5), _RS_CUBIC_A))
+    t = ftz(_m(t, x) + _m(Float32(8), _RS_CUBIC_A))
+    return ftz(_m(t, x) - _m(Float32(4), _RS_CUBIC_A))
+
+
+@always_inline
+def _rs_filter[CUBIC: Bool](x0: Float32) -> Float32:
+    """torch's antialias filters: the triangle (bilinear) or the cubic with a = -0.5 (bicubic)."""
+    var x = x0 if x0 >= 0 else -x0
+    comptime if CUBIC:
+        if x < 1:
+            return ftz(_m(_m(ftz(_m(_RS_CUBIC_AA_A + 2, x) - (_RS_CUBIC_AA_A + 3)), x), x) + 1)
+        if x < 2:
+            var t = ftz(_m(ftz(x - 5), x) + 8)
+            return _m(ftz(_m(t, x) - 4), _RS_CUBIC_AA_A)
+        return Float32(0)
+    else:
+        return ftz(Float32(1) - x) if x < 1 else Float32(0)
+
+
+@always_inline
+def _rs_source(o: Int, scale: Float32, align: Bool) -> Float32:
+    """torch's area_pixel_compute_source_index before its clamp: scale o, or scale (o + 0.5) - 0.5."""
+    if align:
+        return _m(scale, Float32(o))
+    return ftz(_m(scale, ftz(Float32(o) + Float32(0.5))) - Float32(0.5))
+
+
+@always_inline
+def op_sox_resample_weights[KIND: Int](o: Int, a: Args):
+    """Row o of the OUT x IN weights of filter KIND (the module's header above)."""
+    var IN = a.i0
+    var OUT = a.i1
+    var align = a.i2 != 0
+    var scale = a.f0
+    for i in range(IN):
+        a.p0.unsafe_store(o * IN + i, Float32(0))
+    comptime if KIND == OP_SOX_RS_LINEAR:
+        var src = _rs_source(o, scale, align)
+        if src < 0:
+            src = Float32(0)
+        var i0 = min(Int(src), IN - 1)
+        var i1 = i0 + 1 if i0 < IN - 1 else i0
+        var l1 = ftz(src - Float32(i0))
+        _rs_add(a, o, i0, ftz(Float32(1) - l1))
+        _rs_add(a, o, i1, l1)
+    elif KIND == OP_SOX_RS_CUBIC:
+        var src = _rs_source(o, scale, align)
+        var base = _rs_floor(src)
+        var t = ftz(src - Float32(base))
+        _rs_add(a, o, min(max(base - 1, 0), IN - 1), _rs_cc2(ftz(t + 1)))
+        _rs_add(a, o, min(max(base, 0), IN - 1), _rs_cc1(t))
+        _rs_add(a, o, min(max(base + 1, 0), IN - 1), _rs_cc1(ftz(Float32(1) - t)))
+        _rs_add(a, o, min(max(base + 2, 0), IN - 1), _rs_cc2(ftz(Float32(2) - t)))
+    elif KIND == OP_SOX_RS_LINEAR_AA or KIND == OP_SOX_RS_CUBIC_AA:
+        comptime cubic = KIND == OP_SOX_RS_CUBIC_AA
+        var half = Float32(2) if cubic else Float32(1)   # interp_size / 2
+        var support = _m(half, scale) if scale >= 1 else half
+        var invscale = ftz(identical_div(Float32(1), scale)) if scale >= 1 else Float32(1)
+        var center = _m(scale, ftz(Float32(o) + Float32(0.5)))
+        var xmin = max(Int(ftz(ftz(center - support) + Float32(0.5))), 0)
+        var xmax = min(Int(ftz(ftz(center + support) + Float32(0.5))), IN)
+        var total = Float32(0)
+        for j in range(xmin, xmax):
+            total = ftz(total + _rs_filter[cubic](_m(ftz(ftz(Float32(j) - center) + Float32(0.5)), invscale)))
+        for j in range(xmin, xmax):
+            var w = _rs_filter[cubic](_m(ftz(ftz(Float32(j) - center) + Float32(0.5)), invscale))
+            _rs_add(a, o, j, ftz(identical_div(w, total)) if total != 0 else Float32(0))
+    elif KIND == OP_SOX_RS_NEAREST_EXACT:
+        var src = min(_rs_floor(_m(ftz(Float32(o) + Float32(0.5)), scale)), IN - 1)
+        _rs_add(a, o, max(src, 0), Float32(1))
+    elif KIND == OP_SOX_RS_AREA:
+        var start = (o * IN) // OUT
+        var end = ((o + 1) * IN + OUT - 1) // OUT
+        var w = ftz(identical_div(Float32(1), Float32(end - start)))
+        for j in range(start, end):
+            _rs_add(a, o, j, w)
+
+
 @always_inline
 def apply_session_ops_extra[OP: Int](t: Int, a: Args):
-    comptime if OP == OP_SOX_IDS_KEEP:
+    comptime if OP >= OP_SOX_RS_LINEAR and OP <= OP_SOX_RS_AREA:
+        op_sox_resample_weights[OP](t, a)
+    elif OP == OP_SOX_IDS_KEEP:
         op_sox_ids_keep(t, a)
     elif OP == OP_SOX_ONE_HOT_IGNORE:
         op_sox_one_hot_ignore(t, a)
