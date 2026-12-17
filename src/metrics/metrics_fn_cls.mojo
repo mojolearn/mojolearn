@@ -27,17 +27,19 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.result_keys import answer_text_key  # lane w7-core: classification_report's dict keys as TEXT key segments
 from core.metrics_program_plan import MetricProgramPlan
-from core.arena_prog_run import MetricRoute, metric_inputs_run
+from core.arena_prog_run import MetricRoute, metric_slots_run
 from core.entry_table import EntryRef
+from core.resident_scope import resident_codes_slot, resident_input_slot  # THE KEPT LABEL CODES (`_run_pair`)
 from metrics.metrics_reg_run import reg_check_weights
 from metrics.mcls_classify_run import (
     cls_request_run, CLS_PRFS, CLS_JACCARD, CLS_BALANCED, CLS_MCC, CLS_MLCM, CLS_COUNT, CLS_KAPPA, CLS_CLR,
-    CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages,
+    CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages, McCodeMap,
+    mc_code_inputs,
 )
 from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run
 from metrics.metrics_entry_table import metrics_accuracy_run
 from metrics.metrics_fn_labels import (
-    FnClasses, FnLab, FnPair, fn_lab, fn_pair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped,
+    FnClasses, FnLab, FnPair, fn_lab, fn_pair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped, fn_compose,
     fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_multilabel, fn_label_cols,
     fn_refuse_rank2, fn_i32_labels, FN_INT32_MAX, FN_FLOAT_LABELS,
 )
@@ -117,6 +119,52 @@ def _run(a: FnWords, q: FnWords, program: Int, t: List[Int32], p: List[Int32], w
                     fmode, b2, wm, List[Int](), head.address(), a0, a1, a2, a3)
     _ = len(t)  # read through its address above
     _ = len(p)
+
+
+def _kept_side(a: FnWords, q: FnWords, route: MetricRoute, pair: FnPair, true: Bool) raises -> Int:
+    """THE KEPT LABEL CODES of one side (core/resident_scope.mojo `resident_codes_slot`): inside the calling thread's
+    caller-held resident scope, on a GPU image with the resident store, the slot holding the side's codes over its own
+    classes, kept under the label buffer the entry was handed (int32 or int64 labels; TEXT labels are not kept); -1
+    otherwise. Once per side per call."""
+    if not route.store:
+        return -1
+    var dtype = q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]
+    if dtype != MEMBER_I32 and dtype != MEMBER_I64:
+        return -1
+    var n = pair.true.n if true else pair.pred.n
+    var codes = Int(pair.true.codes.unsafe_ptr()) if true else Int(pair.pred.codes.unsafe_ptr())
+    var wide = dtype == MEMBER_I64
+    return resident_codes_slot(route.program, a[FA_TRUE] if true else a[FA_PRED], 2 * n if wide else n, wide,
+                               codes, n)
+
+
+def _run_pair(a: FnWords, q: FnWords, program: Int, pair: FnPair, var t_table: List[Int32], var p_table: List[Int32],
+              labels: Int, k: Int, avg: Int, zd: Int, fmode: Int, b2: Float64, wm: Int, mut head: _Head, a0: Int,
+              a1: Int, a2: Int, a3: Int) raises:
+    """`_run` over the pair's codes mapped through each side's class -> program code table (`t_table` / `p_table`:
+    `fn_compose(pair.t_union, rank)`, or `pair.t_union` for the present labels). THE KEPT LABEL CODES (2026-12-17):
+    inside the caller-held resident scope on a GPU image, each side's own codes are kept under the caller's label
+    buffer (`_kept_side`) and the weights under theirs (`resident_input_slot`), and the program maps the codes itself
+    (metrics/mcls_classify_run.mojo `McCodeMap`): a second call on the same labels uploads nothing. Anywhere else
+    (no scope, the host column, TEXT labels) the host maps the codes and `_run` uploads them, as before: no stage is
+    added and nothing is kept. The same codes reach the stages either way: the same bits."""
+    var route = fn_route(a, q)
+    var n = q[FI_N]
+    var st = _kept_side(a, q, route, pair, True)
+    var sp = _kept_side(a, q, route, pair, False)
+    if st < 0 and sp < 0:
+        var t = fn_mapped(pair.true.codes, t_table)
+        var p = fn_mapped(pair.pred.codes, p_table)
+        _run(a, q, program, t, p, pair.w, labels, k, avg, zd, fmode, b2, wm, head, a0, a1, a2, a3)
+        return
+    var slots: List[Int] = [st, sp]
+    if pair.w != 0:
+        slots.append(resident_input_slot(route.program, pair.w, n))
+    cls_request_run(route, program, Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr()), pair.w, n,
+                    labels, k, avg, zd, fmode, b2, wm, slots, head.address(), a0, a1, a2, a3,
+                    McCodeMap(t_table^, p_table^))
+    _ = len(pair.true.codes)  # read through their addresses above (a side not kept)
+    _ = len(pair.pred.codes)
 
 
 def _side(a: FnWords, q: FnWords, true: Bool) raises -> FnLab:
@@ -336,9 +384,6 @@ def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
     var chosen = _set_wise(a, q, pair, avg, caller, res)
     var rank = List[Int32]()
     var order = fn_order(chosen, pair.present, rank)
-    var t = List[Int32]()
-    var p = List[Int32]()
-    fn_pair_codes(pair, rank, t, p)
     var k = chosen.count()
     var weighted = pair.w != 0
     var a0 = 0
@@ -354,8 +399,8 @@ def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
             a2 = res.vector("fbeta_score", MEMBER_F64, k)
             a3 = res.vector("support", MEMBER_F64 if weighted else MEMBER_I64, k)
     var head = _Head()
-    _run(a, q, CLS_PRFS, t, p, pair.w, order.count(), k, _epi_avg(avg), zd, _fmode(fb), fb * fb, 0, head, a0, a1, a2,
-         a3)
+    _run_pair(a, q, CLS_PRFS, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), order.count(), k,
+              _epi_avg(avg), zd, _fmode(fb), fb * fb, 0, head, a0, a1, a2, a3)
     if fn_zd_warns(f):
         if not fbeta_only and (head.i32(0) & 7) != 0:
             _warn_for_kind(q)
@@ -384,14 +429,12 @@ def _jaccard(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var k = chosen.count()
     var rank = List[Int32]()
     var order = fn_order(chosen, pair.present, rank)
-    var t = List[Int32]()
-    var p = List[Int32]()
-    fn_pair_codes(pair, rank, t, p)
     var scores = 0
     if avg == FN_AVG_NONE:
         scores = res.vector("score", MEMBER_F64, k)
     var head = _Head()
-    _run(a, q, CLS_JACCARD, t, p, pair.w, order.count(), k, _epi_avg(avg), zd, 0, 0.0, 0, head, scores, 0, 0, 0)
+    _run_pair(a, q, CLS_JACCARD, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), order.count(),
+              k, _epi_avg(avg), zd, 0, 0.0, 0, head, scores, 0, 0, 0)
     if head.i32(0) != 0 and fn_zd_warns(f):
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "Jaccard is ill-defined and being set to 0.0 in labels with no true "
                    + "or predicted samples. Use `zero_division` parameter to control this behavior.")
@@ -408,11 +451,9 @@ def _present_run(a: FnWords, q: FnWords, caller: String, program: Int, zd: Int,
     """The pair over its present labels, one program (`_cm_count` / the balanced / matthews door bodies). Answers
     (whether the call is weighted, the present label count)."""
     var pair = _pair(a, q, caller)
-    var t = List[Int32]()
-    var p = List[Int32]()
-    _present_codes(pair, t, p)
     var labels = pair.present.count()
-    _run(a, q, program, t, p, pair.w, labels, labels, 0, zd, 0, 0.0, 0, head, 0, 0, 0, 0)
+    _run_pair(a, q, program, pair, pair.t_union.copy(), pair.p_union.copy(), labels, labels, 0, zd, 0, 0.0, 0, head,
+              0, 0, 0, 0)
     return (pair.w != 0, labels)
 
 
@@ -473,13 +514,11 @@ def _mlcm(a: FnWords, q: FnWords) raises -> Int:
     var k = chosen.count()
     var rank = List[Int32]()
     var order = fn_order(chosen, pair.present, rank)
-    var t = List[Int32]()
-    var p = List[Int32]()
-    fn_pair_codes(pair, rank, t, p)
     var res = FnOut()
     var matrix = res.cube("matrix", MEMBER_F64 if pair.w != 0 else MEMBER_I64, k, 2, 2)
     var head = _Head()
-    _run(a, q, CLS_MLCM, t, p, pair.w, order.count(), k, 0, 0, 0, 0.0, 0, head, matrix, 0, 0, 0)
+    _run_pair(a, q, CLS_MLCM, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), order.count(), k,
+              0, 0, 0, 0.0, 0, head, matrix, 0, 0, 0)
     return res.mint()
 
 
@@ -506,11 +545,9 @@ def _kappa(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         raise Error("ValueError: mojolearn metrics: at most 4096 labels in a confusion matrix")
     # the codes in `chosen`'s order, -1 for a label outside it (`mx_codes`)
     var rank = fn_index_in(chosen, pair.present)
-    var t = List[Int32]()
-    var p = List[Int32]()
-    fn_pair_codes(pair, rank, t, p)
     var head = _Head()
-    _run(a, q, CLS_KAPPA, t, p, pair.w, k, k, 0, 0, 0, 0.0, wm, head, 0, 0, 0, 0)
+    _run_pair(a, q, CLS_KAPPA, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), k, k, 0, 0, 0,
+              0.0, wm, head, 0, 0, 0, 0)
     var flags = head.i32(0)
     var res = FnOut()
     # w2-core-b: an undefined kappa answers replace_undefined_by itself, a float (NaN its default), as scikit-learn
@@ -584,11 +621,9 @@ def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if k != 2:
         raise Error("ValueError: class_likelihood_ratios needs a 2 x 2 confusion matrix")
     var rank = fn_index_in(chosen, pair.present)
-    var t = List[Int32]()
-    var p = List[Int32]()
-    fn_pair_codes(pair, rank, t, p)
     var head = _Head()
-    _run(a, q, CLS_CLR, t, p, pair.w, k, k, 0, 0, 0, 0.0, 0, head, 0, 0, 0, 0)
+    _run_pair(a, q, CLS_CLR, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), k, k, 0, 0, 0,
+              0.0, 0, head, 0, 0, 0, 0)
     var flags = head.i32(0)
     var res = FnOut()
     if flags & 1:
@@ -685,9 +720,6 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         micro_is_accuracy = count == pair.present.count()
     var rank = List[Int32]()
     var order = fn_order(sel, pair.present, rank)
-    var t = List[Int32]()
-    var p = List[Int32]()
-    fn_pair_codes(pair, rank, t, p)
     var k = sel.count()
     var weighted = pair.w != 0
     # the rows' keys: `mx_str_list(target_names)` (TEXT values as given, numbers as str(number)), else str(label)
@@ -726,7 +758,8 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var af = ap + 16 * k
     var asup = Int(sup.unsafe_ptr()) if weighted else Int(sup_i.unsafe_ptr())
     var head = _Head()
-    _run(a, q, CLS_REPORT, t, p, pair.w, order.count(), k, 0, zd, 2, 1.0, 0, head, ap, ar, af, asup)
+    _run_pair(a, q, CLS_REPORT, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), order.count(),
+              k, 0, zd, 2, 1.0, 0, head, ap, ar, af, asup)
     var warns = fn_zd_warns(f)
     # `_prf_warn` per label, then the accuracy row's (micro) when it is the accuracy row, then each average row's
     if warns:
@@ -897,24 +930,42 @@ def _accuracy_count(a: FnWords, q: FnWords, pair: FnPair, int_count: Bool, mut r
     """normalize=False: the COUNT program over the pair's present labels (`accuracy_count`): the matches, Python's int
     unweighted (`int_count`: an I64 field) or a float64 (float labels: scikit-learn's float), the weighted sum
     otherwise. (lane fix-round2: the body moved here unchanged from `_accuracy` so the float labels run the same
-    program; one call more per accuracy_score call, nothing per row.)"""
+    program; one call more per accuracy_score call, nothing per row.) THE KEPT LABEL CODES (`_run_pair`): integer
+    labels (`int_count`) inside the caller-held resident scope on a GPU image keep each side's own codes under the
+    caller's label buffer and map them in the program; float labels (their codes are the float order's) never."""
     var n = q[FI_N]
-    var t = List[Int32]()
-    var p = List[Int32]()
-    _present_codes(pair, t, p)
     var labels = pair.present.count()
     var weighted = pair.w != 0
+    var route = fn_route(a, q)
+    var st = _kept_side(a, q, route, pair, True) if int_count else -1
+    var sp = _kept_side(a, q, route, pair, False) if int_count else -1
+    var kept = st >= 0 or sp >= 0
+    var t = List[Int32]()
+    var p = List[Int32]()
+    var codes_map = McCodeMap()
+    var slots = List[Int]()
+    if kept:
+        codes_map = McCodeMap(pair.t_union.copy(), pair.p_union.copy())
+        slots = [st, sp]
+        if weighted:
+            slots.append(resident_input_slot(route.program, pair.w, n))
+    else:
+        _present_codes(pair, t, p)
     var plan = MetricProgramPlan()
-    var s = mc_sums_stages(plan, n, labels, weighted)
+    var s = mc_sums_stages(plan, n, labels, weighted, codes_map)
     var tail = mc_count_tail(plan, s, labels)
     var addresses: List[Int] = [Int(t.unsafe_ptr()), Int(p.unsafe_ptr())]
+    if kept:
+        addresses = [Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr())]
     var sizes: List[Int] = [n, n]
     if weighted:
         addresses.append(pair.w)
         sizes.append(n)
-    var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
+    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
     _ = len(t)  # copied into the program's arena above
     _ = len(p)
+    _ = len(pair.true.codes)  # read through their addresses above (a side not kept)
+    _ = len(pair.pred.codes)
     if weighted:
         res.f64("score", arena.f64(tail + 2))
     elif int_count:
@@ -1011,20 +1062,35 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
     var rank = fn_index_in(chosen, pair.present)
     var t = List[Int32]()
     var p = List[Int32]()
-    fn_pair_codes(pair, rank, t, p)
     var res = FnOut()
     if weighted:
         # `_confusion_weighted_run`: mode 1 'all', 2 'true', 3 'pred', 4 none
         var mode = 4 if norm == 0 else (2 if norm == 1 else (3 if norm == 2 else 1))
+        # THE KEPT LABEL CODES (`_run_pair`): inside the caller-held resident scope on a GPU image, each side's own
+        # codes kept under the caller's label buffer and mapped in the program; else the host map, as before
+        var route = fn_route(a, q)
+        var st = _kept_side(a, q, route, pair, True)
+        var sp = _kept_side(a, q, route, pair, False)
+        var kept = st >= 0 or sp >= 0
+        var codes_map = McCodeMap()
+        var slots = List[Int]()
+        var addresses: List[Int] = [Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr()), pair.w]
+        if kept:
+            codes_map = McCodeMap(fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank))
+            slots = [st, sp, resident_input_slot(route.program, pair.w, n)]
+        else:
+            fn_pair_codes(pair, rank, t, p)
+            addresses[0] = Int(t.unsafe_ptr())
+            addresses[1] = Int(p.unsafe_ptr())
         var plan = MetricProgramPlan()
-        var ia = plan.input(n)
-        var ib = plan.input(n)
-        var got = mc_confusion_weighted_stages(plan, ia, ib, n, k, mode)
-        var addresses: List[Int] = [Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), pair.w]
+        var iab = mc_code_inputs(plan, n, codes_map)
+        var got = mc_confusion_weighted_stages(plan, iab[0], iab[1], n, k, mode)
         var sizes: List[Int] = [n, n, n]
-        var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
+        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
         _ = len(t)  # copied into the program's arena above
         _ = len(p)
+        _ = len(pair.true.codes)  # read through their addresses above (a side not kept)
+        _ = len(pair.pred.codes)
         var dst = res.matrix("matrix", MEMBER_F64, k, k)
         if k > 0:
             unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst),
@@ -1032,6 +1098,7 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
                           count=2 * k * k)
         _ = arena^
         return res.mint()
+    fn_pair_codes(pair, rank, t, p)
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
     var ra = res.matrix("matrix", MEMBER_I64 if norm == 0 else MEMBER_F32, k, k)
     var ta = Int(t.unsafe_ptr())
@@ -1091,16 +1158,13 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
         var chosen = _set_wise(a, q, pair, avg, caller, res)
         var rank = List[Int32]()
         var order = fn_order(chosen, pair.present, rank)
-        var t = List[Int32]()
-        var p = List[Int32]()
-        fn_pair_codes(pair, rank, t, p)
         var k = chosen.count()
         var arrays: List[Int] = [0, 0, 0]
         if avg == FN_AVG_NONE:
             arrays[metric] = res.vector("score", MEMBER_F64, k)
         var head = _Head()
-        _run(a, q, CLS_PRFS, t, p, pair.w, order.count(), k, _epi_avg(avg), zd, 2, 1.0, 0, head, arrays[0], arrays[1],
-             arrays[2], 0)
+        _run_pair(a, q, CLS_PRFS, pair, fn_compose(pair.t_union, rank), fn_compose(pair.p_union, rank), order.count(),
+                  k, _epi_avg(avg), zd, 2, 1.0, 0, head, arrays[0], arrays[1], arrays[2], 0)
         if fn_zd_warns(f):
             _prf_warn(head.i32(0), 1 << metric, res)
         if avg != FN_AVG_NONE:
