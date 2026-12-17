@@ -4,14 +4,14 @@
   "recorded": {
     "date": "2026-12-17",
     "reports": [
-      "rel16-c.log"
+      "cpc1-0035-c.log"
     ],
-    "commit": "af4c9a54a4",
+    "commit": "87c9b99a43637805939adc26df349290d954422f",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 995309779197692004,
+    "schema_hash": 819029029054443218,
     "new_version": true,
-    "explained": "differs16.txt",
+    "explained": "explained-310-2026-12-17.txt",
     "unit": "nnscvi",
     "lanes": 5
   },

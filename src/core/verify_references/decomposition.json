@@ -4,14 +4,14 @@
   "recorded": {
     "date": "2026-12-17",
     "reports": [
-      "rel16-c.log"
+      "cpc1-0035-c.log"
     ],
-    "commit": "af4c9a54a4",
+    "commit": "87c9b99a43637805939adc26df349290d954422f",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 995309779197692004,
+    "schema_hash": 819029029054443218,
     "new_version": true,
-    "explained": "differs16.txt",
+    "explained": "explained-310-2026-12-17.txt",
     "unit": "decomposition",
     "lanes": 267
   },
@@ -230,7 +230,7 @@
     "function:identity.x-neighbors-spatial-ripley": "2014973046238ead93706f30375669b99de11075565936f52166a37f56d3a6a2",
     "function:identity.x-neighbors-spatial-ripley.G": "e6b7e7f1c79a07f3013805b246fa939a1cc2ce0c4aa266449789dd0855e3e1d5",
     "function:identity.x-neighbors-spatial-ripley.G-halves": "fee82219779cb10b08ec479795e2a76725bc7ff1e300ae4e5b6dc744248745f2",
-    "function:identity.x-neighbors-spatial-ripley.K-border": "e303a330ec1a3ad66239caeb90608121b2b4623a16313fd123fe3cd710bc855e",
+    "function:identity.x-neighbors-spatial-ripley.K-border": "6837517736f44100f06d162ec321c70e60e62e85fd5bc5365aa7f314d1ff74e9",
     "function:identity.x-neighbors-spatial-ripley.K-translation": "5085a67c02c12dcded847dce551c00f356512d1047a51327f37579024950830b",
     "function:identity.x-neighbors-spatial-ripley.L": "21dc52ab75c22c97bfc59720f9a668f7be2a3b8e385ad024ceb0114604776256",
     "function:identity.x-neighbors-spatial-ripley.L-isotropic": "e9d5db841eedd0b2da975c6c917bb522d1454e6cc3a77d30ec9e26cd1c3febfe",

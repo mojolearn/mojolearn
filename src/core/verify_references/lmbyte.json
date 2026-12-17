@@ -4,16 +4,16 @@
   "recorded": {
     "date": "2026-12-17",
     "reports": [
-      "rel16-c.log"
+      "cpc1-0035-c.log"
     ],
-    "commit": "af4c9a54a4",
+    "commit": "87c9b99a43637805939adc26df349290d954422f",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 995309779197692004,
+    "schema_hash": 819029029054443218,
     "new_version": true,
-    "explained": "differs16.txt",
+    "explained": "explained-310-2026-12-17.txt",
     "unit": "lmbyte",
-    "lanes": 24
+    "lanes": 30
   },
   "lanes": {
     "estimator:ByteLanguageModelConfig": "1712f887c2bd3660b8e17868b97519e1bc7df8f0ffb3412073a3f15cc00038e7",
@@ -29,11 +29,25 @@
     "estimator:identity.byte-lm-host-infer.next-bytes": "95f954fef38dd8fc2ecf6c6f64910370d9028a33af9c76c2d3ece2ab67a82713",
     "estimator:identity.byte-lm-host-train.full-step": "6ceaf8ec609e3b8e936df0c95be6b030cb8fa8ed865f1a713582daf8956924a0",
     "estimator:identity.byte-lm-host-train.state": "b581aed24339cc8816f0a6e7a9ef63852a6c90adb5d0d11381b7b76f66ef25af",
+    "estimator:identity.byte-lm-infer-threaded.logits": "46a9d382b33b7f02c5402a302798d0aaa258961de73c447f3b7de57b8b05c709",
+    "estimator:identity.byte-lm-infer-threaded.loss-bits": "df9b6b768cce912304d8c638ade964e91d91d7680a7c580efd8b9ebb8e594fde",
+    "estimator:identity.byte-lm-infer.evaluate": "02dca118965bf95f18288edebf29a57a64281829bcea5ecc8f53cf2a1e524e02",
+    "estimator:identity.byte-lm-infer.evaluate.cpu": "02dca118965bf95f18288edebf29a57a64281829bcea5ecc8f53cf2a1e524e02",
+    "estimator:identity.byte-lm-infer.logits": "46a9d382b33b7f02c5402a302798d0aaa258961de73c447f3b7de57b8b05c709",
+    "estimator:identity.byte-lm-infer.logits.cpu": "46a9d382b33b7f02c5402a302798d0aaa258961de73c447f3b7de57b8b05c709",
+    "estimator:identity.byte-lm-infer.loss-bits": "df9b6b768cce912304d8c638ade964e91d91d7680a7c580efd8b9ebb8e594fde",
+    "estimator:identity.byte-lm-infer.loss-bits.cpu": "df9b6b768cce912304d8c638ade964e91d91d7680a7c580efd8b9ebb8e594fde",
+    "estimator:identity.byte-lm-infer.next-bytes": "52a38cbfccb1fa074c3aa3d49d6b086b4b9b0167603afda93849e3f8118ea3fb",
+    "estimator:identity.byte-lm-infer.next-bytes.cpu": "52a38cbfccb1fa074c3aa3d49d6b086b4b9b0167603afda93849e3f8118ea3fb",
+    "estimator:identity.byte-lm-infer.sha256": "7d7322fdb5d5c81cf07776aff6aa0be774295359ecce2f0a87950d25744f53e1",
+    "estimator:identity.byte-lm-infer.sha256.cpu": "7d7322fdb5d5c81cf07776aff6aa0be774295359ecce2f0a87950d25744f53e1",
     "estimator:identity.byte-lm-resident.gradients": "e526b543918668133579ee280dcb0ee48c700785b39a3fab8421a4661deb8e37",
     "estimator:identity.byte-lm-resident.lean": "d57137f99abca66e349f72892461c338d629873d5e2806d2f4e2c762b642ca91",
     "estimator:identity.byte-lm.logits": "989bb5b2decc899279a1032e34817bea14166ce43651fc817d7f7fc15622e2ee",
     "estimator:identity.byte-lm.two-steps": "d57137f99abca66e349f72892461c338d629873d5e2806d2f4e2c762b642ca91",
     "estimator:identity.cover2.byte-lm-host-infer.from-checkpoint": "756e6c6ce788d7b560046c6eb2be8dc39d9d5cfd9f40011f547c272facc3ed82",
+    "estimator:identity.cover2.byte-lm-infer.from-checkpoint": "989bb5b2decc899279a1032e34817bea14166ce43651fc817d7f7fc15622e2ee",
+    "estimator:identity.cover2.byte-lm-infer.from-checkpoint.cpu": "989bb5b2decc899279a1032e34817bea14166ce43651fc817d7f7fc15622e2ee",
     "estimator:identity.cover2.byte-lm.from-checkpoint": "d57137f99abca66e349f72892461c338d629873d5e2806d2f4e2c762b642ca91",
     "estimator:identity.cover2.byte-lm.from-checkpoint-binary": "d57137f99abca66e349f72892461c338d629873d5e2806d2f4e2c762b642ca91",
     "estimator:identity.language-model-config.odd-registry": "ad60679563e8b674905723f684e5629518832066a34d8dcf9a33ac5f42631163",

@@ -4,14 +4,14 @@
   "recorded": {
     "date": "2026-12-17",
     "reports": [
-      "rel16-c.log"
+      "cpc1-0035-c.log"
     ],
-    "commit": "af4c9a54a4",
+    "commit": "87c9b99a43637805939adc26df349290d954422f",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 995309779197692004,
+    "schema_hash": 819029029054443218,
     "new_version": true,
-    "explained": "differs16.txt",
+    "explained": "explained-310-2026-12-17.txt",
     "unit": "nnsession",
     "lanes": 487
   },
@@ -457,8 +457,8 @@
     "estimator:identity.transformer-int8w": "2a57541dfde003eb388ef106099a29eec23561e1504ee04449104157124bd373",
     "estimator:identity.transformer-window": "0ae04036b246ba23fe1f294b68a80cc26c93d90e141c5d2f7b4b3bba80405e1d",
     "estimator:identity.transformer.backward": "12e53c95a7dba5899367a8e8d606e53f09c0bfd3849da1177a609f4bc646a71b",
-    "estimator:identity.usermodel-bayes.hmc": "6fd1390ee201c491e60e4630eb2ec43779797ffaa7c31edaed3ba0314a0533ea",
-    "estimator:identity.usermodel-bayes.nuts": "0bc74be8f7c8dc28a986aca33e1adbeb55ba89ff905a0781ae5c3de8649ef2e1",
+    "estimator:identity.usermodel-bayes.hmc": "249894a5430d2fef59ec62dbefee920c1cb1381d8aee9bc13abe696a63a49c70",
+    "estimator:identity.usermodel-bayes.nuts": "eb5c664ffaa147cc12ddc1a3ebaf8982a8b518ce41371d5de9cf2f720552894e",
     "estimator:identity.usermodel-optimize.lbfgsb": "20afd6c695c32d81d279728545d323f6a66ceff3fcfb0d79ac80c63448ba1efb",
     "estimator:identity.usermodel-optimize.lbfgsb.fun-state": "20afd6c695c32d81d279728545d323f6a66ceff3fcfb0d79ac80c63448ba1efb",
     "estimator:identity.usermodel-optimize.nelder-mead": "ef83f1562fee21aba1309ca14819b92d6f3624dfe672572d04c5f4cee1de1b33",
