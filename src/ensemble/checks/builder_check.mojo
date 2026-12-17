@@ -121,6 +121,7 @@ def _split(
         # reads `is_valid` only; `_read_splits_host` is what folds purity
         # into `is_valid`/`colid`, and it is not in this file's scope.
         False,
+        Int64(0),  # `node_units`: a count objective's
     )
 
 

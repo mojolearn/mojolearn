@@ -362,6 +362,13 @@ struct Split[dtype: DType](TrivialRegisterPassable):
     var split_start: Int32
     # `split.cuh:55` -- last quantile index of that range
     var split_end: Int32
+    # OURS, best-first growth on a WEIGHTED fit (ensemble/best_first.mojo, THE SIZE): the node's weight in the
+    # bins' integer units, the sum over the histogram planes of the last cumulative bin's `WeightUnits`. Every
+    # candidate of a node carries the same value (all column histograms of a node sum to the same totals), set
+    # beside `pure` in `find_best_splits_kernel` and carried with it on a publish or a merge. 0 on a count
+    # objective (never computed) and on a slot no candidate reached; read only by `NodeQueue.bestfirst_admit`.
+    # Not part of the merge decision.
+    var node_units: Int64
 
     @staticmethod
     @always_inline
@@ -398,6 +405,7 @@ struct Split[dtype: DType](TrivialRegisterPassable):
         self.split_start = -1
         self.split_end = -1
         self.pure = 0
+        self.node_units = 0
 
     @always_inline
     def __init__(
@@ -418,6 +426,7 @@ struct Split[dtype: DType](TrivialRegisterPassable):
         self.split_start = split_start
         self.split_end = split_end
         self.pure = 0
+        self.node_units = 0
 
     @always_inline
     def IsValid(self) -> Bool:
@@ -794,6 +803,8 @@ struct Split[dtype: DType](TrivialRegisterPassable):
             # (see `pure`), so a merge and the kernel's direct store of
             # the flag can land in any order.
             split_reg.pure = self.pure
+            # best-first's weighted node size rides the same write-back (`node_units`).
+            split_reg.node_units = self.node_units
             split[unsafe_offset=0] = split_reg.copy()
 
         # `:270-271` -- their `__threadfence(); atomicExch(mutex,

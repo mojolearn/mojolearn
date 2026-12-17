@@ -5,31 +5,15 @@
 These operations perform no floating-point arithmetic. Device contexts own
 their allocations; callers retain both contexts through every copy and join.
 """
-from core.device_plan import DevicePlan, device_plan_device, device_plan_gbdt_one_device
+from core.device_plan import DevicePlan, device_plan_device
 from max.gpu.host import DeviceContext, DeviceBuffer
 from max.gpu import block_dim, block_idx, thread_idx
 from core.accelerator_target import TARGET_HAS_AMD_GPU
 
 
 def gbdt_shard_device_id(rank: Int) raises -> Int:
-    """The device a GBDT feature shard of `rank` runs on: `rank`, or 0 for
-    every rank under `MOJOLEARN_GBDT_SHARD_ONE_DEVICE=1`.
-
-    THE LOGICAL-SHARD DIAGNOSTIC (lane/catboost-parity, 2026-09-19). The
-    partitioned histogram path (`launch_feature_shards`,
-    `pointwise_feature_shards`) is a byte-preserving copy of whole packed
-    feature groups into per-shard contexts and back, with no cross-shard
-    floating-point reduction. Running every shard on device 0, each on its
-    own context, exercises that partition, the per-shard launches and the
-    reassembly on a one-GPU machine (the Apple M4), so the partitioned fit
-    can be held to the one-device fit locally. It is NOT a multi-device
-    measurement: peer copies between two physical devices, and their
-    staging on AMD, are not reached. No build, workflow or gate sets it.
-    """
-    # Read once per process (core/device_plan.mojo
-    # `device_plan_gbdt_one_device`); before: a getenv per shard.
-    if device_plan_gbdt_one_device():
-        return device_plan_device(0)
+    """The device a GBDT feature shard of `rank` runs on (its one-device diagnostic option, read by nothing else,
+    was deleted on 2026-12-16 with tools/logical_shard_identity.py)."""
     # The calling thread's device plan maps the rank to its physical device
     # (core/device_plan.mojo); without a plan the rank is the device.
     return device_plan_device(rank)
@@ -37,11 +21,8 @@ def gbdt_shard_device_id(rank: Int) raises -> Int:
 
 def gbdt_shard_device_id(plan: DevicePlan, rank: Int) raises -> Int:
     """`gbdt_shard_device_id(rank)` against a `DevicePlan` value read at the
-    family entry instead of the thread plan: `plan.device(0)` for every rank
-    under `MOJOLEARN_GBDT_SHARD_ONE_DEVICE=1` (the diagnostic above), else
-    `plan.device(rank)`. Same answers as the thread-plan form."""
-    if device_plan_gbdt_one_device():
-        return plan.device(0)
+    family entry instead of the thread plan: `plan.device(rank)`. Same
+    answers as the thread-plan form."""
     return plan.device(rank)
 
 

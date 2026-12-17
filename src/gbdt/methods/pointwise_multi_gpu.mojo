@@ -25,7 +25,7 @@ one-device launch when `plan.single()` (setting "" or "1", the exact test the
 old in-file branches made), so single-device bits cannot move; otherwise they
 run the feature-group shard plans below.
 """
-from core.device_plan import DevicePlan, device_plan_gbdt_one_device
+from core.device_plan import DevicePlan
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx_on
 from core.host_parallel import host_parallelize
@@ -87,14 +87,7 @@ struct PointwiseShard(Movable):
 
 def gbdt_plan_shard_device(plan: DevicePlan, rank: Int) raises -> Int:
     """The device a GBDT feature shard of `rank` runs on: the plan's device
-    of `rank`, or of rank 0 for every rank under
-    `MOJOLEARN_GBDT_SHARD_ONE_DEVICE=1` (the logical-shard diagnostic of
-    `core.multi_gpu.gbdt_shard_device_id`, here from the plan value instead
-    of the thread plan)."""
-    # Read once per process (`device_plan_gbdt_one_device`); before: a
-    # getenv per shard.
-    if device_plan_gbdt_one_device():
-        return plan.device(0)
+    of `rank`."""
     return plan.device(rank)
 
 

@@ -14,9 +14,9 @@ inner estimator fits on the ExtraTrees member and the tree predicts through it.
 
 THE C FORM: core/schema/tree.json packs the tree's RF-layout words (core/forest_member_run.mojo module note) and
 marks the random splitter in word 1 (TREE_LAYOUT_RANDOM, the splitter's spelling code 2; 0 is 'best'); two settings
-the RF layout does not keep are written for the random splitter only: `max_depth=None` as the "no reading" word of
-RF slot 4 (a when gate, word 27; the RF layout keeps None as 2**31 - 1), and `max_leaf_nodes` in RF slot 5 (read only
-with splitter='random'; -1 for None, the RF layout's fixed max_leaves). This finish turns those words into the
+the RF layout does not keep is written for the random splitter only: `max_depth=None` as the "no reading" word of
+RF slot 4 (a when gate, word 27; the RF layout keeps None as 2**31 - 1). `max_leaf_nodes` is RF slot 17 with either
+splitter (-1 for None; the best splitter's RF builder grows best-first from it). This finish turns those words into the
 ExtraTrees layout of the inner estimator, the 22 slots of bindings/trees_public_forest_door.mojo `_et_config` :849
 in their order and conversions, so the Tree member (family 13) fits and predicts a random-splitter tree on the
 ExtraTrees image its route row names second (core/member_route_rows_fam2c.mojo; core/forest_member_run.mojo
@@ -47,7 +47,7 @@ ExtraTrees image its route row names second (core/member_route_rows_fam2c.mojo; 
                                                         schema's fit option word 1, core/forest_class_weight.mojo),
                                                         which clears this slot in the door's request anyway
   17 18    monotonic_cst 0, max_samples 0               fixed (the tree refuses a monotonic_cst first)
-  19       max_leaf_nodes, -1 for None                  RF slot 5
+  19       max_leaf_nodes, -1 for None                  RF slot 17 (-1 in words of fewer slots)
   20       device 1                                     fixed (extra_trees.json fixed_slots)
   21       criterion code                               RF word 2 (the same codes in both layouts)
 The head: word 1 = 1 (the ET layout), word 2 = -1 (no RF criterion word), words 3-5 the ET defaults (0, 0, 1.0),
@@ -70,7 +70,7 @@ comptime _RF_SLOTS_WORD = 12
 comptime _ET_SLOTS = 22
 #: the RF slots read (core/forest_config_run.mojo; bindings/trees_public_forest_door.mojo `_rf_config` :791)
 comptime _RF_MAX_DEPTH = 4
-comptime _RF_MAX_LEAVES = 5
+comptime _RF_MAX_LEAF_NODES = 17
 comptime _RF_MIN_SAMPLES_LEAF = 8
 comptime _RF_MIN_SAMPLES_SPLIT = 9
 comptime _RF_MIN_IMPURITY = 10
@@ -133,7 +133,7 @@ def tree_schema_finish(kind: Int, mut words: List[Float64]) raises:
         return
     var slots = Int(words[_RF_SLOTS_WORD])
     if slots < 16 or len(words) != _HEAD + 3 * slots:
-        raise Error("RuntimeError: mojolearn core: a DecisionTree schema packs the 13 head words and 16 or 17 RF "
+        raise Error("RuntimeError: mojolearn core: a DecisionTree schema packs the 13 head words and 16 to 18 RF "
             + "slots, got " + String(len(words)) + " words")
     # max_features: the inner estimator's value (the tree's, or 1.0 for None), then the ET slot rule
     var form = Int(words[3])
@@ -192,7 +192,7 @@ def tree_schema_finish(kind: Int, mut words: List[Float64]) raises:
     _int_slot(made, 16, 0)
     _int_slot(made, 17, 0)
     _int_slot(made, 18, 0)
-    _int_slot(made, 19, _rf_int(words, _RF_MAX_LEAVES))
+    _int_slot(made, 19, _rf_int(words, _RF_MAX_LEAF_NODES) if slots > _RF_MAX_LEAF_NODES else -1)
     _int_slot(made, 20, 1)
     _int_slot(made, 21, criterion)
     words = made^

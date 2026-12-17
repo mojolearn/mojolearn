@@ -8,6 +8,7 @@ it releases the GIL around `_rf_fit_forest`, `_rf_predict_walk` and the
 `_rf_fit_colmajor` member fits, and holds it for the registry steps (the
 session and export registries are serialized by the GIL)."""
 from ensemble.host.importance import rf_host_importance
+from ensemble.best_first import max_leaf_nodes_refusal
 from ensemble.host.oob import rf_host_oob, rf_host_oob_multi
 
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
@@ -130,6 +131,7 @@ def _params_from(params: ForestFitArgs, criterion: Int) raises -> RfHostParams:
         n_streams=Int(Int32(params.i(14))),
         max_batch_size=Int(Int32(params.i(15))),
         criterion=criterion,
+        max_leaf_nodes=_max_leaf_nodes(params),
     )
 
 
@@ -160,10 +162,21 @@ def _retain_rf_handle(var forest: RfHostForest) raises -> Int:
 
 
 def _params_len_ok(params: ForestFitArgs) raises -> Bool:
-    """`bindings/_mojolearn_rf.mojo::_rf_params_len_ok`: 16 slots, or 17
-    with the optional `min_weight_fraction_leaf`."""
+    """`bindings/_mojolearn_rf.mojo::_rf_params_len_ok`: 16 slots, 17
+    with the optional `min_weight_fraction_leaf`, 18 with `max_leaf_nodes`."""
     var n = len(params)
-    return n == N_RF_FIT_PARAMS or n == N_RF_FIT_PARAMS + 1
+    return n >= N_RF_FIT_PARAMS and n <= N_RF_FIT_PARAMS + 2
+
+
+def _max_leaf_nodes(params: ForestFitArgs) raises -> Int:
+    """Slot 17, scikit-learn's `max_leaf_nodes` (`ensemble/mojolearn_rf_run.mojo` `_rf_max_leaf_nodes`, the same
+    words; this host image does not import that GPU module): -1 for a call of 16 or 17 slots."""
+    if len(params) <= N_RF_FIT_PARAMS + 1:
+        return -1
+    var v = params.i(N_RF_FIT_PARAMS + 1)
+    if v != -1 and v < 2:
+        raise Error(max_leaf_nodes_refusal(v))
+    return v
 
 
 def _min_weight_fraction(params: ForestFitArgs) raises -> Float64:
@@ -375,7 +388,7 @@ def _session_params[CLASSIFIER: Bool](
     if not _params_len_ok(params):
         raise Error(
             entry + ": params must hold " + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got "
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got "
             + String(len(params))
         )
     comptime if CLASSIFIER:
@@ -482,7 +495,7 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
     if not _params_len_ok(params):
         raise Error(
             "rf_classifier_fit: params must hold " + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got " + String(len(params))
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got " + String(len(params))
         )
     var n_rows = params.i(0)
     var n_cols = params.i(1)
@@ -548,7 +561,7 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
     if not _params_len_ok(params):
         raise Error(
             "rf_regressor_fit: params must hold " + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got " + String(len(params))
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got " + String(len(params))
         )
     if params.i(2) != 0:
         raise Error("rf_regressor_fit: n_classes (slot 2) must be 0")
@@ -632,7 +645,7 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
     if not _params_len_ok(params):
         raise Error(
             entry + ": params must hold " + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got "
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got "
             + String(len(params))
         )
     var n_rows = params.i(0)

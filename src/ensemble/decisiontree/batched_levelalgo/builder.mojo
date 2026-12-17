@@ -64,6 +64,13 @@ from ensemble.decisiontree.decisiontree import (
     TreeMetaDataNode,
 )
 from ensemble.flatnode import SparseTreeNode
+from ensemble.best_first import (
+    BESTFIRST_SAB_NONE,
+    BESTFIRST_SAB_NO_BUDGET,
+    BestFirstHeap,
+    BestFirstRecord,
+    frontier_key,
+)
 
 # I18 (history; the builder caller was removed by the 2026-11-15 sweep): real forest caller, restricted to exact unweighted integer counts.
 # PENDING qualification; default OFF. Explicit IDENTICAL opt-in only.
@@ -301,6 +308,18 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
     var work_items_: List[NodeWorkItem]
     # NOT in their struct: the head index that makes `List` a deque.
     var head_: Int
+    # NOT in their struct: scikit-learn's best-first frontier (`params.max_leaf_nodes`, ensemble/best_first.mojo).
+    # EMPTY AND UNTOUCHED on a depth-wise fit: `pop`, `push_replay` and `_is_expandable` never read it.
+    var frontier: BestFirstHeap[RfFrontierRecord[Self.dtype]]
+    # The tree's root row count: the frontier key's denominator (`frontier_key`) on an unweighted fit.
+    var total_rows: Int
+    # A WEIGHTED fit (the builder's objective has weighted bins; `Builder.begin_tree` sets it): the frontier key
+    # sizes nodes by `SplitSummary.node_units` (ensemble/best_first.mojo, THE SIZE), the root's being the
+    # tree's `total_units`, recorded when the root is admitted. False and 0 on every other fit.
+    var weighted_key: Bool
+    var total_units: Int64
+    # `BESTFIRST_SAB_*`, set only by a check (`BESTFIRST_SAB_NONE` ships).
+    var bf_sabotage: Int32
 
     def __init__(
         out self,
@@ -335,6 +354,11 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
         self.node_instances_.append(InstanceRange(0, sampled_rows))
         self.work_items_ = List[NodeWorkItem]()
         self.head_ = 0
+        self.frontier = BestFirstHeap[RfFrontierRecord[Self.dtype]]()
+        self.total_rows = sampled_rows
+        self.weighted_key = False
+        self.total_units = Int64(0)
+        self.bf_sabotage = BESTFIRST_SAB_NONE
         if self._is_expandable(self.tree.sparsetree[0], 0):
             self.work_items_.append(
                 NodeWorkItem(0, Int32(0), self.node_instances_[0])
@@ -541,6 +565,194 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
             if d > self.tree.depth_counter:
                 self.tree.depth_counter = d
 
+    # ======================================================================
+    # BEST-FIRST HALF (scikit-learn's `max_leaf_nodes`; the ExtraTrees
+    # builder's DEVIATION BLOCKS 466-469 state the same growth for its
+    # builder). Everything below runs only when `params.bestfirst()`; the
+    # depth-wise `pop` / `push_replay` above are the whole default fit.
+    #
+    # A best-first cycle of one tree: SEARCH the nodes admitted since the
+    # last cycle (the root, then the two children of the last expansion);
+    # ADMIT each VALID split to this tree's frontier under `frontier_key`;
+    # POP the single best record if the leaf budget is not spent; PARTITION
+    # that node's rows with the split found when it was admitted (still
+    # correct: a node's rows move only under its own or an ancestor's
+    # partition); EXPAND it into a split node and two leaves. Node ids are
+    # allocated in expansion order, as `push_replay` allocates them, so the
+    # tie rule's "smaller node first" is "admitted first".
+    # ======================================================================
+
+    def bestfirst_budget_left(self) -> Bool:
+        """`max_split_nodes > 0` (`_tree.pyx:424`, `:454`): `leaf_counter`
+        starts at 1 and rises by one per expansion, so stopping at
+        `leaf_counter >= max_leaf_nodes` yields exactly `max_leaf_nodes`
+        leaves whenever the frontier does not run dry first. cuML's
+        `max_leaves`, when also set, caps the same counter: the tighter
+        binds."""
+        if self.bf_sabotage == BESTFIRST_SAB_NO_BUDGET:
+            return True
+        if self.tree.leaf_counter >= self.params.max_leaf_nodes:
+            return False
+        if self.params.max_leaves != Int32(-1) and self.tree.leaf_counter >= self.params.max_leaves:
+            return False
+        return True
+
+    def bestfirst_can_pop(self) -> Bool:
+        """Whether this tree expands a node in the next cycle."""
+        return len(self.frontier) > 0 and self.bestfirst_budget_left()
+
+    def bestfirst_seed(mut self) -> List[NodeWorkItem]:
+        """The first cycle's search batch: the root, if `__init__` found it
+        expandable. Drains the depth-wise list so no node is reached twice."""
+        var seeds = List[NodeWorkItem]()
+        while self.head_ < len(self.work_items_):  # small-loop(the root: none or one item)
+            seeds.append(self.work_items_[self.head_])
+            self.head_ += 1
+        return seeds^
+
+    def bestfirst_admit(
+        mut self, item: NodeWorkItem, split: SplitSummary[Self.dtype]
+    ) -> Bool:
+        """`_add_to_frontier` (`_tree.pyx:365-372`) after the search. An
+        invalid split (the device's validity: `min_impurity_decrease`,
+        `min_samples_leaf`, the weight floor, purity) is not admitted and the
+        node stays the leaf it is. The same `is_valid` `push_replay` reads,
+        so no node is admitted under one rule and expanded under another."""
+        if not split.is_valid:
+            return False
+        # THE SIZE (ensemble/best_first.mojo): rows, or on a weighted fit the
+        # node's weight units with the root's as the total. The root is the
+        # first node any tree admits, so its units are known before a child's.
+        var size = Int64(item.instances.count)
+        var total = Int64(self.total_rows)
+        if self.weighted_key:
+            size = split.node_units
+            if item.idx == 0:
+                self.total_units = split.node_units
+            total = self.total_units
+        self.frontier.push(
+            RfFrontierRecord[Self.dtype](
+                item,
+                split,
+                frontier_key(
+                    split.best_metric_val.cast[DType.float32](), size, total
+                ),
+                Int32(0),
+            ),
+            self.bf_sabotage,
+        )
+        return True
+
+    def bestfirst_pop(mut self) raises -> RfFrontierRecord[Self.dtype]:
+        """`pop_heap` + `back` + `pop_back` (`_tree.pyx:451-453`). The caller
+        asked `bestfirst_can_pop` first."""
+        if not self.bestfirst_budget_left():
+            raise Error(
+                "best-first: pop with the leaf budget spent ("
+                + String(self.tree.leaf_counter) + " leaves, max_leaf_nodes "
+                + String(self.params.max_leaf_nodes) + ")"
+            )
+        return self.frontier.pop(self.bf_sabotage)
+
+    def bestfirst_expand(
+        mut self, item: NodeWorkItem, split: SplitSummary[Self.dtype]
+    ) -> List[NodeWorkItem]:
+        """ONE popped node, already PARTITIONED (`split.local_n_left` is the
+        partition's count), into a split node plus two leaves: `push_replay`'s
+        body for one item, its two guards discharged (validity at admit, the
+        budget at pop). Returns the children to search; none once the budget
+        is spent (that tree never pops again, so searching them could not
+        change it)."""
+        var parent_range = self.node_instances_[item.idx]
+        var local_left_count = Int(split.local_n_left)
+        var left_child_id = Int64(len(self.tree.sparsetree))
+        self.tree.sparsetree[item.idx] = SparseTreeNode[
+            Self.dtype
+        ].CreateSplitNode(
+            split.colid,
+            split.quesval,
+            split.best_metric_val,
+            left_child_id,
+            Int32(parent_range.count),
+        )
+        self.tree.leaf_counter += 1
+
+        var kids = List[NodeWorkItem]()
+        var depth = Int(item.depth) + 1
+        self.tree.sparsetree.append(
+            SparseTreeNode[Self.dtype].CreateLeafNode(
+                Int32(Int(split.global_n_left))
+            )
+        )
+        self.node_instances_.append(
+            InstanceRange(parent_range.begin, local_left_count)
+        )
+        var left_ok = self._is_expandable(
+            self.tree.sparsetree[len(self.tree.sparsetree) - 1], depth
+        )
+        var left_item = NodeWorkItem(
+            len(self.tree.sparsetree) - 1,
+            item.depth + Int32(1),
+            self.node_instances_[len(self.node_instances_) - 1],
+        )
+        self.tree.sparsetree.append(
+            SparseTreeNode[Self.dtype].CreateLeafNode(
+                Int32(parent_range.count - Int(split.global_n_left))
+            )
+        )
+        self.node_instances_.append(
+            InstanceRange(
+                parent_range.begin + local_left_count,
+                parent_range.count - local_left_count,
+            )
+        )
+        var right_ok = self._is_expandable(
+            self.tree.sparsetree[len(self.tree.sparsetree) - 1], depth
+        )
+        var right_item = NodeWorkItem(
+            len(self.tree.sparsetree) - 1,
+            item.depth + Int32(1),
+            self.node_instances_[len(self.node_instances_) - 1],
+        )
+        var d = item.depth + Int32(1)
+        if d > self.tree.depth_counter:
+            self.tree.depth_counter = d
+        if self.bestfirst_budget_left():
+            if left_ok:
+                kids.append(left_item)
+            if right_ok:
+                kids.append(right_item)
+        return kids^
+
+
+@fieldwise_init
+struct RfFrontierRecord[dtype: DType](BestFirstRecord):
+    """One searched, splittable node of a RandomForest / DecisionTree waiting on
+    its tree's best-first frontier: the node as the search batch carried it and
+    the split found then (`FrontierRecord` of `_tree.pyx:341-357`)."""
+
+    var item: NodeWorkItem
+    var split: SplitSummary[Self.dtype]
+    var key: Float32
+    # Each tree owns its frontier, so the tie rule's tree arm never fires here: 0.
+    var tree_id: Int32
+
+    @always_inline
+    def bf_key(self) -> Float32:
+        return self.key
+
+    @always_inline
+    def bf_gain(self) -> Float32:
+        return self.split.best_metric_val.cast[DType.float32]()
+
+    @always_inline
+    def bf_tree(self) -> Int32:
+        return self.tree_id
+
+    @always_inline
+    def bf_node(self) -> Int:
+        return self.item.idx
+
 
 @fieldwise_init
 struct SplitSummary[dtype: DType](TrivialRegisterPassable):
@@ -568,6 +780,9 @@ struct SplitSummary[dtype: DType](TrivialRegisterPassable):
     here whatever candidate the slot held, so the queue, the partition
     upload and the identity trace all see a leaf, and the host does not
     retry it with fresh columns."""
+    var node_units: Int64
+    """`Split.node_units`: the node's weight units on a weighted fit (0 on a
+    count objective), the frontier key's size there (`NodeQueue.bestfirst_admit`)."""
 
 
 # TOMBSTONE: MOJOLEARN_2502_RETRY_PURE (old pre-2502 forest; the flip measured faster with equal logloss) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
@@ -1019,6 +1234,12 @@ struct BatchState[O: ObjectiveLike](Movable):
     var phase: Int
     var result: List[SplitSummary[Self.O.DataT]]
     var fused_retry: List[Int]
+    # Best-first growth (`NodeQueue`'s best-first half): the batch SEARCHES
+    # only. The sampling rounds run as for any batch; no partition is
+    # enqueued, and the batch ends with the final splits in `result`. The
+    # popped node is partitioned later, alone (`begin_partition_replay`).
+    # False on every depth-wise batch.
+    var search_only: Bool
 
 
 @fieldwise_init
@@ -1034,6 +1255,9 @@ struct TreeState[O: ObjectiveLike](Movable):
     var batch: BatchState[Self.O]
     var tree: TreeMetaDataNode[Self.O.DataT]
     var done: Bool
+    # Best-first growth only: the record popped this cycle while its
+    # partition is pending (empty otherwise).
+    var bf_popped: List[RfFrontierRecord[Self.O.DataT]]
 
 
 struct _DevPrefixView(Movable):
@@ -2015,6 +2239,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
                     s.global_nLeft,
                     s.local_nLeft,
                     terminal,
+                    s.node_units,
                 )
             )
         return out^
@@ -2479,9 +2704,11 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         work_items: List[NodeWorkItem],
         smem_config: SharedMemoryConfig,
         mut instr: FitInstruments,
+        search_only: Bool = False,
     ) raises -> BatchState[Self.O]:
         """`doSplit`'s head (`:410-437`) plus round zero's enqueue. The
-        returned state is pending a synchronize."""
+        returned state is pending a synchronize. `search_only` (best-first
+        growth): no partition, the fused one included (`BatchState`)."""
         # DEVIATION 401 -- the batch takes its 0-based index within the
         # tree. Incremented unconditionally so the numbering is the same
         # whether or not this run is traced.
@@ -2495,7 +2722,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             final_splits.append(
                 SplitSummary[Self.O.DataT](
                     False, Int32(-1), Scalar[Self.O.DataT](0),
-                    Scalar[Self.O.DataT](0), Int64(0), Int64(0), False,
+                    Scalar[Self.O.DataT](0), Int64(0), Int64(0), False, Int64(0),
                 )
             )
         var active_items = work_items.copy()
@@ -2512,16 +2739,48 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             0,
             List[SplitSummary[Self.O.DataT]](),
             List[Int](),
+            search_only,
         )
         self._enqueue_round[sabotage](
             ctx, dataset, quantiles, smem_config, st, instr
         )
         comptime if IDN_RF_FUSED_PARTITION and sabotage == 0:
-            if not instr.trace.enabled:
+            if not instr.trace.enabled and not search_only:
                 var t_fp = instr.times.start()
                 self._enqueue_fused_node_split(ctx, dataset, st.work_items)
                 instr.times.stop_host("host_enq_partition", t_fp)
                 st.phase = 2
+        return st^
+
+    def begin_partition_replay(
+        mut self,
+        ctx: DeviceContext,
+        dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
+        work_items: List[NodeWorkItem],
+        splits: List[SplitSummary[Self.O.DataT]],
+        mut instr: FitInstruments,
+    ) raises -> BatchState[Self.O]:
+        """Best-first growth: PARTITION the popped node(s) with the splits
+        found when they were admitted -- `doSplit`'s partition half
+        (`enqueue_node_split_replay`, the same kernels and uploads a
+        depth-wise batch runs) with no search. The state is pending a
+        synchronize in phase 1: `advance_batch_replay` reads the splits back
+        with the partition's `local_n_left` into `result`."""
+        var t_ns = instr.times.start()
+        var st = BatchState[Self.O](
+            work_items.copy(),
+            List[NodeWorkItem](),
+            List[Int](),
+            splits.copy(),
+            0,
+            0,
+            1,
+            List[SplitSummary[Self.O.DataT]](),
+            List[Int](),
+            False,
+        )
+        self.enqueue_node_split_replay(ctx, dataset, st.work_items, st.final_splits)
+        instr.times.stop_host("host_enq_partition", t_ns)
         return st^
 
     def advance_batch_replay[
@@ -2640,6 +2899,11 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             )
             instr.times.stop_host("host_enq_hist_retry", t_rt)
             return False
+        if st.search_only:
+            # Best-first growth: the batch's splits are its answer; the
+            # node the frontier pops is partitioned on its own later.
+            st.result = st.final_splits.copy()
+            return True
         # DEVIATION 2011: the staged map is HISTOGRAM granularity, which
         # the partition scan's TPB-granular slot math must never read, so
         # every batch restages (priced in the 2011 block).
@@ -3119,6 +3383,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             self.n_sampled_rows,
             self.num_outputs,
         )
+        # Best-first's frontier key sizes nodes by weight on a weighted
+        # objective (ensemble/best_first.mojo, THE SIZE); a comptime fact.
+        queue.weighted_key = Self.O.BinT.weighted
         var ts = TreeState[Self.O](
             queue^,
             ds^,
@@ -3145,7 +3412,19 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
                 List[Int32](),
             ),
             False,
+            List[RfFrontierRecord[Self.O.DataT]](),
         )
+        if self.params.bestfirst():
+            # Best-first growth (`NodeQueue`'s best-first half): cycle 0
+            # searches the root; nothing is partitioned until a pop.
+            var seeds = ts.queue.bestfirst_seed()
+            if len(seeds) > 0:
+                ts.batch = self.begin_batch_replay[sabotage](
+                    ctx, ts.ds, quantiles, seeds, ts.smem_config, instr, True
+                )
+            else:
+                self._finish_tree(ctx, ts, instr)
+            return ts^
         # TOMBSTONE: MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT (LOSER: NV L40S 6 cells, median 1.00, rf istella fit 4406 -> 5760 ms 1.31, taxi 1.18) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
         if ts.queue.has_work():
@@ -3182,6 +3461,8 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             ctx, ts.ds, quantiles, ts.smem_config, ts.batch, instr
         ):
             return False
+        if self.params.bestfirst():
+            return self._advance_bestfirst[sabotage](ctx, quantiles, ts, instr)
         var t_host = instr.times.start()
         ts.queue.push_replay(ts.batch.work_items, ts.batch.result)
         instr.times.stop_host("host_queue_push", t_host)
@@ -3192,6 +3473,54 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
                 ctx, ts.ds, quantiles, work_items, ts.smem_config, instr
             )
             instr.times.stop_host("host_enq_hist", t_host)
+            return False
+        self._finish_tree(ctx, ts, instr)
+        return True
+
+    def _advance_bestfirst[
+        sabotage: Int = 0
+    ](
+        mut self,
+        ctx: DeviceContext,
+        quantiles: Quantiles[Self.O.DataT],
+        mut ts: TreeState[Self.O],
+        mut instr: FitInstruments,
+    ) raises -> Bool:
+        """One step of a best-first tree after its pending batch drained
+        (`NodeQueue`'s best-first half states the cycle). A drained PARTITION
+        expands the popped node and searches its expandable children; a
+        drained SEARCH admits its valid splits. Then this tree's best record
+        is popped and partitioned alone, or, with the frontier dry or the
+        leaf budget spent, the tree is finished (leaf pass included).
+        Returns True when the tree is done."""
+        var t_host = instr.times.start()
+        if len(ts.bf_popped) > 0:
+            var rec = ts.bf_popped[0]
+            ts.bf_popped = List[RfFrontierRecord[Self.O.DataT]]()
+            var parted = ts.batch.result[0]  # the split with the partition's `local_n_left`
+            var kids = ts.queue.bestfirst_expand(rec.item, parted)
+            instr.times.stop_host("host_queue_push", t_host)
+            if len(kids) > 0:
+                t_host = instr.times.start()
+                ts.batch = self.begin_batch_replay[sabotage](
+                    ctx, ts.ds, quantiles, kids, ts.smem_config, instr, True
+                )
+                instr.times.stop_host("host_enq_hist", t_host)
+                return False
+        else:
+            for i in range(len(ts.batch.work_items)):  # small-loop(the searched nodes of one cycle: one or two)
+                var item = ts.batch.work_items[i]
+                var found = ts.batch.result[i]
+                _ = ts.queue.bestfirst_admit(item, found)
+            instr.times.stop_host("host_queue_push", t_host)
+        if ts.queue.bestfirst_can_pop():
+            var rec = ts.queue.bestfirst_pop()
+            var items = List[NodeWorkItem]()
+            items.append(rec.item)
+            var splits = List[SplitSummary[Self.O.DataT]]()
+            splits.append(rec.split)
+            ts.bf_popped.append(rec)
+            ts.batch = self.begin_partition_replay(ctx, ts.ds, items, splits, instr)
             return False
         self._finish_tree(ctx, ts, instr)
         return True

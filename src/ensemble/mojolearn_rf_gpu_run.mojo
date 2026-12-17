@@ -270,7 +270,7 @@ def _rf_fit_weighted_session_native(params: ForestFitArgs) raises -> Int:
         raise Error(
             "rf_classifier_fit_weighted_session: params must hold "
             + String(N_RF_FIT_PARAMS)
-            + " values (17 with min_weight_fraction_leaf), got "
+            + " values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got "
             + String(len(params))
         )
     var n_rows = params.i(0)

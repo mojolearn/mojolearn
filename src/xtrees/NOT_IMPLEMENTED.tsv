@@ -2,7 +2,7 @@
 # status: deliberate (an identity or container reason; stays refused) | not yet (a real debt)
 # their_thing	status	upstream	why / where it would go
 sklearn/tree/_classes.py::splitter='random'	IMPLEMENTED	sklearn	2026-09-27: one ExtraTrees tree without bootstrap (lane trees-dt-random)
-sklearn/tree/_classes.py::max_leaf_nodes (best-first)	IMPLEMENTED with splitter='random'	sklearn	2026-09-27: the ExtraTrees best-first grower (DEVIATIONS 466-469); with splitter='best' still refused (the RF builder is level-order)
+sklearn/tree/_classes.py::max_leaf_nodes (best-first)	IMPLEMENTED	sklearn	2026-09-27: the ExtraTrees best-first grower (DEVIATIONS 466-469), splitter='random'; 2026-12-16: splitter='best' and RandomForestClassifier / RandomForestRegressor grow best-first on the RF builder (device and host) through the same frontier (ensemble/best_first.mojo)
 sklearn/tree/_classes.py::ccp_alpha	not yet	sklearn	cost-complexity pruning is a post-pass over the flat tree; RF refuses it too
 sklearn/tree/_classes.py::monotonic_cst	not yet	sklearn	no monotone split filter in ensemble/
 sklearn/tree/_classes.py::min_weight_fraction_leaf	not yet	sklearn	the weighted objective has the weights; the leaf rule reads counts

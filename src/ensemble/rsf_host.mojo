@@ -48,6 +48,7 @@ def rsf_host_params(p: List[Int], f: List[Float64]) -> RfHostParams:
         n_streams=Int(Int32(p[FW_STREAMS])),
         max_batch_size=Int(Int32(p[FW_BATCH])),
         criterion=RSF_HOST_LOGRANK,
+        max_leaf_nodes=-1,
     )
 
 

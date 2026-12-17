@@ -37,7 +37,7 @@
       "note": "lane M-TREES: splitter='random' packs word 1 = 2 and the finish turns the RF-layout words into the inner one-tree ExtraTrees estimator's ET-layout words (xtrees/tree_schema.mojo), fitted and predicted on the ExtraTrees entry of the Tree route (route.second). The fit flags: FM_FLAG_FIT_LOOP (fit_loop_, as the door asks every fit) and FM_FLAG_ONE_CLASS: the Python door's random-splitter fit has no class-count check (its inner ExtraTrees fit, old door member_tree_boundary_door, `et_fit` checks none), honored by the member on the ET layout only, so a best-splitter tree still refuses fewer than 2 classes.",
       "slots": {
         "head": 13,
-        "count": 16,
+        "count": 18,
         "count_word": 12
       },
       "fixed": {
@@ -151,14 +151,12 @@
           "name": "max_leaf_nodes",
           "type": "number",
           "truncate": true,
-          "read_when": {"param": "splitter", "in": ["random"]},
           "default": null,
           "none": -1,
           "pack": {
-            "slot": 5
+            "slot": 17
           },
-          "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, old door trees_public_forest_door `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); xtrees/tree_schema.mojo moves it to ET slot 19.",
-          "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "note": "RF slot 17 (-1 for None) with either splitter. splitter='best': the RF builder's best-first growth (ensemble/best_first.mojo; ensemble/mojolearn_rf_run.mojo `_rf_max_leaf_nodes`); slot 5 stays the RF layout's fixed max_leaves -1. splitter='random': xtrees/tree_schema.mojo moves it to ET slot 19, the inner ExtraTrees estimator's max_leaf_nodes.",
           "text_read": "int",
           "kind_texts": [
             "",
@@ -167,9 +165,14 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
+          "min": {
+            "value": 2.0,
+            "inclusive": true,
+            "text": "The 'max_leaf_nodes' parameter of {estimator} must be an int in the range [2, inf) or None. Got {repr} instead."
+          },
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Grow best-first to at most this many leaves; supported only with splitter='random'."
+          "doc": "Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit."
         },
         {
           "name": "criterion",
@@ -206,7 +209,7 @@
           "text_read": "float",
           "default": 0.0,
           "pack": {
-            "append_slot": true
+            "slot": 16
           },
           "kind_texts": [
             "",
@@ -560,7 +563,7 @@
       "note": "lane M-TREES: splitter='random' packs word 1 = 2 and the finish turns the RF-layout words into the inner one-tree ExtraTrees estimator's ET-layout words (xtrees/tree_schema.mojo), fitted and predicted on the ExtraTrees entry of the Tree route (route.second). The fit flag: FM_FLAG_FIT_LOOP (fit_loop_, as the door asks every fit).",
       "slots": {
         "head": 13,
-        "count": 16,
+        "count": 18,
         "count_word": 12
       },
       "fixed": {
@@ -674,14 +677,12 @@
           "name": "max_leaf_nodes",
           "type": "number",
           "truncate": true,
-          "read_when": {"param": "splitter", "in": ["random"]},
           "default": null,
           "none": -1,
           "pack": {
-            "slot": 5
+            "slot": 17
           },
-          "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, old door trees_public_forest_door `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); xtrees/tree_schema.mojo moves it to ET slot 19.",
-          "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "note": "RF slot 17 (-1 for None) with either splitter. splitter='best': the RF builder's best-first growth (ensemble/best_first.mojo; ensemble/mojolearn_rf_run.mojo `_rf_max_leaf_nodes`); slot 5 stays the RF layout's fixed max_leaves -1. splitter='random': xtrees/tree_schema.mojo moves it to ET slot 19, the inner ExtraTrees estimator's max_leaf_nodes.",
           "text_read": "int",
           "kind_texts": [
             "",
@@ -690,9 +691,14 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
+          "min": {
+            "value": 2.0,
+            "inclusive": true,
+            "text": "The 'max_leaf_nodes' parameter of {estimator} must be an int in the range [2, inf) or None. Got {repr} instead."
+          },
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Grow best-first to at most this many leaves; supported only with splitter='random'."
+          "doc": "Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit."
         },
         {
           "name": "criterion",
@@ -732,7 +738,7 @@
           "text_read": "float",
           "default": 0.0,
           "pack": {
-            "append_slot": true
+            "slot": 16
           },
           "kind_texts": [
             "",

@@ -75,7 +75,7 @@ jobs:
       - name: Scheduler and checkpoint regressions (CPU only, no bindings)
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/tests/test_check_split_seams.py tools/tests/test_check_pipefail_pipes.py tools/tests/test_check_src_mojo_only.py tools/tests/test_identity_math_lint.py tools/tests/test_check_c_provenance.py
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/tests/test_check_split_seams.py tools/tests/test_check_pipefail_pipes.py tools/tests/test_check_src_mojo_only.py tools/tests/test_identity_math_lint.py tools/tests/test_check_c_provenance.py
       # (lane verify-in-core round 3, sub-lane T3, 2026-12-08: the old release gate's measurement smoke test and the
       # light-route release check's test are deleted with those tools)
       - name: Every place that states the package version says capi/VERSION

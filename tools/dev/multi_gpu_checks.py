@@ -41,7 +41,7 @@ PLACEMENT WITNESS (the `witness` column): `plan` units read the core library's d
 (`mojolearn_capi.parallel_classical.device_plan_log()` -> (plan_sizes, plan_devices, ranks), served by
 parallel/parallel_classical_fn_entry.mojo `_device_plan_log` over core/device_plan.mojo `used`; one plan table per library,
 so it covers every multi-GPU entry) after the multi arm; fewer than two ranks is a
-FAIL ("spread"), as in tools/logical_shard_identity.py. `seen` units record the count and print it but are judged
+FAIL ("spread"), as in the deleted tools/logical_shard_identity.py (git history). `seen` units record the count and print it but are judged
 only under --strict-spread, because their split rule against these fixture sizes has not been read. `none` units
 have no counter in the caller's process (their shards run in worker processes); for the shift units the fault arm
 is the witness.
@@ -87,7 +87,7 @@ SUMMARY = "multi_gpu_checks.json"
 ARMS = ("one", "multi", "fault")
 UNIT_TIMEOUT = 1800
 #: the fixture every unit slices: rows x features float32 standard normal, a binary and a regression target, and a
-#: four-blob copy. Sizes are from the drivers' split rules (tools/logical_shard_identity.py THE LIST), never from a
+#: four-blob copy. Sizes are from the drivers' split rules (the deleted tools/logical_shard_identity.py (git history) THE LIST), never from a
 #: benchmark shape.
 ROWS, FEATURES = 6000, 16
 FAULT_ENV = {"MOJOLEARN_PAR_DRIVER_SABOTAGE": "1", "MOJOLEARN_HOST_ALLOW_SABOTAGE": "1"}
@@ -190,7 +190,7 @@ def _ridge(ml, np, fx, devices):
 
 def _ols(ml, np, fx, devices):
     from mojolearn_capi import parallel_classical as pc
-    # every row of the 13000-row fixture: the TSQR row blocks are 4096 rows (tools/logical_shard_identity.py)
+    # every row of the 13000-row fixture: the TSQR row blocks are 4096 rows (the deleted tools/logical_shard_identity.py (git history))
     est = pc.fit_gram_estimator(ml.LinearRegression(), np.ascontiguousarray(fx["X"][:, :8]), fx["yr"], devices=devices)
     return [("coef_", est.coef_), ("intercept_", [est.intercept_])]
 
@@ -213,7 +213,7 @@ def _kmeans(ml, np, fx, devices):
 
 def _dbscan(ml, np, fx, devices):
     from mojolearn_capi import parallel_classical as pc
-    # algorithm='brute': the default 'rbc' bitmap passes have no device plan (tools/logical_shard_identity.py)
+    # algorithm='brute': the default 'rbc' bitmap passes have no device plan (the deleted tools/logical_shard_identity.py (git history))
     X = np.ascontiguousarray(fx["Xb"][:1500, :4])
     est = pc.fit_dbscan(ml.DBSCAN(eps=0.5, min_samples=5, algorithm="brute"), X, devices=devices)
     return [("labels_", est.labels_)]
@@ -549,7 +549,7 @@ def _distributed_program(ml, np, fx, devices):
 # ---------------------------------------------------------------------------------------------------- THE LIST
 # unit, driver module, recipe, witness (plan | seen | none), fault (shift | input), fixture rows.
 # One line per unit; adding a unit = adding a line and a recipe. `plan` is given only to the units whose split
-# rule is written down in tools/logical_shard_identity.py THE LIST (the same driver calls on the same sizes).
+# rule is written down in the deleted tools/logical_shard_identity.py (git history) THE LIST (the same driver calls on the same sizes).
 UNITS = (
     ("svm-rbf", "parallel_classical", _svm, "plan", "input", ROWS),
     ("svm-svr", "parallel_classical", _svr, "seen", "input", ROWS),
@@ -800,7 +800,7 @@ def check_line(name, verdict, reason, digests, ranks=None):
 def ranks_take(errors=None):
     """The ranks that received work since the last take (the core's `parallel_classical.device_plan_log()` ->
     (plan_sizes, plan_devices, ranks)); the record is cleared. None when the call fails (its one-line reason appended
-    to `errors`). As tools/logical_shard_identity.py `ranks_take`.
+    to `errors`). As the deleted tools/logical_shard_identity.py (git history) `ranks_take`.
     old-python-tools G4 (2026-12-08): was a scan of every loaded old binding module's `device_plan_log` attribute
     (one plan per DSO); the C library has one plan table, served by one function."""
     try:
