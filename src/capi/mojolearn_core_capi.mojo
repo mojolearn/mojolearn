@@ -372,6 +372,8 @@ from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matr
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
 from core.member_array_block import member_array_device_method, member_array_block_from_base
+from core.member_array_block import member_array_extents_check  # lane w461 (safe input): an admit method's dst block
+from core.checked_size import checked_mul  # lane w461 (safe input): a described dst's size cannot wrap
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, admission_rank_text, admission_x_ranks, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN,
@@ -1296,8 +1298,12 @@ def _dst_described(desc: Int, what: String) raises -> MemberMatrix:
     if not c_dense and not f_dense:
         raise Error("ValueError: mojolearn core C API: " + what + " is a strided view the core does not write "
             + "through: give a C- or Fortran-contiguous array")
-    if data == 0 and rows * cols > 0:
-        raise Error("ValueError: mojolearn core C API: " + what + " is NULL with " + String(rows * cols) + " elements")
+    # lane w461 (safe input): the elements and bytes the core writes cannot wrap (a wrapped product passed the NULL
+    # test below and sized the write); once per described dst
+    var elements = checked_mul(rows, cols, "a dst's extents")
+    _ = checked_mul(elements, item, "a dst's byte count")
+    if data == 0 and elements > 0:
+        raise Error("ValueError: mojolearn core C API: " + what + " is NULL with " + String(elements) + " elements")
     var word = dtype if c_dense else (dtype | MEMBER_LAYOUT_COLUMN_MAJOR)
     return _view(data, rows, cols, word)
 
@@ -3058,6 +3064,21 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # (the admit members read their dst block by the 64-output bound; one compare, admit methods only)
             return _arguments("mojolearn_member_call_named: n_dst is 0 .. 64 for an admit method, got "
                 + String(n_dst))
+        if admit and n_dst > 0:
+            # lane w461 (safe input): the admit member writes each output by the rank and extents given here; they
+            # are checked once (rank 0 .. 8, a shape, no negative extent, no wrapping size), at most 64 outputs, admit
+            # methods only. Any other method's dsts are `_member_dst`'s
+            try:
+                var dst_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)
+                var rank_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)
+                var dtype_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)
+                var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_shapes)
+                for k in range(n_dst):  # small-loop(an admit method's outputs: at most 64)
+                    member_array_extents_check(dst_words[k], Int(rank_words[k]),
+                                               shape_words[k] if dst_shapes != 0 else 0, Int(dtype_words[k]),
+                                               String(), k)
+            except error:
+                return _arguments("mojolearn_member_call_named: output block: " + String(error))
         if not admit and n_dst > 2 and member_host_list_attribute(entry[].record, op, method_query) < 0:
             # (lane thin2-core: a list-form method takes one dst per output of a several-output fit: checked against
             # the fit's counts in the call below. One compare for every other operation, only when n_dst > 2)

@@ -37,6 +37,7 @@ from core.member_families import MEMBER_FAMILY_NN_SESSION
 # lane core11 (py-thin R3): a described entry admitted by the one admission
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
 from core.admission_array import admission_dtype_name  # a refusal names the dtype as numpy does
+from core.checked_size import checked_mul  # lane w461 (safe input): a block array's extents cannot wrap
 
 
 struct MemberArrayBlock(Movable):
@@ -115,6 +116,42 @@ def _empty_word(spec: SchemaArray, rank: Int, shape_at: Int, word: Int) -> Int:
     if (spec.dtypes & (1 << MEMBER_I64)) != 0:
         return MEMBER_I64
     return MEMBER_I32 if (spec.dtypes & (1 << MEMBER_I32)) != 0 else -1
+
+
+def _entry_name(name: String, index: Int) -> String:
+    """A block entry's name in a refusal ("array <index>" for an entry the caller did not name). Refusals only."""
+    if name.byte_length() > 0:
+        return name.copy()
+    return "array " + String(index)
+
+
+def member_array_extents_check(data: Int, rank: Int, shape_at: Int, word: Int, name: String, index: Int) raises:
+    """Lane w461 (safe input): the rank and extents a caller states for one block array (or an admit method's dst) as
+    it gives them: rank 0 .. 8 (the core's array rank everywhere: core/admission_array.mojo, core/function_call.mojo
+    `FunctionView.ranked`), a shape when the rank is not 0, no negative extent, and a product whose bytes (16 at most an
+    element) cannot wrap, so a member's own sizes from these words cannot either. An absent array (data 0), a sparse
+    descriptor (read by core/sparse_admit.mojo) and a described or table entry (admitted first: its words are the
+    admission's) are not this rule's. Once per array per call, at most eight words read; the refusal names `name` (or
+    "array <index>" when it is empty), built only when raising."""
+    if data == 0 or (word & (MEMBER_LAYOUT_SPARSE | ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
+        return
+    if rank < 0 or rank > 8:
+        raise Error("ValueError: " + _entry_name(name, index)
+            + ": an array of rank " + String(rank) + " (the core takes 0 .. 8)")
+    if rank == 0:
+        return
+    if shape_at == 0:
+        raise Error("ValueError: " + _entry_name(name, index)
+            + ": an array of rank " + String(rank) + " needs its shape")
+    var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
+    var count = 1
+    for axis in range(rank):  # small-loop(one array's axes: at most 8, once per array per call)
+        var extent = Int(shape[axis])
+        if extent < 0:
+            raise Error("ValueError: " + _entry_name(name, index)
+                + ": extent " + String(axis) + " is " + String(extent))
+        count = checked_mul(count, extent, "an array's extents")
+    _ = checked_mul(count, 16, "an array's byte count")
 
 
 def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: Int, est: String,
@@ -354,6 +391,8 @@ def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks
             return False  # a cast: the general reading holds it
         if _empty_word(spec, Int(_array_word(ranks, i)), Int(_array_word(shapes, i)), word) >= 0:
             return False  # (no value of another dtype: the general reading holds its word)
+        # lane w461 (safe input): its rank and extents as given (once per array, the general reading's same rule)
+        member_array_extents_check(data, Int(_array_word(ranks, i)), Int(_array_word(shapes, i)), word, spec.name, i)
         _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name, device_ok)
     return True
 
@@ -403,6 +442,12 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                 if text_utf8_first_invalid(name_at, name_length) >= 0:
                     raise Error("TypeError: " + _what(est, method.name) + ": the name of array " + String(i)
                         + " is not valid UTF-8 text")
+            # lane w461 (safe input): a named entry's rank and extents as given (its member sizes from them); a
+            # described one is admitted below and skipped here. In this same pass over the call's arrays
+            if arrays != 0:
+                member_array_extents_check(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[i],
+                                           Int(_array_word(ranks, i)), Int(_array_word(shapes, i)),
+                                           Int(_array_word(dtypes, i)), String(), i)
         block.keys = keys
         # lane w64-r-misc-core (write-up C7; R box job cpc1-0006, the neural blocks' load_state_dict of R's doubles:
         # "norm.weight must be a C-contiguous float32 buffer"): an entry the caller names as one of the method's
@@ -548,6 +593,8 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         var rank = Int(_array_word(ranks, i))
         var word = Int(_array_word(dtypes, i))
         var shape_at = shape_words[i] if shapes != 0 else 0
+        # lane w461 (safe input): its rank and extents as given (a described or table entry: its admission's words)
+        member_array_extents_check(data, rank, shape_at, word, spec.name, i)
         if data != 0 and (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
             # lane core11 (py-thin R3): a DESCRIBED array (a `mojolearn_strided` descriptor) admitted once by the
             # core's one admission, as every X and function array is: its words from here on (one bit test otherwise).
