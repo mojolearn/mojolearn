@@ -297,7 +297,7 @@ def _named_state(index: Int, keys: List[String], values: List[SchemaValue]) rais
     """The dispatch of `member_host_named_state` (unchanged: lane core-params split the structured values off before
     it). Once per construction."""
     ref e = schema_estimator_ref(index)[]
-    # lane misc-a (W-HOST-1; applied by lane wire-core): HostForest's door checks and load tail (one name compare)
+    # lane misc-a (W-HOST-1): the forests' from_arrays (was HostForest): the old door's checks and the load tail
     if host_forest_serves(e):
         return seam_host_forest_new_named(index, e, keys, values)
     # lane causal (W4): a causal class is admitted as a META is (its nested models cloned by handle)
@@ -393,8 +393,8 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                 except error:
                     if e.family != MEMBER_FAMILY_EXPLAIN or e.kind > 2:
                         raise error^
-                    # misc-a2 W-META-3 (lane integ2): a model CONSTRUCTED fitted (ImportedTreeModel, HostGBDT,
-                    # HostForest: predict_only) has no blocks to copy: its copy is a new load of the same model, by name
+                    # misc-a2 W-META-3 (lane integ2): a model CONSTRUCTED fitted (ImportedTreeModel, a forest's
+                    # from_arrays: predict_only) has no blocks to copy: its copy is a new load of the same model, by name
                     # from its record (fitted by its construction). The two leaf constructions are called directly:
                     # `member_host_named_state` would recurse into this function (AGENTS.md part 6: no mutual recursion)
                     var model_index = src[].record.index

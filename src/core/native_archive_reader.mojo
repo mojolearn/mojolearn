@@ -358,7 +358,7 @@ def archive_utf8_text(member: NativeArchiveDecoded) raises -> String:
     return String(from_utf8=bytes)
 
 
-# ---- forest (HostForest.from_file / host_model; RandomForest*, ExtraTrees*, DecisionTree* load) ----
+# ---- forest (RandomForest*, ExtraTrees*, DecisionTree* load; was also HostForest.from_file / host_model) ----
 
 comptime ARCHIVE_FOREST_OFFSETS = 0   # blocks: the five model arrays, then classes, device (-1 absent)
 comptime ARCHIVE_FOREST_COLID = 1
@@ -481,7 +481,7 @@ def native_archive_public_forest_plan(members: List[NativeArchiveDecoded], numpy
     return plan^
 
 
-# ---- gradient boosting (HostGBDT.from_file / host_model; GradientBoosting* load) ----
+# ---- gradient boosting (GradientBoosting* load; was also HostGBDT.from_file / host_model) ----
 
 comptime ARCHIVE_GBDT_MODEL = 0       # blocks: model text, meta, bias, then (tail) category map, importances
 comptime ARCHIVE_GBDT_META = 1

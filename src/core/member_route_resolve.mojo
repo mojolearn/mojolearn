@@ -42,7 +42,7 @@ families' entries the same way and answers with the same `MemberPlan`; `member_r
   core/member_route_rows_fam2a.mojo   Logistic, XLinear, Sgd, Cd, LinearSvm
   core/member_route_rows_fam2b.mojo   KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp
   core/member_route_rows_fam2c.mojo   Tree, ExtraTrees, Dart, IsolationForest
-  core/member_route_rows_p3gbdt.mojo  Gbdt (pass 3, lane M-GBDT: both columns; HostGBDT kind on the CPU column only)
+  core/member_route_rows_p3gbdt.mojo  Gbdt (pass 3, lane M-GBDT: both columns, every kind)
   core/member_route_rows_split.mojo   Split (pass 3, lane N-SPLIT)
   core/member_route_rows_fam2d.mojo   Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral
   core/member_route_rows_fam2e.mojo   Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne
@@ -173,7 +173,7 @@ from scvi.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nns
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).
-#: Gbdt (16) is routed on both columns (core/member_route_rows_p3gbdt.mojo, lane M-GBDT; HostGBDT on the CPU only).
+#: Gbdt (16) is routed on both columns (core/member_route_rows_p3gbdt.mojo, lane M-GBDT), every kind.
 #: The literal spells P3GBDT_ROUTE_FAMILIES ("Gbdt (16)") and SPLIT_ROUTE_FAMILIES ("Split (57)") out, as the
 #: generator reads this one line; so the second batch's (W2-CAPI: each rows file's *_ROUTE_FAMILIES, numbered).
 comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), Parallel (76), CrossVendor (77), NnSequential (63), NnLayer (64), NnScvi (69), NnOptim (66), Conformal (55)"
@@ -216,7 +216,7 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
     if refusal.byte_length() > 0:
         return refusal^
     if p3gbdt_route_serves(family):
-        return p3gbdt_route_refusal(family, kind, device, mode, vendor)  # the kind rule (HostGBDT on a GPU column)
+        return p3gbdt_route_refusal(family, kind, device, mode, vendor)  # (the HostGBDT kind rule went with HostGBDT, 2026-12-17)
     if not member_route_serves(family):
         return ("NotImplementedError: mojolearn core: the " + member_family_name(family) + " member family ("
             + String(family) + ") has no route in this library (" + member_route_column_name() + "); routed: "

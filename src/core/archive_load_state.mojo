@@ -15,7 +15,7 @@ core/archive_member_common.mojo:64 -> core/member_host_door.mojo held 249 (file,
 7 units. The functions are the same text; only their module changed.
 
 Imported by the modules that RUN a load: core/archive_member_entry.mojo (the C entry's load), core/archive_member_module.mojo
-(a neural module's load) and ensemble/host_forest_admit.mojo (HostForest / HostGBDT from a file). Once per load.
+(a neural module's load) and ensemble/host_forest_admit.mojo (a forest's from_arrays). Once per load.
 """
 from core.archive_member_common import (
     ArchiveLoad, archive_schema_has, archive_value_text,
@@ -116,7 +116,7 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
     if load.mode >= 0 and archive_schema_has(index, "numeric_mode") and not load.holds("numeric_mode"):
         # the saved mode is the loaded state's numeric_mode, both modes (was 'fast' only: an identical file loaded
         # with numeric_mode None, so GradientBoosting(numeric_mode='identical') came back as None; box run 0090,
-        # parity_a tail2 row 2). Once only: a loader that names the mode itself (HostGBDT.from_file, the file's text
+        # parity_a tail2 row 2). Once only: a loader that names the mode itself (the old HostGBDT.from_file, the file's text
         # or None) keeps it; a second value was refused at the construction ("got multiple values for keyword
         # argument 'numeric_mode'", box job cpc1-0095, verify lane identity.cover2.host-gbdt.from-file)
         load.put("numeric_mode", archive_value_text(String("fast") if load.mode == 0 else String("identical")))

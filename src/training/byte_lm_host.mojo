@@ -853,7 +853,7 @@ def byte_host_next_threaded(params: List[Float32], inputs: List[Int32], batch: I
 
     Only the last hidden row enters the LM head.  Earlier hidden rows still run
     unchanged because causal attention needs them, but their ``vocab`` logits
-    were immediately discarded by ``LanguageModelInference.next_bytes``.
+    were immediately discarded by next_bytes (a for_inference model's, on the CPU).
     Skipping those independent output cells changes no fold and no bit in the
     surviving row.
     """

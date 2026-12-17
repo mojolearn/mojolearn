@@ -1162,7 +1162,7 @@ def _digest_words(name: String, words: List[Int]) -> NativeArchiveMember:
 
 
 def byte_model_digest(parameters: Int, n: Int, shape_words: List[Int]) -> String:
-    """`digest_` of a byte language model (trainer and LanguageModelInference alike): its `n` float32 parameters at
+    """`digest_` of a byte language model (a trainer and a for_inference model alike): its `n` float32 parameters at
     `parameters` and its ten shape words, members in name order, under the trainer's class word."""
     var members = List[NativeArchiveMember]()
     members.append(_digest_f32(String("parameters"), parameters, n))
