@@ -50,6 +50,11 @@ from metrics.metrics_fn_request import (
     FN_R2, FN_MSE, FN_MAE, FN_RMSE,
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC
+from core.arena_prog_run import MetricKeptInputs
+from metrics.metrics_fn_kept import fn_kept_open, fn_kept_input  # THE KEPT INPUTS (the default table route)
+from metrics.metrics_cluster_table import cluster_slots_run
+from metrics.metrics_fn_request import fn_route, FA_CLUSTER
+from metrics.slot_ops import MS_R2, MS_R2_W, MS_MSE, MS_MAE, MS_RMSE
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _NOT_FINITE = " contains NaN or infinity; remove or replace the non-finite values first"
@@ -134,14 +139,40 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
             # `mc_pair_check(y, yh, "y_true", "y_pred")` (bindings/mcls_common_unpack.mojo:747-753)
             raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has "
                         + String(q[FI_PRED_ROWS]) + "; they must be the same length")
+        if op == FN_R2 and weighted:
+            # `mc_weights(sample_weight, n, "r2_score")`: its shape and count words were the call surface's
+            reg_check_weights(a[FA_WEIGHTS], n, caller)
+        # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU
+        # image the targets (the caller's float32, or the scope's kept conversion of float64 ones) and the weights stay
+        # in the scope, read by the table's device-input form (the cluster table's CLUSTER_OP_SLOTS: MS_R2 / MS_R2_W /
+        # MS_MSE / MS_MAE / MS_RMSE, the same kernels on the same words); else the table's host-input operations
+        var route = fn_route(a, q)
+        if fn_kept_open(route):
+            var kept = MetricKeptInputs()
+            kept.add(a[FA_TRUE], fn_kept_input(route, a[FA_TRUE], n), List[Int32]())
+            kept.add(a[FA_PRED], fn_kept_input(route, a[FA_PRED], n), List[Int32]())
+            if op == FN_R2 and weighted:
+                kept.add(a[FA_WEIGHTS], fn_kept_input(route, a[FA_WEIGHTS], n), List[Int32]())
+            if kept.active():
+                var ms = MS_MSE if op == FN_MSE else (MS_MAE if op == FN_MAE else MS_RMSE)
+                var addrs: List[Int] = [a[FA_TRUE], a[FA_PRED]]
+                if op == FN_R2:
+                    ms = MS_R2
+                    if weighted:
+                        ms = MS_R2_W
+                        addrs.append(a[FA_WEIGHTS])
+                var ints: List[Int] = [n]
+                var values = List[Float64]()
+                _ = cluster_slots_run(fn_companion(a, FA_CLUSTER, "cluster label-pair table"), ms, kept, addrs, ints,
+                                      List[Float64](), List[Int](), values)
+                res.f64(name, values[0])
+                return res.mint()
         var entry = fn_companion(a, FA_R2, "regression default table")
         var value: Array[Float64, 1] = [0.0]
         if op == FN_R2:
             var p: Array[Int, 1] = [n]
             var fl: Array[Float64, 0] = []
             if weighted:
-                # `mc_weights(sample_weight, n, "r2_score")`: its shape and count words were the call surface's
-                reg_check_weights(a[FA_WEIGHTS], n, caller)
                 var a4: Array[Int, 4] = [a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], Int(value.unsafe_ptr())]
                 _ = entry_ref_call(entry, MR_R2_WEIGHTED, a4, p, fl)
             else:
