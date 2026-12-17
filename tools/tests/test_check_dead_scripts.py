@@ -96,3 +96,21 @@ def test_a_script_under_src_or_a_directory_above_resolves(tmp_path):
         "site/" + SITE_GEN: "# Usage: python %s (from site/)\n" % SITE_GEN,
     }))
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_a_script_behind_a_root_variable_is_read(tmp_path):
+    # 2026-12-16: bash on a path behind a root variable, and a Mojo binary held in a variable running a program behind
+    # one: the shell forms of a call. Before, a path behind a variable was not read at all, so a job script's call to
+    # a deleted script passed
+    gone_mojo = "src/pkg/checks/" + "gone_check.mojo"
+    files = {
+        "tools/ops/job.sh": 'bash "$ROOT/%s" > "$J/x.log" 2>&1\n' % GONE,
+        "tools/run_checks.sh": '"$mojo_bin" run -D X=1 -I "$repo/src" -I "$repo" "$repo/%s" > "$out/a.log"\n'
+                               % gone_mojo,
+        "tools/ok.sh": 'bash "${ROOT}/%s"\n' % LIVE,
+        "tools/sourced.sh": 'printf x > "$tree/%s"\n' % GONE,  # written by a test, not run: no runner word
+    }
+    r = run(tree(tmp_path, files))
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert sorted(dead(r)) == ["dead script: tools/ops/job.sh:1: %s" % GONE,
+                               "dead script: tools/run_checks.sh:1: %s" % gone_mojo]

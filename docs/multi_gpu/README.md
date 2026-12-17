@@ -297,19 +297,25 @@ fits or claimed to be multi-GPU capable.
 
 ## Cloud gates
 
-The gate is `tools/two_device_checks.sh`, run on a box with two GPUs through
-`tools/nvidia_central.sh submit --gpus 2`: the Mojo two-device checks it finds
-(`src/training/checks/*_parallel_check.mojo`, one device against two, the same
-bits), then the core's multi-GPU release check
-(`tests/native/release_multi_gpu_check.mojo`) on the C library it builds. Stage
-a corpus with `tools/stage_from_r2.sh` in strict mode.
+The gate is the release check `tests/native/release_multi_gpu_check.mojo`, run
+at the release on one machine with two GPUs (`tools/ops/native_checks_gpu_job.sh`
+on a pod from `tools/nvidia_central.sh submit --gpus 2`). Its devices part runs
+every lane of the distributed and partitioned profiles on N GPUs and on one and
+requires the same bits; the operation-level drivers (SVM, Gaussian process,
+coordinate descent, the Gram and TSQR estimators, k-means, DBSCAN, Gaussian
+mixture, bootstrap, permutation test, Monte Carlo, Cholesky, isolation forest,
+boosting, random forest, logistic regression) are its lanes
+`distributed.driver_*` (`src/core/schema/verify_lanes.d/multi_gpu_drivers.json`),
+and a count above one whose work stayed on one rank is refused. Stage a corpus
+with `tools/stage_from_r2.sh` in strict mode.
 
 The per-family Python gates of the old package (byte LM, training lanes,
 k-means, boosting, ARIMA, preprocessing, Gram, logistic, Holt-Winters, solver,
-isolation forest, SVM, GP, the byte LM session) were deleted with it, and the
-Mojo two-device checks (Gram, dot, isolation forest, SVM, GP, Cholesky, GMM,
-QR, pointwise, resample) were deleted by 405df25d67 (recoverable at
-405df25d67^), so the gate's first step finds none today.
+isolation forest, SVM, GP, the byte LM session) were deleted with it. The Mojo
+two-device programs (Gram, dot, isolation forest, SVM, GP, Cholesky, GMM, QR,
+pointwise, resample; deleted by 405df25d67, recoverable at 405df25d67^) and
+their gate `tools/two_device_checks.sh` (deleted 2026-12-16) are replaced by
+those driver lanes.
 
 Every report's scope is limited to the hardware, inputs and configurations
 actually executed. A passing same-vendor replay gate is not a three-vendor card.
