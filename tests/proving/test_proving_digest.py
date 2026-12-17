@@ -4,7 +4,7 @@
 Reuses every test of tests/api/test_digest.py (same fit = same digest, changed data changes it, load restores it,
 CPU device = GPU digest for the linear cases, ...) and adds the RUN OWED items it does not cover (the GPU digest equals the CPU digest for every
 case family is verify's generic-digest-* lanes, both sides): predict / transform leave the digest unchanged, the loadable classes
-of the public rule and the HostForest / HostGBDT twins restore the saving model's digest.
+of the public rule and the CPU twins (load_model(device="cpu")) restore the saving model's digest.
 """
 import numpy as np
 import pytest
@@ -64,18 +64,19 @@ def test_proving_loaded_model_has_the_fitted_digest(name, params, target, tmp_pa
 @pytest.mark.parametrize("name,params,target", [
     ("RandomForestRegressor", dict(n_estimators=5, random_state=0), "r"),
     ("ExtraTreesRegressor", dict(n_estimators=5, random_state=0), "r"),
-    # HostGBDT loads a `GradientBoosting.save` file (`host_model`'s docstring). The scikit-learn adapters
+    # load_model(path, device="cpu") reads a `GradientBoosting.save` file (host_model and HostGBDT, which read it on the
+    # CPU, were deleted 2026-12-17). The scikit-learn adapters
     # GradientBoostingRegressor / Classifier refuse save by design (bindings/mojolearn/_gbdt_adapters.py `save`,
     # commit 4a4abf3f01: no adapter archive format, pickle keeps the adapter state).
     ("GradientBoosting", dict(n_estimators=5, max_depth=3, random_state=0), "r"),
 ])
 def test_proving_host_twin_has_the_saving_models_digest(name, params, target, tmp_path):
-    # fx-audit session 3: HostForest (rf, et) and HostGBDT digest_ == the saving model's digest_, and the twin
-    # predicts as the model.
+    # fx-audit session 3: the CPU twin (load_model(device="cpu"); was host_model, HostForest and HostGBDT) has the saving
+    # model's digest_ and predicts as the model.
     model = _fit(name, params, target, "cpu")
     path = str(tmp_path / f"{name}.npz")
     model.save(path)
-    twin = mojolearn.host_model(path)
+    twin = mojolearn.load_model(path, device="cpu")
     assert twin.digest_ == model.digest_
     assert_same(np.asarray(twin.predict(X[:17])), np.asarray(model.predict(X[:17])), f"{name} twin predict")
 

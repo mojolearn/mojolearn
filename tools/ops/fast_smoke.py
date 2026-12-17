@@ -32,7 +32,7 @@ lib/columns.json, its file installed). A case runs its two arms as two processes
 
   SERVED CASES, each run ONCE in the fast library (decided item 8: a device request the old package served is
   served; lane dev-cpu-audit): device='cpu' at construction, and a model fitted fast, saved and read through the
-  host entry `host_predict` (it loads with device='cpu'): the GPU library forwards both to the CPU column's library
+  load_model(device='cpu') (was the host entry host_predict): the GPU library forwards both to the CPU column's library
   beside it (core/column_forward.mojo), which answers a fast request with its identical kernels; finite outputs and
   `vendor_used() == 'cpu'` pass.
 
@@ -333,18 +333,16 @@ def _(ml, d):
     return m, [m.predict(d["Xh"][:64])]
 
 
-@served_case("serve-host-fast-model", "a fast model through the host entry (host_predict) in the fast GPU library")
+@served_case("serve-host-fast-model", "a fast model loaded with device='cpu' in the fast GPU library")
 def _(ml, d):
-    # host_predict loads the file with device='cpu' (core/host_fn_entry.mojo, core/archive_member_common.mojo
-    # archive_load_state): the GPU library forwards the host function to the CPU column's library (capi root
-    # `_function_host_only`), which answers a fast file with its identical kernels (core/member_route_rule.mojo
-    # member_route_mode_refusal). (host_model returns a bare state handle, never an estimator: host_predict is the
-    # call, so no model reads back its vendor here.)
+    # load_model(path, device='cpu') (was host_predict, deleted 2026-12-17): the GPU library forwards the load to the CPU
+    # column's library (capi mojolearn_model_load, device MOJOLEARN_DEVICE_CPU), which answers a fast file with its
+    # identical kernels (core/member_route_rule.mojo member_route_mode_refusal).
     m = ml.GaussianMixture(n_components=2, max_iter=10, random_state=3).fit(d["X"][:2000, :4])
     with tempfile.TemporaryDirectory(prefix="fast-smoke-host-") as root:
         path = os.path.join(root, "gmm.model")
         m.save(path)
-        return None, [ml.host_predict(path, d["Xh"][:8, :4])]
+        return None, [ml.load_model(path, device="cpu").predict(d["Xh"][:8, :4])]
 
 
 # ------------------------------------------------------------------ refusal cases (each once, in the fast library)

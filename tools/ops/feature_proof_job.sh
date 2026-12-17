@@ -59,7 +59,7 @@ print('PROOF wheel', ml.__version__, ml.column())" 2>&1 | tail -n 1
 # D. digest_: per estimator family, fit on the GPU and with device="cpu" in ONE process; the two `digest_` strings are
 #    equal. Also per family: a second read (hashed again: nothing is kept) and a second fit give the same string, a fit on changed data and a refit
 #    change it, an unfitted model has no digest_, and the copy loaded from the model's saved file (by its own class and
-#    by `host_model`, the CPU twin) has the digest of the model that wrote it. A family that has no digest yet prints NOT-YET with its reason
+#    by load_model(device="cpu"), the CPU twin; was host_model) has the digest of the model that wrote it. A family that has no digest yet prints NOT-YET with its reason
 #    and does not fail the step. The digests are left in $REC/digests.json for a second machine (FP_REPLAY), with
 #    the data. The families run one after another: the GPU is one device and each fit is a few milliseconds.
 { echo "$ADAPTER"; cat <<'EOF'
@@ -173,7 +173,7 @@ for name, params, target in FAMILIES:
                 if cls.load(path).digest_ != g:
                     problems.append("the model loaded from its file has another digest")
                 try:
-                    twin = ml.host_model(path)
+                    twin = ml.load_model(path, device="cpu")
                 except Exception as e:                       # no CPU twin for this format
                     twin = None
                 if twin is not None and type(twin) is not cls:

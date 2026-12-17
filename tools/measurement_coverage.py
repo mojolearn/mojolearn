@@ -163,7 +163,7 @@ NOT_MEASURED = (
     # (the `mojolearn.*Inference` row left, lane measure-lists round 2 2026-12-08: LanguageModelInference has none of
     # the inventory's operations (logits / loss / next-token methods), so the runtime inventory lists no *Inference
     # name and the row was dead; API_NOT_MEASURED keeps its reason for --api)
-    ("mojolearn.Host*", "CPU host binding; the board never times a CPU route (AGENTS.md)"),
+    # (the `mojolearn.Host*` row left 2026-12-17: HostForest and HostGBDT were deleted; one name per feature)
     ("mojolearn.host_*", "CPU host binding; the board never times a CPU route (AGENTS.md)"),
     # no peer library implements it
     ("mojolearn.resample.monte_carlo_integrate", "no pinned library has a plain seeded Monte Carlo integrator "

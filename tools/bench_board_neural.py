@@ -526,7 +526,7 @@ NOT_COVERED = [
     "prefill followed by decode are public and not raced; the zero-state forward (*-forward) "
     "and the zero-state decode in one decode(x) call (*-decode-n) are.",
     "The byte LM has no incremental decode on any route: LanguageModelTrainer (GPU) and "
-    "LanguageModelInference (CPU) expose full-sequence logits only (lm-forward on the GPU), "
+    "SmallByteLanguageModelTrainer.for_inference (CPU) expose full-sequence logits only (lm-forward on the GPU), "
     "no KV-cache state or step, so there is no lm-decode row.",
     "The *-infer and lm-host-train-step rows are the CPU host binding and are never raced; "
     "their GPU twins are the *-forward and *-decode-n rows.",
@@ -913,7 +913,7 @@ LANE_TEXT = {
                   "a_bf16.to(dev) @ b_bf16.to(dev) under the setting, .float().cpu()"),
     "gemm-int8": ("mojolearn.linalg.matmul_int8((a_codes, 0), (b_codes, 0)) = a @ b.T exactly",
                   "torch._int_mm(a.to(dev), b.to(dev).t()), .float().cpu()"),
-    "lm-infer": ("mojolearn.LanguageModelInference(parameters, shape=cfg).logits(ids) (CPU)",
+    "lm-infer": ("mojolearn.SmallByteLanguageModelTrainer.for_inference(parameters, shape=cfg, device='cpu').logits(ids) (CPU)",
                  "no_grad forward of the same transformers LlamaForCausalLM on the CPU"),
     "lm-host-train-step": ("mojolearn.LanguageModelTrainer(parameters, shape=cfg, device='cpu').train_step(ids) (CPU)",
                            "the same transformers LlamaForCausalLM on the CPU; zero_grad; forward + "
@@ -2205,7 +2205,7 @@ class OursLM(Ours):
         if lane in ("lm-infer", "lm-host-train-step"):
             flat = np.ascontiguousarray(data["init"])
             if lane == "lm-infer":
-                self.model = ml.LanguageModelInference(flat, shape=cfg)
+                self.model = ml.SmallByteLanguageModelTrainer.for_inference(flat, shape=cfg, device="cpu")
             elif hasattr(ml, "LanguageModelHostTrainer"):
                 # a prior wheel (0.8.66 and earlier): its CPU trainer class
                 self.model = ml.LanguageModelHostTrainer(flat, shape=cfg, lr=ADAMW["lr"],
