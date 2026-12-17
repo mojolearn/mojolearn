@@ -22,6 +22,9 @@ no door keeps its own byte-assembled walk.
         core/admitted_input_nd.mojo (the Byte-LM token ids) merged in here
     admitted_narrow_i32(src, count, dst) -> Bool
         `count` int64 words narrowed to int32; False when one lies outside
+    admitted_words_in_range[dt](addr, count, lo, hi) -> Bool
+        every integer word of type dt in [lo, hi); int32 label codes through
+        `admitted_codes_in_range`
 
 Rows are independent (each writes only its own cells and its task's flag),
 so they are split into contiguous row tasks over the host's cores
@@ -208,21 +211,46 @@ def admitted_narrow_i32(src: _AID_I64P, count: Int, dst: _AID_I32P) -> Bool:
 def admitted_codes_in_range(address: Int, count: Int, lo: Int, hi: Int) -> Bool:
     """True when every one of the `count` int32 label codes at `address`
     lies in [lo, hi). A function entry's check of an outside caller's codes
-    (lane typed-core-L8, wave 4c): one read of each word, split into
-    contiguous tasks over the host's cores (a small vector reads no worker
-    count and touches no pool). `count <= 0` is True."""
-    # parallel: code range rule over contiguous tasks across host cores (new; one pass, no serial walk)
+    (lane typed-core-L8, wave 4c): `admitted_words_in_range` of int32 words,
+    and bounds outside int32 are False."""
     if count <= 0:
         return True
-    var src = _AID_I32P(unsafe_from_address=address)
-    var low = Int32(lo)
-    var high = Int32(hi)
     if lo < -2147483648 or hi > 2147483647:
         return False
+    return admitted_words_in_range[DType.int32](address, count, lo, hi)
+
+
+def admitted_words_in_range[dt: DType](address: Int, count: Int, lo: Int, hi: Int) -> Bool:
+    """True when every one of the `count` native integers of type `dt` at
+    `address` lies in [lo, hi), for any lo and hi: one read of each word,
+    split into contiguous tasks over the host's cores (a small vector reads
+    no worker count and touches no pool). `count <= 0` is True. The one
+    range check of the core: `admitted_codes_in_range` above and
+    core/checked_size.mojo `checked_indices` call it."""
+    # parallel: range rule over contiguous tasks across host cores (one pass, no serial walk)
+    comptime assert dt.is_integral(), "admitted_words_in_range reads integers"
+    if count <= 0:
+        return True
+    if hi <= lo:
+        return False
+    # The inclusive bounds as words of dt, so the loop compares in the
+    # array's own type. hi > lo, so hi - 1 does not wrap.
+    var least = lo
+    var most = hi - 1
+    comptime if dt == DType.uint64:
+        least = max(least, 0)
+    else:
+        least = max(least, Int(Scalar[dt].MIN_FINITE))
+        most = min(most, Int(Scalar[dt].MAX_FINITE))
+    if least > most:
+        return False
+    var src = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=address)
+    var low = Scalar[dt](least)
+    var high = Scalar[dt](most)
     if count < 2 * HOST_MIN_TASK_WORK:
         for i in range(count):  # admitted codes: a small vector, one task
             var v = src.unsafe_load(i)
-            if v < low or v >= high:
+            if v < low or v > high:
                 return False
         return True
     var tasks = host_predict_task_count_work(count, count)
@@ -236,7 +264,7 @@ def admitted_codes_in_range(address: Int, count: Int, lo: Int, hi: Int) -> Bool:
         var fits = True
         for i in range(first, last):  # admitted codes: this task's words
             var v = src.unsafe_load(i)
-            if v < low or v >= high:
+            if v < low or v > high:
                 fits = False
         if not fits:
             flag_ptr.unsafe_store(t, UInt8(0))
