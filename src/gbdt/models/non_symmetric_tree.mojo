@@ -48,6 +48,9 @@ from gbdt.gpu_data.gpu_structures import TTreeNode
 from gbdt.methods.helpers import SPLIT_VALUE_ONE, SPLIT_VALUE_ZERO
 from gbdt.models.oblivious_model import TBinarySplit
 
+#: (w463) `visit_bins`'s refusal of subtree sizes that point past the node array or make the walk revisit nodes
+comptime _SUBTREE_REFUSAL = "the tree's subtree sizes point outside its nodes or revisit a node; the model text is damaged"
+
 
 @fieldwise_init
 struct TVisitedLeaf(Copyable, Movable):
@@ -156,6 +159,13 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
 
         var unwind = False
         var prev = 0
+        # SAFE INPUT (w463): a loaded tree's subtree sizes are untrusted. In a
+        # tree whose sizes add up every node is pushed once, so a push past
+        # the node array or more pushes than nodes (sizes that make the walk
+        # revisit nodes and grow without bound) is refused: one inline compare
+        # per push, no call, nothing on the error-free path but the count.
+        var n_nodes = len(self.nodes)
+        var pushed = 1
 
         while len(nodes) > 0:
             var current = nodes[len(nodes) - 1]
@@ -176,7 +186,11 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                         out.append(TVisitedLeaf(current_path.copy(), bin_cursor))
                         bin_cursor += 1
                     else:
-                        nodes.append(current + Int(node.left_subtree))
+                        var right = current + Int(node.left_subtree)
+                        pushed += 1
+                        if right >= n_nodes or pushed > n_nodes:
+                            raise Error(_SUBTREE_REFUSAL)
+                        nodes.append(right)
                         unwind = False
                         continue
                 prev = current
@@ -192,6 +206,9 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                 current_path.directions.append(SPLIT_VALUE_ZERO)
 
                 if node.left_subtree != UInt16(1):
+                    pushed += 1
+                    if current + 1 >= n_nodes or pushed > n_nodes:
+                        raise Error(_SUBTREE_REFUSAL)
                     nodes.append(current + 1)
                 else:
                     out.append(TVisitedLeaf(current_path.copy(), bin_cursor))
@@ -209,6 +226,9 @@ struct TNonSymmetricTreeStructure(Copyable, Movable):
                         prev = current
                         _ = nodes.pop()
                     else:
+                        pushed += 1
+                        if current + 1 >= n_nodes or pushed > n_nodes:
+                            raise Error(_SUBTREE_REFUSAL)
                         nodes.append(current + 1)
 
         return out^

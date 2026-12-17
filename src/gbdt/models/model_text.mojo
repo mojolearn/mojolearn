@@ -842,6 +842,11 @@ def load_model_text(text: String) raises -> TrainedModel:
             elif kind == String("features"):
                 if header_seen != 1:
                     raise Error("`features` must follow `format`")
+                # SAFE INPUT (w463): every record's field count is proven by
+                # one compare before its first field is read (a short line
+                # read past the end of its field list)
+                if len(t) != 3:
+                    raise Error("a `features` record has 3 fields")
                 n_features = Int(t[1])
                 n_flags = Int(t[2])
                 if n_features < 0:
@@ -855,11 +860,15 @@ def load_model_text(text: String) raises -> TrainedModel:
             elif kind == String("trees"):
                 if header_seen != 2:
                     raise Error("`trees` must follow `features`")
+                if len(t) != 2:
+                    raise Error("a `trees` record has 2 fields")
                 n_trees = Int(t[1])
                 header_seen = 3
             elif kind == String("losses"):
                 if header_seen != 3:
                     raise Error("`losses` must follow `trees`")
+                if len(t) != 2:
+                    raise Error("a `losses` record has 2 fields")
                 n_losses = Int(t[1])
                 header_seen = 4
             elif kind == String("bias"):
@@ -878,6 +887,8 @@ def load_model_text(text: String) raises -> TrainedModel:
             elif kind == String("ctr_columns"):
                 if header_seen != 4:
                     raise Error("`ctr_columns` must follow `losses`")
+                if len(t) != 2:
+                    raise Error("a `ctr_columns` record has 2 fields")
                 ctr_column_count = Int(t[1])
             elif kind == String("tensor_ctr_registry"):
                 if len(t) != 3 or tensor_registry_first != -1:
@@ -893,6 +904,8 @@ def load_model_text(text: String) raises -> TrainedModel:
             elif kind == String("feature"):
                 if header_seen != 4:
                     raise Error("a `feature` record before the header ended")
+                if len(t) < 12:
+                    raise Error("a `feature` record has at least 12 fields")
                 if Int(t[1]) != features_seen:
                     raise Error(
                         "features must arrive in order: expected "
@@ -1038,6 +1051,8 @@ def load_model_text(text: String) raises -> TrainedModel:
             elif kind == String("ctr_entry"):
                 if len(ctr_columns) == 0:
                     raise Error("a `ctr_entry` before any `ctr_table`")
+                if len(t) < 3:
+                    raise Error("a `ctr_entry` record has at least 3 fields")
                 var last = len(ctr_columns) - 1
                 if Int(t[1]) != ctr_columns[last]:
                     raise Error(
@@ -1066,6 +1081,8 @@ def load_model_text(text: String) raises -> TrainedModel:
                     ctr_counts[last].append(Int(t[3 + k]))
                 ctr_entries_seen[last] += 1
             elif kind == String("tree"):
+                if len(t) != 8:
+                    raise Error("a `tree` record has 8 fields")
                 if Int(t[1]) != trees_seen:
                     raise Error(
                         "trees must arrive in order: expected "
@@ -1093,13 +1110,14 @@ def load_model_text(text: String) raises -> TrainedModel:
             elif kind == String("ntree"):
                 # the NON-SYMMETRIC shape (DEVIATION 259). `add_non_symmetric_
                 # model` is what refuses a file that mixes the two shapes.
+                # (w463) the field count first: `t[1]` was read before it
+                if len(t) != 8:
+                    raise Error("an `ntree` record has 8 fields")
                 if Int(t[1]) != trees_seen:
                     raise Error(
                         "trees must arrive in order: expected "
                         + String(trees_seen) + ", got " + String(t[1])
                     )
-                if len(t) != 8:
-                    raise Error("an `ntree` record has 8 fields")
                 _expect(t, 2, String("nodes"), String("ntree"))
                 _expect(t, 4, String("dim"), String("ntree"))
                 _expect(t, 6, String("weights"), String("ntree"))
@@ -1127,8 +1145,17 @@ def load_model_text(text: String) raises -> TrainedModel:
                 is_ns.append(True)
                 trees_seen += 1
             elif kind == String("node"):
+                # (w463) the field count before any field, and a tree index
+                # below 0 refused as one past the trees (it indexed the
+                # per-tree lists from their end)
+                if len(t) != 7 and len(t) != 9:
+                    raise Error(
+                        "a `node` record has 7 fields, or 9 with"
+                        " `split_type take_bin`; this one has "
+                        + String(len(t))
+                    )
                 var ti = Int(t[1])
-                if ti >= trees_seen:
+                if ti < 0 or ti >= trees_seen:
                     raise Error("a `node` for tree " + String(ti)
                                 + " before its `ntree` record")
                 if not is_ns[ti]:
@@ -1152,12 +1179,7 @@ def load_model_text(text: String) raises -> TrainedModel:
                             + "'"
                         )
                     st = BIN_SPLIT_TAKE_BIN
-                elif len(t) != 7:
-                    raise Error(
-                        "a `node` record has 7 fields, or 9 with"
-                        " `split_type take_bin`; this one has "
-                        + String(len(t))
-                    )
+                # (w463) the 7-or-9 field count is proven at the record's head
                 var fid = Int(t[3])
                 var bin = Int(t[4])
                 var ls = Int(t[5])
@@ -1187,8 +1209,14 @@ def load_model_text(text: String) raises -> TrainedModel:
                 ].model_structure.split_types.append(Int32(st))
                 ns_nodes_seen[ti] += 1
             elif kind == String("split"):
+                if len(t) != 5 and len(t) != 7:
+                    raise Error(
+                        "a `split` record has 5 fields, or 7 with"
+                        " `split_type take_bin`; this one has "
+                        + String(len(t))
+                    )
                 var ti = Int(t[1])
-                if ti >= trees_seen:
+                if ti < 0 or ti >= trees_seen:
                     raise Error("a `split` for tree " + String(ti)
                                 + " before its `tree` record")
                 if is_ns[ti]:
@@ -1212,12 +1240,7 @@ def load_model_text(text: String) raises -> TrainedModel:
                             + "'"
                         )
                     st = BIN_SPLIT_TAKE_BIN
-                elif len(t) != 5:
-                    raise Error(
-                        "a `split` record has 5 fields, or 7 with"
-                        " `split_type take_bin`; this one has "
-                        + String(len(t))
-                    )
+                # (w463) the 5-or-7 field count is proven at the record's head
                 model.weak_models[ti].structure.splits.append(
                     TBinarySplit(
                         Int32(Int(t[3])), Int32(Int(t[4])), Int32(st)
@@ -1225,8 +1248,10 @@ def load_model_text(text: String) raises -> TrainedModel:
                 )
                 splits_seen[ti] += 1
             elif kind == String("leaf"):
+                if len(t) != 4:
+                    raise Error("a `leaf` record has 4 fields")
                 var ti = Int(t[1])
-                if ti >= trees_seen:
+                if ti < 0 or ti >= trees_seen:
                     raise Error("a `leaf` for tree " + String(ti)
                                 + " before its `tree` record")
                 if Int(t[2]) != leaves_seen[ti]:
@@ -1243,8 +1268,10 @@ def load_model_text(text: String) raises -> TrainedModel:
                     model.weak_models[ti].leaf_values.append(parse_f32(t[3]))
                 leaves_seen[ti] += 1
             elif kind == String("weight"):
+                if len(t) != 4:
+                    raise Error("a `weight` record has 4 fields")
                 var ti = Int(t[1])
-                if ti >= trees_seen:
+                if ti < 0 or ti >= trees_seen:
                     raise Error("a `weight` for tree " + String(ti)
                                 + " before its `tree` record")
                 if weights_declared[ti] == 0:
@@ -1267,6 +1294,8 @@ def load_model_text(text: String) raises -> TrainedModel:
                     model.weak_models[ti].leaf_weights.append(parse_f32(t[3]))
                 weights_seen[ti] += 1
             elif kind == String("loss"):
+                if len(t) != 3:
+                    raise Error("a `loss` record has 3 fields")
                 if Int(t[1]) != losses_seen:
                     raise Error(
                         "losses must arrive in order: expected "
@@ -1318,6 +1347,14 @@ def load_model_text(text: String) raises -> TrainedModel:
                     + String(ns_nodes_seen[t])
                 )
             var ns_bins = ns.bin_count()
+            # (w463) a declared dim whose leaf count cannot be formed (the
+            # product wrapped round to the count the file carries) is refused
+            # here, before the dim sizes any prediction buffer
+            if ns_bins > 0 and ns.dim > Int.MAX // ns_bins:
+                raise Error(
+                    "non-symmetric tree " + String(t) + " declared dim "
+                    + String(ns.dim) + ", more leaf values than a model holds"
+                )
             if leaves_seen[t] != ns_bins * ns.dim:
                 raise Error(
                     "non-symmetric tree " + String(t) + " needs "
@@ -1345,6 +1382,14 @@ def load_model_text(text: String) raises -> TrainedModel:
                 )
             continue
         # `dim` values per leaf; see the writer's note on the layout
+        # (w463) the dim is proven inside the leaf count's range before the
+        # product is formed (a dim near 2**63 >> depth wrapped it round)
+        if model.weak_models[t].dim > (Int.MAX >> depths[t]):
+            raise Error(
+                "tree " + String(t) + " declared dim "
+                + String(model.weak_models[t].dim)
+                + ", more leaf values than a model holds"
+            )
         var want_leaves = (1 << depths[t]) * model.weak_models[t].dim
         if model.weak_models[t].dim < 1:
             raise Error(
