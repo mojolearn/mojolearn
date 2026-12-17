@@ -29,6 +29,14 @@ from metrics.metrics_cluster_table import (
     CLUSTER_OP_ENTROPY,
     CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_SILHOUETTE, CLUSTER_OP_TRUSTWORTHINESS,
     cluster_pair_run, cluster_hcv_run, cluster_scalar_run, cluster_silhouette_run, cluster_trustworthiness_run,
+    cluster_slots_run,
+)
+from core.arena_prog_run import MetricRoute, MetricKeptInputs
+from metrics.metrics_fn_kept import fn_kept_open, fn_kept_codes, fn_kept_raw, fn_kept_signed, fn_kept_input
+from metrics.metrics_fn_labels import fn_union
+from metrics.slot_ops import (
+    MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_HCV, MS_ENTROPY, MS_KL, MS_SILHOUETTE,
+    MS_TRUST,
 )
 from metrics.metrics_exp_common_run import (
     cluster_request_run, contingency_dtype_code, CLU_CONTINGENCY, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB,
@@ -74,6 +82,77 @@ def _pair_op(op: Int) -> Int:
     return CLUSTER_OP_FOWLKES_MALLOWS
 
 
+def _ms_pair_op(op: Int) -> Int:
+    """The device-input kernel entry (metrics/slot_ops.mojo) of a label-pair score."""
+    if op == FN_RAND:
+        return MS_RAND
+    if op == FN_ADJUSTED_RAND:
+        return MS_ARI
+    if op == FN_MUTUAL_INFO:
+        return MS_MI
+    if op == FN_HOMOGENEITY:
+        return MS_HOMOG
+    if op == FN_COMPLETENESS:
+        return MS_COMPL
+    if op == FN_V_MEASURE:
+        return MS_V_MEASURE
+    if op == FN_HCV:
+        return MS_HCV
+    return MS_FM
+
+
+def _cluster_pair_kept(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: EntryRef, route: MetricRoute, t: Int,
+                       p: Int, n: Int, beta: Float64) raises -> Bool:
+    """`_cluster_pair` with its labels kept in the caller-held scope (`fn_kept_open` answered True): rand and
+    adjusted rand read the int32 words (`fn_kept_raw`: the caller's int32 buffer, or int64 labels' narrowed copy, kept
+    under the caller's buffer); the others the union codes over [0, k - 1] (`cluster_union_codes`), here each side's
+    codes over its own classes (`fn_lab`, the same order: the integers ascending) kept under the caller's buffer and
+    mapped through the side's class -> union table on the device. The answers written as `_cluster_pair` writes them;
+    False when no input was kept (the caller then runs the host-input form). Once per call."""
+    var kept = MetricKeptInputs()
+    var ms = _ms_pair_op(op)
+    var addrs = List[Int]()
+    var ints: List[Int] = [n]
+    var floats = List[Float64]()
+    var ca = FnLab(FnClasses(False), List[Int32](), 0)
+    var cb = FnLab(FnClasses(False), List[Int32](), 0)
+    if op == FN_RAND or op == FN_ADJUSTED_RAND:
+        var st = fn_kept_raw(route, a[FA_TRUE], q[FI_TRUE_DTYPE], t, n)
+        var sp = fn_kept_raw(route, a[FA_PRED], q[FI_PRED_DTYPE], p, n)
+        if st < 0 and sp < 0:
+            return False
+        kept.add(t, st, List[Int32]())
+        kept.add(p, sp, List[Int32]())
+        addrs = [t, p]
+    else:
+        # (the labels passed `fn_i32_labels` above: integers that fit int32, nothing for `fn_lab` to refuse)
+        ca = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "labels_true")
+        cb = fn_lab(a[FA_PRED], q[FI_PRED_DTYPE], n, "labels_pred")
+        var st = fn_kept_codes(route, a[FA_TRUE], q[FI_TRUE_DTYPE], ca.codes, n)
+        var sp = fn_kept_codes(route, a[FA_PRED], q[FI_PRED_DTYPE], cb.codes, n)
+        if st < 0 and sp < 0:
+            return False
+        var tu = List[Int32]()
+        var pu = List[Int32]()
+        var union = fn_union(ca.classes, cb.classes, tu, pu)
+        kept.add(Int(ca.codes.unsafe_ptr()), st, tu^)
+        kept.add(Int(cb.codes.unsafe_ptr()), sp, pu^)
+        addrs = [Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr())]
+        ints = [n, 0, union.count() - 1]
+        if op == FN_V_MEASURE or op == FN_HCV:
+            floats.append(f[FF_PARAM] if op == FN_HCV else beta)
+    var values = List[Float64]()
+    _ = cluster_slots_run(entry, ms, kept, addrs, ints, floats, List[Int](), values)
+    _ = len(kept.slots)
+    _ = len(ca.codes)  # read through their addresses above (a side not kept)
+    _ = len(cb.codes)
+    fn_scalar(a, FA_OUT0, values[0])
+    if op == FN_HCV:
+        fn_scalar(a, FA_OUT1, values[1])
+        fn_scalar(a, FA_OUT2, values[2])
+    return True
+
+
 def _cluster_pair(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """`_cluster_pair`: both label vectors as int32 (`_pair_i32`), beta (v_measure's, FF_PARAM: `float(beta)`; the
     schema refused a non-number), the table's typed run. mutual_info_score's contingency= and fowlkes_mallows_score's
@@ -91,6 +170,15 @@ def _cluster_pair(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                           "labels_pred", held_p)
     var beta = f[FF_PARAM] if op == FN_V_MEASURE else 1.0
     var entry = _table(a)
+    var route = fn_route(a, q)
+    if fn_kept_open(route):
+        # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU
+        # image the labels stay in the scope and the table's device-input form reads them (CLUSTER_OP_SLOTS: the
+        # same kernels on the same words); outside a scope nothing below runs
+        if _cluster_pair_kept(op, a, q, f, entry, route, t, p, n, beta):
+            _ = len(held_t)  # read through its address above
+            _ = len(held_p)
+            return 0
     if op == FN_HCV:
         var hcv = cluster_hcv_run(entry, t, p, n, f[FF_PARAM])
         fn_scalar(a, FA_OUT0, hcv[0])
@@ -117,9 +205,27 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var lo = Int(mcls_min_i32(words, n))
     var hi = Int(mcls_max_i32(words, n))
     var entry = _table(a)
-    # care-classical (2026-12-08): the one-call operations here and below (the two-phase LOAD / ON_LOADED / FREE is
-    # the Python door's GIL window; a C call holds none: no heap handle, one entry call, the same body and copies).
-    var value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, lab, 0, n, lo, hi)
+    # THE KEPT INPUTS (`_cluster_pair_kept`): the labels' int32 words kept in the caller-held scope, read by the
+    # table's device-input form (MS_ENTROPY, the same kernel); else the host-input operation, as before
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    if fn_kept_open(route):
+        var slot = fn_kept_raw(route, a[FA_TRUE], q[FI_TRUE_DTYPE], lab, n)
+        if slot >= 0:
+            kept.add(lab, slot, List[Int32]())
+    var value: Float64
+    if kept.active():
+        var values = List[Float64]()
+        var addrs: List[Int] = [lab]
+        var ints: List[Int] = [n, lo, hi]
+        _ = cluster_slots_run(entry, MS_ENTROPY, kept, addrs, ints, List[Float64](), List[Int](), values)
+        _ = len(kept.slots)
+        value = values[0]
+    else:
+        # care-classical (2026-12-08): the one-call operations here and below (the two-phase LOAD / ON_LOADED / FREE
+        # is the Python door's GIL window; a C call holds none: no heap handle, one entry call, the same body and
+        # copies).
+        value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, lab, 0, n, lo, hi)
     _ = len(held)  # read through its address above
     if f[FF_PARAM2] == 0.0:
         fn_scalar(a, FA_OUT0, value)
@@ -164,7 +270,26 @@ def _kl(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn kl_divergence: Q has a negative entry; pass probabilities that "
                     + "are all >= 0")
     var entry = _table(a)
-    var value = cluster_scalar_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0)
+    # THE KEPT INPUTS (`_cluster_pair_kept`): P and Q (the caller's float32, or the scope's kept conversion of them)
+    # kept in the caller-held scope, read by the table's device-input form (MS_KL, the same kernel)
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    if fn_kept_open(route):
+        var sp = fn_kept_input(route, pa, n)
+        var sq = fn_kept_input(route, qa, n)
+        if sp >= 0 or sq >= 0:
+            kept.add(pa, sp, List[Int32]())
+            kept.add(qa, sq, List[Int32]())
+    var value: Float64
+    if kept.active():
+        var values = List[Float64]()
+        var addrs: List[Int] = [pa, qa]
+        var ints: List[Int] = [n]
+        _ = cluster_slots_run(entry, MS_KL, kept, addrs, ints, List[Float64](), List[Int](), values)
+        _ = len(kept.slots)
+        value = values[0]
+    else:
+        value = cluster_scalar_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0)
     fn_scalar(a, FA_OUT0, value)
     return 0
 
@@ -200,7 +325,29 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
         scores = List[Float32](length=max(rows, 1), fill=Float32(0.0))
         sa = Int(scores.unsafe_ptr())
     var entry = _table(a)
-    var mean = cluster_silhouette_run(entry, a[FA_TRUE], Int(mapped.unsafe_ptr()), rows, cols, k, chunk, sa)
+    # THE KEPT INPUTS (`_cluster_pair_kept`): X (the caller's float32, or the scope's kept conversion) and the labels'
+    # signed codes (a fixed function of the caller's label words, kept under that buffer) in the caller-held scope,
+    # read by the table's device-input form (MS_SILHOUETTE, the same kernel); else the host-input operation
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    var codes_at = Int(mapped.unsafe_ptr())
+    if fn_kept_open(route):
+        var sx = fn_kept_input(route, a[FA_TRUE], rows * cols)
+        var sl = fn_kept_signed(route, a[FA_PRED], q[FI_PRED_DTYPE], codes_at, rows)
+        if sx >= 0 or sl >= 0:
+            kept.add(a[FA_TRUE], sx, List[Int32]())
+            kept.add(codes_at, sl, List[Int32]())
+    var mean: Float64
+    if kept.active():
+        var values = List[Float64]()
+        var addrs: List[Int] = [a[FA_TRUE], codes_at]
+        var ints: List[Int] = [rows, cols, k, chunk, 0]
+        var outs: List[Int] = [sa]
+        _ = cluster_slots_run(entry, MS_SILHOUETTE, kept, addrs, ints, List[Float64](), outs, values)
+        _ = len(kept.slots)
+        mean = values[0]
+    else:
+        mean = cluster_silhouette_run(entry, a[FA_TRUE], codes_at, rows, cols, k, chunk, sa)
     _ = len(mapped)  # read through its address above
     _ = len(scores)
     _ = len(held)
@@ -219,7 +366,26 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
     if batch < 1:
         raise Error("ValueError: mojolearn trustworthiness: batch_size must be at least 1, got " + String(batch))
     var entry = _table(a)
-    var value = cluster_trustworthiness_run(entry, a[FA_TRUE], a[FA_PRED], q[FI_N], q[FI_COLS], q[FI_D], q[FI_K],
+    # THE KEPT INPUTS (`_cluster_pair_kept`): X kept in the caller-held scope, read in place by the table's
+    # device-input form (MS_TRUST: the same rank sum and closed form); X_embedded stays the host words the embedded
+    # k-NN uploads, as in the host-input operation
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    # (X_embedded lent at X's own address would be found as X's slot: then nothing is kept)
+    if a[FA_PRED] != a[FA_TRUE] and fn_kept_open(route):
+        var sx = fn_kept_input(route, a[FA_TRUE], q[FI_N] * q[FI_COLS])
+        if sx >= 0:
+            kept.add(a[FA_TRUE], sx, List[Int32]())
+    var value: Float64
+    if kept.active():
+        var values = List[Float64]()
+        var addrs: List[Int] = [a[FA_TRUE], a[FA_PRED]]
+        var ints: List[Int] = [q[FI_N], q[FI_COLS], q[FI_D], q[FI_K], batch, 0]
+        _ = cluster_slots_run(entry, MS_TRUST, kept, addrs, ints, List[Float64](), List[Int](), values)
+        _ = len(kept.slots)
+        value = values[0]
+    else:
+        value = cluster_trustworthiness_run(entry, a[FA_TRUE], a[FA_PRED], q[FI_N], q[FI_COLS], q[FI_D], q[FI_K],
                                             batch)
     fn_scalar(a, FA_OUT0, value)
     return 0
@@ -254,8 +420,19 @@ def _cluster_run(a: FnWords, q: FnWords, program: Int, ca: FnLab, cb: FnLab, has
     var kb = cb.classes.count()
     if ka * kb > CLU_MAX_CELLS:
         raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
-    cluster_request_run(fn_route(a, q), program, Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr()), q[FI_N], ka,
-                        kb, has_eps, eps, method, List[Int](), value, array)
+    # THE KEPT INPUTS (metrics/metrics_fn_kept.mojo, 2026-12-17): each clustering's codes over its own classes (the
+    # program's inputs as they are) kept under the caller's label buffer in the caller-held scope; the run finds
+    # them by their addresses (core/arena_prog_run.mojo MetricKeptInputs). Outside a scope the one test
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    if fn_kept_open(route):
+        var sa = fn_kept_codes(route, a[FA_TRUE], q[FI_TRUE_DTYPE], ca.codes, ca.n)
+        var sb = fn_kept_codes(route, a[FA_PRED], q[FI_PRED_DTYPE], cb.codes, cb.n)
+        kept.add(Int(ca.codes.unsafe_ptr()), sa, List[Int32]())
+        kept.add(Int(cb.codes.unsafe_ptr()), sb, List[Int32]())
+    cluster_request_run(route.with_kept(kept), program, Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr()),
+                        q[FI_N], ka, kb, has_eps, eps, method, List[Int](), value, array)
+    _ = len(kept.slots)  # the run reads it through the route above
     _ = len(ca.codes)  # read through its address above
     _ = len(cb.codes)
 
@@ -350,8 +527,17 @@ def _cluster_score(a: FnWords, q: FnWords, db: Bool) raises -> Int:
     if not (1 < k and k < n):
         raise Error("ValueError: Number of labels is " + String(k) + ". Valid values are 2 to n_samples - 1 (inclusive)")
     var score: Array[Float64, 1] = [0.0]
-    cluster_request_run(fn_route(a, q), CLU_DB if db else CLU_CH, a[FA_TRUE], Int(lab.codes.unsafe_ptr()), n, d, k,
-                        False, 0.0, 0, List[Int](), Int(score.unsafe_ptr()), 0)
+    # THE KEPT INPUTS (`_cluster_run`): X (the caller's float32, or the scope's kept conversion) and the labels' codes
+    # over their own classes kept in the caller-held scope, found by the run by their addresses
+    var route = fn_route(a, q)
+    var kept = MetricKeptInputs()
+    if fn_kept_open(route):
+        kept.add(a[FA_TRUE], fn_kept_input(route, a[FA_TRUE], n * d), List[Int32]())
+        kept.add(Int(lab.codes.unsafe_ptr()), fn_kept_codes(route, a[FA_PRED], q[FI_PRED_DTYPE], lab.codes, n),
+                 List[Int32]())
+    cluster_request_run(route.with_kept(kept), CLU_DB if db else CLU_CH, a[FA_TRUE], Int(lab.codes.unsafe_ptr()), n,
+                        d, k, False, 0.0, 0, List[Int](), Int(score.unsafe_ptr()), 0)
+    _ = len(kept.slots)  # the run reads it through the route above
     _ = len(lab.codes)  # read through its address above
     fn_scalar(a, FA_OUT0, score[0])
     _ = score
