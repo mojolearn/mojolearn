@@ -2861,12 +2861,10 @@ def _method_name_of(e: SchemaEstimator, operation: Int, query: Int) -> String:
 def member_host_no_method(record: MemberSchemaRecord, operation: Int, query: Int) raises -> String:
     """THE REFUSAL OF A METHOD THE STATE'S CLASS DOES NOT HAVE, the one sentence of every site that finds no schema
     method of (`operation`, `query`) for a state made by name: Python's attribute-lookup words ("AttributeError:
-    'MaxPool2d' object has no attribute 'pin_weights'", "AttributeError: 'HostForest' object has no attribute
-    'predict_proba'"), naming the class the caller made (`MemberSchemaRecord.user_class`: HostForest for the saved
-    RandomForest* / ExtraTrees* state its construction made). The method's name, first found first:
-    1. the caller's class's own method of (`operation`, `query`) when another class's construction made the state:
-       the adapter found the call in THAT class's table (HostForest lists predict_proba; a regressor forest has none),
-       so its name is the method the user called;
+    'MaxPool2d' object has no attribute 'pin_weights'", "AttributeError: 'RandomForestRegressor' object has no
+    attribute 'predict_proba'"), naming the class the caller made (`MemberSchemaRecord.user_class`). The method's
+    name, first found first (step 1, the method of another class whose construction made the state, went with
+    HostForest and `made_as`, 2026-12-17):
     2. a family whose classes share one query numbering (rt-cnn, C smoke cfcc7709c5 p3nncnn :728, :797: the CNN
        layers' set_weights / pin_weights are Conv2d's and Conv1d's, query 4 / 9): the neighbouring classes of the
        same family (the table keeps a family's classes together), for a query method (`query` >= 0) only;
@@ -5074,6 +5072,21 @@ def _made_values(e: SchemaEstimator, made_e: SchemaEstimator, keys: List[String]
             record.keys.append(String("device"))
             record.values.append(values[k].copy())
             break
+    # 1a (audit post091a, 2026-12-17). GradientBoosting.from_text's `loss` packs no word of its own (its text hook,
+    # gbdt/gbdt_schema.mojo `gbdt_text_model_hook`, packs the admitted loss into the kind-6 words the booster reads),
+    # so 1b below never carried it: the made GradientBoosting answered get_params()['loss'] with the default 'RMSE',
+    # and its save wrote loss 'RMSE' for a Logloss or MultiClass model (gbdt/archive_member_gbdt.mojo `_loss_text`
+    # reads the record), whose load_model then refused predict_proba. The hook admitted the text as one of the class's
+    # losses, so it is the constructed class's own `loss`. One name compare for every other named constructor.
+    # A model text carries no feature importances: feature_importances_ is absent (AttributeError, as the deleted
+    # HostGBDT refused it, and as a loaded file without them is), never an empty array; a later fit clears the mark.
+    if e.name == "GradientBoosting.from_text":
+        for k in range(len(keys)):  # small-loop(the named constructor's named values)
+            if keys[k] == "loss" and values[k].kind == SCHEMA_VALUE_TEXT:
+                record.keys.append(String("loss"))
+                record.values.append(values[k].copy())
+                break
+        record.absent_attributes.append(String("feature_importances_"))
     # 1b. a constructor value that packs THE SAME NEW WORDS as a parameter of the constructed class (same pack form and
     # word: the member reads them as that parameter) is that parameter, under its name: from_pretrained's `embeddings`
     # (matrix words 6) is Embedding's `weight`, its padding_idx and plan Embedding's own

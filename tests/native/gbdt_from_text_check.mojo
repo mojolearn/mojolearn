@@ -32,7 +32,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from mojo_api.values import SchemaValue
 from native.parity_a_public import linked_cpu
-from mojo_api.member import named_text, named_int, named_none
+from mojo_api.member import Member, named_text, named_int, named_none
 from mojo_api.estimators_generated import GradientBoosting
 
 comptime _ROWS = 12
@@ -142,6 +142,30 @@ def test_gbdt_from_text_multiclass() raises:
 
 def test_gbdt_from_text_one_vs_all() raises:
     _check_loss(String("MultiClassOneVsAll"), False)
+
+
+def test_gbdt_from_text_keeps_its_loss() raises:
+    """Audit post091a: the made GradientBoosting answers get_params()['loss'] with the loss it was made from (it
+    answered the default 'RMSE', so its save wrote loss RMSE for a MultiClass model and the loaded model refused
+    predict_proba); its model file, loaded again, is a MultiClass model; it has no
+    feature_importances_ (a model text carries none: AttributeError, not an empty array). Planted faults this
+    catches: dropping the loss copy in core/member_host_door.mojo `_made_values` (step 1a), or the absent mark."""
+    var model = _fitted(String("MultiClass"))
+    var dim = len(model.predict(_x(), _ROWS, _COLS)) // _ROWS
+    var made = _from_text(String("MultiClass"), model.model_(), dim, Optional[Int](_CLASSES))
+    var loss = made.member.get_param(String("loss"))
+    require(loss.text == "MultiClass", "from_text get_params()['loss'] is '" + loss.text + "', made with MultiClass")
+    var refused = String("")
+    try:
+        _ = made.feature_importances_()
+    except problem:
+        refused = String(problem)
+    require(refused.startswith("AttributeError") and refused.find("feature_importances_") >= 0,
+            "from_text feature_importances_ is not absent: got '" + refused + "'")
+    var loaded = Member.load(made.member.save())
+    var saved_loss = loaded.get_param(String("loss"))
+    require(saved_loss.text == "MultiClass", "the saved from_text model loads with loss '" + saved_loss.text
+            + "', made with MultiClass")
 
 
 def test_gbdt_from_text_device_obeyed() raises:

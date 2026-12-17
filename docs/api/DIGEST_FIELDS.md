@@ -24,8 +24,10 @@ private fields a row names), under the class name followed by `#training`.
   value not None, plus the private fitted fields listed (a listed name the model does not hold is passed over).
 - **own walk**: the class is hashed by its own compiled walk, described in the row.
 - A class shown as `module.Class` is public under that submodule only (`mojolearn.module.Class`).
-- A CPU twin of a class (a `Host*` class, what `host_model` loads) is hashed as that class: same name, same
-  fields, same digest.
+- A model made on the CPU (`device="cpu"`, or `load_model(path, device="cpu")`) is the same class with the same
+  fields as on a GPU, so it has the same digest. A model made by a named constructor (`from_arrays`, `from_text`,
+  `for_inference`) is hashed as the class it makes; `model_sha256`, `n_trees`, `approx_dim_` and GradientBoosting's
+  `n_classes_` are not hashed again (they are read off the model arrays or text, which are).
 - Public names no class hashes (they record how a call ran, not what was fitted): `input_copied_`, `fortran_copied_`, `last_shards_`, `used_query_tile_`, `n_candidate_distances_`, `grad_weight_`, `grad_bias_`, `grad_weight_r_`, `scorer_`, `fit_loop_`, `h_last_`, `k_last_`, `v_last_`, `theta_last_`, `n_boruvka_rounds_`.
 - The training record (`training_digest_` only): `n_iter_`, `t_`, `n_steps_`, `n_batch_iter_`, `epochs_run_`, `best_epoch_`, `best_iteration_`, `num_batches_tracked_`, `iterations_`, `n_evaluations_`, `score_`, `log_likelihood_`, `log_likelihood_null_`, `AIC_`, `BIC_`, `AIC_partial_`, `concordance_index_`, `loss_`, `loss_curve_`, `losses_`, `validation_loss_curve_`, `validation_scores_`, `best_loss_`, `best_validation_score_`, `training_loss_`, `error_`, `reconstruction_err_`, `objective_`, `dual_gap_`, `kl_divergence_`, `stress_`, `lower_bound_`, `converged_`, `stopped_early_`, `retcode_`, `info_`, `sse_`, `criterion_`, `log_marginal_likelihood_value_`, `validation_curve_`, `n_epochs_`, `history_`, `optimizer_m_`, `optimizer_v_`, `optimizer_runs_`, `optimizer_w_`, `cv_results_`, `best_score_`, `scores_`, `coefs_paths_`, `mse_path_`.
 - Fit-only settings a save schema's digest leaves out: `_hp_cache_size`, `_hp_max_iter`, `_hp_nochange_steps`, `_hp_tol`, `_n_init`, `cache_size`, `init_params`, `max_iter`, `maxiter`, `nochange_steps`, `query_tile`, `reg_covar`, `tol`.
@@ -142,7 +144,6 @@ private fields a row names), under the class name followed by `#training`.
 | `LabelEncoder` | public fitted attributes | every public fitted attribute; plus `_classes`, `_cats` |
 | `LabelPropagation` | public fitted attributes | every public fitted attribute; plus `_classical_raw_graph`; parameters `kernel`, `gamma`, `n_neighbors` |
 | `LabelSpreading` | public fitted attributes | every public fitted attribute; plus `_classical_raw_graph`; parameters `kernel`, `gamma`, `n_neighbors` |
-| `LanguageModelInference` | own walk | the trainer's digest_ walk over its float32 parameters and shape (one digest for a trained model and its CPU inference) |
 | `Lars` | public fitted attributes | every public fitted attribute |
 | `Lasso` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `coef`, `intercept`, `hyper`, `meta` |
 | `LassoCV` | public fitted attributes | every public fitted attribute |
@@ -240,7 +241,7 @@ private fields a row names), under the class name followed by `#training`.
 | `Sequential` | public fitted attributes | every public fitted attribute; plus `_layers`, `_sample_shape`, `_fit_loss`, `_y_1d`; `training_digest_` also `_fit_state`, `_curve`, `_fit_batch`, `_fit_shuffle`, `_target`, `_param_groups` |
 | `SimpleImputer` | public fitted attributes | every public fitted attribute; plus `_fill`, `_keep`, `_indicator` |
 | `SkewedChi2Sampler` | public fitted attributes | every public fitted attribute; plus `_random_weights`; parameters `skewedness` |
-| `SmallByteLanguageModelTrainer` | own walk | `parameters` (float32) and `shape` (the nine model dimensions and the chunked-head word); training_digest_: `completed_steps`, `m`, `v` |
+| `SmallByteLanguageModelTrainer` | own walk | `parameters` (float32) and `shape` (the nine model dimensions and the chunked-head word), the same for a trainer and a model made by `for_inference`; training_digest_ (a trainer only): `completed_steps`, `m`, `v` |
 | `SparseCoder` | public fitted attributes | every public fitted attribute; parameters `transform_algorithm`, `transform_n_nonzero_coefs`, `transform_alpha`, `split_sign`, `positive_code`, `transform_max_iter` |
 | `SparsePCA` | public fitted attributes | every public fitted attribute; parameters `ridge_alpha` |
 | `SparseRandomProjection` | public fitted attributes | every public fitted attribute; plus `_rp_components` |

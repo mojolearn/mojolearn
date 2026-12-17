@@ -27,7 +27,6 @@ int32 / float64 element by its C-order index (the old `_archive_exact`
 reordered a Fortran member of rank >= 2 to C order before any element read).
 """
 from std.memory import bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_fields import native_archive_field_index  # lane untangle-front: moved out of glm/ unchanged
@@ -72,7 +71,8 @@ def archive_escaped(text: String) -> String:
     return text.replace(archive_mark(), archive_mark() + "U" + archive_mark())
 
 
-# `_archive_gbdt_parse`: core/native_archive_gbdt_text.mojo (lane split-seams-b: moved unchanged with its callers)
+# (`_archive_gbdt_parse` moved to gbdt/native_archive_gbdt_text.mojo, lane split-seams-b; deleted 2026-12-17 with its
+# one caller, HostGBDT.from_file's reader)
 
 
 def archive_repr_float(value: Float64) -> String:
@@ -377,67 +377,9 @@ comptime ARCHIVE_MODE_FAST = 1        # flags: the saved numeric_mode, when the 
 comptime ARCHIVE_MODE_IDENTICAL = 2
 
 
-def native_archive_forest_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                               groves: Bool, classifier: Bool) raises -> NativeArchivePlan:
-    """`HostForest.from_file` / `host_model` of a forest file (the old
-    `host_archive_forest`, from its groves mode check to its device read):
-    `classifier` is the saving estimator's registered kind (the adapter's
-    one table lookup, made first as before)."""
-    var plan = NativeArchivePlan()
-    if groves:
-        var mode = archive_text_points(members, "numeric_mode", numpy, print_mode)
-        # fast-kernels (2026-12-07): a `fast` library pools groves too
-        # (ensemble/forest_inference_pool.mojo, the seam kernels, opened in
-        # fast by fast-refusals), so it reads a groves archive saved under
-        # its own word as well. The identical library keeps its rule.
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-            if not archive_folded_is(mode, "identical"):
-                raise Error("parallel_groves archives must be saved under numeric_mode='identical'")
-        else:
-            if not (archive_folded_is(mode, "identical") or archive_folded_is(mode, "fast")):
-                raise Error("parallel_groves archives must be saved under numeric_mode='identical' or 'fast'")
-    var meta = archive_exact(members, "meta", "<i8")
-    if archive_rank(members[meta]) != 1 or members[meta].layout.count < 3:
-        raise Error("saved forest metadata must hold at least three fields")
-    var features = archive_i64(members[meta], 0)
-    var trees = archive_i64(members[meta], 1)
-    var outputs = archive_i64(members[meta], 2)
-    if features < 1 or trees < 1 or outputs < 1:
-        raise Error("saved forest features, trees and outputs must be positive")
-    var colid = archive_exact(members, "colid", "<i4")
-    var nodes = members[colid].layout.count
-    # `colid.order != "C"`: a one-dimensional member saved Fortran-flagged keeps that order.
-    if archive_rank(members[colid]) != 1 or members[colid].layout.fortran or nodes < trees:
-        raise Error("saved forest column array does not match its tree count")
-    var offsets = archive_count(members, "offsets", "<i4", trees + 1, True)
-    var thresholds = archive_count(members, "quesval", "<f4", nodes, True)
-    var left = archive_count(members, "left_child", "<i4", nodes, True)
-    var leaves = archive_exact(members, "leaves", "<f4")
-    var leaf_count = members[leaves].layout.count
-    if archive_rank(members[leaves]) != 1 or leaf_count // outputs != nodes or leaf_count % outputs != 0:
-        raise Error("saved forest leaves do not match its nodes and outputs")
-    if archive_i32(members[offsets], 0) != 0 or archive_i32(members[offsets], trees) != nodes:
-        raise Error("saved forest offsets do not cover its node array")
-    var classes = native_archive_field_index(members, "classes")
-    var labels = -1
-    if classes >= 0:
-        labels = archive_class_count(members, classes, numpy)
-    if classifier and (labels < 0 or labels != outputs):
-        raise Error("saved forest classifier must carry num_outputs classes")
-    if not classifier and outputs != 1:
-        raise Error("saved forest regressor must carry one output")
-    plan.blocks = [offsets, colid, thresholds, left, leaves, classes, native_archive_field_index(members, "device")]
-    plan.ints = [features, trees, outputs]
-    return plan^
-
-
-def native_archive_forest_device(members: List[NativeArchiveDecoded], plan: NativeArchivePlan, numpy: Bool,
-                                 print_mode: Int) raises:
-    """The file's `device` member, read for its refusal only, after the
-    adapter's binding checks and allocation (the old `host_archive_forest`'s
-    order; lane ARCH2 moved it out of the plan, where it ran before them)."""
-    if plan.blocks[ARCHIVE_FOREST_DEVICE] >= 0:
-        _ = archive_text_points(members, "device", numpy, print_mode)
+# (native_archive_forest_plan and native_archive_forest_device, HostForest.from_file's and host_model's reader of a
+# forest file, deleted 2026-12-17 with those names, audit post091a: load_model reads a forest file through
+# native_archive_public_forest_plan below.)
 
 
 def native_archive_public_forest_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
@@ -524,45 +466,9 @@ def _gbdt_optional_tail(members: List[NativeArchiveDecoded], mut plan: NativeArc
     plan.blocks.append(importances)
 
 
-def native_archive_text_check(members: List[NativeArchiveDecoded], name: String, numpy: Bool,
-                              print_mode: Int) raises:
-    """`_archive_string(arrays, name)` for its refusals only: HostGBDT's
-    loader read the loss before it looked the saving class up in the
-    connected loss table (a KeyError there; lane ARCH2 restored that order)."""
-    _ = archive_text_points(members, name, numpy, print_mode)
-
-
-def native_archive_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                             estimator: String, losses: List[String], any_loss: Bool) raises -> NativeArchivePlan:
-    """`HostGBDT.from_file` / `host_model`, first part (the old
-    `host_archive_gbdt` up to the model text's decode): the loss against the
-    losses the saving class writes (`any_loss`: the class names none), meta
-    and bias, the model text member. `texts[0]` is the loss."""
-    var plan = NativeArchivePlan()
-    var loss = archive_text(members, "loss", numpy, print_mode)
-    if not any_loss:
-        var known = False
-        for name in losses:  # small-loop(losses): the class's saved losses
-            known = known or name == loss
-        if not known:
-            # `estimator` is the saved estimator text: shown through its mark, as the loss.
-            raise Error("mojolearn: a " + archive_text_shown("estimator") + " archive with loss "
-                        + archive_text_shown("loss") + "; that class saves "
-                        + archive_join(losses, ", ") + " only, the file is corrupt")
-    var meta = archive_exact(members, "meta", "<i8")
-    if archive_rank(members[meta]) != 1 or members[meta].layout.count < 3:
-        raise Error("saved gradient boosting metadata needs at least three fields")
-    var bias = archive_exact(members, "bias", "<f8")
-    if members[bias].layout.count < 1:
-        raise Error("saved gradient boosting bias is empty")
-    var model = archive_exact(members, "model", "<u1")
-    plan.blocks = [model, meta, bias]
-    plan.texts = [loss]
-    return plan^
-
-
-# `native_archive_gbdt_text_plan`: core/native_archive_gbdt_text.mojo (lane split-seams-b: it parses the model text
-# with the gbdt code, which this shared reader does not import)
+# (native_archive_text_check, native_archive_gbdt_plan and gbdt/native_archive_gbdt_text.mojo's
+# native_archive_gbdt_text_plan, HostGBDT.from_file's and host_model's reader of a GBDT file, deleted 2026-12-17 with
+# those names, audit post091a: load_model reads a GBDT file through native_archive_public_gbdt_plan below.)
 
 
 def native_archive_public_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
@@ -1502,61 +1408,10 @@ def native_archive_gpr_class(members: List[NativeArchiveDecoded], mut plan: Nati
     plan.flags = archive_mode(members, numpy, print_mode)
 
 
-# ---- isolation forest (IsolationForest load `mojolearn-iforest-1` / `-2`; host_model of `-1`) ----
+# ---- isolation forest (IsolationForest load `mojolearn-iforest-1` / `-2`) ----
 # ints: the eleven saved ints; reals: the four saved reals; blocks: x, or the five forest members.
-
-def native_archive_iforest_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                ancestry: ArchiveClass) raises -> NativeArchivePlan:
-    """host_model of an IsolationForest file (the old `host_archive_iforest`, in
-    its order): ints (11) and reals (4), the knob checks, x, the saving
-    class, the mode."""
-    var plan = NativeArchivePlan()
-    var meta = archive_count(members, "ints", "<i8", 11, True)
-    var reals = archive_count(members, "reals", "<f8", 4, True)
-    var words = _archive_words_i64(members[meta])
-    var values = _archive_words_f64(members[reals])
-    var trees = words[0]
-    var samples_mode = words[1]
-    var samples_int = words[2]
-    var depth = words[3]
-    var features_mode = words[4]
-    var features_int = words[5]
-    var bootstrap = words[6]
-    var seed = words[7]
-    var auto_contamination = words[8]
-    var nf = words[9]
-    var samples_frac = values[0]
-    var features_frac = values[1]
-    var contamination = values[2]
-    if (samples_mode < 0 or samples_mode > 2 or features_mode < 0 or features_mode > 1 or bootstrap < 0
-            or bootstrap > 1 or auto_contamination < 0 or auto_contamination > 1):
-        raise Error("IsolationForest archive carries an unknown knob mode")
-    if trees < 1:
-        raise Error("IsolationForest n_estimators must be at least one")
-    if samples_mode == 1 and samples_int <= 0:
-        raise Error("IsolationForest integer max_samples must be positive")
-    if samples_mode == 2 and not (samples_frac > 0.0 and samples_frac <= 1.0):
-        raise Error("IsolationForest fractional max_samples must be in (0, 1]")
-    if depth != -1 and depth < 1:
-        raise Error("IsolationForest max_depth must be None or positive")
-    if features_mode == 1 and features_int < 1:
-        raise Error("IsolationForest integer max_features must be positive")
-    if features_mode == 0 and not (features_frac > 0.0 and features_frac <= 1.0):
-        raise Error("IsolationForest fractional max_features must be in (0, 1]")
-    if auto_contamination == 0 and not (contamination > 0.0 and contamination <= 0.5):
-        raise Error("IsolationForest contamination must be auto or in (0, .5]")
-    if seed < 0 or seed > 4294967295:
-        raise Error("IsolationForest random_state must fit uint32")
-    var x = archive_exact(members, "x", "<f4")
-    ref xs = members[x].layout.shape
-    if len(xs) != 2 or xs[1] != nf or xs[0] < 1:
-        raise Error("IsolationForest saved training shape does not match its features")
-    archive_ancestry(members, ancestry, numpy, print_mode)
-    plan.flags = archive_mode(members, numpy, print_mode)
-    plan.blocks = [x]
-    plan.ints = words^
-    plan.reals = values^
-    return plan^
+# (native_archive_iforest_plan, host_model's reader of an IsolationForest file, had no caller left; deleted
+# 2026-12-17 with host_model, audit post091a.)
 
 
 def native_archive_public_iforest_plan(members: List[NativeArchiveDecoded]) raises -> NativeArchivePlan:
