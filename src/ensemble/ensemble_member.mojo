@@ -2032,8 +2032,9 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var seeded_folds: Int
     var seeded_block: Int
     # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE; `MetaPlanSlot.seed_specs`, empty: no stream
-    # below): the specs and streams the plan entry lists, where THIS fit takes its nested fits' seeds (`_seed_fit_begin`)
-    # and, per plan of `plans` after `_expand`, the nested plan it is a fit of (empty: plan u is nested plan u)
+    # below): the specs and streams the plan entry lists, where THIS fit takes its nested fits' seeds
+    # (`_seed_fit_begin`) and, per plan of `plans` after `_expand`, the nested plan it is a fit of (empty: plan u is
+    # nested plan u)
     var seed_specs: List[SeedSpec]
     var seed_streams: List[Int]
     var seed_source: SeedSource
