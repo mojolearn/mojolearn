@@ -1632,10 +1632,9 @@ def tns_admit[E: Exec & Movable & Deinitable](
         return
     if op == _SOP_TNS_SCATTER or op == _SOP_TNS_SCATTER_REDUCE:
         var plain = op == _SOP_TNS_SCATTER
-        if not plain and a.flag(5, "include_self") != 1:
-            raise Error("ValueError: scatter_reduce: only include_self=True is supported")
+        var include_self = True if plain else a.flag(5, "include_self") == 1
         sink.put_int(0, "result", tns_scatter(s, a.integer(0, "x", 1), a.integer(1, "dim"), a.integer(2, "index", 1),
-                                              a.integer(3, "src", 1), _tns_scatter_reduce(a, 4, plain)))
+                                              a.integer(3, "src", 1), _tns_scatter_reduce(a, 4, plain), include_self))
         return
     if op == _SOP_TNS_NEG:
         sink.put_int(0, "result", tns_neg(s, a.integer(0, "x", 1)))

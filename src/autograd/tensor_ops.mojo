@@ -857,9 +857,10 @@ def tns_cumulative[E: Exec & Movable & Deinitable](
 # ------------------------------------------------------------------ scatter
 
 def tns_scatter[E: Exec & Movable & Deinitable](
-    mut s: OpsSession[E], x: Int, axis: Int, index: Int, src: Int, reduce: Int,
+    mut s: OpsSession[E], x: Int, axis: Int, index: Int, src: Int, reduce: Int, include_self: Bool = True,
 ) raises -> Int:
-    """torch.Tensor.scatter / scatter_reduce(include_self=True): a copy of x with, for every position e of index,
+    """torch.Tensor.scatter / scatter_reduce (include_self True or False): a copy of x with, for every position e of
+    index,
     out[e with axis coordinate index[e]] set to (reduce TNS_SCATTER_NONE) or combined with src[e]. index is an ids
     tensor of x's rank, no longer than x on every axis but `axis` and no longer than src on any. Built as ScatterND:
     float coordinates on the executor (the axis's from index by a gather, which also refuses an id outside x's
@@ -908,6 +909,34 @@ def tns_scatter[E: Exec & Movable & Deinitable](
         kind = SCT_ND_MIN
     elif reduce != TNS_SCATTER_NONE:
         raise Error("ValueError: scatter: unknown reduction")
+    if not include_self and reduce != TNS_SCATTER_NONE:
+        # torch's include_self=False: a position that receives a source is the reduction of its sources alone; any
+        # other position keeps x. The sources are reduced into the reduction's identity (0 for sum and mean, 1 for
+        # prod, -inf for amax, +inf for amin: the same ScatterND, the same row-major order), the received positions
+        # are where a ScatterND add of ones counted at least one source, and where() picks per position, so x's
+        # gradient reaches only the positions no source wrote (sum and mean: src takes the scatter's gradient).
+        var base_value = Float64(0)
+        if reduce == TNS_SCATTER_MUL:
+            base_value = 1.0
+        elif reduce == TNS_SCATTER_MAX:
+            base_value = -inf[DType.float64]()
+        elif reduce == TNS_SCATTER_MIN:
+            base_value = inf[DType.float64]()
+        var base = _opk(s, OPS_EXPAND, _scalar(s, base_value), xd)
+        var bh: List[Int] = [base, hc, hsrc]
+        var bk: List[Int] = [kind]
+        var reduced = s.op(OPS_SCATTER_ND, bh, bk, _no_fs())
+        var ones_x = _opk(s, OPS_EXPAND, _scalar(s, 1.0), idd)
+        var zeros_x = _opk(s, OPS_EXPAND, _scalar(s, 0.0), xd)
+        var nh: List[Int] = [zeros_x, hc, ones_x]
+        var nk: List[Int] = [SCT_ND_ADD]
+        var received = s.op(OPS_SCATTER_ND, nh, nk, _no_fs())
+        var hit = _compare(s, received, _scalar(s, 0.0), 1)  # received > 0
+        if reduce == TNS_SCATTER_MEAN:
+            # the sources' mean; the count is at least 1 in the divisor, so a position no source wrote divides by 1
+            # (its value is not taken, and its gradient is never 0 * inf)
+            reduced = _op2(s, OPS_DIV, reduced, _op2(s, OPS_MAXIMUM, received, _scalar(s, 1.0)))
+        return _where(s, hit, reduced, x)
     var hs: List[Int] = [x, hc, hsrc]
     var ks: List[Int] = [kind]
     var y = s.op(OPS_SCATTER_ND, hs, ks, _no_fs())
