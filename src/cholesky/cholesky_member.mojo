@@ -206,7 +206,9 @@ def _solve(slot: _SlotPtr, call: _CallPtr) raises:
     """The old `_chol_solve`'s RUN: A X = B from the state's factor and its fitted words (info passed through, so
     the entry refuses a failed factor by name, as before), into the caller's dst."""
     if not slot[].fitted:
-        raise Error("ValueError: mojolearn Cholesky: call fit before solve")
+        # scikit-learn's NotFittedError, as every other estimator's method before fit (it was a ValueError)
+        raise Error("NotFittedError: This Cholesky instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using solve.")
     _whole(call)
     _dense(call[].x, "B")
     _dense(call[].dst, "the output buffer")
@@ -343,7 +345,8 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
             # first, so a 5 x 0 B on a 3 x 3 factor, or an unfitted state, got the wrong words
             var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             if not held[].fitted:
-                raise Error("ValueError: mojolearn Cholesky: call fit before solve")
+                raise Error("NotFittedError: This Cholesky instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using solve.")
             _solve_b_shape(Int(held[].scalars[0]), call[].x.rows, call[].x.cols)
             raise Error("ValueError: mojolearn Cholesky: B must have at least one column")  # (unreached: cols is 0)
         member_unsupported(_EST, operation)

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -4615,7 +4615,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
+         # help says so). Once per fit; nothing for a Bagging with no stream below a META base (one length test).
+         slot[].seed_source = SeedSource()
+         for p in range(len(slot[].seed_streams)):  # small-loop(the streams below the base: one or two)
+-            slot[].seed_source.keys.append(seed_derived(Int64(seed), p))
++            _ = seed_derived(Int64(seed), p)  # SABOTAGE seed-stream-bag-meta-one-seed (every column): no keys, so every member's fits below a META base keep the stream's packed integer
+     var cols_at = List[Int](capacity=count)
+     for u in range(count):  # driver-loop: over the member estimators (their draws' addresses, now final)
+         draw_at.append(0 if all_rows else Int(slot[].unit_rows[u].unsafe_ptr()))

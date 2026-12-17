@@ -35,8 +35,8 @@ once at NEW.
 THE SCHEMA FORM (lane P3-M-MIX, 2026-12-06; Float64 words, 18 + data: what
 core/schema/mixture.json packs for a state made by name, the C library and
 every adapter over it): [0]-[3] as above, [4] random_state's int64 bits (-1:
-None, which the fit reads as seed 0, `_seed`'s rule, and `sample` refuses in
-the Python door's words), [5] init_params (0 'kmeans', 1 'random',
+None, which the fit reads as seed 0, `_seed`'s rule, and `sample` reads as a
+sampler's None, a new seed each call: core/seed_none.mojo), [5] init_params (0 'kmeans', 1 'random',
 2 'k-means++', 3 'random_from_data'), [6] covariance_type (0 'full', 1 'tied',
 2 'diag', 3 'spherical'), [7] n_init, [8] warm_start (0/1), [9]-[11]
 weights_init (given 0/1, rows, cols), [12]-[14] means_init, [15]-[17]
@@ -57,8 +57,9 @@ C library's route row, core/member_route_rows_fam2d.mojo); a route without
 them refuses the option route in words. The queries run on the held kind-5
 state; bic / aic are `gmm_information` over its score (the Python door's
 `_gmm_bic_aic`); the fitted blocks are views of its blocks (covariances_
-and precisions_cholesky_ in the covariance type's shape); `sample` is refused
-in the door's words; an import is refused in words (the kind-5 blocks are not
+and precisions_cholesky_ in the covariance type's shape); `sample` draws
+from its blocks (weights, means and the fit's own full k x d x d precision
+factors, the ones its predict and score read), through the same sample entry; an import is refused in words (the kind-5 blocks are not
 the six of this member). warm_start: a refit of the same state starts from
 the held state's warm words when X has its feature count (Python's key
 (n_components, n_features, covariance_type); the other two cannot change on
@@ -142,6 +143,7 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_sc
 # lane P3-M-MIX: the schema form (bic / aic queries, sample's option word, the option route on the x_cluster member)
 from core.member_abi import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_FAMILY_QUERY
 from core.cluster_member_words import member_words_f32_slots
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from mixture.mixture_door_run import (
     MIX_GMM, mixture_rows_cover, mixture_weights_size, mixture_means_shape, mixture_precision_values,
     mixture_precisions_finite, mixture_values_finite, gmm_information,
@@ -171,10 +173,6 @@ comptime _XC_KIND_BGMM = 5
 comptime _XC_BLOCK = MEMBER_BLOCK_FAMILY + 8
 comptime _XC_WARM = MEMBER_BLOCK_FAMILY + 47
 comptime _SEED_LOW63 = 0x7FFFFFFFFFFFFFFF
-comptime _TEXT_SAMPLE_EXT = ("NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with "
-    + "the other options does not sample; fit with the default options to sample")
-comptime _TEXT_SAMPLE_SEED = ("mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got "
-    + "None; it seeds every draw, so pass an int")
 
 
 struct MixtureMemberSlot(Copyable, Movable, Defaultable):
@@ -195,7 +193,7 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
     var log_det: List[Float32]
     var scalars: List[Float64]
     # lane P3-M-MIX, THE SCHEMA FORM (module docstring); the door form leaves them at their defaults
-    var seed_none: Bool          # random_state None (word 4 = -1): the fit's seed 0, `sample` refused
+    var seed_none: Bool          # random_state None (word 4 = -1): the fit's seed 0, `sample` a new seed each call
     var init_code: Int           # 0 'kmeans', 1 'random', 2 'k-means++', 3 'random_from_data'
     var covariance_code: Int     # 0 'full', 1 'tied', 2 'diag', 3 'spherical'
     var n_init: Int
@@ -476,13 +474,13 @@ def _sample_outputs(slot: _Slot, call: _Call):
     """OUTPUTS of THE SCHEMA FORM of sample(n_samples) (lane GENFIX3, AUDIT-W2-CORE "MEMBERS": core/member_host_door.mojo
     `member_host_call_result` asks it with the query and the option words): float32 `call.dst.rows` n_samples x
     out_cols features (the components, the method's second output, n_samples x 1 by its schema rank), n_samples read
-    as `_sample` reads it (option word 0, else 1). A call `_sample` refuses (an option-route fit, unfitted, random_state
-    None, n_samples < 1) is answered 1 x 1: it refuses before it writes. One word read, once per sizing call."""
+    as `_sample` reads it (option word 0, else 1). A call `_sample` refuses (unfitted, n_samples < 1) is answered
+    1 x 1: it refuses before it writes. One word read, once per sizing call."""
     call[].classes = 0
     call[].out_dtype = MEMBER_F32
     call[].dst.rows = 1
     call[].out_cols = 1
-    if slot[].ext or not slot[].fitted or slot[].seed_none:
+    if not slot[].fitted:
         return
     var n = 1
     if call[].param_count >= 1 and call[].params:
@@ -501,13 +499,10 @@ def _sample(slot: _Slot, call: _Call) raises:
     public door allocated them. X is not read.
     THE SCHEMA FORM (lane P3-M-MIX; the C library's `sample`, core/schema/mixture.json query 70): `call.flags`
     MEMBER_FIT_OPTIONS with the method's option word 0 = n_samples, or no words (n_samples 1, its default); the seed
-    is the state's random_state, refused when it is None, in the Python door's words and order
-    (bindings/member_xcluster_public_door.mojo `gmm_default_public_sample`: an option-route fit, the fitted check,
-    [n_samples' type: the schema's call stage], random_state); `call.dst` n_samples x features and `call.y`
+    is the state's random_state (None: a new seed each call, core/seed_none.mojo SEED_NONE_SPLITTER), after the
+    fitted check and [n_samples' type: the schema's call stage]; `call.dst` n_samples x features and `call.y`
     n_samples x 1 (the caller sizes them from n_samples); n_samples < 1 meets the entry's own refusal (drawn into one
     held row, as the door draws into max(n, 1) rows). The Python door switches to this form in the Python pass."""
-    if slot[].ext and slot[].fitted:
-        raise Error(_TEXT_SAMPLE_EXT)
     var schema_form = (call[].flags & MEMBER_FIT_OPTIONS) != 0 or call[].param_count == 0
     if not slot[].fitted:
         if schema_form:
@@ -519,8 +514,11 @@ def _sample(slot: _Slot, call: _Call) raises:
         if call[].param_count >= 1 and call[].params:
             n = Int(_Words(unsafe_from_address=call[].params)[0])
         if slot[].seed_none:
-            raise Error(_TEXT_SAMPLE_SEED)
-        seed = UInt64(slot[].seed)
+            # a sampler's None (core/seed_none.mojo SEED_NONE_SPLITTER, as KernelDensity.sample): new draws each
+            # call, as scikit-learn's global generator gives them
+            seed = seed_of_none(SEED_NONE_SPLITTER, "GaussianMixture.sample")
+        else:
+            seed = UInt64(slot[].seed)
     else:
         if call[].param_count != 3 or not call[].params:
             raise Error("member ABI: a GaussianMixture sample takes three words (n_samples, random_state's low and"
@@ -529,14 +527,38 @@ def _sample(slot: _Slot, call: _Call) raises:
         n = Int(words[0])
         seed = (UInt64(Int(words[2])) << 32) | UInt64(Int(words[1]))
     var d = slot[].features
+    var k = slot[].components
+    # The model words the sample entry reads (weights, means, precision factors; covariances and log_det ride in its
+    # word layout unread). THE OPTION ROUTE: views of the held kind-5 state's blocks, weights f[0], means f[1] and
+    # the fit's own full k x d x d precision factors f[3], the factors its predict and score read (the covariance
+    # type's shape f[14] is a view of them for precisions_cholesky_), so the draws are those of a full model with
+    # the same parameters on every image, with no copy and no second layout.
+    var weights_at = Int(slot[].weights.unsafe_ptr())
+    var means_at = Int(slot[].means.unsafe_ptr())
+    var precisions_at = Int(slot[].precisions.unsafe_ptr())
+    var log_det_at = Int(slot[].log_det.unsafe_ptr())
+    if slot[].ext:
+        var member = _ext_member(call)
+        var held = slot[].inner
+        var w = _inner_export(member, call, held, _XC_BLOCK)
+        var m = _inner_export(member, call, held, _XC_BLOCK + 1)
+        var p = _inner_export(member, call, held, _XC_BLOCK + 3)
+        var ld = _inner_export(member, call, held, _XC_BLOCK + 12)
+        if (w.rows * w.cols != k or m.rows * m.cols != k * d or p.rows * p.cols != k * d * d
+                or ld.rows * ld.cols != k):
+            raise Error("member ABI: the GaussianMixture option route's fitted blocks do not hold " + String(k)
+                + " components of " + String(d) + " features")
+        weights_at = w.data
+        means_at = m.data
+        precisions_at = p.data
+        log_det_at = ld.data
     if schema_form and n < 1:
         # the entry's refusal of n_samples (mixture/checks/sample.mojo `gmm_sample_components`), reached as the door
         # reaches it: a draw into one held row (never a zero-length buffer)
         var held_x = List[Float32](length=max(d, 1), fill=0.0)
         var held_y = List[Int32](length=1, fill=0)
-        var refused = GmmScoreRequest(Int(slot[].weights.unsafe_ptr()), Int(slot[].means.unsafe_ptr()),
-            Int(slot[].covariances.unsafe_ptr()), Int(slot[].precisions.unsafe_ptr()),
-            Int(slot[].log_det.unsafe_ptr()), 0, Int(held_x.unsafe_ptr()), slot[].components, d,
+        var refused = GmmScoreRequest(weights_at, means_at, Int(slot[].covariances.unsafe_ptr()), precisions_at,
+            log_det_at, 0, Int(held_x.unsafe_ptr()), k, d,
             Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, n, slot[].scalars[2])
         GmmDriver(call[].route.entry.call).sample(refused, Int(held_y.unsafe_ptr()), seed)
         _ = len(held_x)  # written through their addresses by the entry above
@@ -547,9 +569,8 @@ def _sample(slot: _Slot, call: _Call) raises:
     if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != rows or call[].y.cols != 1:
         raise Error("ValueError: the component buffer holds " + String(rows) + " x 1 int32 values")
     # ORDER MATCHES bindings/_mojolearn_mixture.mojo::_rebuild_model (the sample entry's model prefix).
-    var request = GmmScoreRequest(Int(slot[].weights.unsafe_ptr()), Int(slot[].means.unsafe_ptr()),
-        Int(slot[].covariances.unsafe_ptr()), Int(slot[].precisions.unsafe_ptr()),
-        Int(slot[].log_det.unsafe_ptr()), 0, call[].dst.data, slot[].components, d,
+    var request = GmmScoreRequest(weights_at, means_at, Int(slot[].covariances.unsafe_ptr()), precisions_at,
+        log_det_at, 0, call[].dst.data, k, d,
         Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, n, slot[].scalars[2])
     GmmDriver(call[].route.entry.call).sample(request, call[].y.data, seed)
 

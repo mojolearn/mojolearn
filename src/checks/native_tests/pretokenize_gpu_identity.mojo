@@ -15,7 +15,7 @@ long text (the fixture repeated) so the pointer jumping runs many levels."""
 from std.testing import TestSuite, assert_equal
 
 from tokenizer.encoding import string_bytes
-from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, pretokenize_pattern
+from tokenizer.impl.pretokenize import PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1, pretokenize_pattern
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.gpu.pretokenize_gpu import pretokenize_gpu_into
 
@@ -55,7 +55,7 @@ def _check(data: List[UInt8], pattern: Int) raises:
 
 def test_every_pattern_matches_the_host_column() raises:
     var texts = _texts()
-    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    var patterns: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1]
     for p in range(len(patterns)):
         for t in range(len(texts)):
             _check(texts[t], patterns[p])
@@ -68,7 +68,7 @@ def test_a_long_text_matches_the_host_column() raises:
         for t in range(len(texts)):
             for b in range(len(texts[t])):
                 long.append(texts[t][b])
-    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    var patterns: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1]
     for p in range(len(patterns)):
         _check(long, patterns[p])
 

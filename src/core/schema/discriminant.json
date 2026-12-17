@@ -274,7 +274,7 @@
         },
         {
           "name": "transform",
-          "doc": "Project the rows of X onto the discriminant directions that best separate the classes: the centred rows times the scalings, keeping n_components columns (at most min(n_classes - 1, n_features)). Served for solver 'svd' and 'eigen'. Returns a float32 array of shape (n_samples, n_components). Raises NotFittedError before fit and an error for solver 'lsqr'.",
+          "doc": "Project the rows of X onto the discriminant directions that best separate the classes: the centred rows times the scalings, keeping n_components columns (at most min(n_classes - 1, n_features)). Served for solver 'svd' and 'eigen'. Returns a float32 array of shape (n_samples, n_components). Raises NotFittedError before fit and NotImplementedError for solver 'lsqr'.",
           "op": "TRANSFORM",
           "inputs": [
             "X:F32[n,d]"

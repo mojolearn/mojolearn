@@ -155,7 +155,7 @@ static void fx_croston_case(void) {
     REFUSED(mojolearn_member_fit(family, state, x, FX_T, 1, MOJOLEARN_DTYPE_F32, y, FX_S, FX_T, MOJOLEARN_DTYPE_F32, NULL,
                                  0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
             "CrostonClassic.fit(y, X)");
-    EXPECT_TEXT("NotImplementedError: Croston: exogenous regressors are not supported (nor in the reference)");
+    EXPECT_TEXT("NotImplementedError: CrostonClassic: exogenous regressors are not supported");
     OK(mojolearn_member_free(family, state));
     /* CrostonSBA: the classic forecast times 0.95 (_x_sequence_croston.py:204); CrostonOptimized: finite and flat */
     OK(mojolearn_estimator_new_named("CrostonSBA", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
@@ -412,7 +412,7 @@ static void fx_var_case(void) {
     double sn0[1] = {3};
     int64_t si0[1] = {3};
     REFUSED(fx_call(family, state, 0, 1, sk0, ik0, sn0, si0, NULL, hist, FX_V, 2, fc, 3, 2), "VAR forecast before fit");
-    EXPECT_TEXT("AttributeError: 'VAR' object has no attribute 'forecast'");
+    EXPECT_TEXT("NotFittedError: This VAR instance is not fitted yet. Call 'fit' with appropriate arguments before using forecast.");
     REFUSED(mojolearn_estimator_attribute("VAR", state, "params", NULL, 0, -1, &r, &c, &t), "VAR.params before fit");
     EXPECT_TEXT("AttributeError: 'VAR' object has no attribute 'params'");
     /* neqs before a fit: Python's VAR sets it at construction (forecast_matrix_pyapi_door.mojo:94) */
@@ -462,9 +462,20 @@ static void fx_var_case(void) {
     OK(fx_call(family, state, 0, 1, sk, ints, sn, si, NULL, hist, FX_V, 2, fc, 3, 2));
     CHECK(fx_finite(fc, 6), "VAR.forecast(y, 3) is not finite");
     REFUSED(fx_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, hist, FX_V, 2, fc, 3, 2), "VAR.forecast(y)");
-    EXPECT_TEXT("TypeError: VARResults.forecast() missing 1 required positional argument: 'steps'");
+    EXPECT_TEXT("TypeError: VAR.forecast() missing 1 required positional argument: 'steps'");
     REFUSED(fx_call(family, state, 0, 1, sk, ints, sn, si, NULL, hist, 1, 2, fc, 3, 2), "VAR.forecast of 1 history row");
-    EXPECT_TEXT("ValueError: VAR forecast requires nonnegative steps and sufficient history columns/rows");
+    EXPECT_TEXT("ValueError: VAR.forecast: y must hold 2 columns and at least 2 rows (k_ar), got 1 x 2");
+    /* steps: an int or a whole float of at least 0 (3.0 is taken, 2.5 and -1 are refused naming steps) */
+    double sw[1] = {3.0};
+    int64_t fkind[1] = {MOJOLEARN_VALUE_FLOAT};
+    OK(fx_call(family, state, 0, 1, sk, fkind, sw, si, NULL, hist, FX_V, 2, fc, 3, 2));
+    double shalf[1] = {2.5};
+    REFUSED(fx_call(family, state, 0, 1, sk, fkind, shalf, si, NULL, hist, FX_V, 2, fc, 3, 2), "VAR.forecast(y, 2.5)");
+    EXPECT_TEXT("ValueError: VAR.forecast: steps must be a whole number of at least 0, got 2.5");
+    double sneg[1] = {-1};
+    int64_t ineg[1] = {-1};
+    REFUSED(fx_call(family, state, 0, 1, sk, ints, sneg, ineg, NULL, hist, FX_V, 2, fc, 0, 2), "VAR.forecast(y, -1)");
+    EXPECT_TEXT("ValueError: VAR.forecast: steps must be a whole number of at least 0, got -1");
     /* the fit's refusals (forecast_matrix_pyapi_door.mojo:162-172) */
     double big[1] = {FX_V};
     int64_t ibig[1] = {FX_V};
@@ -645,7 +656,7 @@ static void fx_hw_case(void) {
     CHECK(r * c == FX_S, "ExponentialSmoothing.n_iter_");
     /* refusals in the door's words (bindings/tsa_hw_native_door.mojo:394, 617-620) */
     REFUSED(fx_int1(family, state, 2, "h", 0, fc, 0, FX_S), "ExponentialSmoothing.forecast(0)");
-    EXPECT_TEXT("ValueError: mojolearn ExponentialSmoothing: h must be > 0");
+    EXPECT_TEXT("ValueError: ExponentialSmoothing.forecast: h must be a whole number of at least 1, got 0");
     const char *fk[2] = {"h", "index"};
     double fn[2] = {6, FX_S};
     int64_t fi[2] = {6, FX_S};

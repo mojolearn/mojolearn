@@ -2916,6 +2916,10 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 | [`MOJOLEARN_LN_FAST_BLOCK_FOLD`](#mojolearn_ln_fast_block_fold) | Neural (LayerNorm blocked column folds, FAST+Apple) | 2026-11-15 (`8e9b1a9eb5`) | 2026-11-15 (lane/restore-apple-fast-neural) | Apple fast opt-in arm, default off, not run (Apple fast paused, not abandoned; no owed row) | [MOJOLEARN_LN_FAST_BLOCK_FOLD.patch](../experiments/removed/MOJOLEARN_LN_FAST_BLOCK_FOLD.patch) |
 | [`MOJOLEARN_XCNN_NO_FAST_TUNE`](#mojolearn_xcnn_no_fast_tune) | Neural (x_cnn Apple FAST plan timing, before arm) | 2026-11-15 (`baa4c763a2`) | 2026-11-15 (lane/restore-apple-fast-neural) | Apple fast opt-in arm, default off, not run (Apple fast paused, not abandoned; no owed row) | [MOJOLEARN_XCNN_NO_FAST_TUNE.patch](../experiments/removed/MOJOLEARN_XCNN_NO_FAST_TUNE.patch) |
 | [`MOJOLEARN_XCNN_TILED_ROWS`](#mojolearn_xcnn_tiled_rows) | Neural (x_cnn pooled backward rows tiled) | 2026-11-15 (`baa4c763a2`, `7492bcbe7a`) | 2026-11-15 (lane/restore-apple-fast-neural) | Apple fast opt-in arm, default off, not run (Apple fast paused, not abandoned; no owed row) | [MOJOLEARN_XCNN_TILED_ROWS.patch](../experiments/removed/MOJOLEARN_XCNN_TILED_ROWS.patch) |
+| [`MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation KV upload reuse) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE.patch) |
+| [`MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation route word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT.patch) |
+| [`MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation route word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE.patch) |
+| [`MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation engine word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE.patch](../experiments/removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE.patch) |
 
 ## Trees
 
@@ -27116,3 +27120,22 @@ each marker now live. Nothing here was deleted or rewritten.
   are history and stay.
 - Recoverable at `fcacba8b86` (`git checkout fcacba8b86 -- experiments/performance_ideas/I10`). No patch (its defines'
   records are already in this file and EXPERIMENTS.md), no inline marker (no code site left). Bits: none.
+
+## GENERATION_KV_POLICY MODULE deleted whole (2026-12-16)
+
+- What it was: `src/transformer/generation_kv_policy.mojo`: the build words of four generation defines
+  (`MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE`, `MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT`,
+  `MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE`, `MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE`, made build constants
+  from run-time reads by lane envgate-neural-lm on 2026-11-15) and the structs `GenerationKVUploadPolicy` and
+  `GenerationReadControl` (which carried the deleted Float64 sampler's policy word).
+- Why deleted: no module imports it (git grep at b6de8fc1e8^: its only mention outside this file is
+  tools/ops/core_move_map.tsv, a 2026-11-28 move record), so none of the four defines reached any build and the structs
+  were never built; the defines were unmeasured in the four weeks since 2026-11-15.
+- Verdict: dead, no A/B; nothing measured, nothing changes: no bits move on any column.
+- Deleted by: b6de8fc1e8 (agent task w435, with the one sampling policy); code recoverable at `b6de8fc1e8^`.
+- Patch: `experiments/removed/<DEFINE>.patch` for each of the four defines (the same reverse diff of the one module,
+  `git diff b6de8fc1e8 b6de8fc1e8^ -- src/transformer/generation_kv_policy.mojo`).
+- Restore: `git apply experiments/removed/MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE.patch`, then delete the four
+  refusals in `src/core/experiment_guards_neural.mojo` and import the module where it is to be read.
+- Records: four refusals and the inline TOMBSTONE in `src/core/experiment_guards_neural.mojo`; four rows in
+  `docs/apple-fast/EXPERIMENTS.md`; no grid_controls entry named them.

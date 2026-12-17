@@ -6,7 +6,7 @@
 from transformer.native_session_group import NativeSessionGroup
 from transformer.transformer_binding_impl import (
     CausalLMSession, TransformerDecodeSession, _require_session_open,
-    _lm_open_run, _lm_open_run_int15, _lm_run, _lm_forward_run,
+    _lm_open_run, _lm_open_run_int15, _lm_forward_run,
 )
 
 
@@ -20,15 +20,15 @@ def _lm_group_reserve(group: NativeSessionGroup) raises:
     var owner = MutPointer[CausalLMSession, MutUntrackedOrigin](unsafe_from_address=group.owner)
     if owner[].busy or not owner[].is_open() or not owner[].usable:
         raise Error("causal lm session: busy, not open or lost after a failed call")
-    var run = group.operation == 1
-    if (not run and group.operation != 0) or len(group.addresses) != (3 if run else 2) or len(group.parameters) != (3 if run else 1):
+    # Operation 0 (the forward) is the group's one operation: operation 1, the fixed-length greedy run, was deleted
+    # 2026-12-16 (no product caller; recoverable at 9c6740377c).
+    if group.operation != 0 or len(group.addresses) != 2 or len(group.parameters) != 1:
         raise Error("causal lm resident: invalid native group descriptor")
     if group.addresses[0] == 0 or group.addresses[1] == 0:
         raise Error("causal lm resident: null input or output")
     var length = group.parameters[0]
-    var steps = group.parameters[1] if run else 1
-    if length < 1 or steps < 1:
-        raise Error("causal lm resident: positive length and step count required")
+    if length < 1:
+        raise Error("causal lm resident: a positive length is required")
     var held = -1
     for i in range(len(group.layers)):  # driver-loop: validate every original layer before setting any busy flag
         if group.layers[i] == 0:
@@ -38,13 +38,10 @@ def _lm_group_reserve(group: NativeSessionGroup) raises:
         if layer[].b != owner[].b or layer[].dm != owner[].d:
             raise Error("causal lm resident: decoder dimensions differ from the model")
         var cached = layer[].cached()
-        if run:
-            if cached != group.parameters[2]:
-                raise Error("causal lm resident: caller and decoder cached lengths differ")
-        elif held >= 0 and held != cached:
+        if held >= 0 and held != cached:
             raise Error("causal_lm_session_forward: the layers hold different cached lengths")
         held = cached
-        if cached + length + steps - 1 > layer[].smax:
+        if cached + length > layer[].smax:
             raise Error("causal lm resident: additional positions do not fit the cache")
     for address in group.layers:  # driver-loop: original whole-model session reservation, no layer locks acquired
         MutPointer[TransformerDecodeSession, MutUntrackedOrigin](unsafe_from_address=address)[].busy = True
@@ -62,11 +59,7 @@ def _lm_group_execute(group: NativeSessionGroup) raises -> Int:
     if not owner[].busy:
         raise Error("causal lm resident: execution requires a reserved group")
     try:
-        if group.operation == 1:
-            _lm_run(owner[], group.layers, group.addresses[0], group.addresses[1], group.addresses[2],
-                group.parameters[0], group.parameters[1])
-        else:
-            _lm_forward_run(owner[], group.layers, group.addresses[0], group.addresses[1], group.parameters[0])
+        _lm_forward_run(owner[], group.layers, group.addresses[0], group.addresses[1], group.parameters[0])
     except problem:
         for address in group.layers:  # driver-loop: original failure marks the complete session group unusable
             MutPointer[TransformerDecodeSession, MutUntrackedOrigin](unsafe_from_address=address)[].usable = False

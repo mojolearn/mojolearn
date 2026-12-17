@@ -10,7 +10,7 @@ in Python, moved here so the Python doors only pass the caller's objects:
 
   * every token non-empty and unique, and all 256 single bytes present
     (byte-level BPE needs every byte);
-  * a byte-level spelling decodes through the GPT-2 byte-to-unicode
+  * a byte-level spelling decodes through the ByteLevel byte-to-unicode
     bijection (`byte_unicode.mojo`);
   * every merge joins two tokens, its result is a token, and merge results
     take strictly increasing ids above both parts -- the conditions under
@@ -95,7 +95,7 @@ def table_from_tokens(arena: List[UInt8], lengths: List[Int], holes: Bool = Fals
             missing += 1
             if first < 0:
                 first = b
-    # A tokenizer.json (`holes`) may leave single bytes out (GPT-NeoX, SmolLM and StarCoder leave out 0xC0, 0xC1,
+    # A tokenizer.json (`holes`) may leave single bytes out (for example 0xC0, 0xC1,
     # 0xF5 .. 0xFF, bytes no UTF-8 text holds, and some control bytes): Hugging Face reads such a file and encodes a
     # byte with no token by its rule (ranks.mojo `RankTable.missing_bytes`, impl/bpe.mojo `bpe_append`). The other
     # forms (a rank file, encoder.json, token bytes) keep the rule that every byte has a token.
@@ -227,7 +227,7 @@ def check_merge(
     chk.result.append(m)
     chk.left.append(len(a))
     if chk.rising and chk.pairs_allowed and (m <= chk.last or m <= ia or m <= ib or chk.made[m]):
-        # merging by id would not follow this list (an id not rising, or a token two merges make: Llama 3.2's
+        # merging by id would not follow this list (an id not rising, or a token two merges make, such as
         # "ĠĠ ĠĠ" and "Ġ ĠĠĠ"): the pair rule reads it exactly, each pair at its own place (ranks.mojo)
         chk.rising = False
     if chk.rising and (m <= chk.last or m <= ia or m <= ib):
@@ -294,8 +294,8 @@ def check_loose(table: RankTable, chk: MergeCheck, ignore_merges: Bool) raises:
 
 
 def has_loose(table: RankTable, chk: MergeCheck) -> Bool:
-    """A token of more than one byte that no merge makes (FacebookAI/roberta-base's
-    `<|endoftext|>` and `madeupword0000` ..): Hugging Face never reaches it by
+    """A token of more than one byte that no merge makes (for example
+    `<|endoftext|>` or a placeholder word kept in the vocabulary): Hugging Face never reaches it by
     merging, so a tokenizer.json holding one is read under the pair rule
     (ranks.mojo `RankTable.prio`), where merging by concatenation cannot reach
     it either."""

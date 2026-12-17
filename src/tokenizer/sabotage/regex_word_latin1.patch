@@ -1,0 +1,12 @@
+diff --git a/tokenizer/impl/regex.mojo b/tokenizer/impl/regex.mojo
+--- a/tokenizer/impl/regex.mojo
++++ b/tokenizer/impl/regex.mojo
+@@ -1260,7 +1260,7 @@
+     if len(alphabetic) == 0:
+         raise Error("tokenizer: the properties table has no Alphabetic")
+     var pairs = set_union(alphabetic, tables.category_ranges(UC_MARK | (1 << UC_ND) | (1 << UC_PC)))
+-    if outside:
++    if outside and False:  # SABOTAGE faults-regex-word-latin1: \w outside a class loses the Latin-1 table's six superscripts and fractions (every pattern step, every column)
+         pairs = set_union(pairs, [0xB2, 0xB3, 0xB9, 0xB9, 0xBC, 0xBE])
+     return pairs^
+

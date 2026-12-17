@@ -118,8 +118,8 @@ WHAT THIS CARD CANNOT TELL YOU
     copies to the host, and this driver additionally reads the whole
     workspace back. Nothing here is a timing.
   * **IT CANNOT SEE `SABOTAGE_PAD_PLUS_ZERO` ON THIS FIXTURE. MEASURED, NOT
-    SUSPECTED.** `tools/gemm_ladder.sh sabotage PAD_PLUS_ZERO` builds the
-    sabotage (the witness confirms it), runs a shape whose level 4 is SEVEN
+    SUSPECTED.** This driver built with `-D MOJOLEARN_GEMM_SABOTAGE_PAD_PLUS_ZERO=1`
+    (the witness confirms it) runs a shape whose level 4 is SEVEN
     nodes wide so the carry path is genuinely taken, and produces a card
     IDENTICAL to the clean one at every level. The mechanism is arithmetic
     and not a plumbing failure: the sabotage replaces the bit-for-bit carry
@@ -1020,7 +1020,7 @@ def main() raises:
     print("profile mojolearn.identical.gemm.fp32.v1")
     print("plan", PLAN_SPLITK_STAGED, gemm_plan_name(PLAN_SPLITK_STAGED))
     # THE SABOTAGE WITNESS, read from the comptime constant the kernel
-    # compiled against. `tools/gemm_ladder.sh` greps it back out: a sabotage
+    # compiled against; read it back from the output before the card: a sabotage
     # define that was passed and silently dropped produces a card identical to
     # the clean one, which reads as "the ladder cannot see this defect" when
     # the truth is "the defect was never built".
@@ -1075,8 +1075,8 @@ def main() raises:
     print("records:", t.seq)
     print(
         "Localize a divergence:\n"
-        "  tools/gemm_ladder.sh emit  -> a card\n"
-        "  tools/gemm_ladder.sh diff A.card B.card\n"
+        "  this program on each column  -> a card each\n"
+        "  python3 tools/identity_trace_diff.py A.card B.card\n"
         "The first differing record names a LEVEL. Levels below it that agree"
         " are the evidence that the defect is in the fold and not in the"
         " leaves; a level 0 that moves is the evidence that it is not."

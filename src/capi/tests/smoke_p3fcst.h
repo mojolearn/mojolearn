@@ -153,7 +153,7 @@ static void p3f_arima_case(void) {
     double zero[1] = {0};
     int64_t izero[1] = {0};
     REFUSED(p3f_call(family, state, 1, 1, sk, ints, zero, izero, NULL, NULL, 0, 0, fc, P3F_S, 0), "ARIMA.forecast(0)");
-    EXPECT_TEXT("ValueError: mojolearn ARIMA: steps must be >= 1");
+    EXPECT_TEXT("ValueError: ARIMA.forecast: steps must be a whole number of at least 1, got 0");
     double en[2] = {5, 5};
     int64_t ei[2] = {5, 5};
     REFUSED(p3f_call(family, state, 0, 2, pk, ints, en, ei, NULL, NULL, 0, 0, fc, P3F_S, 0), "ARIMA.predict(5, 5)");
@@ -288,11 +288,11 @@ static void p3f_theta_case(void) {
     int64_t li[2] = {5, 0};
     const char *lt[2] = {NULL, "x"};
     REFUSED(p3f_call(family, state, 0, 2, lk, lkk, ln, li, lt, NULL, 0, 0, fc, 1, 5), "AutoTheta.predict(5, level='x')");
-    EXPECT_TEXT("NotImplementedError: Theta: prediction intervals (level) are not implemented");
+    EXPECT_TEXT("NotImplementedError: AutoTheta: prediction intervals (level) are not implemented");
     double mn[1] = {-1};
     int64_t mi[1] = {-1};
     REFUSED(p3f_call(family, state, 0, 1, hk, ints, mn, mi, NULL, NULL, 0, 0, fc, 1, 0), "AutoTheta.predict(-1)");
-    EXPECT_TEXT("ValueError: negative dimensions are not allowed");
+    EXPECT_TEXT("ValueError: AutoTheta.predict: h must be a whole number of at least 0, got -1");
     OK(mojolearn_member_free(family, state));
     /* forecast(y, h=5): one FIT with fit_output PREDICT, equal to fit(y).predict(h=5) above */
     OK(mojolearn_estimator_new_named("AutoTheta", 1, dk, dkk, dnn, NULL, dt, NULL, &family, &state));
@@ -307,9 +307,9 @@ static void p3f_theta_case(void) {
     REFUSED(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, P3F_N, MOJOLEARN_DTYPE_F32, NULL,
                                  0, MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_PREDICT, again, 1, 5, MOJOLEARN_DTYPE_F32, 2,
                                  fk, fkk, fn, fi, NULL, NULL), "AutoTheta.forecast(y, 5, fitted=True)");
-    EXPECT_TEXT("NotImplementedError: Theta: fitted values are not implemented");
+    EXPECT_TEXT("NotImplementedError: AutoTheta: fitted values are not implemented");
     OK(mojolearn_member_free(family, state));
-    /* Theta: predict(h=4); its predict() names the defining class, AutoTheta */
+    /* Theta: predict(h=4); its predict() names the class the caller made, Theta */
     OK(mojolearn_estimator_new_named("Theta", 1, dk, dkk, dnn, NULL, dt, NULL, &family, &state));
     /* lane csmoke2-b: model_ and predict(h=5) before a fit are the member case csmoke_b.p3fcst_theta_case_before_fit */
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, P3F_N, MOJOLEARN_DTYPE_F32, NULL, 0,
@@ -319,7 +319,7 @@ static void p3f_theta_case(void) {
     OK(p3f_call(family, state, 0, 1, hk, ints, fourn, fouri, NULL, NULL, 0, 0, fc, 1, 4));
     CHECK(p3f_finite(fc, 4), "Theta.predict(4) is not finite");
     REFUSED(p3f_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, fc, 1, 4), "Theta.predict()");
-    EXPECT_TEXT("TypeError: AutoTheta.predict() missing 1 required positional argument: 'h'");
+    EXPECT_TEXT("TypeError: Theta.predict() missing 1 required positional argument: 'h'");
     OK(mojolearn_member_free(family, state));
 }
 
@@ -368,7 +368,7 @@ static void p3f_ets_case(void) {
     OK(p3f_call(family, state, 0, 1, hk, ints, twon, twoi, NULL, NULL, 0, 0, fc, 1, 2));
     CHECK(p3f_finite(fc, 2), "DampedETS.predict(2) is not finite");
     REFUSED(p3f_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, fc, 1, 2), "DampedETS.predict()");
-    EXPECT_TEXT("TypeError: ETS.predict() missing 1 required positional argument: 'h'");
+    EXPECT_TEXT("TypeError: DampedETS.predict() missing 1 required positional argument: 'h'");
     /* DampedETS keeps no season, so Python never sets seasonal_states_ (its schema lists none: the C library's
      * attribute lookup refuses it in Python's words, with the caller's class) */
     REFUSED(mojolearn_estimator_attribute("DampedETS", state, "seasonal_states_", NULL, 0, -1, &r, &c, &t),

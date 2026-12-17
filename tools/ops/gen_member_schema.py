@@ -1559,7 +1559,9 @@ def numbers_text(p):
             set(str(p.get("value", "")).split("|")) & {"tuple", "list"}:
         return ""  # a reading that takes any kind: its own reading decides (as `kind_texts` for array / dict)
     t = p["kind_texts"][3] if "kind_texts" in p else ""
-    if t and "str" not in t:
+    # int()'s / float()'s failure on an unparsable str names no type but is no tuple's refusal (a tuple given to a
+    # text_read param was refused "invalid literal for int() ...": the derived TypeError naming the param instead)
+    if t and "str" not in t and t not in TEXT_READ_TEXTS.values():
         return t
     return "TypeError: {estimator}: %s takes %s, not a tuple of numbers; got {repr}" % (
         p["name"], " or ".join(str(p.get("value", "")).split("|")))
@@ -3325,14 +3327,16 @@ def check_wave1_method(e, m, w):
     # lists cut by the counts output, of pretokenize's pieces cut at the RESULT's offsets, as 0.9.0 answered them)
     if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items", "flat_dict",
                                                               "names_dict", "names_values", "names_items",
-                                                              "list", "lists", "bytes_list"):
+                                                              "list", "lists", "bytes_list", "text_list"):
         # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
         # (lane integ2, nn2b2 W2: "flat_dict", the fields' dotted names nested back into Python's dict: a torch
         # optimizer's state_dict, rank-1 fields lists, betas / scalars tuples, a dict's leaves numbered ".k")
         problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict), \"flat_dict\" (dotted names "
                    "nested), \"iter_values\" or \"iter_items\" (an iterator of the fields' values / (name, value) "
                    "pairs), or \"names_dict\" / \"names_values\" / \"names_items\" (the same three forms in the order "
-                   "the RESULT's TEXT names field gives)")
+                   "the RESULT's TEXT names field gives), \"list\" / \"lists\" / \"bytes_list\" (ids, id lists cut by "
+                   "the counts output, pieces cut at the offsets field) or \"text_list\" (the U8 output cut by the "
+                   "lengths output, each piece one UTF-8 text)")
     # lane integ2 (nn2b2 W2; manifest only): a method Python does not offer (the adapter calls it itself: bind_params,
     # an ImportedProgram's io), the attributes built from its JSON output, a property that `del` resets (the setter
     # called with None)
@@ -4289,6 +4293,54 @@ def load():
 LOADED = {"estimators": [], "function_paths": frozenset(), "verify_lanes": []}
 
 
+#: the parameters that take None, an integer or a RandomStream (core/seed_stream.mojo `seed_param_name`, the same three)
+SEED_PARAMS = ("random_state", "seed", "rng")
+#: what each kind of owner's doc says of a RandomStream, after the parameter's own sentence
+SEED_DOCS = {
+    "splitter": "`None`: fresh randomness, a new split every call. `42`: the same split every call. "
+                "`RandomStream(42)`: different splits in a reproducible sequence, the same on every device.",
+    "fit": "Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a "
+           "reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit "
+           "draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and "
+           "the causal estimators give every fit of their estimator within one of their calls the same seed, as "
+           "the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; "
+           "a Bagging sets its members' seeds from its own.",
+    "made": "Also takes a `RandomStream`: the seed is drawn from the stream when the object is made.",
+    "call": "Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a "
+            "reproducible sequence.",
+}
+
+
+def seed_param_docs(params, owner):
+    """The RandomStream sentence of `owner` (SEED_DOCS) added to the doc of each seed parameter, in one place for every
+    class, method and function; a parameter that is refused or read by nothing keeps its own words."""
+    for p in params:
+        if (isinstance(p, dict) and p.get("name") in SEED_PARAMS and isinstance(p.get("doc"), str) and p["doc"]
+                and p.get("type") != "refuse_unless_default" and "unused" not in p["doc"]):
+            # the manifest gives it the forms of several kinds, "estimator" among them (`manifest_param`), so every
+            # language takes the stream object itself where it takes a value of several kinds (Go Opt[Value], Rust
+            # impl Into<Value>, Mojo Value), not by name only
+            p["_stream"] = True
+            if "RandomStream" not in p["doc"]:
+                p["doc"] = p["doc"].rstrip() + " " + SEED_DOCS[owner]
+
+
+def seed_docs(e):
+    """`seed_param_docs` of one estimator: a splitter or sampler (family SPLIT), a class that fits, a class that reads
+    its seed when it is made (core/seed_stream.mojo `seed_class_draws`), and its methods' own seed keywords."""
+    methods = [m for m in e.get("methods", []) if isinstance(m, dict)]
+    drawing = {"CONFORMAL": ("fit", "fit_conformalize"), "EXPLAIN": ("shap_values",), "CAUSAL": ("match",)}
+    fits = any(m.get("op") in ("FIT", "PARTIAL_FIT") or m.get("name") in drawing.get(e.get("_family_name"), ())
+               for m in methods)
+    if e.get("_family_name") == "SPLIT":  # (a splitter; ParameterSampler and the resampling methods draw per call)
+        owner = "splitter" if any(m.get("name") == "split" for m in methods) else "call"
+    else:
+        owner = "fit" if fits else "made"
+    seed_param_docs(e.get("params", []), owner)
+    for m in methods:
+        seed_param_docs(m.get("params", []), "call")
+
+
 def load_all():
     """`load`, with the function schemas (tools/ops/gen_function_schema.py) and the constants: (estimators,
     functions, constants, schema hash); the hash covers all three (the manifest body)."""
@@ -4329,6 +4381,7 @@ def load_all():
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
+        seed_docs(e)
     functions = function_schema_module().load_functions(module_view(), estimators, abi)
     # genfix (round 5): THE ONE PLACE the loaded schemas are kept for every reader of this module: gen_function_schema
     # (whichever module instance calls it: its __main__ or the one function_schema_module loads, or a test's) reads
@@ -7302,6 +7355,11 @@ def manifest_input(spec):
 def manifest_param(p, keyword_only):
     entry = {"name": p["name"], "value": p["value"], "default": p.get("default"), "keyword_only": keyword_only,
              "stage": p["stage"], "doc": p.get("doc", "")}
+    if p.get("_stream") and "estimator" not in str(p["value"]).split("|"):
+        # a seed parameter (`seed_param_docs`): None, an int or a RandomStream, so the adapters' forms are those of a
+        # value of several kinds with an estimator among them (the core marks the stream: core/seed_stream.mojo). The
+        # schema's own value words, which the core's tables read, are not changed
+        entry["value"] = str(p["value"]) + "|estimator"
     # W2-GEN (manifest only): 0-based positions (decision (m): R / Julia convert), a **kwargs keyword (R2-F8b), Python's
     # out= of a function (S-DST-OF: the adapters pass the caller's array as that output's dst)
     for key in ("positions", "kwarg"):
@@ -9561,8 +9619,9 @@ def _verify_values(target, values, where, params):
 
 def _takes_estimator(p):
     """A parameter that takes a state handle (an estimator, a list of them, or a hook / cv / scorer whose value types
-    name estimator)."""
-    return p.get("type") in ("estimator", "estimator_list") or "estimator" in str(p.get("value", "")).split("|")
+    name estimator), or a seed parameter (a RandomStream's handle)."""
+    return (p.get("type") in ("estimator", "estimator_list") or "estimator" in str(p.get("value", "")).split("|")
+            or p.get("name") in SEED_PARAMS)
 
 
 def _verify_refs(target, refs, n_made, where):

@@ -46,11 +46,6 @@ from checks.kernel_matrix import COLUMN_NVIDIA, TARGET_COLUMN
 
 from core.identity_trace import IdentityTrace
 from core.device_scan import device_first_nonfinite
-from transformer.device_nonfinite_pair import DeviceNonfinitePair
-from max.gpu import block_idx, thread_idx
-from std.memory import stack_allocation
-from max.gpu.memory import AddressSpace
-from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
 from core.driver_device_ctx import driver_process_ctx
@@ -1110,86 +1105,16 @@ def _lm_refuse_nonfinite_device(
         raise Error("mojolearn samba ops: non-finite " + name + " at flat index " + String(bad))
 
 
-comptime _LM_ARGMAX_TPB = 256
-"""Threads per row of the greedy pick: one block per batch row."""
-
-comptime _LM_ARGMAX_NONE: Int32 = 2147483647
-
 # TOMBSTONE: MOJOLEARN_IDN_LM_RESIDENT_GENERATE (DELETE-ARM: no A/B recorded; owner lane/expdel2-02-base) folded here 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LM_RESIDENT_GENERATE.expdel2-33-neural.patch
 # (Sweep 2026-11-15: LM_RESIDENT_GENERATE = False removed with its reader in transformer/native_lm_resident_dispatch.mojo
 # and the unreachable no-final-norm branches of _lm_forward_run: both session opens refuse a null norm.)
 
 
-@always_inline
-def _lm_order_key(value: Float32) -> UInt32:
-    """An unsigned key whose order is the float order (by bits, never a
-    float compare: Metal flushes compare operands). -0.0 is keyed as +0.0,
-    so equal floats get equal keys and the host loop's `>` is matched for
-    every non-NaN value, subnormals included."""
-    var bits = bitcast[DType.uint32](value)
-    if (bits & UInt32(0x7FFFFFFF)) == UInt32(0):
-        bits = UInt32(0)
-    if (bits & UInt32(0x80000000)) != UInt32(0):
-        return ~bits
-    return bits | UInt32(0x80000000)
-
-
-def _lm_last_argmax_kernel(
-    logits: MutPointer[Float32, MutAnyOrigin],
-    next_ids: MutPointer[Int32, MutAnyOrigin],
-    out_ids: MutPointer[Int32, MutAnyOrigin],
-    cur_l_in: Int32,
-    v_in: Int32,
-    n_steps_in: Int32,
-    step_in: Int32,
-):
-    """cpu2-l11-neural (2026-10-04): the greedy pick of `_lm_run` on the
-    device. Block `r` reads row r's LAST position of `logits` ([b, cur_l,
-    v]) and writes the first (lowest-index) maximum to `next_ids[r]` (the
-    next step's input id) and `out_ids[r * n_steps + step]`. The host loop
-    it replaces kept the lowest index of the maximum under `>`; an integer
-    (key, index) minimum-index reduction picks the same index for every
-    non-NaN row, on every vendor and at any block size."""
-    var keys = stack_allocation[
-        _LM_ARGMAX_TPB, Scalar[DType.uint32], address_space = AddressSpace.SHARED
-    ]()
-    var idxs = stack_allocation[
-        _LM_ARGMAX_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED
-    ]()
-    var r = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-    var v = Int(v_in)
-    var cur_l = Int(cur_l_in)
-    var base = (r * cur_l + cur_l - 1) * v
-    var best_k = UInt32(0)
-    var best_i = _LM_ARGMAX_NONE
-    var c = tid
-    while c < v:
-        var k = _lm_order_key(logits.unsafe_load(base + c))
-        if best_i == _LM_ARGMAX_NONE or k > best_k:
-            best_k = k
-            best_i = Int32(c)
-        c += _LM_ARGMAX_TPB
-    keys.unsafe_store(tid, best_k)
-    idxs.unsafe_store(tid, best_i)
-    barrier()
-    var active = _LM_ARGMAX_TPB // 2
-    while active > 0:
-        if tid < active:
-            var oi = idxs.unsafe_load(tid + active)
-            var ok = keys.unsafe_load(tid + active)
-            var mi = idxs.unsafe_load(tid)
-            var mk = keys.unsafe_load(tid)
-            if oi != _LM_ARGMAX_NONE and (mi == _LM_ARGMAX_NONE or ok > mk or (ok == mk and oi < mi)):
-                keys.unsafe_store(tid, ok)
-                idxs.unsafe_store(tid, oi)
-        barrier()
-        active = active // 2
-    if tid == 0:
-        var best = idxs.unsafe_load(0)
-        next_ids.unsafe_store(r, best)
-        out_ids.unsafe_store(r * Int(n_steps_in) + Int(step_in), best)
+# Deleted 2026-12-16 (dead: reached only by the session operation CAUSAL_SESSION_LM_RUN, which no product code
+# called, only checks/native_tests/causal_lm_session.mojo): `_lm_last_argmax_kernel`, its key `_lm_order_key`, and
+# `_lm_run` (the fixed-length greedy resident loop) with its scratch `_LMRunWorkspace` / `_lm_scratch_buffer`. A
+# greedy pick on the device is OPS_LM_PICK (autograd/generation_ops.mojo). Recoverable at 9c6740377c.
 
 
 # TOMBSTONE: _lm_read_argmax_kernel / _lm_read_status_kernel / _lm_read_sample_kernel / _lm_read_progress / _LMSamplingCheckpoint / _lm_sampling_outputs (REFACTORED: the pick rule is the session op OPS_LM_PICK, autograd/generation_ops.mojo; reads run as the decode program) deleted 2026-11-09 by lane/x45c-causal-generate-program-decode; code recoverable at 5b5490960d.
@@ -1263,52 +1188,6 @@ def _lm_open_run_int15(
     s.eps = eps
 
 
-def _lm_scratch_buffer(ctx: DeviceContext, mut buffer: Optional[DeviceBuffer[DType.float32]], n: Int) raises:
-    # Exact extents keep whole-buffer copies and checked kernel layouts honest.
-    # Callers replace storage only after the preceding phase synchronized.
-    if not buffer or len(buffer.value()) != n:
-        buffer = ctx.enqueue_create_buffer[DType.float32](n)
-
-
-struct _LMRunWorkspace(Movable):
-    """Private scratch for one resident read; no output or input alias escapes.
-    Each producer overwrites its full logical output, as with fresh allocation.
-    Prompt-to-decode changes replace exact-sized buffers once; later tokens
-    reuse them only after the existing end-of-step synchronization.
-    """
-    var x: Optional[DeviceBuffer[DType.float32]]
-    var sumsq: Optional[DeviceBuffer[DType.float32]]
-    var hn: Optional[DeviceBuffer[DType.float32]]
-    var logits: Optional[DeviceBuffer[DType.float32]]
-    var ws: Optional[DeviceBuffer[DType.float32]]
-    var ws_rows: Int
-    var ws_vocab: Int
-    var ws_width: Int
-    var ws_packed: Bool
-
-    def __init__(out self):
-        self.x = None
-        self.sumsq = None
-        self.hn = None
-        self.logits = None
-        self.ws = None
-        self.ws_rows = -1
-        self.ws_vocab = 0
-        self.ws_width = 0
-        self.ws_packed = False
-
-    def prepare_gemm(mut self, ctx: DeviceContext, rows: Int, vocab: Int, width: Int, packed: Bool) raises:
-        if not self.ws or self.ws_rows != rows or self.ws_vocab != vocab or self.ws_width != width or self.ws_packed != packed:
-            var n = 1
-            if not packed:
-                n = identical_gemm_workspace_max_floats(rows, vocab, width)
-            _lm_scratch_buffer(ctx, self.ws, n)
-            self.ws_rows = rows
-            self.ws_vocab = vocab
-            self.ws_width = width
-            self.ws_packed = packed
-
-
 def _lm_layers_run(
     ctx: DeviceContext, layers: List[Int], mut x: DeviceBuffer[DType.float32], b: Int, l: Int,
 ) raises:
@@ -1336,106 +1215,14 @@ def _lm_layers_run(
         _ = shared
 
 
-def _lm_run(
-    mut s: CausalLMSession, layers: List[Int], p_ids: Int, p_out: Int, p_logits: Int,
-    l: Int, n_steps: Int,
-) raises:
-    """`n_steps` greedy tokens of the resident stack (`CausalLM._generate_resident`):
-    the embedding, every layer, the norm, the head and the pick on the
-    device, the ids fed back on the device, the [b, n_steps] ids (and, when
-    asked, the last step's last-position logits) down once. Lane x45c: the
-    stream reads (greedy and sampled, with EOS rows) moved to the decode
-    program (transformer/causal_lm_program.mojo); this fixed-length loop
-    stays for the private resident entry only."""
-    ref ctx = s.ctx.value()
-    var b = s.b
-    var d = s.d
-    var v = s.v
-    var emb_cfg = EmbConfig.llama(v, d)
-    var ids_i32 = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p_ids)
-    var out_i32 = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p_out)
-    var ids0 = ctx.enqueue_create_buffer[DType.int32](b * l)
-    ctx.enqueue_copy(dst_buf=ids0, src_ptr=ids_i32)
-    var next_ids = ctx.enqueue_create_buffer[DType.int32](b)
-    var out_dev = ctx.enqueue_create_buffer[DType.int32](b * n_steps)
-    var logits_rows = List[DeviceBuffer[DType.float32]]()
-    var workspace = _LMRunWorkspace()
-    var finite_checks = Optional[DeviceNonfinitePair]()
-    try:
-        var cur_l = l
-        for step in range(n_steps):
-            var m = b * cur_l
-            _lm_scratch_buffer(ctx, workspace.x, m * d)
-            ref x = workspace.x.value()
-            if step == 0:
-                identical_embedding_forward_into(ctx, x, s.embed.value(), ids0, m, emb_cfg)
-            else:
-                identical_embedding_forward_into(ctx, x, s.embed.value(), next_ids, m, emb_cfg)
-            _lm_layers_run(ctx, layers, x, b, cur_l)
-            _lm_scratch_buffer(ctx, workspace.sumsq, m)
-            _lm_scratch_buffer(ctx, workspace.hn, m * d)
-            ref sumsq = workspace.sumsq.value()
-            ref hn = workspace.hn.value()
-            if s.norm:
-                llama_rms_norm(ctx, sumsq, hn, x, s.norm.value(), m, d, s.eps)
-            else:
-                ctx.enqueue_copy(dst_buf=hn, src_buf=x)
-            _lm_scratch_buffer(ctx, workspace.logits, m * v)
-            workspace.prepare_gemm(ctx, m, v, d, Bool(s.head15))
-            ref logits = workspace.logits.value()
-            ref ws = workspace.ws.value()
-            if s.head15:
-                llama_int15_proj(ctx, s.st15.value(), logits, hn, s.head15.value(), m, v, d)
-            elif s.tied:
-                identical_gemm_into[ROLE=ROLE_HEAD](ctx, logits, hn, s.embed.value(), ws, m, v, d, OP_NT)
-            else:
-                identical_gemm_into[ROLE=ROLE_HEAD](ctx, logits, hn, s.head.value(), ws, m, v, d, OP_NT)
-            if not finite_checks:
-                finite_checks = DeviceNonfinitePair(ctx, max(b * l * d, b * d), Bool(s.norm))
-            var bad = finite_checks.value().first_nonfinite(ctx, x, hn, m * d)
-            if bad[0] >= 0:
-                raise Error("mojolearn samba ops: non-finite rms_norm input at flat index " + String(bad[0]))
-            if bad[1] >= 0:
-                raise Error("mojolearn samba ops: non-finite linear input at flat index " + String(bad[1]))
-            ctx.enqueue_function[_lm_last_argmax_kernel](
-                logits.unsafe_ptr(), next_ids.unsafe_ptr(), out_dev.unsafe_ptr(),
-                Int32(cur_l), Int32(v), Int32(n_steps), Int32(step),
-                grid_dim=(b, 1, 1), block_dim=(_LM_ARGMAX_TPB, 1, 1),
-            )
-            if p_logits != 0 and step == n_steps - 1:
-                var lp = _f32_ptr(p_logits)
-                for r in range(b):
-                    logits_rows.append(logits.create_sub_buffer[DType.float32]((r * cur_l + cur_l - 1) * v, v))
-                    ctx.enqueue_copy(dst_ptr=lp + r * v, src_buf=logits_rows[r])
-            ctx.synchronize()
-            logits_rows.clear()
-            cur_l = 1
-        ctx.enqueue_copy(dst_ptr=out_i32, src_buf=out_dev)
-        ctx.synchronize()
-    except original:
-        try:
-            ctx.synchronize()
-        except:
-            pass
-        raise original
-    finally:
-        _ = finite_checks
-        _ = workspace
-        _ = logits_rows
-        _ = ids0^
-        _ = next_ids^
-        _ = out_dev^
-
-
 def _lm_forward_run(
     mut s: CausalLMSession, layers: List[Int], p_ids: Int, p_logits: Int, l: Int,
 ) raises:
     """`CausalLM.forward` as ONE resident program (lane migrate-neural-2):
     the embedding, every layer on its session's cache, the norm and the head
     over all B * L positions on the device, then the (B, L, V) logits come
-    down once. It is `_lm_run`'s first pass (the same kernels in the same
-    order) with every position's logits kept instead of the greedy pick;
-    before, each stage was its own call with host arrays between them."""
+    down once; before, each stage was its own call with host arrays between
+    them."""
     ref ctx = s.ctx.value()
     var b = s.b
     var d = s.d

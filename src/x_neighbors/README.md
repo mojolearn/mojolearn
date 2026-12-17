@@ -47,5 +47,5 @@ only moves buffers and keeps exact integer bookkeeping.
 | 5223 | PhenoGraph | the exact euclidean kNN with the query left out (`knn_sq_tiled`); the Jaccard weight s / (\|N(i)\| + \|N(j)\| - s) of every kNN edge as one float32 quotient of exact integer counts (phenograph: float64 s / (2k - s)), the average (W + W^T) / 2 or, under prune, W .* W^T as one exact halving or one pinned product (`ph_row_item`); this package's Louvain (deterministic, no restarts or time limit) or Leiden on the symmetric CSR; communities by size with ties to the first member, those of min_cluster_size members or fewer -1 (`sr_cut_drive`) | `x_neighbors_phenograph_check.mojo`, `phenograph_jaccard_union_{gpu,cpu}.patch` |
 
 Run one check: `tools/with_identical_mode.sh pixi run mojo run -I . x_neighbors/checks/<name>_check.mojo`.
-All of them with their arms: `sh tools/algos_lane_check.sh <lanes> --pass 2` (listing:
+All of them with their arms: `python3 tools/ops/native_fault_runner.py --checks tools/identity_lanes/neighbors.checks` (listing:
 `tools/identity_lanes/neighbors.checks`). What is not carried: `NOT_IMPLEMENTED.tsv`.

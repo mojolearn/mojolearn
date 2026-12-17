@@ -389,7 +389,12 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         end = _option_int(call, 1, observations) if _options(call) > 2 and _option(call, 2) != 0.0 else observations
     var steps = end - start
     if steps < 1:
-        raise Error("ValueError: AutoARIMA needs start < end and forecast steps >= 1")
+        if forecast:
+            # the schema's words (core/schema/forecast_x.json AutoARIMA forecast nsteps "min")
+            raise Error("ValueError: AutoARIMA.forecast: nsteps must be a whole number of at least 1, got "
+                + String(steps))
+        raise Error("ValueError: AutoARIMA.predict: start must be below end, got start=" + String(start) + ", end="
+            + String(end))
     if not slot[].fitted or len(slot[].handles) != len(slot[].search.groups):
         raise Error("RuntimeError: AutoARIMA: call fit() first")
     var dst = _dst(call, slot[].search.batch, steps)

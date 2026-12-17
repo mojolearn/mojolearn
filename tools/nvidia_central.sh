@@ -95,8 +95,7 @@ CONF="${MOJOLEARN_NVC_CONF:-$HOME/mojolearn-evidence/nvidia_central.env}"
 [ ! -f "$CONF" ] || . "$CONF"
 NVC_MAX_PODS=3                                        # the account cap (tools/dev_pod.sh MAX_RUNPOD_PODS)
 NVC_PODS=${NVC_PODS:-1}                               # `up` with no N brings the set to this many
-# The GPU types and counts live in tools/runpod_nvidia_sm89.env (one constant file, shared with
-# tools/prebuild_changed.py --rent).
+# The GPU types and counts live in tools/runpod_nvidia_sm89.env (one constant file).
 # shellcheck disable=SC1091
 . "$ROOT/tools/runpod_nvidia_sm89.env"
 NVC_GPU_COUNTS=${NVC_GPU_COUNTS:-$NVIDIA_MEASURE_GPU_COUNTS}  # GPUs per pod, tried in order (1 = the plain dev_pod fallback)
@@ -425,6 +424,25 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         pf=$(BOX_TIMEOUT=300 box "bash -s -- $(sq "$ptree") $(sq "$pabs") $(sq "$pres")$jobenv" < "$ROOT/tools/ops/job_preflight.sh") || prc=$?
         printf '%s\n' "$pf" | grep '^PREFLIGHT' | head -n 60 >&2 || true
         [ "$prc" -eq 0 ] || die "the preflight refused $script (rc $prc); nothing was queued (fix the inputs above, or --no-preflight)"
+    fi
+    # THE RELEASE CHECKS' FILES ON THE BOX (job cpc1-0011, 2026-12-16: release_pretrained_check failed on six absent
+    # models/custom_models/*.onnx): a job that runs the release checks (tests/native/release_*_check.mojo, marked
+    # `release`) gets every file they read staged from the dataset store first (tools/dataset_store.sh stage-release:
+    # the keys from the checks' own tables, fetched in parallel by the box from presigned URLs minted here, so no
+    # credential reaches the box, each checked by its pinned SHA-256 and kept on the box between jobs). Those jobs: the
+    # CPU box's release tier and its recording run (cpu_box_checks_job.sh with CPU_CHECK_TIER=release or
+    # MOJOLEARN_RELEASE_RECORD=1), every device job (native_checks_gpu_job.sh: device jobs run at the release) and the
+    # release's GPU gate (release_core_columns.py, whose fast checks may be release checks). A failed staging refuses
+    # the submit: the checks would only fail on the absent files. Which jobs is the one rule of tools/dataset_store.sh
+    # release-job (also tools/do_amd_steward.sh run's): every other submit stages nothing (a job filtered to other
+    # checks, NC_FILTER, or one that only keys them, NC_KEYS_ONLY=1, included). --env words are plain (env_kv_ok).
+    # shellcheck disable=SC2086
+    if sh "$ROOT/tools/dataset_store.sh" release-job "$(basename "$script")" $jobenv; then
+        mkdir -p "$TMPD"
+        sh "$ROOT/tools/dataset_store.sh" stage-release "$SSH_OPTS $SSH_TARGET" > "$TMPD/stage-release.log" 2>&1 \
+            || { grep -m 8 -i 'fail\|no pin\|could not' "$TMPD/stage-release.log" >&2 || true
+                 die "the release checks' files could not be staged on $lane (tools/dataset_store.sh stage-release); nothing was queued"; }
+        say "$(tail -n 1 "$TMPD/stage-release.log") (the release checks' files)" >&2
     fi
     if [ "$persist" = 1 ]; then
         # the queued script is a job.sh that runs <script> under tools/box_persist_run.sh (results to R2 from the pod)

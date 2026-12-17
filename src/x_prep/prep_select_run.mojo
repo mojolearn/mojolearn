@@ -661,6 +661,20 @@ def _rfe_run_settled(plan: RfeFitPlan, program: ClsProgram, sources: List[ClsBor
         raise error^
 
 
+def _rfe_round_fit(plan: RfeFitPlan, member: MemberPlan, block: Int, nsup: Int, mut notices: List[Float64],
+                   mut rows: Int, columns: Int) raises -> List[Float32]:
+    """One elimination round's fit of a new member state of `member` (the plan, or the round's own seeded copy,
+    `RfeFitPlan.seeded`) on the (n, nsup) block: its importances; the state freed."""
+    var call = member_new(member)
+    var words = List[Float32]()
+    try:
+        words = rfe_member_importances(member, call, block, plan.n, nsup, plan.y, plan.y_dtype, plan.block,
+                                       plan.squared, notices, rows, plan.extras, columns, plan.hops)
+    finally:
+        member_free(member, call)
+    return words^
+
+
 def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
     """RFE.fit over a native member (module note, THE ONE BODY): program 0 stages the first block from the
     all-ones support; each round fits a new member state on the block (`rfe_member_importances`, its
@@ -690,6 +704,7 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
     _ = first_done^
     var result = RfeFitResult()
     var nsup = d
+    var fit_round = 0
     while nsup > plan.nsel:  # driver-loop: over elimination rounds (serial by nature: module note)
         if plan.refusal.byte_length() > 0:
             # A kind with no importance block: refused before the round fits (`rfe_member_source`).
@@ -700,13 +715,13 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
         var rows = 1
         var words = List[Float32]()
         var columns = Int(feat.unsafe_ptr()) if plan.extras.eval_rows > 0 else 0
-        var call = member_new(plan.member)
-        try:
-            words = rfe_member_importances(plan.member, call, Int(block.unsafe_ptr()), n, nsup, plan.y,
-                                           plan.y_dtype, plan.block, plan.squared, notices, rows, plan.extras,
-                                           columns, plan.hops)
-        finally:
-            member_free(plan.member, call)
+        # THE SEED OF EVERY NESTED FIT: this round's own plan when the estimator draws from a RandomStream (one length
+        # test otherwise, no copy)
+        if fit_round < len(plan.seeded):
+            words = _rfe_round_fit(plan, plan.seeded[fit_round], Int(block.unsafe_ptr()), nsup, notices, rows, columns)
+        else:
+            words = _rfe_round_fit(plan, plan.member, Int(block.unsafe_ptr()), nsup, notices, rows, columns)
+        fit_round += 1
         _ = len(block)  # read through the member's fit above
         if len(notices) > 0:
             result.notices.append(notices^)
@@ -732,6 +747,8 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
         _ = done^
         nsup = k
     var final_plan = rfe_final_plan(plan.member, plan.importance_word)
+    if fit_round < len(plan.seeded):
+        final_plan = rfe_final_plan(plan.seeded[fit_round], plan.importance_word)  # (its own seed: one length test)
     var columns = Int(feat.unsafe_ptr()) if plan.extras.eval_rows > 0 else 0
     var call = member_new(final_plan)
     try:

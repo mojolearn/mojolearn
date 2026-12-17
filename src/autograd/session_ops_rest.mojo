@@ -50,10 +50,15 @@ from autograd.nn_norms import graph_group_norm, graph_instance_norm
 from autograd.import_api import imp_unary, imp_binary
 from autograd.import_ops import IMP_MISH, IMP_PRELU
 from autograd.nn_attention import nn_mha_core, nn_pos_enc_forward, NN_MHA_BIAS, NN_MHA_CAUSAL, NN_MHA_KEY_PADDING, NN_PE_MAX_LEN
-from autograd.losses import smooth_l1, nll, kl_div, binary_cross_entropy_with_logits
+from autograd.losses import smooth_l1, nll, kl_div, binary_cross_entropy_with_logits, REDUCTION_NONE
+from autograd.session_loss_options import (
+    SLO_NO_IGNORE, slo_admit_ids, slo_class_loss, slo_leading_shape, slo_kl_div_log_target, slo_bce_with_logits,
+    slo_codes_ids,
+)
+from autograd.rankn_api import rn_as_shape
 from autograd.nn_ctc import ctc_loss, ctc_pack_targets, ctc_refuse_rows
 from autograd.nn_ctc_ops import CTC_LABELS
-from autograd.embedding_ops import embedding_check_words, embedding_refuse_ids
+from autograd.embedding_ops import embedding_check_words
 from autograd.ssm_primitives import graph_selective_scan
 from autograd.ssm_m2_primitives import graph_ssd_scan
 from autograd.ssm_m3_primitives import graph_trapezoid_scan
@@ -79,8 +84,11 @@ comptime SOR_CTC = 171
 comptime SOR_SELECTIVE_SCAN = 172
 comptime SOR_SSD_SCAN = 173
 comptime SOR_TRAPEZOID_SCAN = 174
+# 2026-12-16: cross_entropy over class codes with torch's options (class weights, ignore_index, label smoothing),
+# the general class loss (autograd/session_loss_options.mojo); a call without them keeps code 28 / 95
+comptime SOR_CE_CLASSES = 175
 comptime SOR_FIRST = 160
-comptime SOR_LAST = 174
+comptime SOR_LAST = 175
 
 
 def sor_name(code: Int) -> String:
@@ -115,6 +123,8 @@ def sor_name(code: Int) -> String:
         return "ssd_scan"
     if code == SOR_TRAPEZOID_SCAN:
         return "trapezoid_scan"
+    if code == SOR_CE_CLASSES:
+        return "cross_entropy"
     return "op_" + String(code)
 
 
@@ -298,7 +308,8 @@ def sor_multi_head_attention[E: Exec](
     mut tape: Tape, mut ex: E, query: Tensor, memory: Tensor, self_attention: Bool, num_heads: Int,
     w_in: Tensor, b_in: Optional[Tensor], w_kv: Optional[Tensor], b_kv: Optional[Tensor], wo: Tensor,
     bo: Optional[Tensor], key_lengths: Optional[Tensor], is_causal: Bool, dropout_p: Float32, training: Bool,
-    seed: UInt64, counter: Int,
+    seed: UInt64, counter: Int, attn_mask: Optional[Tensor] = None, mask_bool: Bool = False,
+    value: Optional[Tensor] = None,
 ) raises -> Tensor:
     """Sequential's multihead_attention layer (nn_mha_core) on query (B, T, E) and keys/values `memory`
     (B, S, kdim; the query itself for self-attention), the weights as session tensors in the (in, out)
@@ -362,9 +373,28 @@ def sor_multi_head_attention[E: Exec](
         lengths = Optional[FP](tape.value_of(ex, key_lengths.value()))
     if not (dropout_p >= Float32(0) and dropout_p < Float32(1)):
         _refuse(name, "dropout_p must be in [0, 1)")
+    var mask = attn_mask
+    if attn_mask:
+        # torch's attn_mask: (T, S) for every batch row and head, or (B * num_heads, T, S) (one per batch row and
+        # head, read as (B, num_heads, T, S)); a boolean mask (Session.ids) leaves out its True words, a float one
+        # is added to the scaled scores
+        var ms = tape.shape_of(attn_mask.value())
+        if ms.ndim == 3 and ms.d[0] == B * num_heads and ms.d[1] == T and ms.d[2] == S:
+            var m4: List[Int] = [B, num_heads, T, S]
+            mask = Optional[Tensor](tape.view_nd(ex, attn_mask.value(), rn_shape(m4, name)))
+        elif not (ms.ndim == 2 and ms.d[0] == T and ms.d[1] == S):
+            _refuse(name, "attn_mask must be (" + String(T) + ", " + String(S) + ") or (" + String(B * num_heads)
+                    + ", " + String(T) + ", " + String(S) + "), torch's shapes")
+    if value:
+        # torch's value when it is not the key: the key's shape ((B, T, E) for self-attention, (B, S, kdim) for
+        # cross-attention), projected by the value columns of the same weights
+        var vs = tape.shape_of(value.value())
+        if vs.ndim != 3 or vs.d[0] != B or vs.d[1] != S or vs.d[2] != kd:
+            _refuse(name, "value must have the key's shape (" + String(B) + ", " + String(S) + ", " + String(kd)
+                    + "): a value of another width needs its own projection weight, which this layout does not hold")
     var cur = ShapeN.matrix(T, Ed)
     return nn_mha_core(tape, ex, cur, num_heads, flags, dropout_p, query, memory, w_in, b_in_row, w_kv, b_kv_row, wo,
-                       bo_row, training, seed, counter, lengths)
+                       bo_row, training, seed, counter, lengths, mask, mask_bool, value)
 
 
 def sor_positional_encoding[E: Exec](
@@ -405,38 +435,39 @@ def sor_smooth_l1_loss[E: Exec](
         return smooth_l1(tape, ex, x, target, beta, reduction)
 
 
-def sor_kl_div[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, reduction: Int) raises -> Tensor:
+def sor_kl_div[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, reduction: Int, log_target: Bool,
+) raises -> Tensor:
     _same_shape(tape, x, target, "kl_div")
+    if log_target:
+        # torch's log_target=True: exp(t) (t - x), composed (autograd/session_loss_options.mojo)
+        return slo_kl_div_log_target(tape, ex, x, target, reduction)
     return kl_div(tape, ex, x, target, reduction)
 
 
 def sor_bce_with_logits[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, reduction: Int, pos_weight: Float32,
+    weight: Optional[Tensor], pos_weight_tensor: Optional[Tensor],
 ) raises -> Tensor:
     _same_shape(tape, x, target, "binary_cross_entropy_with_logits")
     if not (pos_weight > Float32(0)):
         _refuse("binary_cross_entropy_with_logits", "pos_weight must be positive")
+    if Bool(weight) or Bool(pos_weight_tensor):
+        # torch's element weight and per-class pos_weight (autograd/session_loss_options.mojo); without them the
+        # one-node loss of before
+        return slo_bce_with_logits(tape, ex, x, target, reduction, pos_weight, weight, pos_weight_tensor)
     return binary_cross_entropy_with_logits(tape, ex, x, target, reduction, pos_weight)
 
 
-def _refuse_ids[E: Exec](mut tape: Tape, mut ex: E, ids: FP, n: Int, bound: Int, name: String, word: String) raises:
-    """An id outside [0, bound), by position and value, refused before any kernel reads it (the embedding's
-    first-bad search: one two-word read-back)."""
-    var cw = embedding_check_words(n)
-    var scratch_a = tape.reserve(ex, cw)
-    var scratch_b = tape.reserve(ex, cw)
-    try:
-        embedding_refuse_ids(ex, ids, n, bound, scratch_a, scratch_b)
-    except e:
-        var message = String(e)
-        if "embedding: id " in message:
-            raise Error("ValueError: ops: " + name + ": " + message.replace("embedding: id", word))
-        raise Error(message)
-
-
-def sor_nll_loss[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, reduction: Int) raises -> Tensor:
-    """torch.nn.functional.nll_loss of log-probabilities x (N, C) against N class ids: the fit's one-hot of the
-    ids (OP_ONE_HOT) and the LS_NLL loss; 'mean' divides by N, as NLLLoss without class weights."""
+def sor_nll_loss[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, reduction: Int, ignore_index: Int, weight: Optional[Tensor],
+) raises -> Tensor:
+    """torch.nn.functional.nll_loss of log-probabilities x (N, C) against N class ids, with torch's class weights,
+    ignore_index and reduction ('mean' divides by the kept targets' weights; 'none' gives the N losses, 0 at an
+    ignored target). The ids are admitted first (one two-word read-back): a target that is neither a class nor
+    ignore_index is refused by value and position. No weight, no ignored target and 'mean' / 'sum': the fit's
+    one-hot of the ids (OP_ONE_HOT) and the LS_NLL loss, the one node of before; otherwise the general class loss
+    (autograd/session_loss_options.mojo slo_class_loss)."""
     var name = String("nll_loss")
     var s = tape.shape_of(x)
     if s.ndim != 2 or s.d[1] < 2:
@@ -446,7 +477,11 @@ def sor_nll_loss[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, 
     if _count(tape, target) != N:
         _refuse(name, "target must hold one class id per row of input (" + String(N) + ")")
     var ids = tape.value_of(ex, target)
-    _refuse_ids(tape, ex, ids, N, C, name, "target class")
+    var ignored = slo_admit_ids(tape, ex, ids, N, C, ignore_index, ids, False, name, "target class")
+    if ignored or Bool(weight) or reduction == REDUCTION_NONE:
+        var ig = ignore_index if ignored else SLO_NO_IGNORE
+        return slo_class_loss(tape, ex, x, ids, N, C, weight, ig, Float32(0), reduction, None,
+                              slo_leading_shape(s))
     var dense = tape.reserve(ex, N * C)
     var a = Args()
     a.p0 = ids
@@ -456,6 +491,35 @@ def sor_nll_loss[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, 
     ex.launch[OP_ONE_HOT](a, N * C)
     var y = tape.variable(ex, dense, N, C, False)
     return nll(tape, ex, x, y, reduction)
+
+
+def sor_cross_entropy_classes[E: Exec](
+    mut tape: Tape, mut ex: E, logits: Tensor, codes: Tensor, codes_are_ids: Bool, reduction: Int, has_ignore: Bool,
+    ignore_index: Int, class_weight: Optional[Tensor], position_weight: Optional[Tensor], smoothing: Float32,
+) raises -> Tensor:
+    """Session.cross_entropy over class codes with torch's options: logits (..., C), one code a position (float
+    class values, or Session.ids), class weights (C), ignore_index, label_smoothing in [0, 1], the session's
+    per-position weight; log_softmax over the classes, then the general class loss
+    (autograd/session_loss_options.mojo slo_class_loss). The codes are admitted on the executor first (one two-word
+    read-back): a code that is neither a class nor ignore_index is refused by value and position."""
+    var name = String("cross_entropy")
+    var zs = tape.shape_of(logits)
+    var N = zs.rows()
+    var C = zs.cols()
+    if C < 1:
+        _refuse(name, "logits need at least one class")
+    if _count(tape, codes) != N:
+        _refuse(name, "codes must hold one class code per position of the logits (" + String(N) + ")")
+    var words = tape.value_of(ex, codes)
+    var ids = words
+    if not codes_are_ids:
+        ids = slo_codes_ids(tape, ex, words, N)
+    var ignore = ignore_index if has_ignore else SLO_NO_IGNORE
+    var ignored = slo_admit_ids(tape, ex, ids, N, C, ignore, words, not codes_are_ids, name, "target class code")
+    var z = rn_as_shape(tape, ex, logits, ShapeN.matrix(N, C))
+    var logp = tape.log_softmax(ex, z)
+    return slo_class_loss(tape, ex, logp, ids, N, C, class_weight, ignore if ignored else SLO_NO_IGNORE, smoothing,
+                          reduction, position_weight, slo_leading_shape(zs))
 
 
 def _as_values[E: Exec](mut tape: Tape, mut ex: E, t: Tensor, is_ids: Bool) raises -> FP:
@@ -518,7 +582,12 @@ def sor_ctc_loss[E: Exec](
     comptime if (SOL_SABOTAGE_CTC_REDUCTION and E.IS_DEVICE) or (SOL_SABOTAGE_CTC_REDUCTION_HOST and not E.IS_DEVICE):
         return ctc_loss(tape, ex, lp, rows, T, C, blank, 1 - reduction, zero_infinity)  # SABOTAGE: mean <-> sum
     else:
-        return ctc_loss(tape, ex, lp, rows, T, C, blank, reduction, zero_infinity)
+        var loss = ctc_loss(tape, ex, lp, rows, T, C, blank, reduction, zero_infinity)
+        if reduction == REDUCTION_NONE:
+            # torch's reduction='none': the N per-sample losses, shape (N,)
+            var nd: List[Int] = [N]
+            return tape.view_nd(ex, loss, rn_shape(nd, "ctc_loss"))
+        return loss
 
 
 # ---------------------------------------------------------------- state-space scans

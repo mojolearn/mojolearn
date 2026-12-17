@@ -116,88 +116,28 @@ read or poison the production cache.
 
 **Not runnable any more (lane old-python-core r4, 2026-12-08).** The binding build scripts of the table above
 (`bindings/build*.sh`), `tools/identity_break.py` and its `par-*` lanes are deleted with the old Python package
-and its verify; the commands below are the record of how the arms were watched. The two-device comparison today
-is `tools/two_device_checks.sh` (run on a box with two GPUs through `tools/nvidia_central.sh submit --gpus 2`): the
-`src/training/checks/*_parallel_check.mojo` one-device / two-device checks, then the core's multi-GPU parts (the
-release check `tests/native/release_multi_gpu_check.mojo`, which replaced `tools/ops/multi_gpu_evidence.py` on
-2026-12-15) over the C library `tools/ops/capi_build.sh` builds. An arm's define is
-passed to that build with `capi_build.sh --define NAME=1`.
+and its verify; the steps below are the record of how the arms were watched (the commands themselves are in git
+at 7a341c3efd:docs/multi_gpu/PAR_SABOTAGE_ARMS.md). The two-device comparison today
+is the release check `tests/native/release_multi_gpu_check.mojo` (which replaced `tools/ops/multi_gpu_evidence.py`
+on 2026-12-15), run on a machine with two GPUs (`tools/ops/native_checks_gpu_job.sh` on a pod from
+`tools/nvidia_central.sh submit --gpus 2`) over the C library `tools/ops/capi_build.sh` builds; the operation-level
+drivers are its `distributed.driver_*` lanes. An arm's define is passed to that build with
+`capi_build.sh --define NAME=1`.
 
 One clean column and one sabotage column, on the same box, the same commit and
 the same fixture. `--repeats 2` is not optional: `stable_digest()` refuses a
 part with fewer than two repeats, so a sabotage column at one repeat has its
 move silently discarded.
 
-```sh
-# 0. the box: two CUDA or HIP devices. Apple is excluded structurally
-#    (`_parallel_pool.DevicePool._start` admits metal only at group == (0,)).
-export ARCH=...            # sm_90a, gfx942, ...
-export VENDOR=nvidia       # or amd
-LANES=$(python3 - <<'PY'
-import importlib.util, sys
-s = importlib.util.spec_from_file_location('ib', 'tools/identity_break.py')
-m = importlib.util.module_from_spec(s); sys.modules['ib'] = m; s.loader.exec_module(m)
-print(','.join(sorted(n for n in m.LANES if n.startswith('par-'))))
-PY
-)
-
-# 1. CLEAN bindings, and the clean two-device column.
-for s in build build_estimators build_gbdt build_gp build_hdbscan build_ivf \
-         build_kernel_methods build_linalg build_metrics build_mixture \
-         build_solver build_svm build_rf build_trees build_byte_lm build_resample \
-         build_arima build_embedding build_mamba build_preprocessing \
-         build_training build_transformer build_tsa; do
-    MOJOLEARN_GPU_ARCHS=$ARCH MOJOLEARN_TARGET_COLUMN=$VENDOR \
-        sh bindings/$s.sh
-done
-MOJOLEARN_PAR_DEVICES=0,1 MOJOLEARN_NUMERIC_MODE=identical python3 tools/identity_break.py \
-    --lanes "$LANES" --fixtures base --repeats 2 \
-    --json par-2dev.clean.json
-
-# 2. SABOTAGE bindings, every arm at once, into a separate directory, and the
-#    sabotage two-device column against the same lanes.
-DEFINES="-D MOJOLEARN_GBDT_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_GRAM_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_QR_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_SVM_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_SOLVER_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_NEIGHBORS_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_KMEANS_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_GLM_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_DBSCAN_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_GP_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_GMM_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE=1 \
- -D MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE=1"
-for s in build build_estimators build_gbdt build_gp build_hdbscan build_ivf \
-         build_kernel_methods build_linalg build_metrics build_mixture \
-         build_solver build_svm build_rf build_trees build_byte_lm build_resample; do
-    MOJOLEARN_GPU_ARCHS=$ARCH MOJOLEARN_TARGET_COLUMN=$VENDOR \
-        MOJOLEARN_BUILD_EXTRA_DEFINES="$DEFINES" sh bindings/$s.sh
-done
-MOJOLEARN_PAR_DEVICES=0,1 MOJOLEARN_NUMERIC_MODE=identical python3 tools/identity_break.py \
-    --lanes "$LANES" --fixtures base --repeats 2 \
-    --json par-2dev.sabotage-all-arms.json
-
-# 3. THE ANSWER. Every arm's lanes must read DIVERGENT; the parts are compared
-#    as LISTS, never as strings, and the reader self-checks first.
-python3 bench/results/identity_break/2026-09-20_par-sabotage-defines/compare_columns.py \
-    par-2dev.clean.json par-2dev.sabotage-all-arms.json
-
-# 4. THE CONTROL THAT MAKES IT EVIDENCE. The same sabotage bindings at ONE
-#    device must reproduce the clean one-device column exactly: every arm is
-#    guarded by `rank > 0`, so a cell that moves here means an arm is NOT
-#    inert at one device and the two-device move above is not attributable.
-MOJOLEARN_PAR_DEVICES=0 MOJOLEARN_NUMERIC_MODE=identical python3 tools/identity_break.py \
-    --lanes "$LANES" --fixtures base --repeats 2 \
-    --json par-1dev.sabotage-all-arms.json
-python3 bench/results/identity_break/2026-09-20_par-sabotage-defines/compare_columns.py \
-    par-1dev.clean.json par-1dev.sabotage-all-arms.json --changed-only   # must be 0
-```
+0. The box: two CUDA or HIP devices. Apple was excluded structurally (the device pool admitted metal only at
+   group (0,)).
+1. The clean bindings, and the clean two-device column of every `par-*` lane.
+2. The sabotage bindings, every arm's `MOJOLEARN_*_PARALLEL_SABOTAGE=1` define at once, into a separate directory,
+   and the sabotage two-device column against the same lanes.
+3. The answer: every arm's lanes read DIVERGENT, the parts compared as lists, never as strings.
+4. The control that makes it evidence: the same sabotage bindings at ONE device reproduce the clean one-device
+   column exactly. Every arm is guarded by `rank > 0`, so a cell that moves there means an arm is NOT inert at one
+   device and the two-device move above is not attributable.
 
 Step 4 is the step this whole file exists for. Without it a moved two-device
 cell says only "these bindings differ"; with it, it says "the arm fired, and

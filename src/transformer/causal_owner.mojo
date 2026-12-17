@@ -144,17 +144,17 @@ def causal_positions_admit(words: CausalModelWords, has_state: Bool, have: Int, 
 comptime CAUSAL_ROUTE_PROGRAM = "program_decode"
 
 
-def causal_program_route(words: CausalModelWords, greedy: Bool, sampling_policy: Int, layers: Int) -> String:
+def causal_program_route(words: CausalModelWords, layers: Int) -> String:
     """The decode program's admission of a read, on typed words: its route
     word (`CAUSAL_ROUTE_PROGRAM`) when the program serves it, else why not
     (the door's refusal text; "layer kind" is completed by the door with the
-    kind's name). Lane fixed15-decode (2026-11-25): fixed15_v1 layers (any
-    parts mask) and a fixed15_v1 head are served (adopted planes, the
-    `OPS_LINEAR15` head), so the fixed15_v1 default generates as one program
-    on the GPU as fp32_v1 does; before, both were refused and every default
-    read took the per-token route."""
-    if not greedy and sampling_policy != 1:
-        return "the Float64 sampling policy runs on the host"
+    kind's name). Greedy and sampled reads alike: the pick is the one FP32
+    policy on every column (transformer/generation_sampling_f32.mojo). Lane
+    fixed15-decode (2026-11-25): fixed15_v1 layers (any parts mask) and a
+    fixed15_v1 head are served (adopted planes, the `OPS_LINEAR15` head), so
+    the fixed15_v1 default generates as one program on the GPU as fp32_v1
+    does; before, both were refused and every default read took the
+    per-token route."""
     if words.program_read < 0:
         return "no GPU decode program in this install"
     if words.parallel:

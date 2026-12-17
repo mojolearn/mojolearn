@@ -39,7 +39,8 @@ docs/plans/PYTHON_OUT_OF_CORE.md (the typed entry convention), capi/mojolearn_co
 core/schema/*.json, ~/mojolearn-evidence/briefs-20261205/audit-wire-RESULT.md section 5 (as updated by AUDIT-CFIX),
 capi-family-brief-v2.md ("Family inventory", "The function families"), the fam / afam / cfix / audit RESULT files of
 that directory, ~/mojolearn-evidence/briefs-20261204/pyout-w5-inventory.tsv (the 413-row door inventory of
-2026-12-04), tools/oracle/endpoint_map.tsv, bindings/mojolearn/__init__.py and every public module's `__all__`.
+2026-12-04), the 0.9.1 table of public names with their reference library and oracle fixture or invariant (deleted
+2026-12-16; in git at 7a341c3efd:tools/oracle/endpoint_map.tsv), bindings/mojolearn/__init__.py and every public module's `__all__`.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -49,7 +50,7 @@ that directory, ~/mojolearn-evidence/briefs-20261204/pyout-w5-inventory.tsv (the
 
 | step | what | evidence |
 |---|---|---|
-| a | The pinned public-name snapshot of 0.9.1: 894 names (top-level `__all__` plus each public submodule's `__all__`, a name already top-level listed once) | tools/oracle/public_api_0.9.1.json (snapshot commit 6c76eba0a1), tools/oracle/endpoint_map.tsv:1-2 |
+| a | The pinned public-name snapshot of 0.9.1: 894 names (top-level `__all__` plus each public submodule's `__all__`, a name already top-level listed once) | the snapshot taken at commit 6c76eba0a1 (deleted 2026-12-16 with the table built from it; in git at 7a341c3efd:tools/oracle/public_api_0.9.1.json) |
 | b | No public name was added or removed since: `git diff -M 6c76eba0a1 77389f4a07 -- python/mojolearn bindings/mojolearn` changes no `__all__` (the package moved python/ -> bindings/ in d644b934fd; rg over the diff for `__all__` lines finds none) | the diff, 17,801 lines, scanned with rg |
 | c | Top-level: the static list bindings/mojolearn/__init__.py:431-579 (173 names) plus the door names it appends at :581-582 (`_LAZY_NAMES` values starting `._expansion_`, 275 names) = 448. The snapshot has 447 of them: it dropped `__version__` | rg extraction of both lists, `comm` against the snapshot |
 | d | The snapshot's de-duplication by NAME lost four submodule names that are DIFFERENT objects from the top-level name they share: `fft.fft` (the function; top-level `fft` is the module, bindings/mojolearn/fft.py:43), `linalg.numeric_mode` (from `_linalg_impl`, bindings/mojolearn/linalg.py:35-51, not the backend's), `resample.resample` (the function, bindings/mojolearn/resample.py:514), `parallel_model_selection.cross_val_score` (the multi-GPU one, bindings/mojolearn/parallel_model_selection.py:5) | each module's `__all__` against the snapshot counts (32 modules compared) |
@@ -1570,7 +1571,7 @@ The estimator grammar (SCHEMA_READER_SPEC.md section 0) at the function level, w
 | function | `params` | the param objects of the estimator grammar; `pack` targets the entry's request: {"int": k}, {"float": k}, {"address": k} (an array's address), {"word": k} for a words-layout entry |
 | function | `outputs` | list of {"name", "kind" ("scalar", "array", "data"), "dtype", "shape" (a rule over the input names: "[n]", "[k,k]" with k = the class count, ...)} |
 | function | `takes_estimator` | true for the 44 of section 3.6 (their ESTIMATOR params carry `roles` / `needs`) |
-| function | `fixture`, `conformance` | the oracle fixture (checks/oracle_fixtures/<family>/<name>.oracle, the file tools/oracle/endpoint_map.tsv names in its `oracle` column: 369 rows name one) |
+| function | `fixture`, `conformance` | the oracle fixture (checks/oracle_fixtures/<family>/<name>.oracle, whose `reference` line names the outside library, its version and the call; 368 public names of 0.9.1 had one) |
 
 The generator (GEN, section 7 R2) checks `entry` against the entry file's machine-read lines (`<FAMILY>_OPERATIONS`,
 `_ADDRESSES`, `_INTS`, `_FLOATS`: docs/plans/PYTHON_OUT_OF_CORE.md:78-92; e.g. core/metrics_reg_entry.mojo:76-87) and

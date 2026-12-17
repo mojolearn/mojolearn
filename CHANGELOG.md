@@ -30,6 +30,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Language models and tokenizers** (`CausalLM`, generation streams and checkpoints, `Tokenizer`, `BpeTokenizer`,
   BPE vocabulary training, tokenized corpora) in every language.
 
+### Reproducible randomness
+
+- **`random_state` takes a `RandomStream`.** `random_state=RandomStream(42)` gives different splits, fits and samples in a
+  reproducible sequence, the same on the CPU and on Apple, NVIDIA and AMD GPUs and in every language. `None` and integers
+  mean what they did. Inside a search, a cross-validation function or a meta-estimator (OneVsRest, MultiOutput,
+  calibration, stacking, voting, RFE, a Pipeline's steps, at any depth) every fit draws its own seed, as scikit-learn's
+  clones do from a shared generator; the result does not depend on the number of workers or devices, and threads may
+  share one stream. Bagging and AdaBoost set their members' seeds from their own `random_state`, as scikit-learn does.
+
 ### Data
 
 - **Sparse input.** CSR, CSC and COO matrices (float32, float64, int32 or int64 values; 0- or 1-based indices; pattern
@@ -43,10 +52,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Tokenizers
 
-- **More Hugging Face tokenizers load from their `tokenizer.json`.** `Tokenizer.from_pretrained` reads the BPE files of
-  GPT-2, RoBERTa, GPT-NeoX and Pythia, Mamba, OLMo, Phi-2, Falcon-RW, SmolLM and SmolLM2, StarCoder2, Qwen2.5, Qwen3 and
-  Llama 3.2, and gives the same ids as Hugging Face's library. A file it does not read (SentencePiece-style byte
-  fallback, WordPiece, Unigram) is refused by name.
+- **Every Hugging Face `tokenizer.json` loads.** `Tokenizer.from_pretrained` runs the file's own steps, in any order the
+  format allows: every normalizer, pre-tokenizer, post-processor and decoder, and the BPE, WordPiece, Unigram and
+  WordLevel models with their options, `Split` and `Replace` with regular expressions included. The ids and the decoded
+  text are those of Hugging Face's library, checked on 31 public files, among them GPT-2, Llama 2 and 3.2, Mistral,
+  Gemma 2, Qwen3, DeepSeek-V3, Phi-3, CLIP, Whisper, BERT, T5 and XLM-RoBERTa.
 - **BPE vocabularies are trained in parallel**, across the CPU's cores or on the GPU, with the same vocabulary either way.
 
 ### Fixed

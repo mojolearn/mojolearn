@@ -30,7 +30,7 @@ WHAT THE PYTHON DOOR DOES AND WHERE IT IS HERE (bindings/causal_lm_construct_doo
                                                     by core/fitted_digest.mojo)
   `causal_lm_snapshot_binding` :4446, `causal_lm_   `causal_stream_snapshot` / `causal_stream_resume`: THE CHECKPOINT
   resume_binding` :4550                             IN THE PYTHON FORM (lane lm3c): one field per key of the door's
-                                                    dict (schema, sampling_policy (v2), model, maximum, produced,
+                                                    dict (schema, sampling_policy, model, maximum, produced,
                                                     positions, prompt, current, lengths, finished, text, tokenizer,
                                                     pending_bytes, options (the list as JSON text), layers.<i>.<key>,
                                                     checksum); the checksum is the door's own body
@@ -172,11 +172,11 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
-#: The generation checkpoint's schema words (the door's: v1, and v2 for a stream under the FP32-compensated sampling
-#: policy, which a Python checkpoint may carry; lane lm3c reads and writes both, as the door does).
-comptime CAUSAL_CHECKPOINT_SCHEMA = "mojolearn.generation.v1"
+#: The generation checkpoint's schema word and its sampling policy word: every stream picks with the one FP32 policy
+#: (transformer/generation_sampling_f32.mojo, greedy or sampled), so every checkpoint is v2 and names it. The v1 schema
+#: (the Float64 sampler, deleted) and the earlier serial FP32 policy word are refused: their tokens cannot be continued.
 comptime CAUSAL_CHECKPOINT_SCHEMA_V2 = "mojolearn.generation.v2"
-comptime CAUSAL_SAMPLING_POLICY_V2 = "mojolearn.sampling.fp32-compensated.v1"
+comptime CAUSAL_SAMPLING_POLICY_V2 = "mojolearn.sampling.fp32-tiled.v1"
 
 
 @always_inline
@@ -1819,7 +1819,7 @@ def _resident_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: List
 
 def _read_resident(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int, mut tokens: List[Int32]) raises -> Int:
     """A READ ON THE RESIDENT ROUTE (the door's `_read` per-token loop over `_run_prepared` with a read plan: a GPU
-    Transformer read the decode program does not serve, i.e. policy-0 sampling): the set taken once per read (the
+    Transformer read the decode program does not serve): the set taken once per read (the
     state's caches loaded once), per token one grouped LM_FORWARD and the door's host pick (`causal_lm_pick_step`)
     into the half of a two-row buffer the committed tokens are not in, the caches exported ONCE when the read ends (the
     door's deferred export, `_legacy_resident_finish`), the set kept or closed as the forward's.
@@ -1834,7 +1834,6 @@ def _read_resident(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: In
     var logits = List[Float32](length=max(1, b * l * v), fill=Float32(0))  # the prompt extent; a token's is smaller
     var rows = List[Int32](length=2 * b, fill=Int32(0))
     var sampling = GenerationSamplingScratch()
-    sampling.use_f32_policy = s.sampling_policy == 1
     var lease = CausalLeaseWord(unsafe_from_address=Int(m.program_lease.unsafe_ptr()))
     var persist = causal_lease_take(lease) == CAUSAL_LEASE_TAKEN
     var rs = CausalResidentSet()
@@ -1969,8 +1968,6 @@ struct CausalCoreStream(Movable):
     var tokenizer: Int            # the models.Tokenizer's store handle (0: an id stream)
     var tokenizer_fingerprint: String
     var pending: List[UInt8]
-    #: the door's sampling policy word (0 the default, 1 the FP32-compensated policy a v2 checkpoint carries; lane lm3c)
-    var sampling_policy: Int
 
     def __init__(out self):
         self.owner = 0
@@ -1995,7 +1992,6 @@ struct CausalCoreStream(Movable):
         self.tokenizer = 0
         self.tokenizer_fingerprint = String()
         self.pending = List[UInt8]()
-        self.sampling_policy = 0
 
     def batch(self) -> Int:
         return len(self.finished)
@@ -2080,13 +2076,13 @@ def _counter_put(kind: Int, mut st: NNBlockSlot, value: Int):
 
 
 def _program_served(m: CausalCoreModel, s: CausalCoreStream) -> Bool:
-    """`causal_program_route` (core/causal_owner.mojo) on the core's words: a GPU column; greedy, or sampling under the
-    FP32-compensated policy (policy 0's sampling runs on the host: the typed loop, as the door's); a model with
-    layers; a final norm with eps > 0. fixed15_v1 layers and heads are served (the program adopts their planes)."""
+    """`causal_program_route` (core/causal_owner.mojo) on the core's words: a GPU column, greedy or sampled (the one
+    FP32 policy); a model with layers; a final norm with eps > 0. fixed15_v1 layers and heads are served (the program
+    adopts their planes)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
-        if (not s.greedy and s.sampling_policy != 1) or m.n_layers == 0:
+        if m.n_layers == 0:
             return False
         if m.has_norm and not (m.norm_eps > 0):
             return False
@@ -2380,7 +2376,6 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
         plan.limited = m.limited
         plan.max_positions = m.max_positions if m.limited else 0
         var sampling = GenerationSamplingScratch()
-        sampling.use_f32_policy = s.sampling_policy == 1  # the door's `_read` (:3898)
         try:
             causal_host_decode_run[_CoreDecodeCalls](plan, capacity, s.max_new, s.produced, s.finished,
                 s.lengths, s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, tokens, sampling)
@@ -2763,10 +2758,6 @@ def _hash_input(m: CausalCoreModel, s: CausalCoreStream, schema: String, policy:
     return w^
 
 
-def _schema_of(s: CausalCoreStream) -> String:
-    return String(CAUSAL_CHECKPOINT_SCHEMA_V2) if s.sampling_policy == 1 else String(CAUSAL_CHECKPOINT_SCHEMA)
-
-
 def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> List[CausalCkField]:
     """GenerationStream.state_dict() (`causal_lm_snapshot_binding` :4446-4541) IN THE PYTHON FORM (lane lm3c): one
     field per key of the door's dict, the same names, values and checksum, so a checkpoint made through C is resumed
@@ -2775,14 +2766,13 @@ def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> Li
         raise Error("generation: cannot checkpoint a busy or failed stream")
     if s.owner != m.model_id:
         raise Error("generation: the stream's model was released")
-    var schema = _schema_of(s)
-    var policy = String(CAUSAL_SAMPLING_POLICY_V2) if s.sampling_policy == 1 else String()
+    var schema = String(CAUSAL_CHECKPOINT_SCHEMA_V2)
+    var policy = String(CAUSAL_SAMPLING_POLICY_V2)
     var model = causal_core_digest(m)
     var tokenizer_text = s.tokenizer_fingerprint.copy() if s.tokenizer != 0 else String("None")
     var out = List[CausalCkField]()
     out.append(_ck_text(String("schema"), schema))
-    if s.sampling_policy == 1:
-        out.append(_ck_text(String("sampling_policy"), policy))
+    out.append(_ck_text(String("sampling_policy"), policy))
     out.append(_ck_text(String("model"), model))
     out.append(_ck_int(String("maximum"), s.max_new))
     out.append(_ck_int(String("produced"), s.produced))
@@ -2945,17 +2935,15 @@ def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray],
     in the door's order and words."""
     var f = _CkFields(fields^)
     var schema = f.text(String("schema"))
-    if schema != CAUSAL_CHECKPOINT_SCHEMA and schema != CAUSAL_CHECKPOINT_SCHEMA_V2:
-        raise Error("generation: unsupported checkpoint schema")
-    var policy = String()
-    var sampling_policy = 0
-    if schema == CAUSAL_CHECKPOINT_SCHEMA_V2:
-        if not f.has(String("sampling_policy")) or f.text(String("sampling_policy")) != CAUSAL_SAMPLING_POLICY_V2:
-            raise Error("generation: unsupported checkpoint sampling policy")
-        policy = String(CAUSAL_SAMPLING_POLICY_V2)
-        sampling_policy = 1
-    elif f.has(String("sampling_policy")):
-        raise Error("generation: legacy checkpoint cannot declare a sampling policy")
+    if schema != CAUSAL_CHECKPOINT_SCHEMA_V2:
+        raise Error("generation: unsupported checkpoint schema '" + schema + "': this version resumes only '"
+                    + CAUSAL_CHECKPOINT_SCHEMA_V2 + "' checkpoints (an earlier version's checkpoint was sampled by a"
+                    + " sampler this version no longer has; generate again from its prompt)")
+    if not f.has(String("sampling_policy")) or f.text(String("sampling_policy")) != CAUSAL_SAMPLING_POLICY_V2:
+        var given = f.text(String("sampling_policy")) if f.has(String("sampling_policy")) else String("none")
+        raise Error("generation: unsupported checkpoint sampling policy '" + given + "': this version samples with '"
+                    + CAUSAL_SAMPLING_POLICY_V2 + "' only (generate again from the checkpoint's prompt)")
+    var policy = String(CAUSAL_SAMPLING_POLICY_V2)
     var model = f.text(String("model"))
     if model != causal_core_digest(m):
         raise Error("generation: checkpoint model weights/settings do not match")
@@ -2982,9 +2970,6 @@ def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray],
     var oo = CausalOptions()
     _parse_options(f.text(String("options")), oo)
     var s = causal_stream_new(m, prompt^, b, l, f.integer(String("maximum")), oo)
-    s.sampling_policy = sampling_policy
-    if sampling_policy == 1 and s.greedy:
-        raise Error("generation: sampled checkpoint policy requires greedy=False")
     s.produced = f.integer(String("produced"))
     if s.produced < 0 or s.produced > s.max_new:
         raise Error("generation: invalid checkpoint output position")

@@ -62,6 +62,9 @@ comptime OPS_GATHER_AXIS = 182
 comptime OPS_LOGSUMEXP = 183
 comptime OPS_SOFT_CROSS_ENTROPY = 184
 comptime OPS_SOFT_CROSS_ENTROPY_WEIGHTED = 185
+# 2026-12-16: the soft-target cross_entropy with torch's options (class weights, label smoothing) or
+# reduction='none' (autograd/session_loss_options.mojo slo_soft_cross_entropy); 184 / 185 keep their branches
+comptime OPS_SOFT_CROSS_ENTROPY_OPTIONS = 186
 # lane nn-3d-infer (2026-11-29): flip(x, dims), torch.flip (autograd/rankn_layout.mojo rankn_flip: one slab copy, its
 # backward the same copy of the upstream); the family's last reserved code, tested after every code of before
 comptime OPS_FLIP = 189

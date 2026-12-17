@@ -2655,7 +2655,8 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
 
 def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     """FM_KIND_EMBEDDING's `apply` (the door's rte branch of bindings/trees_public_auxiliary_door.mojo: XT_APPLY over
-    the forest's first four arrays, its checks and words): int32 rows x trees into `call.dst`."""
+    the forest's first four arrays, its checks and words): scikit-learn's int64 leaf indices, rows x trees, into
+    `call.dst` (the traversal's int32 ids widened once, as every forest's apply)."""
     _require_fitted(slot, estimator)
     var glue = _glue(call, estimator)
     _dense(call[].x, MEMBER_F32, "X", estimator)
@@ -2668,12 +2669,13 @@ def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
         raise Error("tree embedding requires positive Int32 dimensions")
     if rows > 0 and trees > 2305843009213693951 // rows:
         raise Error("tree embedding output exceeds addressable bytes")
-    _dense(call[].dst, MEMBER_I32, "the leaf buffer", estimator)
-    if call[].dst.rows != rows or call[].dst.cols != trees:
-        raise Error("ValueError: the leaf buffer holds one int32 leaf id per row of X and tree")
+    _apply_dst(call[].dst, rows, trees, estimator)
+    var ids = List[Int32](length=max(rows * trees, 1), fill=Int32(0))
     var model = _model_addresses(slot)
-    _ = xt_apply(glue, model[0], model[1], model[2], model[3], call[].x.data, call[].dst.data, rows, features, 0,
-                 trees)
+    _ = xt_apply(glue, model[0], model[1], model[2], model[3], call[].x.data, Int(ids.unsafe_ptr()), rows, features,
+                 0, trees)
+    host_widen_index_i64(Int(ids.unsafe_ptr()), call[].dst.data, rows * trees)
+    _ = len(ids)  # written through its address by the glue above
 
 
 def _state_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], depth: Bool,
@@ -2724,11 +2726,14 @@ def _auxiliary[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, MutU
     var leaf = 0
     var prefix = 0
     var prediction = 0
+    # apply and predict_with_leaves answer scikit-learn's int64 leaf indices: the traversal writes its int32 ids here,
+    # widened into the caller's int64 buffer once after it (host_widen_index_i64, split over the host's cores; only
+    # these two queries pay the words)
+    var ids = List[Int32]()
+    var leaf_dst = 0
     if which == FM_QUERY_APPLY:
-        _dense(call[].dst, MEMBER_I32, "the leaf buffer", estimator)
-        if call[].dst.rows != rows or call[].dst.cols != trees:
-            raise Error("ValueError: the leaf buffer holds one int32 leaf id per row of X and tree")
-        leaf = call[].dst.data
+        _apply_dst(call[].dst, rows, trees, estimator)
+        leaf_dst = call[].dst.data
     elif which == FM_QUERY_STAGED:
         _dense(call[].dst, MEMBER_F32, "the staged buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != trees * outputs:
@@ -2736,18 +2741,31 @@ def _auxiliary[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, MutU
         prefix = call[].dst.data
     else:
         _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
-        _dense(call[].y, MEMBER_I32, "the leaf buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != outputs:
             raise Error("ValueError: the prediction buffer holds one row of raw outputs per row of X")
-        if call[].y.rows != rows or call[].y.cols != trees:
-            raise Error("ValueError: the leaf buffer holds one int32 leaf id per row of X and tree")
+        _apply_dst(call[].y, rows, trees, estimator)
         prediction = call[].dst.data
-        leaf = call[].y.data
+        leaf_dst = call[].y.data
+    if leaf_dst != 0:
+        ids = List[Int32](length=max(rows * trees, 1), fill=Int32(0))
+        leaf = Int(ids.unsafe_ptr())
     var model = _model_addresses(slot)
     var wrote = xt_forest_auxiliary(call[].route.third, model[0], model[1], model[2], model[3], model[4],
                                     call[].x.data, leaf, prefix, prediction, rows, features, trees, outputs, rf_input)
     if wrote != rows:
         raise Error("RuntimeError: forest auxiliary wrote " + String(wrote) + " of " + String(rows) + " rows")
+    if leaf_dst != 0:
+        host_widen_index_i64(Int(ids.unsafe_ptr()), leaf_dst, rows * trees)
+    _ = len(ids)  # written through its address by the glue above
+
+
+def _apply_dst(view: MemberMatrix, rows: Int, trees: Int, estimator: String) raises:
+    """The leaf indices' destination of apply and predict_with_leaves: scikit-learn's int64 leaf indices, rows x
+    trees (a single tree's apply (n,) is rows x 1)."""
+    if not view.dense_host(MEMBER_I64):
+        raise Error("TypeError: a " + estimator + " member writes the leaf indices as a dense host int64 view")
+    if view.rows != rows or view.cols != trees:
+        raise Error("ValueError: the leaf buffer holds one int64 leaf index per row of X and tree")
 
 
 def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int, address: Int,
@@ -2808,12 +2826,12 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 call[].classes = 0
                 if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == FM_QUERY_APPLY:
                     # lane fix-csmoke (round 1: csmoke_c.p3trees_embedding_case, RandomTreesEmbedding.apply refused "its
-                    # output is not sized by the core"): apply is int32 rows x trees (`_rte_apply`), its rows X's, as
-                    # the other forests' apply is answered below
+                    # output is not sized by the core"): apply is int64 rows x trees (`_rte_apply`, scikit-learn's
+                    # dtype), its rows X's, as the other forests' apply is answered below
                     _require_fitted(known, estimator)
                     call[].dst.rows = call[].x.rows
                     call[].out_cols = known[].trees
-                    call[].out_dtype = MEMBER_I32
+                    call[].out_dtype = MEMBER_I64
                     return 0
                 call[].out_cols = Int(known[].rte_width[0]) if len(known[].rte_width) > 0 else 0
                 if call[].flags == MEMBER_OP_TRANSFORM:
@@ -2833,8 +2851,9 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                     _require_fitted(known, estimator)
                     call[].dst.rows = call[].x.rows
                     if which == FM_QUERY_APPLY:
+                        # scikit-learn's int64 leaf indices (a single tree's (n,): one column)
                         call[].out_cols = known[].trees
-                        call[].out_dtype = MEMBER_I32
+                        call[].out_dtype = MEMBER_I64
                     elif which == FM_QUERY_STAGED:
                         call[].out_cols = known[].trees * known[].outputs
                         call[].out_dtype = MEMBER_F32

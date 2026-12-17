@@ -72,8 +72,8 @@ MEMBER_OP_NEW parameters (Float64 words):
   (1 'dirichlet_process', 0 'dirichlet_distribution'),
   [5] weight_concentration_prior (-1 for None), [6] mean_precision_prior
   (-1 for None), [7] degrees_of_freedom_prior (-1 for None), [8] reg_covar,
-  [9] tol, [10] max_iter, [11] n_init, [12] random_state as int64 BITS (the
-  estimator's own seed rule). 27 + data words when a prior is an array, a
+  [9] tol, [10] max_iter, [11] n_init, [12] random_state as int64 BITS (-1
+  None: the fit's seed 0, `sample` a new seed each call). 27 + data words when a prior is an array, a
   warm state is held or the words are a GaussianMixture's: [13] mean_prior
   size (-1 None), [14] covariance prior mode (0 None, 1 full/tied d x d,
   2 diag d, 3 spherical scalar), [15] its rows, [16] its columns, [17] warm
@@ -96,7 +96,9 @@ MEMBER_OP_NEW parameters (Float64 words):
   responsibilities (float32 rows x n_components), score_samples the
   per-row log likelihood (float32 rows x 1) and score `call.value` = the
   entry's float-float fold of the per-row log likelihoods over the row
-  count, as the class's own `score`.
+  count, as the class's own `score`. sample(n_samples) (the PREDICT family
+  query _QUERY_BGMM_SAMPLE) draws through GaussianMixture.sample's entry in
+  `route.fourth` (`_bgmm_sample`); word [12] -1 is random_state None.
   kind 6 Harmony (lane M-XCL, pass 3; 20 words + three float64 tails):
   [0] 6, [1] n_clusters (-1 None), [2] sigma, [3] alpha, [4] tau,
   [5] block_size, [6] max_iter_harmony, [7] max_iter_kmeans,
@@ -283,6 +285,11 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_XCLUSTER
+from core.member_abi import MEMBER_FAMILY_QUERY
+# BayesianGaussianMixture.sample: GaussianMixture.sample's entry (the mixture image's, `route.fourth` of kind 5) over
+# this state's weights, means and full precision factors; random_state None is a sampler's None
+from mixture.mixture_native_api import GmmDriver, GmmScoreRequest
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_OP_PARTIAL_FIT
 from core.device_route import DEVICE_GPU
@@ -371,6 +378,9 @@ comptime _BLOCK_OPTICS_HIER = MEMBER_BLOCK_FAMILY + 44
 comptime _BGMM_BLOCKS = 16
 comptime _BLOCK_BGMM = MEMBER_BLOCK_FAMILY + 8
 comptime _BGMM_SCALARS = 6
+# BayesianGaussianMixture.sample(n_samples): a FAMILY QUERY of PREDICT (core/schema/xcluster.json query 70, the number
+# GaussianMixture.sample and KernelDensity.sample use), never an export block
+comptime _QUERY_BGMM_SAMPLE = MEMBER_BLOCK_FAMILY + 6
 # The public door's blocks (lane typed-core-L4 wave 4g): the score words (`_score_words`) and, after a fit under
 # MEMBER_SEEDS_LENT, the warm-start words (`_warm`'s state). Family-local block ids.
 comptime _BLOCK_BGMM_SCORE_WORDS = MEMBER_BLOCK_FAMILY + 46
@@ -1483,7 +1493,7 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     slot[].clear()
     # ORDER MATCHES x_cluster/entries.mojo::bgmm_entry (ip, then fp).
     var ints: List[Int] = [rows, cols, k, 1 if w[4] != 0.0 else 0, Int(w[10]), Int(w[11]), Int(w[3]),
-        Int(bitcast[DType.int64](w[12])), 1 if mean_prior else 0, cov_mode, Int(w[2]), 1 if warm else 0,
+        _bgmm_fit_seed(w[12]), 1 if mean_prior else 0, cov_mode, Int(w[2]), 1 if warm else 0,
         1 if plain else 0, flag_w, flag_m, flag_p]
     var floats: List[Float64] = [w[5], w[6], w[7], w[8], w[9], lower]
     var aux_span = VariantsSpan(Int(aux.unsafe_ptr()), len(aux)) if len(aux) > 0 else VariantsSpan(0, 0)
@@ -1562,6 +1572,84 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
         _copy_f32(call[].dst.data, result.storage[0].f[1], rows)
     else:
         call[].value = result.storage[0].s[0] / Float64(rows)
+
+
+def _bgmm_seed_none(word: Float64) -> Bool:
+    """random_state None: NEW word 12 holds int64 -1 (core/schema/xcluster.json packs None as -1; every accepted
+    seed is a non-negative int64)."""
+    return Int(bitcast[DType.int64](word)) == -1
+
+
+def _bgmm_fit_seed(word: Float64) -> Int:
+    """The fit's seed of NEW word 12: None is seed 0, as before None was packed apart (an estimator fit's None is a
+    fixed seed, core/seed_none.mojo SEED_NONE_MODEL). Once per fit."""
+    if _bgmm_seed_none(word):
+        return 0
+    return Int(bitcast[DType.int64](word))
+
+
+def _bgmm_sample_count(call: _Call) -> Int:
+    """n_samples of `sample`: the method's option word 0, else its default 1. One word read per call."""
+    if call[].param_count >= 1 and call[].params:
+        return Int(_Words(unsafe_from_address=call[].params)[0])
+    return 1
+
+
+def _bgmm_sample_outputs(slot: _Slot, call: _Call):
+    """OUTPUTS of `sample(n_samples)` asked AS ITSELF (core/member_host_door.mojo `member_host_call_result`): float32
+    n_samples x features (the components, the second output, n_samples x 1 by its schema rank); a call `_bgmm_sample`
+    refuses (unfitted, n_samples < 1) is answered 1 x 1: it refuses before it writes. Once per sizing call."""
+    call[].classes = 0
+    call[].out_dtype = MEMBER_F32
+    call[].dst.rows = 1
+    call[].out_cols = 1
+    if not slot[].fitted:
+        return
+    var n = _bgmm_sample_count(call)
+    if n >= 1:
+        call[].dst.rows = n
+        call[].out_cols = slot[].features
+
+
+def _bgmm_sample(slot: _Slot, call: _Call) raises:
+    """`BayesianGaussianMixture.sample(n_samples)`, scikit-learn's `BaseMixture.sample`: `x` n_samples x features
+    float32 grouped by component ascending and `y` (n_samples x 1 int32) the component of each row. ONE BODY with
+    GaussianMixture.sample: the mixture image's sample entry (`route.fourth`, host or device as the route's column;
+    mixture/checks/sample.mojo, the draws keyed by the seed and each row's position) over this state's weights_ f[0],
+    means_ f[1] and the fit's own full precision factors f[3] (the factors every score of this state reads; the
+    covariance type's shape f[14] is a view of them), so a state samples as a GaussianMixture with the same weights,
+    means and precisions. The seed: random_state (NEW word 12); None a new seed each call (core/seed_none.mojo
+    SEED_NONE_SPLITTER, as GaussianMixture.sample). Refused: unfitted, n_samples below 1 (scikit-learn's words), an
+    imported state without weights_. Once per call; no copy of the model words (the entry reads them by address)."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: This BayesianGaussianMixture instance is not fitted yet. Call 'fit' with "
+            + "appropriate arguments before using this estimator.")
+    var n = _bgmm_sample_count(call)
+    if n < 1:
+        raise Error("ValueError: Invalid value for 'n_samples': " + String(n)
+            + " . The sampling requires at least one sample.")
+    if not call[].route.has_fourth:
+        raise Error("member ABI: a BayesianGaussianMixture member's route holds no GaussianMixture entry"
+            + " (route.fourth) to sample with")
+    var k = Int(slot[].words[1])
+    var d = slot[].features
+    if (len(slot[].mixture) != _BGMM_BLOCKS or len(slot[].mixture[0]) != k or len(slot[].mixture[1]) != k * d
+            or len(slot[].mixture[3]) != k * d * d or len(slot[].mixture[12]) != k):
+        raise Error("ValueError: BayesianGaussianMixture.sample needs weights_, means_ and the precision factors of"
+            + " the fit; this state was imported without them")
+    var seed: UInt64
+    if _bgmm_seed_none(slot[].words[12]):
+        seed = seed_of_none(SEED_NONE_SPLITTER, "BayesianGaussianMixture.sample")
+    else:
+        seed = UInt64(Int(bitcast[DType.int64](slot[].words[12])))
+    _destination(call, n, d, MEMBER_F32, "the sample buffer")
+    if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != n or call[].y.cols != 1:
+        raise Error("ValueError: the component buffer holds " + String(n) + " x 1 int32 values")
+    # the scalars block is [lower_bound, n_iter, converged, ...]; the entry's model prefix carries them unread
+    var request = GmmScoreRequest(Int(slot[].mixture[0].unsafe_ptr()), Int(slot[].mixture[1].unsafe_ptr()),
+        Int(slot[].mixture[2].unsafe_ptr()), Int(slot[].mixture[3].unsafe_ptr()), Int(slot[].mixture[12].unsafe_ptr()),
+        0, call[].dst.data, k, d, Int(slot[].scalars[1]), slot[].scalars[2] != 0.0, n, slot[].scalars[0])
+    GmmDriver(call[].route.fourth.call).sample(request, call[].y.data, seed)
 
 
 def _bgmm_block_at(index: Int) raises -> Int:
@@ -2825,6 +2913,11 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == _QUERY_BGMM_SAMPLE and call[].state != 0:
+            var asked_slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+            if asked_slot[].kind == _KIND_BGMM:
+                _bgmm_sample_outputs(asked_slot, call)
+                return 0
         # Only the k-means kinds transform, with n_clusters columns; only
         # BayesianGaussianMixture answers predict_proba, n_components columns.
         var clusters = 0
@@ -2912,6 +3005,9 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         _som_predict(slot, call)
     elif operation == MEMBER_OP_FIT and kind == _KIND_BGMM:
         _bgmm_fit(slot, call)
+    elif (kind == _KIND_BGMM and operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == _QUERY_BGMM_SAMPLE):
+        _bgmm_sample(slot, call)
     elif kind == _KIND_BGMM and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
             or operation == MEMBER_OP_SCORE_SAMPLES or operation == MEMBER_OP_SCORE):
         _bgmm_query(slot, call, operation)

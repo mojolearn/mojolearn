@@ -49,24 +49,24 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "None runs on this library's device."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "python_no_y": true, "python_positional": ["batch", "labels"],
+        {"name": "fit", "doc": "Train the variational autoencoder on the count matrix `X` (cells by genes; dense of any integer or float dtype, or sparse CSR, CSC or COO), with optional per-cell `batch` codes and `labels` codes 0, 1, ... (labels are read only with dispersion='gene-label'). The fitted model's loss curve and parameters are then available. Returns the estimator.", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "python_no_y": true, "python_positional": ["batch", "labels"],
          "sparse": {"rule": "kernel"},
          "arrays": [
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "note": "a float array is refused by the member in the door's words (old door scvi_pyapi_door)"},
-           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "note": "a float array is refused by the member in the door's words (old door scvi_pyapi_door)", "doc": "Each cell's batch code 0, 1, ..., (n_cells,); integer values only. Left out, every cell is batch 0."},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."}
          ],
          "note": "X dense (any integer or float dtype, read as given: MEMBER_X_AS_GIVEN) or sparse (CSR / CSC / COO descriptor); batch and label codes 0, 1, ... (labels read by dispersion='gene-label'). scvi/scvi_member.mojo `_fit`."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "python_no_y": true, "python_positional": ["batch", "labels"],
+        {"name": "fit_transform", "doc": "Fit as `fit` does, then return the posterior mean of each cell's latent representation, float32 of shape (n_cells, n_latent), as `get_latent_representation` with its defaults gives it.", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "python_no_y": true, "python_positional": ["batch", "labels"],
          "sparse": {"rule": "kernel"},
          "arrays": [
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0."},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."}
          ],
          "note": "fit, then get_latent_representation(X, batch) with its defaults (give_mean, mc_samples 5000): the posterior mean, n_cells x n_latent."},
-        {"name": "get_latent_representation", "op": "TRANSFORM", "query": 1, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
+        {"name": "get_latent_representation", "doc": "Encode the cells `X` (with their `batch` codes) into the latent space: float32 of shape (n_cells, n_latent), the posterior mean with `give_mean=True` or one posterior sample otherwise; with `return_dist=True` the posterior means and variances are returned instead. Cells are processed `batch_size` at a time. Raises before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
          "arrays": [
-           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2], "doc": "The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse CSR, CSC or COO."},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0."}
          ],
          "params": [
            {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered: pass the cells' rows as X."},
@@ -82,13 +82,13 @@
            {"name": "variance", "kind": "data", "dtype": "F32", "rank": [2, 2], "when": {"param": "return_dist", "truthy": true}, "doc": "The posterior variances."}
          ],
          "note": "The door's op 1 (old door scvi_pyapi_door); values checked by the member in the door's order and words."},
-        {"name": "get_normalized_expression", "op": "TRANSFORM", "query": 2, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
+        {"name": "get_normalized_expression", "doc": "The decoded, library-size-normalized expression of the cells `X`: float32 of shape (n_cells, n_genes), the mean over `n_samples` posterior samples with `return_mean=True`, else (n_samples, n_cells, n_genes). `transform_batch` decodes every cell as that batch (or averages over several), and `library_size` scales each cell to that size ('latent' uses the model's own). Raises before fit.", "op": "TRANSFORM", "query": 2, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
          "python_positional": ["X", "batch", "labels", "indices", "transform_batch", "gene_list", "library_size", "n_samples", "n_samples_overall", "weights", "batch_size", "return_mean", "return_numpy", "silent", "dataloader"],
          "arrays": [
-           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "positions": true, "positions_mask": true, "note": "gene positions (in the state's index base: from 1 in R, Julia and MATLAB, taken to 0 by core/member_array_block.mojo member_array_block_from_base; integers there), or a U8 (bool) mask of n_genes"}
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2], "doc": "The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse CSR, CSC or COO."},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0."},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."},
+           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "positions": true, "positions_mask": true, "note": "gene positions (in the state's index base: from 1 in R, Julia and MATLAB, taken to 0 by core/member_array_block.mojo member_array_block_from_base; integers there), or a U8 (bool) mask of n_genes", "doc": "The genes to return: their positions (counted from this language's first index) or a boolean mask of n_genes; left out, every gene."}
          ],
          "params": [
            {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
@@ -104,13 +104,13 @@
            {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
          ],
          "outputs": [{"name": "expression", "kind": "data", "dtype": "F32", "rank": [2, 3], "doc": "(n_cells, genes), or (n_samples, n_cells, genes) without return_mean."}]},
-        {"name": "posterior_predictive_sample", "op": "TRANSFORM", "query": 3, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
+        {"name": "posterior_predictive_sample", "doc": "New counts drawn from the model's posterior predictive distribution for the cells `X`: float32 of shape (n_cells, n_genes) for one sample, or (n_cells, n_genes, n_samples). Raises before fit.", "op": "TRANSFORM", "query": 3, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
          "python_positional": ["X", "batch", "labels", "indices", "n_samples", "gene_list", "batch_size", "dataloader"],
          "arrays": [
-           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "positions": true, "positions_mask": true}
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2], "doc": "The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse CSR, CSC or COO."},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0."},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."},
+           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "positions": true, "positions_mask": true, "doc": "The genes to return: their positions (counted from this language's first index) or a boolean mask of n_genes; left out, every gene."}
          ],
          "params": [
            {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
@@ -119,11 +119,11 @@
            {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
          ],
          "outputs": [{"name": "samples", "kind": "data", "dtype": "F32", "rank": [2, 3], "doc": "(n_cells, genes), or (n_cells, genes, n_samples)."}]},
-        {"name": "get_elbo", "op": "TRANSFORM", "query": 4, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
+        {"name": "get_elbo", "doc": "The evidence lower bound of the cells `X` under the fitted model: the mean over cells as a float with `return_mean=True`, else each cell's value as a float32 array of shape (n_cells,). Raises before fit.", "op": "TRANSFORM", "query": 4, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
          "arrays": [
-           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2], "doc": "The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse CSR, CSC or COO."},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0."},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."}
          ],
          "params": [
            {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
@@ -135,11 +135,11 @@
            {"name": "elbo", "kind": "scalar", "when": {"param": "return_mean", "truthy": true}, "doc": "The mean ELBO."},
            {"name": "elbo", "kind": "data", "dtype": "F32", "rank": [1, 1], "when": {"param": "return_mean", "truthy": false}, "doc": "Each cell's ELBO."}
          ]},
-        {"name": "get_reconstruction_error", "op": "TRANSFORM", "query": 5, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2", "python_answer": {"form": "dict_of", "values": "reconstruction_loss"},
+        {"name": "get_reconstruction_error", "doc": "The reconstruction loss (negative log-likelihood of the counts) of the cells `X`: the mean over cells as a float with `return_mean=True`, else each cell's value as a float32 array of shape (n_cells,). Raises before fit.", "op": "TRANSFORM", "query": 5, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2", "python_answer": {"form": "dict_of", "values": "reconstruction_loss"},
          "arrays": [
-           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2], "doc": "The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse CSR, CSC or COO."},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0."},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."}
          ],
          "params": [
            {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
@@ -148,11 +148,11 @@
            {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
          ],
          "outputs": [{"name": "reconstruction_loss", "kind": "data", "dtype": "F64", "rank": [0, 1], "doc": "The reconstruction loss: a float64 scalar (the mean), or each cell's (float32)."}]},
-        {"name": "get_marginal_ll", "op": "TRANSFORM", "query": 7, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
+        {"name": "get_marginal_ll", "doc": "An importance-sampling estimate of each cell's marginal log-likelihood log p(x) from `n_mc_samples` posterior samples: the mean over cells as a float with `return_mean=True`, else a float32 array of shape (n_cells,). Raises before fit.", "op": "TRANSFORM", "query": 7, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
          "arrays": [
-           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
-           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2], "doc": "The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse CSR, CSC or COO."},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0."},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."}
          ],
          "params": [
            {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
@@ -166,22 +166,22 @@
            {"name": "marginal_ll", "kind": "scalar", "when": {"param": "return_mean", "truthy": true}, "doc": "The mean estimate."},
            {"name": "marginal_ll", "kind": "data", "dtype": "F32", "rank": [1, 1], "when": {"param": "return_mean", "truthy": false}, "doc": "Each cell's estimate."}
          ]},
-        {"name": "get_state", "op": "TRANSFORM", "query": 8, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2", "python_answer": {"form": "dict_of", "params_as": "init_params"},
+        {"name": "get_state", "doc": "The fitted model as a dict: every parameter (a copy), n_genes, n_batch, n_labels, n_epochs, the loss curve, the validation curve (None when there is none) and the constructor settings, for `set_state` or saving. Raises before fit.", "op": "TRANSFORM", "query": 8, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2", "python_answer": {"form": "dict_of", "params_as": "init_params"},
          "outputs": [
            {"name": "params", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "Every fitted parameter (a copy)."},
-           {"name": "n_genes", "kind": "data", "dtype": "I64", "rank": [0, 0]},
-           {"name": "n_batch", "kind": "data", "dtype": "I64", "rank": [0, 0]},
-           {"name": "n_labels", "kind": "data", "dtype": "I64", "rank": [0, 0]},
-           {"name": "n_epochs", "kind": "data", "dtype": "I64", "rank": [0, 0]},
-           {"name": "loss_curve", "kind": "data", "dtype": "F32", "rank": [1, 1]},
+           {"name": "n_genes", "kind": "data", "dtype": "I64", "rank": [0, 0], "doc": "The number of genes the model was fitted on."},
+           {"name": "n_batch", "kind": "data", "dtype": "I64", "rank": [0, 0], "doc": "The number of batch codes."},
+           {"name": "n_labels", "kind": "data", "dtype": "I64", "rank": [0, 0], "doc": "The number of label codes."},
+           {"name": "n_epochs", "kind": "data", "dtype": "I64", "rank": [0, 0], "doc": "The number of epochs the fit ran."},
+           {"name": "loss_curve", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "The training loss of each epoch."},
            {"name": "validation_curve", "kind": "data", "dtype": "F32", "rank": [1, 1], "absent_is_none": true, "doc": "Absent when the model has none (Python's None)."}
          ],
          "note": "Python's init_params are the state's own parameters (mojolearn_estimator_get_params) in C."},
-        {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "dict_keywords": true, "python_dict_keyword": "state", "python_dict_settings": "init_params", "python_positional": ["state"], "outputs": [{"name": "self", "kind": "self"}], "admit": "scvi/scvi_member.mojo scvi_member_v2",
+        {"name": "set_state", "doc": "Restore a model from the dict `get_state` returned: the constructor settings are applied first, then the parameters, which must match the model's sizes. Returns the estimator.", "op": "TRANSFORM", "query": 9, "inputs": [], "dict_keywords": true, "python_dict_keyword": "state", "python_dict_settings": "init_params", "python_positional": ["state"], "outputs": [{"name": "self", "kind": "self", "doc": "The estimator itself."}], "admit": "scvi/scvi_member.mojo scvi_member_v2",
          "arrays": [
-           {"name": "params", "dtypes": ["F32", "F64"], "rank": [1, 1]},
-           {"name": "loss_curve", "dtypes": ["F32", "F64"], "rank": [1, 1]},
-           {"name": "validation_curve", "dtypes": ["F32", "F64"], "rank": [1, 1], "optional": true}
+           {"name": "params", "dtypes": ["F32", "F64"], "rank": [1, 1], "doc": "The model's parameters as one flat vector, as `get_state` returns them; its length must match the model's size."},
+           {"name": "loss_curve", "dtypes": ["F32", "F64"], "rank": [1, 1], "doc": "The training loss of each epoch, as `get_state` returns it."},
+           {"name": "validation_curve", "dtypes": ["F32", "F64"], "rank": [1, 1], "optional": true, "doc": "The validation loss of each epoch, as `get_state` returns it; left out when there was none."}
          ],
          "params": [
            {"name": "n_genes", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Genes of the model."},
@@ -191,7 +191,7 @@
            {"name": "init_params", "type": "ignored", "default": null, "settings": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "dict|None", "doc": "The constructor settings the saved state was made with (get_state's init_params): set on the model before the state is restored, as the old set_state merged them. None or {}: the model's own settings."}
          ],
          "note": "Python's set_state(state) takes get_state's dict; in C its fields are the arrays and values here. init_params (lane core-state, row 31): the settings are applied by the C library through set_params BEFORE the restore's checks (SchemaMethod.settings_param, core/member_construct_steps.mojo), where the Python adapter's _restore_settings applied them."},
-        {"name": "save", "op": "TRANSFORM", "query": 10, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
+        {"name": "save", "doc": "Write the fitted model to `<dir_path>/<prefix>model.npz`, refusing to replace an existing file unless `overwrite=True`; `save_anndata` must be False. Raises before fit.", "op": "TRANSFORM", "query": 10, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
          "unknown_text": "TypeError: SCVI.save: unexpected keyword arguments ['{key}'] (not offered)",
          "params": [
            {"name": "dir_path", "type": "ignored", "required": true, "default": null, "path": "dir", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "call", "value": "str", "doc": "The directory to save into."},
@@ -199,7 +199,7 @@
            {"name": "overwrite", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Replace an existing file."},
            {"name": "save_anndata", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Must be False."}
          ],
-         "outputs": [{"name": "result", "kind": "none"}],
+         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (None); the file is written."}],
          "note": "Writes <dir_path>/<prefix>model.npz, the file the Python package writes (scvi/scvi_archive.mojo)."}
       ],
       "attributes": [

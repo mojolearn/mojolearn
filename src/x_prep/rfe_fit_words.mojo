@@ -46,6 +46,9 @@ struct RfeFitPlan(Movable):
     # then pins the base.
     var x_index: Int
     var x_base_words: Int
+    # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE): round r fits `seeded[r]` (`member` with that
+    # fit's seed words), the final fit `seeded[rounds]` (empty: an estimator given no stream, every fit `member`)
+    var seeded: List[MemberPlan]
 
     def __init__(out self, var member: MemberPlan, run: ClsRunPlan, work_on: Bool, x: Int, n: Int, d: Int,
                  y: Int, y_dtype: Int):
@@ -70,6 +73,7 @@ struct RfeFitPlan(Movable):
         self.kept_at = 0
         self.x_index = 0
         self.x_base_words = 0
+        self.seeded = List[MemberPlan]()
 
 
 struct RfeFitResult(Movable):

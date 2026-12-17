@@ -21,7 +21,7 @@ them with no extra launch; the input length is the sample's `lengths` value, or 
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, dummy_ptr
 from autograd.tape import Tape, Tensor, BackwardRules
-from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM
+from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_NONE
 from std.memory import bitcast
 from autograd.nn_ctc_ops import OP_CTC_FWD, OP_CTC_VJP, OP_CTC_PACK, OP_CTC_ADMIT, CTC_LABELS
 from autograd.embedding_ops import embedding_first_bad
@@ -66,8 +66,8 @@ def ctc_loss[E: Exec](
         raise Error("ctc: the log-probabilities need at least one step and two classes")
     if blank < 0 or blank >= C:
         raise Error("ctc: blank must be a class index in [0, " + String(C) + ")")
-    if reduction != REDUCTION_MEAN and reduction != REDUCTION_SUM:
-        raise Error("ctc: reduction must be 'mean' or 'sum'")
+    if reduction != REDUCTION_MEAN and reduction != REDUCTION_SUM and reduction != REDUCTION_NONE:
+        raise Error("ctc: reduction must be 'mean', 'sum' or 'none'")
     var words = tape.rows(log_probs) * tape.cols(log_probs)
     if words % (T * C) != 0:
         raise Error("ctc: the log-probabilities are not a whole number of (" + String(T) + ", " + String(C)
@@ -89,7 +89,8 @@ def ctc_loss[E: Exec](
     a.i1 = C
     a.i2 = TW
     a.i3 = blank
-    a.i4 = 1 if reduction == REDUCTION_SUM else 0
+    # 'sum' and 'none' (torch's per-sample losses, not divided by the target lengths) take the raw rows
+    a.i4 = 1 if (reduction == REDUCTION_SUM or reduction == REDUCTION_NONE) else 0
     a.i5 = 1 if zero_infinity else 0
     a.i6 = 1 if grad else 0
     a.i7 = B
@@ -98,6 +99,8 @@ def ctc_loss[E: Exec](
         a.i8 = 1  # SABOTAGE: the raw form of before 2026-11-25
     ex.launch[OP_CTC_FWD](a, B)
     var rows = tape.custom(ex, [log_probs, targets], a.p2, B, 1, NN_CTC_TAG, a)
+    if reduction == REDUCTION_NONE:
+        return rows
     if reduction == REDUCTION_SUM:
         return tape.sum(ex, rows)
     return tape.mean(ex, rows)

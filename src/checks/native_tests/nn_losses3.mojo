@@ -7,9 +7,9 @@ autograd/loss_ops.mojo): BCELoss, PoissonNLLLoss (log_input and the rate form, e
 SoftMarginLoss and HingeEmbeddingLoss (margin 0.5), and MultiLabelSoftMarginLoss's body (bce_with_logits with
 pos_weight 1).
 
-- Terms: each kind's per-element loss (OP_LS_ELEM_FWD) against a float64 formula written here from torch's
+- Terms: each kind's per-element loss (its own kernel, OP_LS_KIND_FWD + kind) against a float64 formula written here from torch's
   definitions, 1e-5 relative (+1e-6 absolute).
-- Gradients: each kind's gradient with respect to the prediction (OP_LS_ELEM_VJP, operand 0, upstream 1) against
+- Gradients: each kind's gradient with respect to the prediction (OP_LS_KIND_DP + kind, upstream 1) against
   the central difference of the float64 formula (step 1e-4), 2e-3 relative (+1e-4 absolute); points are kept
   off the hinge's and the BCE clamp's kinks.
 Columns: the CPU column runs the kinds on HostExec across host cores; the device column runs the same launches on DeviceExec and
@@ -22,7 +22,8 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args
-from autograd.loss_ops import LS_BCE_LOGITS, OP_LS_ELEM_FWD, OP_LS_ELEM_VJP
+from autograd.loss_ops import LS_BCE_LOGITS
+from autograd.loss_launch import ls_launch_terms, ls_launch_vjp
 from autograd.nn_losses2 import (
     LS_BCE, LS_HINGE_EMBEDDING, LS_POISSON, LS_POISSON_FULL, LS_POISSON_LOG, LS_POISSON_LOG_FULL, LS_SOFT_MARGIN,
 )
@@ -118,7 +119,7 @@ def run_kind[E: Exec](mut ex: E, kind: Int) raises -> List[Float32]:
     a.p2 = T
     a.i0 = kind
     a.f0 = _delta(kind)
-    ex.launch[OP_LS_ELEM_FWD](a, _N)
+    ls_launch_terms(ex, kind, a, _N)
     var b = Args()
     b.p0 = P
     b.p1 = Y
@@ -127,7 +128,7 @@ def run_kind[E: Exec](mut ex: E, kind: Int) raises -> List[Float32]:
     b.i0 = kind
     b.i8 = 0
     b.f0 = _delta(kind)
-    ex.launch[OP_LS_ELEM_VJP](b, _N)
+    ls_launch_vjp(ex, kind, 0, b, _N)
     var words = List[Float32](length=2 * _N, fill=Float32(0))
     ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), T, _N)
     ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())) + _N, D, _N)

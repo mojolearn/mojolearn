@@ -26,7 +26,7 @@ autograd/nn_qkv_rules.mojo). A boolean (ids) mask never takes one. Bits: the row
 OP_RN_BMM's; the host and every vendor run the same functions.
 """
 from sequence.exec_trait import Exec
-from sequence.ops import Args
+from sequence.ops import Args, FP
 from checks.numerics import ftz, identical_div, identical_sqrt
 from autograd.tape import Tape, Tensor
 from std.collections import Array
@@ -35,7 +35,9 @@ from autograd.rankn_api import rn_shape
 from autograd.rankn_bmm import rankn_matmul
 from autograd.nn_qkv_rules import QKV_TAG_SOFTMAX, QKV_TAG_SOFTMAX_MASK
 from autograd.import_api import imp_expand
-from autograd.nn_qkv_ops import OP_QKV_SOFTMAX, QKV_CAUSAL, QKV_MASK_BOOL, QKV_MASK_ADD
+from autograd.nn_qkv_ops import (
+    OP_QKV_SOFTMAX, QKV_CAUSAL, QKV_MASK_BOOL, QKV_MASK_ADD, QKV_KEY_LIMIT, QKV_MASK_NOT,
+)
 
 #: the Session operation code (autograd/ops_api.mojo; bindings/mojolearn/ops.py `attention`), of lane
 #: nn-blocks-qkv's range 122..125
@@ -109,10 +111,7 @@ def qkv_attention[E: Exec](
     if H % Hkv != 0:
         raise Error("ValueError: attention: the query heads (" + String(H) + ") must be a multiple of the "
                     + "key/value heads (" + String(Hkv) + ")")
-    var has_mask = Bool(mask)
-    if causal and has_mask:
-        raise Error("ValueError: attention: causal=True cannot be combined with an explicit mask (PyTorch refuses "
-                    + "it too); put the causal pattern into the mask")
+    # causal=True with a mask: both apply (a key attends when the causal rule and the mask both let it), one row body
     var scale = scale_in
     if scale_given:
         if not (scale_in - scale_in == Float32(0)):
@@ -120,8 +119,51 @@ def qkv_attention[E: Exec](
     else:
         scale = ftz(identical_div(Float32(1), identical_sqrt(Float32(d))))
     var G = H // Hkv
+    var scores: Tensor
+    if G == 1:
+        var axes = List[Int](capacity=nd)
+        for u in range(nd - 2):  # small-loop(nd: 3 or 4 axes): view metadata, no data
+            axes.append(u)
+        axes.append(nd - 1)
+        axes.append(nd - 2)
+        var kt1 = tape.permute(ex, k, axes)
+        scores = rankn_matmul(tape, ex, q, kt1)
+    else:
+        # grouped heads: q (B, Hkv, G, Lq, d) against k (B, Hkv, 1, d, Lk), the product broadcasting the group
+        var q5: List[Int] = [B, Hkv, G, Lq, d]
+        var k5: List[Int] = [B, Hkv, 1, Lk, d]
+        var kt: List[Int] = [0, 1, 2, 4, 3]
+        var kflat = tape.view_nd(ex, k, _sh(k5))
+        var kview = tape.permute(ex, kflat, kt)
+        var qview = tape.view_nd(ex, q, _sh(q5))
+        scores = rankn_matmul(tape, ex, qview, kview)
+    var probs = qkv_masked_softmax(tape, ex, scores, mask, mask_bool, causal, scale, B, H, Lq, Lk, nd == 4, None)
+    if G == 1:
+        return rankn_matmul(tape, ex, probs, v)
+    var v5: List[Int] = [B, Hkv, 1, Lk, dv]
+    var vview = tape.view_nd(ex, v, _sh(v5))
+    var ctx = rankn_matmul(tape, ex, probs, vview)   # (B, Hkv, G, Lq, dv)
+    var o4: List[Int] = [B, H, Lq, dv]
+    return tape.view_nd(ex, ctx, _sh(o4))
+
+
+def qkv_masked_softmax[E: Exec](
+    mut tape: Tape, mut ex: E, scores: Tensor, mask: Optional[Tensor], mask_bool: Bool, causal: Bool, scale: Float32,
+    B: Int, H: Int, Lq: Int, Lk: Int, heads_axis: Bool, key_lengths: Optional[FP], true_masks: Bool = False,
+) raises -> Tensor:
+    """softmax(scale * scores + mask) over the last axis of scores (B rows of H heads of Lq queries by Lk keys; any
+    view with those words in that order), one launch (OP_QKV_SOFTMAX): the causal rule (j > i left out), a boolean
+    mask (ids words, nonzero attends) or an additive one (float values added to the scaled scores), and the key
+    padding `key_lengths` (B float key counts: keys from the count on are left out), any of them together. The
+    mask broadcasts to (B, H, Lq, Lk) (without H when `heads_axis` is False), right-aligned, read in place through
+    its strides. Session.attention and Session.multi_head_attention(attn_mask=) record it."""
+    var nd = 4 if heads_axis else 3
+    var has_mask = Bool(mask)
     var a = Args()
     var flags = QKV_CAUSAL if causal else 0
+    if key_lengths:
+        flags |= QKV_KEY_LIMIT
+        a.p3 = key_lengths.value()
     var mask_full = Optional[Tensor](None)
     if has_mask:
         # The mask broadcasts to the scores (batch, heads, Lq, Lk) (without the heads axis for 3-D inputs),
@@ -156,24 +198,9 @@ def qkv_attention[E: Exec](
         a.i7 = st[nd - 2]
         a.i8 = st[nd - 1]
         flags |= QKV_MASK_BOOL if mask_bool else QKV_MASK_ADD
-    var scores: Tensor
-    if G == 1:
-        var axes = List[Int](capacity=nd)
-        for u in range(nd - 2):  # small-loop(nd: 3 or 4 axes): view metadata, no data
-            axes.append(u)
-        axes.append(nd - 1)
-        axes.append(nd - 2)
-        var kt1 = tape.permute(ex, k, axes)
-        scores = rankn_matmul(tape, ex, q, kt1)
-    else:
-        # grouped heads: q (B, Hkv, G, Lq, d) against k (B, Hkv, 1, d, Lk), the product broadcasting the group
-        var q5: List[Int] = [B, Hkv, G, Lq, d]
-        var k5: List[Int] = [B, Hkv, 1, Lk, d]
-        var kt: List[Int] = [0, 1, 2, 4, 3]
-        var kflat = tape.view_nd(ex, k, _sh(k5))
-        var kview = tape.permute(ex, kflat, kt)
-        var qview = tape.view_nd(ex, q, _sh(q5))
-        scores = rankn_matmul(tape, ex, qview, kview)
+        if mask_bool and true_masks:
+            # torch.nn.MultiheadAttention's sense: a True (nonzero) word is left out
+            flags |= QKV_MASK_NOT
     var rows = B * H * Lq
     a.p0 = tape.value_of(ex, scores)
     var output = tape.reserve(ex, rows * Lk)
@@ -185,15 +212,6 @@ def qkv_attention[E: Exec](
     a.f0 = scale
     ex.launch[OP_QKV_SOFTMAX](a, rows)
     # the rules (autograd/nn_qkv_rules.mojo QkvRules, in ImportRules) read saved.i0 (Lk) and saved.f0 (the scale)
-    var probs: Tensor
     if mask_full:
-        probs = tape.custom_nd(ex, [scores, mask_full.value()], output, tape.shape_of(scores), QKV_TAG_SOFTMAX_MASK, a)
-    else:
-        probs = tape.custom_nd(ex, [scores], output, tape.shape_of(scores), QKV_TAG_SOFTMAX, a)
-    if G == 1:
-        return rankn_matmul(tape, ex, probs, v)
-    var v5: List[Int] = [B, Hkv, 1, Lk, dv]
-    var vview = tape.view_nd(ex, v, _sh(v5))
-    var ctx = rankn_matmul(tape, ex, probs, vview)   # (B, Hkv, G, Lq, dv)
-    var o4: List[Int] = [B, H, Lq, dv]
-    return tape.view_nd(ex, ctx, _sh(o4))
+        return tape.custom_nd(ex, [scores, mask_full.value()], output, tape.shape_of(scores), QKV_TAG_SOFTMAX_MASK, a)
+    return tape.custom_nd(ex, [scores], output, tape.shape_of(scores), QKV_TAG_SOFTMAX, a)

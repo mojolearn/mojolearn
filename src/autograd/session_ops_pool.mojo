@@ -37,8 +37,8 @@
 # adaptive_avg_pool1d / 3d) the tape's blocked fold. Host work here: shape metadata and the parameter block, once
 # per recorded node.
 #
-# NOT EXPOSED (no kernel; listed in docs/plans/SESSION_OPS_PARITY.md): adaptive_max_pool3d; return_indices=True (the max pools' winners are held
-# in PyTorch's order, but a Session operation returns one tensor).
+# NOT EXPOSED (no kernel; listed in docs/plans/SESSION_OPS_PARITY.md): adaptive_max_pool3d. return_indices=True is
+# OPS_POOL_INDICES (149) and a gather (below).
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
 from autograd.rankn_conv import (
@@ -49,7 +49,13 @@ from autograd.nn_conv import (
     nn_adaptive_avg_pool1d, nn_adaptive_avg_pool2d, nn_adaptive_max_pool1d, nn_adaptive_max_pool2d,
 )
 from sequence.exec_trait import Exec
-from x_cnn.ops import pool_params, PP_OW
+from sequence.ops import Args
+from x_cnn.ops import pool_params, PP_OW, PP_OH
+from autograd.rankn_conv import _words, _conv_out
+from autograd.rankn_conv_ops import OP_RNV_MAXPOOL_FWD
+from autograd.nn_conv3d import _pool3d_block
+from autograd.nn_conv import _adapt_words
+from autograd.nn_conv_ops import OP_NNC_AMAX
 from x_cnn.shape_words import _pool_out
 
 comptime OPS_POOL_MAX1D = 140
@@ -61,7 +67,14 @@ comptime OPS_POOL_AVG3D = 145
 comptime OPS_POOL_ADAPTIVE_AVG3D = 146
 comptime OPS_POOL_ADAPTIVE_AVG = 147
 comptime OPS_POOL_ADAPTIVE_MAX = 148
-comptime OPS_POOL_LAST = OPS_POOL_ADAPTIVE_MAX  # 149 is unused
+# 2026-12-16: the max pools' return_indices. 149 runs the max pool's own forward kernel (OP_RNV_MAXPOOL_FWD, or
+# OP_NNC_AMAX for the adaptive pools) and answers its winners, torch's indices: each output's flat position in its
+# (sample, channel) plane ((z H + h) W + w; 1-D: the position along L), an ids tensor of the output's shape, no
+# gradient. Session.max_pool*d(return_indices=True) then answers gather(x's planes, the indices) as the values, so
+# the gradient reaches the winners through the gather's rule (repeated winners accumulate, as the pool's backward).
+# ints [the pool's own code (140 / 142 / 144 / 148), then that code's words].
+comptime OPS_POOL_INDICES = 149
+comptime OPS_POOL_LAST = OPS_POOL_INDICES
 
 
 def pool_int_count(code: Int) -> Int:
@@ -154,6 +167,96 @@ def _pool1d_words[E: Exec](
 def _keep(v: Int, size: Int) -> Int:
     """An adaptive output size: 0 (PyTorch's None) keeps the input's."""
     return size if v == 0 else v
+
+
+def _winners[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, sx: ShapeN, block: List[Int32], depth: List[Int], out_shape: ShapeN,
+) raises -> Tensor:
+    """The max pool node's forward launch (rankn_conv._max_pool's, word for word) without the node: its winners as
+    an ids tensor of the output's shape (no gradient)."""
+    var count = out_shape.count()
+    var desc = tape.descriptor(ex, _words(block, depth))
+    var vals = tape.reserve(ex, count)
+    var winners = tape.reserve(ex, count)
+    var a = Args()
+    a.p0 = tape.value_of(ex, x)
+    a.p1 = vals
+    a.p2 = winners
+    a.p11 = desc
+    ex.launch[OP_RNV_MAXPOOL_FWD](a, count)
+    return tape.variable_nd(ex, winners, out_shape, False)
+
+
+def session_pool_indices[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, ints: List[Int]) raises -> Tensor:
+    """OPS_POOL_INDICES: the winners of the max pool ints[0] with its words ints[1:] (the same admission and the same
+    kernel as the pool, so the same windows, tie and NaN rules): torch's return_indices."""
+    var code = ints[0]
+    var w = List[Int]()
+    for k in range(1, len(ints)):  # small-loop(at most 13 pool words): admission words
+        w.append(ints[k])
+    var what = pool_op_name(code, w)
+    if code == OPS_POOL_MAX1D:
+        var s3 = _rank(tape, x, 3, what, "(N, C, L)")
+        var ceil = w[4] != 0
+        _check_axis(what, s3.d[2], w[0], w[1], w[2], w[3], ceil)
+        var sx = _shape4(s3.d[0], s3.d[1], 1, s3.d[2])
+        var block = _block2(sx, 1, w[0], 1, w[1], 0, w[2], 1, w[3], ceil, True, 0)
+        var y = _winners(tape, ex, tape.view_nd(ex, x, sx), sx, block, rn_flat_depth(),
+                         _shape3(s3.d[0], s3.d[1], Int(block[PP_OW])))
+        return y
+    if code == OPS_POOL_MAX2D:
+        var sx = _rank(tape, x, 4, what, "(N, C, H, W)")
+        var ceil = w[8] != 0
+        _check_axis(what, sx.d[2], w[0], w[2], w[4], w[6], ceil)
+        _check_axis(what, sx.d[3], w[1], w[3], w[5], w[7], ceil)
+        var block = _block2(sx, w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], ceil, True, 0)
+        return _winners(tape, ex, x, sx, block, rn_flat_depth(),
+                        _shape4(sx.d[0], sx.d[1], Int(block[PP_OH]), Int(block[PP_OW])))
+    if code == OPS_POOL_MAX3D:
+        var sx = _rank(tape, x, 5, what, "(N, C, D, H, W)")
+        var ceil = w[12] != 0
+        for k in range(3):  # small-loop(three pooled axes): admission words
+            _check_axis(what, sx.d[2 + k], w[k], w[3 + k], w[6 + k], w[9 + k], ceil)
+        var depth = List[Int]()
+        var block = _pool3d_block(sx, Dhw(w[0], w[1], w[2]), Dhw(w[3], w[4], w[5]), Dhw(w[6], w[7], w[8]),
+                                  Dhw(w[9], w[10], w[11]), ceil, True, 0, what, depth)
+        return _winners(tape, ex, x, sx, block, depth,
+                        _conv_out(sx.d[0], sx.d[1], depth[5], Int(block[PP_OH]), Int(block[PP_OW]), True))
+    if code == OPS_POOL_ADAPTIVE_MAX:
+        var two = w[0] == 2
+        var N: Int
+        var C: Int
+        var H: Int
+        var W: Int
+        var OH: Int
+        var OW: Int
+        var od = List[Int]()
+        if two:
+            var s4 = _rank(tape, x, 4, what, "(N, C, H, W)")
+            N = s4.d[0]; C = s4.d[1]; H = s4.d[2]; W = s4.d[3]
+            OH = _keep(w[1], H)
+            OW = _keep(w[2], W)
+            od = [N, C, OH, OW]
+        else:
+            var s3 = _rank(tape, x, 3, what, "(N, C, L)")
+            N = s3.d[0]; C = s3.d[1]; H = 1; W = s3.d[2]
+            OH = 1
+            OW = _keep(w[1], W)
+            od = [N, C, OW]
+        if OH < 1 or OW < 1:
+            raise Error("ValueError: " + what + ": output_size must be positive (or None to keep the input's size)")
+        var count = N * C * OH * OW
+        var desc = tape.descriptor(ex, _adapt_words(N, C, H, W, OH, OW))
+        var vals = tape.reserve(ex, count)
+        var winners = tape.reserve(ex, count)
+        var a = Args()
+        a.p0 = tape.value_of(ex, x)
+        a.p1 = vals
+        a.p2 = winners
+        a.p11 = desc
+        ex.launch[OP_NNC_AMAX](a, count)
+        return tape.variable_nd(ex, winners, ShapeN.of(od), False)
+    raise Error("ValueError: return_indices: " + what + " is not a max pool")
 
 
 def session_pool[E: Exec](mut tape: Tape, mut ex: E, code: Int, x: Tensor, ints: List[Int]) raises -> Tensor:

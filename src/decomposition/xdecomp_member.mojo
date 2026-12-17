@@ -296,7 +296,7 @@ from x_decomp.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
 from x_decomp.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from x_decomp.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
-    als_recommend_skip_row, als_count_refused,
+    als_recommend_skip_row, als_count_refused, als_id_check,
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
@@ -3906,7 +3906,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
             if untested:
                 _als_retest(slot, 1, items_n, fi, "item_factors")
             var items = _kit_operand(slot, call, kit, 1, items_n, fi)
-            als_row_check(kit, users, index)
+            als_row_check(kit, users, index, "recommend", "userid", "users")
             # (N < 0 is refused by the caller in the door's words, with the caller's own value: `als_topn_run`
             # reads a negative N as none)
             var r = -1
@@ -3926,7 +3926,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
                 if untested:
                     _als_retest(slot, 1, items_n, fi, "item_factors")
                 y = _kit_operand(slot, call, kit, 1, items_n, fi)
-            als_row_check(kit, unit if unit >= 0 else y, index)
+            als_row_check(kit, unit if unit >= 0 else y, index, "similar_items", "itemid", "items")
             var computed = unit < 0
             if computed:
                 unit = als_unit_run(kit, y)
@@ -3989,9 +3989,14 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
     var count = Int(o[1])
     var item_rows = Int(slot[].scalars[1])
     var id_rows = item_rows if similar else Int(slot[].scalars[0])
-    if index < 0 or index >= id_rows:
-        # the door's row check of the id, before N (its order; the member's own check never fires after it)
-        raise Error("x_decomp: matrix store does not match its shape")
+    # the id's row check, before N (the door's order; the member's own check never fires after it)
+    if similar:
+        als_id_check("similar_items", "itemid", index, id_rows, "items")
+    else:
+        if id_rows < 1:
+            raise Error("ValueError: recommend: this AlternatingLeastSquares holds item_factors only (it was "
+                + "loaded for similar_items); load a fitted model with user_factors to recommend")
+        als_id_check("recommend", "userid", index, id_rows, "users")
     if als_count_refused(count):
         raise Error((String("similar_items") if similar else String("recommend")) + ": N must be non-negative, got "
                     + String(count))

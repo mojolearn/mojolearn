@@ -399,24 +399,24 @@ def _croston_fit(slot: _SlotP, call: _CallP, forecast: Bool) raises:
     forecast(y, h)'s fit, whose h and output are checked BEFORE the fit is committed (the door's
     `_forecast_operation` stages the fit and commits it only after its predict returned: a refused h keeps the
     previous fit)."""
-    var estimator = String("Croston")
+    var estimator = _croston_name(slot[].kind)
     _whole(call, estimator)
     if call[].x.rows > 0:
-        raise Error("NotImplementedError: Croston: exogenous regressors are not supported (nor in the reference)")
+        raise Error("NotImplementedError: " + estimator + ": exogenous regressors are not supported")
     if call[].weights.rows > 0:
-        raise Error("TypeError: a Croston member fits without sample weights")
+        raise Error("TypeError: a " + estimator + " member fits without sample weights")
     if not call[].y.given():
-        raise Error("TypeError: " + _croston_name(slot[].kind) + ".fit() missing 1 required positional argument: 'y'")
+        raise Error("TypeError: " + estimator + ".fit() missing 1 required positional argument: 'y'")
     _dense_in(call[].y, "the series y (series x observations)", estimator)
     var batch = call[].y.rows
     var n = call[].y.cols
-    forecast_run_croston_check_n(n)
+    forecast_run_croston_check_n(n, estimator)
     var mean = List[Float32](length=batch, fill=0.0)
     forecast_run_croston(call[].route.entry, call[].y.data, Int(mean.unsafe_ptr()), batch, n, slot[].kind)
     if forecast:
         # the predict's checks of the staged fit (`_croston_predict`: h, then the output), before the commit
-        forecast_run_croston_check_h(Int(_option(call, 0)))
-        _dst(call, batch, Int(_option(call, 0)), "Croston.forecast")
+        forecast_run_croston_check_h(Int(_option(call, 0)), estimator + ".forecast")
+        _dst(call, batch, Int(_option(call, 0)), estimator + ".forecast")
     # a refused fit keeps the previous one (the door commits its staged fields only at the end)
     _drop_results(slot)
     slot[].b1 = mean^
@@ -430,15 +430,15 @@ def _croston_predict(slot: _SlotP, call: _CallP, method: String) raises:
     """predict(h, X=None, level=None) (`_croston_predict`; `level` is the schema's refusal, X Python's "Unused"):
     every row of the forecast its series' mean."""
     if _options(call) < 1:
-        raise Error("TypeError: _Croston." + method + "() missing 1 required positional argument: 'h'")
+        raise Error("TypeError: " + _croston_name(slot[].kind) + "." + method + "() missing 1 required positional argument: 'h'")
     if not slot[].fitted:
         # Python's guard before the arguments are read (bindings/xseq_forecast_native_door.mojo `xseq_forecast` step
         # 3: `classical_require_fitted`, classical_exceptions_door.mojo:82, with type(model).__name__)
         raise Error("NotFittedError: This {estimator} instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using predict.")
     var h = Int(_option(call, 0))
-    forecast_run_croston_check_h(h)
-    _dst(call, slot[].batch, h, "Croston." + method)
+    forecast_run_croston_check_h(h, _croston_name(slot[].kind) + "." + method)
+    _dst(call, slot[].batch, h, _croston_name(slot[].kind) + "." + method)
     if h > 0:
         forecast_run_croston_forecast(call[].route.entry, Int(slot[].b1.unsafe_ptr()), call[].dst.data,
                                       slot[].batch, h)
@@ -529,7 +529,8 @@ def _garch_forecast(slot: _SlotP, call: _CallP) raises:
     from the fitted end state (the stored series and conditional_volatility_, params_), the variance forecast their
     mean (arch's `.variance`), series x horizon."""
     if not slot[].fitted:
-        raise Error("AttributeError: GARCH: call fit() before forecast()")
+        raise Error("NotFittedError: This GARCH instance is not fitted yet. Call 'fit' with appropriate arguments "
+            + "before using forecast.")
     var h = _option_int(call, 0, 1)
     forecast_run_garch_check_horizon(h, "forecast")
     if _option_int(call, 1, 0) == _GARCH_SIMULATION:
@@ -572,7 +573,8 @@ def _garch_simulate(slot: _SlotP, call: _CallP) raises:
     if _options(call) < 1:
         raise Error("TypeError: GARCH.simulate() missing 1 required positional argument: 'nobs'")
     if not slot[].fitted:
-        raise Error("AttributeError: GARCH: call fit() before simulate()")
+        raise Error("NotFittedError: This GARCH instance is not fitted yet. Call 'fit' with appropriate arguments "
+            + "before using simulate.")
     var nobs = Int(_option(call, 0))
     var burn = _option_int(call, 1, 500)
     var sims = _option_int(call, 2, 1)
@@ -667,8 +669,9 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
     """VARResults.forecast(y, steps) (`_var_forecast`): `steps` ahead from the last k_ar rows of X (the history,
     rows x neqs float32); dst steps x neqs."""
     if not slot[].fitted:
-        # Python's VAR has no forecast; its VARResults (fit's result) has
-        raise Error(_no_attribute("VAR", "forecast"))
+        # every forecaster's words before its fit (statsmodels' VAR had no forecast before fit: an AttributeError)
+        raise Error("NotFittedError: This VAR instance is not fitted yet. Call 'fit' with appropriate arguments "
+            + "before using forecast.")
     if not call[].x.given():
         raise Error("TypeError: VAR.forecast() missing 1 required positional argument: 'y'")
     if _options(call) < 1:
@@ -679,9 +682,13 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
     var k = slot[].batch
     var p = slot[].width
     var kt = Int(slot[].scalars[4])
-    if steps < 0 or call[].x.cols != k or call[].x.rows < p:
-        raise Error("ValueError: VAR forecast requires nonnegative steps and sufficient history columns/rows")
-    _dst(call, steps, k, "VARResults.forecast")
+    if steps < 0:
+        # the schema's words (core/schema/forecast_x.json VAR forecast steps "min")
+        raise Error("ValueError: VAR.forecast: steps must be a whole number of at least 0, got " + String(steps))
+    if call[].x.cols != k or call[].x.rows < p:
+        raise Error("ValueError: VAR.forecast: y must hold " + String(k) + " columns and at least " + String(p)
+            + " rows (k_ar), got " + String(call[].x.rows) + " x " + String(call[].x.cols))
+    _dst(call, steps, k, "VAR.forecast")
     var history = call[].x.data + (call[].x.rows - p) * k * 4
     var addresses: List[Int] = [history, Int(slot[].b1.unsafe_ptr()), call[].dst.data]
     var ints: List[Int] = [k, p, kt, steps]
@@ -900,7 +907,8 @@ def _hw_forecast(slot: _SlotP, call: _CallP) raises:
     var index = Int(_option(call, 1)) if given else -1
     var b = slot[].batch
     if h <= 0:
-        raise Error("ValueError: " + _HW + "h must be > 0")
+        # the schema's words (core/schema/forecast_x.json ExponentialSmoothing forecast h "min")
+        raise Error("ValueError: ExponentialSmoothing.forecast: h must be a whole number of at least 1, got " + String(h))
     if given and (index < 0 or index >= b):
         raise Error("IndexError: " + _HW + "index outside series range")
     if h > _INT_MAX // 4 // b:

@@ -278,13 +278,10 @@ def _series_addr(slot: _SlotP) -> Int:
 
 
 def _name(slot: _SlotP) -> String:
-    return String("ETS") if slot[].kind == _KIND_ETS else String("Theta")
-
-
-def _owner(slot: _SlotP) -> String:
-    """The class that defines predict and forecast in Python (the one Python's argument TypeError names): AutoTheta
-    for every theta class, ETS for ETS and DampedETS (bindings/mojolearn/_x_sequence_theta.py, _x_sequence_ets.py)."""
-    return String("ETS") if slot[].kind == _KIND_ETS else String("AutoTheta")
+    """The class the caller made, which this member does not know (its kind is theta or ETS for seven classes):
+    `{estimator}`, filled by the C library on the raise edge (core/member_host_door.mojo `_apply`). Every refusal of
+    this member names it, never a shared or defining class ("Theta", "AutoTheta", "ETS" for a DampedETS)."""
+    return String("{estimator}")
 
 
 def _option_count(call: _CallP) -> Int:
@@ -386,7 +383,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         member_unsupported(estimator, call[].fit_output)
     if forecast and _option_count(call) < 1:
         # Python binds the arguments before the body runs: no fit without h
-        raise Error("TypeError: " + _owner(slot) + ".forecast() missing 1 required positional argument: 'h'")
+        raise Error("TypeError: " + _name(slot) + ".forecast() missing 1 required positional argument: 'h'")
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits without sample weights")
     if forecast and slot[].kind == _KIND_ETS:
@@ -591,12 +588,12 @@ def _predict(slot: _SlotP, call: _CallP) raises:
 def _predict_named(slot: _SlotP, call: _CallP, method: String) raises:
     """THE C FORM of predict(h) (`method` "predict") and of forecast(y, h)'s predict (`method` "forecast", from
     `_fit`) (module note; lane P3-M-FCST): h read from option word 0, refused in the Python door's words (the missing
-    argument, a negative horizon: numpy's allocation words), the output checked as series x h, then the call put in
+    argument, a negative horizon in the schema's words), the output checked as series x h, then the call put in
     the door's own form (MEMBER_SERIES_MAJOR) for the ONE predict body (`_predict`): the same kernels and bits. A
     handful of word reads per call; no loop."""
     var count = _option_count(call)
     if count < 1:
-        raise Error("TypeError: " + _owner(slot) + "." + method + "() missing 1 required positional argument: 'h'")
+        raise Error("TypeError: " + _name(slot) + "." + method + "() missing 1 required positional argument: 'h'")
     if not slot[].fitted:
         # Python's guard before the arguments are read (bindings/xseq_forecast_native_door.mojo `xseq_forecast`
         # step 3: `classical_require_fitted`, bindings/classical_exceptions_door.mojo:82, which names
@@ -615,12 +612,14 @@ def _predict_named(slot: _SlotP, call: _CallP, method: String) raises:
     if call[].y.rows > 0 or call[].weights.rows > 0:
         # the door's form reads `y` / `weights` as the info rows and seasonal states the predict writes: a C caller's
         # y or weights are never written
-        raise Error("TypeError: " + _owner(slot) + "." + method + "() takes no y or sample weights in the C library")
+        raise Error("TypeError: " + _name(slot) + "." + method + "() takes no y or sample weights in the C library")
     var h = Int(_F64P(unsafe_from_address=call[].params)[0])
     if h < 0:
-        raise Error("ValueError: negative dimensions are not allowed")
+        # the schema's words (core/schema/forecast_seq.json h "min"), which refuse it first on the C path
+        raise Error("ValueError: " + _name(slot) + "." + method + ": h must be a whole number of at least 0, got "
+            + String(h))
     if call[].dst.rows != slot[].batch or call[].dst.cols != h:
-        raise Error("ValueError: " + _owner(slot) + "." + method + " writes series x h = " + String(slot[].batch)
+        raise Error("ValueError: " + _name(slot) + "." + method + " writes series x h = " + String(slot[].batch)
             + " x " + String(h) + " values; the output buffer is " + String(call[].dst.rows) + " x "
             + String(call[].dst.cols))
     call[].flags |= MEMBER_SERIES_MAJOR
@@ -666,7 +665,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
                 or (call[].block == _BLOCK_STATES and slot[].letter == 0)):
             raise Error(_no_attribute(attribute))
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: this forecaster is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         if slot[].borrowed != 0:
             var count = slot[].batch * slot[].n

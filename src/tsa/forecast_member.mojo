@@ -690,7 +690,8 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
     var width = end - start
     if width <= 0:
         if forecast:
-            raise Error("ValueError: " + String(_A_DOOR) + "steps must be >= 1")
+            # the schema's words (core/schema/forecast.json ARIMA forecast steps "min")
+            raise Error("ValueError: ARIMA.forecast: steps must be a whole number of at least 1, got " + String(width))
         raise Error("ValueError: " + String(_A_DOOR) + "need start < end; end is excluded")
     # the regressors' refusals in the door's words and order (`arima_predict_fields`; the member's own checks in
     # `_predict` say the same with its shorter prefix and are not reached from here)

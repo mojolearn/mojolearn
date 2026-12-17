@@ -172,7 +172,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self", "note": "lane M-XCL (pass 3): served; the member state keeps the stream the Python door keeps on the model (x_cluster/xcluster_member.mojo `_minibatch_partial_kept`)"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `minibatchkmeans<i>` for i below cluster_centers_.shape[0] (old mojolearn._cluster_minibatch_kmeans)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns (the distance to each cluster centre): the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `minibatchkmeans<i>` for i below cluster_centers_.shape[0] (old mojolearn._cluster_minibatch_kmeans)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
@@ -347,7 +347,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F64"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `bisectingkmeans<i>` for i below cluster_centers_.shape[0] (old mojolearn._cluster_bisecting_kmeans)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns (the distance to each cluster centre): the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `bisectingkmeans<i>` for i below cluster_centers_.shape[0] (old mojolearn._cluster_bisecting_kmeans)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Leaf cluster centers."},
@@ -979,7 +979,8 @@
           "name": "random_state",
           "type": "number",
           "default": null,
-          "none": 0,
+          "none": -1,
+          "note": "None packs -1 (was 0, with low_bits 63, which masked -1 too): the fit reads it as seed 0 (x_cluster/xcluster_member.mojo `_bgmm_fit_seed`) and `sample` as a sampler's None, a new seed each call (`_bgmm_sample`, core/seed_none.mojo SEED_NONE_SPLITTER), as GaussianMixture's.",
           "pack": {"word_bits": 12},
           "kind_texts": [
             "",
@@ -989,10 +990,9 @@
             ""
           ],
           "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (it seeds the library's own host stream; a RandomState object is not taken)"},
-          "low_bits": 63,
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Non-negative seed; None is 0."
+          "doc": "Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows."
         },
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
         {"name": "verbose_interval", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
@@ -1023,7 +1023,8 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "sample", "doc": "Draw `n_samples` new rows from the fitted mixture, seeded by the estimator's `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by component in ascending order, and `y` int32 of shape (n_samples,), the component each row came from. The draws are those of a GaussianMixture with the same `weights_`, `means_` and `precisions_cholesky_`, for every covariance_type. With `random_state` None every call draws new rows. Raises when the model is not fitted and when `n_samples` is below 1.", "op": "PREDICT", "query": 70, "python_positional": ["n_samples"], "note": "BGMM_SAMPLE (x_cluster/xcluster_member.mojo `_bgmm_sample`, the PREDICT family query MEMBER_BLOCK_FAMILY + 6): scikit-learn's BaseMixture.sample. ONE BODY with GaussianMixture.sample: the mixture image's sample entry in route.fourth (cluster/member_route_rows_fam2d.mojo, host and device) over weights_ f[0], means_ f[1] and the fit's full precision factors f[3]. n_samples is the method's option word 0; the seed the state's random_state (None a new seed each call, core/seed_none.mojo SEED_NONE_SPLITTER). The outputs are sized by the caller from n_samples and n_features_in_ (`_bgmm_sample_outputs`).", "inputs": [], "params": [{"name": "n_samples", "type": "number", "default": 1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int", "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int", "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int", "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int"], "stage": "call", "value": "int", "doc": "Number of rows to draw; below 1 is refused."}], "outputs": [{"name": "x", "dtype": "F32", "shape": "[s,d]", "doc": "The drawn rows, grouped by component in ascending order."}, {"name": "y", "dtype": "I32", "shape": "[s]", "doc": "The component each row was drawn from."}]}
       ],
       "attributes": [
         {"name": "weights_", "block": "FAMILY+8", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
@@ -1244,8 +1245,8 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "self", "input_names": {"y": "batch"}, "note": "audit-p3-m-xcl X3 (applied by W1C-GEN): the batch as the caller gave it (SCHEMA_INPUT_Y_RAW: no cast, no label encoding)"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "F32[n,d]", "input_names": {"y": "batch"}}
+        {"name": "fit", "doc": "Integrate the embedding X (one row per cell, such as principal components) across the batches in `batch` (one batch label per cell, or several label columns): alternately soft-clusters the cells with a penalty for clusters dominated by one batch and moves each cell by its clusters' batch corrections, until the objective settles or the iteration limit. Sets embedding_ (the corrected embedding), R_, cluster_centers_, objective_ and n_iter_, and returns the estimator.", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "self", "input_names": {"y": "batch"}, "note": "audit-p3-m-xcl X3 (applied by W1C-GEN): the batch as the caller gave it (SCHEMA_INPUT_Y_RAW: no cast, no label encoding)"},
+        {"name": "fit_transform", "doc": "Fit as `fit` does and return the batch-corrected embedding, float32 of the same shape as X.", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "F32[n,d]", "input_names": {"y": "batch"}}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+50", "shape": "[n,d]", "dtype": "F32", "doc": "The batch-corrected embedding."},

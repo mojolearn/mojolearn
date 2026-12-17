@@ -19,14 +19,16 @@ from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
 
 # ---------------------------------------------------------------- Croston
 
-def forecast_run_croston_check_n(n: Int) raises:
+def forecast_run_croston_check_n(n: Int, estimator: String) raises:
     if n < 1:
-        raise Error("Croston: y must hold at least one observation per series")
+        raise Error("ValueError: " + estimator + ": y must hold at least one observation per series")
 
 
-def forecast_run_croston_check_h(h: Int) raises:
+def forecast_run_croston_check_h(h: Int, method: String) raises:
+    """A Croston horizon is a whole number of at least 0, in the schema's words (core/schema/forecast_x.json h
+    "min"); `method` is "<Class>.<method>"."""
     if h < 0:
-        raise Error("Croston: h must be >= 0")
+        raise Error("ValueError: " + method + ": h must be a whole number of at least 0, got " + String(h))
 
 
 def forecast_run_croston(entry: EntryRef, y: Int, mean: Int, batch: Int, n: Int, variant: Int) raises:

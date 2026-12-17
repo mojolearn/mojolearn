@@ -8,9 +8,7 @@ factorizations do not masquerade as bitwise-identical outputs.tsv` defines the s
 ## Verify
 
 ```bash
-mojo run -I . decomposition/pca_main.mojo
-mojo run -I . decomposition/pca_wide_main.mojo
-mojo run -I . decomposition/svd_full_main.mojo
+mojo run -I src -I . src/decomposition/pca_main.mojo
 ```
 
 Wide matrices, repeated singular values, and sign canonicalization are the highest-value fixtures.

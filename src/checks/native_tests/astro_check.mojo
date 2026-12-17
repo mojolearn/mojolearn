@@ -8,7 +8,7 @@ Host column (`# native-check: cpu`): the suites run the bodies and the host tabl
 target. REGISTRATION: the integrator copies this file to checks/native_tests/astro_check.mojo (the runner's
 directory; the lane may not create files there).
 
-    pixi run mojo run -I . astro/checks/astro_checks_main.mojo
+    pixi run check-native-cpu astro_check
 """
 from std.testing import TestSuite
 from astro.checks.attitude_suite import run_checks as attitude_checks

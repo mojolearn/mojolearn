@@ -2,8 +2,7 @@
 # tools/neural_fixtures_box.sh -- make, ship and stage the neural-layer fixtures
 # (tools/neural_fixtures.py) on a Linux lq box. Run from the repo tree (an lq CMD job runs in
 # the branch tree). Credentials never reach a box: the Mac mints presigned URLs with
-# tools/dataset_store.sh and hands only the URL over, as tools/stage_full_box.sh does for
-# rows-full.
+# tools/dataset_store.sh and hands only the URL over (tools/stage_from_r2.sh stages the same way).
 #
 #   bash tools/neural_fixtures_box.sh generate
 #       A clean CPU-torch venv (/root/nf-venv: numpy, torch==$NF_TORCH from the PyTorch CPU

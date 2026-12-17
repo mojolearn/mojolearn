@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_sampling_f32.mojo b/transformer/generation_sampling_f32.mojo
+--- a/transformer/generation_sampling_f32.mojo
++++ b/transformer/generation_sampling_f32.mojo
+@@ -436,7 +436,7 @@ def sampling_find_unit(t: Int, work: FP, b: Int, v: Int, keep: Int, which: Int):
+         var base = _tile_base(work, b, v, r, g)
+         for i in range(lo, hi):  # small-loop(SAMPLE_TILE ranks: one tile)
+             var p = _add(base, work[r * v + i])
+-            var hit = p >= threshold if which == SAMPLE_FIND_COUNT else threshold < p
++            var hit = p > threshold if which == SAMPLE_FIND_COUNT else threshold < p  # SABOTAGE: the nucleus leaves out its boundary token
+             if hit:
+                 found = i
+                 break

@@ -73,7 +73,10 @@ from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, 
 from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_scalar_recorded
-from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy
+from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
+from autograd.session_loss_options import (
+    slo_leading_shape, slo_codes_ids, slo_admit_ids, slo_admit_codes, SLO_NO_IGNORE,
+)
 from autograd.data import permutation, gather_rows
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
 from core.cast_in import CastIn, cast_in_kind
@@ -146,7 +149,7 @@ from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
 from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_op
 # scvi-1 end
 # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
-from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, gnn_session_op
+from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, OPS_GNN_DMPNN, gnn_session_op
 from autograd.gnn_rules import GnnIndexCache
 # gnn-edge-1 end
 # Lane rnn-parity-B: the weighted per-step losses (session code 95) and the
@@ -177,7 +180,7 @@ from autograd.embedding_ops import (
 )
 from autograd.generation_ops import (
     OPS_LM_PICK, OPS_LM_ALIVE, is_generation_op, generation_op_check, generation_op_name, lm_pick_run,
-    lm_alive_run, LM_PICK_SAMPLE,
+    lm_alive_run, lm_pick_scratch_words,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
@@ -200,6 +203,8 @@ from autograd.session_ops_extra import (
     sox_logsumexp, sox_soft_cross_entropy,
 )
 from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
+from autograd.session_ops_extra import OPS_SOFT_CROSS_ENTROPY_OPTIONS
+from autograd.session_loss_options import slo_soft_cross_entropy
 from autograd.rankn_layout import rankn_flip, rn_flip_mask  # nn-3d-infer
 # session-ops-extra end
 # session-ops end
@@ -208,12 +213,16 @@ from autograd.session_ops_resize import (
     OPS_INTERPOLATE, OPS_PIXEL_SHUFFLE, OPS_PIXEL_UNSHUFFLE, OPS_PAD_MODE, OPS_INTERPOLATE3D, session_interpolate3d,
     session_interpolate, session_pixel_shuffle, session_pad_mode,
 )
+from autograd.session_resample import OPS_RESAMPLE, session_resample
 # session-ops-resize end
 # session-ops-conv begin: conv1d, conv2d with dilation / per-axis words, conv3d, conv_transpose1d / 2d (130..134)
 from autograd.session_ops_conv import session_conv_forward, session_conv_name
 # session-ops-conv end
 # session-ops-pool begin: Sequential's pools as Session ops, codes 140..148 (autograd/session_ops_pool.mojo)
 from autograd.session_ops_pool import session_pool, pool_int_count, pool_op_name, OPS_POOL_LAST
+from autograd.session_ops_pool import (
+    OPS_POOL_INDICES, OPS_POOL_MAX1D, OPS_POOL_MAX2D, OPS_POOL_MAX3D, OPS_POOL_ADAPTIVE_MAX, session_pool_indices,
+)
 # session-ops-pool end
 # nn-blocks-qkv begin: attention over explicit q, k, v (session code 122, autograd/nn_qkv.mojo)
 from autograd.nn_qkv import OPS_ATTENTION_QKV, qkv_attention
@@ -256,6 +265,7 @@ from autograd.session_ops_rest import (
     SOR_TRAPEZOID_SCAN, sor_name, sor_batch_norm, sor_group_norm, sor_instance_norm, sor_prelu, sor_mish,
     sor_multi_head_attention, sor_positional_encoding, sor_smooth_l1_loss, sor_nll_loss, sor_kl_div,
     sor_bce_with_logits, sor_ctc_loss, sor_selective_scan, sor_ssd_scan, sor_trapezoid_scan,
+    SOR_CE_CLASSES, sor_cross_entropy_classes,
 )
 # session-ops-rest end
 
@@ -2006,6 +2016,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             t = binary_cross_entropy_with_logits(self.tape, self.ex, x[0], x[1], ints[0])
         elif code == OPS_CROSS_ENTROPY:
             _need("cross_entropy", n, 2, 1, ni, 0, nf)
+            # ignore_index None (this code): every code must be a class; torch's -100 or any other code outside
+            # [0, classes) is refused by value and position before the kernel reads it (2026-12-16)
+            slo_admit_codes(self.tape, self.ex, x[1], self.tape.rows(x[0]), self.tape.cols(x[0]), "cross_entropy")
             if self.tape.ndim(x[0]) != 2 or self.tape.ndim(x[1]) != 2:
                 # logits [..., classes] and codes of the leading shape: the
                 # loss's (rows, classes) and (rows, 1) views (free)
@@ -2019,6 +2032,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 t = cross_entropy(self.tape, self.ex, ce_z, ce_c, ints[0])
             else:
                 t = cross_entropy(self.tape, self.ex, x[0], x[1], ints[0])
+            if ints[0] == REDUCTION_NONE:
+                # reduction='none': the per-position losses (rows, 1) in the logits' leading shape (a free view)
+                t = self.tape.view_nd(self.ex, t, slo_leading_shape(self.tape.shape_of(x[0])))
         elif code == OPS_DETACH:
             _need("detach", n, 1, 0, ni, 0, nf)
             t = self.tape.detach(self.ex, x[0])
@@ -2229,6 +2245,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need("weighted loss", n, 3, 2, ni, 1, nf)
             if self.int_words[self._slot(hs[2])]:
                 raise Error("ValueError: ops: a loss weight must be a floating-point tensor")
+            if ints[0] == OPS_CROSS_ENTROPY:
+                # the weighted cross_entropy's codes, admitted as the unweighted form's (ignore_index None)
+                slo_admit_codes(self.tape, self.ex, x[1], self.tape.rows(x[0]), self.tape.cols(x[0]), "cross_entropy")
             t = weighted_loss(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1], fs[0])
         else:
             # nn-blocks-scan / nn-blocks-cbw begin: the scan over a captured cell and a user-defined backward rule,
@@ -2408,7 +2427,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         width), codes (rows class values)] -> the (1, 1) mean loss. Recorded:
         one custom node over [hidden, weight] (LM_HEAD_V2_TAG, VJP in
         StepOpRules); the row statistics are tape storage until the reset."""
-        _need("lm_head_v2", len(x), 3, 0, len(ints), 0, len(fs))
+        # ints: none (torch's ignore_index -100) or [ignore given, ignore_index]
+        var lm_has_ignore = True
+        var lm_ignore = -100
+        if len(ints) == 2:
+            lm_has_ignore = ints[0] == 1
+            lm_ignore = ints[1]
+            _need("lm_head_v2", len(x), 3, 2, len(ints), 0, len(fs))
+        else:
+            _need("lm_head_v2", len(x), 3, 0, len(ints), 0, len(fs))
         var hslot = self._slot(hs[0])
         var wslot = self._slot(hs[1])
         var cslot = self._slot(hs[2])
@@ -2427,7 +2454,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: ops: lm_head_v2 takes one class code per hidden row")
         # lane neural-blocks-3-lm: the op's one recording (autograd/lm_head_v2_graph.mojo), shared with the
         # Sequential lm_head layer's token cross-entropy
-        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width)
+        # 2026-12-16: the codes admitted where they are (one two-word read-back): a code that is neither a token in
+        # [0, vocab) nor ignore_index is refused by value and position; an ignored code's row trains nothing and the
+        # mean is over the kept rows (the head's masked form, autograd/lm_head_ignore.mojo), as torch
+        var lm_words = self.tape.value_of(self.ex, x[2])
+        var lm_ids = slo_codes_ids(self.tape, self.ex, lm_words, rows)
+        var lm_ignored = slo_admit_ids(self.tape, self.ex, lm_ids, rows, vocab,
+                                       lm_ignore if lm_has_ignore else SLO_NO_IGNORE, lm_words, True, "lm_head_loss",
+                                       "target code")
+        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width, lm_ignored, lm_ignore)
         if not self.tape.is_recording():
             return self._add(rt, 0, False, 0)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
@@ -2674,6 +2709,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 if self._buffer_kind_of(addr) == OPS_BUFFER_UPLOAD:
                     key = addr
             keys.append(key)
+        if code == OPS_GNN_DMPNN and len(ints) == 18 and ints[17] == 1 and ints[11] == 1:
+            # dmpnn(batch_norm=True) in training writes its running statistics (the last two operands) in place:
+            # carried state only, as Session.batch_norm
+            for k in range(len(hs) - 2, len(hs)):  # small-loop(2: running mean, running var): buffer metadata
+                if self._buffer_kind_of(Int(self.tape.value_of(self.ex, x[k]))) != OPS_BUFFER_STATE:
+                    raise Error("ValueError: ops: dmpnn: bn_running_mean and bn_running_var are updated in place in "
+                                + "training; make them with Session.state")
         var t = gnn_session_op(self.tape, self.ex, code, x, iw, ints, fs, self.gnn_cache, keys)
         return self._add(t, 0, False, 0)
 
@@ -2920,7 +2962,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.layer_nodes = True
         var result = self._add(t, 0, False, 0)
         # session-ops-extra: topk's indices are int32 words (an ids tensor); every other layer op returns floats
-        self.int_words[self._slot(result)] = session_ops_extra_int_result(code)
+        self.int_words[self._slot(result)] = session_ops_extra_int_result(code) or code == OPS_POOL_INDICES
         return result
 
     # session-ops-conv begin: codes 130..139 (sub-lane session-ops-conv replaces this body)
@@ -2944,7 +2986,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         avg 1-D / 2-D / 3-D and adaptive max 1-D / 2-D, each through the forward function Sequential's layer calls.
         x [input]; ints pool_int_count(code) words (the ops door writes them)."""
         if code > OPS_POOL_LAST:
-            raise Error("ops: unknown operation code " + String(code))  # 149: no operation took it
+            raise Error("ops: unknown operation code " + String(code))
+        if code == OPS_POOL_INDICES:
+            # return_indices: [input], ints [the max pool's code, its words]
+            if len(ints) < 1 or len(x) != 1 or len(fs) != 0:
+                raise Error("ValueError: ops: return_indices takes one input and the max pool's code and words")
+            var inner = ints[0]
+            if inner != OPS_POOL_MAX1D and inner != OPS_POOL_MAX2D and inner != OPS_POOL_MAX3D and inner != OPS_POOL_ADAPTIVE_MAX:
+                raise Error("ValueError: ops: return_indices: pool code " + String(inner) + " is not a max pool")
+            if len(ints) != 1 + pool_int_count(inner):
+                raise Error("ValueError: ops: return_indices: the max pool takes " + String(pool_int_count(inner))
+                            + " words, got " + String(len(ints) - 1))
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: return_indices: x must be a floating-point tensor")
+            return session_pool_indices(self.tape, self.ex, x[0], ints)
         var what = pool_op_name(code, ints)
         _need(what, len(x), 1, pool_int_count(code), len(ints), 0, len(fs))
         if self.int_words[self._slot(hs[0])]:
@@ -2971,6 +3026,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if code == OPS_INTERPOLATE3D:
             # lane onnx-ops-3 (after every older code): the 3-D upsampling the ONNX importer records
             return session_interpolate3d(self.tape, self.ex, x[0], ints, fs)
+        if code == OPS_RESAMPLE:
+            # 2026-12-16: interpolate's 'bicubic', 'trilinear', 'area', 'nearest-exact' and antialias=True
+            return session_resample(self.tape, self.ex, x[0], ints, fs)
         raise Error("ops: unknown operation code " + String(code))
     # session-ops-resize end
 
@@ -3004,7 +3062,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # every operand is a floating-point tensor, except the class ids of nll_loss and the targets and lengths
         # of ctc_loss (either kind)
         for k in range(n):  # small-loop(n: the op's operands, at most 9): handle metadata, no data
-            var ids_ok = (code == SOR_NLL and k == 1) or (code == SOR_CTC and k >= 1)
+            var ids_ok = ((code == SOR_NLL or code == SOR_CE_CLASSES) and k == 1) or (code == SOR_CTC and k >= 1) or (
+                code == SOR_MHA and ni >= 10 and ints[9] == 1
+                and k == n - 1 - (1 if (ni >= 11 and ints[10] == 1) else 0))  # a boolean attn_mask (before a value)
             if self.int_words[self._slot(hs[k])] and not ids_ok:
                 raise Error("ValueError: ops: " + name + ": operand " + String(k)
                             + " must be a floating-point tensor (made with Session.tensor)")
@@ -3053,13 +3113,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need(name, n, 1, 0, ni, 0, nf)
             return sor_mish(self.tape, self.ex, x[0])
         if code == SOR_MHA:
-            if ni < 9:
-                _need(name, n, 4, 9, ni, 1, nf)
+            if ni < 10:
+                _need(name, n, 4, 10, ni, 1, nf)
             var self_attn = ints[1] == 1
             var bias = ints[2] == 1
             var lens = ints[4] == 1
+            var has_mask = ints[9] == 1
+            # ints[10] (2026-12-16): a value tensor that is not the key, the last operand
+            var has_value = ni >= 11 and ints[10] == 1
             var cross = 0 if self_attn else 1
-            _need(name, n, 4 + cross + ((2 + cross) if bias else 0) + (1 if lens else 0), 9, ni, 1, nf)
+            _need(name, n, 4 + cross + ((2 + cross) if bias else 0) + (1 if lens else 0) + (1 if has_mask else 0)
+                  + (1 if has_value else 0), 10 if ni < 11 else 11, ni, 1, nf)
             var w_kv: Optional[Tensor] = None
             if not self_attn:
                 w_kv = Optional[Tensor](x[3])
@@ -3077,9 +3141,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var kl: Optional[Tensor] = None
             if lens:
                 kl = Optional[Tensor](x[at])
+                at += 1
+            var am: Optional[Tensor] = None
+            var am_bool = False
+            if has_mask:
+                am = Optional[Tensor](x[at])
+                am_bool = self.int_words[self._slot(hs[at])]  # a Session.ids mask is boolean, a float one additive
+                at += 1
+            var vt: Optional[Tensor] = None
+            if has_value:
+                vt = Optional[Tensor](x[at])  # a floating-point tensor (the operand loop above refused ids)
             return sor_multi_head_attention(self.tape, self.ex, x[0], x[0] if self_attn else x[1], self_attn, ints[0],
                                             x[2], b_in, w_kv, b_kv, wo, bo, kl, ints[3] == 1, fs[0], ints[5] == 1,
-                                            _seed(ints[6], ints[7]), ints[8])
+                                            _seed(ints[6], ints[7]), ints[8], am, am_bool, vt)
         if code == SOR_POS_ENC:
             _need(name, n, 1, 4, ni, 1, nf)
             return sor_positional_encoding(self.tape, self.ex, x[0], fs[0], ints[0] == 1, _seed(ints[1], ints[2]),
@@ -3088,16 +3162,35 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need(name, n, 2, 1, ni, 1, nf)
             return sor_smooth_l1_loss(self.tape, self.ex, x[0], x[1], ints[0], fs[0])
         if code == SOR_NLL:
-            _need(name, n, 2, 1, ni, 0, nf)
+            # [input, target ids, (class weight)], ints [reduction, ignore_index, weight given]
+            if ni < 3:
+                _need(name, n, 2, 3, ni, 0, nf)
+            var nll_w = ints[2] == 1
+            _need(name, n, 3 if nll_w else 2, 3, ni, 0, nf)
             if not self.int_words[self._slot(hs[1])]:
                 raise Error("ValueError: ops: nll_loss: target must be class ids made with Session.ids")
-            return sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0])
+            var nll_weight: Optional[Tensor] = None
+            if nll_w:
+                nll_weight = Optional[Tensor](x[2])
+            return sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0], ints[1], nll_weight)
         if code == SOR_KL_DIV:
-            _need(name, n, 2, 1, ni, 0, nf)
-            return sor_kl_div(self.tape, self.ex, x[0], x[1], ints[0])
+            # ints [reduction, log_target]
+            _need(name, n, 2, 2, ni, 0, nf)
+            return sor_kl_div(self.tape, self.ex, x[0], x[1], ints[0], ints[1] == 1)
         if code == SOR_BCE_POS_WEIGHT:
-            _need(name, n, 2, 1, ni, 1, nf)
-            return sor_bce_with_logits(self.tape, self.ex, x[0], x[1], ints[0], fs[0])
+            # [input, target, (weight), (pos_weight tensor)], ints [reduction, weight given, pos_weight a tensor]
+            if ni < 3:
+                _need(name, n, 2, 3, ni, 1, nf)
+            var bw = ints[1] == 1
+            var bpw = ints[2] == 1
+            _need(name, n, 2 + (1 if bw else 0) + (1 if bpw else 0), 3, ni, 1, nf)
+            var b_weight: Optional[Tensor] = None
+            var b_pw: Optional[Tensor] = None
+            if bw:
+                b_weight = Optional[Tensor](x[2])
+            if bpw:
+                b_pw = Optional[Tensor](x[3 if bw else 2])
+            return sor_bce_with_logits(self.tape, self.ex, x[0], x[1], ints[0], fs[0], b_weight, b_pw)
         if code == SOR_CTC:
             _need(name, n, 4, 3, ni, 0, nf)
             return sor_ctc_loss(self.tape, self.ex, x[0], x[1], self.int_words[self._slot(hs[1])], x[2],
@@ -3112,6 +3205,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if code == SOR_TRAPEZOID_SCAN:
             _need(name, n, 7, 1, ni, 0, nf)
             return sor_trapezoid_scan(self.tape, self.ex, x[0], x[1], x[2], x[3], x[4], x[5], x[6], ints[0])
+        if code == SOR_CE_CLASSES:
+            # [logits, codes (float values or ids), (class weight), (position weight)], ints [reduction, ignore
+            # given, ignore_index, class weight given, position weight given], floats [label_smoothing]
+            if ni < 5:
+                _need(name, n, 2, 5, ni, 1, nf)
+            var ce_cw = ints[3] == 1
+            var ce_pw = ints[4] == 1
+            _need(name, n, 2 + (1 if ce_cw else 0) + (1 if ce_pw else 0), 5, ni, 1, nf)
+            var cw: Optional[Tensor] = None
+            var pw: Optional[Tensor] = None
+            if ce_cw:
+                cw = Optional[Tensor](x[2])
+            if ce_pw:
+                pw = Optional[Tensor](x[3 if ce_cw else 2])
+            return sor_cross_entropy_classes(self.tape, self.ex, x[0], x[1], self.int_words[self._slot(hs[1])],
+                                             ints[0], ints[1] == 1, ints[2], cw, pw, fs[0])
         raise Error("ops: unknown operation code " + String(code))
     # session-ops-rest end
 
@@ -3163,6 +3272,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if weighted:
                 return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], Optional[Tensor](x[2]))
             return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], None)
+        if code == OPS_SOFT_CROSS_ENTROPY_OPTIONS:
+            # [logits, target distribution, (position weight), (class weight)], ints [reduction, position weight
+            # given, class weight given], floats [label_smoothing]
+            if ni < 3:
+                _need("cross_entropy", n, 2, 3, ni, 1, nf)
+            var so_pw = ints[1] == 1
+            var so_cw = ints[2] == 1
+            _need("cross_entropy", n, 2 + (1 if so_pw else 0) + (1 if so_cw else 0), 3, ni, 1, nf)
+            for q in range(n):  # small-loop(n: two to four operands): operand kinds, no data
+                if self.int_words[self._slot(hs[q])]:
+                    raise Error("ValueError: ops: cross_entropy: logits, a target distribution and the weights must"
+                                + " be floating-point tensors")
+            var so_pwt: Optional[Tensor] = None
+            var so_cwt: Optional[Tensor] = None
+            if so_pw:
+                so_pwt = Optional[Tensor](x[2])
+            if so_cw:
+                so_cwt = Optional[Tensor](x[3 if so_pw else 2])
+            return slo_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], so_pwt, so_cwt, fs[0])
         # nn-3d-infer: flip after every code of before; [x], ints the axes (torch.flip's dims, any count)
         if code == OPS_FLIP:
             if n != 1 or nf != 0:
@@ -3221,12 +3349,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error("ValueError: ops: lm_pick: the logits must hold floating-point values")
                 var lp = self.tape.value_of(self.ex, x[0])
                 var out = self.tape.reserve(self.ex, b)
-                var n_scratch = b * ints[1] if ints[3] == LM_PICK_SAMPLE else 1
-                var order = self.tape.reserve(self.ex, n_scratch)
-                var merge = self.tape.reserve(self.ex, n_scratch)
-                var weights = self.tape.reserve(self.ex, n_scratch)
+                var n_scratch = lm_pick_scratch_words(b, ints[1], ints[3])
+                var keys = self.tape.reserve(self.ex, n_scratch[0])
+                var order = self.tape.reserve(self.ex, n_scratch[0])
+                var work = self.tape.reserve(self.ex, n_scratch[1])
                 lm_pick_run(rebind[DeviceExec](self.ex), lp, self.shapes[lslot].count(), rp, n_rows, ints, fs,
-                            out, order, merge, weights)
+                            out, keys, order, work)
                 t = self.tape.variable(self.ex, out, b, 1, False)
                 int_result = True
             else:

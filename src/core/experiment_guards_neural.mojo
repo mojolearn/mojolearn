@@ -1552,6 +1552,16 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF"](), "removed 2026-12-03 (lane/purge-neural): MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF (old path; the cell kernel won I09 on both vendors); code at c5085ac112; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF.purge-neural.patch"
     comptime assert not is_defined["MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF"](), "removed 2026-12-03 (lane/purge-neural): MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF (old path, no A/B in four weeks); code at c5085ac112; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF.purge-neural.patch"
     # ---- end lane purge-neural
+    # TOMBSTONE: MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE, MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT,
+    # MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE, MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE (DEAD: their module
+    # transformer/generation_kv_policy.mojo had no importer, so no build read them; unmeasured since 2026-11-15) deleted
+    # 2026-12-16 by b6de8fc1e8; code recoverable at b6de8fc1e8^.
+    # Restore: git apply experiments/removed/MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE.patch (the four patches are
+    # the one module), then delete these four refusals.
+    comptime assert not is_defined["MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE"](), "removed 2026-12-16: MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE (its module transformer/generation_kv_policy.mojo had no importer: the define had no effect); code at b6de8fc1e8^"
+    comptime assert not is_defined["MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT"](), "removed 2026-12-16: MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT (its module transformer/generation_kv_policy.mojo had no importer: the define had no effect); code at b6de8fc1e8^"
+    comptime assert not is_defined["MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE"](), "removed 2026-12-16: MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE (its module transformer/generation_kv_policy.mojo had no importer: the define had no effect); code at b6de8fc1e8^"
+    comptime assert not is_defined["MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE"](), "removed 2026-12-16: MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE (its module transformer/generation_kv_policy.mojo had no importer: the define had no effect); code at b6de8fc1e8^"
     return True
 
 

@@ -2197,6 +2197,18 @@ def test_a_nested_estimator_is_sent_as_its_handle():
     inner.close()  # cloned at construction: the outer estimators do not need it
 
 
+def test_a_random_stream_is_sent_as_a_seed_by_its_handle():
+    # random_state=RandomStream(42): the stream's state handle, which the core draws from; never read or copied here
+    rng = ml.RandomStream(42)
+    kf = ml.KFold(n_splits=3, shuffle=True, random_state=rng)
+    got = line(last_call(), "value random_state")
+    assert "kind=ESTIMATOR" in got and ("handle=%d" % rng._handle) in got, got
+    assert kf.get_params()["random_state"] is rng
+    assert kf.__sklearn_clone__().get_params()["random_state"] is rng  # the clone shares the stream, as the core's does
+    ml.KFold(n_splits=3, shuffle=True).set_params(random_state=rng)
+    assert ("handle=%d" % rng._handle) in line(last_call(), "value random_state")
+
+
 def test_lent_buffers_outlive_a_nested_estimators_set_params():
     # (old test_runtime.py)
     est = ml.KMeans(n_clusters=2)

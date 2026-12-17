@@ -10,9 +10,8 @@
  *
  *   EVERY SERVED ESTIMATOR (each conformance estimator neither refused by name nor a SPEC value): its fixture fitted
  *     twice with its construct values; both digests 64 lowercase hex digits; two equal fits one digest and one
- *     training digest; the two digests differ; printed `capi_smoke: p3digest <estimator> <digest> <training>`; and,
- *     once capi/tests/digest_expected_rows.h holds the stored rows, equal to its row (a served estimator without a
- *     row fails). On a GPU library the same rows are expected: the same fit gives the same digests on every column.
+ *     training digest; the two digests differ; printed `capi_smoke: p3digest <estimator> <digest> <training>`. The
+ *     same digests on every column are the verify's (its default lanes against src/core/verify_references).
  *   PROPERTIES: a setting no fitted array carries moves digest_ (Normalizer norm 'l1' / 'l2': sklearn Normalizer.fit
  *     only validates X, transform reads norm); the fitted arrays move it (StandardScaler on X and on 2 X: mean_ and
  *     scale_ double); a fit on TEXT labels has a digest, and other label texts on the same codes give another one
@@ -25,21 +24,11 @@
 
 #include <string.h>
 
-typedef struct {
-    const char *estimator;
-    const char *digest;
-    const char *training;
-} p3digest_row;
-
-static const p3digest_row P3DIGEST_EXPECTED[] = {
-#include "digest_expected_rows.h"
-    {NULL, NULL, NULL}};
-
-static const p3digest_row *p3digest_expected(const char *est) {
-    for (int i = 0; P3DIGEST_EXPECTED[i].estimator != NULL; i++)
-        if (!strcmp(P3DIGEST_EXPECTED[i].estimator, est)) return &P3DIGEST_EXPECTED[i];
-    return NULL;
-}
+/* (2026-12-16) THE STORED ROWS (capi/tests/digest_expected_rows.h) are deleted: the file was never written, so the
+   comparison with it never ran ("stored rows: none yet"), and a second store of fitted digests beside the verify
+   references would be a second mechanism. Every served estimator's fitted digest on every column is the verify's:
+   its default lane (core/schema/*.json conformance_verify, no call: the fitted state through mojolearn_member_digest)
+   against src/core/verify_references, recorded once a version. */
 
 /* both digests of a fitted state into digest / training (65 bytes each); 1 when both answered 64 hex digits */
 static int p3digest_read(const char *est, int64_t family, int64_t state, char *digest, char *training) {
@@ -80,7 +69,6 @@ static int p3digest_seen(int c) {
 }
 
 static void p3digest_every(void) {
-    int stored = P3DIGEST_EXPECTED[0].estimator != NULL;
     int served = 0;
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
@@ -97,16 +85,8 @@ static void p3digest_every(void) {
         CHECK(!strcmp(at, bt), "%s: two equal fits gave training digests %s and %s", est, at, bt);
         CHECK(strcmp(a, at) != 0, "%s: digest_ and training_digest_ are the same string %s", est, a);
         printf("capi_smoke: p3digest %s %s %s\n", est, a, at);
-        if (stored) {
-            const p3digest_row *row = p3digest_expected(est);
-            CHECK(row != NULL, "%s has no stored digest row (capi/tests/digest_expected_rows.h)", est);
-            if (row != NULL) {
-                CHECK(!strcmp(row->digest, a), "%s digest %s, stored %s", est, a, row->digest);
-                CHECK(!strcmp(row->training, at), "%s training digest %s, stored %s", est, at, row->training);
-            }
-        }
     }
-    printf("capi_smoke: p3digest served %d estimators (stored rows: %s)\n", served, stored ? "compared" : "none yet");
+    printf("capi_smoke: p3digest served %d estimators\n", served);
 }
 
 enum { P3D_N = 12, P3D_D = 3 };

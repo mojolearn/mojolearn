@@ -26,7 +26,7 @@ from std.testing import TestSuite, assert_equal, assert_true
 
 from tokenizer.encoding import string_bytes
 from tokenizer.impl.pretokenize import (
-    PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS,
+    PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1, DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS,
 )
 from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.impl.vocab_build import table_from_tokens
@@ -139,7 +139,7 @@ def _check(tok: VocabTokenizer, handle: Int, data: List[UInt8], allow: Bool) rai
 
 def test_every_pattern_matches_the_host_column() raises:
     var texts = _texts()
-    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    var patterns: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1]
     var digit_modes: List[Int] = [DIGITS_NONE, DIGITS_INDIVIDUAL, DIGITS_CONTIGUOUS]
     for p in range(len(patterns)):
         for d in range(len(digit_modes)):
@@ -158,13 +158,43 @@ def test_a_long_text_matches_the_host_column() raises:
         for t in range(len(texts)):
             for b in range(len(texts[t])):
                 long.append(texts[t][b])
-    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    var patterns: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1]
     for p in range(len(patterns)):
         var tok = _tokenizer(patterns[p], DIGITS_INDIVIDUAL)
         var handle = _load(tok)
         _check(tok, handle, long, False)
         _check(tok, handle, long, True)
         vocab_gpu_free(handle)
+
+
+def test_long_whitespace_beside_added_tokens_matches_the_host_column() raises:
+    """Runs of thousands of whitespace characters of one to three bytes around tokens that take the whitespace before
+    them (`<m>`), after them (`<r>`) or both (`<lr>`): a run is read from scans, never walked by a thread. Beside a run
+    cut short by another token, a letter, and the ends of the text; words of more than 512 letters between them."""
+    var gaps: List[String] = [" ", chr(0x3000), chr(0xA0) + "\n", "\t " + chr(0x2003)]
+    var parts: List[String] = ["the", "<m>", "<r>", "x<lr>", "<m><lr>", "aa", "<r>he"]
+    var text = List[UInt8]()
+    for g in range(len(gaps)):
+        var gap = string_bytes(gaps[g])
+        for p in range(len(parts)):
+            for _ in range(700 + 100 * p):
+                for i in range(len(gap)):
+                    text.append(gap[i])
+            var part = string_bytes(parts[p])
+            for i in range(len(part)):
+                text.append(part[i])
+        for i in range(900):
+            text.append(UInt8(104 if i % 3 == 1 else (101 if i % 3 == 2 else 116)))
+    for _ in range(3000):
+        text.append(UInt8(0x20))
+    var patterns: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1]
+    for p in range(len(patterns)):
+        for d in range(2):
+            var tok = _tokenizer(patterns[p], DIGITS_INDIVIDUAL if d == 1 else DIGITS_NONE)
+            var handle = _load(tok)
+            _check(tok, handle, text, False)
+            _check(tok, handle, text, True)
+            vocab_gpu_free(handle)
 
 
 def test_the_pair_rule_matches_the_host_column() raises:
@@ -175,7 +205,7 @@ def test_the_pair_rule_matches_the_host_column() raises:
     # " t" + "he", "ing" = "in" + "g", " cat" = " c" + "at", "é" = C3 + A9, "日本" = 日 + 本)
     var lefts: List[Int] = [1, 1, 1, 1, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 3]
     var texts = _texts()
-    var patterns: List[Int] = [PATTERN_GPT2, PATTERN_QWEN2]
+    var patterns: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGIT1]
     for p in range(len(patterns)):
         for whole in range(2):
             var tok = _tokenizer(patterns[p], DIGITS_NONE)
@@ -209,7 +239,7 @@ def test_a_byte_with_no_token_matches_the_host_column() raises:
     var unks: List[Int] = [-1, 5, 5]
     for mode in range(3):
         for pairs in range(2):
-            var tok = _tokenizer(PATTERN_GPT2, DIGITS_NONE, True)
+            var tok = _tokenizer(PATTERN_SPACE_LED, DIGITS_NONE, True)
             assert_true(tok.ranks.missing_bytes, "the table has bytes with no token")
             tok.ranks.unk_id = unks[mode]
             tok.ranks.fuse_unk = mode == 2
@@ -234,7 +264,7 @@ def test_decode_skips_ids_with_no_token_and_refuses_a_negative_one() raises:
     """Decode as Hugging Face's: an id with no token (the hole: the last rank id; n_ranks + 1, between the ranks and
     the added ids) or past the table (n_vocab + 9) renders nothing on both columns, so generated ids always decode;
     the first negative id is refused at its position on both."""
-    var tok = _tokenizer(PATTERN_GPT2)
+    var tok = _tokenizer(PATTERN_SPACE_LED)
     var handle = _load(tok)
     var out = List[UInt8](length=64, fill=UInt8(0))
     var gaps: List[Int] = [5, tok.n_ranks() + 1, 7, tok.n_ranks() - 1, tok.n_vocab() + 9, 8]

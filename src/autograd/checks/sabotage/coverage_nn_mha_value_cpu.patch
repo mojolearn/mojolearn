@@ -1,0 +1,11 @@
+diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
+--- a/autograd/nn_attention.mojo
++++ b/autograd/nn_attention.mojo
+@@ -92,6 +92,6 @@ comptime NN_SABOTAGE_SCALE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_SCALE"]()
+ # The value projected from the key instead of `value` (nn_mha_core's separate value), on the device executor or on
+ # the host one: checks/native_tests/session_nn_options.mojo case 11 refuses it against torch's formula.
+ comptime NN_SABOTAGE_MHA_VALUE = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE"]()
+-comptime NN_SABOTAGE_MHA_VALUE_HOST = is_defined["MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE_HOST"]()
++comptime NN_SABOTAGE_MHA_VALUE_HOST = True  # SABOTAGE
+ 
+ comptime _ARGS = 6

@@ -297,32 +297,25 @@ fits or claimed to be multi-GPU capable.
 
 ## Cloud gates
 
-Build the matching IDENTICAL extensions on the rented host. Stage the corpus
-with `tools/stage_from_r2.sh` in strict mode. The gate scripts require `--cloud`
-and a RunPod environment marker and should only be invoked on the pod:
+The gate is the release check `tests/native/release_multi_gpu_check.mojo`, run
+at the release on one machine with two GPUs (`tools/ops/native_checks_gpu_job.sh`
+on a pod from `tools/nvidia_central.sh submit --gpus 2`). Its devices part runs
+every lane of the distributed and partitioned profiles on N GPUs and on one and
+requires the same bits; the operation-level drivers (SVM, Gaussian process,
+coordinate descent, the Gram and TSQR estimators, k-means, DBSCAN, Gaussian
+mixture, bootstrap, permutation test, Monte Carlo, Cholesky, isolation forest,
+boosting, random forest, logistic regression) are its lanes
+`distributed.driver_*` (`src/core/schema/verify_lanes.d/multi_gpu_drivers.json`),
+and a count above one whose work stayed on one rank is refused. Stage a corpus
+with `tools/stage_from_r2.sh` in strict mode.
 
-- `tools/byte_lm_parallel_check.py`: K1, odd logical K replay, replica equality,
-  invalid-shard atomicity, group post-update rollback and checkpoint migration.
-- `src/training/checks/ordered_gradient_check.mojo`: cancellation, zero and FTZ seams.
-- `tools/parallel_training_check.py --lane mlp|samba|forest`.
-- `tools/parallel_kmeans_check.py`: feature widths 7/8/32 and all three init modes.
-- `tools/parallel_boosting_check.py`: greedy tree policies, mixed packing widths,
-  weighted inputs, classification/regression and failed-fit publication.
-- `tools/parallel_arima_check.py`: independent-series fits, forecasts and rollback.
-- `tools/parallel_preprocessing_check.py`: column fits, transforms, inverse and refusal.
-- `tools/parallel_gram_check.py`: OLS/Ridge/covariance PCA/SVD fitted state and outputs, and that each two-device fit spread its work over both devices.
-- `src/training/checks/gram_parallel_check.mojo`: every original Gram partial and final result.
-- `tools/parallel_logistic_check.py`: binary/multiclass QN and failed-fit publication.
-- `tools/parallel_holtwinters_check.py`: additive/multiplicative fits and forecasts.
-- `tools/parallel_solver_check.py`: Lasso/ElasticNet fits and predictions.
-- `src/training/checks/dot_parallel_check.mojo`: distributed dots against the FP32-v1 oracle.
-- `tools/parallel_iforest_check.py`: bootstrap/features/contamination, scores, labels and failed-fit publication.
-- `src/training/checks/iforest_parallel_check.mojo`: all eight native tree buffers.
-- `tools/parallel_svm_check.py`: SVC/SVR fitted state, predictions and failed-fit publication.
-- `src/training/checks/svm_parallel_check.mojo`: linear/RBF kernel cells across feature-leaf boundaries.
-- `tools/parallel_gp_check.py`: GP factors, duals, likelihood, mean/std and clamp diagnostics.
-- `src/training/checks/gp_parallel_check.mojo`: covariance cells and structural diagonal indexing.
-- Existing `tools/byte_lm_session_check.py --run` for the refactored step.
+The per-family Python gates of the old package (byte LM, training lanes,
+k-means, boosting, ARIMA, preprocessing, Gram, logistic, Holt-Winters, solver,
+isolation forest, SVM, GP, the byte LM session) were deleted with it. The Mojo
+two-device programs (Gram, dot, isolation forest, SVM, GP, Cholesky, GMM, QR,
+pointwise, resample; deleted by 405df25d67, recoverable at 405df25d67^) and
+their gate `tools/two_device_checks.sh` (deleted 2026-12-16) are replaced by
+those driver lanes.
 
 Every report's scope is limited to the hardware, inputs and configurations
 actually executed. A passing same-vendor replay gate is not a three-vendor card.

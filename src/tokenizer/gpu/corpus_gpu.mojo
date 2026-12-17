@@ -60,14 +60,14 @@ from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_LEN, S_TOTAL, BpeMerges
 from tokenizer.gpu.bpe_gpu import (
     I32P, I64P, U8P, BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_device,
-    _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, _scan,
+    gpu_cut_runpos_kernel, _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, _scan,
 )
 from tokenizer.gpu.bpe_train_gpu import (
     PART_BYTES, BpeGpuGroups, bpe_gpu_count_part, bpe_gpu_count_text, bpe_gpu_merge,
 )
 from tokenizer.impl.tokenizer_host_shell_impl import _cut_documents
-from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, gpu_cut_runpos_kernel, gpu_cut_pack_kernel, pretokenize_gpu_into
-from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2
+from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, gpu_cut_pack_kernel, pretokenize_gpu_into
+from tokenizer.impl.pretokenize import PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1
 
 # The device tokenizer's positions are int32 (`bpe_gpu.mojo`'s scans and piece tables).
 comptime CORPUS_GPU_MAX_BYTES = 2147483646
@@ -325,7 +325,9 @@ def corpus_gpu_encode(
     bounds_addr: Int, stats_addr: Int,
 ) raises -> Int:
     """TOK_GPU_OP_CORPUS_ENCODE (core/tokenizer_gpu_entry_table.mojo): the host
-    `bpe_encode_corpus_into` on the device. Returns the id count."""
+    `bpe_encode_corpus_into` on the device. Returns the id count. Its one caller
+    (tokenizer/lm_corpus_prepare_run.mojo) enters it only for a table with
+    tokenizer/impl/ranks.mojo `ranks_rise`, the bound on its rounds."""
     _check_span(n, width)
     var npoints = len(points)
     var bounds = I64P(unsafe_from_address=bounds_addr)
@@ -460,7 +462,7 @@ def _corpus_gpu_entry_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("tokenizer gpu entry: vocab cut takes 2 addresses and 2 words")
             if p[0] > CORPUS_GPU_MAX_BYTES:
                 raise Error("tokenizer gpu entry: vocab cut of " + String(p[0]) + " bytes is above the device's int32 positions")
-            if p[1] != PATTERN_GPT2 and p[1] != PATTERN_LLAMA3 and p[1] != PATTERN_QWEN2:
+            if p[1] != PATTERN_SPACE_LED and p[1] != PATTERN_CASELESS_DIGITS3 and p[1] != PATTERN_CASELESS_DIGIT1:
                 raise Error("tokenizer gpu entry: vocab cut: unknown pattern code " + String(p[1]))
             value = pretokenize_gpu_into(a[0], p[0], p[1], a[1])
         elif op == TOK_GPU_OP_BPE_LOAD:

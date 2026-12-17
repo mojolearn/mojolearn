@@ -1,0 +1,12 @@
+diff --git a/tokenizer/wordpiece_decoder.mojo b/tokenizer/wordpiece_decoder.mojo
+--- a/tokenizer/wordpiece_decoder.mojo
++++ b/tokenizer/wordpiece_decoder.mojo
+@@ -89,7 +89,7 @@
+     """One token of the chain added to `dst`."""
+     var piece = List[UInt8](capacity=len(token) + 1)
+     var from_byte = 0
+-    if not first:
++    if True:  # SABOTAGE faults-wordpiece-decoder-first: the first token is treated as the others (WordPiece decoder, every column)
+         if _at(token, 0, Span(step.text)):
+             from_byte = len(step.text)
+         else:

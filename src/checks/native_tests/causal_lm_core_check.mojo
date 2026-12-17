@@ -179,7 +179,8 @@ def run_case(index: Int) raises:
         for k in range(len(rest)):  # small-loop(the continuation's ids)
             require(again[k] == rest[k], label + ": resumed stream differs at " + String(k))
         # the Python form's keys (GenerationStream.state_dict's dict) and a moved count refused by the checksum
-        var want: List[String] = [String("schema"), String("model"), String("maximum"), String("produced"),
+        var want: List[String] = [String("schema"), String("sampling_policy"), String("model"), String("maximum"),
+                                  String("produced"),
                                   String("positions"), String("prompt"), String("current"), String("lengths"),
                                   String("finished"), String("text"), String("pending_bytes"), String("options"),
                                   String("layers.0.k_cache"), String("layers.0.v_cache"),
@@ -203,6 +204,18 @@ def run_case(index: Int) raises:
         # 'unsupported checkpoint schema' at de88929710)
         _ = len(fields)
         require(got == "generation: checkpoint checksum differs", label + ": a moved maximum gave '" + got + "'")
+        # an earlier version's checkpoint (schema v1: its sampler is gone) is refused in words that name the schema
+        for i in range(len(fields)):  # small-loop(the checkpoint's fields)
+            if fields[i].name == "schema":
+                fields[i].data[len(fields[i].data) - 1] = UInt8(0x31)  # '1': "mojolearn.generation.v1"
+        var old = String("<no refusal>")
+        try:
+            _ = causal_stream_resume(m, _views(fields), 0, String(""))
+        except error:
+            old = String(error)
+        _ = len(fields)
+        require(old.startswith("generation: unsupported checkpoint schema 'mojolearn.generation.v1'"),
+                label + ": a v1 checkpoint gave '" + old + "'")
     elif index == 6:
         # CausalLMState(batch_size, max_tokens, layers, owner) from named arrays: a state built from another state's
         # arrays and counters steps as that state steps (models/causal_lm.py:108: the layers ARE the state)

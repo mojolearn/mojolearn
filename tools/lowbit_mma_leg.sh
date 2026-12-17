@@ -2,21 +2,18 @@
 # tools/lowbit_mma_leg.sh -- DEVIATION 2910, the int8 matrix-unit lane's
 # on-box work: the three low-bit gate tasks plus the forced-flat run, on a
 # box that HAS an integer matrix unit. VENDOR-AGNOSTIC: runs ON THE BOX as
-# the MOJOLEARN_GEMM_LEG_EXTRA body of tools/gemm_remote_leg.sh (RunPod,
-# NVIDIA) or of tools/do_extra_leg.sh (DigitalOcean, AMD), from
-# /root/mojolearn with pixi on PATH; everything it writes under
-# /root/gemm_leg_out/lowbit-mma/ comes home with the leg's fetch to
+# the MOJOLEARN_GEMM_LEG_EXTRA body of tools/do_extra_leg.sh (DigitalOcean,
+# nv or amd), from /root/mojolearn with pixi on PATH; everything it writes
+# under /root/gemm_leg_out/lowbit-mma/ comes home with the leg's fetch to
 # MOJOLEARN_GEMM_LEG_OUT, which the two invocations below point OUTSIDE the
-# checkout ($HOME/mojolearn-evidence, tools/gemm_remote_leg.sh's own
-# default root), so no evidence lands in the tree.
+# checkout ($HOME/mojolearn-evidence), so no evidence lands in the tree.
 #
-# NVIDIA, an H100 on RunPod (the body derives sm_90a from nvidia-smi):
+# NVIDIA, an H100 droplet (the body derives sm_90a from nvidia-smi):
 #
-#   MOJOLEARN_RUNPOD_KEY_FILE=$HOME/.mojolearn_runpod_key \
+#   MOJOLEARN_DO_TOKEN_FILE=$HOME/.mojolearn_do_token \
 #   MOJOLEARN_GEMM_LEG_EXTRA=tools/lowbit_mma_leg.sh \
 #   MOJOLEARN_GEMM_LEG_OUT=$HOME/mojolearn-evidence/e1g/$(date -u +%Y-%m-%d_%H%M%S)-nvidia-h100-lowbit-mma \
-#   sh tools/gemm_remote_leg.sh nvidia --payload gemm --rent --minutes 60 \
-#       --gpu "NVIDIA H100 80GB HBM3"
+#   bash tools/do_extra_leg.sh nv --minutes 60 --skip-gates
 #
 # AMD, an MI325X on DigitalOcean (gfx942; the runner must name the arch):
 #
@@ -26,8 +23,7 @@
 #   MOJOLEARN_GEMM_LEG_OUT=$HOME/mojolearn-evidence/e1g/$(date -u +%Y-%m-%d_%H%M%S)-amd-mi325x-lowbit-mma \
 #   bash tools/do_extra_leg.sh amd --minutes 60 --skip-gates
 #
-# Without --rent (RunPod) or with --dry-run (DigitalOcean) the runners rent
-# nothing; this file has NOT been run anywhere as of 2026-09-17 (RUN OWED,
+# With --dry-run the runner rents nothing; this file has NOT been run anywhere as of 2026-09-17 (RUN OWED,
 # both boxes). It has been checked with `sh -n` only.
 #
 # WHAT IT RUNS, each with its own exit code and EXPECTED verdict in
@@ -74,7 +70,7 @@ cd "$ROOT" || exit 9
 export PATH="$HOME/.pixi/bin:$PATH"
 
 # THE VENDOR. tools/do_extra_leg.sh exports MOJOLEARN_TARGET_COLUMN (amd or
-# nvidia); tools/gemm_remote_leg.sh exports nothing, so the box is read: a
+# nvidia); a runner that exports nothing leaves the box to be read: a
 # working nvidia-smi is NVIDIA, /dev/kfd or an AMD tool is AMD (/dev/dri alone
 # is not AMD evidence). Recorded only; the gate file reads the column from
 # the accelerator the compiler detects.
@@ -113,8 +109,7 @@ gpu_snapshot() {  # <file>
 
 if [ "$VENDOR" = nvidia ]; then
     # MAX's bundled CUDA 13 assembler needs driver 580. Older-driver pods use
-    # their installed assembler at BOTH build and runtime
-    # (tools/attention_step_leg.sh carries the same lines).
+    # their installed assembler at BOTH build and runtime.
     driver_major=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | cut -d. -f1)
     case "$driver_major" in
         ''|*[!0-9]*) ;;

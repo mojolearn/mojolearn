@@ -28,7 +28,7 @@ from transformer.causal_lm_entry_table_sessions import (
     causal_session_handle_word, causal_session_handle_of, CAUSAL_SESSIONS_SCHEMA, CAUSAL_SESSIONS_OPERATIONS,
     CAUSAL_SESSION_DECODE_CREATE, CAUSAL_SESSION_DECODE_OPEN, CAUSAL_SESSION_DECODE_OPEN15,
     CAUSAL_SESSION_DECODE_EXPORT, CAUSAL_SESSION_DECODE_LOAD, CAUSAL_SESSION_DECODE_CLOSE,
-    CAUSAL_SESSION_LM_CREATE, CAUSAL_SESSION_LM_OPEN, CAUSAL_SESSION_LM_OPEN15, CAUSAL_SESSION_LM_RUN,
+    CAUSAL_SESSION_LM_CREATE, CAUSAL_SESSION_LM_OPEN, CAUSAL_SESSION_LM_OPEN15,
     CAUSAL_SESSION_LM_FORWARD, CAUSAL_SESSION_LM_CLOSE, CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE,
     CAUSAL_SESSION_DECODE_PIN, CAUSAL_SESSION_DECODE_UNPIN, CAUSAL_SESSION_DECODE_PINNED,
 )
@@ -99,10 +99,10 @@ def _decode_reserved(lease: ArcPointer[TransformerDecodeSession], reserve: Int, 
     return result
 
 
-def _lm_group(operation: Int, lease: ArcPointer[CausalLMSession], words: List[Int],
-    a: List[Int]) raises -> Int:
+def _lm_group(lease: ArcPointer[CausalLMSession], words: List[Int], a: List[Int]) raises -> Int:
     # words: [h, n, layer handles..., scalars...]. Every layer lease is
-    # held through the grouped reservation, execution and release.
+    # held through the grouped reservation, execution and release. The
+    # group's one operation is the forward (0).
     if len(words) < 2 or words[1] < 1 or len(words) < 2 + words[1]:
         raise Error("causal lm resident: invalid layer handle span")
     var n = words[1]
@@ -114,7 +114,7 @@ def _lm_group(operation: Int, lease: ArcPointer[CausalLMSession], words: List[In
     var scalars = List[Int]()
     for i in range(2 + n, len(words)):  # driver-loop: admitted group scalar span
         scalars.append(words[i])
-    var group = NativeSessionGroup(_lm_address(lease), operation, addresses^, a.copy(), scalars^)
+    var group = NativeSessionGroup(_lm_address(lease), 0, addresses^, a.copy(), scalars^)
     var descriptor: List[Int] = [Int(UnsafePointer(to=group))]
     _ = transformer_lm_resident_operation(_GROUP_RESERVE, List[Int](), descriptor, List[Float64]())
     var result = 0
@@ -197,14 +197,10 @@ def causal_session_operation(op: Int, a: List[Int], words: List[Int], f: List[Fl
         _ = transformer_lm_resident_operation(_LM_UNRESERVE, List[Int](), owner, List[Float64]())
         _ = lm
         return 0
-    if op == CAUSAL_SESSION_LM_RUN:
-        if len(f) != 0:
-            raise Error("causal lm sessions: unexpected floating scalars")
-        return _lm_group(1, lm, words, a)
     if op == CAUSAL_SESSION_LM_FORWARD:
         if len(f) != 0:
             raise Error("causal lm sessions: unexpected floating scalars")
-        return _lm_group(0, lm, words, a)
+        return _lm_group(lm, words, a)
     if op == CAUSAL_SESSION_LM_CLOSE:
         if len(a) != 0 or len(scalars) != 0 or len(f) != 0:
             raise Error("causal lm sessions: invalid close descriptor")

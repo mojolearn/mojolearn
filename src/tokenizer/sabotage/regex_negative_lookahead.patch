@@ -1,0 +1,12 @@
+diff --git a/tokenizer/impl/regex.mojo b/tokenizer/impl/regex.mojo
+--- a/tokenizer/impl/regex.mojo
++++ b/tokenizer/impl/regex.mojo
+@@ -1534,7 +1534,7 @@
+                 pc = r.x[pc]
+                 on = True
+         elif op == OP_LOOK:
+-            if (_run(r, text, w, pc + 1, pos, True, origin) >= 0) == (r.y[pc] == 0):
++            if _run(r, text, w, pc + 1, pos, True, origin) >= 0:  # SABOTAGE faults-regex-negative-lookahead: a negative lookahead is taken for a positive one (every pattern step, every column)
+                 pc = r.x[pc]
+                 on = True
+         elif op == OP_BEHIND:

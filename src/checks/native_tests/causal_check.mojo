@@ -6,7 +6,7 @@
 module's `run_checks()`. causal/REGISTRATION.md asks the integrator to place this wrapper at
 checks/native_tests/causal_check.mojo, where the native-check runner discovers it.
 
-    tools/with_identical_mode.sh pixi run mojo run -D MOJOLEARN_COLUMN_CPU -I . causal/checks/causal_check_main.mojo
+    pixi run check-native-cpu causal_check
 """
 from std.testing import TestSuite
 from causal.checks.ipw_check import run_checks as ipw_checks

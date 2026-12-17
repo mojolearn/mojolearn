@@ -66,12 +66,12 @@ still reachable by name (`--dataset synthclf`, `synth`, `anomaly`).
 
 ## NVIDIA execution
 
-Guarded remote legs are launched through `tools/gemm_remote_leg.sh` with a bounded rental:
+A speed run on the NVIDIA box is a job submitted with a bounded cap through the one entry for box jobs
+(AGENTS.md, "Box jobs persist from the box"), one job per family (gemmseq, classical, forest), its script
+committed in the branch:
 
 ```bash
-tools/gemm_remote_leg.sh nvidia --payload speed --family gemmseq --rent
-tools/gemm_remote_leg.sh nvidia --payload speed --family classical --rent
-tools/gemm_remote_leg.sh nvidia --payload speed --family forest --rent
+tools/nvidia_central.sh submit <lane> --cap <minutes> <script-on-box>
 ```
 
 Run only after clean-wheel and artifact-identity gates pass. Vendor Python arms may need the image's

@@ -39,6 +39,8 @@ result sink, an "int" output written to dst 0, a "state" output minted in this s
   GenerationStream               0 read(max_tokens=1)  1 info  2 state_dict
   Tokenizer                      0 encode(text, *, add_special_tokens, allow_special)  1 encode_bytes(data, *,
                                  allow_special)  2 decode(ids, errors)  3 decode_bytes(ids)  4 pretokenize(data)
+                                 5 encode_batch(texts, *, add_special_tokens, allow_special)  6 decode_batch(batch,
+                                 errors)
   ModelPlan                      0 layer_weights(i)  1 checkpoint_names
 THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_export`).
 
@@ -115,6 +117,7 @@ from transformer.causal_lm_core import causal_state_layer_counters, causal_state
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
+    hf_tok_encode_batch, hf_tok_decode_batch,
 )
 from tokenizer.encoding import string_bytes
 from transformer.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
@@ -185,6 +188,8 @@ comptime LM_T_ENCODE_BYTES = 1
 comptime LM_T_DECODE = 2
 comptime LM_T_DECODE_BYTES = 3
 comptime LM_T_PRETOKENIZE = 4
+comptime LM_T_ENCODE_BATCH = 5
+comptime LM_T_DECODE_BATCH = 6
 #: ModelPlan's methods
 comptime LM_P_LAYER_WEIGHTS = 0
 comptime LM_P_CHECKPOINT_NAMES = 1
@@ -1923,6 +1928,147 @@ def _bytes_input(v: LmCall, final_index: Int, array_index: Int) raises -> List[U
     return _bytes(v.text(final_index, "text"))
 
 
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE (restated as core/member_schema.mojo does:
+#: that module imports the host door, which this member does not take)
+comptime _VALUE_TREE = 16
+comptime _TREE_LIST = 20
+comptime _TREE_TUPLE = 21
+comptime _TREE_ARRAY = 23
+
+# WHAT EACH LANGUAGE SENDS for the batch calls (read 2026-12-16 in the adapters; the reader below takes every form):
+#   a list of str      Python list / tuple of str, Julia Vector{String}, R character vector of length != 1: TEXTS;
+#                      R list("a", "b"): a TREE list of TEXT leaves; an empty list: Python [] an empty NUMBERS,
+#                      Julia String[] and R list() an empty TREE list
+#   a list of bytes    Python list of bytes, Julia Vector{Vector{UInt8}}, R list of raw vectors: BYTES
+#   id sequences       Python list of lists / tuples of int, Julia Vector{Vector{Int}}, R list(1:3, 4:5): a TREE of
+#                      lists of INT leaves; R doubles list(c(1, 2), 3): FLOAT leaves (untyped) and a length-1 vector as
+#                      ONE leaf (R has no scalar apart from a vector of one): read as a one-id sequence; a 2-D integer
+#                      array (NumPy, Julia Matrix{Int}, R integer matrix): INTEGERS / ARRAY with cols > 0, each row one
+#                      sequence; a list of NumPy arrays carries ARRAY nodes with no array block (a method call has
+#                      none): refused naming the sequence
+#   one item           one str (TEXT), one sequence of ids (NUMBERS / 1-D array): refused naming it ("use encode" /
+#                      "use decode")
+
+
+def _batch_texts(v: LmCall, mut texts: List[List[UInt8]]) raises -> Bool:
+    """encode_batch's `texts` (final 0): a list of str (a TEXTS value, or a TREE list of TEXT leaves: each text's
+    UTF-8, normalized as encode normalizes a str) or a list of bytes (a BYTES value: each item as encode_bytes takes
+    it); an empty list is an empty batch. Returns whether the items are texts. One copy of each item's bytes, once per
+    call."""
+    var value = v.borrow(0)
+    var kind = value[].kind
+    if kind == SCHEMA_VALUE_NUMBERS and len(value[].numbers) == 0:
+        return True  # an empty list (Python's [] travels as an empty NUMBERS value)
+    if kind == _VALUE_TREE and len(value[].exact) >= 2:
+        # a TREE list whose children are TEXT leaves (R's list("a", "b"); an empty list from Julia or R)
+        var nodes = len(value[].exact) // 2
+        var root = Int(value[].exact[0])
+        if (root & 255) != _TREE_LIST and (root & 255) != _TREE_TUPLE:
+            raise Error("TypeError: encode_batch takes a list of str or a list of bytes (one kind for the whole list)")
+        var count = root >> 8
+        if count + 1 > nodes or len(value[].texts) < nodes:
+            raise Error("ValueError: encode_batch: the texts' layout is cut short")
+        for k in range(count):  # driver-loop: over the caller's texts (leaves: child k is node 1 + k)
+            if (Int(value[].exact[2 * (1 + k)]) & 255) != SCHEMA_VALUE_TEXT:
+                raise Error("TypeError: encode_batch: text " + String(k) + " is not a str (one kind for the whole list)")
+            texts.append(_bytes(value[].texts[1 + k]))
+        return True
+    if kind == SCHEMA_VALUE_BYTES and len(value[].exact) == len(value[].texts):
+        for k in range(len(value[].texts)):  # driver-loop: over the caller's items (each one copy)
+            var view = value[].texts[k].as_bytes()
+            var size = Int(value[].exact[k])
+            var item = List[UInt8](capacity=max(size, 1))
+            for i in range(size):  # small-loop(one item's bytes)
+                item.append(view[i])
+            texts.append(item^)
+        return False
+    if kind == SCHEMA_VALUE_TEXT and len(value[].texts) > 0:
+        for k in range(len(value[].texts)):  # driver-loop: over the caller's texts (each one copy of its UTF-8)
+            texts.append(_bytes(value[].texts[k]))
+        return True
+    if kind == SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: encode_batch takes a list of texts, got one str: use encode for one text")
+    raise Error("TypeError: encode_batch takes a list of str or a list of bytes (one kind for the whole list)")
+
+
+def _tree_id(value: MutPointer[SchemaValue, MutUntrackedOrigin], node: Int, s: Int, i: Int) raises -> Int:
+    """The id at TREE node `node` (position i of sequence s): an INT leaf's exact value, or a FLOAT leaf (R's doubles)
+    holding a whole number; anything else refused naming the sequence and the position."""
+    var leaf = Int(value[].exact[2 * node]) & 255
+    if leaf == SCHEMA_VALUE_INT:
+        return Int(value[].exact[2 * node + 1])
+    if leaf == SCHEMA_VALUE_FLOAT:
+        var x = value[].numbers[node]
+        if x == x and x > -9.2e18 and x < 9.2e18 and Float64(Int(x)) == x:
+            return Int(x)
+    raise Error("TypeError: decode_batch: sequence " + String(s) + " holds an id that is not an integer at position "
+                + String(i))
+
+
+def _batch_ids(v: LmCall, mut ids: List[Int], mut lengths: List[Int]) raises:
+    """decode_batch's `batch` (final 0): a list of id sequences (a TREE value: a list of lists of ints, a whole-number
+    leaf read as a one-id sequence) or a 2-D integer array (each row one sequence), into the ids back to back and each
+    sequence's length; an empty list is an empty batch; one sequence given alone is refused naming it. Once per call,
+    over the ids."""
+    var value = v.borrow(0)
+    var kind = value[].kind
+    if kind == SCHEMA_VALUE_NUMBERS and len(value[].numbers) == 0:
+        return
+    if kind == SCHEMA_VALUE_NUMBERS or (kind == SCHEMA_VALUE_ARRAY and value[].cols == 0):
+        raise Error("TypeError: decode_batch takes a list of id sequences, got one sequence of ids: use decode for one"
+                    + " sequence, or give [ids]")
+    if kind == SCHEMA_VALUE_ARRAY and value[].cols > 0:
+        var exact = len(value[].exact) > 0
+        var n = len(value[].exact) if exact else len(value[].numbers)
+        var cols = value[].cols
+        for _ in range(n // cols):  # driver-loop: over the caller's sequences (the array's rows)
+            lengths.append(cols)
+        for k in range(n):  # small-loop(the batch's ids: one conversion each)
+            if exact:
+                ids.append(Int(value[].exact[k]))
+            else:
+                var x = value[].numbers[k]
+                if x != x or Float64(Int(x)) != x:
+                    raise Error("TypeError: decode_batch: the ids must be integers")
+                ids.append(Int(x))
+        return
+    if kind == _VALUE_TREE and len(value[].exact) >= 2:
+        var nodes = len(value[].exact) // 2
+        var root = Int(value[].exact[0])
+        if (root & 255) != _TREE_LIST and (root & 255) != _TREE_TUPLE:
+            raise Error("TypeError: decode_batch takes a list of id sequences")
+        var count = root >> 8
+        if len(value[].numbers) < nodes:
+            raise Error("ValueError: decode_batch: the batch's layout is cut short")
+        var j = 1
+        for s in range(count):  # driver-loop: over the caller's sequences (the tree's children, pre-order)
+            if j >= nodes:
+                raise Error("ValueError: decode_batch: the batch's layout is cut short")
+            var head = Int(value[].exact[2 * j])
+            var hk = head & 255
+            if hk == _TREE_LIST or hk == _TREE_TUPLE:
+                var m = head >> 8
+                if j + m >= nodes:
+                    raise Error("ValueError: decode_batch: the batch's layout is cut short")
+                for i in range(m):  # small-loop(one sequence's ids; a container leaf is refused before it is skipped)
+                    ids.append(_tree_id(value, j + 1 + i, s, i))
+                lengths.append(m)
+                j += 1 + m
+            elif hk == SCHEMA_VALUE_INT or hk == SCHEMA_VALUE_FLOAT:
+                # one number where a sequence is: a one-id sequence (R's length-1 vector, which R cannot tell from
+                # a number)
+                ids.append(_tree_id(value, j, s, 0))
+                lengths.append(1)
+                j += 1
+            elif hk == _TREE_ARRAY:
+                raise Error("TypeError: decode_batch: sequence " + String(s) + " is an array inside a list: give the"
+                            + " sequences as lists of ints, or all of them as one 2-D integer array")
+            else:
+                raise Error("TypeError: decode_batch: sequence " + String(s) + " is not a list of ids")
+        return
+    raise Error("TypeError: decode_batch takes a list of id sequences (lists of ints) or a 2-D integer array")
+
+
 def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = LmCall(call)
     var t = _TokPtr(unsafe_from_address=slot[].heap)
@@ -1951,6 +2097,27 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var shape: List[Int] = [len(out)]
         v.put(_words_field(String("data"), MEMBER_U8, shape^, Int(out.unsafe_ptr()), len(out)))
         _ = len(out)  # lane rt-seq: alive past the copy (the generate fix's rule)
+        return
+    if query == LM_T_ENCODE_BATCH:
+        var texts = List[List[UInt8]]()
+        var is_text = _batch_texts(v, texts)
+        var add = v.boolean(1, "TypeError: add_special_tokens requires an exact bool")
+        var allow = v.boolean(2, "TypeError: allow_special requires an exact bool")
+        var counts = List[Int]()
+        var ids = hf_tok_encode_batch(t[], texts, is_text, add, allow, counts)
+        v.put(_i64_field(String("ids"), ids))
+        v.put(_i64_field(String("counts"), counts))
+        return
+    if query == LM_T_DECODE_BATCH:
+        var ids = List[Int]()
+        var lengths = List[Int]()
+        _batch_ids(v, ids, lengths)
+        var errors = v.text(1, "errors")
+        var sizes = List[Int]()
+        var joined = hf_tok_decode_batch(t[], ids, lengths, errors, sizes)
+        var shape: List[Int] = [len(joined)]
+        v.put(_owned_field(String("data"), MEMBER_U8, shape^, joined^))
+        v.put(_i64_field(String("lengths"), sizes))
         return
     if query == LM_T_PRETOKENIZE:
         var data = _bytes_input(v, 0, 0)
@@ -2060,7 +2227,7 @@ def _export_tokenizer(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
     if k == 0:
         _text_view(slot, call, t[].pattern, True)
     elif k == 1:
-        _text_view(slot, call, String("NFC"), t[].nfc)
+        _text_view(slot, call, t[].normalizer, t[].normalizer.byte_length() > 0)
     elif k == 2:
         _text_view(slot, call, t[].source, True)
     elif k == 3:

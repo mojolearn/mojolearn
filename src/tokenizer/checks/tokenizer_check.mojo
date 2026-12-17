@@ -49,8 +49,8 @@ actually be wrong.
 
 from tokenizer.checks.json_lite import JsonFixture, load_fixture
 from tokenizer.encoding import (
-    GPT2_ENDOFTEXT,
-    GPT2_PAT_STR,
+    END_OF_TEXT,
+    SPACE_LED_PAT_STR,
     BpeTokenizer,
     load_bpe_tokenizer_from,
     string_bytes,
@@ -101,10 +101,10 @@ def _split_string(
 
 
 def check_pattern_matches_fixture(fx: JsonFixture) raises -> Int:
-    if fx.pat_str != String(GPT2_PAT_STR):
+    if fx.pat_str != String(SPACE_LED_PAT_STR):
         print("FAIL pattern: the fixture was produced from a DIFFERENT pattern")
         print("  fixture: " + fx.pat_str)
-        print("  ours   : " + String(GPT2_PAT_STR))
+        print("  ours   : " + String(SPACE_LED_PAT_STR))
         return 1
     print(
         "  pattern agrees with the fixture ("
@@ -156,7 +156,7 @@ def check_tables(tok: BpeTokenizer, fx: JsonFixture) raises -> Int:
             + " ranks, all 256 byte tokens present, n_vocab "
             + String(tok.n_vocab())
             + " with "
-            + String(GPT2_ENDOFTEXT)
+            + String(END_OF_TEXT)
             + " = "
             + String(tok.eot_id())
         )
@@ -288,8 +288,8 @@ def check_pattern_reach(tok: BpeTokenizer) raises -> Int:
         bad += 1
 
     # The special token under both flag values, from the same input.
-    var as_text = tok.encode(String(GPT2_ENDOFTEXT), False)
-    var as_special = tok.encode(String(GPT2_ENDOFTEXT), True)
+    var as_text = tok.encode(String(END_OF_TEXT), False)
+    var as_special = tok.encode(String(END_OF_TEXT), True)
     if len(as_special) != 1 or as_special[0] != tok.eot_id():
         print("FAIL reach: allowed special did not give the one eot id")
         bad += 1
@@ -300,7 +300,7 @@ def check_pattern_reach(tok: BpeTokenizer) raises -> Int:
     # A special token in the MIDDLE, with text on both sides, and the
     # segments encoded independently.
     var mixed = tok.encode(
-        String("hi ") + String(GPT2_ENDOFTEXT) + String(" there"), True
+        String("hi ") + String(END_OF_TEXT) + String(" there"), True
     )
     var seen_eot = 0
     for k in range(len(mixed)):

@@ -4,31 +4,35 @@
 caller supplies or trains with `BpeVocabularyTrainer`. mojolearn ships no
 vocabulary and tracks no tokenizer data file (2026-09-15).
 
-The class is `BpeTokenizer` (the Mojo struct and the Python class alike). It
-was `GPT2Tokenizer` until 2026-09-18: it ships no GPT-2 vocabulary, and
-`TrainedBpeVocabulary.tokenizer()` returns one over OUR OWN trained table, so
-the old name described a model it does not carry. `mojolearn.GPT2Tokenizer`
-stays importable as a deprecated alias of the same class (it shipped in
-0.8.x). The binding's entries moved from `gpt2_*` to `bpe_*` in the same
-change; `bindings/mojolearn/tokenizer.py` still reads a binding built before
-the rename through its old names. The GPT-2 name stays only where it names a
-GPT-2 thing: the pre-tokenization pattern (`GPT2_PAT_STR`) and the
-`encoder.json` + `vocab.bpe` file format.
+The class is `BpeTokenizer` (the Mojo struct and the Python class alike).
+Its old public name stays importable as a deprecated alias of the same class
+(src/core/schema/lm_tokenizer.json; kept because a user may already call it).
+
+NAMES. No identifier, file, comment or error in the tokenizer names a model or
+a model family; a name says what the thing does. The split patterns with a
+fast body are named by their property (`impl/pretokenize.mojo`:
+`PATTERN_SPACE_LED`, `PATTERN_CASELESS_DIGITS3`, `PATTERN_CASELESS_DIGIT1`;
+`encoding.mojo` `SPACE_LED_PAT_STR`, `END_OF_TEXT`). Kept, because a user may
+already pass them: the public spellings of the `pattern` argument
+(src/core/schema/imports/tokenizers.json) and the deprecated class alias. Step
+kinds keep the format's own names (`BertNormalizer`, `RobertaProcessing`, ...),
+which is how a file spells them. Test data may name the published file it
+came from.
 
 ## One cut path, compiled
 
 Pre-tokenization (cutting text into the pieces BPE merges inside) runs in
-the Mojo binding for every family (lane/pyglue-text-io, 2026-10-03):
+Mojo for every file:
 
 | door | cuts | merges |
 |---|---|---|
-| `BpeTokenizer` (`encoding.mojo`) | the GPT-2 pattern | `impl/bpe.mojo` |
-| `mojolearn.models.Tokenizer` (`vocab.mojo`) | GPT-2, Llama 3 and Qwen 2 (`impl/pretokenize.mojo::pretokenize_pattern`) | `impl/bpe.mojo` |
+| `BpeTokenizer` (`encoding.mojo`) | the space-led pattern | `impl/bpe.mojo` |
+| `mojolearn.models.Tokenizer` fast tables (`vocab.mojo`) | the three patterns with a fast body (`impl/pretokenize.mojo::pretokenize_pattern`) | `impl/bpe.mojo` |
+| `mojolearn.models.Tokenizer`, any other file (`pipeline.mojo`) | the file's pre-tokenizer steps, the general regex engine (`impl/regex.mojo`) | the file's model step |
 
-The Python modules only read configuration and pass the vocabulary to the
-binding; the vocabulary checks are `impl/vocab_build.mojo`.
-`BpeVocabularyTrainer` and `train/bpe_train.mojo` cut with the GPT-2
-pattern, so a vocabulary WE train is a GPT-2-pattern vocabulary.
+The vocabulary checks are `impl/vocab_build.mojo`.
+`BpeVocabularyTrainer` and `train/bpe_train.mojo` cut with the space-led
+pattern, so a vocabulary WE train is a space-led-pattern vocabulary.
 
 ```mojo
 from tokenizer.encoding import load_bpe_tokenizer_from
@@ -39,7 +43,7 @@ var back = tok.decode(ids)
 ```
 
 From Python, `mojolearn.BpeTokenizer.from_files(encoder_json, vocab_bpe)`
-loads the two files of the GPT-2 format, which users download themselves;
+loads the two-file format (token spellings and the merge list), which users download themselves;
 `from_ranks_file(path)` and `from_token_bytes(tokens)` load a rank table.
 `BpeTokenizer()` with no vocabulary refuses by name.
 
@@ -75,7 +79,7 @@ trained vocabulary (`checks/native_tests/bpe_gpu_identity.mojo`,
 | `encoding.mojo` | the public surface: `load_bpe_tokenizer_from`, `encode`/`encode_bytes`, `decode`/`decode_bytes`, `token_spelling`, and the `<|endoftext|>` rule |
 | `impl/byte_unicode.mojo` | the format's byte-to-unicode bijection, built from the recipe: 188 printable Latin-1 fixed points, the other 68 bytes at U+0100..U+0143 |
 | `impl/unicode_class.mojo` | `\p{L}`, `\p{N}` and `\s` as binary searches over range tables, the pinned Unicode version and table sha256, plus the UTF-8 decoder |
-| `impl/pretokenize.mojo` | the pattern, hand-rolled. Mojo has no regex engine |
+| `impl/pretokenize.mojo` | three byte-level cuts, written out by hand (the GPU kernels have the same rule); any other pattern is `impl/regex.mojo`'s |
 | `impl/ranks.mojo` | a rank file as a raw-byte-keyed open-addressing table plus the id -> bytes table `decode` reads |
 | `impl/bpe.mojo` | the merge loop: repeatedly merge the adjacent pair of lowest rank |
 | `checks/tokenizer_check.mojo` | THE GATE |
@@ -84,6 +88,113 @@ trained vocabulary (`checks/native_tests/bpe_gpu_identity.mojo`,
 | `tools/tokenizer/gen_unicode_table.sh`, `tools/tokenizer/gen_unicode_categories.py` (repository root) | generate `impl/unicode_table_generated.mojo` (not tracked) at build time; `--check` writes nothing and compares |
 
 `NOT_IMPLEMENTED.tsv` lists what is deliberately absent.
+
+## A tokenizer.json is a pipeline
+
+`models.Tokenizer` reads a Hugging Face `tokenizer.json` as its steps and runs them in the file's order, any step after
+any other (`pipeline.mojo`; the reader `pipeline_json.mojo`; the values steps pass `step_types.mojo`; the model's
+vocabulary `token_model.mojo`). No file is recognized by its name, its size or its layout. The steps of the two sections
+after this one belong to the same list.
+
+`encode_batch(texts)` and `decode_batch(batch)` give, item for item, what `encode` / `decode` give one item at a time
+(`transformer/hf_tokenizer_core.mojo` `hf_tok_encode_batch` / `hf_tok_decode_batch`): the items shared among the host's
+cores, or one device call per item on a GPU library's device form; the order is kept and a refusal names the item.
+
+| step | options | module |
+| --- | --- | --- |
+| normalizer `NFC`, `NFD`, `NFKC`, `NFKD` | none | `normalize_steps.mojo`, over `impl/unicode_nfc.mojo` |
+| normalizer `Lowercase` | none | `normalize_steps.mojo` |
+| normalizer `Strip` | `strip_left`, `strip_right` | `normalize_steps.mojo` |
+| normalizer `Prepend` | `prepend` | `normalize_steps.mojo` |
+| normalizer `Replace` | `pattern` (`String` or `Regex`), `content` | `normalize_steps.mojo` |
+| normalizer `ByteLevel` | none | `normalize_steps.mojo` |
+| `added_tokens` | `content`, `special`, `normalized`, `single_word`, `lstrip`, `rstrip` | `added_tokens.mojo` |
+| pre-tokenizer `ByteLevel` | `add_prefix_space`, `use_regex` (`trim_offsets` moves offsets only) | `pre_steps.mojo` |
+| pre-tokenizer `Split` | `pattern` (`String` or `Regex`), `behavior` (`Removed`, `Isolated`, `MergedWithPrevious`, `MergedWithNext`, `Contiguous`), `invert` | `pre_steps.mojo` |
+| pre-tokenizer `Digits` | `individual_digits` | `pre_steps.mojo` |
+| pre-tokenizer `CharDelimiterSplit` | `delimiter` | `pre_steps.mojo` |
+| pre-tokenizer `UnicodeScripts` | none; scripts from the library's own table (`impl/scripts_table.mojo`, `tools/tokenizer/gen_scripts_table.py` from its scripts.rs) | `pre_steps.mojo` |
+| pre-tokenizer `FixedLength` | `length` | `pre_steps.mojo` |
+| model `BPE` | `vocab`, `merges`, `unk_token`, `fuse_unk`, `byte_fallback`, `continuing_subword_prefix`, `end_of_word_suffix`, `ignore_merges` | `bpe_model.mojo` |
+| model `WordLevel` | `vocab`, `unk_token` | `wordlevel.mojo` |
+| decoder `ByteLevel`, `ByteFallback`, `Fuse` | none | `decode_steps.mojo` |
+| decoder `Replace` | `pattern`, `content` | `decode_steps.mojo` |
+| decoder `Strip` | `content`, `start`, `stop` | `decode_steps.mojo` |
+| decoder `BPEDecoder` | `suffix` | `decode_steps.mojo` |
+| decoder `CTC` | `pad_token`, `word_delimiter_token`, `cleanup` | `decode_steps.mojo` |
+| any `Sequence` | its steps in order | `pipeline_json.mojo` |
+
+Regular expressions are Oniguruma's default syntax (`impl/regex.mojo` lists what is served). The time of a match is at
+most proportional to (program length) x (text length), for any pattern and any text.
+
+Refused, by name: `model.dropout` above 0 (it makes encoding random); in a `Regex`, back references and subexpression
+calls, conditionals, the absent operator, `\K`, `\G`, `\X`, `\y`, raw bytes above `\x7F`, lookbehind of no fixed length,
+options other than `i`, `m`, `x`, block and age properties, and counted repeats that expand past 400,000 instructions;
+an unknown character when the vocabulary lacks the file's `unk_token` (the library's encode fails there too). A file's
+`truncation` and `padding` are not applied: they belong to a call.
+
+**The byte-level body.** A file whose steps are, one by one, what the byte-level tables compute (`vocab.mojo`,
+`gpu/vocab_gpu.mojo`) runs on them, on a GPU library on the device; `transformer/hf_tokenizer_core.mojo` states the
+property of each step that decides it. Every other file runs on the pipeline, on the host's cores, a text's pieces
+shared among them; on a GPU library the WordPiece form below runs its steps after the text cleaning on the device.
+`checks/native_tests/tokenizer_pipeline_check.mojo` holds the two bodies to the same ids and the pipeline to the
+library's answers for composed files of every step and option.
+
+## Steps of a tokenizer.json: WordPiece and the steps beside it
+
+| step | options | module |
+| --- | --- | --- |
+| model `WordPiece` | `vocab`, `unk_token`, `continuing_subword_prefix`, `max_input_chars_per_word`, all required; a model without `type` that has the four | `wordpiece.mojo` |
+| normalizer `BertNormalizer` | `clean_text`, `handle_chinese_chars`, `lowercase` (required), `strip_accents` (absent or null follows `lowercase`) | `text_normalize.mojo` |
+| pre-tokenizer `BertPreTokenizer` | none | `split_pretokenize.mojo` |
+| pre-tokenizer `Whitespace` | none | `split_pretokenize.mojo` |
+| pre-tokenizer `WhitespaceSplit` | none | `split_pretokenize.mojo` |
+| pre-tokenizer `Punctuation` | `behavior` (`Removed`, `Isolated`, `MergedWithPrevious`, `MergedWithNext`, `Contiguous`) | `split_pretokenize.mojo` |
+| decoder `WordPiece` | `prefix`, `cleanup`, both required | `wordpiece_decoder.mojo` |
+| post-processor `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`, `ByteLevel`, `Sequence` | the templates `single` and `pair` with type ids and `special_tokens`; `cls`, `sep` | `post_process.mojo` |
+
+Refused: a `WordPiece` piece that needs an `unk_token` the vocabulary does not hold, a template that names a special
+token `special_tokens` lacks, and a `Sequence` whose second template is given more than two sequences (Hugging Face
+refuses each of these too).
+
+The "other", nonspacing mark and punctuation classes of these steps are the lists of the Rust crate Hugging Face
+calls (`unicode_categories` 0.1.1), in `impl/category_lists_table.mojo` (tracked; `tools/tokenizer/gen_category_lists.py`
+writes it from the crate's source), not the pinned Unicode database. `checks/native_tests/wordpiece_check.mojo`
+checks the steps.
+
+On a GPU library a file whose model is `WordPiece` and whose pre-tokenizer steps are these four (any number, any
+order) runs as the byte-level BPE files do there: the text cleaning (normalizer steps, added tokens) on the host's
+cores, the pre-tokenizer and the model on the device (`gpu/wordpiece_gpu.mojo`, chosen by the steps' properties in
+`wordpiece_route.mojo`), and decode on the device when the decoder is `WordPiece` or none.
+`checks/native_tests/wordpiece_gpu_identity.mojo` compares the device with the host on every GPU column. Every other
+pipeline runs on the host's cores in every library.
+
+The normalization forms (`NFC`, `NFD`, `NFKC`, `NFKD`, and the decomposition of `BertNormalizer`'s strip_accents)
+stop at Unicode 9.0, the tables of the crate Hugging Face normalizes with (unicode-normalization-alignments 0.1.12):
+a character assigned later has no class, decomposition or composition there (`impl/unicode_nfc.mojo`
+`NORMALIZATION_UNICODE_LIMIT`, the Age rows of `impl/unicode_properties_table.mojo`).
+
+## Steps of a tokenizer.json: Unigram and the steps beside it
+
+| step | options | module |
+| --- | --- | --- |
+| model `Unigram` | `vocab` ([token, score] list), `unk_id` (or null), `byte_fallback` | `unigram.mojo` |
+| pre-tokenizer and decoder `Metaspace` | `replacement` (any one character), `prepend_scheme` (`always`, `first`, `never`), `split`; the older `add_prefix_space` and `str_rep`; `first` by the reference's rule, the original span of a piece's first byte, after any normalizer (each piece's lead: `step_types.mojo` THE LEAD, `pipeline.mojo` `normalizer_lead`) | `metaspace.mojo` |
+| normalizer `Precompiled` | `precompiled_charsmap` | `precompiled.mojo`, over `impl/grapheme.mojo` |
+| normalizer `Nmt` | none | `nmt_accents.mojo` |
+| normalizer `StripAccents` | none | `nmt_accents.mojo` |
+
+Refused: `Metaspace` with `add_prefix_space` false beside any `prepend_scheme` but `never`, the default `always`
+included, and with a null `prepend_scheme` (Hugging Face refuses the file too), and a text with an unknown character
+for a `Unigram` model whose `unk_id` is null (Hugging Face's encode fails there).
+
+The Unigram search adds Float64 scores and runs on the host's cores in every library, CPU and GPU: some GPUs have no
+Float64, and the rounding of the sums decides ties. `impl/unicode_ranges.mojo` holds the properties Python's
+`unicodedata` does not give: the grapheme cluster tables at Unicode 16.0.0 (the library's unicode-segmentation
+1.12.0), and General_Category Mark at Unicode 9.0.0 for `StripAccents` (the library's
+unicode-normalization-alignments 0.1.12). That mark table is the one Unicode 9.0 rule not read from the Age rows the
+normalization forms use: three characters assigned by 9.0 changed General_Category since, so today's Mark ranges cut
+at Age 9.0 are not 9.0's Mark set. `checks/native_tests/unigram_steps_check.mojo` checks all of it.
 
 ## The trainer (2026-09-16)
 
@@ -113,6 +224,22 @@ vendor.** It rests on three things: a total order on the selection (highest
 count, then smallest `(left_id, right_id)`), parallel results that are only
 integer sums or the maximum of that order, so no split and no order of arrival
 can reach them, and no float anywhere.
+
+**One very long word** (a genome on one line, one repeated letter) is cut into
+parts of 1024 bytes that different workers, or GPU threads, train on at once;
+the rule and its proof are in `train/bpe_rule.mojo`. Encoding does not slow down
+on such a word either: the host merges a pre-token above 64 bytes with a heap
+(`impl/bpe.mojo`), the GPU one above 512 bytes in parts (`gpu/bpe_gpu.mojo`).
+No GPU thread's work grows with the text, so no input runs into a driver's time
+limit (`checks/native_tests/bpe_long_word.mojo`, `bpe_gpu_identity.mojo`). The GPU
+merges a long word in rounds. A table enters them only when every merge ranks
+above the merges its two parts need (`impl/ranks.mojo` `ranks_rise`, read once at
+load, linear in the merges): a round of rank r then makes only pairs of rank above r,
+so each round's rank is above the last and the rounds are at most the distinct ranks
+the long words merge (and at most their bytes, since each round merges a pair). Every
+other table (no trained one) is encoded on the host's cores, the heap's n log n, on
+every library: `models.Tokenizer` runs such a file on the pipeline, `BpeTokenizer`
+and `lm_corpus` on the host body (`bpe_long_word.mojo`, `bpe_gpu_identity.mojo`).
 
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm
@@ -177,8 +304,7 @@ A gate that only compared ids could call such a sabotage correct.
 `bindings/build_tokenizer_host.sh` (a shim over
 `bindings/build_host_family.sh`). `bindings/mojolearn/tests/test_tokenizer_surface.py`
 holds that door to the synthetic cases, the rank-file and spelled-file
-loaders, a user-supplied GPT-2 vocabulary when `MOJOLEARN_GPT2_ENCODER_JSON`
-and `MOJOLEARN_GPT2_VOCAB_BPE` name the files (skipped otherwise), and every
+loaders, and every
 refusal by name. A build with `-D MOJOLEARN_TOKENIZER_HOST_SABOTAGE=1` (ids
 written in reverse) must fail it.
 
@@ -192,6 +318,6 @@ test's batch checks and the `tokenizer` identity lane's batch part.
 
 ## Hand-off
 
-* Another pre-tokenizer pattern means a new hand-rolled function beside
-  `pretoken_end`, plus its own cases. `impl/ranks.mojo` and `impl/bpe.mojo`
+* Another pre-tokenizer pattern runs on `impl/regex.mojo` as it is; a faster hand-written cut goes beside
+  `pretoken_end`, with its own cases. `impl/ranks.mojo` and `impl/bpe.mojo`
   are already vocabulary-agnostic.

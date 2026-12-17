@@ -15,15 +15,12 @@ from std.sys.compile import is_defined
 # which is what lets a row define relax a seam. With the flag and no row
 # define the set is the identical kernels. A row define without the flag is a
 # compile error (`_row` there): a relaxation never changes an identical build.
-# How it is built and installed today: as a measurement wheel whose one GPU
-# set (and host set) is the fast-rows set, in the identical tier directory
-# (`tools/release.py candidate --owed-arm fast-rows` or `--defines
-# MOJOLEARN_MODE_FAST_ROWS,<row define>`; the build scripts add
-# NUMERIC_IDENTICAL for that tier and bindings/build_defines.sh adds the
-# rest). The selector answers the name `fast` with that set
-# (bindings/mojolearn/_backend.py, `_FAST_ANSWER`), the default name runs it
-# too, and `python -m mojolearn verify` refuses to label it identical when a
-# row is on (the exported mode policy mask). It is raced against the plain
+# How it is built today: the C library of a column in the identical mode with
+# the rows' defines added (`tools/ops/capi_build.sh --target <target> --mode
+# identical --define MOJOLEARN_MODE_FAST_ROWS=1 --define <row define>=1
+# --out-dir <dir>`, loaded with MOJOLEARN_LIB_DIR=<dir>); `python -m mojolearn
+# verify` refuses to label it identical when a row is on (the exported mode
+# policy mask). It is raced against the plain
 # wheel of the same commit as an ordinary B arm.
 # NOT built: the flag in a legacy fast build (no NUMERIC_IDENTICAL; the fast
 # tier scripts, Apple's shipped fast set). That build compiles the old fast

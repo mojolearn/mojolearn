@@ -73,7 +73,7 @@ def causal_resident_layer[C: CausalHostDecodeCalls](entry: EntryRef, handle: Int
 
 
 def causal_resident_group_words(primary: Int, layers: List[Int], scalars: List[Int]) -> List[Int]:
-    """The grouped call's words: [model session, n, layer handles..., scalars...] (LM_RUN, LM_FORWARD). A caller that
+    """The grouped call's words: [model session, n, layer handles..., scalars...] (LM_FORWARD). A caller that
     keeps them rewrites the trailing scalars in place."""
     var words = List[Int](capacity=2 + len(layers) + len(scalars))
     words.append(primary)
@@ -83,13 +83,6 @@ def causal_resident_group_words(primary: Int, layers: List[Int], scalars: List[I
     for i in range(len(scalars)):  # driver-loop: admitted session scalar span
         words.append(scalars[i])
     return words^
-
-
-def causal_resident_group[C: CausalHostDecodeCalls](entry: EntryRef, primary: Int, layers: List[Int], operation: Int,
-                                                    addresses: List[Int], scalars: List[Int]) raises -> Int:
-    """The model session and every layer session in one grouped call (the door's `_resident_group`)."""
-    var words = causal_resident_group_words(primary, layers, scalars)
-    return C.table_call(entry, operation, addresses, words, List[Float64]())
 
 
 def causal_resident_open_layer[C: CausalHostDecodeCalls](entry: EntryRef, handle: Int, a: List[Int], p: List[Int],

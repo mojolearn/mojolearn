@@ -194,8 +194,8 @@ comptime LOSS_SCE = 27
 # Lane ag-pass6-fold (PASS6 idea D(2)): per-element loss terms and their
 # mean / sum as ONE node (tape.loss_reduced, autograd/losses.mojo): the terms
 # are computed inside the fold's leaf chain (autograd/fold_ops.mojo
-# OP_AGS_LOSS_PART), never stored; the backward is one launch
-# (OP_AGS_LOSS_VJP). Same words as LOSS_ELEM followed by REDUCE.
+# OP_AGS_LOSS_PART + kind), never stored; the backward is one launch
+# (OP_AGS_LOSS_DP / _DY + kind). Same words as LOSS_ELEM followed by REDUCE.
 comptime LOSS_REDUCED = 28
 comptime MATMUL = 30
 # act(x @ W + b) as one node (tape.linear / linear_into): the forward and

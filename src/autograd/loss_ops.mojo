@@ -28,12 +28,12 @@ from autograd.nn_losses import (
 )
 # nn-losses end
 # lane p090n-optim: BCELoss, PoissonNLLLoss, SoftMarginLoss, HingeEmbeddingLoss (autograd/nn_losses2.mojo)
-from autograd.nn_losses2 import LS2_FIRST, LS_HINGE_EMBEDDING, ls2_dp, ls2_dy, ls2_kind, ls2_term
+from autograd.nn_losses2 import LS2_FIRST, LS2_LAST, LS_HINGE_EMBEDDING, ls2_dp, ls2_dy, ls2_kind, ls2_term
 
 # Codes 1000..1010 are the autograd ops (autograd/ops.mojo); this family is
 # the contiguous range below, asserted free in sequence/dispatch.mojo.
-comptime OP_LS_ELEM_FWD = 1200
-comptime OP_LS_ELEM_VJP = 1201
+# 1200 / 1201 were OP_LS_ELEM_FWD / OP_LS_ELEM_VJP, one kernel for every kind with the kind in a.i0 (deleted
+# 2026-12-16: Apple's shader compiler does not finish that kernel); the per-kind codes below replace them.
 comptime OP_LS_CE_FWD = 1202
 comptime OP_LS_CE_VJP = 1203
 comptime OP_LS_METRIC_TERM = 1204
@@ -44,10 +44,16 @@ comptime OP_LS_SCAN_OFFS = 1208
 comptime OP_LS_SCAN_FILL = 1209
 comptime OP_LS_AUC_TERM = 1210
 comptime OP_LS_FINISH = 1211
-comptime OP_LS_FIRST = OP_LS_ELEM_FWD
-comptime OP_LS_LAST = OP_LS_FINISH
+# One code per elementwise kind and form: OP_LS_KIND_FWD + kind (the terms), OP_LS_KIND_DP + kind (the
+# prediction's gradient), OP_LS_KIND_DY + kind (the target's); kinds 1 .. LS_KIND_SLOTS - 1.
+comptime LS_KIND_SLOTS = 20
+comptime OP_LS_KIND_FWD = 1220
+comptime OP_LS_KIND_DP = 1240
+comptime OP_LS_KIND_DY = 1260
+comptime OP_LS_FIRST = 1200
+comptime OP_LS_LAST = OP_LS_KIND_DY + LS_KIND_SLOTS - 1
 
-# Elementwise loss kinds (a.i0 of OP_LS_ELEM_FWD / OP_LS_ELEM_VJP).
+# Elementwise loss kinds (the kind of OP_LS_KIND_FWD / _DP / _DY + kind).
 comptime LS_MSE = 1
 comptime LS_MAE = 2
 comptime LS_HUBER = 3
@@ -108,7 +114,8 @@ def clip_probability(p: Float32) -> Float32:
 
 # nn-losses begin
 def ls_elem_kind(kind: Int) -> Bool:
-    """True for the elementwise loss kinds (OP_LS_ELEM_FWD, Tape.loss_terms and loss_reduced, the loss fold)."""
+    """True for the elementwise loss kinds (OP_LS_KIND_FWD + kind, Tape.loss_terms and loss_reduced, the loss
+    fold)."""
     return (kind == LS_MSE or kind == LS_MAE or kind == LS_HUBER or kind == LS_BCE_LOGITS or kind == LS_SMOOTH_L1
             or kind == LS_NLL or kind == LS_KL_DIV) or ls2_kind(kind)  # lane p090n-optim: after the older kinds
 
@@ -131,105 +138,108 @@ def ls_check_param(kind: Int, delta: Float32) raises:
 # nn-losses end
 
 
+# THE KIND IS A COMPILE-TIME PARAMETER (2026-12-16). Apple's shader compiler never finishes a kernel that picks its
+# loss formula by a run-time kind (loss_term with a.i0: 100 % CPU, no return; every kind compiled as its own kernel
+# builds in 30 to 80 ms; docs/MODULAR_ASKS.md). Each elementwise kind is therefore its own launch code
+# (OP_LS_KIND_FWD / _DP / _DY + kind here, OP_AGS_LOSS_PART / _DP / _DY + kind in autograd/fold_ops.mojo),
+# chosen once per launch on the host (autograd/loss_launch.mojo), never per element, on every column. The
+# formulas and their words are the ones the run-time switch had, kind for kind.
 @always_inline
-def loss_term(kind: Int, p: Float32, y: Float32, delta: Float32) -> Float32:
+def loss_term[KIND: Int](p: Float32, y: Float32, delta: Float32) -> Float32:
     """The per-element loss of prediction p against target y."""
-    if kind == LS_MSE:
+    comptime if KIND == LS_MSE:
         # sub then mul: the bits of the tape's subtract + multiply (mse_loss)
         var d = sub(p, y)
         return mul(d, d)
-    if kind == LS_MAE:
+    elif KIND == LS_MAE:
         return _abs(sub(p, y))
-    if kind == LS_HUBER:
+    elif KIND == LS_HUBER:
         # torch.nn.HuberLoss: 0.5 d^2 if |d| < delta, else delta (|d| - delta / 2)
         var d = sub(p, y)
         var ad = _abs(d)
         if ad < delta:
             return mul(Float32(0.5), mul(d, d))
         return mul(delta, sub(ad, mul(Float32(0.5), delta)))
-    if kind == LS_BCE_LOGITS:
+    elif KIND == LS_BCE_LOGITS:
         # p is the logit: max(p, 0) - p y + log1p(exp(-|p|)), torch's stable form; delta is pos_weight
         # (1: the unweighted words; autograd/nn_losses.mojo)
         return bce_logits_term(p, y, delta)
-    # nn-losses begin
-    if kind == LS_SMOOTH_L1:
+    elif KIND == LS_SMOOTH_L1:
         return smooth_l1_term(p, y, delta)
-    if kind == LS_NLL:
+    elif KIND == LS_NLL:
         return nll_term(p, y)
-    if kind == LS_KL_DIV:
+    elif KIND == LS_KL_DIV:
         return kl_div_term(p, y)
-    # nn-losses end
-    # lane p090n-optim: after every older kind
-    if ls2_kind(kind):
-        return ls2_term(kind, p, y, delta)
-    # unreachable: loss_value_into and the tape refuse any other kind
-    return Float32(0)
+    elif KIND >= LS2_FIRST and KIND <= LS2_LAST:
+        return ls2_term[KIND](p, y, delta)
+    else:
+        comptime assert False, "loss_term: not an elementwise loss kind"
+        return Float32(0)
 
 
 @always_inline
-def loss_term_dp(kind: Int, p: Float32, y: Float32, delta: Float32, g: Float32) -> Float32:
+def loss_term_dp[KIND: Int](p: Float32, y: Float32, delta: Float32, g: Float32) -> Float32:
     """g * d loss_term / d p (every elementwise kind, ls_elem_kind)."""
-    if kind == LS_MSE:
+    comptime if KIND == LS_MSE:
         # 2 (g d): the bits of the tape's multiply VJP added to itself
         return mul(Float32(2), mul(g, sub(p, y)))
-    if kind == LS_MAE:
+    elif KIND == LS_MAE:
         return mul(g, _sign(sub(p, y)))
-    if kind == LS_HUBER:
+    elif KIND == LS_HUBER:
         var d = sub(p, y)
         if _abs(d) < delta:
             return mul(g, d)
         return mul(g, mul(delta, _sign(d)))
-    # nn-losses begin
-    if kind == LS_SMOOTH_L1:
+    elif KIND == LS_SMOOTH_L1:
         return smooth_l1_dp(p, y, delta, g)
-    if kind == LS_NLL:
+    elif KIND == LS_NLL:
         return nll_dp(p, y, g)
-    if kind == LS_KL_DIV:
+    elif KIND == LS_KL_DIV:
         return kl_div_dp(p, y, g)
-    # nn-losses end
-    # lane p090n-optim: before the fallback (bce_with_logits): one uniform Int compare for that kind
-    if kind >= LS2_FIRST:
-        return ls2_dp(kind, p, y, delta, g)
-    # LS_BCE_LOGITS (delta is pos_weight)
-    return bce_logits_dp(p, y, delta, g)
+    elif KIND >= LS2_FIRST and KIND <= LS2_LAST:
+        return ls2_dp[KIND](p, y, delta, g)
+    elif KIND == LS_BCE_LOGITS:
+        # delta is pos_weight
+        return bce_logits_dp(p, y, delta, g)
+    else:
+        comptime assert False, "loss_term_dp: not an elementwise loss kind"
+        return Float32(0)
 
 
 @always_inline
-def loss_term_dy(kind: Int, p: Float32, y: Float32, delta: Float32, g: Float32) -> Float32:
+def loss_term_dy[KIND: Int](p: Float32, y: Float32, delta: Float32, g: Float32) -> Float32:
     """g * d loss_term / d y (every elementwise kind, ls_elem_kind)."""
-    if kind == LS_BCE_LOGITS:
+    comptime if KIND == LS_BCE_LOGITS:
         return bce_logits_dy(p, y, delta, g)
-    # nn-losses begin
-    if kind == LS_NLL:
+    elif KIND == LS_NLL:
         return nll_dy(p, y, g)
-    if kind == LS_KL_DIV:
+    elif KIND == LS_KL_DIV:
         return kl_div_dy(p, y, g)
-    # nn-losses end
-    # lane p090n-optim
-    if kind >= LS2_FIRST:
-        return ls2_dy(kind, p, y, delta, g)
-    return -loss_term_dp(kind, p, y, delta, g)
+    elif KIND >= LS2_FIRST and KIND <= LS2_LAST:
+        return ls2_dy[KIND](p, y, delta, g)
+    else:
+        return -loss_term_dp[KIND](p, y, delta, g)
 
 
 @always_inline
-def op_ls_elem_fwd(t: Int, a: Args):
-    """p0 prediction, p1 target, p2 terms. i0 kind, f0 delta (Huber).
+def op_ls_kind_fwd[KIND: Int](t: Int, a: Args):
+    """OP_LS_KIND_FWD + KIND: p0 prediction, p1 target, p2 terms; f0 delta (Huber, pos_weight, beta, margin).
     Thread t = element t."""
-    st(a.p2, t, loss_term(a.i0, ld(a.p0, t), ld(a.p1, t), a.f0))
+    st(a.p2, t, loss_term[KIND](ld(a.p0, t), ld(a.p1, t), a.f0))
 
 
 @always_inline
-def op_ls_elem_vjp(t: Int, a: Args):
-    """p0 prediction, p1 target, p2 upstream (the terms' gradient), p3
-    destination. i0 kind, i8 operand (0 prediction, 1 target), f0 delta.
+def op_ls_kind_vjp[KIND: Int, OPERAND: Int](t: Int, a: Args):
+    """OP_LS_KIND_DP + KIND (OPERAND 0, the prediction's gradient) and OP_LS_KIND_DY + KIND (OPERAND 1, the
+    target's): p0 prediction, p1 target, p2 upstream (the terms' gradient), p3 destination; f0 delta.
     Thread t = element t."""
     var p = ld(a.p0, t)
     var y = ld(a.p1, t)
     var g = ld(a.p2, t)
-    if a.i8 == 0:
-        st(a.p3, t, loss_term_dp(a.i0, p, y, a.f0, g))
+    comptime if OPERAND == 0:
+        st(a.p3, t, loss_term_dp[KIND](p, y, a.f0, g))
     else:
-        st(a.p3, t, loss_term_dy(a.i0, p, y, a.f0, g))
+        st(a.p3, t, loss_term_dy[KIND](p, y, a.f0, g))
 
 
 @always_inline
@@ -489,10 +499,12 @@ def op_ls_finish(t: Int, a: Args):
 
 @always_inline
 def apply_losses[OP: Int](t: Int, a: Args):
-    comptime if OP == OP_LS_ELEM_FWD:
-        op_ls_elem_fwd(t, a)
-    elif OP == OP_LS_ELEM_VJP:
-        op_ls_elem_vjp(t, a)
+    comptime if OP > OP_LS_KIND_FWD and OP < OP_LS_KIND_FWD + LS_KIND_SLOTS:
+        op_ls_kind_fwd[OP - OP_LS_KIND_FWD](t, a)
+    elif OP > OP_LS_KIND_DP and OP < OP_LS_KIND_DP + LS_KIND_SLOTS:
+        op_ls_kind_vjp[OP - OP_LS_KIND_DP, 0](t, a)
+    elif OP > OP_LS_KIND_DY and OP < OP_LS_KIND_DY + LS_KIND_SLOTS:
+        op_ls_kind_vjp[OP - OP_LS_KIND_DY, 1](t, a)
     elif OP == OP_LS_CE_FWD:
         op_ls_ce_fwd(t, a)
     elif OP == OP_LS_CE_VJP:

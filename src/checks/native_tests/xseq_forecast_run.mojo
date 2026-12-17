@@ -63,18 +63,18 @@ def run_case(unit: Int) raises:
         _ = info
         require(len(codes) == 2 and codes[0] == 2 and codes[1] == 1, "theta codes truncate toward zero")
     elif unit == 4:
-        forecast_run_croston_check_n(1)
-        forecast_run_croston_check_h(0)
+        forecast_run_croston_check_n(1, "CrostonSBA")
+        forecast_run_croston_check_h(0, "CrostonSBA.predict")
         try:
-            forecast_run_croston_check_n(0)
+            forecast_run_croston_check_n(0, "CrostonSBA")
             require(False, "empty series accepted")
         except problem:
-            _refuses(problem, "Croston: y must hold at least one observation per series")
+            _refuses(problem, "ValueError: CrostonSBA: y must hold at least one observation per series")
         try:
-            forecast_run_croston_check_h(-1)
+            forecast_run_croston_check_h(-1, "CrostonSBA.predict")
             require(False, "negative horizon accepted")
         except problem:
-            _refuses(problem, "Croston: h must be >= 0")
+            _refuses(problem, "ValueError: CrostonSBA.predict: h must be a whole number of at least 0, got -1")
     elif unit == 5:
         try:
             forecast_run_ets_check_n(3)

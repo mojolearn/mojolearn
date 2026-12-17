@@ -1,5 +1,5 @@
 {
-  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.image through the generic C function call (core/schema/functions/image.json). checks/oracle_fixtures has no image fixture (tools/oracle/endpoint_map.tsv names none for mojolearn.image), so expectations are the reference's docstring examples or the definition on exact inputs, by hand; refusals are the door's text with file:line.",
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.image through the generic C function call (core/schema/functions/image.json). The image oracle fixtures (checks/oracle_fixtures/image: map_coordinates, spline_filter, spline_filter1d and zoom, SciPy's float64 words, checked by checks/native_tests/oracle_image.mojo) are larger than a case carries, so expectations are the reference's docstring examples or the definition on exact inputs, by hand; refusals are the door's text with file:line.",
   "cases": [
     {
       "function": "image.resize",

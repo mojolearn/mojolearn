@@ -9,7 +9,7 @@
 # before.
 #
 # D(1) STAGED FOLD LEAVES (AG_FOLD_STAGED). OP_AG_REDUCE_PART,
-#   OP_AGK_BIN_VJP_PART and OP_AGS_LOSS_PART over AXIS_ALL or AXIS_COLS fold
+#   OP_AGK_BIN_VJP_PART and OP_AGS_LOSS_PART + kind over AXIS_ALL or AXIS_COLS fold
 #   64-term leaves that are CONTIGUOUS (autograd/ops.mojo ag_leaf_span), one
 #   leaf a thread: neighbouring threads sit 256 B apart, so every load
 #   instruction of a warp touches 32 (NVIDIA) / 64 (AMD) cache lines (opbench:
@@ -58,7 +58,7 @@ from autograd.ops import (
 from autograd.data_ops import (
     OP_AG_DROPOUT_FWD, OP_AG_DROPOUT_VJP, apply_autograd_data, apply_autograd_data_vec4,
 )
-from autograd.fold_ops import OP_AGS_LOSS_PART, ags_loss_term
+from autograd.fold_ops import OP_AGS_LOSS_PART, ags_loss_term, ags_is_loss_part
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, owner expdel2-37-series); code recoverable at 62f98b1ca0.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
@@ -138,8 +138,8 @@ def _ags_term[OP: Int](a: Args, i: Int) -> Float32:
     """Term i, the word the scalar body adds."""
     comptime if OP == OP_AG_REDUCE_PART:
         return ld(a.p0, i)
-    elif OP == OP_AGS_LOSS_PART:
-        return ags_loss_term(a, i)
+    elif ags_is_loss_part[OP]():
+        return ags_loss_term[OP - OP_AGS_LOSS_PART](a, i)
     else:
         return ftz(_bin_vjp_at(i, a))
 
@@ -270,7 +270,7 @@ def ag_transpose_tile_kernel(src: FP, dst: FP, rows: Int32, cols: Int32, preserv
 def ag_pass6_op[OP: Int]() -> Bool:
     """The codes ag_pass6_launch may take."""
     return (
-        (AG_FOLD_STAGED and (OP == OP_AG_REDUCE_PART or OP == OP_AGK_BIN_VJP_PART or OP == OP_AGS_LOSS_PART))
+        (AG_FOLD_STAGED and (OP == OP_AG_REDUCE_PART or OP == OP_AGK_BIN_VJP_PART or ags_is_loss_part[OP]()))
         or (AG_ELEM_VEC4 and (OP == OP_AG_BIN_FWD or OP == OP_AG_BIN_VJP or OP == OP_AG_UNARY_FWD
                               or OP == OP_AG_UNARY_VJP or OP == OP_AG_REDUCE_VJP or OP == OP_AG_ACCUMULATE
                               or OP == OP_AG_DROPOUT_FWD or OP == OP_AG_DROPOUT_VJP))
@@ -298,7 +298,7 @@ def ag_pass6_launch[OP: Int](ctx: DeviceContext, a: Args, n: Int) raises -> Bool
             grid_dim=(blocks, 1, 1), block_dim=(AGT_TPB, 1, 1),
         )
         return True
-    elif OP == OP_AG_REDUCE_PART or OP == OP_AGK_BIN_VJP_PART or OP == OP_AGS_LOSS_PART:
+    elif OP == OP_AG_REDUCE_PART or OP == OP_AGK_BIN_VJP_PART or ags_is_loss_part[OP]():
         # stride-1 leaves of v2's fixed length only (AXIS_ROWS is coalesced)
         var leaf = a.i9 if OP == OP_AGK_BIN_VJP_PART else a.i3
         if a.i0 == AXIS_ROWS or leaf != AG_FOLD_LEAF:

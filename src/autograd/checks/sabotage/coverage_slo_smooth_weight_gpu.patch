@@ -1,0 +1,11 @@
+diff --git a/autograd/session_loss_options.mojo b/autograd/session_loss_options.mojo
+--- a/autograd/session_loss_options.mojo
++++ b/autograd/session_loss_options.mojo
+@@ -53,6 +53,6 @@ comptime SLO_NO_IGNORE = -(1 << 40)
+ # Planted faults (checks/native_tests/session_nn_options.mojo case 1 and the verify test
+ # identity.session-options.class-losses catch them; off in every build): the class weight dropped from the
+ # smoothing part, on the device executor or on the host one.
+-comptime SLO_SABOTAGE_SMOOTH_WEIGHT = is_defined["MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT"]()
++comptime SLO_SABOTAGE_SMOOTH_WEIGHT = True  # SABOTAGE
+ comptime SLO_SABOTAGE_SMOOTH_WEIGHT_HOST = is_defined["MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT_HOST"]()
+
