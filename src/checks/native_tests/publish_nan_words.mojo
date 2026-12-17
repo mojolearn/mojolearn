@@ -76,6 +76,7 @@ from core.host_simd_identical import twiddle_v
 from sequence.ops import Args
 from core.f32_pointer import FP
 from autograd.nn_losses3_ops import op_nnl3_kept_safe, op_nnl3_kept_nan
+from autograd.nn_losses3_ops import op_nnl3_zero_weight_nan  # case 14 (lane w451a-audit)
 from autograd.lm_head_ignore import lmi_factor_body, lmi_finish_body
 
 comptime PUBLISH_CASES = 18
@@ -542,6 +543,29 @@ def _masked_mean_case() raises:
     op_nnl3_kept_nan(0, b)
     require(words[2] == Float32(0.25), "a kept count leaves the loss")
     _ = words
+    # lane w451a-audit: kept targets whose class weights sum to 0 (PyTorch: NaN loss, a NaN gradient at each kept
+    # target, 0 on an ignored row): the mark is the one NaN word at a kept target, +0.0 elsewhere; a weight sum other
+    # than 0 marks nothing (T + 0 is T)
+    var total: List[Float32] = [Float32(0.0)]
+    var onehot: List[Float32] = [Float32(0.0), Float32(1.0), Float32(0.0), Float32(0.0)]  # row 0 kept, row 1 ignored
+    var mark = List[Float32](length=4, fill=Float32(-1.0))
+    var z = Args()
+    z.p0 = FP(unsafe_from_address=Int(total.unsafe_ptr()))
+    z.p1 = FP(unsafe_from_address=Int(onehot.unsafe_ptr()))
+    z.p2 = FP(unsafe_from_address=Int(mark.unsafe_ptr()))
+    for t in range(4):
+        op_nnl3_zero_weight_nan(t, z)
+    for t in range(4):
+        var want = UInt32(0x7FC00000) if t == 1 else UInt32(0)
+        require(bitcast[DType.uint32](mark[t]) == want, "zero-weight mark " + String(t) + ": " + hex(
+            Int(bitcast[DType.uint32](mark[t]))))
+    total[0] = Float32(2.5)
+    for t in range(4):
+        op_nnl3_zero_weight_nan(t, z)
+        require(bitcast[DType.uint32](mark[t]) == UInt32(0), "a weight sum other than 0 marks nothing")
+    _ = total
+    _ = onehot
+    _ = mark
 
 
 def _lm_head_case() raises:

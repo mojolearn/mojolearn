@@ -91,6 +91,23 @@ def op_nnl3_kept_nan(t: Int, a: Args):
         a.p1.unsafe_store(0, bitcast[DType.float32](_NNL3_NAN_BITS))
 
 
+#: lane w451a-audit: kept targets whose class weights are all 0 (PyTorch's NaN loss and NaN gradients)
+comptime OP_NNL3_ZERO_WEIGHT_NAN = 7703
+
+
+@always_inline
+def op_nnl3_zero_weight_nan(t: Int, a: Args):
+    """p0 the weighted mean's denominator (one word: the kept targets' weight sum), p1 the one-hot of the KEPT targets
+    (N x C: 1.0 at a kept row's target, 0.0 elsewhere and on every ignored row), p2 the mark M (N x C): the one quiet
+    NaN word at a kept target when the weight sum is 0, else +0.0. Added to the loss target T, it makes PyTorch's
+    values when targets are kept but their weights sum to 0 (aten nll_loss: -w[t] / total_weight = 0 / 0 at each kept
+    target): the loss NaN and a NaN gradient at each kept target (`nll_dp` reads it: y != 0), which log_softmax's
+    backward spreads over the row, while an ignored row keeps its zero gradient. A weight sum other than 0 writes
+    +0.0 everywhere: T + 0 is T. One thread an element; a constant, never a computed NaN."""
+    var nan_here = a.p0.unsafe_load(0) == Float32(0.0) and a.p1.unsafe_load(t) != Float32(0.0)
+    a.p2.unsafe_store(t, bitcast[DType.float32](_NNL3_NAN_BITS) if nan_here else Float32(0.0))
+
+
 @always_inline
 def apply_nn_losses3[OP: Int](t: Int, a: Args):
     comptime if OP == OP_NNL3_IGNORE_REMAP:
@@ -99,3 +116,5 @@ def apply_nn_losses3[OP: Int](t: Int, a: Args):
         op_nnl3_kept_safe(t, a)
     elif OP == OP_NNL3_KEPT_NAN:
         op_nnl3_kept_nan(t, a)
+    elif OP == OP_NNL3_ZERO_WEIGHT_NAN:
+        op_nnl3_zero_weight_nan(t, a)

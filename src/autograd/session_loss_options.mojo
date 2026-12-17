@@ -21,7 +21,8 @@ THE CLASS LOSS (slo_class_loss), torch.nn.functional.nll_loss / cross_entropy wi
 (torch: (1 - eps) nll_loss(weight, ignore_index) + eps / C * smooth, smooth_i = -sum_c w[c] logp[i, c] masked at
 the ignored rows, the weighted mean divided by the kept targets' weights for both parts: aten LossNLL.cpp
 cross_entropy_loss_label_smoothing). Every target is ignored -> 'mean' is NaN with zero gradients, torch's values
-(autograd/nn_losses3.mojo nn_mean_over_kept). The
+(autograd/nn_losses3.mojo nn_mean_over_kept). Targets kept but weighted 0 in all -> 'mean' is NaN with a NaN
+gradient at each kept target and zero on the ignored rows, torch's values (OP_NNL3_ZERO_WEIGHT_NAN's mark). The
 gradient reaches logp only (T is a constant: the weight is detached, as torch gives none to a loss weight).
 
 ADMISSION of the targets costs no launch and no wait (AGENTS.md "No refactor adds cost on a hot path"): the
@@ -48,6 +49,7 @@ from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN, 
 from autograd.loss_ops import LS_BCE_LOGITS
 from autograd.nn_losses import LS_NLL
 from autograd.nn_losses3 import nn_mean_over_kept
+from autograd.nn_losses3_ops import OP_NNL3_ZERO_WEIGHT_NAN  # lane w451a-audit: kept targets of weight sum 0
 from autograd.embedding_ops import embedding_check_words, embedding_first_bad
 from autograd.session_ops_extra_ops import OP_SOX_IDS_KEEP, OP_SOX_ONE_HOT_IGNORE, OP_SOX_CODES_IDS
 from checks.numerics import identical_div
@@ -198,14 +200,32 @@ def slo_class_loss[E: Exec](
         if reduction == REDUCTION_SUM:
             return total
         var denom = tape.sum(ex, tape.multiply(ex, tape.sum(ex, W, AXIS_COLS), pw.value()))
-        return tape.divide(ex, total, denom)
-    var summed = tape.loss_reduced(ex, logp, T, LS_NLL, Float32(1), False, False)
+        # lane w451a-audit: a denominator of 0 (every position ignored or weighted 0) gives the loss NaN as the one
+        # word and zero gradients, as the unweighted mean (was tape.divide: 0 / 0 and 0 * inf, the hardware's NaN words
+        # in the loss and in every gradient)
+        return nn_mean_over_kept(tape, ex, total, denom)
     if reduction == REDUCTION_SUM:
-        return summed
+        return tape.loss_reduced(ex, logp, T, LS_NLL, Float32(1), False, False)
     if reduction != REDUCTION_MEAN:
         raise Error("ValueError: ops: reduction must be 'mean', 'sum' or 'none'")
+    var weight_sum = tape.sum(ex, W)
+    if w_row:
+        # lane w451a-audit: targets KEPT whose class weights sum to 0 give PyTorch's values, the loss NaN and a NaN
+        # gradient at each kept target (aten nll_loss: -w[t] / total_weight = 0 / 0), an ignored row still 0: the
+        # mark of OP_NNL3_ZERO_WEIGHT_NAN (the one NaN word there, +0.0 everywhere else) is added to the target. The
+        # lane returned zero gradients. Without class weights the sum is the kept count: 0 only when every target is
+        # ignored, which `nn_mean_over_kept` answers (zero gradients, as PyTorch's). Cost: two N x C launches, only
+        # for a weighted 'mean'
+        var mark = tape.reserve(ex, N * C)
+        var m = Args()
+        m.p0 = tape.value_of(ex, weight_sum)
+        m.p1 = tape.value_of(ex, y)
+        m.p2 = mark
+        ex.launch[OP_NNL3_ZERO_WEIGHT_NAN](m, N * C)
+        T = tape.add(ex, T, tape.variable(ex, mark, N, C, False))
+    var summed = tape.loss_reduced(ex, logp, T, LS_NLL, Float32(1), False, False)
     # every target ignored: PyTorch's NaN loss and zero gradients (was 0 / 0 and 0 * inf NaN words in every gradient)
-    return nn_mean_over_kept(tape, ex, summed, tape.sum(ex, W))
+    return nn_mean_over_kept(tape, ex, summed, weight_sum)
 
 
 def slo_soft_cross_entropy[E: Exec](
