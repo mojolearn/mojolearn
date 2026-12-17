@@ -482,7 +482,9 @@ def _hand(which: Int) raises:
         else:
             mi_put_u64(blob, 56 + 8, UInt64(2), False)  # order (2, 2, 1)
         try:
-            _ = _like_read(blob)
+            # the admission alone (mi_label_layout of such an order would write past its volume)
+            _ = _like_of(Int(blob.unsafe_ptr()), len(blob), String("write_nifti"))
+            _ = len(blob)
             require(False, "a like field whose order is not a permutation of 0, 1, 2 was taken")
         except error:
             require(_said("like is the MedicalImage", error), "like order: " + String(error))
