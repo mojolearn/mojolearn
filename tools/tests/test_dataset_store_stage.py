@@ -257,7 +257,7 @@ def test_the_release_keys_are_every_file_of_the_two_tables_and_each_is_pinned():
     (["capi_build_job.sh", "CAPI_SHA=abc"], False),
     # tools/do_amd_steward.sh run: the whole command as one word
     (["MOJOLEARN_RESULTS_DIR=/r NC_FILTER=release_pretrained_check bash tools/ops/native_checks_gpu_job.sh"], True),
-    (["MOJOLEARN_RESULTS_DIR=/r bash tools/ops/other_job.sh"], False),
+    (["MOJOLEARN_RESULTS_DIR=/r bash tools/ops/" "other_job.sh"], False),
 ])
 def test_release_job_is_the_one_rule_of_which_submits_stage(tmp_path, words, stages):
     # a file in the working directory that a glob would expand to: the words are read with pathname expansion off

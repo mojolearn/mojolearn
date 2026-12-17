@@ -107,7 +107,9 @@ def test_a_script_behind_a_root_variable_is_read(tmp_path):
         "tools/ops/job.sh": 'bash "$ROOT/%s" > "$J/x.log" 2>&1\n' % GONE,
         "tools/run_checks.sh": '"$mojo_bin" run -D X=1 -I "$repo/src" -I "$repo" "$repo/%s" > "$out/a.log"\n'
                                % gone_mojo,
+        "src/pkg/live.mojo": "def f():\n    pass\n",
         "tools/ok.sh": 'bash "${ROOT}/%s"\n' % LIVE,
+        "tools/elsewhere.sh": 'bash "$ORG_WT/%s" "$ML_WT"\n' % GONE,  # another checkout's script
         "tools/sourced.sh": 'printf x > "$tree/%s"\n' % GONE,  # written by a test, not run: no runner word
     }
     r = run(tree(tmp_path, files))

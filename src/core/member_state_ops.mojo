@@ -755,7 +755,7 @@ def _seed_cloned(entry: MemberStatePtr, name: String) raises -> Bool:
     return False
 
 
-def _seed_per_fit(entry: MemberStatePtr) -> Bool:
+def _seed_per_fit(entry: MemberStatePtr) raises -> Bool:
     """Whether the state is a search (GridSearchCV, RandomizedSearchCV, the halving searches, the cross-validation
     functions' carrier) over a PLAIN estimator: every fit of that estimator draws its own seed at the search's fit
     admission (model_selection/meta_admit_search.mojo `_seeded_fits`, core/seed_stream.mojo EVERY FIT DRAWS), so
