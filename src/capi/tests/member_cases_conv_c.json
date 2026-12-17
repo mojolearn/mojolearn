@@ -51034,8 +51034,8 @@
      ],
      "refusal": {
       "contains": [
-       "ValueError",
-       "fit before solve"
+       "NotFittedError",
+       "before using solve"
       ]
      }
     },

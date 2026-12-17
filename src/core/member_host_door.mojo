@@ -2635,7 +2635,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
                 fitted_n = member_host_shape(plan, call.state, mask, record.kind, record.fitted_shape)[0]
             except error:
                 if operation == MEMBER_OP_PREDICT and String(error).startswith("NotFittedError"):
-                    raise Error("ValueError: mojolearn Cholesky: call fit before solve")
+                    raise Error("NotFittedError: This Cholesky instance is not fitted yet. Call 'fit' with "
+                                + "appropriate arguments before using solve.")
                 raise error^
         member_host_admit_settings(plan.family, record.kind, operation, call.x, est, record.words,
                                    record.precomputed, plan.route.mode, fitted_n)
