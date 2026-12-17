@@ -71,6 +71,33 @@ and the ROCm HIP runtime (`libamdhip64`, ROCm 6 or 7). The `torch` extra on AMD 
 build, which needs ROCm 7. To use PyTorch and Mojolearn in one process on AMD, import Mojolearn first;
 see [the adapters guide](user_guide/framework_adapters.md#install) for the other order.
 
+(the-fast-libraries)=
+## The `fast` libraries
+
+On NVIDIA and Apple GPUs, the `fast` libraries ship compressed in one file and are unpacked the first time a
+`fast` library is loaded (`MOJOLEARN_NUMERIC_MODE=fast`, or `MOJOLEARN_LIB_NAME` naming a `fast` library). This
+takes a second or two and needs disk space for the unpacked libraries; later imports only check that they are
+there. `identical` and the CPU never use them. Every unpacked file is checked against the digest the package
+records, and several processes starting at once unpack them only once.
+
+Where they are unpacked:
+
+- into the package's own `lib/` directory when it is writable; `pip uninstall` removes them with the package;
+- otherwise into a per-user cache, `~/.cache/mojolearn` on Linux (`$XDG_CACHE_HOME/mojolearn` when that is set) or
+  `~/Library/Caches/mojolearn` on macOS; `pip uninstall` leaves this one directory, which you can delete at any time;
+- into `MOJOLEARN_FAST_DIR` instead, when you set it.
+
+For a read-only installation or a container image, unpack them once ahead of time:
+
+```sh
+mojolearn unpack-fast                              # into the package, or the per-user cache
+mojolearn unpack-fast --dir /opt/mojolearn-fast    # then set MOJOLEARN_FAST_DIR=/opt/mojolearn-fast
+mojolearn unpack-fast --check                      # also re-read every unpacked file
+```
+
+Unpacking needs Python's `lzma` module, which the python.org, conda, Homebrew and Linux distribution builds of
+Python include. The library archives for the other languages carry the `fast` libraries unpacked.
+
 ## Check your machine
 
 ```sh
