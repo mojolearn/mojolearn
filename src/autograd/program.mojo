@@ -45,7 +45,6 @@ install included.
 """
 from autograd.rankn import RN_MAX_RANK, ShapeN
 from autograd.rankn_api import rn_dims, rn_shape
-from core.checked_size import checked_count
 
 # The description's record version (the first extension word of a saved program).
 # Version 2 (lane ag-program-embedding) adds one kind word per input after
@@ -341,12 +340,9 @@ struct _Reader(Movable):
         var dims = List[Int](capacity=nd)
         for _ in range(nd):  # small-loop(ndim: tensor rank, at most 8): shape words, no data
             dims.append(self.take(xi, what))
-        var shape = rn_shape(dims, what)
-        # lane w464 (2026-12-17): the element count of a saved shape cannot wrap (a training checkpoint compares it
-        # with the values its layout holds; a wrapped count matched while the dims named far more, and the program
-        # then indexed its tensors by those dims). Once per saved shape, at load; rn_shape keeps its own words first.
-        _ = checked_count(dims, "a saved program shape")
-        return shape
+        # lane w464a (2026-12-17): rn_shape refuses a product that wraps (the one check of a saved shape's count: a
+        # training checkpoint compares it with the values its layout holds)
+        return rn_shape(dims, what)
 
 
 def program_from_words(xi: List[Int64], xf: List[Float32], what: String) raises -> OpsProgram:

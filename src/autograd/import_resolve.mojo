@@ -28,7 +28,16 @@ with no shape rule named, for the lowering to report with its own refusals."""
 
 from std.memory import bitcast
 
-from core.checked_size import checked_count
+from core.checked_size import checked_add, checked_count, checked_mul
+
+# lane w464a (2026-12-17): the folded integers a resolution may hold. Folding is an optimisation (the lowering computes
+# an unfolded ConstantOfShape, Expand, Bernoulli or operator on the executor), so a fold whose result is far larger than
+# the model's own bytes is left unfolded instead of being made from a few bytes of description (a ConstantOfShape of
+# (10**12,) in a 100-byte file). The room is the model's bytes (every buffer the reader holds) plus FOLD_FLOOR_WORDS, so
+# no model of any size is refused for its size; shape vectors (FOLD_SHAPE_WORDS or fewer integers: what Shape and Size
+# give) are always kept, which bounds them by the node count.
+comptime FOLD_FLOOR_WORDS = 1 << 24
+comptime FOLD_SHAPE_WORDS = 64
 from autograd.import_einsum import einsum_out_shape, einsum_spec
 from autograd.import_reader import (
     AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I64,
@@ -81,6 +90,8 @@ struct RCtx(Movable):
     # lane onnx-ops-5: the outputs of Bernoulli nodes that sample (a `seed` attribute and probabilities that are
     # not statically 0 or 1): their probabilities are data, not description
     var bern_sampled: Dict[Int, Bool]
+    # lane w464a: the integers still foldable (FOLD_FLOOR_WORDS plus the model's bytes, set by `_resolve`)
+    var fold_room: Int
 
     def __init__(out self):
         self.s_slot = Dict[Int, Int]()
@@ -92,6 +103,11 @@ struct RCtx(Movable):
         self.f_vals = List[List[Int]]()
         self.has_nms = False
         self.bern_sampled = Dict[Int, Bool]()
+        self.fold_room = FOLD_FLOOR_WORDS
+
+    def can_fold(self, count: Int) -> Bool:
+        """A fold of `count` integers fits the room left (asked once per node, before the fold is made)."""
+        return count <= self.fold_room
 
     def has(self, name: Int) -> Bool:
         return name in self.s_slot
@@ -401,7 +417,7 @@ def _r_binary(mut c: RCtx, g: OnnxGraph, n: GNode, op: String) raises -> List[RO
         all_ok = all_ok and v.ok
         vals.append(v^)
     var folded = MaybeInts(False, List[Int]())
-    if _is_fold_bin(op) and all_ok:
+    if _is_fold_bin(op) and all_ok and c.can_fold(_numel(out_shape)):
         var acc = _bcast_values(vals[0].v, shapes[0], out_shape)
         for j in range(1, len(ins)):  # cpu-route: model file parsing (the operands)
             var other = _bcast_values(vals[j].v, shapes[j], out_shape)
@@ -431,7 +447,7 @@ def _r_where(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var va = c.maybe_ints(g, a)
     var vb = c.maybe_ints(g, b)
     var folded = MaybeInts(False, List[Int]())
-    if vc.ok and va.ok and vb.ok:
+    if vc.ok and va.ok and vb.ok and c.can_fold(_numel(out_shape)):
         var xc = _bcast_values(vc.v, shapes[0], out_shape)
         var xa = _bcast_values(va.v, shapes[1], out_shape)
         var xb = _bcast_values(vb.v, shapes[2], out_shape)
@@ -688,7 +704,7 @@ def _r_expand(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var out = _bcast2(sx, target)
     var v = c.maybe_ints(g, x)
     var folded = MaybeInts(False, List[Int]())
-    if v.ok:
+    if v.ok and c.can_fold(_numel(out)):
         folded = MaybeInts(True, _bcast_values(v.v, sx, out))
     var res = List[ROut]()
     res.append(_outf(out, c.dtype(x), folded))
@@ -725,7 +741,7 @@ def _r_concat(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var out = shapes[0].copy()
     var tot = 0
     for j in range(len(shapes)):  # cpu-route: model file parsing (the operands)
-        tot += shapes[j][ax]
+        tot = checked_add(tot, shapes[j][ax], "an ONNX Concat's axis")  # lane w464a: the sum cannot wrap
     out[ax] = tot
     var all_ok = True
     var vals = List[MaybeInts]()
@@ -1074,7 +1090,7 @@ def _r_constant_of_shape(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROu
     var is_t = k >= 0 and n.attrs[k].kind == AK_TENSOR
     var dt = n.attrs[k].tensors[0].dtype if is_t else DT_F32
     var folded = MaybeInts(False, List[Int]())
-    if is_t and is_int_dtype(dt):
+    if is_t and is_int_dtype(dt) and c.can_fold(_numel(shape)):
         folded.ok = True
         if len(n.attrs[k].tensors[0].ints) > 0:
             var first = n.attrs[k].tensors[0].ints[0]
@@ -1108,8 +1124,24 @@ def _r_range(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var d0 = d.v[0]
     if d0 == 0:
         raise Error("Range delta 0")
-    var count = max(_ceil_div(b0 - a0, d0), 0)
-    var vals = List[Int]()
+    # lane w464a (2026-12-17): the count max(ceil((b0 - a0) / d0), 0) in unsigned words, so `b0 - a0` cannot wrap (the
+    # same count as before whenever it did not); an integer Range is folded (the lowering computes only float ones),
+    # so one longer than the room for folded values is refused before it is made, never allocated from a few bytes
+    var span = UInt64(0)
+    var step = UInt64(0)
+    if d0 > 0 and b0 > a0:
+        span = UInt64(b0) - UInt64(a0)
+        step = UInt64(d0)
+    elif d0 < 0 and b0 < a0:
+        span = UInt64(a0) - UInt64(b0)
+        step = UInt64(0) - UInt64(d0)
+    var whole = span // step if step != 0 else UInt64(0)
+    if step != 0 and span % step != 0:
+        whole += 1
+    if whole > UInt64(c.fold_room):
+        raise Error("Range of " + String(whole) + " integer values is longer than the model's folded values can hold")
+    var count = Int(whole)
+    var vals = List[Int](capacity=count)
     for i in range(count):  # cpu-route: model file parsing (folded shape integers)
         vals.append(a0 + i * d0)
     var dims = List[Int]()
@@ -1332,7 +1364,7 @@ def _r_bernoulli(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
                     + "constants of all zeros or all ones, or when it has a seed attribute: a draw from "
                     + "Mojolearn's counter-based stream)")
     var folded = MaybeInts(False, List[Int]())
-    if is_int_dtype(dt):
+    if is_int_dtype(dt) and c.can_fold(_numel(s)):
         folded.ok = True
         folded.v = List[Int](length=_numel(s), fill=v)
     var res = List[ROut]()
@@ -1678,7 +1710,7 @@ def _r_tile(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     for i in range(len(s)):  # cpu-route: model file parsing (one per axis)
         if reps[i] < 0:
             raise Error("negative repeat in " + fmt_tuple(reps))
-        out.append(s[i] * reps[i])
+        out.append(checked_mul(s[i], reps[i], "an ONNX Tile's output shape"))  # lane w464a: cannot wrap
     var res = List[ROut]()
     res.append(_out(out, c.dtype(_in(n, 0))))
     return res^
@@ -1932,6 +1964,10 @@ struct _RProblem(Copyable, Movable):
 def _resolve(g: OnnxGraph, gnames: List[Int], gdims: List[List[Int]], mut c: RCtx,
              mut no_rule: List[Int], mut problems: List[_RProblem]) raises:
     """importers/_graph.py resolve over the handle's graph."""
+    # lane w464a: the room for folded integers follows the model's bytes (see FOLD_FLOOR_WORDS)
+    c.fold_room = FOLD_FLOOR_WORDS
+    for b in range(len(g.buf_size)):  # driver-loop: over the model's buffers (the file and its external data)
+        c.fold_room += max(g.buf_size[b], 0)
     var given = Dict[Int, Int]()
     for i in range(len(gnames)):  # cpu-route: model file parsing (the shapes argument)
         given[gnames[i]] = i
@@ -2009,7 +2045,11 @@ def _resolve(g: OnnxGraph, gnames: List[Int], gdims: List[List[Int]], mut c: RCt
                 continue
             c.set(name, outs[k].shape, outs[k].dtype)
             if outs[k].has_f:
-                c.set_f(name, outs[k].f)
+                # lane w464a: kept while the room lasts (shape vectors always); else left for the executor
+                var cnt = len(outs[k].f)
+                if cnt <= c.fold_room or cnt <= FOLD_SHAPE_WORDS:
+                    c.fold_room = max(c.fold_room - cnt, 0)
+                    c.set_f(name, outs[k].f)
     for i in range(len(g.outputs)):  # cpu-route: model file parsing (graph outputs)
         var name = g.outputs[i].name
         if not c.has(name):
@@ -2049,7 +2089,7 @@ def onnx_resolve(h: Int, names: List[String], flat: List[Int]) raises -> OnnxRes
             raise Error("onnx_resolve: the shapes argument is shorter than its ranks")
         var rank = flat[pos]
         pos += 1
-        if rank < 0 or pos + rank > len(flat):
+        if rank < 0 or rank > len(flat) - pos:  # lane w464a: pos + rank could wrap
             raise Error("onnx_resolve: the shapes argument is shorter than its ranks")
         var dims = List[Int]()
         for _ in range(rank):  # cpu-route: model file parsing (one per axis)

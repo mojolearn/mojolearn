@@ -33,6 +33,8 @@ DIGITS. `digits` (tokenizer/impl/pretokenize.mojo DIGITS_*) is a
 tokenizer.json's `Digits` step before the cut, applied to every segment.
 """
 
+from std.builtin.sort import sort
+
 from tokenizer.impl.bpe import bpe_append
 from tokenizer.impl.pretokenize import pretokenize_pattern, DIGITS_NONE
 from tokenizer.impl.ranks import RankTable
@@ -93,7 +95,14 @@ struct VocabTokenizer(Movable):
     var n_always: Int
     """How many added tokens are matched in every text."""
     var added_of: List[Int]
-    """id -> index into the specials, or -1; length `n_vocab()`."""
+    """id -> index into the specials, or -1, for the ids below `n_dense`; then the `n_far` added ids at or past
+    `n_dense`, ascending, then their indices into the specials (`added_far`). Its size follows the number of tokens
+    given (lane w464a, 2026-12-17: a dense table to the largest added id let an id near 2**31 in a few bytes of a
+    tokenizer.json make a table of 16 GB); real files whose added ids follow the vocabulary keep every id dense."""
+    var n_dense: Int
+    var n_far: Int
+    var top: Int
+    """One past the largest id of the vocabulary and the added tokens (`n_vocab()`)."""
     var sp_first: List[Int]
     """257 bucket starts into `sp_by_first` (`first_byte_buckets`)."""
     var sp_by_first: List[Int]
@@ -115,6 +124,9 @@ struct VocabTokenizer(Movable):
         self.sp_special = List[Int]()
         self.n_always = 0
         self.added_of = List[Int]()
+        self.n_dense = 0
+        self.n_far = 0
+        self.top = 0
         self.sp_first = List[Int](length=257, fill=0)
         self.sp_by_first = List[Int]()
 
@@ -139,8 +151,8 @@ struct VocabTokenizer(Movable):
                 )
             # lane w464 (2026-12-17): two compares per added token, at construction. The contents lie inside the
             # bytes given (they are copied from `arena` below), and an id is below 2**31, the id range of the
-            # vocabulary reader (tokenizer/bpe_model.mojo "model.vocab has an id of 2^31 or more"): the id table
-            # below runs to the largest id, and an id of 2**63 - 1 wrapped `id + 1` and was written past it
+            # vocabulary reader (tokenizer/bpe_model.mojo "model.vocab has an id of 2^31 or more"): `id + 1` below
+            # cannot wrap, and a far id packs above its index in one word (lane w464a)
             if lengths[k] > len(arena) - at:
                 raise Error("ValueError: added token " + String(k) + "'s content runs past the token bytes given")
             if ids[k] >= 2147483648:
@@ -160,11 +172,20 @@ struct VocabTokenizer(Movable):
         for k in range(n):
             if ids[k] + 1 > top:
                 top = ids[k] + 1
-        self.added_of = List[Int](length=top, fill=-1)
+        # lane w464a (2026-12-17): the dense part runs to the vocabulary's size plus the number of added tokens (every
+        # id of a file whose added ids follow its vocabulary, holes included); an id past it is kept in the sorted
+        # far part, so the table's size follows the tokens given and not the largest id
+        var dense = min(top, self.ranks.n_tokens() + n)
+        self.top = top
+        self.n_dense = dense
+        self.added_of = List[Int](length=dense, fill=-1)
+        var far = List[Int]()
         var firsts = List[Int](capacity=n)
         for r in range(n):
             var k = order[r]
-            if self.added_of[ids[k]] >= 0:
+            if ids[k] >= dense:
+                far.append((ids[k] << 32) | r)  # the id (below 2**31) above, its index (below 2**32) below
+            elif self.added_of[ids[k]] >= 0:
                 raise Error(
                     "ValueError: two added tokens share id " + String(ids[k])
                 )
@@ -178,15 +199,41 @@ struct VocabTokenizer(Movable):
             for i in range(lengths[k]):
                 self.sp_arena.append(arena[offs[k] + i])
             firsts.append(Int(arena[offs[k]]))
-            self.added_of[ids[k]] = r
+            if ids[k] < dense:
+                self.added_of[ids[k]] = r
+        sort(far)
+        self.n_far = len(far)
+        for j in range(len(far)):  # small-loop(the added tokens past the dense part, once per load)
+            if j > 0 and (far[j] >> 32) == (far[j - 1] >> 32):
+                raise Error("ValueError: two added tokens share id " + String(far[j] >> 32))
+            self.added_of.append(far[j] >> 32)
+        for j in range(len(far)):  # small-loop(the added tokens past the dense part, once per load)
+            self.added_of.append(far[j] & 0xFFFFFFFF)
         first_byte_buckets(firsts, self.sp_first, self.sp_by_first)
+
+    def added_far(self, id: Int) -> Int:
+        """The index into the specials of an added id at or past `n_dense`, or -1: a binary search of the far part,
+        asked only by decode for an id past the dense part (the ids of the vocabulary and the added tokens that follow
+        it never come here)."""
+        var lo = 0
+        var hi = self.n_far
+        while lo < hi:  # small-loop(a binary search of the far added ids)
+            var mid = (lo + hi) // 2
+            var got = self.added_of[self.n_dense + mid]
+            if got == id:
+                return self.added_of[self.n_dense + self.n_far + mid]
+            if got < id:
+                lo = mid + 1
+            else:
+                hi = mid
+        return -1
 
     def n_ranks(self) -> Int:
         return self.ranks.n_tokens()
 
     def n_vocab(self) -> Int:
-        if len(self.added_of) > self.ranks.n_tokens():
-            return len(self.added_of)
+        if self.top > self.ranks.n_tokens():
+            return self.top
         return self.ranks.n_tokens()
 
     def max_token_bytes(self) -> Int:
@@ -262,7 +309,7 @@ struct VocabTokenizer(Movable):
         return pretokenize_pattern(text, self.classes, self.pattern, self.digits)
 
     def append_decoded(self, mut out: List[UInt8], id: Int, k: Int) raises:
-        if id >= 0 and id < len(self.added_of) and self.added_of[id] >= 0:
+        if id >= 0 and id < self.n_dense and self.added_of[id] >= 0:
             var r = self.added_of[id]
             var at = self.sp_offset[r]
             for i in range(self.sp_length[r]):
@@ -271,6 +318,14 @@ struct VocabTokenizer(Movable):
             self.ranks.append_token_bytes(out, id)
         elif id < 0:
             raise Error("ValueError: id " + String(id) + " at position " + String(k) + " is negative")
+        elif self.n_far > 0:
+            # an id past the dense part (n_dense is at least the vocabulary's size): one of the far added ids, or
+            # nothing (lane w464a; a tokenizer with no far id never comes here)
+            var r = self.added_far(id)
+            if r >= 0:
+                var at = self.sp_offset[r]
+                for i in range(self.sp_length[r]):
+                    out.append(self.sp_arena[at + i])
         # else: an id with no token (a hole of the table) or past it (a model has more output rows than tokens:
         # the output rows padded to a round count) renders nothing, as Hugging Face's decode skips it, so generated ids always
         # decode
