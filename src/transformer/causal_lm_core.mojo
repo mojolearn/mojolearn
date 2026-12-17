@@ -2936,9 +2936,13 @@ def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray],
     var f = _CkFields(fields^)
     var schema = f.text(String("schema"))
     if schema != CAUSAL_CHECKPOINT_SCHEMA_V2:
-        raise Error("generation: unsupported checkpoint schema")
+        raise Error("generation: unsupported checkpoint schema '" + schema + "': this version resumes only '"
+                    + CAUSAL_CHECKPOINT_SCHEMA_V2 + "' checkpoints (an earlier version's checkpoint was sampled by a"
+                    + " sampler this version no longer has; generate again from its prompt)")
     if not f.has(String("sampling_policy")) or f.text(String("sampling_policy")) != CAUSAL_SAMPLING_POLICY_V2:
-        raise Error("generation: unsupported checkpoint sampling policy")
+        var given = f.text(String("sampling_policy")) if f.has(String("sampling_policy")) else String("none")
+        raise Error("generation: unsupported checkpoint sampling policy '" + given + "': this version samples with '"
+                    + CAUSAL_SAMPLING_POLICY_V2 + "' only (generate again from the checkpoint's prompt)")
     var policy = String(CAUSAL_SAMPLING_POLICY_V2)
     var model = f.text(String("model"))
     if model != causal_core_digest(m):
