@@ -667,6 +667,26 @@ def method_doc(m):
     return text + method_forms_doc(m)
 
 
+def method_value_help(m, indent="            "):
+    """(2026-12-16) The help lines below a method's H1 line: each keyword with its text, type and default
+    (`param_doc`), each output with its text (the schema's param and output "doc"), as `help obj.method` shows
+    them; comment lines of at most 120 characters. [] when none carries a text."""
+    texts = ["%s: %s" % (p["name"], param_doc((), (), p)) for p in m.get("params") or [] if p.get("doc")]
+    texts += ["Returns %s: %s" % (o["name"], doc_line(o["doc"])) for o in m.get("outputs") or [] if o.get("doc")]
+    lines = []
+    for text in texts:  # driver-loop: over the method's documented values (generation time)
+        line = ""
+        for word in text.split(" "):
+            if line and len(indent) + 4 + len(line) + 1 + len(word) > 120:
+                lines.append("%s%%   %s" % (indent, line))
+                line = "  " + word
+            else:
+                line = (line + " " + word) if line else word
+        if line:
+            lines.append("%s%%   %s" % (indent, line))
+    return lines
+
+
 def method_forms_doc(m):
     """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in MATLAB's words."""
     extra = ""
@@ -785,8 +805,9 @@ def estimator_file(e):
             continue
         lines += ["        function varargout = %s(obj, varargin)" % mname,
                   "            %%%s  %s%s" % (mname.upper(), method_doc(m), core_note(method_source(m), mname,
-                                                                                    m["name"])),
-                  "            [varargout{1:max(nargout, 1)}] = obj.apply_method('%s', varargin{:});" % m["name"],
+                                                                                    m["name"]))]
+        lines += method_value_help(m)  # (2026-12-16) its keywords' and outputs' texts, in its help
+        lines += ["            [varargout{1:max(nargout, 1)}] = obj.apply_method('%s', varargin{:});" % m["name"],
                   "        end"]
         if m["protocol"] == "contains":
             # (audit matlab-mojo: Python's `key in obj` keeps its core name, `contains`; MATLAB's containers.Map word

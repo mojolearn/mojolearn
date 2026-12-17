@@ -139,6 +139,17 @@ METHOD_DOCS = {
 # method has its own "doc" or a standard name, gen_member_schema.py `check_method` refuses any other)
 
 
+def output_doc_lines(m, indent="        "):
+    """The Returns entries of a method's outputs that carry their own text (the schema's output "doc", 2026-12-16):
+    "name : dtype" and the text below it, one entry per output; [] when no output carries one."""
+    out = []
+    for o in m.get("outputs") or ():  # driver-loop: over the method's outputs (generation time)
+        if o.get("doc"):
+            out.append("%s%s : %s" % (indent, o["name"], o.get("dtype") or o.get("kind_word") or "value"))
+            out += wrap(o["doc"], indent + "    ")
+    return out
+
+
 def method_lead(m, public):
     """The first paragraph of a method's docstring: the method's own text (the schema's method "doc"), else the text
     of its standard name (METHOD_DOCS; the generator refuses a method with neither)."""
@@ -1740,10 +1751,15 @@ def method_lines(e, m):
                 "rows."]
     elif cform == "result" and len(outs) > 1:
         doc += ["        tuple (%s)" % ", ".join(outs), "            Also readable by name (`result.%s`)." % outs[0]]
+        doc += output_doc_lines(m)  # (2026-12-16) each output's own text, by name
     elif cform == "result":
-        doc += ["        %s" % (outs[0] if outs else "array of shape %s" % m["output"].get("shape"))]
+        doc += output_doc_lines(m) or [
+            "        %s" % (outs[0] if outs else "array of shape %s" % m["output"].get("shape"))]
     else:
         doc += ["        array of shape %s" % m["output"]["shape"]]
+        own = [o["doc"] for o in m.get("outputs") or () if o.get("doc")]
+        if len(own) == 1:
+            doc += wrap(own[0], "            ")  # (2026-12-16) the one output's own text
     if m.get("output_key"):
         doc += ["            Returned as a dict with the one key %r." % m["output_key"]]
     head = doc_head(doc, 8, public)  # (lane thin6-core, item 4: registered rows while the doc table is active)
@@ -2022,6 +2038,9 @@ def block_method_lines(e, m):
         for p in m.get("params", []):
             doc.append("        %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             doc += wrap(p.get("doc", ""), "            ")
+    if output_doc_lines(m):
+        # (2026-12-16) what the method answers: each output's own text (the schema's output "doc")
+        doc += ["", "        Returns", "        -------"] + output_doc_lines(m)
     head = doc_head(doc, 8, public)  # (lane thin6-core, item 4: registered rows while the doc table is active)
     pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
     if pa and pa.get("form") in ("dict_of", "list", "namespace"):  # (lane thin4-core D1 c: "scalar" deleted)

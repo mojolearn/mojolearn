@@ -944,6 +944,17 @@ def estimator_doc_body(e):
     return "\n".join(head + kws + tail)
 
 
+def method_value_docs(m):
+    """(2026-12-16) A method's keyword and output lines for the model's "# Methods" list: "- keyword `name` (default
+    ...): text" for each keyword with a text, "- returns `name`: text" for each output with one (the schema's param
+    and output "doc"); [] for none."""
+    mp = _plan_of(m)
+    return (["- keyword `%s` (%s): %s" % (keyword(p["name"]), default_doc(p), doc_line(p["doc"]))
+             for p in mp.get("params") or [] if p.get("doc")]
+            + ["- returns `%s`: %s" % (o["name"], doc_line(o["doc"]))
+               for o in mp.get("outputs") or [] if o.get("doc")])
+
+
 def estimator_doc_parts(e):
     """The docstring's lines in three parts (lane thin4-g2, docs once): the lines up to and with "# Keywords" (none
     without keywords: then every line is in `head`), one line per keyword ("- `name` (default ...): doc ..."), and the
@@ -974,11 +985,13 @@ def estimator_doc_parts(e):
     shown_methods = [m for m in e["offered_methods"] if not m.get("julia_hidden")]
     names_of = ["`%s`" % (PROTOCOLS[m["protocol"]][0] if m.get("protocol") else
                           ("Base." if m.get("julia_base") else "") + method_name(m)) for m in shown_methods]
-    if any(m.get("doc") for m in shown_methods):
-        # (2026-12-16) a method's own text (the schema's method "doc"): the generic function's docstring is shared by
-        # every model, so what this model's method does is said here, one line per method
-        tail += ["- %s%s" % (n, (": " + doc_line(m["doc"])) if m.get("doc") else "")
-                 for n, m in zip(names_of, shown_methods)]
+    if any(m.get("doc") or method_value_docs(m) for m in shown_methods):
+        # (2026-12-16) a method's own text (the schema's method "doc"), its keywords' and its outputs' texts: the
+        # generic function's docstring is shared by every model, so what this model's method does, takes and returns
+        # is said here, one item per method, its keywords and outputs nested below it
+        for n, m in zip(names_of, shown_methods):  # driver-loop: over the model's methods (generation time)
+            tail.append("- %s%s" % (n, (": " + doc_line(m["doc"])) if m.get("doc") else ""))
+            tail += ["  " + line for line in method_value_docs(m)]
     else:
         tail.append(", ".join(names_of))
     if e["offered_attributes"]:

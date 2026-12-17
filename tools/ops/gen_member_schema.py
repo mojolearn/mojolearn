@@ -7624,6 +7624,10 @@ def manifest_output(o):
         item["absent_when_empty"] = True  # nn3b (2): the field may be missing from the RESULT (Python leaves it out)
     if o.get("named"):
         item["named"] = True  # nn-cnn W3: the member names the fields (read every field the RESULT gives)
+    if o.get("doc"):
+        # (2026-12-16) the output's user text: every language prints it in the method's help, beside the method's
+        # own "doc" and its parameters' (manifest only; the core holds none of it)
+        item["doc"] = o["doc"]
     mark = _conformance_cases().nonfinite_mark(o.get("doc"))
     if mark is not None:
         # the output's own doc states it may hold NaN or an infinity (an IVF search's distances "padded with inf"):
