@@ -5,8 +5,8 @@ fit's slot checks, config and device fit, the forest predict through the
 implemented traversal, and the borrowed-buffer helpers. Typed Mojo values
 and addresses only, no Python import (tools/python_free_dirs.sh). The door
 releases the GIL around each RUN fit call and keeps the PACK; the image's kept
-fits (ET_EXPORTS, `et_retain_handle`, `et_export_into_native`,
-`et_export_verify_native`) live here since lane w6-FW-TB. Lane rs-boosting-trees
+fits (ET_EXPORTS, `et_retain_handle`, `et_export_into_native`) live here
+since lane w6-FW-TB. Lane rs-boosting-trees
 (2026-11-12): moved word for word; the fit's GIL release is hoisted to the
 door around the whole RUN call (the label copy and the slot checks now run
 with the GIL released too). Same operands in the same order, so the bits
