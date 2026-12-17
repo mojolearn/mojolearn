@@ -44,13 +44,10 @@ so the same labels in the scope find the slot and upload nothing; other labels a
 COST: outside every caller-held scope one named-slot probe and one atomic load per split call (`resident_active`);
 inside one, the whole stamp of the n codes (one parallel read) and one cache lookup. Same words, same bits.
 """
-from core.arena_cache_run import (
-    ArenaCachePut, ArenaStoreOps, arena_store_ops_transport, arena_scope_cache, arena_cache_put, arena_cache_free,
-)
-from core.arena_state import ARENA_CACHES, arena_handle
+from core.arena_cache_run import ArenaCachePut, ArenaStoreOps, arena_store_ops_transport
 from core.entry_table import EntryRef
 from core.member_abi import MEMBER_SCOPE_NONE
-from core.resident_scope import resident_active, resident_scope_block
+from core.resident_scope import resident_active, resident_scope_block, resident_keyed_put
 from model_selection.msel_entry_table import MH_STORE_PUT, MH_STORE_FREE
 from core.msel_split_words import MselSplitRoute
 from model_selection.msel_split_plan_run import (
@@ -87,30 +84,9 @@ def msel_scope_codes_put(scope: Int, store: EntryRef, ops: ArenaStoreOps, prefix
     `prefix` cache on the family store `store` (operation numbers `ops`):
     found (a hit; nothing goes up), or put once and published with `pin`
     (`.pinned`: the cache kept the pin; else the caller drops it). A lost
-    publication race frees this call's own slot."""
-    var word = arena_scope_cache(scope, store, ops, prefix)
-    var lookup = ARENA_CACHES.acquire(arena_handle(word))
-    var found = lookup[].find(key_address, key_words, True)
-    if found >= 0:
-        return ArenaCachePut(found, False)
-    var store_id = arena_cache_put(store, ops, codes_address, n)
-    var kept = store_id
-    try:
-        # Acquire after the put: a cache released meanwhile refuses here.
-        var lease = ARENA_CACHES.acquire(arena_handle(word))
-        kept = lease[].publish(key_address, key_words, store_id, pin)
-    except error:
-        try:
-            arena_cache_free(store, ops, store_id)
-        except cleanup_error:
-            raise Error("RuntimeError: label codes publication failed: " + String(error)
-                        + "; cleanup of the unpublished slot " + String(store_id) + " also failed: "
-                        + String(cleanup_error))
-        raise error^
-    if kept != store_id:
-        arena_cache_free(store, ops, store_id)
-        return ArenaCachePut(kept, False)
-    return ArenaCachePut(store_id, True)
+    publication race frees this call's own slot. The one body is core/resident_scope.mojo `resident_keyed_put` (the
+    label metrics' kept codes put through it too)."""
+    return resident_keyed_put(scope, store, ops, prefix, key_address, key_words, codes_address, n, pin)
 
 
 def msel_scope_codes_slot(route: MselSplitRoute, labels: MselCodes, form: Int, k: Int) raises -> Int:

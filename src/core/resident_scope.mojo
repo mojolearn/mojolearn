@@ -67,8 +67,10 @@ from std.ffi import c_int, external_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.arena_cache_run import (
     arena_scope_new, arena_scope_close, arena_scope_finalize, arena_scope_release_address, arena_scope_stats,
-    arena_scope_store_put, ArenaCacheCounts, ARENA_PREFIX_X_PREP,
+    arena_scope_store_put, ArenaCacheCounts, ARENA_PREFIX_X_PREP, ArenaCachePut, ArenaStoreOps,
+    arena_store_ops_transport, arena_scope_cache, arena_cache_put, arena_cache_free,
 )
+from core.arena_state import ARENA_CACHES, arena_handle
 from core.entry_table import EntryRef
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_SCOPE_NONE, MEMBER_F32, MEMBER_I32
 from core.host_parallel import host_parallelize
@@ -437,6 +439,101 @@ def _metric_store_refusal(mode: Int, vendor: Int, cause: String) -> String:
             + "binaries of one build")
 
 
+def _metric_store(program: NativeDescriptorCall) raises -> EntryRef:
+    """The x_prep store of the metric program image's tier and vendor (two entry calls and the table read), refused in
+    the old words (`_metric_store_refusal`) when the image cannot reach it, never sent to the host route."""
+    var mode = native_descriptor_call(program, MP_MODE, [], [], [])
+    var vendor = native_descriptor_call(program, MP_VENDOR, [], [], [])
+    try:
+        return xp_store_ref(mode, vendor)
+    except error:
+        raise Error(_metric_store_refusal(mode, vendor, String(error)))
+
+
+#: The scope caches of a label vector's codes kept under THE CALLER'S LABEL BUFFER (`resident_codes_slot`), one per
+#: label width: within one cache a key's word count fixes the row count, so a buffer read as int32 and as int64 labels
+#: never meets the other's codes.
+comptime RESIDENT_CODES_I32_PREFIX = "metric_codes_i32"
+comptime RESIDENT_CODES_I64_PREFIX = "metric_codes_i64"
+
+
+def resident_keyed_put(scope: Int, store: EntryRef, ops: ArenaStoreOps, prefix: String, key_address: Int,
+                       key_words: Int, codes_address: Int, n: Int, pin: Int) raises -> ArenaCachePut:
+    """THE KEYED PUT: the slot of the `n` int32 words at `codes_address` kept under the key (`key_address`,
+    `key_words`) of the caller's buffer they are a fixed function of, in `scope`'s `prefix` cache on the family store
+    `store` (operation numbers `ops`; never the "x_prep" cache, whose entries hold the words found at their key):
+    found (a hit; nothing goes up), or put once and published with `pin` (`.pinned`: the cache kept the pin; else the
+    caller drops it). A lost publication race frees this call's own slot. One body for model selection's split codes
+    (model_selection/msel_scope_codes.mojo) and the label metrics' codes (`resident_codes_slot`). Once per kept vector
+    per call."""
+    var word = arena_scope_cache(scope, store, ops, prefix)
+    var lookup = ARENA_CACHES.acquire(arena_handle(word))
+    var found = lookup[].find(key_address, key_words, True)
+    if found >= 0:
+        return ArenaCachePut(found, False)
+    var store_id = arena_cache_put(store, ops, codes_address, n)
+    var kept = store_id
+    try:
+        # Acquire after the put: a cache released meanwhile refuses here.
+        var lease = ARENA_CACHES.acquire(arena_handle(word))
+        kept = lease[].publish(key_address, key_words, store_id, pin)
+    except error:
+        try:
+            arena_cache_free(store, ops, store_id)
+        except cleanup_error:
+            raise Error("RuntimeError: label codes publication failed: " + String(error)
+                        + "; cleanup of the unpublished slot " + String(store_id) + " also failed: "
+                        + String(cleanup_error))
+        raise error^
+    if kept != store_id:
+        arena_cache_free(store, ops, store_id)
+        return ArenaCachePut(kept, False)
+    return ArenaCachePut(store_id, True)
+
+
+def resident_codes_slot(program: NativeDescriptorCall, key_address: Int, key_words: Int, wide: Bool,
+                        codes_address: Int, n: Int) raises -> Int:
+    """THE KEPT LABEL CODES (2026-12-17; the old door's resident label pair, e8b04101e1^
+    bindings/metrics_slot_door.mojo `mc_resident_pair`, kept the caller's label vectors on the device inside
+    `resident()`; the C path uploaded the host codes on every call, so a label metric inside the caller-held scope
+    kept nothing): inside the calling thread's open scope, the slot of the x_prep store of the metric program image's
+    tier and vendor holding the `n` int32 codes at `codes_address` of the caller's label buffer (`key_address`,
+    `key_words` 4-byte words; `wide`: int64 labels), kept under that buffer's key (`resident_keyed_put`, prefix
+    RESIDENT_CODES_I64_PREFIX / RESIDENT_CODES_I32_PREFIX). The codes are a fixed function of the label words (each
+    side's codes over its own sorted classes), and the buffer is stamped WHOLE (it may be the entry's own copy; a
+    changed stamp drops every device copy of its address first, THE IDENTITY RULE), so a found slot holds what the
+    put would upload: the same words, the same bits. -1: no scope, the CPU column (compile time), below the floor.
+    Once per label vector per call; outside every scope one named-slot probe and one atomic load."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return -1
+    var scope = resident_active()
+    if scope == MEMBER_SCOPE_NONE or key_address == 0 or codes_address == 0 or n <= 0:
+        return -1
+    if not _settled(scope, key_address, key_words, True, _floor_of(scope)):
+        return -1
+    var prefix = String(RESIDENT_CODES_I64_PREFIX) if wide else String(RESIDENT_CODES_I32_PREFIX)
+    var put = resident_keyed_put(scope, _metric_store(program), arena_store_ops_transport(), prefix, key_address,
+                                 key_words, codes_address, n, RESIDENT_LENT_PIN)
+    return put.store_id
+
+
+def resident_input_slot(program: NativeDescriptorCall, address: Int, words: Int) raises -> Int:
+    """A metric program's input that a function entry hands as given (a label metric's sample weights), kept in the
+    calling thread's open scope's "x_prep" cache of the program image's store: found, or put once (stamped WHOLE, as
+    every function input: `resident_scope_block`). -1: no scope, the CPU column (compile time), below the floor. Once
+    per input per call."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return -1
+    var scope = resident_active()
+    if scope == MEMBER_SCOPE_NONE or address == 0:
+        return -1
+    if not _settled(scope, address, words, True, _floor_of(scope)):
+        return -1
+    var put = arena_scope_store_put(scope, _metric_store(program), ARENA_PREFIX_X_PREP, address, words,
+                                    RESIDENT_LENT_PIN)
+    return put.store_id
+
+
 def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, sizes_at: Int,
                           count: Int) raises -> List[Int]:
     """THE METRIC PROGRAMS' RESIDENT INPUTS (doors-device-audit, part B: the old door's metric slot rule,
@@ -465,13 +562,7 @@ def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, size
         if sizes[i] < max(floor, 1) or addresses[i] == 0:
             continue
         if not store:
-            # the store of the program image's tier and vendor (two entry calls and the table read), once per run
-            var mode = native_descriptor_call(program, MP_MODE, [], [], [])
-            var vendor = native_descriptor_call(program, MP_VENDOR, [], [], [])
-            try:
-                store = Optional[EntryRef](xp_store_ref(mode, vendor))
-            except error:
-                raise Error(_metric_store_refusal(mode, vendor, String(error)))
+            store = Optional[EntryRef](_metric_store(program))  # once per run
         # KEPT ON SECOND SIGHT: a metric's inputs include per-call temporaries (a fold's predictions, an entry's
         # converted copy) whose words never come back; caching each would cost a put and device memory until the
         # close for nothing. So an input is put only when its address comes back with the same words (the
