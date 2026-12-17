@@ -231,6 +231,15 @@ class SparseMatrix;
 
 namespace detail {
 
+/// A NAME the core reads up to its NUL (a keyword's, an array's, an estimator class's): one holding a NUL byte is
+/// refused, never cut there in silence (a text VALUE holding one travels whole: Pack::add).
+inline const char *name_c(const std::string &name, const char *what) {
+    if (name.find('\0') != std::string::npos) {
+        throw Error(std::string("ValueError: mojolearn: ") + what + " holds a NUL byte");
+    }
+    return name.c_str();
+}
+
 // ---- element types (capi/mojolearn_core.h MOJOLEARN_DTYPE_*) ----------------------------------------------------
 
 template <class U>
@@ -2435,7 +2444,7 @@ public:
 
     void add_all(const Keywords &keywords) {
         reserve(keys_.size() + keywords.size());
-        for (const auto &item : keywords.items()) add(item.first.c_str(), item.second);
+        for (const auto &item : keywords.items()) add(name_c(item.first, "a keyword's name"), item.second);
     }
 
     /// The method arguments that travel as keywords (detail::Named), each present (not None) one added, borrowed.
@@ -2533,8 +2542,8 @@ public:
         dtypes_.reserve(total);
         shapes_.reserve(total);
         for (std::size_t k = 0; k < n; ++k)  // driver-loop: over the method's declared arrays (a few)
-            push(named, k < keys.size() ? keys[k].c_str() : "", arrays[k]);
-        for (const auto &e : given) push(true, e.first.c_str(), e.second);  // driver-loop: the caller's keyword arrays
+            push(named, k < keys.size() ? name_c(keys[k], "an array's name") : "", arrays[k]);
+        for (const auto &e : given) push(true, name_c(e.first, "an array's name"), e.second);  // driver-loop: the caller's keyword arrays
     }
     /// A construction's block (mojolearn_estimator_new_with_block): every entry in order, absent ones too; keys sent only
     /// when some entry is named (lane adapters-b-owed: was its own copy of the loop in Model's constructor).
@@ -2546,7 +2555,7 @@ public:
         ranks_.reserve(block.size());
         dtypes_.reserve(block.size());
         shapes_.reserve(block.size());
-        for (const auto &e : block) push(named, e.first.c_str(), e.second);  // driver-loop: the construction's arrays
+        for (const auto &e : block) push(named, name_c(e.first, "an array's name"), e.second);  // driver-loop: the construction's arrays
     }
     /// A function's arrays (mojolearn_function_call): the present ones by name, an absent one left out (lane
     /// adapters-b-owed: was its own copy of the loop in FunctionTable::call_locked).
@@ -5328,7 +5337,7 @@ inline Nested::Nested(std::string item_name, const Model &model)
 class Estimator : public Model {
 public:
     explicit Estimator(std::string name, const Keywords &params = Keywords()) : name_(std::move(name)) {
-        create(name_.c_str(), detail::pack(params, {}, true));  // ARRAY / INTEGERS values lent (ABI 11)
+        create(detail::name_c(name_, "an estimator's name"), detail::pack(params, {}, true));  // ARRAY / INTEGERS values lent (ABI 11)
     }
 
     /// A model made from ANOTHER FRAMEWORK's model description (mojolearn_estimator_new_framework): framework
