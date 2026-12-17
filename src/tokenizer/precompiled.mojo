@@ -18,7 +18,8 @@ included. A longer cluster, or one no key begins, is looked up character by
 character the same way; a character with no key stays.
 
 A first character mapped to nothing removes nothing at the start of the
-library's offsets (tokenizer/pipeline.mojo `normalizer_lead`, Precompiled).
+library's offsets: the lead walk (`precompiled_lead`) follows the reference's
+transformations to the letter.
 
 FAST BODY: an ASCII byte followed by another ASCII byte, or ending the text,
 is a cluster of its own unless it is CR before LF; its answer is read from a
@@ -28,6 +29,7 @@ answer. Serial by nature: one text; callers run documents on separate cores.
 from core.native_json_value import JsonDoc, JSON_STRING, json_member
 from tokenizer.impl.grapheme import GraphemeTables, grapheme_end
 from tokenizer.impl.unicode_ranges import utf8_char_at
+from tokenizer.impl.unicode_nfc import LeadCursor
 
 comptime _CLUSTER_BYTES = 6
 """A cluster of this many bytes or more is never looked up whole."""
@@ -195,6 +197,115 @@ def precompiled_from_json(doc: JsonDoc, node: Int) raises -> Precompiled:
     if m < 0 or doc.kind[m] != JSON_STRING:
         raise Error("tokenizer: Precompiled precompiled_charsmap is not a string")
     return Precompiled(_base64(doc.text[m]))
+
+
+struct _PrecompiledLead(Movable):
+    """The reference's transformations list (precompiled.rs `normalize` and `replace`) fed to a LeadCursor with one
+    entry held back: a later removal (a part mapped to fewer characters) adds its count to the LAST entry's change,
+    so an entry is final only when the next one comes."""
+
+    var cursor: LeadCursor
+    var held: Bool
+    var held_width: Int
+    var held_change: Int
+
+    def __init__(out self, k: Int):
+        self.cursor = LeadCursor(k)
+        self.held = False
+        self.held_width = 0
+        self.held_change = 0
+
+    def push(mut self, width: Int, change: Int):
+        if self.held:
+            self.cursor.emit(self.held_width, self.held_change)
+        self.held = True
+        self.held_width = width
+        self.held_change = change
+
+    def replace(mut self, old_count: Int, new_part: Span[UInt8, _]):
+        """precompiled.rs `replace`: the new part's characters with change 0, the last `diff` of them 1 when it is
+        longer, or `diff` added to the last entry (the one before the part when the part is empty; none at the very
+        start, where the removal is lost) when it is shorter."""
+        var widths = List[Int]()
+        var q = 0
+        while q < len(new_part):  # small-loop(the characters of one replacement)
+            var width = 1
+            _ = utf8_char_at(new_part, q, width)
+            widths.append(width)
+            q += width
+        var diff = len(widths) - old_count
+        for j in range(len(widths)):  # small-loop(the characters of one replacement)
+            self.push(widths[j], 1 if diff > 0 and j >= len(widths) - diff else 0)
+        if diff < 0 and self.held:
+            self.held_change += diff
+
+    def finish(mut self):
+        if self.held:
+            self.cursor.emit(self.held_width, self.held_change)
+            self.held = False
+
+
+def _chars_in(src: Span[UInt8, _]) -> Int:
+    var count = 0
+    var q = 0
+    while q < len(src):  # small-loop(the characters of one cluster)
+        var width = 1
+        _ = utf8_char_at(src, q, width)
+        q += width
+        count += 1
+    return count
+
+
+def precompiled_lead(step: Precompiled, src: Span[UInt8, _], lead: Int) -> Int:
+    """THE LEAD of the step's output from the lead of its input `src` (`lead` bytes, whole characters): the
+    reference's transformations (module note THE STEP; precompiled.rs `replace`) through its transform cursor
+    (`LeadCursor`). A first part mapped to nothing removes nothing (no entry before it), so the next output character
+    stands on the first input character. The walk reads the text only until the first output character past the
+    lead."""
+    var n = len(src)
+    var k = 0
+    var q = 0
+    while q < min(lead, n):  # small-loop(the lead's characters: a few)
+        var width = 1
+        _ = utf8_char_at(src, q, width)
+        q += width
+        k += 1
+    var walk = _PrecompiledLead(k)
+    var part = List[UInt8]()
+    var p = 0
+    while p < n and not walk.cursor.done:  # small-loop(the clusters up to the lead's end: a few)
+        var c = Int(src[p])
+        if c < 0x80 and (p + 1 == n or (src[p + 1] < 0x80 and not (c == 13 and src[p + 1] == 10))):
+            if step.ascii[c] >= 0:
+                part.clear()
+                step.put(step.ascii[c], part)
+                walk.replace(1, Span(part))
+            else:
+                walk.push(1, 0)
+            p += 1
+            continue
+        var stop = grapheme_end(step.clusters, src, p)
+        if stop - p < _CLUSTER_BYTES:
+            var whole = step.lookup(src[p:stop])
+            if whole >= 0:
+                part.clear()
+                step.put(whole, part)
+                walk.replace(_chars_in(src[p:stop]), Span(part))
+                p = stop
+                continue
+        while p < stop:  # small-loop(the characters of one cluster)
+            var width = 1
+            _ = utf8_char_at(src, p, width)
+            var one = step.lookup(src[p : p + width])
+            if one >= 0:
+                part.clear()
+                step.put(one, part)
+                walk.replace(1, Span(part))
+            else:
+                walk.push(width, 0)
+            p += width
+    walk.finish()
+    return walk.cursor.lead_bytes
 
 
 def precompiled_apply(step: Precompiled, src: Span[UInt8, _], mut dst: List[UInt8]):

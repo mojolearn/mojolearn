@@ -33,7 +33,7 @@ from tokenizer.metaspace import (
     Metaspace, METASPACE_ALWAYS, METASPACE_FIRST, METASPACE_NEVER, metaspace_apply, metaspace_decode, metaspace_from_json,
 )
 from tokenizer.nmt_accents import nmt_apply, strip_accents_apply, strip_accents_marks
-from tokenizer.precompiled import Precompiled, precompiled_apply, precompiled_from_json
+from tokenizer.precompiled import Precompiled, precompiled_apply, precompiled_from_json, precompiled_lead
 from tokenizer.unigram import Unigram, UnigramScratch, unigram_encode_piece, unigram_from_json, unigram_score
 
 comptime UNIGRAM_STEPS_CASES = 12
@@ -326,6 +326,37 @@ def _precompiled_cases(label: String) raises:
     require(_text(same) == _text(zero), label + " a zero byte begins no key: got " + _text(same))
 
 
+def _precompiled_lead_cases(label: String) raises:
+    """THE LEAD through the step (`precompiled_lead`), by hand from tokenizers 0.22.2 precompiled.rs `replace` and
+    normalizer.rs `transform_range`: an output character with change <= 0 stands on the input character at the cursor;
+    the lead (k = 1: the text's first character) is the output prefix standing on it or inserted at cursor <= 1."""
+    # U+200B -> nothing, U+FB01 -> fi, U+00AD -> nothing
+    var zwsp: List[UInt8] = [0xE2, 0x80, 0x8B]
+    var lig: List[UInt8] = [0xEF, 0xAC, 0x81]
+    var shy: List[UInt8] = [0xC2, 0xAD]
+    var keys = List[List[UInt8]]()
+    keys.append(zwsp^)
+    keys.append(lig^)
+    keys.append(shy^)
+    var values: List[String] = [String(""), String("fi"), String("")]
+    var step = Precompiled(_charsmap(keys, values))
+    # U+200B "ab cd": the removal at the very start is lost (no entry before it), so "a" (0) stands on U+200B: 1
+    var a: List[UInt8] = [0xE2, 0x80, 0x8B, 97, 98, 32, 99, 100]
+    require(precompiled_lead(step, Span(a), 3) == 1, label + " a first character mapped to nothing")
+    # U+FB01 "xy": f (0) stands on U+FB01, i (+1) is inserted at cursor 1 <= 1: "fi", 2
+    var b: List[UInt8] = [0xEF, 0xAC, 0x81, 120, 121]
+    require(precompiled_lead(step, Span(b), 3) == 2, label + " a first character mapped to two")
+    # "a" U+00AD "b": the removal adds -1 to "a"'s change; "a" stands on "a": 1
+    var c: List[UInt8] = [97, 0xC2, 0xAD, 98]
+    require(precompiled_lead(step, Span(c), 1) == 1, label + " a removal after the first character")
+    # U+00AD "ab" (two bytes first): lost at the start; "a" stands on U+00AD: 1
+    var d: List[UInt8] = [0xC2, 0xAD, 97, 98]
+    require(precompiled_lead(step, Span(d), 2) == 1, label + " a two-byte first character mapped to nothing")
+    # nothing mapped: the first character, 1
+    var e: List[UInt8] = [120, 121]
+    require(precompiled_lead(step, Span(e), 1) == 1, label + " nothing mapped")
+
+
 def _header_cases(label: String) raises:
     var doc = JsonDoc()
     var root = json_parse(doc, string_bytes(String('{"precompiled_charsmap":"BAAAAAAAAAA="}')))
@@ -461,6 +492,7 @@ def run_case(index: Int) raises:
         _grapheme_cases(label)
     elif index == 6:
         _precompiled_cases(label)
+        _precompiled_lead_cases(label)
     elif index == 7:
         _header_cases(label)
     elif index == 8:

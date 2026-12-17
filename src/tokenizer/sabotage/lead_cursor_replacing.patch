@@ -1,0 +1,12 @@
+diff --git a/tokenizer/impl/unicode_nfc.mojo b/tokenizer/impl/unicode_nfc.mojo
+--- a/tokenizer/impl/unicode_nfc.mojo
++++ b/tokenizer/impl/unicode_nfc.mojo
+@@ -470,7 +470,7 @@ struct LeadCursor(Movable):
+         """One output character of `width` bytes and its change."""
+         if self.done:
+             return
+-        var lead = self.cursor <= self.k if change > 0 else self.cursor < self.k
++        var lead = self.cursor <= self.k  # SABOTAGE faults-lead-cursor-replacing: a character standing on the first input character past the lead is counted in it
+         if not lead:
+             self.done = True
+             return

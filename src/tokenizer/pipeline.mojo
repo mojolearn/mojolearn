@@ -48,7 +48,8 @@ from tokenizer.post_process import PostProcessor
 from tokenizer.step_types import *
 from tokenizer.token_model import TokenModel, MODEL_BPE, MODEL_WORDPIECE, MODEL_UNIGRAM, MODEL_WORDLEVEL
 from tokenizer.nmt_accents import nmt_apply, strip_accents_apply
-from tokenizer.precompiled import precompiled_apply
+from tokenizer.precompiled import precompiled_apply, precompiled_lead
+from tokenizer.impl.unicode_nfc import form_lead
 from tokenizer.unigram import UnigramScratch, unigram_encode_piece
 from tokenizer.wordlevel import wordlevel_append
 from tokenizer.text_normalize import bert_normalize
@@ -255,18 +256,6 @@ def pipeline_sections(p: Pipeline, text: List[UInt8], is_text: Bool, allow_speci
     return pieces^
 
 
-def _lead_form_stop(tables: StepTables, text: Span[UInt8, _], lead: Int) -> Int:
-    """The lead held over the characters after it that a normalization form joins to it (canonical combining class
-    above 0: a mark composes into, or reorders behind, the lead's last character)."""
-    var stop = lead
-    while stop < len(text):  # small-loop(the marks after the lead: a few characters)
-        var s = char_at(text, stop)
-        if s[0] < 0 or tables.forms.ccc.get(s[0], 0) == 0:
-            break
-        stop += s[1]
-    return stop
-
-
 def normalizer_lead(
     step: TextStep, tables: StepTables, text: Span[UInt8, _], lead: Int, output: Span[UInt8, _]
 ) raises -> Int:
@@ -280,15 +269,16 @@ def normalizer_lead(
       Replace       text between matches keeps its spans; a match's content takes the span of the match's last
                     character (an empty match: the character before it, the start at 0): the output walked to the
                     first byte whose span is past the lead
-      forms         a character's output takes its span, and a mark a form joins to the character before it goes
-                    with it: the form of the lead and the marks after it (`_lead_form_stop`)
-      every other   one character in, its replacement out (Lowercase, ByteLevel, StripAccents, Nmt, Precompiled,
+      forms         POSITIONAL, as the reference's transform is: the form's (character, change) stream through
+                    the transform cursor (tokenizer/impl/unicode_nfc.mojo `form_lead`); a mark composed or
+                    reordered behind the lead takes the span of the input character at the cursor, not the lead's
+                    (NFC of "e + dot below + acute": the acute after the composed character is not the lead)
+      Precompiled   the same cursor over its transformations (tokenizer/precompiled.mojo `precompiled_lead`): a
+                    first part mapped to nothing removes nothing, so the next character stands on the first input
+                    character
+      every other   one character in, its replacement out (Lowercase, ByteLevel, StripAccents, Nmt,
                     BertNormalizer: a kept, replacing or inserted character takes the span of the character it
-                    stands on or follows): the step over the lead's bytes
-      Precompiled   as every other, but a first character it maps to nothing removes nothing at the start
-                    (normalizers/precompiled.rs `replace` folds a removal into the transform BEFORE it, and there
-                    is none): the next output character stands on the first input character, so the lead is at
-                    least the first output character"""
+                    stands on or follows): the step over the lead's bytes"""
     var k = step.kind
     var n = len(text)
     var held = min(lead, n)
@@ -321,14 +311,18 @@ def normalizer_lead(
             at += len(step.content)
             last = e
         return min(written, at + max(0, held - last))
+    if k == NORM_NFC:
+        return min(written, form_lead[False, True](tables.forms, text, held))
+    if k == NORM_NFD:
+        return min(written, form_lead[False, False](tables.forms, text, held))
+    if k == NORM_NFKC:
+        return min(written, form_lead[True, True](tables.forms, text, held))
+    if k == NORM_NFKD:
+        return min(written, form_lead[True, False](tables.forms, text, held))
+    if k == NORM_PRECOMPILED:
+        return min(written, precompiled_lead(step.precompiled.value(), text, held))
     var part = List[UInt8](capacity=2 * held + 8)
-    if k == NORM_NFC or k == NORM_NFD or k == NORM_NFKC or k == NORM_NFKD:
-        # (over well-formed stretches: encode_bytes' sections may hold a stray byte; valid UTF-8 is one stretch)
-        form_over_valid_runs(step, tables, text[0 : _lead_form_stop(tables, text, held)], part)
-    else:
-        normalizer_apply(step, tables, text[0:held], part)
-    if k == NORM_PRECOMPILED and len(part) == 0 and written > 0:
-        return char_at(output, 0)[1]
+    normalizer_apply(step, tables, text[0:held], part)
     return min(written, len(part))
 
 

@@ -38,7 +38,8 @@ names and the directory lacks fails.
     unit 9  encode_batch / decode_batch against one call per item (tables and pipeline, every flag), an empty batch,
             a refusal naming the sequence's index
     unit 10 Metaspace prepend_scheme "first" after normalizers that insert, replace or remove at the start, worked by
-            hand from the reference's span rules (tokenizer/normalizer.rs `prepend`, `replace`, `lrstrip`): the pieces
+            hand from the reference's span rules (tokenizer/normalizer.rs `prepend`, `replace`, `lrstrip`, and the
+            transform cursor of NFC / NFD over unicode-normalization-alignments' changes): the pieces
 
 PARALLEL PLAN: the composed files are independent, one case each; the nine units too; both across the host cores with
 `check_cases`.
@@ -704,6 +705,30 @@ def _unit_first() raises:
     # no normalizer, a Split before: only the piece at offset 0 is first
     _first_pieces(String("null"), _sequence(split_x, String(_FIRST)), String("axb"), [m + "a", String("x"), String("b")],
                   "a cut with nothing inserted")
+    # NFC is POSITIONAL (normalizer.rs `transform_range` over unicode-normalization-alignments' (char, change)
+    # stream): a mark the form leaves after the composed first character takes the span of the INPUT character at
+    # the cursor, not the first character's. A Split on \p{M} cuts it off: it is not first.
+    var split_m = "{\"type\":\"Split\",\"pattern\":{\"Regex\":\"\\\\p{M}\"},\"behavior\":\"Isolated\",\"invert\":false}"
+    var nfc = String("{\"type\":\"NFC\"}")
+    var dot = chr(0x1EB9)  # e with dot below
+    var acute = chr(0x0301)
+    var after_dot: List[String] = [m + dot, acute, String("x")]
+    #   U+1EB9 U+0301 x: decomposed e (0), U+0323 (+1), U+0301 (0); composed U+1EB9 (0 + 1 - 1 = 0) stands on U+1EB9
+    #   (0, 3); U+0301 (0) stands on the input U+0301 (3, 5)
+    _first_pieces(nfc, _sequence(split_m, String(_FIRST)), dot + acute + "x", after_dot,
+                  "NFC: the acute after a composed first character")
+    #   e U+0323 U+0301 x: U+1EB9 (0 + 0 - 1 = -1) stands on e (0, 1) and takes U+0323 with it; U+0301 stands on
+    #   the input U+0301 (3, 5)
+    _first_pieces(nfc, _sequence(split_m, String(_FIRST)), "e" + chr(0x0323) + acute + "x", after_dot,
+                  "NFC: e, dot below, acute")
+    #   e U+0301 U+0323 x (marks out of order): reordered to e U+0323 U+0301; U+1EB9 (-1) stands on e and takes the
+    #   input U+0301; the output U+0301 stands on the input U+0323 (3, 5): still not first
+    _first_pieces(nfc, _sequence(split_m, String(_FIRST)), "e" + acute + chr(0x0323) + "x", after_dot,
+                  "NFC: e, acute, dot below (reordered)")
+    #   NFD of U+1EB9 x: e (0) stands on U+1EB9 (0, 3); U+0323 (+1) is inserted after it and takes the span of the
+    #   byte before the cursor, U+1EB9's: first too
+    _first_pieces(String("{\"type\":\"NFD\"}"), _sequence(split_m, String(_FIRST)), dot + "x",
+                  [m + "e", m + chr(0x0323), String("x")], "NFD: a mark inserted inside the first character's span")
 
 
 def _unit(unit: Int) raises:

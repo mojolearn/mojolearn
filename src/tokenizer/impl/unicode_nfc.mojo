@@ -442,3 +442,242 @@ def normalize_form[compat: Bool, compose: Bool](t: NfcTables, src: Span[UInt8, _
 def nfc_normalize(t: NfcTables, src: Span[UInt8, _]) raises -> List[UInt8]:
     """`unicodedata.normalize("NFC", text)` of a UTF-8 text, as UTF-8 bytes."""
     return normalize_form[False, True](t, src)
+
+
+# ---------------------------------------------------------------- THE LEAD through a step (tokenizer/step_types.mojo)
+
+
+struct LeadCursor(Movable):
+    """THE LEAD (tokenizer/step_types.mojo) through one reference transform (tokenizers 0.22.2 normalizer.rs
+    `transform_range`): the step's output is a stream of (character, change); an output character with change <= 0
+    stands on the input character at the cursor and takes its span, then the cursor passes 1 - change input
+    characters; one with change > 0 is inserted and takes the span of the byte before the cursor ((0, 0) at the
+    start). So the output's lead (the prefix whose spans start at 0) is every character standing on one of the
+    input lead's `k` characters, or inserted at a cursor of at most k, up to the first that is not."""
+
+    var k: Int
+    var cursor: Int
+    var lead_bytes: Int
+    var done: Bool
+
+    def __init__(out self, k: Int):
+        self.k = k
+        self.cursor = 0
+        self.lead_bytes = 0
+        self.done = False
+
+    def emit(mut self, width: Int, change: Int):
+        """One output character of `width` bytes and its change."""
+        if self.done:
+            return
+        var lead = self.cursor <= self.k if change > 0 else self.cursor < self.k
+        if not lead:
+            self.done = True
+            return
+        self.lead_bytes += width
+        if change <= 0:
+            self.cursor += 1 - change
+
+
+@always_inline
+def _cp_width(cp: Int) -> Int:
+    """The UTF-8 width of a code point (a stray byte, -1, is one byte)."""
+    if cp < 0x80:
+        return 1
+    if cp < 0x800:
+        return 2
+    if cp < 0x10000:
+        return 3
+    return 4
+
+
+def _char_or_byte(src: Span[UInt8, _], i: Int) -> Tuple[Int, Int]:
+    """(the code point at byte i, its width), or (-1, 1) for a byte that starts no well-formed character (encode_bytes'
+    stray byte: a character of its own that nothing composes with, as `form_over_valid_runs` keeps it)."""
+    var n = len(src)
+    var c = Int(src[i])
+    if c < 0x80:
+        return (c, 1)
+    var need = 0
+    var cp = 0
+    if c >= 0xC2 and c <= 0xDF:
+        cp = c & 0x1F
+        need = 1
+    elif c >= 0xE0 and c <= 0xEF:
+        cp = c & 0x0F
+        need = 2
+    elif c >= 0xF0 and c <= 0xF4:
+        cp = c & 0x07
+        need = 3
+    else:
+        return (-1, 1)
+    if i + need >= n:
+        return (-1, 1)
+    for k in range(need):  # small-loop(the continuation bytes of one code point)
+        var cc = Int(src[i + 1 + k])
+        if (cc & 0xC0) != 0x80:
+            return (-1, 1)
+        cp = (cp << 6) | (cc & 0x3F)
+    return (cp, 1 + need)
+
+
+struct _FormLead(Movable):
+    """The reference's composer (unicode-normalization-alignments 0.1.12 recompose.rs `Recompositions::next`, kept to
+    the letter: its (character, change) stream, the composee, the blocked marks' buffer, the last class) feeding a
+    LeadCursor. A composition joins the composee's change and the mark's, less one."""
+
+    var cursor: LeadCursor
+    var has_composee: Bool
+    var composee: Int
+    var composee_change: Int
+    var last_class: Int  # -1: none
+    var buffer: List[Int]
+    var buffer_change: List[Int]
+
+    def __init__(out self, k: Int):
+        self.cursor = LeadCursor(k)
+        self.has_composee = False
+        self.composee = 0
+        self.composee_change = 0
+        self.last_class = -1
+        self.buffer = List[Int]()
+        self.buffer_change = List[Int]()
+
+    def _purge(mut self):
+        for i in range(len(self.buffer)):  # small-loop(the blocked marks: a few characters)
+            self.cursor.emit(_cp_width(self.buffer[i]), self.buffer_change[i])
+        self.buffer.clear()
+        self.buffer_change.clear()
+
+    def _composed(self, t: NfcTables, cp: Int) -> Int:
+        if cp < 0 or self.composee < 0:
+            return -1
+        return _compose(t, self.composee, cp)
+
+    def feed(mut self, t: NfcTables, cp: Int, cc: Int, change: Int):
+        if not self.has_composee:
+            if cc != 0:
+                self.cursor.emit(_cp_width(cp), change)
+                return
+            self.has_composee = True
+            self.composee = cp
+            self.composee_change = change
+            return
+        if self.last_class < 0:
+            var made = self._composed(t, cp)
+            if made >= 0:
+                self.composee = made
+                self.composee_change += change - 1
+                return
+            if cc == 0:
+                self.cursor.emit(_cp_width(self.composee), self.composee_change)
+                self.composee = cp
+                self.composee_change = change
+                return
+            self.buffer.append(cp)
+            self.buffer_change.append(change)
+            self.last_class = cc
+            return
+        if self.last_class >= cc:
+            if cc == 0:
+                self.cursor.emit(_cp_width(self.composee), self.composee_change)
+                self._purge()
+                self.composee = cp
+                self.composee_change = change
+                self.last_class = -1
+                return
+            self.buffer.append(cp)
+            self.buffer_change.append(change)
+            self.last_class = cc
+            return
+        var made = self._composed(t, cp)
+        if made >= 0:
+            self.composee = made
+            self.composee_change += change - 1
+            return
+        self.buffer.append(cp)
+        self.buffer_change.append(change)
+        self.last_class = cc
+
+    def finish(mut self):
+        """The end of the text: the composee, then the blocked marks."""
+        if self.has_composee:
+            self.cursor.emit(_cp_width(self.composee), self.composee_change)
+            self.has_composee = False
+        self._purge()
+
+
+def _form_flush[compose: Bool](t: NfcTables, mut walk: _FormLead, mut run_cp: List[Int], mut run_class: List[Int],
+                               mut run_change: List[Int]):
+    """One run (a starter and the marks after it, or the text's leading marks), in canonical order (a stable sort by
+    class: the reference's `sort_pending`), into the composer (NFC, NFKC) or straight to the cursor (NFD, NFKD)."""
+    var n = len(run_cp)
+    if n > 1:
+        # a stable counting sort by class (linear for any run)
+        var start = List[Int](length=257, fill=0)
+        for m in range(n):  # small-loop(one run: the count)
+            start[run_class[m] + 1] += 1
+        for c in range(256):  # small-loop(the combining classes)
+            start[c + 1] += start[c]
+        var cps = List[Int](length=n, fill=0)
+        var classes = List[Int](length=n, fill=0)
+        var changes = List[Int](length=n, fill=0)
+        for m in range(n):  # small-loop(one run: the placement)
+            var at = start[run_class[m]]
+            start[run_class[m]] += 1
+            cps[at] = run_cp[m]
+            classes[at] = run_class[m]
+            changes[at] = run_change[m]
+        run_cp = cps^
+        run_class = classes^
+        run_change = changes^
+    for m in range(n):  # small-loop(one run)
+        comptime if compose:
+            walk.feed(t, run_cp[m], run_class[m], run_change[m])
+        else:
+            walk.cursor.emit(_cp_width(run_cp[m]), run_change[m])
+    run_cp.clear()
+    run_class.clear()
+    run_change.clear()
+
+
+def form_lead[compat: Bool, compose: Bool](t: NfcTables, src: Span[UInt8, _], lead: Int) raises -> Int:
+    """THE LEAD of a normalization form's output from the lead of its input `src` (`lead` bytes, whole characters):
+    the reference's (character, change) stream (unicode-normalization-alignments 0.1.12: decompose.rs gives a
+    character's first decomposed part change 0 and every further part +1, and its canonical ordering moves each
+    change with its part; recompose.rs as `_FormLead`) through its transform cursor (`LeadCursor`). The walk reads the
+    text only until the first output character past the lead: a few characters. A stray byte (encode_bytes) is a
+    character of its own that composes with nothing."""
+    var n = len(src)
+    var held = min(lead, n)
+    var k = 0
+    var q = 0
+    while q < held:  # small-loop(the lead's characters: a few)
+        q += _char_or_byte(src, q)[1]
+        k += 1
+    var walk = _FormLead(k)
+    var run_cp = List[Int]()
+    var run_class = List[Int]()
+    var run_change = List[Int]()
+    var parts = List[Int]()
+    var i = 0
+    while i < n and not walk.cursor.done:  # small-loop(the characters up to the lead's end and its run: a few)
+        var s = _char_or_byte(src, i)
+        parts.clear()
+        if s[0] < 0:
+            parts.append(-1)
+        else:
+            _decompose_into[compat](t, s[0], parts)
+        for j in range(len(parts)):  # small-loop(one character's decomposition)
+            var cp = parts[j]
+            var cc = combining_class(t, cp) if cp >= 0 else 0
+            if cc == 0:
+                _form_flush[compose](t, walk, run_cp, run_class, run_change)
+            run_cp.append(cp)
+            run_class.append(cc)
+            run_change.append(0 if j == 0 else 1)
+        i += s[1]
+    _form_flush[compose](t, walk, run_cp, run_class, run_change)
+    comptime if compose:
+        walk.finish()
+    return walk.cursor.lead_bytes
