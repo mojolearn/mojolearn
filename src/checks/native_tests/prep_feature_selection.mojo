@@ -660,7 +660,7 @@ struct RfeLdaCase(ImplicitlyCopyable, Movable):
 
 
 def rfe_lda_case(unit: Int) -> RfeLdaCase:
-    """`tools/py2mojo_native_fixtures_mf_shaprfe.py` CASES, in its order."""
+    """The fixture writer's CASES (fixtures/prep_sel_mf.tar), in its order."""
     if unit == 0:
         return RfeLdaCase(0, 1, -1, 3)
     if unit == 1:
