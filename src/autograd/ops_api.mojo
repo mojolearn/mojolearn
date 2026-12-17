@@ -73,7 +73,8 @@ from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, 
 from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_scalar_recorded
-from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy
+from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
+from autograd.session_loss_options import slo_leading_shape
 from autograd.data import permutation, gather_rows
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
 from core.cast_in import CastIn, cast_in_kind
@@ -200,6 +201,8 @@ from autograd.session_ops_extra import (
     sox_logsumexp, sox_soft_cross_entropy,
 )
 from autograd.session_ops_extra import OPS_FLIP  # nn-3d-infer
+from autograd.session_ops_extra import OPS_SOFT_CROSS_ENTROPY_OPTIONS
+from autograd.session_loss_options import slo_soft_cross_entropy
 from autograd.rankn_layout import rankn_flip, rn_flip_mask  # nn-3d-infer
 # session-ops-extra end
 # session-ops end
@@ -256,6 +259,7 @@ from autograd.session_ops_rest import (
     SOR_TRAPEZOID_SCAN, sor_name, sor_batch_norm, sor_group_norm, sor_instance_norm, sor_prelu, sor_mish,
     sor_multi_head_attention, sor_positional_encoding, sor_smooth_l1_loss, sor_nll_loss, sor_kl_div,
     sor_bce_with_logits, sor_ctc_loss, sor_selective_scan, sor_ssd_scan, sor_trapezoid_scan,
+    SOR_CE_CLASSES, sor_cross_entropy_classes,
 )
 # session-ops-rest end
 
@@ -2019,6 +2023,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 t = cross_entropy(self.tape, self.ex, ce_z, ce_c, ints[0])
             else:
                 t = cross_entropy(self.tape, self.ex, x[0], x[1], ints[0])
+            if ints[0] == REDUCTION_NONE:
+                # reduction='none': the per-position losses (rows, 1) in the logits' leading shape (a free view)
+                t = self.tape.view_nd(self.ex, t, slo_leading_shape(self.tape.shape_of(x[0])))
         elif code == OPS_DETACH:
             _need("detach", n, 1, 0, ni, 0, nf)
             t = self.tape.detach(self.ex, x[0])
@@ -3004,7 +3011,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # every operand is a floating-point tensor, except the class ids of nll_loss and the targets and lengths
         # of ctc_loss (either kind)
         for k in range(n):  # small-loop(n: the op's operands, at most 9): handle metadata, no data
-            var ids_ok = (code == SOR_NLL and k == 1) or (code == SOR_CTC and k >= 1)
+            var ids_ok = ((code == SOR_NLL or code == SOR_CE_CLASSES) and k == 1) or (code == SOR_CTC and k >= 1)
             if self.int_words[self._slot(hs[k])] and not ids_ok:
                 raise Error("ValueError: ops: " + name + ": operand " + String(k)
                             + " must be a floating-point tensor (made with Session.tensor)")
@@ -3088,16 +3095,35 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need(name, n, 2, 1, ni, 1, nf)
             return sor_smooth_l1_loss(self.tape, self.ex, x[0], x[1], ints[0], fs[0])
         if code == SOR_NLL:
-            _need(name, n, 2, 1, ni, 0, nf)
+            # [input, target ids, (class weight)], ints [reduction, ignore_index, weight given]
+            if ni < 3:
+                _need(name, n, 2, 3, ni, 0, nf)
+            var nll_w = ints[2] == 1
+            _need(name, n, 3 if nll_w else 2, 3, ni, 0, nf)
             if not self.int_words[self._slot(hs[1])]:
                 raise Error("ValueError: ops: nll_loss: target must be class ids made with Session.ids")
-            return sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0])
+            var nll_weight: Optional[Tensor] = None
+            if nll_w:
+                nll_weight = Optional[Tensor](x[2])
+            return sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0], ints[1], nll_weight)
         if code == SOR_KL_DIV:
-            _need(name, n, 2, 1, ni, 0, nf)
-            return sor_kl_div(self.tape, self.ex, x[0], x[1], ints[0])
+            # ints [reduction, log_target]
+            _need(name, n, 2, 2, ni, 0, nf)
+            return sor_kl_div(self.tape, self.ex, x[0], x[1], ints[0], ints[1] == 1)
         if code == SOR_BCE_POS_WEIGHT:
-            _need(name, n, 2, 1, ni, 1, nf)
-            return sor_bce_with_logits(self.tape, self.ex, x[0], x[1], ints[0], fs[0])
+            # [input, target, (weight), (pos_weight tensor)], ints [reduction, weight given, pos_weight a tensor]
+            if ni < 3:
+                _need(name, n, 2, 3, ni, 1, nf)
+            var bw = ints[1] == 1
+            var bpw = ints[2] == 1
+            _need(name, n, 2 + (1 if bw else 0) + (1 if bpw else 0), 3, ni, 1, nf)
+            var b_weight: Optional[Tensor] = None
+            var b_pw: Optional[Tensor] = None
+            if bw:
+                b_weight = Optional[Tensor](x[2])
+            if bpw:
+                b_pw = Optional[Tensor](x[3 if bw else 2])
+            return sor_bce_with_logits(self.tape, self.ex, x[0], x[1], ints[0], fs[0], b_weight, b_pw)
         if code == SOR_CTC:
             _need(name, n, 4, 3, ni, 0, nf)
             return sor_ctc_loss(self.tape, self.ex, x[0], x[1], self.int_words[self._slot(hs[1])], x[2],
@@ -3112,6 +3138,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if code == SOR_TRAPEZOID_SCAN:
             _need(name, n, 7, 1, ni, 0, nf)
             return sor_trapezoid_scan(self.tape, self.ex, x[0], x[1], x[2], x[3], x[4], x[5], x[6], ints[0])
+        if code == SOR_CE_CLASSES:
+            # [logits, codes (float values or ids), (class weight), (position weight)], ints [reduction, ignore
+            # given, ignore_index, class weight given, position weight given], floats [label_smoothing]
+            if ni < 5:
+                _need(name, n, 2, 5, ni, 1, nf)
+            var ce_cw = ints[3] == 1
+            var ce_pw = ints[4] == 1
+            _need(name, n, 2 + (1 if ce_cw else 0) + (1 if ce_pw else 0), 5, ni, 1, nf)
+            var cw: Optional[Tensor] = None
+            var pw: Optional[Tensor] = None
+            if ce_cw:
+                cw = Optional[Tensor](x[2])
+            if ce_pw:
+                pw = Optional[Tensor](x[3 if ce_cw else 2])
+            return sor_cross_entropy_classes(self.tape, self.ex, x[0], x[1], self.int_words[self._slot(hs[1])],
+                                             ints[0], ints[1] == 1, ints[2], cw, pw, fs[0])
         raise Error("ops: unknown operation code " + String(code))
     # session-ops-rest end
 
@@ -3163,6 +3205,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if weighted:
                 return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], Optional[Tensor](x[2]))
             return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], None)
+        if code == OPS_SOFT_CROSS_ENTROPY_OPTIONS:
+            # [logits, target distribution, (position weight), (class weight)], ints [reduction, position weight
+            # given, class weight given], floats [label_smoothing]
+            if ni < 3:
+                _need("cross_entropy", n, 2, 3, ni, 1, nf)
+            var so_pw = ints[1] == 1
+            var so_cw = ints[2] == 1
+            _need("cross_entropy", n, 2 + (1 if so_pw else 0) + (1 if so_cw else 0), 3, ni, 1, nf)
+            for q in range(n):  # small-loop(n: two to four operands): operand kinds, no data
+                if self.int_words[self._slot(hs[q])]:
+                    raise Error("ValueError: ops: cross_entropy: logits, a target distribution and the weights must"
+                                + " be floating-point tensors")
+            var so_pwt: Optional[Tensor] = None
+            var so_cwt: Optional[Tensor] = None
+            if so_pw:
+                so_pwt = Optional[Tensor](x[2])
+            if so_cw:
+                so_cwt = Optional[Tensor](x[3 if so_pw else 2])
+            return slo_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], so_pwt, so_cwt, fs[0])
         # nn-3d-infer: flip after every code of before; [x], ints the axes (torch.flip's dims, any count)
         if code == OPS_FLIP:
             if n != 1 or nf != 0:

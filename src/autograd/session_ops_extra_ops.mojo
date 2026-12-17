@@ -38,6 +38,10 @@ comptime OP_SOX_TOPK_PACK = 6980
 comptime OP_SOX_TOPK_OUT = 6981
 comptime OP_SOX_LSE = 6982
 comptime OP_SOX_LSE_VJP = 6983
+# 2026-12-16: the class losses' target words (ignore_index; autograd/session_loss_options.mojo)
+comptime OP_SOX_IDS_KEEP = 6984
+comptime OP_SOX_ONE_HOT_IGNORE = 6985
+comptime OP_SOX_CODES_IDS = 6986
 comptime OP_SOX_FIRST = 6980
 comptime OP_SOX_LAST = 6999
 
@@ -192,9 +196,50 @@ def op_sox_lse_vjp(t: Int, a: Args):
     st(a.p3, t, mul(ld(a.p2, r), row_div(row_exp(ld(a.p0, t), ld(a.p4, r)), total)))
 
 
+# ---------------------------------------------------------------- class targets with ignore_index (2026-12-16)
+# The class losses' targets (autograd/session_loss_options.mojo): torch's ignore_index, class weights and label
+# smoothing. One thread a word; nothing is read outside the ids buffer's n words.
+@always_inline
+def op_sox_ids_keep(t: Int, a: Args):
+    """OP_SOX_IDS_KEEP: p1[t] = 0 where the id p0[t] is the ignored id i2, else the id (int32 words): the words
+    the embedding's first-bad search admits, so only an id that is neither a class nor ignored is refused."""
+    var id = _sox_ld_i(a.p0, t)
+    _sox_st_i(a.p1, t, 0 if id == a.i2 else id)
+
+
+@always_inline
+def op_sox_one_hot_ignore(t: Int, a: Args):
+    """OP_SOX_ONE_HOT_IGNORE: p1 (n, i0) = the one-hot rows of the int32 ids p0, a row of zeros where the id is the
+    ignored id i2 (ids admitted before: each a class in [0, i0) or i2)."""
+    var r = t // a.i0
+    var c = t - r * a.i0
+    var id = _sox_ld_i(a.p0, r)
+    a.p1.unsafe_store(t, Float32(1.0) if (id == c and id != a.i2) else Float32(0.0))
+
+
+@always_inline
+def op_sox_codes_ids(t: Int, a: Args):
+    """OP_SOX_CODES_IDS: p1[t] = the class code p0[t] (a float value) as an int32 word: a whole number in the int32
+    range as itself, anything else (a fraction, an infinity, a NaN) as INT32_MIN, which no class is (the search
+    then refuses it, naming the float value)."""
+    var v = a.p0.unsafe_load(t)
+    var id = _SOX_I32_MIN
+    if v >= Float32(-2147483648.0) and v < Float32(2147483648.0):
+        var w = Int(v)
+        if Float32(w) == v:
+            id = w
+    _sox_st_i(a.p1, t, id)
+
+
 @always_inline
 def apply_session_ops_extra[OP: Int](t: Int, a: Args):
-    comptime if OP == OP_SOX_TOPK_PACK:
+    comptime if OP == OP_SOX_IDS_KEEP:
+        op_sox_ids_keep(t, a)
+    elif OP == OP_SOX_ONE_HOT_IGNORE:
+        op_sox_one_hot_ignore(t, a)
+    elif OP == OP_SOX_CODES_IDS:
+        op_sox_codes_ids(t, a)
+    elif OP == OP_SOX_TOPK_PACK:
         op_sox_topk_pack(t, a)
     elif OP == OP_SOX_TOPK_OUT:
         op_sox_topk_out(t, a)

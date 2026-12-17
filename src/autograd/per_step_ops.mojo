@@ -18,7 +18,7 @@ from autograd.rankn_api import rn_as_shape
 from autograd.import_api import imp_where
 from autograd.nn_recurrent import nn_rnn_pad_mask
 from autograd.loss_ops import LS_MSE, LS_MAE, LS_HUBER, LS_BCE_LOGITS
-from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM
+from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_NONE
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from sequence.recurrent import fill
@@ -116,6 +116,18 @@ def weighted_loss[E: Exec](
     else:
         raise Error("ValueError: ops: weight must hold one value per element of the prediction or one per row ("
                     + String(rows * term_cols) + " or " + String(rows) + " values), got " + String(wn))
+    if reduction == REDUCTION_NONE:
+        # reduction='none': weight * each loss, in the prediction's shape (cross_entropy: its positions' shape)
+        var weighted = tape.multiply(ex, terms, tape.detach(ex, w))
+        var ps = tape.shape_of(prediction)
+        if code == WEIGHTED_LOSS_CROSS_ENTROPY:
+            var lead = List[Int]()
+            for k in range(ps.ndim - 1):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+                lead.append(ps.d[k])
+            if len(lead) == 0:
+                lead.append(1)
+            return tape.view_nd(ex, weighted, ShapeN.of(lead))
+        return tape.view_nd(ex, weighted, ps)
     return weighted_reduce(tape, ex, terms, w, reduction)
 
 

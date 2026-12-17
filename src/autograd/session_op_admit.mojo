@@ -99,11 +99,12 @@ from autograd.session_ops_pool import (
 )
 from autograd.session_ops_extra import (
     OPS_SEQUENCE_MASK, OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_LOGSUMEXP, OPS_SOFT_CROSS_ENTROPY,
-    OPS_SOFT_CROSS_ENTROPY_WEIGHTED, OPS_FLIP,
+    OPS_SOFT_CROSS_ENTROPY_WEIGHTED, OPS_FLIP, OPS_SOFT_CROSS_ENTROPY_OPTIONS,
 )
 from autograd.session_ops_rest import (
     SOR_BATCH_NORM, SOR_GROUP_NORM, SOR_INSTANCE_NORM, SOR_PRELU, SOR_MISH, SOR_MHA, SOR_POS_ENC, SOR_SMOOTH_L1,
     SOR_NLL, SOR_KL_DIV, SOR_BCE_POS_WEIGHT, SOR_CTC, SOR_SELECTIVE_SCAN, SOR_SSD_SCAN, SOR_TRAPEZOID_SCAN,
+    SOR_CE_CLASSES,
 )
 from autograd.special_session import OPS_SPF_FIRST
 from autograd.spectral_session import OPS_SPX_FIRST
@@ -1089,12 +1090,11 @@ def _sor_reduction(a: SessionArgs, k: Int, name: String, batchmean: Bool) raises
         return 1
     if batchmean and r == "batchmean":
         return 2
-    var choices = String("'mean' or 'sum'")
-    if batchmean:
-        choices = String("'mean', 'sum' or 'batchmean'")
     if r == "none":
-        raise Error("ValueError: " + name + ": reduction='none' is not supported (the loss is one value); use "
-                    + choices)
+        return 3  # losses.REDUCTION_NONE: the per-element (per-sample) losses
+    var choices = String("'mean', 'sum' or 'none'")
+    if batchmean:
+        choices = String("'mean', 'sum', 'batchmean' or 'none'")
     raise Error("ValueError: " + name + ": reduction must be " + choices)
 
 
@@ -1248,36 +1248,53 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         fs.append(beta)
         return code
     if code == SOR_NLL:
-        if not a.nil(2):
-            raise Error("ValueError: nll_loss: weight (class weights) is not supported; pass weight=None")
-        if not a.is_int(3) or a.integer(3, "ignore_index") != -100:
-            raise Error("ValueError: nll_loss: ignore_index is not supported; every target must be a class id")
+        # torch's nll_loss: weight (C class weights, a tensor of this session), ignore_index (any int), reduction
+        # ints [reduction, ignore_index, weight given]; hs [input, target, (weight)]
         hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "target", 1))
+        if not a.nil(2):
+            hs.append(a.integer(2, "weight", 1))
+        if not a.is_int(3):
+            raise Error("TypeError: nll_loss: ignore_index must be an integer")
         ints.append(_sor_reduction(a, 4, "nll_loss", False))
+        ints.append(a.integer(3, "ignore_index"))
+        ints.append(0 if a.nil(2) else 1)
         return code
     if code == SOR_KL_DIV:
-        if a.flag(3, "log_target") != 0:
-            raise Error("ValueError: kl_div: log_target=True is not supported; pass the target as probabilities")
+        # ints [reduction (2 batchmean, 3 none), log_target]
         hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "target", 1))
         ints.append(_sor_reduction(a, 2, "kl_div", True))
+        ints.append(a.flag(3, "log_target"))
         return code
     if code == SOR_BCE_POS_WEIGHT:
-        if not a.nil(2):
-            raise Error("ValueError: binary_cross_entropy_with_logits: weight is not supported here; "
-                        + "Session.bce_with_logits takes a per-element weight")
+        # torch's binary_cross_entropy_with_logits: weight (a tensor broadcast to the input), pos_weight (one float
+        # for every output, or a tensor of one weight per class of the last axis)
+        # hs [input, target, (weight), (pos_weight tensor)], ints [reduction, weight given, pos_weight a tensor],
+        # floats [pos_weight (1 with a tensor)]
         hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "target", 1))
         ints.append(_sor_reduction(a, 3, "binary_cross_entropy_with_logits", False))
+        var has_weight = 0
+        if not a.nil(2):
+            has_weight = 1
+            hs.append(a.integer(2, "weight", 1))
         var pw = Float32(1)
+        var pw_tensor = 0
         if not a.nil(4):
-            if not a.is_float(4):
-                raise Error("TypeError: binary_cross_entropy_with_logits: pos_weight must be a float, one weight "
-                            + "for every output (a tensor of per-class weights is not supported)")
-            pw = Float32(a.real(4, ""))
-            if not (pw > 0):
-                raise Error("ValueError: binary_cross_entropy_with_logits: pos_weight must be positive")
+            if a.is_float(4):
+                pw = Float32(a.real(4, ""))
+                if not (pw > 0):
+                    raise Error("ValueError: binary_cross_entropy_with_logits: pos_weight must be positive")
+            elif a.is_int(4):
+                # an int is a tensor handle of this session (the schema's tensor form)
+                pw_tensor = 1
+                hs.append(a.integer(4, "pos_weight", 1))
+            else:
+                raise Error("TypeError: binary_cross_entropy_with_logits: pos_weight must be a float or a tensor of "
+                            + "one weight per class")
+        ints.append(has_weight)
+        ints.append(pw_tensor)
         fs.append(pw)
         return code
     if code == SOR_CTC:
@@ -2030,9 +2047,10 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(session_h(a, 0))
         hs.append(session_h(a, 1))
         var reduction = a.word(3 if op == _SOP_HUBER else 2)
-        if reduction != "mean" and reduction != "sum":
-            raise Error("ValueError: reduction must be 'mean' or 'sum'")
-        ints.append(0 if reduction == "mean" else 1)
+        if reduction != "mean" and reduction != "sum" and reduction != "none":
+            raise Error("ValueError: reduction must be 'mean', 'sum' or 'none'")
+        # 'none' (losses.REDUCTION_NONE, 3): the per-element (cross_entropy: per-position) losses themselves
+        ints.append(0 if reduction == "mean" else (1 if reduction == "sum" else 3))
         var delta = Float32(1)
         if op == _SOP_HUBER:
             delta = a.f32(2, "delta")
@@ -2041,9 +2059,54 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             fs.append(delta)
         var weight = 4 if op == _SOP_HUBER else 3
         var soft = False
+        # cross_entropy's torch options (2026-12-16): ignore_index (5), label_smoothing (6), class_weight (7);
+        # given (or reduction='none' with probabilities) they take the general bodies' codes, otherwise the codes
+        # of before, word for word
+        var ce_options = False
+        var ce_ignore = False
+        var ce_smooth = Float32(0)
         if op == _SOP_CROSS_ENTROPY:
             soft = a.truthy(4)
-        if soft:
+            ce_ignore = not a.nil(5)
+            if ce_ignore and not a.is_int(5):
+                raise Error("TypeError: cross_entropy: ignore_index must be an integer or None")
+            ce_smooth = a.f32(6, "label_smoothing")
+            if not (ce_smooth >= Float32(0) and ce_smooth <= Float32(1)):
+                raise Error("ValueError: cross_entropy: label_smoothing must be in [0, 1], got " + String(ce_smooth))
+            ce_options = (ce_smooth > Float32(0) or not a.nil(7) or (ce_ignore and not soft)
+                          or (soft and ints[0] == 3))
+        if ce_options:
+            var red_word = ints[0]
+            ints.clear()
+            fs.clear()
+            if soft:
+                # [logits, target distribution, (position weight), (class weight)], ints [reduction, position
+                # weight given, class weight given], floats [label_smoothing]
+                code = OPS_SOFT_CROSS_ENTROPY_OPTIONS
+                ints.append(red_word)
+                ints.append(0 if a.nil(weight) else 1)
+                ints.append(0 if a.nil(7) else 1)
+            else:
+                # [logits, codes, (class weight), (position weight)], ints [reduction, ignore given, ignore_index,
+                # class weight given, position weight given], floats [label_smoothing]
+                code = SOR_CE_CLASSES
+                ints.append(red_word)
+                ints.append(1 if ce_ignore else 0)
+                ints.append(a.integer(5, "ignore_index") if ce_ignore else 0)
+                ints.append(0 if a.nil(7) else 1)
+                ints.append(0 if a.nil(weight) else 1)
+            if soft:
+                if not a.nil(weight):
+                    hs.append(a.integer(weight, "weight", 1))
+                if not a.nil(7):
+                    hs.append(a.integer(7, "class_weight", 1))
+            else:
+                if not a.nil(7):
+                    hs.append(a.integer(7, "class_weight", 1))
+                if not a.nil(weight):
+                    hs.append(a.integer(weight, "weight", 1))
+            fs.append(ce_smooth)
+        elif soft:
             code = OPS_SOFT_CROSS_ENTROPY
             if not a.nil(weight):
                 hs.append(a.integer(weight, "weight", 1))
