@@ -6,7 +6,7 @@
 Two generators live here and each exists for a stated reason.
 
 1. **The corpus generator, reimplemented bit for bit.** `checks/native_tests/fixtures/mamba/` is
-   written by the corpus lane (`gen_corpus.py`, spec
+   written by the corpus lane (`tools/oracle/mamba_gen_corpus.py`, spec
    `mojolearn.mamba.corpus.hash.v1`): every tensor element is
    `f32(lo + (hi - lo) * top24(splitmix64(key + i)) * 2^-24)` with
    `key = splitmix64(seed ^ (tensor_id << 32))`, evaluated exactly in
