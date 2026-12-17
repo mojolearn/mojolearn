@@ -145,8 +145,11 @@ def _case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int) rais
         var hb = _ids(s, [0, 7, 2], d3)
         var bh: List[Int] = [hp, hb, hw]
         var refused = False
+        # the deferred code check: the call itself launches no search and waits for nothing; the session's next
+        # read-back (here the loss value) refuses the id
+        var yb = s.op(SOR_NLL, bh, ints, no_f)
         try:
-            _ = s.op(SOR_NLL, bh, ints, no_f)
+            _ = _scalar(s, yb)
         except e:
             refused = True
             require("7" in String(e) and "position 1" in String(e), "nll_loss: the refusal names the id, got "
@@ -350,13 +353,16 @@ def _case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int) rais
         var wfs: List[Float32] = [Float32(1)]
         for form in range(2):  # small-loop(the plain form and the weighted one)
             var refused = False
+            # the deferred code check: the call launches what it did before; the next read-back refuses the code
+            var yb: Int
+            if form == 0:
+                var hb: List[Int] = [hz, hbad]
+                yb = s.op(OPS_CROSS_ENTROPY, hb, mean, no_f)
+            else:
+                var hbw: List[Int] = [hz, hbad, hw]
+                yb = s.op(OPS_WEIGHTED_LOSS, hbw, wints, wfs)
             try:
-                if form == 0:
-                    var hb: List[Int] = [hz, hbad]
-                    _ = s.op(OPS_CROSS_ENTROPY, hb, mean, no_f)
-                else:
-                    var hbw: List[Int] = [hz, hbad, hw]
-                    _ = s.op(OPS_WEIGHTED_LOSS, hbw, wints, wfs)
+                _ = _scalar(s, yb)
             except e:
                 refused = True
                 var said = String(e)

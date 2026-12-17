@@ -53,7 +53,7 @@ from autograd.loss_ops import OP_LS_CE_FWD, OP_LS_CE_VJP, OP_LS_METRIC_TERM
 from autograd.pass1_ops import OP_P1_SCE_VJP
 from autograd.row_ops import (
     ROW_COOP, ROW_L, row_best_takes, row_div, row_exp, row_lane_takes, row_softmax_vjp_out,
-    row_softmax_vjp_term,
+    row_softmax_vjp_term, ce_code_flag,
 )
 
 #: the Apple simdgroup; shuffles go through `coop_src` so a 64-lane wave
@@ -455,10 +455,12 @@ def coop_row_ce_fwd(row: Int, lane: Int, a: Args):
     stores. A code outside [0, i1) gives NaN (every lane reads the code)."""
     var cols = a.i1
     var base = row * cols
-    var y = Int(ld(a.p1, row))
-    if y < 0 or y >= cols:
+    var code = ld(a.p1, row)
+    var y = Int(code)
+    if y < 0 or y >= cols or Float32(y) != code:
         if lane == 0:
             a.p2.unsafe_store(row, nan[DType.float32]())
+            ce_code_flag(a)
         return
     var m = ld(a.p0, base + coop_row_best(a.p0, base, cols, lane))
     var ls = ftz(identical_log(coop_row_expsum(a.p0, base, cols, m, lane)))

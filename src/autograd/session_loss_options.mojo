@@ -7,8 +7,9 @@ log_target, binary_cross_entropy_with_logits' element weight and per-class pos_w
 ONE GENERAL BODY per loss, composed of tape operations that already run one order on the host and on every vendor
 (one_hot words, multiply, the blocked fold's sum, divide, log_softmax, exp, subtract, the elementwise loss terms),
 so the forward, the gradient and the bits across vendors are theirs by construction. A weight of ones, no ignored
-target and no smoothing give the unweighted loss; the callers keep their old one-node path for exactly that case,
-chosen per call from the words (never per element), so an existing call pays nothing.
+target and no smoothing give the unweighted loss. Session.cross_entropy without these options keeps its old
+codes (28 / 95 / 184 / 185), chosen per call from the words (never per element); nll_loss runs this body for every
+call (its old path searched the ids with a wait; this one launches as many kernels or fewer and waits for none).
 
 THE CLASS LOSS (slo_class_loss), torch.nn.functional.nll_loss / cross_entropy with class indices, written out:
   Y[i, c]  = 1 if target_i == c and target_i is not ignore_index, else 0          (one launch, OP_SOX_ONE_HOT_IGNORE)
@@ -22,11 +23,13 @@ the ignored rows, the weighted mean divided by the kept targets' weights for bot
 cross_entropy_loss_label_smoothing). Every target is ignored -> 'mean' is 0 / 0 = NaN, as torch's. The
 gradient reaches logp only (T is a constant: the weight is detached, as torch gives none to a loss weight).
 
-ADMISSION of the targets runs where they are: the embedding's first-bad search over the ids (one read-back of
-two words), the ids with the ignored id replaced by 0 first when ignore_index is not a class (OP_SOX_IDS_KEEP);
-a target that is neither a class nor ignore_index is refused naming its value and position before any kernel
-reads it. Float class codes (Session.cross_entropy) become int32 words first (OP_SOX_CODES_IDS: a fraction or a
-NaN becomes INT32_MIN and is refused, named by its float value).
+ADMISSION of the targets costs no launch and no wait (AGENTS.md "No refactor adds cost on a hot path"): the
+one-hot launch reads each id once, writes a zero row for an id that is neither a class nor ignore_index (nothing
+is read for it) and sets the session's code flag (`code_flag`, the deferred code check of autograd/ops_api.mojo);
+the session's next read-back reads the flag after its own wait and, when it is set, runs slo_admit_ids below (the
+embedding's first-bad search) over the listed calls to refuse the code by value and position. Float class codes
+(Session.cross_entropy) become int32 words first (OP_SOX_CODES_IDS: a fraction or a NaN becomes INT32_MIN, which
+no class is, named by its float value).
 
 Work splits across the executor's threads (one per word or per element); nothing here loops over data on the
 host. Serial by nature: the shape and word admission of one call.
@@ -119,21 +122,6 @@ def slo_admit_ids[E: Exec](
     return ignore_is_class
 
 
-def slo_admit_codes[E: Exec](
-    mut tape: Tape, mut ex: E, codes: Tensor, rows: Int, classes: Int, name: String,
-) raises:
-    """The class codes (float values, one a row) of a class loss that takes no ignore_index (Session.cross_entropy
-    with ignore_index=None, its weighted form): a code that is not a whole class in [0, classes), torch's -100
-    included, is refused naming its value and position before the loss kernel runs. Two launches and one two-word
-    read-back a call; the codes are read only within their `rows` words (the caller checked the count)."""
-    if tape.shape_of(codes).count() != rows:
-        raise Error("ValueError: ops: " + name + ": takes one class code per row of logits (" + String(rows)
-                    + "), got " + String(tape.shape_of(codes).count()))
-    var words = tape.value_of(ex, codes)
-    var ids = slo_codes_ids(tape, ex, words, rows)
-    _ = slo_admit_ids(tape, ex, ids, rows, classes, SLO_NO_IGNORE, words, True, name, "target class code")
-
-
 def _refuse_word(
     found: Tuple[Int, Int], float_values: Bool, classes: Int, ignore: Int, name: String, word: String,
 ) raises:
@@ -149,19 +137,24 @@ def _refuse_word(
 
 def slo_class_loss[E: Exec](
     mut tape: Tape, mut ex: E, logp: Tensor, ids: FP, N: Int, C: Int, weight: Optional[Tensor], ignore: Int,
-    smoothing: Float32, reduction: Int, position_weight: Optional[Tensor], leading: ShapeN,
+    smoothing: Float32, reduction: Int, position_weight: Optional[Tensor], leading: ShapeN, code_flag: Int = 0,
 ) raises -> Tensor:
-    """The class loss of the header over log-probabilities logp (N, C) and N admitted int32 ids (`ignore` the
-    ignored id or SLO_NO_IGNORE), the class weights `weight` (C values) or none, label smoothing in [0, 1].
+    """The class loss of the header over log-probabilities logp (N, C) and N int32 ids (`ignore` the ignored id or
+    SLO_NO_IGNORE), the class weights `weight` (C values) or none, label smoothing in [0, 1].
     `position_weight` (Session.cross_entropy's per-position weight, N values) multiplies each row's loss and its
-    weight in the mean's denominator. 'none' returns the losses in `leading` (the targets' shape)."""
+    weight in the mean's denominator. 'none' returns the losses in `leading` (the targets' shape). An id that is
+    neither a class nor `ignore` gives a zero row and, with `code_flag` (a session's flag word), sets the flag (the
+    deferred code check: the caller lists the call)."""
     var Y = tape.reserve(ex, N * C)
     var a = Args()
     a.p0 = ids
     a.p1 = Y
     a.i0 = C
-    # no ignore_index: the admitted ids are all classes and -1 is none of them, so no row is zeroed
-    a.i2 = ignore if ignore != SLO_NO_IGNORE else -1
+    # SLO_NO_IGNORE is no int32 id, so with no ignore_index no row is taken as ignored
+    a.i2 = ignore
+    if code_flag != 0:
+        a.p3 = FP(unsafe_from_address=code_flag)
+        a.i3 = 1
     ex.launch[OP_SOX_ONE_HOT_IGNORE](a, N * C)
     var y = tape.variable(ex, Y, N, C, False)
     var w_row: Optional[Tensor] = None

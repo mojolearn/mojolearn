@@ -155,12 +155,12 @@ def kl_div[E: Exec](
 
 
 def cross_entropy[E: Exec](
-    mut tape: Tape, mut ex: E, logits: Tensor, codes: Tensor, reduction: Int = REDUCTION_MEAN,
+    mut tape: Tape, mut ex: E, logits: Tensor, codes: Tensor, reduction: Int = REDUCTION_MEAN, code_flag: Int = 0,
 ) raises -> Tensor:
     """Softmax cross-entropy of logits (rows, classes) against class codes
     (rows, 1, the class index as a float value), averaged or summed over
-    rows. Only the logits receive a gradient."""
-    return _reduce(tape, ex, tape.cross_entropy_rows(ex, logits, codes), reduction)
+    rows. Only the logits receive a gradient. `code_flag`: Tape.cross_entropy_rows'."""
+    return _reduce(tape, ex, tape.cross_entropy_rows(ex, logits, codes, code_flag), reduction)
 
 
 def cross_entropy_dense[E: Exec](mut tape: Tape, mut ex: E, logits: Tensor, targets: Tensor) raises -> Tensor:

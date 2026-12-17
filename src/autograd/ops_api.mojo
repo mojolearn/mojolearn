@@ -75,7 +75,7 @@ from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_
 from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
 from autograd.session_loss_options import (
-    slo_leading_shape, slo_codes_ids, slo_admit_ids, slo_admit_codes, SLO_NO_IGNORE,
+    slo_leading_shape, slo_codes_ids, slo_admit_ids, SLO_NO_IGNORE,
 )
 from autograd.data import permutation, gather_rows
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
@@ -549,6 +549,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: lane devices-gaps-b: the edge indices (session uploads) the edge operations checked and laid out, kept so a
     #: training loop over a fixed graph pays the check and the runs once (autograd/gnn_rules.mojo GnnIndexCache)
     var gnn_cache: GnnIndexCache
+    #: THE DEFERRED CODE CHECK (2026-12-16): the address of one executor word (0 until a class loss first needs it)
+    #: that the class-loss kernels set to 1 when they meet a code that is neither a class nor ignore_index (row_ops
+    #: ce_code_flag, session_ops_extra_ops op_sox_one_hot_ignore: from the refused row only, never a read out of
+    #: range), and the calls since the last check (the codes' handle, the classes, ignore_index, float codes, the
+    #: operation's name). The word is read with the session's next read-back (download, scalar, gradient_into,
+    #: download_block), after the wait that read already makes, so a training step pays no launch and no wait for
+    #: it; only when it is set are the listed calls searched (the failure path) to name the code and its position.
+    var code_flag: Int
+    var code_pend_h: List[Int]
+    var code_pend_k: List[Int]
+    var code_pend_ignore: List[Int]
+    var code_pend_float: List[Bool]
+    var code_pend_name: List[String]
 
     def __init__(out self, var ex: Self.E, record: Bool):
         self.ex = ex^
@@ -591,6 +604,76 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.pg_tables = List[ParamGroupTable]()
         self.layer_nodes = False  # session-ops
         self.gnn_cache = GnnIndexCache()  # devices-gaps-b
+        self.code_flag = 0
+        self.code_pend_h = List[Int]()
+        self.code_pend_k = List[Int]()
+        self.code_pend_ignore = List[Int]()
+        self.code_pend_float = List[Bool]()
+        self.code_pend_name = List[String]()
+
+    # ------------------------------------------------------------ the deferred code check
+    def _code_flag_word(mut self) raises -> Int:
+        """The session's code flag word (made and zeroed once a session: one upload)."""
+        if self.code_flag == 0:
+            var w = self.ex.alloc(1)
+            var zero = List[Float32](length=1, fill=Float32(0))
+            self.ex.upload(w, FP(unsafe_from_address=Int(zero.unsafe_ptr())), 1)
+            _ = len(zero)  # keep-alive past the upload
+            self.code_flag = Int(w)
+        return self.code_flag
+
+    def _code_pending(mut self, h: Int, classes: Int, ignore: Int, float_codes: Bool, name: String) raises:
+        """List one class-loss call whose codes the kernels checked into the flag word. A long run of calls with
+        no read-back between them is checked every 1024 calls (one read-back a thousand steps)."""
+        self.code_pend_h.append(h)
+        self.code_pend_k.append(classes)
+        self.code_pend_ignore.append(ignore)
+        self.code_pend_float.append(float_codes)
+        self.code_pend_name.append(name)
+        if len(self.code_pend_h) >= 1024:
+            self._code_check()
+
+    def _code_check(mut self) raises:
+        """Read the code flag (after the caller's own read-back: the queue has drained) when calls are listed; if
+        set, zero it and search the listed calls' codes in order (the failure path), refusing the first code that
+        is neither a class nor ignore_index by its value and position."""
+        if len(self.code_pend_h) == 0:
+            return
+        var word = List[Float32](length=1, fill=Float32(0))
+        var flag = FP(unsafe_from_address=self.code_flag)
+        self.ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), flag, 1)
+        var hit = word[0] != Float32(0)
+        var hs = self.code_pend_h.copy()
+        var ks = self.code_pend_k.copy()
+        var igs = self.code_pend_ignore.copy()
+        var fls = self.code_pend_float.copy()
+        var names = self.code_pend_name.copy()
+        self.code_pend_h.clear()
+        self.code_pend_k.clear()
+        self.code_pend_ignore.clear()
+        self.code_pend_float.clear()
+        self.code_pend_name.clear()
+        if not hit:
+            return
+        word[0] = Float32(0)
+        self.ex.upload(flag, FP(unsafe_from_address=Int(word.unsafe_ptr())), 1)
+        _ = len(word)  # keep-alive past the upload
+        for i in range(len(hs)):  # driver-loop: over the listed calls (the failure path only)
+            var slot = -1
+            try:
+                slot = self._slot(hs[i])
+            except released:
+                _ = released
+                continue  # its codes were released before the check
+            var n = self.rows[slot] * self.cols[slot]
+            var words = self.tape.value_of(self.ex, self.tensors[slot])
+            var ids = words
+            if fls[i]:
+                ids = slo_codes_ids(self.tape, self.ex, words, n)
+            _ = slo_admit_ids(self.tape, self.ex, ids, n, ks[i], igs[i], words, fls[i], names[i],
+                              "target class code")
+        raise Error("ValueError: ops: a class loss met a code that is neither a class nor ignore_index in a call "
+                    + "since the last read-back, whose codes this session no longer holds")
 
     # ------------------------------------------------------------ handles
     def _slot(self, h: Int) raises -> Int:
@@ -1027,6 +1110,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.ex.download_async(FP(unsafe_from_address=dsts[i]), buf + offs[i], sizes[i])
         self.ex.sync()
         self.steps.release_parked()
+        self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
 
     def holds_ids(self, h: Int) raises -> Bool:
         """Whether tensor h holds int32 ids (Session.ids, Session.state with ids) rather than float32 words."""
@@ -1064,6 +1148,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ex.download(dst, src, count)
         # lane x45c: the stream drained; step ops' parked stages can go
         self.steps.release_parked()
+        self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
 
     def scalar(mut self, h: Int) raises -> Float32:
         """The one value of a (1, 1) tensor, read back to the caller."""
@@ -1075,6 +1160,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var out = List[Float32](length=1, fill=Float32(0))
         self.ex.download(FP(unsafe_from_address=Int(out.unsafe_ptr())), src, 1)
         self.steps.release_parked()
+        self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
         return out[0]
 
     def free(mut self, h: Int) raises:
@@ -1120,6 +1206,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.steps.release_parked()
         self.steps_clear()
         self.buffer_kind.clear()
+        if self.code_flag != 0:
+            # the deferred code check's word; calls still listed are dropped with the session
+            self.ex.free(FP(unsafe_from_address=self.code_flag))
+            self.code_flag = 0
+            self.code_pend_h.clear()
+            self.code_pend_k.clear()
+            self.code_pend_ignore.clear()
+            self.code_pend_float.clear()
+            self.code_pend_name.clear()
         self.tape.release(self.ex)
         for slot in range(len(self.live)):  # driver-loop: over session handles
             if self.live[slot] and self.owned[slot] != 0:
@@ -1183,6 +1278,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var g = self.tape.gradient(self.tensors[slot])
         var count = self.rows[slot] * self.cols[slot]
         self.ex.download(dst, g, count)
+        self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
 
     def zero_grad(mut self) raises:
         """Forget the gradient of every trainable tensor (no launch): the
@@ -2016,9 +2112,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             t = binary_cross_entropy_with_logits(self.tape, self.ex, x[0], x[1], ints[0])
         elif code == OPS_CROSS_ENTROPY:
             _need("cross_entropy", n, 2, 1, ni, 0, nf)
-            # ignore_index None (this code): every code must be a class; torch's -100 or any other code outside
-            # [0, classes) is refused by value and position before the kernel reads it (2026-12-16)
-            slo_admit_codes(self.tape, self.ex, x[1], self.tape.rows(x[0]), self.tape.cols(x[0]), "cross_entropy")
+            # ignore_index None (this code): every code must be a class. The row kernel never reads past the
+            # classes for another code (torch's -100 included) and sets the session's code flag, which the next
+            # read-back checks, refusing the code by value and position (the deferred code check: no launch, no
+            # wait here; 2026-12-16)
+            var ce_flag = self._code_flag_word()
             if self.tape.ndim(x[0]) != 2 or self.tape.ndim(x[1]) != 2:
                 # logits [..., classes] and codes of the leading shape: the
                 # loss's (rows, classes) and (rows, 1) views (free)
@@ -2029,9 +2127,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                                 + " the logits' shape needs probabilities=True)")
                 var ce_z = rn_as_shape(self.tape, self.ex, x[0], ShapeN.matrix(ce_rows, ce_cols))
                 var ce_c = rn_as_shape(self.tape, self.ex, x[1], ShapeN.matrix(ce_rows, 1))
-                t = cross_entropy(self.tape, self.ex, ce_z, ce_c, ints[0])
+                t = cross_entropy(self.tape, self.ex, ce_z, ce_c, ints[0], ce_flag)
             else:
-                t = cross_entropy(self.tape, self.ex, x[0], x[1], ints[0])
+                t = cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], ce_flag)
+            self._code_pending(hs[1], self.tape.cols(x[0]), SLO_NO_IGNORE, True, "cross_entropy")
             if ints[0] == REDUCTION_NONE:
                 # reduction='none': the per-position losses (rows, 1) in the logits' leading shape (a free view)
                 t = self.tape.view_nd(self.ex, t, slo_leading_shape(self.tape.shape_of(x[0])))
@@ -2245,10 +2344,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need("weighted loss", n, 3, 2, ni, 1, nf)
             if self.int_words[self._slot(hs[2])]:
                 raise Error("ValueError: ops: a loss weight must be a floating-point tensor")
+            var wl_flag = 0
             if ints[0] == OPS_CROSS_ENTROPY:
-                # the weighted cross_entropy's codes, admitted as the unweighted form's (ignore_index None)
-                slo_admit_codes(self.tape, self.ex, x[1], self.tape.rows(x[0]), self.tape.cols(x[0]), "cross_entropy")
-            t = weighted_loss(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1], fs[0])
+                # the weighted cross_entropy's codes: the unweighted form's deferred code check
+                wl_flag = self._code_flag_word()
+            t = weighted_loss(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1], fs[0], wl_flag)
+            if ints[0] == OPS_CROSS_ENTROPY:
+                self._code_pending(hs[1], self.tape.cols(x[0]), SLO_NO_IGNORE, True, "cross_entropy")
         else:
             # nn-blocks-scan / nn-blocks-cbw begin: the scan over a captured cell and a user-defined backward rule,
             # on the chain's no-match path (no other operation pays a compare for them). Both run captured nodes
@@ -2454,15 +2556,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: ops: lm_head_v2 takes one class code per hidden row")
         # lane neural-blocks-3-lm: the op's one recording (autograd/lm_head_v2_graph.mojo), shared with the
         # Sequential lm_head layer's token cross-entropy
-        # 2026-12-16: the codes admitted where they are (one two-word read-back): a code that is neither a token in
-        # [0, vocab) nor ignore_index is refused by value and position; an ignored code's row trains nothing and the
-        # mean is over the kept rows (the head's masked form, autograd/lm_head_ignore.mojo), as torch
-        var lm_words = self.tape.value_of(self.ex, x[2])
-        var lm_ids = slo_codes_ids(self.tape, self.ex, lm_words, rows)
-        var lm_ignored = slo_admit_ids(self.tape, self.ex, lm_ids, rows, vocab,
-                                       lm_ignore if lm_has_ignore else SLO_NO_IGNORE, lm_words, True, "lm_head_loss",
-                                       "target code")
-        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width, lm_ignored, lm_ignore)
+        # 2026-12-16: the codes admitted after the head's forward, inside its existing wait (graph_lm_head_v2
+        # `admit`: no added launch or wait): a code that is neither a token in [0, vocab) nor ignore_index is refused
+        # by value and position; an ignored code's row trains nothing and the mean is over the kept rows (the head's
+        # masked form, autograd/lm_head_ignore.mojo), as torch
+        var rt = graph_lm_head_v2(self.tape, self.ex, x[0], x[1], x[2], rows, vocab, width, False, lm_ignore, True,
+                                  lm_has_ignore)
         if not self.tape.is_recording():
             return self._add(rt, 0, False, 0)
         return self._add(rt, 0, self.tape.requires_grad(rt), 0)
@@ -3172,7 +3271,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var nll_weight: Optional[Tensor] = None
             if nll_w:
                 nll_weight = Optional[Tensor](x[2])
-            return sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0], ints[1], nll_weight)
+            # the deferred code check: the one-hot launch flags a bad id, the next read-back refuses it
+            var nll_out = sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0], ints[1], nll_weight,
+                                       self._code_flag_word())
+            self._code_pending(hs[1], self.tape.cols(x[0]), ints[1], False, "nll_loss")
+            return nll_out
         if code == SOR_KL_DIV:
             # ints [reduction, log_target]
             _need(name, n, 2, 2, ni, 0, nf)
@@ -3219,8 +3322,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 cw = Optional[Tensor](x[2])
             if ce_pw:
                 pw = Optional[Tensor](x[3 if ce_cw else 2])
-            return sor_cross_entropy_classes(self.tape, self.ex, x[0], x[1], self.int_words[self._slot(hs[1])],
-                                             ints[0], ints[1] == 1, ints[2], cw, pw, fs[0])
+            var ce_ids = self.int_words[self._slot(hs[1])]
+            var ce_out = sor_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ints[1] == 1,
+                                                   ints[2], cw, pw, fs[0], self._code_flag_word())
+            self._code_pending(hs[1], self.tape.cols(x[0]), ints[2] if ints[1] == 1 else SLO_NO_IGNORE, not ce_ids,
+                               "cross_entropy")
+            return ce_out
         raise Error("ops: unknown operation code " + String(code))
     # session-ops-rest end
 
