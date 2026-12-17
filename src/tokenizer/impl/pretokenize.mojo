@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The GPT-2 pre-tokenizer, hand-rolled. Mojo has no regex engine.
+"""The fast bodies of three split patterns, hand-rolled: each is chosen when a file's split pattern is equal to
+one of them (the general regex engine is tokenizer/impl/regex.mojo and gives the same pieces).
 
 THE PATTERN, verbatim from the fixture's `pat_str` (and asserted equal to it
 by the check, so a fixture regenerated against a different pattern fails
@@ -8,7 +9,7 @@ loudly instead of quietly):
 
     '(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s
 
-Seven alternatives, and tiktoken compiles it with a BACKTRACKING engine
+Seven alternatives, and the reference compiles it with a BACKTRACKING engine
 (`fancy-regex`, which the lookahead forces), so the semantics are
 LEFTMOST-FIRST, not leftmost-longest: at each position the alternatives are
 tried IN ORDER and the first one that matches wins. `pretoken_end` is that
@@ -192,8 +193,8 @@ def pretoken_end(
     # Nothing in the pattern can reach here on valid UTF-8: a codepoint is a
     # letter, a number, whitespace, or in the complement class of all three.
     # An invalid UTF-8 lead byte is in none of them and becomes its own
-    # one-byte pre-token, which is this lane's behaviour and not tiktoken's
-    # (its input cannot be invalid). NOT_IMPLEMENTED.tsv records it.
+    # one-byte pre-token (the reference's input is a str and cannot be
+    # invalid). NOT_IMPLEMENTED.tsv records it.
     return i + 1
 
 
@@ -205,26 +206,32 @@ def pretokenize(
     lists so the BPE loop can hash straight out of `data`."""
     var bounds = List[Int]()
     bounds.append(0)
-    _cut_piece(data, 0, len(data), classes, PATTERN_GPT2, bounds)
+    _cut_piece(data, 0, len(data), classes, PATTERN_SPACE_LED, bounds)
     return bounds^
 
 
-# ------------------------------------------------ Llama 3 and Qwen 2 cuts
+# ------------------------------------------------ the caseless-contraction cuts
 #
-# lane/pyglue-text-io (2026-10-03): the Llama 3 and Qwen 2 patterns, moved
-# here from `bindings/mojolearn/models/tokenizer.py` (where they ran in Python
-# over `unicodedata`), so every pattern cuts in Mojo over the SAME pinned
-# Unicode tables the GPT-2 cut uses:
+# The two patterns with caseless contractions and a letter run led by at most
+# one character that is not CR, LF, a letter or a number, over the SAME pinned
+# Unicode tables the space-led cut uses:
 #
 #   (?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}
 #   | ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+
 #
-# (Qwen 2: `\p{N}` one digit at a time). Leftmost-first over the seven
-# alternatives, as the backtracking engines that compiled them do.
+# (PATTERN_CASELESS_DIGIT1: `\p{N}`, one digit at a time). Leftmost-first over
+# the seven alternatives, as the backtracking engines that compiled them do.
+#
+# The codes, by the pattern's property (the public spellings of the schema's
+# `pattern` argument, kept because a user may already pass them, are in
+# src/core/schema/imports/tokenizers.json):
+#   PATTERN_SPACE_LED         a piece may lead with one space; case-sensitive contractions; runs of letters, of numbers
+#   PATTERN_CASELESS_DIGITS3  the pattern above, numbers one to three at a time
+#   PATTERN_CASELESS_DIGIT1   the pattern above, numbers one at a time
 
-comptime PATTERN_GPT2 = 0
-comptime PATTERN_LLAMA3 = 1
-comptime PATTERN_QWEN2 = 2
+comptime PATTERN_SPACE_LED = 0
+comptime PATTERN_CASELESS_DIGITS3 = 1
+comptime PATTERN_CASELESS_DIGIT1 = 2
 
 
 def _cp_at(data: List[UInt8], i: Int) raises -> Tuple[Int, Int]:
@@ -272,11 +279,11 @@ def _is_crlf(cp: Int) -> Bool:
     return cp == 0x0D or cp == 0x0A
 
 
-def pretoken_end_llama(
+def pretoken_end_caseless(
     data: List[UInt8], i: Int, n: Int, classes: UnicodeClasses, max_digits: Int
 ) raises -> Int:
     """End of the pre-token at byte `i` of the piece ending at `n` under the
-    Llama 3 (`max_digits` 3) or Qwen 2 (`max_digits` 1) pattern. Always > `i`."""
+    caseless-contraction pattern (`max_digits` 3 or 1). Always > `i`."""
     var e = _contraction_end_ci(data, i, n)
     if e > 0:
         return e
@@ -352,14 +359,14 @@ def _cut_piece(
     """The pre-tokens of `data[start:stop]` cut alone under `pattern` (the
     piece's end is `$` and the lookahead's end): each pre-token's end appended
     to `bounds` (the piece's start is already there)."""
-    var max_digits = 3 if pattern == PATTERN_LLAMA3 else 1
+    var max_digits = 3 if pattern == PATTERN_CASELESS_DIGITS3 else 1
     var i = start
     while i < stop:
         var end: Int
-        if pattern == PATTERN_GPT2:
+        if pattern == PATTERN_SPACE_LED:
             end = pretoken_end(data, i, stop, classes)
         else:
-            end = pretoken_end_llama(data, i, stop, classes, max_digits)
+            end = pretoken_end_caseless(data, i, stop, classes, max_digits)
         if end <= i or end > stop:
             raise Error(
                 "pretokenize: the cut returned "
@@ -375,7 +382,7 @@ def _cut_piece(
 # ------------------------------------------------ the Digits step
 #
 # A tokenizer.json pre_tokenizer `Sequence` may put Hugging Face's `Digits`
-# step before the cut (SmolLM, StarCoder): the text is split at the Unicode
+# step before the cut: the text is split at the Unicode
 # numbers (`char::is_numeric`: the categories Nd, Nl and No, the same class as
 # the patterns' `\p{N}`), each number codepoint a piece of its own
 # (`individual_digits` true) or each maximal run of them one piece (false),
@@ -405,10 +412,10 @@ def digits_cut_before(prev_number: Bool, cur_number: Bool, digits: Int) -> Bool:
 def pretokenize_pattern(
     data: List[UInt8], classes: UnicodeClasses, pattern: Int, digits: Int = DIGITS_NONE
 ) raises -> List[Int]:
-    """`pretokenize` under `pattern` (PATTERN_GPT2, PATTERN_LLAMA3 or
-    PATTERN_QWEN2), after the Digits step when `digits` names one: `m + 1`
+    """`pretokenize` under `pattern` (PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3 or
+    PATTERN_CASELESS_DIGIT1), after the Digits step when `digits` names one: `m + 1`
     boundaries, first 0 and last `len(data)`."""
-    if pattern != PATTERN_GPT2 and pattern != PATTERN_LLAMA3 and pattern != PATTERN_QWEN2:
+    if pattern != PATTERN_SPACE_LED and pattern != PATTERN_CASELESS_DIGITS3 and pattern != PATTERN_CASELESS_DIGIT1:
         raise Error("pretokenize: unknown pattern code " + String(pattern))
     if digits != DIGITS_NONE and digits != DIGITS_INDIVIDUAL and digits != DIGITS_CONTIGUOUS:
         raise Error("pretokenize: unknown digits code " + String(digits))

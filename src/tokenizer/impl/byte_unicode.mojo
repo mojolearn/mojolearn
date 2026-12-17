@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The GPT-2 format's byte-to-unicode bijection: every one of the 256 byte
+"""The ByteLevel step's byte-to-unicode bijection: every one of the 256 byte
 values as a printable, non-space codepoint.
 
 WHY IT EXISTS. A vocabulary in that format is a JSON file of TEXT keys, and a
@@ -62,7 +62,7 @@ def byte_to_codepoint() -> List[Int]:
 def codepoint_to_byte() -> List[Int]:
     """The inverse, as a dense table indexed by codepoint; -1 where the
     codepoint is not in the image. Length is one past the largest codepoint
-    the bijection uses (U+0143 for GPT-2's 68 non-printable bytes)."""
+    the bijection uses (U+0143 for the 68 non-printable bytes)."""
     var fwd = byte_to_codepoint()
     var top = 0
     for b in range(256):
@@ -88,7 +88,7 @@ def utf8_append(mut out: List[UInt8], cp: Int):
 
 
 def spell_bytes(data: List[UInt8], start: Int, count: Int) -> String:
-    """The GPT-2 vocabulary spelling of `data[start : start + count]`.
+    """The byte-level vocabulary spelling of `data[start : start + count]`.
 
     Always valid UTF-8 and always printable, whatever the bytes were: that is
     the whole point of the bijection. Safe to put in an error message.

@@ -66,7 +66,7 @@ from tokenizer.gpu.bpe_gpu import (
     gpu_links_kernel, split_words, PART_FIRST, PART_LAST,
     _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, _scan, _read_state,
 )
-from tokenizer.gpu.pretokenize_gpu import gpu_cut_gpt2_flag_kernel, gpu_cut_pack_kernel
+from tokenizer.gpu.pretokenize_gpu import gpu_cut_space_led_flag_kernel, gpu_cut_pack_kernel
 from tokenizer.train.bpe_rule import (
     BYTE_TOKENS, LINK_DONE, PAIR_NONE, ROLE_LEFT, ROLE_RIGHT, STEP_AFTER, STEP_BEFORE, STEP_MERGES, WORD_LONG, first_merge,
     link_next, link_role, links_from_start, merge_step, most_merges, pair_before, pair_key, pair_left, pair_right, part_cut,
@@ -1017,7 +1017,7 @@ def bpe_gpu_count_part(
         grid_dim=nblk, block_dim=BPE_TPB,
     )
     # Every document's first byte starts a pre-token, so the next start (or n) is always this one's end.
-    ctx.enqueue_function[gpu_cut_gpt2_flag_kernel](
+    ctx.enqueue_function[gpu_cut_space_led_flag_kernel](
         _p8(tflag), Int64(n), _p32(on), grid_dim=_blocks(n + 1), block_dim=BPE_TPB,
     )
     _scan(ctx, _p32(on), _p32(pfx), _p32(st), n + 1)

@@ -18,7 +18,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from core.hostptr import i32_ptr
 from core.sha256 import sha256_hex
 from tokenizer.encoding import (
-    GPT2_ENDOFTEXT,
+    END_OF_TEXT,
     BpeTokenizer,
     bytes_string,
     load_bpe_tokenizer_from,
@@ -173,7 +173,7 @@ def tokenizer_ids_unpack(packed: List[UInt8], count: Int, itemsize: Int, big_end
 
 def _handle_from_table(var table: RankTable) raises -> BpeHandle:
     var handle = BpeHandle()
-    var longest = len(String(GPT2_ENDOFTEXT).as_bytes())
+    var longest = len(String(END_OF_TEXT).as_bytes())
     for i in range(table.n_tokens()):
         if table.length[i] > longest:
             longest = table.length[i]
@@ -196,7 +196,7 @@ def _quoted(line: List[UInt8]) -> String:
 def bpe_handle_load(mut handle: BpeHandle, rp: String) raises:
     """`bpe_load`'s work: parse the rank file, record the longest token."""
     var tok = load_bpe_tokenizer_from(rp)
-    var longest = len(String(GPT2_ENDOFTEXT).as_bytes())
+    var longest = len(String(END_OF_TEXT).as_bytes())
     for i in range(tok.ranks.n_tokens()):
         if tok.ranks.length[i] > longest:
             longest = tok.ranks.length[i]

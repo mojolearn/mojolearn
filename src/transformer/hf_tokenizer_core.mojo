@@ -45,6 +45,7 @@ host's cores.
 from std.memory import alloc
 from std.os.path import isdir, isfile
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.host_parallel import host_parallelize  # encode_batch / decode_batch: the items across the host's cores
 from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: the shared device words
 from core.device_route import DEVICE_GPU_ABSENT_TEXT
 from core.native_json_value import (
@@ -1108,6 +1109,145 @@ def hf_tok_decode(t: HfTokenizer, ids: List[Int], errors: String) raises -> List
     utf8_decode_into(Int(raw.unsafe_ptr()), len(raw), policy, out)
     _ = len(raw)
     return out^
+
+
+def _at_item(error: String, what: String, k: Int) -> String:
+    """A batch item's refusal: the one-call words, then which item (the caller's index from 0)."""
+    return error + " (" + what + " " + String(k) + " of the batch)"
+
+
+def _ids_slice(ids: List[Int], start: Int, stop: Int) -> List[Int]:
+    """ids[start:stop] as its own list (one sequence of a batch)."""
+    var seq = List[Int](capacity=max(stop - start, 0))
+    for i in range(start, stop):  # small-loop(one sequence's ids: the copy the one-call decode takes)
+        seq.append(ids[i])
+    return seq^
+
+
+def _batch_on_device(t: HfTokenizer) -> Bool:
+    """The tokenizer encodes on the device (a GPU library's tables or a pipeline's device form)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    else:
+        return t.gpu_table != 0 or t.pipe_gpu != 0
+
+
+def hf_tok_encode_batch(t: HfTokenizer, texts: List[List[UInt8]], is_text: Bool, add_special: Bool, allow: Bool,
+                        mut counts: List[Int]) raises -> List[Int]:
+    """encode_batch(texts, *, add_special_tokens, allow_special): every text encoded ALONE (`hf_tok_encode`), the ids
+    back to back in the texts' order and each text's id count in `counts`: the same ids as one call per text.
+
+    WHERE IT RUNS. On the host the texts are shared among the cores (`host_parallelize`, one text per item; a long
+    text's own split inside `pipeline_encode` runs on the calling worker, core/host_parallel.mojo NESTED REGIONS); the
+    ids land in per-text lists and are joined in order, so the cores' order never moves an id. A GPU library's device
+    forms take the texts one after the other, each one device encode (`vocab_gpu_encode` / `wordpiece_route_encode`:
+    the device's added-token chain and its segments are those of one text, so texts are not joined into one launch).
+    A refusal names the text's index; the lowest refused index is the one reported."""
+    var n = len(texts)
+    var per = List[List[Int]](capacity=n)
+    var errors = List[String](capacity=n)
+    for _ in range(n):  # small-loop(the batch's texts: one empty slot each)
+        per.append(List[Int]())
+        errors.append(String())
+    if n < 2 or _batch_on_device(t):
+        for k in range(n):  # driver-loop: over the caller's texts (each one device encode, or the one text)
+            try:
+                per[k] = hf_tok_encode(t, texts[k], is_text, add_special, allow)
+            except error:
+                raise Error(_at_item(String(error), "text", k))
+    else:
+        var t_at = UnsafePointer(to=t)
+        var texts_at = UnsafePointer(to=texts)
+        var per_at = Int(per.unsafe_ptr())
+        var errors_at = Int(errors.unsafe_ptr())
+
+        def _one(k: Int) {imm t_at, imm texts_at, imm per_at, imm errors_at, imm is_text, imm add_special, imm allow}:
+            try:
+                var mine = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=per_at) + k
+                mine[] = hf_tok_encode(t_at[], texts_at[][k], is_text, add_special, allow)
+            except error:
+                var bad = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + k
+                bad[] = String(error)
+
+        host_parallelize(_one, n)
+        for k in range(n):  # small-loop(the batch's texts: the first refusal, in order)
+            if errors[k].byte_length() > 0:
+                raise Error(_at_item(errors[k], "text", k))
+    counts.clear()
+    var total = 0
+    for k in range(n):  # small-loop(the batch's texts: the sizes)
+        total += len(per[k])
+    var ids = List[Int](capacity=total)
+    for k in range(n):  # small-loop(the batch's texts: one join in order)
+        counts.append(len(per[k]))
+        for i in range(len(per[k])):  # small-loop(one text's ids: the join)
+            ids.append(per[k][i])
+    return ids^
+
+
+def hf_tok_decode_batch(t: HfTokenizer, ids: List[Int], lengths: List[Int], errors: String,
+                        mut sizes: List[Int]) raises -> List[UInt8]:
+    """decode_batch(batch, errors='replace'): every id sequence decoded ALONE (`hf_tok_decode`), the texts' UTF-8
+    bytes back to back in order and each text's byte count in `sizes`: the same text as one call per sequence.
+    `ids` holds the sequences back to back, `lengths` each one's id count. The policy is checked once, before
+    anything is decoded. Host: the sequences shared among the cores; a GPU library's device decode: one after the
+    other (`hf_tok_encode_batch`'s rule). A refusal names the sequence's index."""
+    var n = len(lengths)
+    if utf8_policy_code(errors) < 0:
+        raise Error(UTF8_POLICY_TEXT)
+    var starts = List[Int](capacity=n + 1)
+    var at = 0
+    for k in range(n):  # small-loop(the batch's sequences: their starts)
+        if lengths[k] < 0:
+            raise Error("ValueError: decode_batch: sequence " + String(k) + " has a negative length")
+        starts.append(at)
+        at += lengths[k]
+    if at != len(ids):
+        raise Error("ValueError: decode_batch: the sequence lengths sum to " + String(at) + ", the ids are "
+            + String(len(ids)))
+    starts.append(at)
+    var per = List[List[UInt8]](capacity=n)
+    var bad = List[String](capacity=n)
+    for _ in range(n):  # small-loop(the batch's sequences: one empty slot each)
+        per.append(List[UInt8]())
+        bad.append(String())
+    if n < 2 or _batch_on_device(t):
+        for k in range(n):  # driver-loop: over the caller's sequences (each one device decode, or the one sequence)
+            try:
+                per[k] = hf_tok_decode(t, _ids_slice(ids, starts[k], starts[k + 1]), errors)
+            except error:
+                raise Error(_at_item(String(error), "sequence", k))
+    else:
+        var t_at = UnsafePointer(to=t)
+        var ids_at = UnsafePointer(to=ids)
+        var starts_at = starts.unsafe_ptr()
+        var per_at = Int(per.unsafe_ptr())
+        var bad_at = Int(bad.unsafe_ptr())
+        var errors_at = UnsafePointer(to=errors)
+
+        def _one(k: Int) {imm t_at, imm ids_at, imm starts_at, imm per_at, imm bad_at, imm errors_at}:
+            try:
+                var mine = MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=per_at) + k
+                mine[] = hf_tok_decode(t_at[], _ids_slice(ids_at[], starts_at[k], starts_at[k + 1]), errors_at[])
+            except error:
+                var slot = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=bad_at) + k
+                slot[] = String(error)
+
+        host_parallelize(_one, n)
+        for k in range(n):  # small-loop(the batch's sequences: the first refusal, in order)
+            if bad[k].byte_length() > 0:
+                raise Error(_at_item(bad[k], "sequence", k))
+    sizes.clear()
+    var total = 0
+    for k in range(n):  # small-loop(the batch's sequences: the sizes)
+        total += len(per[k])
+    var joined = List[UInt8](capacity=max(total, 1))
+    for k in range(n):  # small-loop(the batch's sequences: one join in order)
+        sizes.append(len(per[k]))
+        for i in range(len(per[k])):  # small-loop(one text's bytes: the join)
+            joined.append(per[k][i])
+    _ = len(starts)
+    return joined^
 
 
 def hf_tok_pretokenize(t: HfTokenizer, mut data: List[UInt8]) raises -> List[Int]:

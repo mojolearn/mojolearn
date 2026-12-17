@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The public Mojo surface: byte-level BPE `encode` and `decode` in the GPT-2
-format, over a rank table the caller supplies.
+"""The public Mojo surface: byte-level BPE `encode` and `decode` with the
+space-led split pattern and the byte-to-unicode spelling, over a rank table the caller supplies.
 
     var tok = load_bpe_tokenizer_from("path/to/ranks.tsv")
     var ids = tok.encode("hello world", False)
@@ -10,7 +10,7 @@ format, over a rank table the caller supplies.
 
 MOJOLEARN SHIPS NO VOCABULARY (2026-09-15). The rank file is the caller's
 (`impl/ranks.mojo` gives its format; `python/mojolearn/tokenizer.py` builds
-one from a GPT-2 `encoder.json` and `vocab.bpe`). The Unicode classes the
+one from a two-file `encoder.json` and `vocab.bpe` pair). The Unicode classes the
 pattern needs are compiled in (`impl/unicode_class.mojo`), so the rank file
 is the only thing read at run time.
 
@@ -46,9 +46,9 @@ from tokenizer.impl.unicode_class import (
     builtin_unicode_classes,
 )
 
-comptime GPT2_ENDOFTEXT = "<|endoftext|>"
+comptime END_OF_TEXT = "<|endoftext|>"
 
-comptime GPT2_PAT_STR = "'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s"
+comptime SPACE_LED_PAT_STR = "'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s"
 """The pattern `impl/pretokenize.mojo` implements by hand, spelled so it can
 be compared to the fixture's own `pat_str`. THE CHECK ASSERTS THEY ARE EQUAL:
 a fixture generated from a different pattern must fail the gate rather than
@@ -86,7 +86,7 @@ struct BpeTokenizer(Copyable, Movable):
     ):
         self.ranks = ranks^
         self.classes = classes^
-        self.eot = string_bytes(String(GPT2_ENDOFTEXT))
+        self.eot = string_bytes(String(END_OF_TEXT))
 
     def n_vocab(self) -> Int:
         return self.ranks.n_tokens() + 1
@@ -179,7 +179,7 @@ struct BpeTokenizer(Copyable, Movable):
         the byte-to-unicode bijection. For reports: a token whose bytes are
         half a character has no readable form otherwise."""
         if id == self.eot_id():
-            return String(GPT2_ENDOFTEXT)
+            return String(END_OF_TEXT)
         var b = self.ranks.token_bytes(id)
         return spell_bytes(b, 0, len(b))
 

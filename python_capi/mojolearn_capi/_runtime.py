@@ -4719,6 +4719,15 @@ def _python_list(form, fields, outputs):
             at += count
         return out
     raw = first.tobytes() if hasattr(first, "tobytes") else bytes(first)
+    if form == "text_list":
+        # decode_batch: the U8 output cut by its second (each text's byte count); the core made every piece valid
+        # UTF-8 under the error policy, so decoding is a change of form only
+        out = []
+        at = 0
+        for count in fields.get(outputs[1]).tolist():  # (the items, one slice each: a change of form)
+            out.append(raw[at:at + count].decode("utf-8"))
+            at += count
+        return out
     cuts = fields.get("offsets").tolist()
     return [raw[cuts[k]:cuts[k + 1]] for k in range(len(cuts) - 1)]
 

@@ -117,13 +117,34 @@ def _at(data: Span[UInt8, _], p: Int, mark: Span[UInt8, _]) -> Bool:
     return True
 
 
+def metaspace_lead(step: Metaspace, segment: Span[UInt8, _], lead: Int, written: Int) -> Int:
+    """The lead (tokenizer/step_types.mojo THE LEAD) of the segment's rewritten bytes, `written` of them as
+    `metaspace_apply` wrote them into an empty text. Every space became the replacement, which takes the space's
+    span (normalizer.rs `replace`: the content takes its match's last character's span); a prepended replacement
+    takes the first character's span (`prepend`), in the lead when that character is. So the lead is the rewritten
+    length of the lead's bytes, plus the prepended replacement. 0 costs one compare."""
+    if lead <= 0 or len(segment) == 0:
+        return 0
+    var wide = len(step.replacement) - 1
+    var spaces = 0
+    var spaces_in_lead = 0
+    for p in range(len(segment)):  # small-loop(the bytes of one segment: the spaces)
+        if segment[p] == 32:
+            spaces += 1
+            if p < lead:
+                spaces_in_lead += 1
+    var prepended = written - (len(segment) + wide * spaces)
+    return prepended + lead + wide * spaces_in_lead
+
+
 def metaspace_apply(
     step: Metaspace, segment: Span[UInt8, _], at_start: Bool, mut text: List[UInt8], mut starts: List[Int]
 ):
     """Append the segment's rewritten bytes to `text`, and to `starts` the
     offset in `text` of each of its pieces (a piece ends where the next one
-    starts; the last at `len(text)`). `at_start`: the segment starts at
-    offset 0 of the original text (read by "first" only)."""
+    starts; the last at `len(text)`). `at_start`: the segment's first byte
+    comes from offset 0 of the original text, its lead is above 0 (read by
+    "first" only: the reference's `offsets_original().0 == 0`)."""
     var n = len(segment)
     if n == 0:
         return

@@ -52,9 +52,9 @@ struct RankTable(Copyable, Movable):
     """The bytes of the longest token the lookup holds: no longer key is hashed."""
     var prio: List[Int]
     """THE PAIR RULE (empty: ranks are ids). A tokenizer.json whose merge
-    results do not take rising ids (FacebookAI/roberta-base renumbered its
-    vocabulary), holds a token no merge makes, or makes one token by two
-    merges (Llama 3.2: "ĠĠ ĠĠ" and "Ġ ĠĠĠ") is merged as Hugging Face merges:
+    results do not take rising ids (a renumbered vocabulary), holds a token
+    no merge makes, or makes one token by two merges (for example "ĠĠ ĠĠ"
+    and "Ġ ĠĠĠ") is merged as Hugging Face merges:
     the adjacent pair (x, y) joins only when the merge list holds exactly
     (x, y), the lowest merge position first. The merges that make `id` are
     `pair_start[id] .. pair_start[id + 1]`; for each, `prio` its position in
@@ -64,10 +64,10 @@ struct RankTable(Copyable, Movable):
     var whole_first: Bool
     """Under the pair rule, look a whole pre-token up before merging only
     when the file says `ignore_merges` (Hugging Face's rule). Without the
-    pair rule the whole lookup always comes first (tiktoken's rule, the same
+    pair rule the whole lookup always comes first (the rank-file rule, the same
     answer when ids rise with the merges)."""
     var missing_bytes: Bool
-    """A single byte has no token (GPT-NeoX, SmolLM and StarCoder leave out
+    """A single byte has no token (a file may leave out
     0xC0, 0xC1, 0xF5 .. 0xFF and some control bytes, which `table_from_tokens`
     with holes accepts): `bpe_append` then follows Hugging Face's BPE for a
     character not in the vocabulary: without `unk_id` it is dropped (the

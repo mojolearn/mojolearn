@@ -29,7 +29,7 @@ from core.import_formats_table import (
     IMPORT_TOKENIZER_ROWS, import_tokenizer_pattern, import_tokenizer_code, import_tokenizer_row,
     import_tokenizer_spellings, import_tokenizer_spelling, import_tokenizer_spelling_row,
 )
-from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2
+from tokenizer.impl.pretokenize import PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 
@@ -61,11 +61,11 @@ def test_onnx_rows_and_the_gate() raises:
 def _core_pattern(name: String) -> Int:
     """The core's PATTERN_* of a pattern name (tokenizer/impl/pretokenize.mojo), -1 for none."""
     if name == "gpt2":
-        return PATTERN_GPT2
+        return PATTERN_SPACE_LED
     if name == "llama3":
-        return PATTERN_LLAMA3
+        return PATTERN_CASELESS_DIGITS3
     if name == "qwen2":
-        return PATTERN_QWEN2
+        return PATTERN_CASELESS_DIGIT1
     return -1
 
 
@@ -83,7 +83,7 @@ def tokenizer_row_case(row: Int) raises:
 
 def test_tokenizer_rows_and_the_core_codes() raises:
     check_cases("import_formats_tokenizers", IMPORT_TOKENIZER_ROWS, tokenizer_row_case)
-    var codes: List[Int] = [PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2]
+    var codes: List[Int] = [PATTERN_SPACE_LED, PATTERN_CASELESS_DIGITS3, PATTERN_CASELESS_DIGIT1]
     for i in range(len(codes)):  # small-loop(the core's three pattern codes)
         var c = codes[i]
         var found = False

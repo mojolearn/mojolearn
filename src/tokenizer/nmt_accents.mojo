@@ -39,24 +39,20 @@ def _nmt_space(cp: Int) -> Bool:
     )
 
 
-def nmt_apply(text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
-    """The Nmt step over `text`, appended to `dst`; False when the first
-    character was dropped."""
-    var kept_first = True
+def nmt_apply(text: Span[UInt8, _], mut dst: List[UInt8]):
+    """The Nmt step over `text`, appended to `dst`."""
     var p = 0
     while p < len(text):  # small-loop(the characters of one text: one pass)
         var width = 1
         var cp = utf8_char_at(text, p, width)
         if _nmt_dropped(cp):
-            if p == 0:
-                kept_first = False
+            pass
         elif _nmt_space(cp):
             dst.append(32)
         else:
             for k in range(width):  # small-loop(the bytes of one character)
                 dst.append(text[p + k])
         p += width
-    return kept_first
 
 
 def strip_accents_marks() raises -> List[Int]:
@@ -64,19 +60,13 @@ def strip_accents_marks() raises -> List[Int]:
     return unicode_ranges(String(MARK_RANGES_UNICODE_9))
 
 
-def strip_accents_apply(marks: List[Int], text: Span[UInt8, _], mut dst: List[UInt8]) -> Bool:
-    """The StripAccents step over `text`, appended to `dst`; False when the
-    first character was dropped."""
-    var kept_first = True
+def strip_accents_apply(marks: List[Int], text: Span[UInt8, _], mut dst: List[UInt8]):
+    """The StripAccents step over `text`, appended to `dst`."""
     var p = 0
     while p < len(text):  # small-loop(the characters of one text: one pass)
         var width = 1
         var cp = utf8_char_at(text, p, width)
-        if cp >= 0x300 and in_unicode_ranges(marks, cp):  # U+0300 is the first mark
-            if p == 0:
-                kept_first = False
-        else:
+        if not (cp >= 0x300 and in_unicode_ranges(marks, cp)):  # U+0300 is the first mark
             for k in range(width):  # small-loop(the bytes of one character)
                 dst.append(text[p + k])
         p += width
-    return kept_first

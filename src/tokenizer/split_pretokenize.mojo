@@ -8,7 +8,7 @@ THE STEPS (`class_split_from_json` fills the TextStep; the bodies have the pipel
 
   WhitespaceSplit    `whitespace_split_pre`: split on every white-space character (White_Space), removed
   Punctuation        `punctuation_pre`: split on every punctuation character (ASCII punctuation, or the P* lists of
-                     the Rust crate the format calls, unicode_categories 0.1.1: tokenizer/impl/bert_classes_table.mojo)
+                     the Rust crate the format calls, unicode_categories 0.1.1: tokenizer/impl/category_lists_table.mojo)
                      with the step's behavior (default Isolated)
   BertPreTokenizer   `bert_pre_tokenize`: WhitespaceSplit, then Punctuation Isolated on each piece
   Whitespace         `whitespace_pre`: the matches of the regex `\\w+|[^\\w\\s]+` (maximal runs of word characters,
@@ -32,9 +32,9 @@ off ASCII) and one over its spans. Serial by nature within one piece; the pipeli
 core (tokenizer/pipeline.mojo).
 """
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_STRING, json_member
-from tokenizer.impl.bert_classes_table import BERT_PUNCTUATION_RANGES
+from tokenizer.impl.category_lists_table import CATEGORY_PUNCTUATION_RANGES
 from tokenizer.impl.unicode_steps import StepTables, char_at, is_word_char
-from tokenizer.text_normalize import bert_class_has
+from tokenizer.text_normalize import category_list_has
 from tokenizer.step_types import (
     TextStep, Pieces, PRE_BERT, PRE_WHITESPACE, PRE_WHITESPACE_SPLIT, PRE_PUNCTUATION, SPLIT_REMOVED, SPLIT_ISOLATED,
     SPLIT_MERGED_WITH_PREVIOUS, SPLIT_MERGED_WITH_NEXT, SPLIT_CONTIGUOUS,
@@ -80,14 +80,14 @@ def class_split_from_json(doc: JsonDoc, node: Int, kind: Int, mut tables: StepTa
 
 
 @always_inline
-def is_bert_punctuation(tables: StepTables, cp: Int) -> Bool:
+def is_list_punctuation(tables: StepTables, cp: Int) -> Bool:
     """punctuation.rs `is_punc` / bert.rs `is_bert_punc`: ASCII punctuation (Rust's `is_ascii_punctuation`) or
     the crate's punctuation lists."""
     if cp < 0:
         return False
     if cp < 0x80:
         return (cp >= 33 and cp <= 47) or (cp >= 58 and cp <= 64) or (cp >= 91 and cp <= 96) or (cp >= 123 and cp <= 126)
-    return bert_class_has(BERT_PUNCTUATION_RANGES, cp)
+    return category_list_has(CATEGORY_PUNCTUATION_RANGES, cp)
 
 
 def class_spans(tables: StepTables, cls: Int, piece: Span[UInt8, _], mut begin: List[Int], mut end: List[Int],
@@ -104,7 +104,7 @@ def class_spans(tables: StepTables, cls: Int, piece: Span[UInt8, _], mut begin: 
     var p = 0
     while p < n:  # small-loop(the bytes of one piece: one pass)
         var c = char_at(piece, p)
-        var hit = added_white_space(c[0]) if cls == CLASS_WHITE_SPACE else is_bert_punctuation(tables, c[0])
+        var hit = added_white_space(c[0]) if cls == CLASS_WHITE_SPACE else is_list_punctuation(tables, c[0])
         if hit:
             if last < p:
                 begin.append(last)
@@ -186,28 +186,28 @@ def class_split(tables: StepTables, cls: Int, behavior: Int, piece: Span[UInt8, 
     split_by_behavior(b, e, f, behavior, False, piece_begin, piece_end)
 
 
-def _add_all(piece: Span[UInt8, _], at_start: Bool, pb: List[Int], pe: List[Int], mut dst: Pieces):
+def _add_all(piece: Span[UInt8, _], lead: Int, pb: List[Int], pe: List[Int], mut dst: Pieces):
     for k in range(len(pb)):  # small-loop(the pieces of one piece)
-        dst.add(piece[pb[k] : pe[k]], at_start and pb[k] == 0)
+        dst.add(piece[pb[k] : pe[k]], lead - pb[k])
 
 
-def whitespace_split_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+def whitespace_split_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int,
                          mut dst: Pieces) raises:
     var pb = List[Int]()
     var pe = List[Int]()
     class_split(tables, CLASS_WHITE_SPACE, SPLIT_REMOVED, piece, pb, pe)
-    _add_all(piece, at_start, pb, pe, dst)
+    _add_all(piece, lead, pb, pe, dst)
 
 
-def punctuation_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+def punctuation_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int,
                     mut dst: Pieces) raises:
     var pb = List[Int]()
     var pe = List[Int]()
     class_split(tables, CLASS_PUNCTUATION, step.behavior, piece, pb, pe)
-    _add_all(piece, at_start, pb, pe, dst)
+    _add_all(piece, lead, pb, pe, dst)
 
 
-def bert_pre_tokenize(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+def bert_pre_tokenize(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int,
                       mut dst: Pieces) raises:
     """The white-space split (removed), then each piece split on punctuation (isolated)."""
     var wb = List[Int]()
@@ -219,10 +219,10 @@ def bert_pre_tokenize(step: TextStep, tables: StepTables, piece: Span[UInt8, _],
         class_split(tables, CLASS_PUNCTUATION, SPLIT_ISOLATED, piece[wb[k] : we[k]], qb, qe)
         for j in range(len(qb)):  # small-loop(the punctuation pieces of one piece)
             var b = wb[k] + qb[j]
-            dst.add(piece[b : wb[k] + qe[j]], at_start and b == 0)
+            dst.add(piece[b : wb[k] + qe[j]], lead - b)
 
 
-def whitespace_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at_start: Bool,
+def whitespace_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], lead: Int,
                    mut dst: Pieces) raises:
     """The matches of `\\w+|[^\\w\\s]+` (leftmost, greedy): maximal runs of word characters (class 1) or of characters
     neither word nor white space (class 2); white space (class 0) belongs to no match."""
@@ -235,9 +235,9 @@ def whitespace_pre(step: TextStep, tables: StepTables, piece: Span[UInt8, _], at
         var cls = 1 if is_word_char(c[0], tables) else (0 if added_white_space(c[0]) else 2)
         if cls != run_class:
             if run_class != 0:
-                dst.add(piece[run_start:p], at_start and run_start == 0)
+                dst.add(piece[run_start:p], lead - run_start)
             run_class = cls
             run_start = p
         p += c[1]
     if run_class != 0 and n > run_start:
-        dst.add(piece[run_start:n], at_start and run_start == 0)
+        dst.add(piece[run_start:n], lead - run_start)

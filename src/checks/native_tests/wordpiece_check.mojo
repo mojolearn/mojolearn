@@ -145,7 +145,7 @@ def _bert_step(clean: Bool, chinese: Bool, strip: Int, lower: Bool) -> TextStep:
 
 def _norm(step: TextStep, tables: StepTables, text: String) raises -> String:
     var dst = List[UInt8]()
-    _ = bert_normalize(step, tables, string_bytes(text), dst)
+    bert_normalize(step, tables, string_bytes(text), dst)
     return _text_of(dst)
 
 
@@ -170,9 +170,9 @@ def _unit_normalizer() raises:
             var fast = List[UInt8]()
             var slow = List[UInt8]()
             var b = string_bytes(texts[t])
-            var f1 = bert_ascii(s, Span(b), fast)
-            var f2 = bert_normalize_general(s, tables, Span(b), slow)
-            require(_text_of(fast) == _text_of(slow) and f1 == f2,
+            bert_ascii(s, Span(b), fast)
+            bert_normalize_general(s, tables, Span(b), slow)
+            require(_text_of(fast) == _text_of(slow),
                     "ASCII body against the general body, text " + String(t) + " options " + String(o))
 
 
@@ -196,14 +196,15 @@ def _same_pieces(got: List[String], want: List[String], what: String) raises:
 def _pre(step: TextStep, tables: StepTables, text: String) raises -> List[String]:
     var dst = Pieces()
     var b = string_bytes(text)
+    # (the lead: the text's first byte, as a piece at the original's start; these steps only cut)
     if step.kind == PRE_BERT:
-        bert_pre_tokenize(step, tables, Span(b), True, dst)
+        bert_pre_tokenize(step, tables, Span(b), 1, dst)
     elif step.kind == PRE_WHITESPACE:
-        whitespace_pre(step, tables, Span(b), True, dst)
+        whitespace_pre(step, tables, Span(b), 1, dst)
     elif step.kind == PRE_WHITESPACE_SPLIT:
-        whitespace_split_pre(step, tables, Span(b), True, dst)
+        whitespace_split_pre(step, tables, Span(b), 1, dst)
     else:
-        punctuation_pre(step, tables, Span(b), True, dst)
+        punctuation_pre(step, tables, Span(b), 1, dst)
     return _pieces(dst)
 
 

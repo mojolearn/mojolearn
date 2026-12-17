@@ -3327,14 +3327,16 @@ def check_wave1_method(e, m, w):
     # lists cut by the counts output, of pretokenize's pieces cut at the RESULT's offsets, as 0.9.0 answered them)
     if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items", "flat_dict",
                                                               "names_dict", "names_values", "names_items",
-                                                              "list", "lists", "bytes_list"):
+                                                              "list", "lists", "bytes_list", "text_list"):
         # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
         # (lane integ2, nn2b2 W2: "flat_dict", the fields' dotted names nested back into Python's dict: a torch
         # optimizer's state_dict, rank-1 fields lists, betas / scalars tuples, a dict's leaves numbered ".k")
         problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict), \"flat_dict\" (dotted names "
                    "nested), \"iter_values\" or \"iter_items\" (an iterator of the fields' values / (name, value) "
                    "pairs), or \"names_dict\" / \"names_values\" / \"names_items\" (the same three forms in the order "
-                   "the RESULT's TEXT names field gives)")
+                   "the RESULT's TEXT names field gives), \"list\" / \"lists\" / \"bytes_list\" (ids, id lists cut by "
+                   "the counts output, pieces cut at the offsets field) or \"text_list\" (the U8 output cut by the "
+                   "lengths output, each piece one UTF-8 text)")
     # lane integ2 (nn2b2 W2; manifest only): a method Python does not offer (the adapter calls it itself: bind_params,
     # an ImportedProgram's io), the attributes built from its JSON output, a property that `del` resets (the setter
     # called with None)

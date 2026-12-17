@@ -22,7 +22,7 @@ from tokenizer.gpu.wordpiece_gpu import (
     WordPieceGpuTable, wordpiece_gpu_store, wordpiece_gpu_free, wordpiece_gpu_encode, wordpiece_gpu_decode,
     wordpiece_gpu_decodes,
 )
-from tokenizer.impl.bert_classes_table import BERT_PUNCTUATION_RANGES
+from tokenizer.impl.category_lists_table import CATEGORY_PUNCTUATION_RANGES
 from tokenizer.impl.unicode_steps import UC_MARK, UC_ND, UC_PC
 from tokenizer.pipeline import Pipeline, pipeline_sections
 from tokenizer.step_types import (
@@ -52,8 +52,8 @@ def _hex6(view: Span[UInt8, _], at: Int) -> Int:
 
 
 def _punct_pairs() -> List[Int]:
-    """The crate's punctuation runs (tokenizer/impl/bert_classes_table.mojo) as [first, last] pairs."""
-    var view = StaticString(BERT_PUNCTUATION_RANGES).as_bytes()
+    """The crate's punctuation runs (tokenizer/impl/category_lists_table.mojo) as [first, last] pairs."""
+    var view = StaticString(CATEGORY_PUNCTUATION_RANGES).as_bytes()
     var pairs = List[Int](capacity=len(view) // 6)
     for r in range(len(view) // 12):  # small-loop(the class's runs, at load)
         pairs.append(_hex6(view, 12 * r))

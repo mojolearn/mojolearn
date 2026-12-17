@@ -2113,7 +2113,7 @@ def slot_lines(e, m):
         # lane adopt-py (core-forms B3): the core answers a grid's candidates as their values (`_named` reads every
         # field, an estimator candidate the caller's object; `_shape_result` nests them)
         extra.append("grid=True")
-    if m.get("python_result") in ("list", "lists", "bytes_list"):
+    if m.get("python_result") in ("list", "lists", "bytes_list", "text_list"):
         # (2026-12-16, lane w407a: Python's list as 0.9.0 answered it: a tokenizer's ids, a batch's id lists,
         # pretokenize's pieces; the runtime's `_python_list`; the other languages keep their native arrays)
         extra.append("python_list=%r" % m["python_result"])
