@@ -409,7 +409,7 @@ The k=15 rows were backfilled from the same archived JSON on 2026-09-10,
 without new opponent runs. All rows use dyadic-v1, two warmups and seven
 timed rounds. Admission compares neighbour indices; it does not assert
 bitwise equality of cuML distances. Request includes host transfers and
-device excludes them, as specified in `tools/knn_cuml_reference.py`.
+device excludes them, as the reference script specified (deleted by c700c46db1).
 
 ### torch byte-LM training step (target shape, enwik8 and Pile GitHub)
 

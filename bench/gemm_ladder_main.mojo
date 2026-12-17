@@ -1020,7 +1020,7 @@ def main() raises:
     print("profile mojolearn.identical.gemm.fp32.v1")
     print("plan", PLAN_SPLITK_STAGED, gemm_plan_name(PLAN_SPLITK_STAGED))
     # THE SABOTAGE WITNESS, read from the comptime constant the kernel
-    # compiled against. `tools/gemm_ladder.sh` greps it back out: a sabotage
+    # compiled against; read it back from the output before the card: a sabotage
     # define that was passed and silently dropped produces a card identical to
     # the clean one, which reads as "the ladder cannot see this defect" when
     # the truth is "the defect was never built".

@@ -10,9 +10,8 @@ beats the before arm), its line here flips to `not is_defined[..._OFF]`: on
 by default, and `-D <name>_OFF` reverts it. The state of every switch is
 the line below that names it.
 
-Build an arm with `MOJOLEARN_MOJO_BUILD_FLAGS="-D <name>"` (every
-bindings/build_*.sh passes it to `mojo build`); tools/ann_apple2_ab.sh takes
-`<commit>+<name>[+<name>...]` as an arm."""
+Build an arm with `tools/ops/capi_build.sh --define <name> --out-dir <dir>` (the
+C library of that arm, loaded with MOJOLEARN_LIB_DIR=<dir>)."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 
 #: IVF build host passes: list layout by memcpy and without the permuted
