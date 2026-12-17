@@ -456,6 +456,28 @@ class ListItemsMissing(Exception):
     caller turns into a LEFT line): the manifest is regenerated, never the param typed by guess or left out."""
 
 
+class RequiredParamOmitted(Exception):
+    """A typed method that leaves out a REQUIRED parameter (2026-12-17): generation FAILS in words (not a ValueError,
+    which a template's caller turns into a LEFT line). A required parameter a typed method cannot take cannot be given
+    at all from that language (tokenizer.encode_batch had no `texts` in Mojo), so the method would only ever be
+    refused by the core: the template gives the parameter a form (its items' type, a Value), never drops it."""
+
+
+def check_required_given(language, where, params, given):
+    """THE ONE CHECK OF EVERY TYPED TEMPLATE (Go, Mojo, C++, Rust, Lean, Julia): every required parameter of `params`
+    (a method's or a function's) is among `given`, the names the typed method takes (positionally, as a keyword, an
+    option or a struct field). A parameter New or the call fills itself (held / named arrays, a function's dst_of, a
+    C-only one an adapter derives) is not the caller's and is not asked for. Raises RequiredParamOmitted naming each."""
+    missing = [p["name"] for p in params or []
+               if p.get("required") and p["name"] not in given
+               and p.get("reading") not in ("named_arrays", "held_arrays") and not p.get("dst_of")
+               and not p.get("adapter_filled") and not p.get("c_added")]
+    if missing:
+        raise RequiredParamOmitted("%s template: %s leaves out its required parameter(s) %s: give each a form of "
+                                   "this language (its items' type, a Value), never drop it" % (
+                                       language, where, ", ".join(missing)))
+
+
 def list_items(p):
     """(2026-12-17) What the items of a list param are: its manifest "items" (one of LIST_ITEMS) when its one value
     type besides None is "list" and no other key states them (tensor ids, byte strings, tuples), else None. A list

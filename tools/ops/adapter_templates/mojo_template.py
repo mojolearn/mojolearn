@@ -155,6 +155,10 @@ TUPLE_PREFIX = "Tuple["                         # a fixed-length number tuple ("
 # parameter ("list" alone) is `Optional[List[Float64]]`, named_numbers. In a union with scalars the array / dict /
 # list forms are not offered (Value holds scalars): the scalar forms are.
 ARRAY, DICT, LIST = "array", "dict", "list"
+# (2026-12-17) a list by its items (plan.list_items): numbers are LIST (`List[Float64]`, named_numbers); texts and
+# lists of whole numbers their own types; a list of any form a `Value`
+LIST_FORMS = {"text": ("List[String]", "named_texts"), "integer_lists": ("List[List[Int64]]", "named_integer_lists")}
+LIST_FORM_TYPES = {ty for ty, _helper in LIST_FORMS.values()}
 # the output element types a generated method returns, by the manifest's dtype
 ELEMENTS = {"F32": ("Float32", "MEMBER_F32", "0.0"), "I32": ("Int32", "MEMBER_I32", "0"),
             "F64": ("Float64", "MEMBER_F64", "0.0"), "labels": ("Float64", "MEMBER_F64", "0.0")}
@@ -214,7 +218,10 @@ def param_type(p):
     if parts == {DICT}:
         return DICT, "named_dict"
     if parts == {LIST}:
-        return LIST, "named_numbers"
+        # (2026-12-17) by its items: was always numbers, so a list of texts or of id lists could not be given
+        if p.get("items") == "any":
+            return MULTI, None
+        return LIST_FORMS.get(p.get("items"), (LIST, "named_numbers"))
     if parts & {"estimator", "estimator_list"}:
         # (wave 32) a nested estimator or a list of them, alone or in a union with other forms: a `Value`
         # (mojo_api/member.mojo): Value.estimator(model.core_words()), Value.estimators(EstimatorList: Pipeline's
@@ -282,6 +289,7 @@ def init_text(e):
         args += ["data: List[Float32]", "data_rows: Int", "data_cols: Int"]
     held = {h["param"]: h["method"] for h in e["held"]}
     delivered = {d["param"]: d["method"] for d in e["dict_delivered"]}
+    given = set(held) | set(delivered)   # (2026-12-17) the params the constructor takes (plan.check_required_given)
     after = []
     for p in e["params"]:
         if p.get("reading") == "named_arrays":
@@ -328,7 +336,13 @@ def init_text(e):
             continue
         mojo_type, helper = param_type(p)
         if mojo_type is None:
-            continue
+            if str(p["value"]) in NOT_OFFERED:
+                continue   # only None is taken: the core's default holds
+            # (2026-12-17) a union of structured forms only (array|list, array|dict, tuple|list): a `Value`
+            # (Value.array, Value.numbers, Value.tree); was left out, so a REQUIRED one (30 constructors) could not be
+            # given from Mojo at all
+            mojo_type, helper = MULTI, None
+        given.add(p["name"])
         # audit-w2-gen (AGENTS.md part 6: a reserved word as an argument breaks the build): the ARGUMENT is
         # mojo_name(name, "param") (Croston's `alias` -> alias_value); the core's KEY stays the Python name
         key = json.dumps(p["name"])
@@ -352,19 +366,21 @@ def init_text(e):
             body += ["        if %s:" % p["name"],
                      "            put(keys, values, %s, lend_f32(pins, %s.take(), %s_cols))" % (key, p["name"], p["name"])]
             continue
-        if mojo_type in (ARRAY, LIST):
-            # required (C7): no default, always given; else Optional, None: not given (the core's default)
+        if mojo_type in (ARRAY, LIST) or mojo_type in LIST_FORM_TYPES:
+            # required (C7): no default, always given; else Optional, None: not given (the core's default). A list of
+            # texts or of id lists takes its own type (LIST_FORMS)
+            list_type = mojo_type if mojo_type in LIST_FORM_TYPES else "List[Float64]"
             if p.get("required"):
                 if args and not star:
                     args.append("*")   # a required argument after defaulted ones: Mojo takes it by name only
                     star = True
-                args.append("%s: List[Float64]" % p["name"])
+                args.append("%s: %s" % (p["name"], list_type))
                 if mojo_type == ARRAY:
                     args.append("%s_cols: Int" % p["name"])
                 body.append("        put(keys, values, %s, %s(%s%s))" % (
                     key, helper, p["name"], (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
                 continue
-            args.append("%s: Optional[List[Float64]] = None" % p["name"])
+            args.append("%s: Optional[%s] = None" % (p["name"], list_type))
             if mojo_type == ARRAY:
                 args.append("%s_cols: Int = 0" % p["name"])
             unset.append((p["name"], p["default"], False))
@@ -397,6 +413,7 @@ def init_text(e):
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
         # lane adapters-thin Layer 2: one helper call per parameter (mojo_api/member.mojo `put`), the same public API
         body.append("        put(keys, values, %s, %s(%s))" % (key, helper, p["name"]))
+    plan.check_required_given(LANG, "constructor %s" % e["name"], e["params"], given)
     ename = json.dumps(e["name"])
     fits = e.get("construct_fit") is not None
     if after:
@@ -484,18 +501,42 @@ def fit_keyword_form(q):
     mojo_type, helper = param_type(q)
     if mojo_type in ("Bool", "Int", "Float64", "String"):
         return mojo_type, "%s(%%s.value())" % helper
+    if mojo_type == LIST or mojo_type in LIST_FORM_TYPES:
+        # (2026-12-17) a list by its items (LIST_FORMS): numbers `List[Float64]` (NUMBERS), texts `List[String]`
+        # (TEXTS), id lists `List[List[Int64]]` (one TREE); was left out of an admit method (tokenizer.encode_batch had
+        # no `texts`, Session.permute no `axes`)
+        return ("List[Float64]" if mojo_type == LIST else mojo_type), "%s(%%s.value())" % helper
     if mojo_type in OPTIONAL_BASES and q.get("default") is None and not q.get("has_default_number"):
         base, named = OPTIONAL_BASES[mojo_type]
         return base, "%s(%%s.value())" % named
     if mojo_type == MULTI:
         return "Value", "%s.value().named()"
-    return None
+    if str(q.get("value", "")) in NOT_OFFERED:
+        return None   # only None is taken: the core's default holds
+    # (2026-12-17) every other value (an array, a dict, a fixed tuple, an optional scalar of another default, a union
+    # of structured forms): a `Value`, the form any value takes (Value.array, Value.tree, Value.numbers, Value.none());
+    # was left out, so a REQUIRED one (an optimizer's load_state_dict state) could not be given from Mojo at all
+    return "Value", "%s.value().named()"
+
+
+def admit_form(q):
+    """(2026-12-17) The form of an admit method's keyword (fit_keyword_form), except that a union of a scalar and a
+    structured form (Session.max_pool2d's kernel_size int|list, an optimizer's join ranks, BatchSource.load_state_dict's
+    state dict|str) is a `Value` holding either: it was typed as its one scalar, so its list or dict form could not be
+    given. (Plain methods keep their scalar form: their typed callers pass it.)"""
+    parts = set(str(q.get("value", "")).split("|")) - {"None"}
+    if len(parts) > 1 and parts & {"list", "tuple", "array", "dict"} and parts & {"int", "float", "bool", "str"} \
+            and not parts & {"estimator", "estimator_list"}:
+        return "Value", "%s.value().named()"
+    return fit_keyword_form(q)
 
 
 def array_keyword(q):
     """ABI 11 (decision (m)): a method keyword whose value is an array / list / tuple (alone or with None) travels as
     an ARRAY value: `Optional[List[Float64]] = None` (named_array, a vector)."""
     parts = set(str(q.get("value", "")).split("|")) - {"None"}
+    if q.get("items") in ("text", "integer_lists", "any"):
+        return False  # (2026-12-17) a list whose items are no numbers: its own form (fit_keyword_form)
     return bool(parts) and parts <= {"array", "list", "tuple"}
 
 
@@ -509,6 +550,7 @@ def keyword_args(m, fit_params):
     pos, args = [], []
     body = ["        var fit_keys = List[String]()", "        var fit_values = List[SchemaValue]()"]
     taken = method_names(m)
+    given = set()   # (2026-12-17) the keywords offered (plan.check_required_given)
     for q in fit_params:
         # the argument is mojo_arg(name) (a reserved word, or a name of THIS method's own arguments and locals,
         # renamed: AGENTS.md part 6, lane adapter-fix); the core's key the Python name
@@ -521,10 +563,12 @@ def keyword_args(m, fit_params):
             text, line = optional_arg(arg, mojo_type, q), expr % arg
         else:
             continue   # listed in the file's header (`keyword_left`): the core's default holds
+        given.add(q["name"])
         (pos if q["name"] in first else args).append(text)
         body.append("        if %s:" % arg)
         body.append("            fit_keys.append(String(%s))" % json.dumps(q["name"]))
         body.append("            fit_values.append(%s)" % line)
+    plan.check_required_given(LANG, "method %s" % m["name"], fit_params, given)
     if m.get("fit_keywords_of") and m["op"] == "FIT":
         # lane forms-b round 2 (wiring-core's "fit_keywords_of": RFE.fit(**fit_params)): the nested estimator's fit
         # keywords by name, sent beside the fit's own; the core reads them by that estimator's fit view
@@ -1492,11 +1536,8 @@ MOJO_PROTOCOL = {"len": "__len__", "iter": "items", "getitem": "__getitem__", "c
                  "contains": "contains"}
 
 
-def names_input(m, q):
-    """A NAMES method's text-list keyword (get_feature_names_out's input_features: TEXTS, decision (a)): offered as
-    `Optional[List[String]] = None` (named_texts)."""
-    parts = set(str(q.get("value", "")).split("|")) - {"None"}
-    return m["call_form"] == "names" and bool(parts) and parts <= {"list", "array", "tuple"}
+# (2026-12-17: `names_input`, a NAMES method's text-list keyword typed by its method, is deleted: the schema states the
+# items of input_features, "text", and fit_keyword_form gives it `Optional[List[String]] = None` (named_texts) as before)
 
 
 def exog_result(m):
@@ -1561,18 +1602,14 @@ def named_method_text(m):
                  "        values.append(%s(%s))" % ("named_text" if texts else "named_int", mojo_arg(first, taken))]
     else:
         kw = []
+        given = set()   # (2026-12-17) plan.check_required_given
         for q in m.get("params", []):
             # a reserved word or a name of THIS method's arguments and locals renamed (mojo_arg); the key stays Python's
             arg = mojo_arg(q["name"], taken)
-            if names_input(m, q):
-                # ABI 11 (decision (a)): get_feature_names_out's input_features, a list of texts (TEXTS)
-                kw.append("%s: Optional[List[String]] = None" % arg)
-                body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
-                         "            values.append(named_texts(%s.value()))" % arg]
-                continue
             form = fit_keyword_form(q)   # (adapters4: the one keyword form of fit, admit and named methods)
             if form is None:
                 continue   # the core's default holds (a header line: mojo_offered)
+            given.add(q["name"])
             mojo_type, expr = form
             if regressors and q["name"] in m["python_positional"]:
                 if q.get("required"):
@@ -1585,6 +1622,7 @@ def named_method_text(m):
                 kw.append(optional_arg(arg, mojo_type, q))
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
                      "            values.append(%s)" % (expr % arg)]
+        plan.check_required_given(LANG, "method %s" % m["name"], m.get("params"), given)
         if regressors:
             args.append("exog: Optional[List[Float32]] = None")
             kw.append("exog_cols: Int = 1")
@@ -1721,6 +1759,8 @@ def admit_method_text(m):
             if declared_named:
                 body.append("        array_keys_.append(String(%s))" % json.dumps(a["name"]))
     kw = []
+    required = []   # (2026-12-17) the required lists, plain arguments before the keyword-only ones
+    given = set(owners)   # the params this method takes (plan.check_required_given)
     for q in m.get("params", []):
         key = json.dumps(q["name"])
         if q["name"] in owners:
@@ -1730,6 +1770,8 @@ def admit_method_text(m):
             continue
         arg = mojo_arg(q["name"], taken)
         taken.add(arg)
+        if q.get("reading") == "tensor" or q.get("bytes") or q["tuple_texts"] or q.get("dict_arrays"):
+            given.add(q["name"])   # (the forms below; any other keyword's form is admit_form's)
         if q.get("reading") == "tensor":
             ty, helper = ("List[Int64]", "named_tensors") if q.get("list") else ("Int", "named_int")
         elif q.get("bytes"):
@@ -1766,10 +1808,20 @@ def admit_method_text(m):
             # (adapters4, genfix4 G4-3 / driver-gaps W-DG1: an admit method's values in the fit keywords' one form,
             # `fit_keyword_form`: a plain scalar, an optional scalar of default None, a union of scalars or numbers as a
             # Value; train_step(s)' devices / logical_shards with them. Before, an optional or union value was dropped)
-            form = fit_keyword_form(q)
+            # (2026-12-17: `admit_form`, a list by its items, any other value a Value: nothing is left out)
+            form = admit_form(q)
             if form is None:
                 continue   # the core's default holds (a header line: mojo_offered)
             ty, expr = form
+            given.add(q["name"])
+            if q.get("required") and (ty == "List[Float64]" or ty in LIST_FORM_TYPES):
+                # (2026-12-17) a REQUIRED list, first and plain (`texts: List[String]`): the compiler asks for it.
+                # (A required keyword of another form stays `Optional[T] = None`, as its typed callers give it: the
+                # core refuses a missing one in Python's words.)
+                required.append("%s: %s" % (arg, ty))
+                body += ["        keys.append(String(%s))" % key,
+                         "        values.append(%s)" % (expr.replace("%s.value()", "%s") % arg)]
+                continue
             kw.append(optional_arg(arg, ty, q))
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
                      "            values.append(%s)" % (expr % arg)]
@@ -1777,6 +1829,8 @@ def admit_method_text(m):
         kw.append(optional_arg(arg, ty, q))
         body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
                  "            values.append(%s(%s.value()))" % (helper, arg)]
+    plan.check_required_given(LANG, "method %s" % m["name"], m.get("params"), given)
+    args += required
     if kw:
         args += ["*"] + kw
     kinds = [o.get("kind") for o in m.get("outputs") or []]
@@ -1918,7 +1972,7 @@ def mojo_offered(plans):
             still_left.append((est, method, reason))   # lane wire-gen: offer.py's reason for an admit method stands
         elif m is not None and named_reason(m) is None:
             e.setdefault("named_methods", []).append(m)
-            skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None and not names_input(m, q)]
+            skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None]
             if skipped and m.get("protocol") != "getitem":
                 still_left.append((est, method, "its keywords %s have no Mojo form here (the core's defaults hold)"
                                    % ", ".join(skipped)))
@@ -1966,8 +2020,7 @@ def mojo_offered(plans):
             if named:
                 # served by Member.call_named (a RESULT of form "result", get_feature_names_out, an X-less number)
                 e.setdefault("named_methods", []).append(m)
-                skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None
-                           and not names_input(m, q)]
+                skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None]
                 if skipped and m.get("protocol") != "getitem":
                     left.append((e["name"], m["name"], "its keywords %s have no Mojo form here (the core's defaults "
                                  "hold)" % ", ".join(skipped)))
@@ -2085,8 +2138,9 @@ def construct_left(estimators, conformance):
         if e is None:
             continue
         params = {p["name"]: p for p in e["params"]}
+        # (2026-12-17: a union of structured forms is a Value argument now, init_text; only a None-only one is none)
         missing = [c["param"] for c in entry.get("construct", []) if c["param"] not in params
-                   or param_type(params[c["param"]])[0] is None]
+                   or str(params[c["param"]]["value"]) in NOT_OFFERED]
         if missing:
             left.append((e["name"], None, "its conformance construct values %s have no Mojo argument here" % ", ".join(
                 missing)))
