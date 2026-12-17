@@ -29,7 +29,7 @@
              {"method": "fit", "arrays": [{"key": "X", "from": "x"}]},
              {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
   {"lane": "identity.random-stream-seeds.search-one-worker", "batch": false, "profile": "identity",
-   "note": "GridSearchCV(DecisionTreeClassifier(splitter='random', random_state=s), {max_depth: [1, 2]}, cv=KFold(3, shuffle=True, random_state=s), n_jobs=1), one RandomStream s: the fit draws one seed for the tree and one for the folds before any work is split; predict digested.",
+   "note": "GridSearchCV(DecisionTreeClassifier(splitter='random', random_state=s), {max_depth: [1, 2]}, cv=KFold(3, shuffle=True, random_state=s), n_jobs=1), one RandomStream s: the fit draws, before any work is split, the folds' seed, then one seed per fit of the tree (candidate, then fold: 6) and the refit's; predict digested.",
    "estimator": "GridSearchCV",
    "make": [{"estimator": "RandomStream", "construct": {"seed": 42}},
             {"estimator": "DecisionTreeClassifier", "construct": {"splitter": "random"}, "refs": {"random_state": 0}},
