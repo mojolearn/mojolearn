@@ -224,7 +224,9 @@ def admitted_words_in_range[dt: DType](address: Int, count: Int, lo: Int, hi: In
     """True when every one of the `count` native integers of type `dt` at
     `address` lies in [lo, hi), for any lo and hi: one read of each word,
     split into contiguous tasks over the host's cores (a small vector reads
-    no worker count and touches no pool). `count <= 0` is True. The one
+    no worker count and touches no pool). `address` need not be aligned: a
+    stored archive member sits at any file offset (an alignment-1 load is
+    the same instruction on x86-64 and arm64). `count <= 0` is True. The one
     range check of the core: `admitted_codes_in_range` above and
     core/checked_size.mojo `checked_indices` call it."""
     # parallel: range rule over contiguous tasks across host cores (one pass, no serial walk)
@@ -249,7 +251,7 @@ def admitted_words_in_range[dt: DType](address: Int, count: Int, lo: Int, hi: In
     var high = Scalar[dt](most)
     if count < 2 * HOST_MIN_TASK_WORK:
         for i in range(count):  # admitted codes: a small vector, one task
-            var v = src.unsafe_load(i)
+            var v = src.unsafe_load[alignment=1](i)
             if v < low or v > high:
                 return False
         return True
@@ -263,7 +265,7 @@ def admitted_words_in_range[dt: DType](address: Int, count: Int, lo: Int, hi: In
         var last = min(first + chunk, count)
         var fits = True
         for i in range(first, last):  # admitted codes: this task's words
-            var v = src.unsafe_load(i)
+            var v = src.unsafe_load[alignment=1](i)
             if v < low or v > high:
                 fits = False
         if not fits:

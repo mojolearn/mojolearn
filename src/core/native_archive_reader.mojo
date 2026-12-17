@@ -36,7 +36,7 @@ from std.math import isfinite, trunc
 from std.builtin.sort import sort
 from core.host_finite_scan import host_finite_status
 from core.host_archive_native_run import _umap_whole, _umap_real
-from core.host_archive_impl import host_archive_unique_i32, host_archive_mean_f64
+from core.host_archive_impl import host_archive_mean_f64
 from core.host_parallel import host_parallelize  # lane core-audit2: the IVF lists' check across the cores
 
 
@@ -113,20 +113,6 @@ def archive_array_dtype(dtype: String) -> Bool:
     these, an ndarray (NumPy connected) for every other numeric dtype."""
     return (dtype == "<f4" or dtype == "<f8" or dtype == "<i8" or dtype == "<i4" or dtype == "<u4"
             or dtype == "<u1" or dtype == "<i1" or dtype == "<f2" or dtype == "<u2")
-
-
-def native_archive_untyped_members(members: List[NativeArchiveDecoded]) -> List[Int]:
-    """The members whose publication could refuse the load, in member order:
-    the numeric members of a dtype no Array holds. The old loaders published
-    EVERY member before any schema check (`archive_members_pack`): such a
-    member raised there with NumPy absent (`native_array_code`), or went
-    through NumPy's constructor. Text members cannot refuse there (the decode
-    already refused out-of-range code points) and Array members cannot."""
-    var result = List[Int]()
-    for i in range(len(members)):  # small-loop(members): the file's members, once per load
-        if members[i].layout.kind == 0 and not archive_array_dtype(members[i].layout.dtype):
-            result.append(i)
-    return result^
 
 
 comptime ARCHIVE_INT_MAX = 9223372036854775807

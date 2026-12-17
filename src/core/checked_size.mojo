@@ -25,7 +25,8 @@ RULES
   * checked_span: size 0 at offset == total is inside. `total` is the caller's own number; a negative one is refused.
   * checked_indices: one pass over `count` words, so it is called ONCE per array, at load; count 0 passes. low and high
     may be any Int (low = -1 admits a -1 marker). It is built on core/admitted_ids.mojo `admitted_words_in_range`, the one
-    parallel range check of the core; the caller keeps the array alive through the call.
+    parallel range check of the core; `p` need not be aligned (a stored archive member sits at any file offset); the
+    caller keeps the array alive through the call.
   * `what` names the thing in the user's words ("the NIfTI image", "a tree's child ids"). The message is
     "ValueError: <what> ...". A caller whose family has its own words for the refusal tests the numbers itself.
   * Stateless: two copies in two libraries are safe.

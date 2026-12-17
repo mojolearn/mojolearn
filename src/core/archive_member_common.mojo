@@ -123,9 +123,8 @@ def _codec_read(bytes: Int, length: Int) raises -> List[NativeArchiveDecoded]:
 def archive_members_of(bytes: Int, length: Int) raises -> List[NativeArchiveDecoded]:
     """The decoded members of the model file `bytes[0 .. length)` (borrowed for the call; a stored member's payload
     is a view of these bytes, an inflated one owns its bytes), each refused in its own words. A numeric member of a
-    dtype no Mojolearn array holds is refused as the Python loaders refuse it when NumPy is absent (they published
-    every member first, core/native_archive_reader.mojo `native_archive_untyped_members`; no file a Mojolearn
-    writer made holds one)."""
+    dtype no Mojolearn array holds is refused as the Python loaders refuse it when NumPy is absent (no file a
+    Mojolearn writer made holds one)."""
     if length < 0 or (length > 0 and bytes == 0):
         raise Error("ValueError: mojolearn: the model bytes are NULL with length " + String(length))
     var members = _codec_read(bytes, length)
