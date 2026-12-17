@@ -254,6 +254,7 @@ from core.verify_c import (
     verify_c_function_call, verify_c_result_free, verify_c_grid, verify_c_set_params, verify_c_saved_bytes,
     verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_attribute_text, verify_c_values_carried,
     verify_c_attribute_shape, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
+    VERIFY_C_DEVICE_CPU, VERIFY_C_DEVICE_DEFAULT,
 )
 from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
 # THE ANSWER (2026-12-14): a lane's outputs judged against its stated expectations in the same fit (`_answer_check`)
@@ -3720,7 +3721,10 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
             return
         raise error^
     var loaded_family = 0
-    var loaded = verify_c_loaded(bytes, String(""), False, loaded_family)
+    # a model file holds no device (one saved on a GPU opens on a computer without one): a caller who wants the CPU says
+    # device='cpu' at the load, as he did at the construction
+    var loaded = verify_c_loaded(bytes, String(""), False, loaded_family,
+                                 VERIFY_C_DEVICE_CPU if column_forward_owned(entry[].library) else VERIFY_C_DEVICE_DEFAULT)
     var again = MemberFileDigest(String(""))
     var want = MemberFileDigest(String(""))
     var resaved = List[UInt8]()
@@ -3737,13 +3741,13 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
                     + "as one a saved model may leave out: the file loses a fitted attribute")
         if column_forward_owned(entry[].library):
             # THE CPU ROUTE on a GPU column: the fitted state is the CPU column's library's (made with device='cpu'), so
-            # its file must load into that library again (the load forwards by the file's device), and only that
+            # its file loaded with device='cpu' must come back into that library (the load forwards), and only that
             # library's code reads its state: the file digest below (this library's member code) is the CPU column's
             # twin lane's check; the byte-for-byte second save below, through the C functions, is this one's
             if found[].library != entry[].library:
-                raise Error("ValueError: " + _WORDS + lane_name + ": the model file of a state made with device='cpu' "
-                    + "loaded into library word " + String(found[].library) + ", not the CPU column's library ("
-                    + String(entry[].library) + "): the file's device was recorded and not obeyed")
+                raise Error("ValueError: " + _WORDS + lane_name + ": a model file loaded with device='cpu' "
+                    + "came into library word " + String(found[].library) + ", not the CPU column's library ("
+                    + String(entry[].library) + "): device='cpu' was recorded and not obeyed")
         else:
             again = member_file_digest(found[].plan, found[].record, found[].state, skip, False)
             want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, False)

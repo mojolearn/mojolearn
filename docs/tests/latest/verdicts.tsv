@@ -1,4 +1,4 @@
-# mojolearn.verdict-table.v2 sha 42e94e21de3ab0b6f18d7d3e2ecca02345a0d2cf tier release
+# mojolearn.verdict-table.v2 sha 5a962596dd3091c37b9b4c0fe2619dd4708b7c32 tier release
 kind	name	verdict	key	ran_sha	ran_date	job	seconds	log	detail
 adapter	c	passed	963fe1a6d3c3be236f8506fc2ae7129f59c66ab6c617e8f2c03b7b79edb7c75c+ac5f03cc206c9fb74ee9b756bd4ae16815a7a913f8127f45bc64167dc845c49d	42e94e21de3ab0b6f18d7d3e2ecca02345a0d2cf	2026-12-17	nvc-cpuchk-20261217T204334Z-9afaea	171	logs/adapter/c.log	(171s; cases replayed 5266 failed 0; framework: capi_smoke: member cases: 4007 replayed;function_smoke: replayed 1255 generated cases;function_smoke: replayed 38 estimator cases; cases all)
 native	adafactor	passed	ea566adcf7df2df2680cdd68f79efdb8b7eecbe1f773135b1372e8bfdec0a30e+5e8fd36cb999337193d158cba8a63ec6220fa4bfd39cab43756bf2fcaae86f45	42e94e21de3ab0b6f18d7d3e2ecca02345a0d2cf	2026-12-17	nvc-cpuchk-20261217T204334Z-9afaea		logs/native/adafactor.log	Summary [ 0.188 ] 1 tests run: 1 passed , 0 failed , 0 skipped

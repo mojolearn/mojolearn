@@ -135,6 +135,7 @@ comptime VERIFY_C_DTYPE_TEXT = 5  # SCHEMA_DTYPE_TEXT (MOJOLEARN_DTYPE_TEXT): a 
 #: MOJOLEARN_DEVICE_DEFAULT (capi/mojolearn_core.h; core/member_route_rule.mojo MEMBER_ROUTE_DEVICE_DEFAULT): a model
 #: file is loaded on this library's column
 comptime VERIFY_C_DEVICE_DEFAULT = 2
+comptime VERIFY_C_DEVICE_CPU = 1
 #: The reserved INT keyword of a named fit: its class count (capi `_take_classes`; y holds int32 codes 0 .. count-1)
 comptime VERIFY_C_CLASSES_KEYWORD = "__classes__"
 #: The C decoder's caps (capi `_c_named_into`): a NUMBERS tuple, an ARRAY / DICT / INTEGERS / BYTES value
@@ -786,8 +787,9 @@ def verify_c_saved_bytes(family: Int, state: Int, blob: Bool) raises -> List[UIn
     return bytes^
 
 
-def verify_c_loaded(bytes: List[UInt8], expected: String, blob: Bool, mut family: Int) raises -> Int:
-    """A state from saved `bytes` as a caller loads it, on this library's column (MOJOLEARN_DEVICE_DEFAULT): a MODEL
+def verify_c_loaded(bytes: List[UInt8], expected: String, blob: Bool, mut family: Int,
+                    device: Int = VERIFY_C_DEVICE_DEFAULT) raises -> Int:
+    """A state from saved `bytes` as a caller loads it, on `device` (MOJOLEARN_DEVICE_DEFAULT: this library's column): a MODEL
     FILE through mojolearn_model_load_as, or with `blob` a STATE BLOB through mojolearn_state_load; `expected` the
     class it must be ("": any). Its handle (free it with `verify_c_free`), the family the entry answered into
     `family`. A load takes the process lock (core/process_lock.mojo): it runs on the verify's own thread, never in a
@@ -796,7 +798,7 @@ def verify_c_loaded(bytes: List[UInt8], expected: String, blob: Bool, mut family
     var out = List[Int64](length=2, fill=Int64(0))  # *family, *state
     var at = Int(out.unsafe_ptr())
     var rc = column_call6(_entry(VERIFY_C_STATE_LOAD if blob else VERIFY_C_MODEL_LOAD_AS),
-                          Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), VERIFY_C_DEVICE_DEFAULT,
+                          Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), device,
                           Int(text.unsafe_ptr()) if expected.byte_length() > 0 else 0, at, at + 8)
     _ = len(text)  # read through their addresses during the call
     _ = len(bytes)
