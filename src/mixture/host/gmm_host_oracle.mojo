@@ -639,8 +639,9 @@ def _collapse_message(it: Int, info: Int, comp: Int, reg_covar: Float32) -> Stri
         + String(info)
         + ". reg_covar was "
         + gmmh_hex32(reg_covar)
-        + ". THE COMPONENT IS NOT RESET AND THE FIT IS NOT CONTINUED"
-        " (DEVIATION 1723)"
+        + ". The component is not reset and the fit is not continued: this"
+        " refusal is the same on every vendor, and a silent reset would"
+        " turn that same decision into answers that differ"
     )
 
 
