@@ -3789,6 +3789,21 @@ def _stack_fit_offered(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, bo
         _stack_taken(run, offered, box)
 
 
+def _stack_fit_scoped(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, stride: Int) raises:
+    """`_fit_set` of a Stacking FIT's set without THE DOOR'S FOLDS (a fit through the C functions, or a nested stack)
+    inside a resident scope (2026-12-17; before, this route offered no member the caller's scope, so a
+    StackingClassifier fitted inside the caller-held scope of the C library uploaded X for every member of every fold
+    and kept nothing: identity.resident-scope.stacking on the AMD GPU). The set's units read the caller's whole X by
+    view or by fold row number, so the caller's scope is recorded on the set and X's (y's, the weights') token
+    offered by THE PIN RULE (`_fit_offered`: one reference, the first scoped member's cache; its next members and
+    folds are that cache's hits). No scope on the call: `_fit_set`, as before (one compare)."""
+    if call[].scope == MEMBER_SCOPE_NONE:
+        _fit_set(run, call, stride)
+        return
+    run.scope = call[].scope
+    _fit_offered(slot, run, call, stride)
+
+
 def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     """`_StackingBase._fit_stack`: the members on every row, the width probe, the cv folds' members and
     their test outputs into the meta features, the passthrough columns, the final estimator. THE DOOR'S
@@ -3860,7 +3875,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         # THE PIN REFERENCES (audit L7f): every scoped member offered the caller's tokens, on any image.
         _stack_fit_offered(slot, full, call, call[].params, bases, 0, True)
     else:
-        _fit_set(full, call, bases)
+        _stack_fit_scoped(slot, full, call, bases)
     _keep_states(slot, full, 0)
     if door_folds:
         # THE NOTICE PHASES (audit L7f): the full set's notices end here (the door raised them after that set).
@@ -3868,8 +3883,9 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     _nested_outputs(slot)
     var counts = _stack_counts(slot, k, every)
     # THE TEST ROWS BY NUMBER (the door's `indexable`, its full fit's kind masks): inside a resident scope,
-    # every base member's kind reads a row index and keeps X resident.
-    var indexable = door_folds and resident and call[].scope != MEMBER_SCOPE_NONE and bases > 0
+    # every base member's kind reads a row index and keeps X resident. A fit through the C functions (no door's
+    # folds) inside the caller's scope reads them by number too (`_stack_fit_scoped`): X is the caller's whole X.
+    var indexable = (resident or not door_folds) and call[].scope != MEMBER_SCOPE_NONE and bases > 0
     for u in range(bases):  # driver-loop: over the stacked members (one mask test each)
         if u >= len(slot[].masks) or (slot[].masks[u] & MEMBER_CAN_ROW_INDEX) == 0 or (
                 slot[].masks[u] & MEMBER_CAN_SCOPE) == 0:
@@ -3996,7 +4012,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 # THE PIN REFERENCES (audit L7f): each unit of every scoped member, on any image.
                 _stack_fit_offered(slot, run, call, call[].params, bases, 0, True)
             else:
-                _fit_set(run, call, bases)
+                _stack_fit_scoped(slot, run, call, bases)
             for v in range(len(run.states)):  # driver-loop: over the wave's units (their fit notices)
                 _take_notices(slot, v % bases, run.plans[v], run.states[v])
             for f in range(f0, f1):  # driver-loop: over the wave's cv folds (test outputs)
