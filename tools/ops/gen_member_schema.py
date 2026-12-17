@@ -2646,12 +2646,11 @@ def check_estimator(e, file_doc):
     if "check_fit" in e:
         check_check_fit(e, where)  # lane old-python-core r2 F7
     sig = [x for x in e["signature"] if x != "*"]
-    # an alias's fixed params stay in its params (their fixed value is the default) and leave its signature (C9;
-    # lane AUDIT-GEN: without them here every alias was refused as naming other parameters than its params)
-    fixed = list(e.get("_alias", {}).get("fixed", {})) if isinstance(e.get("_alias"), dict) else []
+    # (w470, 2026-12-17: an alias fixes no param any more, so its signature is its parent's whole; the alias-fixed
+    # names that left the signature here went with HostStandardScaler / HostMinMaxScaler)
     # (genfix round 3: a "python_kwargs" param is a keyword Python takes through **kwargs, so it is in no signature:
     # SGD / Adam / AdamW's foreach, fused, capturable, ... refused by name; signature_problems checks the **kwargs)
-    fixed += [str(q.get("name")) for q in e["params"] if isinstance(q, dict) and q.get("python_kwargs")]
+    fixed = [str(q.get("name")) for q in e["params"] if isinstance(q, dict) and q.get("python_kwargs")]
     if (e["signature"].count("*") > 1 or sorted(sig + fixed) != sorted(str(q.get("name")) for q in e["params"])
             or len(set(sig)) != len(sig)):
         problem(where, "signature %s names other parameters than params" % e["signature"])
@@ -4035,9 +4034,13 @@ def check_file(doc, path, families):
 
 
 def resolve_aliases(estimators):
-    """C9: an estimator {"alias_of": Parent, "name", "doc", "fixed_params"} is the parent's params, methods,
-    attributes and words, with the fixed params out of its signature and their values as defaults (packed as if
-    given on the staged path)."""
+    """C9: an estimator {"alias_of": Parent, "name", "doc", "fixed_params": {}, "public_alias": true} is the parent
+    under a second public name: its params, methods, attributes and words, its signature whole.
+    w470 (Andrew, 2026-12-17: one name per feature, "only difference should be device=gpu device=cpu"): an alias
+    fixes nothing. A class on one device or in one mode is the class with device='cpu' / numeric_mode=..., never a
+    second name, so a non-empty fixed_params and a private (non-public) alias are refused. Their only users were
+    HostStandardScaler and HostMinMaxScaler (deleted 2026-12-17); with them went SchemaParam.alias_fixed, the
+    generator's fixed-param branches and every template's private-twin rule."""
     by_name = {e.get("name"): e for e in estimators if "alias_of" not in e}
     out = []
     for e in estimators:
@@ -4056,18 +4059,22 @@ def resolve_aliases(estimators):
         # (`LanguageModelConfig = ByteLanguageModelConfig`, language_model.py:38): nothing fixed, the parent's
         # signature whole. `signature_problems` then requires that module-level assignment, so an empty dict is
         # still checked against the Python source (not leniency: a twin with no fixed value is a real Python form).
-        if not isinstance(fixed, dict):
-            problem(where, "an alias has fixed_params {param: value} (C9; {} for `Name = Parent`)")
+        if fixed != {}:
+            # w470 (2026-12-17): one name per feature; a fixed device or mode is a parameter value, never a class
+            problem(where, "an alias has fixed_params {} (C9: `Name = Parent`, the same class under a second public "
+                           "name); a class fixed to one device or mode is the class with that parameter, never a "
+                           "second name (one name per feature, Andrew 2026-12-17)")
             continue
         alias = copy.deepcopy({k: v for k, v in parent.items() if not k.startswith("_") or k in (
             "_family", "_family_name", "_devices", "_modes")})
         alias.update({"name": e["name"], "doc": e["doc"], "_file": e["_file"],
-                      "_alias": {"of": e["alias_of"], "fixed": dict(fixed)}})
-        # (parity-nn W-NN15: a public alias, its modules and deprecation words; true only beside alias_of)
-        if "public_alias" in e:
-            if e["public_alias"] is not True:
-                problem(where, "public_alias takes true (the alias is a public name of the package)")
-            alias["_alias"]["public"] = True
+                      "_alias": {"of": e["alias_of"]}})
+        # (parity-nn W-NN15: a public alias, its modules and deprecation words; true only beside alias_of; w470: every
+        # alias is public, the private twins of old mojolearn._classical_host are gone)
+        if e.get("public_alias") is not True:
+            problem(where, "public_alias takes true (an alias is a public name of the package; a private twin is "
+                           "no name of the C library, w470 2026-12-17)")
+        alias["_alias"]["public"] = True
         if "deprecated_text" in e:
             if not isinstance(e["deprecated_text"], str) or not e["deprecated_text"]:
                 problem(where, "deprecated_text is the DeprecationWarning's words")
@@ -4076,15 +4083,6 @@ def resolve_aliases(estimators):
             alias["modules"] = list(e["modules"])
         else:
             alias.pop("modules", None)
-        names = [p["name"] for p in alias["params"]]
-        for name, value in fixed.items():
-            if name not in names:
-                problem(where, "fixed_params names %r, not a parameter of %s" % (name, e["alias_of"]))
-                continue
-            alias["params"][names.index(name)]["default"] = value
-            alias["signature"] = [x for x in alias["signature"] if x != name]
-        if alias["signature"] and alias["signature"][-1] == "*":
-            alias["signature"] = alias["signature"][:-1]
         out.append(alias)
     return out
 
@@ -5160,9 +5158,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                        ("hook_default", "hook_default")):  # sfix-gbdt (SchemaParam.hook_default)
         if p.get(key):
             lines.append("    %s.%s = True" % (v, field))
-    if "_alias" in e and "_method" not in p and p["name"] in e["_alias"]["fixed"]:
-        # C9: the alias fixes it (its value is the default above) and its signature has no such keyword
-        lines.append("    %s.alias_fixed = True" % v)
+    # (w470, 2026-12-17: the `alias_fixed` line went with the last alias that fixed a param, HostStandardScaler)
     if _is_int(p.get("unknown_code")):
         # lane parity-wiring (parity-main G14 W11): THE DEFERRED ENUM: a text that is no spelling packs this code and
         # the member refuses it in its own words at its own stage (SchemaParam.has_unknown_code / unknown_code)
@@ -8593,8 +8589,6 @@ def refusal_case(e):
             if p["stage"] not in stages or p["type"] == "hook" or "read_when" in p \
                     or p.get("python_pending") or "refuse_when" in p or "str_as_sequence" in p or p["name"] in construct:
                 continue
-            if "_alias" in e and p["name"] in e["_alias"]["fixed"]:
-                continue
             texts = kind_texts(p)
             # a union's form that accepts a kind decides it (its own enum_text / text): only the kinds no form takes
             # fall to the kind texts (C15)
@@ -8868,14 +8862,11 @@ def fit_keyword_values(e):
 
 def construct_values(e):
     """The estimator's conformance_construct values as the cases pass them, in the JSON's order: [{"param", "kind"
-    (CONSTRUCT_KINDS), "value"} (+ "cols" for an ARRAY: 0 a vector)]. An alias's fixed parameter is left out (its
-    fixed value holds, C9)."""
-    fixed = e["_alias"]["fixed"] if "_alias" in e else {}
+    (CONSTRUCT_KINDS), "value"} (+ "cols" for an ARRAY: 0 a vector)]. (w470: an alias fixes no parameter, so none is
+    left out.)"""
     by_name = {p["name"]: p for p in e["params"]}
     out = []
     for name, value in (e.get("conformance_construct") or {}).items():
-        if name in fixed:
-            continue
         kind = _construct_kind(by_name[name], value)
         item = {"param": name, "kind": kind, "value": value}
         if kind == "array":
@@ -8970,7 +8961,7 @@ def column_cases(e):
     mojolearn_member_training_digest with the core's one digest; spec C45's per-schema members are gone)."""
     out = {"digest": True}  # every served estimator has the core's one digest (lane M-DIGEST)
     device = next((p for p in e["params"] if p["type"] == "device"), None)
-    if device is not None and not ("_alias" in e and device["name"] in e["_alias"]["fixed"]):
+    if device is not None:
         out["device"] = {"param": device["name"], "stage": device["stage"],
                          "on_cpu": {"value": "gpu", "text": core_text(DEVICE_ROUTE, "DEVICE_GPU_ABSENT_TEXT")},
                          # lane dev-cpu (2026-12-09): device='cpu' on a GPU library is SERVED (its C entries forward
@@ -8978,7 +8969,7 @@ def column_cases(e):
                          # constructs with it and expects success when libmojolearn_core is installed beside
                          "on_gpu": {"value": "cpu", "served": True, "text": ""}}
     mode = next((p for p in e["params"] if p["type"] == "mode"), None)
-    if mode is not None and not ("_alias" in e and mode["name"] in e["_alias"]["fixed"]):
+    if mode is not None:
         out["mode"] = {"param": mode["name"], "stage": mode["stage"],
                        # lane dev-cpu-audit (2026-12-09): numeric_mode='identical' on a fast library is SERVED (its C
                        # entries forward to this column's identical library beside it, core/column_forward.mojo): no

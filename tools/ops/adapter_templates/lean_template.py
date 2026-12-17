@@ -471,7 +471,7 @@ def lean_estimator_reason(e):
     """Why the estimator is not offered in Lean, or None: a reading of the estimator plan."""
     if e["c_pending"]:
         return "C path: %s" % e["c_pending"]
-    if (e["alias_of"] and not e["public_alias"]) or not e["routed"]:
+    if not e["routed"]:
         return e["reason"]
     if e["role"] in ("spec", "splitter") or no_fit_offered(e):
         return None

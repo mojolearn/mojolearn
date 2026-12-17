@@ -27164,3 +27164,19 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: the replacements' answers are the old ones on the CPU column; the GPU columns now answer them too. Verify lanes
   were renamed (references re-recorded: the result file of agent task post091-one-name lists them).
 - Recoverable at: `31e9f5079a` (the branch base, before the first deletion commit). No patch: not an experiment.
+
+## HOST NAMES deleted: HostStandardScaler, HostMinMaxScaler (2026-12-17, lane w470)
+
+- What they were: two C-only aliases (spec C9; the old package's private `mojolearn._classical_host` twins) of
+  `StandardScaler` and `MinMaxScaler` with `device='cpu'` and `numeric_mode='identical'` fixed (not keywords).
+  Same family, kind, member, methods, attributes and kernels as the ordinary classes.
+- Why deleted (Andrew, 2026-12-17): one name per feature; `StandardScaler(device="cpu", numeric_mode="identical")`
+  and `MinMaxScaler(..., device="cpu", numeric_mode="identical")` are the same thing.
+- Also deleted as unnecessary with them (their only users): the alias grammar's fixed parameters
+  (`SchemaParam.alias_fixed`, its keyword refusal in core/member_schema.mojo, the generator's fixed-param branches)
+  and the adapters' private-twin rule; an alias is now the same public class under a second name, nothing fixed.
+- A mojolearn-meta-1 file saved from either loads as the ordinary class with those two values
+  (core/member_meta_archive.mojo `_read_settings`).
+- Bits: none move (no kernel or ordinary class changed). The two schema lanes became
+  identity.cover2.{standard,minmax}-scaler.save-load and their `.cpu` twins.
+- Recoverable at: `3bbc008275` (the branch base). No patch: not an experiment.

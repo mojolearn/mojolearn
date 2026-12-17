@@ -118,6 +118,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   | `HostForest(estimator="RandomForestRegressor", offsets=..., ...)` | `RandomForestRegressor.from_arrays(offsets=..., ..., device="cpu")` (also `RandomForestClassifier`, `ExtraTreesClassifier`, `ExtraTreesRegressor`) |
   | `HostGBDT(loss=..., text=..., ...)` | `GradientBoosting.from_text(loss=..., text=..., ..., device="cpu")` |
   | `HostGBDT.from_file(path)` | `load_model(path, device="cpu")` |
+  | `HostStandardScaler(copy=..., with_mean=..., with_std=...)` | `StandardScaler(copy=..., with_mean=..., with_std=..., device="cpu", numeric_mode="identical")` |
+  | `HostMinMaxScaler(feature_range=..., copy=..., clip=...)` | `MinMaxScaler(feature_range=..., copy=..., clip=..., device="cpu", numeric_mode="identical")` |
   | `LanguageModelInference(parameters, shape=...)` | `SmallByteLanguageModelTrainer.for_inference(parameters, shape=..., device="cpu")` |
   | `LanguageModelInference.from_checkpoint(path)` | `SmallByteLanguageModelTrainer.for_inference_from_checkpoint(path, device="cpu")` |
   | `LanguageModelInference.loss(ids)` | `evaluate(ids)` |
@@ -125,7 +127,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `device="gpu"` (or no `device`, on a GPU install) runs the same model on the GPU. `HostForest(device=...)` used
   to run on the CPU whatever it was given; now `device` is obeyed. Forests and `GradientBoosting` have `n_trees` and
   `model_sha256`, and `GradientBoosting` has `approx_dim_` and `n_classes_` (what `HostGBDT` had); a model made by
-  `from_text` has no `feature_importances_`, as `HostGBDT` had none. `digest_` of a
+  `from_text` has no `feature_importances_`, as `HostGBDT` had none. A model saved from `HostStandardScaler` or
+  `HostMinMaxScaler` loads with `load_model` as `StandardScaler` or `MinMaxScaler` on the CPU. `digest_` of a
   fitted model that holds a missing or None setting differs from 0.9.0; the model and its predictions are the same. The language model's `threaded` and `threads` are set when it is made:
   `LanguageModelInference.logits(ids, threaded=False, threads=2)` becomes
   `SmallByteLanguageModelTrainer.for_inference(parameters, shape=..., threaded=False, threads=2).logits(ids)`; they

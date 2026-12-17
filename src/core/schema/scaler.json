@@ -462,20 +462,6 @@
         {"name": "feature_range_", "container": "tuple", "item_types": ["float"], "block": "FAMILY+5", "shape": "[2]", "dtype": "F64", "doc": "`feature_range` as rounded to float32."},
         {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
-    },
-    {
-      "name": "HostStandardScaler",
-      "alias_of": "StandardScaler",
-      "doc": "StandardScaler fitted and applied on the CPU in identical mode (a saved model's host twin).",
-      "fixed_params": {"device": "cpu", "numeric_mode": "identical"},
-      "note": "C9 alias (old mojolearn._host_prep). Q3 by reading: the Host* classes are published into the private module mojolearn._classical_host (old mojolearn._host_common `publish`), not as top-level mojolearn names (old mojolearn exports HostForest and HostGBDT only); the spec's two users are added, the other Host* twins are not public names."
-    },
-    {
-      "name": "HostMinMaxScaler",
-      "alias_of": "MinMaxScaler",
-      "doc": "MinMaxScaler fitted and applied on the CPU in identical mode (a saved model's host twin).",
-      "fixed_params": {"device": "cpu", "numeric_mode": "identical"},
-      "note": "C9 alias (old mojolearn._host_prep)."
     }
   ],
   "stages": "copy / with_mean / with_std / numeric_mode: fit, before X (scaler_standard_public_door.mojo standard_public_fit: `_bool` x3 then the mode, then X); device: construct (StandardScaler.__init__)."

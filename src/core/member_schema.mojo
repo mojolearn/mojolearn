@@ -2695,11 +2695,12 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
             # **kwargs: the search that reads the spec refuses an unread one, core/msel_scorer_spec.mojo). One Bool test
             # on the refusal path only
             continue
-        if at < 0 or e.params[at].alias_fixed:
+        if at < 0:
             if e.unknown_text.byte_length() > 0:
                 # lane core9 (nn-gaps2 FOR orchestrator 2): the family's own words ("unknown_text", {key} the keyword)
                 raise Error(e.unknown_text.replace("{key}", keys[k]))
-            # (an alias's fixed param is no keyword of the alias: Python's own words, lane AUDIT-GEN, spec C9)
+            # (w470, 2026-12-17: the alias-fixed keyword test went with HostStandardScaler: one Bool read less per
+            # named parameter of every construction)
             raise Error("TypeError: " + _callable(e) + "() got an unexpected keyword argument '" + keys[k] + "'")
         if given[at] >= 0:
             raise Error("TypeError: " + _callable(e) + "() got multiple values for keyword argument '" + keys[k]

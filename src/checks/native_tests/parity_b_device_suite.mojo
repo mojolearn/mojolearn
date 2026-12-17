@@ -27,6 +27,10 @@ None") that the C path serves and that constructs with its defaults:
 this column's word, and moved there and back by set_params, transform the same bytes (the old "cpu device runs the cpu
 binary", "set_params moves the estimator", "default device is this installation's device").
 
+`check_host_scaler_file` (w470a, 2026-12-17): a "mojolearn-meta-1" file saved from the deleted CPU-only aliases
+HostStandardScaler / HostMinMaxScaler (built from a fitted scaler's meta-1 walk with the class name replaced) loads as
+the scaler with device='cpu' and numeric_mode='identical' (core/member_meta_archive.mojo `_read_settings`).
+
 Reference: the parameter's definition (core/schema/*.json "type": "device") and the route rule's texts. Light: one
 construction per word per estimator and four six-row scaler fits. Serial: states are made from one thread (the C
 header's THREADS rule; the state table is process-wide).
@@ -34,7 +38,7 @@ header's THREADS rule; the state table is process-wide).
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_new_refusal, pb_fit, pb_call, pb_param, pb_set_params,
-    pb_set_params_refusal, f64s, same_values, has_words,
+    pb_set_params_refusal, f64s, same_values, has_words, pb_load_on,
 )
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
@@ -42,7 +46,12 @@ from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEM
 from core.member_schema import schema_find
 from core.member_host_door import member_host_named_refusal
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_TEXT
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_TEXT, MEMBER_ROUTE_CPU_FORWARD_MARK,
+)
+from core.member_meta_archive import meta_archive_save
+from core.member_state_table import member_state_find
+from core.member_host_params import member_host_class
 
 comptime _UNKNOWN_WORDS = "device must be 'gpu', 'cpu' or None, got"
 
@@ -83,10 +92,8 @@ def _has_device_param(index: Int) raises -> Bool:
         if e.params[p].name == "device":
             # a construct-stage device (265 of the schema's 312 device parameters, 2026-12-09); a fit- or call-stage
             # device (Binarizer, Normalizer, ...) is refused at that stage, which this walk does not reach
-            # an ALIAS's fixed device (HostStandardScaler's 'cpu', spec C9: not a keyword of the alias) is no device
-            # parameter of the alias
-            return (e.params[p].enum_text.find(_UNKNOWN_WORDS) >= 0 and e.params[p].stage == SCHEMA_STAGE_CONSTRUCT
-                    and not e.params[p].alias_fixed)
+            # (w470, 2026-12-17: no alias fixes a device any more; HostStandardScaler's fixed 'cpu' was the last)
+            return e.params[p].enum_text.find(_UNKNOWN_WORDS) >= 0 and e.params[p].stage == SCHEMA_STAGE_CONSTRUCT
     return False
 
 
@@ -237,6 +244,109 @@ def check_scaler_device_bytes() raises:
     failures.raise_if_any(String("scaler device bytes"))
 
 
+def _word_at(bytes: List[UInt8], at: Int) -> Int:
+    var value = UInt64(0)
+    for k in range(8):  # small-loop(the 8 bytes of one word, little-endian)
+        value |= UInt64(bytes[at + k]) << UInt64(8 * k)
+    return Int(value)
+
+
+def _renamed(bytes: List[UInt8], name: String) -> List[UInt8]:
+    """A "mojolearn-meta-1" file (core/member_meta_archive.mojo `_open_file`: the 16-byte tag, the version word, the
+    length word at 24; then the top NAMED's class name at 32: its length word, its bytes, zeros to a multiple of 8)
+    with the top class name replaced by `name` and the length word made the new length: the file an older library
+    wrote for a state of the class `name`, the same settings and walk."""
+    var old_end = 40 + ((_word_at(bytes, 32) + 7) // 8) * 8
+    var out = List[UInt8]()
+    for k in range(32):  # small-loop(the tag, version and length words)
+        out.append(bytes[k])
+    var span = name.as_bytes()
+    var length = len(span)
+    for k in range(8):  # small-loop(the 8 bytes of the name's length word)
+        out.append(UInt8((length >> (8 * k)) & 255))
+    for k in range(length):  # small-loop(the bytes of one class name)
+        out.append(span[k])
+    while len(out) % 8 != 0:  # small-loop(at most 7 zero bytes)
+        out.append(UInt8(0))
+    for k in range(old_end, len(bytes)):  # small-loop(the rest of a six-row scaler's file: a few hundred bytes)
+        out.append(bytes[k])
+    var total = len(out)
+    for k in range(8):  # small-loop(the 8 bytes of the length word)
+        out[24 + k] = UInt8((total >> (8 * k)) & 255)
+    return out^
+
+
+def _load_words(bytes: List[UInt8]) -> String:
+    """The words a load of `bytes` (with the install's device) is refused in; "" when it loads (the state then freed)."""
+    try:
+        var h = pb_load_on(bytes, False)
+        pb_free(h)
+        return String("")
+    except error:
+        return String(error)
+
+
+def check_host_scaler_file() raises:
+    """w470a (2026-12-17; core/member_meta_archive.mojo `_read_settings`): a "mojolearn-meta-1" file saved from the
+    deleted CPU-only aliases HostStandardScaler / HostMinMaxScaler loads as StandardScaler / MinMaxScaler with
+    device='cpu' and numeric_mode='identical'. The old file is built from a fitted scaler's own meta-1 walk
+    (`meta_archive_save`, the form such a file had: the alias had no model file of its own) with the class name
+    replaced (`_renamed`). On the CPU column it loads as the scaler, get_params answers the two values the alias
+    fixed, and it transforms the fixture to the bytes the saved scaler gave. On a GPU column the load reaches this
+    column's route with device='cpu' and is refused in the words the C root catches to forward it to the CPU column's
+    library (MEMBER_ROUTE_CPU_FORWARD_MARK; the served load is the C library's). Any other unknown name
+    ("HostRobustScaler", never a class) is still refused as a class this library does not describe. Fail-proof: drop
+    the two names' mapping in `_read_settings` (refused "does not describe"), or its two `_put_value`s (device None on
+    the CPU column; no forward words on a GPU column), or `not s.host_scaler` in `meta_archive_load` (refused "is
+    saved in its own format"). Light: two six-row fits, three loads each."""
+    var names: List[String] = [String("StandardScaler"), String("MinMaxScaler")]
+    var failures = Failures()
+    var x = _scaler_x()
+    for n in range(len(names)):  # small-loop(two scalers)
+        failures.ran += 1
+        try:
+            var kw = Kw()
+            if MEMBER_ROUTE_COLUMN_HOST:
+                kw.put_text(String("numeric_mode"), String("identical"))
+            var plain = pb_new(names[n], kw)
+            var base = List[Float64]()
+            var saved = List[UInt8]()
+            try:
+                base = _transform_bytes(plain)
+                var entry = member_state_find(plain)
+                saved = meta_archive_save(entry[].plan, entry[].record, entry[].state)
+            finally:
+                pb_free(plain)
+            require(_word_at(saved, 32) == names[n].byte_length(), "the meta-1 file's top class name is at byte 32")
+            var old = _renamed(saved, "Host" + names[n])
+            var stray = _load_words(_renamed(saved, String("HostRobustScaler")))
+            require(has_words(stray, "which this library does not describe"),
+                    "a file naming HostRobustScaler (never a class) is refused as unknown, got: " + stray)
+            if not MEMBER_ROUTE_COLUMN_HOST:
+                var words = _load_words(old)
+                require(has_words(words, String(MEMBER_ROUTE_CPU_FORWARD_MARK)),
+                        "Host" + names[n] + "'s file loads with device='cpu' (forwarded by the C root), got: " + words)
+            else:
+                var h = pb_load_on(old, False)
+                try:
+                    require(member_host_class(member_state_find(h)[].record) == names[n],
+                            "Host" + names[n] + "'s file loads as " + names[n])
+                    var device = pb_param(h, String("device"))
+                    require(device.kind == SCHEMA_VALUE_TEXT and device.text == "cpu", "its device is 'cpu'")
+                    var mode = pb_param(h, String("numeric_mode"))
+                    require(mode.kind == SCHEMA_VALUE_TEXT and mode.text == "identical",
+                            "its numeric_mode is 'identical'")
+                    var out = pb_call(h, String("transform"), x, 6, 2)
+                    require(same_values(f64s(out[0]), base),
+                            "the loaded file transforms other bytes than the saved scaler")
+                finally:
+                    pb_free(h)
+        except error:
+            failures.note(names[n], error)
+    _ = len(x)
+    failures.raise_if_any(String("host scaler file"))
+
+
 def run_checks() raises:
     var failures = Failures()
     failures.ran = 2
@@ -248,4 +358,9 @@ def run_checks() raises:
         check_scaler_device_bytes()
     except error:
         failures.note(String("check_scaler_device_bytes"), error)
+    failures.ran += 1
+    try:
+        check_host_scaler_file()
+    except error:
+        failures.note(String("check_host_scaler_file"), error)
     failures.raise_if_any(String("parity_b device"))

@@ -258,7 +258,7 @@ def function_case(f, answering=False):
 def estimator_case(e):
     """Class `e` of the schema as a construction case, or None (module note)."""
     name = e.get("name") or ""
-    if "." in name or any(e.get(m) for m in ESTIMATOR_MARKS) or (e.get("alias_of") and not e.get("public_alias")):
+    if "." in name or any(e.get(m) for m in ESTIMATOR_MARKS):
         return None
     if e.get("routed") is False and e.get("role") not in ("spec", "splitter"):
         return None

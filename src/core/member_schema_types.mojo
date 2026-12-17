@@ -797,10 +797,8 @@ struct SchemaParam(Copyable, Movable):
     var req_high: Float64      #     strictly increasing with req_increasing, while this param is truthy; else req_text
     var req_increasing: Bool
     var req_text: String
-    # ---- lane AUDIT-GEN (spec C9): a param an ALIAS estimator fixes (HostStandardScaler's device / numeric_mode):
-    # not a keyword of the alias (Python's signature has none), so a caller that names it is refused as an
-    # unexpected keyword; its fixed value is the param's default
-    var alias_fixed: Bool
+    # (w470, 2026-12-17: `alias_fixed`, a param an ALIAS fixed, went with its only users HostStandardScaler and
+    # HostMinMaxScaler: one name per feature; an alias now fixes nothing, tools/ops/gen_member_schema.py resolve_aliases)
     # sfix-gbdt (applied by SFIX-CORE): "hook_default": the hook also runs, validating, when the parameter is NOT given
     # (a cross-parameter validator that Python's constructor / fit runs over every value: GBDT's gbdt_learner_hook)
     var hook_default: Bool
@@ -1024,7 +1022,6 @@ struct SchemaParam(Copyable, Movable):
         self.req_high = 0.0
         self.req_increasing = False
         self.req_text = String("")
-        self.alias_fixed = False
         self.hook_default = False
         self.est_roles = List[Int]()
         self.est_role_text = String("")
