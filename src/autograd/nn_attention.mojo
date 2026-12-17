@@ -449,7 +449,7 @@ def nn_mha_core[E: Exec](
         scale = Float32(1)
     var probs: Tensor
     if attn_mask:
-        # torch's attn_mask (boolean: True attends; or float values added to the scaled scores), broadcast to
+        # torch's attn_mask (boolean: a True word is left out; or float values added to the scaled scores), as
         # (B, H, T, S), together with is_causal and key_lengths: the attention family's masked row softmax
         # (autograd/nn_qkv.mojo qkv_masked_softmax, one launch); without a mask the row softmax of before
         var key_limit: Optional[FP] = None
