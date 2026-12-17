@@ -31,7 +31,7 @@ variables before `using Mojolearn`:
 |---|---|
 | `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core.so` (Linux) or `.dylib` (macOS) |
 | `MOJOLEARN_RUNTIME_LIB_DIR` | the directory holding `libKGENCompilerRTShared` and `libAsyncRTMojoBindings` (the pixi environment's `lib`, `<repo>/.pixi/envs/default/lib`) |
-| `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU column, the default) or `mojolearn_core_<target>_<identical\|fast>` (a GPU column, `target` = `metal`, `sm_80`, `sm_89` or `gfx942`) |
+| `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU column, the default) or `mojolearn_core_<target>_<identical\|fast>` (a GPU column, `target` = `metal`, `sm_80`, `sm_89` or `gfx942`; `sm_89` is `identical` only, and `mojolearn_core_sm_80_fast` is the `fast` library of every NVIDIA GPU) |
 
 ```julia
 using Pkg

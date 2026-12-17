@@ -32,7 +32,8 @@ The core library, `libmojolearn_core`, serves 435 estimators and 562 functions t
 |---|---|---|
 | `libmojolearn_core` | CPU (macOS arm64, Linux x86-64) | `identical` |
 | `libmojolearn_core_metal_identical`, `_metal_fast` | Apple GPU | `identical`, `fast` |
-| `libmojolearn_core_sm_80_*`, `_sm_89_*` | NVIDIA GPU | `identical`, `fast` |
+| `libmojolearn_core_sm_80_*` | NVIDIA GPU, compute capability 8.0 or newer | `identical`, `fast` |
+| `libmojolearn_core_sm_89_identical` | NVIDIA GPU, compute capability 8.9 | `identical` |
 | `libmojolearn_core_gfx942_*` | AMD GPU (MI300X, MI325X) | `identical`, `fast` |
 
 | Language | Package | Minimum version |

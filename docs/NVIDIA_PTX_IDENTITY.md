@@ -4,10 +4,13 @@ Andrew 2026-10-10: PTX is a normal target; no flag.
 
 ## Distribution layout
 
-`mojolearn-nvidia` carries the C library's two NVIDIA columns, each in both modes:
-`libmojolearn_core_sm_89_<mode>` (native, Ada: L40S, L40, RTX 4090, RTX 6000 Ada) and
-`libmojolearn_core_sm_80_<mode>` (the PTX column). Every library lands in `mojolearn/lib/`, and
-`mojolearn/lib/columns.json` names each library's column (`tools/ops/capi_wheel.py`).
+`mojolearn-nvidia` carries the C library's two NVIDIA columns: `libmojolearn_core_sm_89_identical` (native cubins,
+Ada: L40S, L40, RTX 4090, RTX 6000 Ada) and `libmojolearn_core_sm_80_<mode>` in both modes (the PTX column). There
+is one `fast` library for every NVIDIA GPU of sm_80 or newer, the sm_80 one: the sm_89 `fast` set held PTX only, and
+every module of it equalled one of the sm_80 `fast` set byte for byte once the `.target` line was masked (release build
+cpc1-0020, 2026-12-16), so the driver compiles the same code for the card either way; it was 84 MB of a wheel over
+PyPI's limit and is no longer built (`tools/ops/capi_wheel.py` MODES_OF). Every library lands in `mojolearn/lib/`,
+stripped of its unneeded symbols, and `mojolearn/lib/columns.json` names each library's column.
 
 ## What the loader does
 
@@ -17,7 +20,10 @@ Every adapter asks one selector which library to open, `adapters/select/mojolear
    `mojolearn_core_sm_80_identical`). It must be a library `columns.json` lists.
 2. Else, on an NVIDIA device, the `identical` library built for the device's compute capability
    (`sm_<major><minor>`), else the PTX library (`sm_80`) when the capability is 8.0 or newer (A100 sm_80, A10/A40
-   sm_86, H100/H200 sm_90, Blackwell sm_100/sm_120, ...).
+   sm_86, H100/H200 sm_90, Blackwell sm_100/sm_120, ...). With `MOJOLEARN_NUMERIC_MODE=fast` the same rule over
+   the `fast` libraries answers `mojolearn_core_sm_80_fast` on every such card, an sm_89 card included (there is no
+   sm_89 `fast` library); `identical` on an sm_89 card is still `mojolearn_core_sm_89_identical`. Below 8.0 no NVIDIA
+   library answers: `identical` takes the CPU library and `fast` is refused (`tools/tests/test_select_choice.py`).
 3. Else the CPU library (`mojolearn_core`).
 
 The probe asks the driver only (`libcuda.so.1`: the device count and compute capability) and loads no Mojolearn
@@ -76,10 +82,11 @@ that would replace it: a compiler option that emits the explicit rounding modifi
 
 - The release builds the PTX column like any target, with the core's C library: `tools/ops/capi_build.sh --target
   sm_80 --mode identical|fast` (the release build on the CPU box, `tools/ops/capi_release_build_job.sh`, builds sm_80
-  beside host, sm_89 and gfx942). It needs no GPU.
+  beside host, sm_89 `identical` and gfx942). It needs no GPU.
 - `tools/ops/capi_wheel.py pack` puts `libmojolearn_core_sm_80_<mode>` into `mojolearn-nvidia` beside the native
-  sm_89 libraries; `columns.json` names each library's column, and the adapter's selector loads the sm_80 library on
-  an NVIDIA GPU with no native library of its own. Publication uploads the Linux core first, then the vendor
+  sm_89 `identical` library, each stripped (`strip --strip-unneeded`, before `patchelf`); `columns.json` names each
+  library's column, and the adapter's selector loads the sm_80 library on an NVIDIA GPU with no native library of its
+  own in the asked mode. Publication uploads the Linux core first, then the vendor
   packages, and the aggregate Linux `mojolearn` package last.
 
 ## Installed artifact qualification

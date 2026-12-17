@@ -47,7 +47,8 @@ directory of `libmojolearn_core`: an archive unpacked anywhere else, its `lib/`)
 `MOJOLEARN_RUNTIME_LIB_DIR` (the Mojo runtime libraries the core library loads, `libKGENCompilerRTShared` and
 `libAsyncRTMojoBindings`; default: the library's directory, where the archive and the formula keep them) and
 `MOJOLEARN_LIB_NAME`: `mojolearn_core` (the CPU) or `mojolearn_core_<target>_<mode>` for a GPU (`<target>` is
-`metal`, `sm_80`, `sm_89` or `gfx942`; `<mode>` is `identical` or `fast`), which wins over the choice below.
+`metal`, `sm_80`, `sm_89` or `gfx942`; `<mode>` is `identical` or `fast`, and `sm_89` is `identical` only:
+`mojolearn_core_sm_80_fast` is the `fast` library of every NVIDIA GPU), which wins over the choice below.
 
 The program links ONE core library, chosen when the crate is built, on the machine that builds it, and runs every
 model on that library's column wherever it is copied (`mojolearn::column()` says which). With no `MOJOLEARN_LIB_NAME`

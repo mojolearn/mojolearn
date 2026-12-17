@@ -28,7 +28,8 @@ CHANGELOG entry (`## <version>`) first: the prose is the releaser's, and a missi
 | freeze-version | every version source (`src/capi/VERSION.txt`, `src/capi/mojolearn_api.json` `package_version`, the adapter's `__version__`) says `<version>` and `tools/ops/check_versions.py` finds every other place agreeing; else edited, the generators run (`tools/ops/gen_member_schema.py`, then `tools/ops/gen_adapters.py` for every language) and the Rust / Julia / R / C++ manifests set (`check_versions.py --write`) |
 | freeze-changelog | `CHANGELOG.md` has `## <version>` |
 | freeze-commit | the files above committed if they changed, pushed; HEAD is frozen only when THE RELEASE GATE passes for exactly HEAD (`tools/ops/check_tiers.py gate`): the release tier's verdict table (`docs/tests/latest/release/verdicts.tsv`) shows every native check of the CPU column passed (the linked suites of `tests/native` included), all ten adapters green with every conformance case replayed and the CPU column's strict verify passed. Without that record the step submits the release run once (`MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh check HEAD release`); a rerun reads it, writes `docs/tests/latest/` (`check_tiers.py latest`) and gates. No waiver |
-| build-linux | `tools/cpu_central.sh build <commit> --version <version>` on the CPU box (`tools/ops/capi_release_build_job.sh`): every Linux column x mode built, the Linux wheels packed, audited and smoked; its full CPU verify is THE CPU COLUMN |
+| build-linux | `tools/cpu_central.sh build <commit> --version <version>` on the CPU box (`tools/ops/capi_release_build_job.sh`): every Linux column x mode of the release built (`tools/ops/capi_wheel.py` MODES_OF: the CPU column and sm_89 `identical` only, sm_80 and gfx942 in both modes; NVIDIA's one `fast` library is sm_80's), the Linux wheels packed (every library stripped with `strip --strip-unneeded` before `patchelf`), audited and smoked; its full CPU verify is THE CPU COLUMN |
+| (wheel sizes) | the audit prints each wheel's size and its share of PyPI's limit (`packaging/pypi_limits.json`), warns at 90 % and fails past the limit; its JSON (`audit.json`) holds the same under `sizes` and `warnings` |
 | build-macos | the Apple wheel from the Apple libraries of the frozen commit (`--macos-libs DIR`); without them the step stops owed. No Apple machine is rented without Andrew's word (AGENTS.md hard rule) |
 | audit | `tools/ops/capi_wheel.py audit` over every wheel of both platforms |
 | smoke-macos | THE APPLE COLUMN on this Mac (`tools/ops/core_verify_column.sh --target metal`, Metal lock), then the macOS wheel in a fresh venv |
@@ -86,7 +87,8 @@ After the candidate GitHub release exists and before any publish, each vendor's 
 columns on its held box: `bash tools/release_core_columns.py job` with `CAPI_CANDIDATE_TAG`, `CORE_COLUMNS`
 (`cuda,ptx` on the NVIDIA pod, `hip` on the AMD droplet) and, from `tools/release_capi.py`, `CORE_THEN_GATE=1` so the
 installed wheels are smoked after the columns (`tools/ops/capi_gpu_gate_job.sh`, quick verify, the library choice
-`CAPI_EXPECT_AUTO`, the fast libraries imported). `SUMMARY.md` line 3 says `result: green` or `red: ...`;
+`CAPI_EXPECT_AUTO`, the fast libraries imported, and THE FAST CHECKS beside the vendor's one fast library:
+`mojolearn_core_sm_80_fast` on the L40S, `mojolearn_core_gfx942_fast` on the MI300X). `SUMMARY.md` line 3 says `result: green` or `red: ...`;
 `core-verify/<column>/core-verify.json` is each column's evidence and `core-verify/columns.json` the library bytes each
 column verified. Measurement is ad hoc (AGENTS.md part 3) and is not part of publication.
 

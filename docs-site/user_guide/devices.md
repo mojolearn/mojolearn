@@ -26,6 +26,8 @@ The library is chosen at import, in this order:
 2. Otherwise the installed `identical` GPU library whose device is present: on Apple silicon the Metal
    library; with an NVIDIA GPU the library built for its compute capability, else the portable library
    when the capability is 8.0 or newer; with an AMD GPU the library built for its architecture.
+   With `MOJOLEARN_NUMERIC_MODE=fast` the same order picks a `fast` library: every NVIDIA GPU of
+   compute capability 8.0 or newer uses `mojolearn_core_sm_80_fast`.
 3. Otherwise the CPU library.
 
 `MOJOLEARN_LIB_NAME=mojolearn_core`, set before import, runs the CPU column on purpose on any machine.

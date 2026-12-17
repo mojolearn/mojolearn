@@ -52,7 +52,8 @@ mechanism:
 |---|---|---|---|
 | `libmojolearn_core` | CPU (host) | identical (the host column is identical only, as the host wheel set) | macOS or Linux |
 | `libmojolearn_core_metal_identical` / `_metal_fast` | Apple GPU | identical / fast | macOS (Apple silicon) |
-| `libmojolearn_core_sm_80_*`, `_sm_89_*` | NVIDIA GPU | identical / fast | Linux, `--target-accelerator sm_80` / `sm_89` |
+| `libmojolearn_core_sm_80_*` | NVIDIA GPU (PTX, every card of 8.0 or newer) | identical / fast | Linux, `--target-accelerator sm_80` |
+| `libmojolearn_core_sm_89_identical` | NVIDIA GPU (native cubins, 8.9) | identical (a release builds no sm_89 fast library: the sm_80 one is the same PTX; tools/ops/capi_wheel.py MODES_OF) | Linux, `--target-accelerator sm_89` |
 | `libmojolearn_core_gfx942_*` | AMD GPU (MI300X) | identical / fast | Linux, `--target-accelerator gfx942` |
 
 A library serves its own column only: every member it makes runs there (a state is used with the library that made

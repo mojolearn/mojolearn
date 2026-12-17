@@ -433,7 +433,8 @@ classdef Model < handle
         function use(target, mode)
             % mojolearn.Model.use(target, mode): the core library this session loads, before its first model:
             % target 'cpu' (libmojolearn_core, the CPU column; it answers mode 'fast' with its identical kernels) or a
-            % GPU column 'metal' / 'sm_80' / 'sm_89' / 'gfx942', mode 'identical' (default) or 'fast'
+            % GPU column 'metal' / 'sm_80' / 'sm_89' / 'gfx942', mode 'identical' (default) or 'fast' ('sm_89' is
+            % identical only: 'sm_80' with 'fast' is the fast library of every NVIDIA GPU)
             % (libmojolearn_core_<target>_<mode>); or one argument, the library's name. The environment's
             % MOJOLEARN_LIB_NAME chooses it the same way. A session loads one library.
             target = mojolearn.Model.text_of(target, 'target');

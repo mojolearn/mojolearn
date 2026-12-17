@@ -14,7 +14,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   from that description, so names, defaults and errors are the same in every language; arrays are passed as the
   language holds them (row- or column-major, float32, float64, int32 or int64), labels may be numbers or text, and
   a model file saved in one language loads in another. One library per device and numeric mode:
-  `libmojolearn_core` for the CPU, `libmojolearn_core_<target>_identical` and `_fast` for a GPU.
+  `libmojolearn_core` for the CPU, `libmojolearn_core_<target>_identical` and `_fast` for a GPU. On NVIDIA,
+  `libmojolearn_core_sm_80_fast` is the `fast` library of every GPU of compute capability 8.0 or newer, and the
+  native `libmojolearn_core_sm_89_identical` serves `identical` on sm_89 beside the portable sm_80 one; the Linux
+  libraries ship stripped of their unneeded symbols.
 - **Verify from any language.** The verifier is part of the core library: `verify_lanes`, `verify_tamper_test`,
   `verify_cross_check`, `verify_compare`, `verify_model`, `verify_recipe` and the other verify commands are
   functions of every package, with the command line's exit codes and evidence documents.
