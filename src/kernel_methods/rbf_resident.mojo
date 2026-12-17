@@ -309,7 +309,7 @@ def rbf_sampler_fit_transform_resident(
             "rbf_sampler_fit_host: n_components must be positive, got "
             + String(q)
             + ". scikit-learn's constraint is Interval(Integral, 1, None,"
-            " closed='left'). DEVIATION 1686"
+            " closed='left')."
         )
     if gamma != gamma or not (gamma > Float32(0.0)):
         raise Error(
@@ -317,7 +317,7 @@ def rbf_sampler_fit_transform_resident(
             " is not greater than zero (spelled `not (gamma > 0)` so a NaN"
             " is refused by the same test). At gamma = 0 every weight is"
             " zero and the feature map is a constant; at gamma < 0 the"
-            " square root in sqrt(2 gamma) is NaN. DEVIATION 1686"
+            " square root in sqrt(2 gamma) is NaN. Pass gamma > 0."
         )
     if m <= 0:
         raise Error("rbf_sampler transform X: need positive dimensions, got " + String(m) + " x " + String(d))
@@ -392,8 +392,8 @@ def rbf_sampler_fit_transform_resident(
     pool_give["MojolearnKmRbfResZV3"](dz^)
     if bad >= 0:
         if is_nan:
-            raise Error("rbf_sampler transform X: NaN at flat index " + String(bad) + "; refused by name (DEVIATION 1686)")
-        raise Error("rbf_sampler transform X: infinity at flat index " + String(bad) + "; refused by name (DEVIATION 1686)")
+            raise Error("rbf_sampler transform X: NaN at flat index " + String(bad) + "; remove or impute it first")
+        raise Error("rbf_sampler transform X: infinity at flat index " + String(bad) + "; remove or impute it first")
     return SIMD[DType.float32, 2](sigma, scale)
 
 

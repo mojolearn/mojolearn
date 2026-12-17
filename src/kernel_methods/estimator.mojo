@@ -338,8 +338,8 @@ def _upload_checked(ctx: DeviceContext, xaddr: Int, n_rows: Int, n_cols: Int, wh
     var bad = device_first_nonfinite(ctx, buf, n)
     if bad >= 0:
         if device_classify_nonfinite(ctx, buf, bad):
-            raise Error(what + ": NaN at flat index " + String(bad) + "; refused by name (DEVIATION 1686)")
-        raise Error(what + ": infinity at flat index " + String(bad) + "; refused by name (DEVIATION 1686)")
+            raise Error(what + ": NaN at flat index " + String(bad) + "; remove or impute it first")
+        raise Error(what + ": infinity at flat index " + String(bad) + "; remove or impute it first")
     return buf^
 
 
@@ -583,16 +583,12 @@ def _krr_not_pd_message(info: Int, kernel: Int, n_samples: Int) -> String:
         + km_kernel_name(kernel)
         + ", n_samples="
         + String(n_samples)
-        + ". cuML catches this and silently returns a LEAST-SQUARES"
-        " solution instead (kernel_ridge.py:26-44, behind a"
-        " warnings.warn); this lane refuses, because a fit that returns"
-        " a different estimator than the one it was asked for is a"
-        " wrong answer with no error. THE CLOSURE IS alpha: raise it."
-        " A float32 kernel matrix needs a larger ridge than cuML's"
-        " float64 one at the same data (DEVIATION 1661). To close it"
-        " properly, implementation an SVD-based least-squares arm -- there is one"
-        " at solver/checks/lstsq.mojo -- and gate BOTH sides of the"
-        " branch; kernel_methods/NOT_IMPLEMENTED.tsv carries the row"
+        + ". cuML catches this and silently returns a least-squares"
+        " solution instead (behind a warning); this fit refuses, because"
+        " a fit that returns a different estimator than the one it was"
+        " asked for is a wrong answer with no error. Raise alpha: a"
+        " float32 kernel matrix needs a larger ridge than a float64 one"
+        " at the same data."
     )
 
 
@@ -607,7 +603,7 @@ def _krr_validate_alpha(alpha: Float32) raises:
             " Interval(Real, 0, None, closed='left') and a negative ridge"
             " SUBTRACTS from the diagonal, which can turn a positive"
             " definite kernel matrix indefinite and make the Cholesky fail"
-            " on data that is perfectly well conditioned. DEVIATION 1686"
+            " on data that is perfectly well conditioned. Pass alpha >= 0."
         )
 
 
@@ -706,7 +702,7 @@ def kernel_ridge_fit_host(
             " Interval(Real, 0, None, closed='left') and a negative ridge"
             " SUBTRACTS from the diagonal, which can turn a positive"
             " definite kernel matrix indefinite and make the Cholesky fail"
-            " on data that is perfectly well conditioned. DEVIATION 1686"
+            " on data that is perfectly well conditioned. Pass alpha >= 0."
         )
 
     var ctx = _family_ctx()
@@ -777,16 +773,12 @@ def kernel_ridge_fit_host(
             + km_kernel_name(kp.kernel)
             + ", n_samples="
             + String(n_samples)
-            + ". cuML catches this and silently returns a LEAST-SQUARES"
-            " solution instead (kernel_ridge.py:26-44, behind a"
-            " warnings.warn); this lane refuses, because a fit that returns"
-            " a different estimator than the one it was asked for is a"
-            " wrong answer with no error. THE CLOSURE IS alpha: raise it."
-            " A float32 kernel matrix needs a larger ridge than cuML's"
-            " float64 one at the same data (DEVIATION 1661). To close it"
-            " properly, implementation an SVD-based least-squares arm -- there is one"
-            " at solver/checks/lstsq.mojo -- and gate BOTH sides of the"
-            " branch; kernel_methods/NOT_IMPLEMENTED.tsv carries the row"
+            + ". cuML catches this and silently returns a least-squares"
+            " solution instead (behind a warning); this fit refuses, because"
+            " a fit that returns a different estimator than the one it was"
+            " asked for is a wrong answer with no error. Raise alpha: a"
+            " float32 kernel matrix needs a larger ridge than a float64 one"
+            " at the same data."
         )
 
     if dev_scale:
@@ -2468,7 +2460,7 @@ def rbf_sampler_fit_host(
             "rbf_sampler_fit_host: n_components must be positive, got "
             + String(n_components)
             + ". scikit-learn's constraint is Interval(Integral, 1, None,"
-            " closed='left'). DEVIATION 1686"
+            " closed='left')."
         )
     if gamma != gamma or not (gamma > Float32(0.0)):
         raise Error(
@@ -2476,7 +2468,7 @@ def rbf_sampler_fit_host(
             " is not greater than zero (spelled `not (gamma > 0)` so a NaN"
             " is refused by the same test). At gamma = 0 every weight is"
             " zero and the feature map is a constant; at gamma < 0 the"
-            " square root in sqrt(2 gamma) is NaN. DEVIATION 1686"
+            " square root in sqrt(2 gamma) is NaN. Pass gamma > 0."
         )
 
     var sigma = km_weight_sigma(gamma)
