@@ -3064,13 +3064,33 @@ def lane_refuses(lane):
     return any(line.startswith("    lane.expect_refusal = ") for line in lane["lines"])
 
 
+def _cpu_route_lane(src):
+    """2026-12-17: True when the lane's source makes a state with device 'cpu': its construct, a make's construct,
+    or a MAKE call's value {"key": "device", "kind": "str", "text": "cpu"} (the device='cpu' twins of the lanes of
+    the names that replaced HostForest, HostGBDT and LanguageModelInference). A walk over the lane's few keys."""
+    def says_cpu(construct):
+        return isinstance(construct, dict) and construct.get("device") == "cpu"
+    if says_cpu(src.get("construct")):
+        return True
+    for made in src.get("make") or []:
+        if isinstance(made, dict) and says_cpu(made.get("construct")):
+            return True
+    for call in src.get("calls") or []:
+        for v in (call.get("values") or []) if isinstance(call, dict) else []:
+            if isinstance(v, dict) and v.get("key") == "device" and v.get("text") == "cpu":
+                return True
+    return False
+
+
 def coverage_lanes(manifest, lanes):
     """Per coverage row (manifest order: estimators, then functions, as `coverage_rows`): (the lanes that execute it,
     the lanes that only expect its refusal), as lane numbers in lane order.
 
-    audit verify-cover2 (2026-12-10): from the same read, each lane that runs a class the manifest serves on the CPU
-    only ("devices" without "gpu": LanguageModelInference, HostGBDT and their named constructors) is marked
-    lane["cpu_column"] (those classes): a GPU library's own route refuses them by design (core/member_route_rule.mojo
+    audit verify-cover2 (2026-12-10; 2026-12-17): from the same read, each lane that runs a class the manifest serves on
+    the CPU only ("devices" without "gpu"; none since LanguageModelInference and HostGBDT were deleted, 2026-12-17, and
+    their successors run on every column) or makes a state with device='cpu' (`_cpu_route_lane`: the twin lanes of the
+    device='cpu' route, identity.*.cpu) is marked lane["cpu_column"] (those classes, or ["device=cpu"]): a GPU
+    library's own route refuses them by design (core/member_route_rule.mojo
     MEMBER_ROUTE_CPU_FORWARD_TEXT; its C entries forward such a call to the CPU column's library beside it, which the
     core verify inside the GPU library does not pass through), so the lane is the CPU column's (core VerifyLane.cpu_column:
     NOT_ON_COLUMN on a GPU column, never a REFUSED, never a pass) and the CPU column's verify compares it. A lane that is
@@ -3086,6 +3106,13 @@ def coverage_lanes(manifest, lanes):
                 raise TableError("lane %s runs %s (served on the CPU only) and is gpu_only: no column runs it" % (
                     lane["name"], ", ".join(host_only)))
             lane["cpu_column"] = host_only
+        elif _cpu_route_lane(lane.get("src") or {}):
+            # 2026-12-17: a construction with device='cpu' is the CPU route; inside a GPU library the core verify does
+            # not pass through the C entries that forward it, so the CPU column's verify runs and compares it
+            if lane["gpu_only"]:
+                raise TableError("lane %s makes a state with device='cpu' and is gpu_only: no column runs it" % (
+                    lane["name"],))
+            lane["cpu_column"] = ["device=cpu"]
         slot = 1 if lane_refuses(lane) else 0
         for name in est:
             by_row.setdefault((0, name), ([], []))[slot].append(k)

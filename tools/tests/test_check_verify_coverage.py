@@ -166,20 +166,20 @@ def test_a_lane_of_a_cpu_only_class_is_the_cpu_columns():
     # audit verify-cover2: a lane that runs a class the manifest serves on the CPU only is marked cpu_column (core
     # VerifyLane.cpu_column: NOT_ON_COLUMN on a GPU column), written into its table statements; gpu_only too: refused
     g = _gen()
-    manifest = {"estimators": [{"name": "HostGBDT", "devices": ["cpu"], "methods": []},
-                               {"name": "HostGBDT.from_file", "devices": ["cpu"], "constructs": "HostGBDT",
+    manifest = {"estimators": [{"name": "CpuOnly", "devices": ["cpu"], "methods": []},
+                               {"name": "CpuOnly.from_file", "devices": ["cpu"], "constructs": "CpuOnly",
                                 "methods": []},
                                {"name": "GradientBoosting", "devices": ["cpu", "gpu"], "methods": []}],
                 "functions": []}
     form = {"estimator": "GradientBoosting", "fit_method": "fit", "call": None, "grid": [], "makes": [],
-            "calls": [{"make": "HostGBDT.from_file", "values": [{"key": "path", "saved": "lane"}], "as": "$host"}]}
-    lanes = [{"kind": 0, "own": "", "name": "identity.host", "src": form, "gpu_only": False, "lines": [],
+            "calls": [{"make": "CpuOnly.from_file", "values": [{"key": "path", "saved": "lane"}], "as": "$made"}]}
+    lanes = [{"kind": 0, "own": "", "name": "identity.cpu-only", "src": form, "gpu_only": False, "lines": [],
               "fixture": 0, "fit_form": 0, "before_fit": False, "expected": ""},
              {"kind": 0, "own": "GradientBoosting", "name": "GradientBoosting", "src": {}, "gpu_only": False,
               "lines": [], "fixture": 0, "fit_form": 0, "before_fit": False, "expected": ""}]
     cover = g.coverage_lanes(manifest, lanes)
     assert cover[0] == ([0], []) and cover[1] == ([0], []) and cover[2] == ([0, 1], [])
-    assert lanes[0]["cpu_column"] == ["HostGBDT", "HostGBDT.from_file"] and "cpu_column" not in lanes[1]
+    assert lanes[0]["cpu_column"] == ["CpuOnly", "CpuOnly.from_file"] and "cpu_column" not in lanes[1]
     assert "    lane.cpu_column = True" in g.lane_lines(0, lanes[0])
     assert "    lane.cpu_column = True" not in g.lane_lines(1, lanes[1])
     assert g.lane_arms(lanes[0])[-1] == "cpu"
@@ -190,3 +190,37 @@ def test_a_lane_of_a_cpu_only_class_is_the_cpu_columns():
         assert "no column runs it" in str(e)
     else:
         raise AssertionError("a gpu_only lane of a CPU-only class is refused")
+
+
+def test_a_lane_made_with_device_cpu_is_the_cpu_columns():
+    # 2026-12-17: the device='cpu' twins (identity.*.cpu) of the lanes of the names that replaced HostForest, HostGBDT
+    # and LanguageModelInference run on the CPU column: inside a GPU library the core verify does not pass through the C
+    # entries that forward device='cpu'. A construct, a make's construct and a MAKE call's value each mark it; a lane
+    # without device='cpu' is not marked (planted fault: a `_cpu_route_lane` that answers False leaves the twin
+    # unmarked, and a GPU column would report it REFUSED)
+    g = _gen()
+    manifest = {"estimators": [{"name": "RandomForestRegressor", "devices": ["cpu", "gpu"], "methods": []},
+                               {"name": "RandomForestRegressor.from_arrays", "devices": ["cpu", "gpu"],
+                                "constructs": "RandomForestRegressor", "methods": []}],
+                "functions": []}
+
+    def lane(name, src):
+        return {"kind": 0, "own": "", "name": name, "src": src, "gpu_only": False, "lines": [], "fixture": 0,
+                "fit_form": 0, "before_fit": False, "expected": ""}
+
+    lanes = [lane("a.cpu", {"estimator": "RandomForestRegressor.from_arrays", "construct": {"device": "cpu"},
+                            "calls": []}),
+             lane("b", {"estimator": "RandomForestRegressor.from_arrays", "construct": {}, "calls": []}),
+             lane("c.cpu", {"estimator": "RandomForestRegressor", "construct": {},
+                            "calls": [{"make": "RandomForestRegressor.from_arrays",
+                                       "values": [{"key": "device", "kind": "str", "text": "cpu"}], "as": "$m"}]})]
+    g.coverage_lanes(manifest, lanes)
+    assert lanes[0]["cpu_column"] == ["device=cpu"] and "cpu_column" not in lanes[1]
+    assert lanes[2]["cpu_column"] == ["device=cpu"]
+    lanes[0]["gpu_only"] = True
+    try:
+        g.coverage_lanes(manifest, lanes)
+    except g.TableError as e:
+        assert "no column runs it" in str(e)
+    else:
+        raise AssertionError("a gpu_only lane made with device='cpu' is refused")

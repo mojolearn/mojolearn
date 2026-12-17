@@ -311,7 +311,7 @@ struct VerifyCall(Copyable, Movable):
     # lane verify-cover2 (2026-12-10): THE SAVED STATES. Value `values[saved_values[i]]` (a "{verify_dir}" text) names a
     # scratch file the run writes first: the state `saved_of[i]` (VERIFY_ON_LANE the lane's own, k make k) saved by the
     # C library's save body (core/archive_member_entry.mojo `archive_model_save`, as a function lane's `saved_makes`),
-    # so a named constructor that loads a model file the library saved (HostForest.from_file) reads it. Written by the
+    # so a named constructor that loads a model file the library saved (a checkpoint restore) reads it. Written by the
     # generator from a call value {"key", "saved": "lane" | "make:<k>"}. Empty for every other call (one len() per call).
     var saved_values: List[Int]
     var saved_of: List[Int]
@@ -553,7 +553,9 @@ struct VerifyLane(Movable):
     # GPU column (which serves what the CPU library refuses) reports NOT_ON_COLUMN. Written from "refusal_column": "cpu".
     var refusal_cpu_only: Bool
     # audit verify-cover2 (2026-12-10): THE CPU COLUMN'S LANE. The lane runs a class the manifest serves on the CPU only
-    # (LanguageModelInference, HostGBDT and their named constructors): a GPU library's own route refuses it by design
+    # (none since 2026-12-17: LanguageModelInference and HostGBDT were deleted and their successors run on every
+    # column), or a lane that makes its state with device='cpu' (the CPU route's twin lanes, identity.*.cpu): a GPU
+    # library's own route refuses it by design
     # (its C entries forward such a call to the CPU column's library beside it; the core verify inside the GPU library
     # does not pass through them), so on a GPU column the lane is NOT_ON_COLUMN (never REFUSED, never a pass) and the
     # CPU column's verify compares it. Written by tools/ops/gen_verify_table.py `coverage_lanes` from the manifest's

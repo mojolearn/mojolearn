@@ -1206,7 +1206,7 @@ def _made(name: String, keys: List[String], values: List[SchemaValue]) raises ->
     mojolearn_estimator_new_named, or _new_with_handles for values naming states), the values as a caller hands them:
     its handle. THE ONE CONSTRUCTION of the verify (lane w110-verify-c-interface: was the core's own steps). The family
     the entry answered is the one a caller names in every later call, so it must be the made state's own (`_family_of`
-    reads it from here on): refused in words otherwise, the state freed (HostForest's state is a RandomForest* /
+    reads it from here on): refused in words otherwise, the state freed (a forest's from_arrays state is a RandomForest* /
     ExtraTrees* one: the entry answers that family). Once per construction."""
     var family = 0
     var handle = verify_c_new(name, keys, values, family)
@@ -3920,7 +3920,7 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
     var keep = False  # the fitted state is kept for its round trip after the pool (`roundtrip` LATER)
     try:
         # rt4 (2026-12-08): the state's OWN family, the one mojolearn_estimator_new_named answered (`_made`): a
-        # construction by name may make another class's state (HostForest's RandomForest* / ExtraTrees* state,
+        # construction by name may make another class's state (a from_arrays RandomForest* / ExtraTrees* state,
         # core/host_forest_admit.mojo decision (k)); the class's schema family refused it ("not a live ExtraTrees
         # state") and its free. One lookup per lane
         family = _family_of(handle)
@@ -4554,7 +4554,7 @@ def _is_gpu_only_here(lane: VerifyLane) -> Bool:
 
 
 def _is_cpu_column_here(lane: VerifyLane) -> Bool:
-    """audit verify-cover2 (VerifyLane.cpu_column): a lane of a class served on the CPU only, on a GPU column (one Bool
+    """audit verify-cover2 (VerifyLane.cpu_column): a lane of the CPU route (a CPU-only class, or device='cpu'), on a GPU column (one Bool
     and one compile-time compare a lane)."""
     return lane.cpu_column and MEMBER_ROUTE_DEVICE != DEVICE_CPU
 
@@ -4722,8 +4722,8 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept
         # column's verify compares the lane
         _free_handle(pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
-                             String("it runs a class served on the CPU only (a GPU library forwards it to the CPU "
-                                    + "column's library), and this library is a GPU column"))
+                             String("it runs on the CPU route (a class served on the CPU only, or device='cpu': a GPU "
+                                    + "library forwards it to the CPU column's library), and this library is a GPU column"))
     if lane.refusal_cpu_only and MEMBER_ROUTE_DEVICE != DEVICE_CPU:
         # lane verify-in-core round 2 (VerifyLane.refusal_cpu_only): the CPU library's refusal; a GPU column serves it
         _free_handle(pending)
@@ -4845,7 +4845,7 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
         var handle = _estimator_state(lane, none)
         var free_kind = False
         try:
-            # rt4: the state's own entry (a HostForest is a RandomForest* state: the class family refused it here)
+            # rt4: the state's own entry (a from_arrays forest is a RandomForest* state, whichever name made it)
             var mask = member_state_find(handle)[].record.mask
             free_kind = (mask & MEMBER_GIL_FREE) != 0
             if free_kind and (mask & MEMBER_STATE_LOCKED) != 0:
