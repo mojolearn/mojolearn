@@ -2972,9 +2972,8 @@ def train(
             # (`weak_objective_impl.h:30`): their own GPU oblivious
             # searcher refuses MVS, so this implementation has nothing to implement.
             raise Error(
-                "bootstrap_type='MVS' is not supported on the GPU oblivious"
-                " searcher; pass bootstrap_type='Bayesian', 'Bernoulli',"
-                " 'Poisson' or 'No'"
+                "bootstrap_type='MVS' is not implemented; pass"
+                " bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
             )
         else:
             raise Error(

@@ -93,7 +93,8 @@ def fixture(unit: Int) raises:
             agglo_check_solver_rows(AGGLO_PAIRWISE_MAX_ROWS + 1, 3, False)
             raise Error("accepted")
         except e:
-            require(refused(String(e), "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; the dense connectivity"),
+            require(refused(String(e),
+                            "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; the dense n x n connectivity"),
                     "solver dense bound refusal wording")
     elif unit == 6:
         agglo_check_solver_clusters(1, 4)

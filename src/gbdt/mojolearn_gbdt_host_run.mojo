@@ -548,8 +548,8 @@ def _gbdt_fit_pointwise_arm(
     elif bootstrap_type == String("MVS"):
         # `train`'s words (gbdt/train.mojo), both columns
         raise Error(
-            "bootstrap_type='MVS' is not supported on the GPU oblivious"
-            " searcher; pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
+            "bootstrap_type='MVS' is not implemented;"
+            " pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
         )
     elif bootstrap_type != String("No") and bootstrap_type != String(""):
         raise Error(
@@ -1583,8 +1583,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # `train`'s bootstrap resolution, its words for the two it refuses
         if bootstrap_type == String("MVS"):
             raise Error(
-                "bootstrap_type='MVS' is not supported on the GPU oblivious"
-                " searcher; pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
+                "bootstrap_type='MVS' is not implemented;"
+                " pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
             )
         if (
             bootstrap_type != String("") and bootstrap_type != String("No")
@@ -1620,8 +1620,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # are refused on both columns in `train`'s words
     if grow_code == 0 and bootstrap_type == String("MVS"):
         raise Error(
-            "bootstrap_type='MVS' is not supported on the GPU oblivious"
-            " searcher; pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
+            "bootstrap_type='MVS' is not implemented;"
+            " pass bootstrap_type='Bayesian', 'Bernoulli', 'Poisson' or 'No'"
         )
     if grow_code == 0 and bootstrap_type != String("") and bootstrap_type != String("No") and bootstrap_type != String("Bayesian") and bootstrap_type != String("Bernoulli") and bootstrap_type != String("Poisson"):
         raise Error(

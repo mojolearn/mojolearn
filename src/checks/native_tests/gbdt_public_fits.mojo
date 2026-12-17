@@ -1737,7 +1737,7 @@ def host_nonsym_rest[I: GbdtImage](part: Int) raises:
         _ns_refused[I](sm, reg, "grow_policy Depthwise / Lossguide searches the structure only", "Lossguide RMSE Simple")
         var mvs = _ns_opts("Logloss", "Lossguide", "NewtonL2")
         mvs.bootstrap = "MVS"
-        _ns_refused[I](mvs, cls, "MVS is not reachable", "Lossguide MVS")
+        _ns_refused[I](mvs, cls, "bootstrap_type='MVS' is not implemented", "Lossguide MVS")
         var rcw = _ns_opts("RMSE", "Depthwise", "Cosine")
         rcw.class_weights = [1.0, 2.0]
         _ns_refused[I](rcw, reg, "class weights take effect only", "Depthwise RMSE class weights")
@@ -2332,7 +2332,7 @@ def host_symmetric_rest[I: GbdtImage](part: Int) raises:
         _sym_refused[I](ex, clf, "Only MAPE, MAE and Quantile are supported for Exact", "symmetric Logloss Exact")
         var mvs = _sym_opts("Logloss", "Cosine")
         mvs.bootstrap = "MVS"
-        _sym_refused[I](mvs, clf, "MVS is not reachable", "symmetric MVS")
+        _sym_refused[I](mvs, clf, "bootstrap_type='MVS' is not implemented", "symmetric MVS")
         var mcn = _sym_opts("MultiClass", "NewtonCosine")
         _sym_refused[I](mcn, mc_in, "doesn't support second derivatives", "MultiClass NewtonCosine")
         var pb = _sym_opts("Poisson", "Cosine")
