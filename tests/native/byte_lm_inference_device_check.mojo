@@ -56,10 +56,11 @@ comptime _Q_EVALUATE = 3
 comptime _Q_LOGITS = 4
 comptime _Q_NEXT = 5
 comptime _Q_LOSS_BITS = 21
+comptime _Q_CLOSE = 8
 
 
-def _config() raises -> ByteLanguageModelConfig:
-    return ByteLanguageModelConfig(batch=_BATCH, length=_LENGTH, d_model=_D, n_heads=2, n_kv=1, head_dim=2,
+def _config(length: Int = _LENGTH) raises -> ByteLanguageModelConfig:
+    return ByteLanguageModelConfig(batch=_BATCH, length=length, d_model=_D, n_heads=2, n_kv=1, head_dim=2,
                                    intermediate=4, n_layers=1, vocab_size=_VOCAB)
 
 
@@ -92,9 +93,9 @@ def _next_after(token: Int) -> Int:
     return best
 
 
-def _model() raises -> Member:
-    """SmallByteLanguageModelTrainer.for_inference of the hand model, on this library's column."""
-    var cfg = _config()
+def _model(length: Int = _LENGTH) raises -> Member:
+    """SmallByteLanguageModelTrainer.for_inference of the hand model (its shape's `length`), on this library's column."""
+    var cfg = _config(length)
     var keys: List[String] = ["parameters", "shape"]
     var values = List[SchemaValue]()
     values.append(named_array(_parameters(), 0))
@@ -163,12 +164,17 @@ def _check_next(got: List[Int], ids: List[Int32], rows: Int, cols: Int, lengths:
 
 
 def _hand_loss(ids: List[Int32]) -> Float64:
-    """The mean of logsumexp(logits) - logit[target] over the [batch, length] rows of ids [batch, length + 1]."""
+    """The mean of logsumexp(logits) - logit[target] over the [batch, length] rows of ids [batch, length + 1] whose
+    target is not -100 (ignored: neither summed nor counted, the causal LM loss's MEAN)."""
     var total = 0.0
+    var count = 0
     for b in range(_BATCH):  # small-loop(rows)
         for t in range(_LENGTH):  # small-loop(positions)
             var token = Int(ids[b * (_LENGTH + 1) + t])
             var target = Int(ids[b * (_LENGTH + 1) + t + 1])
+            if target == -100:
+                continue
+            count += 1
             var top = _logit(token, 0)
             for v in range(1, _VOCAB):  # small-loop(vocabulary)
                 top = max(top, _logit(token, v))
@@ -176,7 +182,7 @@ def _hand_loss(ids: List[Int32]) -> Float64:
             for v in range(_VOCAB):  # small-loop(vocabulary)
                 sum += exp(_logit(token, v) - top)
             total += top + log(sum) - _logit(token, target)
-    return total / Float64(_BATCH * _LENGTH)
+    return total / Float64(count)
 
 
 def _logits_route(mut m: Member, label: String) raises:
@@ -255,6 +261,63 @@ def test_parameters_uploaded_once_per_model() raises:
     require(after_two == 2 * per_model, String(after_two) + " uploads for two models; want " + String(2 * per_model))
     _ = m^
     _ = other^
+
+
+def test_inference_loss_ignored_target() raises:
+    """audit w452a: an ignored target (-100, admitted where an id is a target alone: the last column) is neither summed
+    nor counted, on every column: the mean over row 0's three and row 1's four targets, 7 (a GPU loss divided by the 8
+    rows, as before this audit, is 7/8 of it: caught; planted fault training/sabotage/byte_inference_loss_rows_divisor
+    .patch)."""
+    var m = _model()
+    var ids = _ids(_BATCH, _LENGTH + 1, 2)
+    ids[_LENGTH] = Int32(-100)  # row 0's last target
+    var none = List[Int64]()
+    var got = Float32(_call(m, MEMBER_OP_SCORE, _Q_EVALUATE, ids, _BATCH, _LENGTH + 1, none).value)
+    var want = _hand_loss(ids)
+    require(abs(Float64(got) - want) <= 1e-5 * max(1.0, abs(want)), "the loss with an ignored target is "
+            + String(got) + ", the hand model gives " + String(want) + " (the mean over the 7 targets not ignored)")
+
+
+def test_inference_loss_all_ignored_is_nan() raises:
+    """audit w452a (Andrew, 2026-12-17): a batch whose every target is ignored has the loss NaN on every column, as
+    PyTorch answers, as the one NaN word 0x7FC00000 (core/nan_canon.mojo NAN_CANON_BITS), in the value and in
+    loss_bits; never refused. Shape length 1, so each row's one target is its last column; a second call answers the
+    same word, and a loss of the same model on real targets still answers a number after it."""
+    var m = _model(1)
+    var ids: List[Int32] = [3, -100, 6, -100]
+    var none = List[Int64]()
+    for k in range(2):  # small-loop(two calls in a row)
+        var value = Float32(_call(m, MEMBER_OP_SCORE, _Q_EVALUATE, ids, _BATCH, 2, none).value)
+        require(value != value, "call " + String(k) + ": the loss of an all-ignored batch is " + String(value)
+                + ", want NaN")
+        var bits = _call(m, MEMBER_OP_TRANSFORM, _Q_LOSS_BITS, ids, _BATCH, 2, none).ints(String("bits"))[0]
+        require(bits == 0x7FC00000, "call " + String(k) + ": loss_bits of an all-ignored batch is " + hex(bits)
+                + ", want the one NaN word 0x7fc00000")
+    var real: List[Int32] = [3, 5, 6, 1]
+    var after = Float32(_call(m, MEMBER_OP_SCORE, _Q_EVALUATE, real, _BATCH, 2, none).value)
+    require(after == after, "a loss on real targets after the all-ignored ones is NaN")
+
+
+def test_close_releases_and_the_next_call_uploads_again() raises:
+    """audit w452a: close() releases the parameters kept on the device (a trainer's close releases its session); the
+    model still answers, its next call uploading them once more on a GPU column, and the same answers. The CPU column
+    keeps nothing and uploads nothing."""
+    var per_model = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
+    var m = _model()
+    var ids = _ids(2, 4, 1)
+    var none = List[Int64]()
+    _check_logits(_call(m, MEMBER_OP_TRANSFORM, _Q_LOGITS, ids, 2, 4, none).f64(String("logits")), ids, 2, 4, none,
+                  String("before close"))
+    var before = byte_inference_uploads()
+    _ = m.call(MEMBER_OP_TRANSFORM, MemberMatrix(), MemberMatrix(), _Q_CLOSE)
+    _ = m.call(MEMBER_OP_TRANSFORM, MemberMatrix(), MemberMatrix(), _Q_CLOSE)  # (a second close: nothing open)
+    require(byte_inference_uploads() == before, "close uploaded the parameters")
+    _check_logits(_call(m, MEMBER_OP_TRANSFORM, _Q_LOGITS, ids, 2, 4, none).f64(String("logits")), ids, 2, 4, none,
+                  String("after close"))
+    _check_next(_call(m, MEMBER_OP_TRANSFORM, _Q_NEXT, ids, 2, 4, none).ints(String("next")), ids, 2, 4, none,
+                String("next_bytes after close"))
+    var uploads = byte_inference_uploads() - before
+    require(uploads == per_model, String(uploads) + " uploads after close and two calls; want " + String(per_model))
 
 
 def main() raises:
