@@ -1072,6 +1072,20 @@ func ValueList(items ...Value) Value {
 	return Value{kind: treeListKind, list: items}
 }
 
+// IntegerLists is a list of lists of whole numbers (Python's list of lists of int: a tokenizer's decode_batch id
+// sequences, each its own length), sent as ONE nested value, a TREE list of lists of INT leaves, every id exact.
+func IntegerLists(v ...[]int64) Value {
+	rows := make([]Value, len(v))
+	for i, row := range v { // small-loop(the lists of one parameter value, once per call)
+		leaves := make([]Value, len(row))
+		for j, x := range row { // small-loop(the ids of one list)
+			leaves[j] = Int(x)
+		}
+		rows[i] = ValueList(leaves...)
+	}
+	return ValueList(rows...)
+}
+
 // ValueTuple is a tuple of values of any kind (Python's tuple: a (host, port) pair, a digest's tuple), sent as ONE
 // nested value (MOJOLEARN_TREE_TUPLE; lane thin3-g1: Numbers is a tuple of numbers only, and Go has no tuple type, so
 // a []any goes as a list).

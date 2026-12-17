@@ -83,11 +83,12 @@ const (
 	paramTupleTexts                     // [][]string: TupleTexts
 	paramDecimal                        // string: an integer beyond int64, its decimal digits (Decimal; tag ",decimal")
 	paramGridKind                       // []Grid: GridParam entries, one nested value per grid parameter
+	paramIntegerLists                   // [][]int64: lists of whole numbers (IntegerLists: decode_batch's id lists)
 )
 
 var paramKindNames = [...]string{"int", "float64", "bool", "string", "[]float64", "[]string",
 	"*Matrix[float64]", "Estimator", "[]ListItem", "Value", "int64", "[]int64", "[][]byte", "[][]string",
-	"string (decimal digits)", "[]Grid"}
+	"string (decimal digits)", "[]Grid", "[][]int64"}
 
 // String is the Go type the kind takes.
 func (k paramKind) String() string {
@@ -131,6 +132,8 @@ func kindOfType(t reflect.Type) (paramKind, bool) {
 		return paramTupleTexts, true
 	case reflect.TypeOf([]Grid(nil)):
 		return paramGridKind, true
+	case reflect.TypeOf([][]int64(nil)):
+		return paramIntegerLists, true
 	}
 	return 0, false
 }
@@ -344,6 +347,8 @@ func goKind(v any) (paramKind, bool) {
 		return paramBytes, true
 	case [][]string:
 		return paramTupleTexts, true
+	case [][]int64:
+		return paramIntegerLists, true
 	case Estimator:
 		return paramEstimator, true
 	}
@@ -442,6 +447,10 @@ func convertParam(name string, v any, k paramKind) (Value, error) {
 	case paramTupleTexts:
 		if x, ok := v.([][]string); ok {
 			return TupleTexts(x...), nil
+		}
+	case paramIntegerLists:
+		if x, ok := v.([][]int64); ok {
+			return IntegerLists(x...), nil
 		}
 	}
 	return Value{}, newError("TypeError", fmt.Sprintf("mojolearn: %s takes a Go %s, not a %T", name, k, v))

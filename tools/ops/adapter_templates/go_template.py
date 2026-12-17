@@ -91,7 +91,7 @@ RUNTIME_NAMES = {
     "NamedItem", "Drop", "Passthrough", "NamedDrop", "NamedPassthrough", "NestedList", "Option", "With", "ParamGrid",
     "CallOption", "Keyword", "SampleWeight", "Warning", "Model", "SavedState", "SavedBlock", "Output", "Outputs",
     "ConstPair", "CSR", "Integers", "IntegerMatrix", "Texts", "Classes", "EstimatorRef", "ModelFormat",
-    "CoreVersion",
+    "CoreVersion", "IntegerLists",
     # ABI 11 (lane W2-GEN T-GM)
     "Uint8", "BF16", "Uint32", "Int8", "Complex64", "Complex128", "DatetimeNS", "BFloat16", "Times", "NewTimes",
     "TimesValue", "Dst", "NamedArray", "Load",
@@ -243,6 +243,10 @@ GO_SINGLE = {
     "str": ("string", "Str(v)"),
     "tuple": ("...float64", "Numbers(v...)"),
     "list": ("...float64", "Numbers(v...)"),
+    # (2026-12-17) a list by its items (plan.list_items; single_type): texts, lists of whole numbers (a TREE of INT
+    # leaves, exact); a list of any form is a Value
+    "texts": ("...string", "Texts(v...)"),
+    "integer_lists": ("...[]int64", "IntegerLists(v...)"),
     "array": ("*Matrix[float64]", "MatrixValue(v)"),
     "estimator": ("Estimator", "Nested(v)"),
     "estimator_list": ("...ListItem", "NestedList(v...)"),
@@ -754,18 +758,25 @@ def param_doc(p):
 
 
 def single_type(p):
-    """The parameter's one value type besides None, or None (a union, a dict, an unknown word: a Value)."""
+    """The parameter's one value type besides None, or None (a union, a dict, an unknown word: a Value). A list is
+    typed by its items (plan.list_items, 2026-12-17; every one was []float64, so a list of texts or of id lists could
+    not be given): "list" numbers, "texts" texts, "integer_lists" lists of whole numbers, None (a Value) any form."""
     parts = str(p["value"]).split("|")
     rest = [t for t in parts if t != "None"]
+    if rest == ["list"]:
+        items = p.get("items")
+        if items == "any":
+            return None
+        return {"text": "texts", "integer_lists": "integer_lists"}.get(items, "list")
     if len(rest) == 1 and rest[0] in GO_SINGLE:
         return rest[0]
     return None
 
 
-def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
+def option_funcs(names, prefix, owner, params, kind, ctor):
     """The option functions of `params`: kind "Option" (ctor With) or "CallOption" (ctor Keyword). Returns
-    (lines, {param name: option function name}). text_lists: a "list" parameter is a list of texts (Texts), as a
-    NAMES method's input_features is (the core reads it as TEXT: decision (a))."""
+    (lines, {param name: option function name}). A list parameter takes its items' Go type (single_type: a NAMES
+    method's input_features its texts; was a `text_lists` flag of NAMES methods, deleted with the schema's items)."""
     out, made = [], {}
     lower = {q["name"] for q in params}
     for p in params:
@@ -863,9 +874,7 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
             if p.get("path"):
                 # C58: a path is its UTF-8 text (Go's string)
                 gotype, conv = "string", "Str(v)"
-            if text_lists and one == "list":
-                gotype, conv = "...string", "Texts(v...)"
-            elif kind == "CallOption" and one in ("list", "tuple"):
+            if kind == "CallOption" and one in ("list", "tuple"):
                 # ABI 11 (decision (m)): an array-valued METHOD keyword travels as an ARRAY value
                 gotype, conv = "...float64", "VectorValue(v)"
             if p.get("positions"):
@@ -928,18 +937,20 @@ GO_FIELD = {
     "str": ("string", "ParamStr"),
     "tuple": ("[]float64", "ParamNumbers"),
     "list": ("[]float64", "ParamNumbers"),
+    "texts": ("[]string", "ParamTexts"),
+    "integer_lists": ("[][]int64", "ParamIntegerLists"),
     "array": ("*Matrix[float64]", "ParamMatrix"),
     "estimator": ("Estimator", "ParamEstimator"),
     "estimator_list": ("[]ListItem", "ParamEstimatorList"),
 }
 
 
-def param_fields(p, keyword=False, text_lists=False):
+def param_fields(p, keyword=False):
     """The Go type and kind label of parameter p, as [(suffix "", Go type, label)], or [] for a parameter New takes
     otherwise (named_arrays, held_arrays: the construction's array block; dst_of: a function's). keyword: a METHOD
-    keyword (an array of numbers is a VectorValue, ParamVector; text_lists: a NAMES method's list is texts, ParamTexts).
-    (lane thin6-g1: one entry; lane go-api: an integer beyond int64 is the struct's <Field>Decimal field beside it,
-    struct_fields.)"""
+    keyword (an array of numbers is a VectorValue, ParamVector). A list takes its items' type (single_type: texts
+    []string, id lists [][]int64, any form a Value). (lane thin6-g1: one entry; lane go-api: an integer beyond int64
+    is the struct's <Field>Decimal field beside it, struct_fields.)"""
     if p.get("reading") in ("named_arrays", "held_arrays") or p.get("dst_of"):
         return []
     if p.get("reading") == "param_grid":
@@ -958,7 +969,7 @@ def param_fields(p, keyword=False, text_lists=False):
     if p.get("path"):
         return [("", "string", "ParamStr")]
     if keyword and one in ("list", "tuple"):
-        return [("", "[]string", "ParamTexts")] if text_lists and one == "list" else [("", "[]float64", "ParamVector")]
+        return [("", "[]float64", "ParamVector")]
     return [("",) + GO_FIELD[one]]
 
 
@@ -991,7 +1002,7 @@ def field_doc(p):
     return doc_line(text)
 
 
-def struct_fields(params, keyword=False, text_lists=False):
+def struct_fields(params, keyword=False):
     """THE FIELDS OF A TYPED PARAMETER STRUCT (lane go-api, brief go-typed): [(Go field, Go type, core name, tag
     option, doc)] of `params` in order, one per parameter param_fields types (keyword: a method's Args): the field
     Pascal of the core name (two names that differ only in letter case: the one with capitals takes "Upper", the
@@ -1001,7 +1012,7 @@ def struct_fields(params, keyword=False, text_lists=False):
     out, taken = [], {}
     lower = {q["name"] for q in params}
     for p in params:
-        fields = param_fields(p, keyword, text_lists)
+        fields = param_fields(p, keyword)
         if not fields:
             continue
         if "`" in p["name"] or '"' in p["name"] or "\\" in p["name"]:
@@ -1027,14 +1038,14 @@ def struct_fields(params, keyword=False, text_lists=False):
     return out
 
 
-def params_struct(names, struct, owner, params, keyword=False, text_lists=False):
+def params_struct(names, struct, owner, params, keyword=False):
     """THE TYPED PARAMETER STRUCT (lane go-api, brief go-typed; Andrew's size goal kept: the struct IS the table, its
     data emitted once): the Go of `struct`, one line per parameter (`Field Opt[T] `ml:"core_name"` // doc. Default:
     d.`, the columns aligned as gofmt aligns a struct's fields), read once per type by the runtime (runtime_params.go
     paramSetOf). Returns the lines (no blank line: the caller places it among the type's declarations), or [] when no
     parameter has a field (no struct: New takes `more ...Option` alone). (Replaces lane thin6-g1's param_table: one
     `var <Name>Params = ParamTable{...}` line of {name, kind, default, doc} rows, read through Set by name.)"""
-    fields = struct_fields(params, keyword, text_lists)
+    fields = struct_fields(params, keyword)
     if not fields:
         return []
     names.take(struct, "%s (its parameter struct)" % owner)
@@ -1055,7 +1066,7 @@ KIND_VALUE = {
     "ParamNumbers": "Numbers(%s...)", "ParamMatrix": "MatrixValue(%s)", "ParamEstimator": "Nested(%s)",
     "ParamEstimatorList": "NestedList(%s...)", "ParamValue": "%s", "ParamTensor": "Int(%s)",
     "ParamTensors": "TensorIDs(%s...)", "ParamBytes": "ByteStrings(%s...)", "ParamTupleTexts": "TupleTexts(%s...)",
-    "ParamVector": "VectorValue(%s)", "ParamTexts": "Texts(%s...)",
+    "ParamVector": "VectorValue(%s)", "ParamTexts": "Texts(%s...)", "ParamIntegerLists": "IntegerLists(%s...)",
 }
 
 
@@ -1068,13 +1079,13 @@ def positional_param(p, names, fixed):
     return "%s %s" % (arg, gotype), "With(%s, %s)" % (go_str(p["name"]), KIND_VALUE[kind] % arg)
 
 
-def positional(p, names, fixed, text_lists=False):
+def positional(p, names, fixed):
     """A required METHOD keyword as a positional argument of an admit method: (formal, the Keyword option that sends
     it), its type the keyword table row's (param_fields keyword=True). Its name follows the argument rule (go_arg:
     never a keyword, a predeclared or package name, or one of `fixed`). (lane thin6-g1: was the call of its generated
     option function, deleted with them.)"""
     arg = go_arg(p["name"], names, fixed)
-    _suffix, gotype, kind = (param_fields(p, True, text_lists) or [("", "Value", "ParamValue")])[0]
+    _suffix, gotype, kind = (param_fields(p, True) or [("", "Value", "ParamValue")])[0]
     if kind not in KIND_VALUE:
         gotype, kind = "Value", "ParamValue"
     return "%s %s" % (arg, gotype), "Keyword(%s, %s)" % (go_str(p["name"]), KIND_VALUE[kind] % arg)
@@ -1149,6 +1160,20 @@ def comment_wrap(text, first="// ", rest="// ", width=100):
     return lines
 
 
+#: (2026-12-17) how a list keyword is given, by its items (plan.list_items), for the method's help
+LIST_HELP_GO = {
+    "number": "; a list of numbers, Numbers(v...): a whole-number list takes each whole double as that integer",
+    "text": "; a list of texts, Texts(v...)",
+    "integer_lists": "; lists of whole numbers, IntegerLists(v...) ([]int64 each, exact)",
+    "any": "; a Value (ValueList, ValueTuple, IntegerMatrix, ...)",
+}
+
+
+def list_help_go(p):
+    """The help's words on how a list keyword is given ("" for any other keyword)."""
+    return LIST_HELP_GO.get(p.get("items"), "")
+
+
 def method_help_go(go, m):
     """(2026-12-16) The doc comment paragraphs above a method's generated line, as `go doc` shows them: the method's
     own text ("Name: text"), its keyword options and its outputs with their texts (the schema's method, param and
@@ -1168,8 +1193,8 @@ def method_help_go(go, m):
         out.append("// Keyword options (Keyword(name, value)):")
         for p in keys:  # driver-loop: over the method's keywords (generation time)
             default = "required" if p.get("required") else "default %s" % py_literal(p.get("default"))
-            out += comment_wrap("%s: %s (%s)." % (p["name"], sentence(p["doc"]).rstrip("."), default),
-                                "//   - ", "//     ")
+            out += comment_wrap("%s: %s (%s%s)." % (p["name"], sentence(p["doc"]).rstrip("."), default,
+                                                    list_help_go(p)), "//   - ", "//     ")
         out.append("//")
     outs = [o for o in m.get("outputs") or [] if o.get("doc")]
     if outs:
@@ -1509,7 +1534,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     sends = []
     param_args = {}
     for p in positional_params(m, made):
-        formal, send = positional(p, names, fixed, m["op"] == "NAMES")
+        formal, send = positional(p, names, fixed)
         fixed.add(formal.split(" ")[0])
         formals.append(formal)
         sends.append(send)
@@ -2266,7 +2291,7 @@ def estimator_go(names, e):
         if args_name in names.seen:
             args_name = prefix + "MethodArgs"
         args_struct = params_struct(names, args_name, owner, [p for p in keyed if p["name"] not in positional_names],
-                                    keyword=True, text_lists=m["op"] == "NAMES")
+                                    keyword=True)
         keywords = args_name if args_struct else None
         type_decls += args_struct
         input_lines, input_made = keyword_input_funcs(names, prefix, owner, m)
