@@ -122,14 +122,21 @@ def gmm_sample_components(
             + String(n_samples)
             + " . The sampling requires at least one sample."
         )
+    if len(weights) < k:
+        raise Error("GaussianMixture.sample: the model holds " + String(len(weights)) + " weights, not "
+            + String(k))
     var key = gmm_sample_key(seed)
     var cum = List[Float32](length=k, fill=Float32(0.0))
     var acc = Float32(0.0)
     for j in range(k):
         acc = ftz(acc + ftz(weights[j]))
         cum[j] = acc
-    var counts = List[Int](length=k, fill=0)
-    for i in range(n_samples):
+    # Each draw's component is a pure function of its position: one draw per item across the host cores (the same
+    # components at any worker count), then the tally, serial by nature (n integer increments into k counters).
+    var comp_of = List[Int32](length=n_samples, fill=Int32(0))
+    var cp = comp_of.unsafe_ptr()
+    var cump = cum.unsafe_ptr()
+    def draw(i: Int) {imm cp, imm cump, imm key, imm k}:
         var ctr = SIMD[DType.uint32, 4](
             UInt32(i & 0xFFFFFFFF),
             UInt32((i >> 32) & 0xFFFFFFFF),
@@ -139,10 +146,15 @@ def gmm_sample_components(
         var u = gmm_sample_unit(philox4x32_10(ctr, key)[0])
         var comp = k - 1
         for j in range(k - 1):
-            if u < cum[j]:
+            if u < cump.unsafe_load(j):
                 comp = j
                 break
-        counts[comp] += 1
+        cp.unsafe_store(i, Int32(comp))
+    host_parallelize(draw, n_samples, n_samples * k)
+    _ = len(cum)  # read through its address by every draw above
+    var counts = List[Int](length=k, fill=0)
+    for i in range(n_samples):  # small-loop: the tally of the drawn components
+        counts[Int(comp_of[i])] += 1
     var rows = List[Int32](capacity=n_samples)
     for j in range(k):
         for _ in range(counts[j]):
@@ -150,27 +162,20 @@ def gmm_sample_components(
     return rows^
 
 
-def gmm_sample_kernel(
+@always_inline
+def gmm_sample_row(
     x_out: MutPointer[Float32, MutAnyOrigin],
-    comp: MutPointer[Int32, MutAnyOrigin],
     means: MutPointer[Float32, MutAnyOrigin],
     prec: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-    d_in: Int32,
-    seed_lo: Int32,
-    seed_hi: Int32,
+    key: SIMD[DType.uint32, 2],
+    row: Int,
+    kc: Int,
+    d: Int,
 ):
-    """One thread per output row: DEVIATION 2791's normals, DEVIATION 2792's
-    forward substitution into `x_out[row]`, then the mean added."""
-    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if row >= Int(n_in):
-        return
-    var d = Int(d_in)
+    """THE ONE BODY of a drawn row (AGENTS.md "One body per operation"), called by the device kernel's thread and
+    by each host item: DEVIATION 2791's normals, DEVIATION 2792's forward substitution through component `kc`'s
+    factor into `x_out[row]`, then its mean added. Reads only row `row`'s own counters and words."""
     var dd = d * d
-    var kc = Int(comp.unsafe_load(row))
-    var key = SIMD[DType.uint32, 2](
-        seed_lo.cast[DType.uint32](), seed_hi.cast[DType.uint32]()
-    )
     for i in range(d):
         var acc = ftz(gmm_sample_normal(key, row, i))
         for j in range(i):
@@ -195,6 +200,27 @@ def gmm_sample_kernel(
         )
 
 
+def gmm_sample_kernel(
+    x_out: MutPointer[Float32, MutAnyOrigin],
+    comp: MutPointer[Int32, MutAnyOrigin],
+    means: MutPointer[Float32, MutAnyOrigin],
+    prec: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    d_in: Int32,
+    seed_lo: Int32,
+    seed_hi: Int32,
+):
+    """One thread per output row: DEVIATION 2791's normals, DEVIATION 2792's
+    forward substitution into `x_out[row]`, then the mean added."""
+    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if row >= Int(n_in):
+        return
+    var key = SIMD[DType.uint32, 2](
+        seed_lo.cast[DType.uint32](), seed_hi.cast[DType.uint32]()
+    )
+    gmm_sample_row(x_out, means, prec, key, row, Int(comp.unsafe_load(row)), Int(d_in))
+
+
 def gmm_sample_host(
     weights: List[Float32],
     means: List[Float32],
@@ -205,9 +231,9 @@ def gmm_sample_host(
     seed: UInt64,
     mut labels: List[Int32],
 ) raises -> List[Float32]:
-    """`gmm_sample_kernel` on the host, row by row and statement for
-    statement, for the CPU binding. `labels` is filled with the component of
-    every row."""
+    """`gmm_sample_kernel` on the host: the same components and the same
+    row body (`gmm_sample_row`), one row per item across the host cores.
+    `labels` is filled with the component of every row."""
     var rows = gmm_sample_components(weights, k, n_samples, seed)
     var key = gmm_sample_key(seed)
     var dd = d * d
@@ -215,26 +241,21 @@ def gmm_sample_host(
     if len(labels) < n_samples:
         raise Error("mojolearn GaussianMixture: the component list holds " + String(len(labels))
             + " values, not " + String(n_samples))
-    # One row per item across the host cores: every row reads only its own counter, component and output words.
-    var xp = x.unsafe_ptr()
+    if len(means) < k * d or len(prec) < k * dd:
+        raise Error("mojolearn GaussianMixture: the model holds " + String(len(means)) + " mean and "
+            + String(len(prec)) + " precision factor values, not " + String(k * d) + " and " + String(k * dd))
+    # One row per item across the host cores: every row reads only its own counter, component and output words, so
+    # the bits do not depend on the worker count. The row is `gmm_sample_row`, the device kernel's own body.
+    var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(x.unsafe_ptr()))
+    var mp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(means.unsafe_ptr()))
+    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(prec.unsafe_ptr()))
     var lp = labels.unsafe_ptr()
     var rp = rows.unsafe_ptr()
-    var pp = prec.unsafe_ptr()
-    var mp = means.unsafe_ptr()
-    def draw(row: Int) {imm xp, imm lp, imm rp, imm pp, imm mp, imm key, imm d, imm dd}:
-        var kc = Int(rp.unsafe_load(row))
+    def draw(row: Int) {imm xp, imm lp, imm rp, imm pp, imm mp, imm key, imm d}:
         lp.unsafe_store(row, rp.unsafe_load(row))
-        for i in range(d):
-            var acc = ftz(gmm_sample_normal(key, row, i))
-            for j in range(i):
-                acc = ftz(
-                    identical_mul_add(
-                        -ftz(pp.unsafe_load(kc * dd + j * d + i)), ftz(xp.unsafe_load(row * d + j)), acc
-                    )
-                )
-            xp.unsafe_store(row * d + i, ftz(identical_div(acc, ftz(pp.unsafe_load(kc * dd + i * d + i)))))
-        for i in range(d):
-            xp.unsafe_store(row * d + i, ftz(ftz(mp.unsafe_load(kc * d + i)) + ftz(xp.unsafe_load(row * d + i))))
+        gmm_sample_row(xp, mp, pp, key, row, Int(rp.unsafe_load(row)), d)
     host_parallelize(draw, n_samples, n_samples * d * d)
     _ = len(rows)  # read through its address by every row above
+    _ = len(means)  # read through their addresses by every row above
+    _ = len(prec)
     return x^

@@ -979,7 +979,8 @@
           "name": "random_state",
           "type": "number",
           "default": null,
-          "none": 0,
+          "none": -1,
+          "note": "None packs -1 (was 0, with low_bits 63, which masked -1 too): the fit reads it as seed 0 (x_cluster/xcluster_member.mojo `_bgmm_fit_seed`) and `sample` as a sampler's None, a new seed each call (`_bgmm_sample`, core/seed_none.mojo SEED_NONE_SPLITTER), as GaussianMixture's.",
           "pack": {"word_bits": 12},
           "kind_texts": [
             "",
@@ -989,10 +990,9 @@
             ""
           ],
           "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)"},
-          "low_bits": 63,
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Non-negative seed; None is 0."
+          "doc": "Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows."
         },
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
         {"name": "verbose_interval", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
@@ -1023,7 +1023,8 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "sample", "doc": "Draw `n_samples` new rows from the fitted mixture, seeded by the estimator's `random_state`. Returns `(x, y)`: `x` float32 of shape (n_samples, n_features), grouped by component in ascending order, and `y` int32 of shape (n_samples,), the component each row came from. The draws are those of a GaussianMixture with the same `weights_`, `means_` and `precisions_cholesky_`, for every covariance_type. With `random_state` None every call draws new rows. Raises when the model is not fitted and when `n_samples` is below 1.", "op": "PREDICT", "query": 70, "python_positional": ["n_samples"], "note": "BGMM_SAMPLE (x_cluster/xcluster_member.mojo `_bgmm_sample`, the PREDICT family query MEMBER_BLOCK_FAMILY + 6): scikit-learn's BaseMixture.sample. ONE BODY with GaussianMixture.sample: the mixture image's sample entry in route.fourth (cluster/member_route_rows_fam2d.mojo, host and device) over weights_ f[0], means_ f[1] and the fit's full precision factors f[3]. n_samples is the method's option word 0; the seed the state's random_state (None a new seed each call, core/seed_none.mojo SEED_NONE_SPLITTER). The outputs are sized by the caller from n_samples and n_features_in_ (`_bgmm_sample_outputs`).", "inputs": [], "params": [{"name": "n_samples", "type": "number", "default": 1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int", "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int", "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int", "TypeError: mojolearn BayesianGaussianMixture: n_samples must be an int"], "stage": "call", "value": "int", "doc": "Number of rows to draw; below 1 is refused."}], "outputs": [{"name": "x", "dtype": "F32", "shape": "[s,d]", "doc": "The drawn rows, grouped by component in ascending order."}, {"name": "y", "dtype": "I32", "shape": "[s]", "doc": "The component each row was drawn from."}]}
       ],
       "attributes": [
         {"name": "weights_", "block": "FAMILY+8", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},

@@ -58,8 +58,8 @@ them refuses the option route in words. The queries run on the held kind-5
 state; bic / aic are `gmm_information` over its score (the Python door's
 `_gmm_bic_aic`); the fitted blocks are views of its blocks (covariances_
 and precisions_cholesky_ in the covariance type's shape); `sample` draws
-from its blocks, the precision factors laid out as the full k x d x d block
-(mixture/full_precisions.mojo), through the same sample entry; an import is refused in words (the kind-5 blocks are not
+from its blocks (weights, means and the fit's own full k x d x d precision
+factors, the ones its predict and score read), through the same sample entry; an import is refused in words (the kind-5 blocks are not
 the six of this member). warm_start: a refit of the same state starts from
 the held state's warm words when X has its feature count (Python's key
 (n_components, n_features, covariance_type); the other two cannot change on
@@ -143,7 +143,6 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_sc
 # lane P3-M-MIX: the schema form (bic / aic queries, sample's option word, the option route on the x_cluster member)
 from core.member_abi import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_FAMILY_QUERY
 from core.cluster_member_words import member_words_f32_slots
-from mixture.full_precisions import gmm_factor_count, gmm_full_precisions
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from mixture.mixture_door_run import (
     MIX_GMM, mixture_rows_cover, mixture_weights_size, mixture_means_shape, mixture_precision_values,
@@ -530,29 +529,28 @@ def _sample(slot: _Slot, call: _Call) raises:
     var d = slot[].features
     var k = slot[].components
     # The model words the sample entry reads (weights, means, precision factors; covariances and log_det ride in its
-    # word layout unread). THE OPTION ROUTE: the held kind-5 state's blocks, its precision factors laid out as the
-    # full k x d x d block once per call (mixture/full_precisions.mojo), so the draws are those of a full model
-    # with the same parameters on every image.
+    # word layout unread). THE OPTION ROUTE: views of the held kind-5 state's blocks, weights f[0], means f[1] and
+    # the fit's own full k x d x d precision factors f[3], the factors its predict and score read (the covariance
+    # type's shape f[14] is a view of them for precisions_cholesky_), so the draws are those of a full model with
+    # the same parameters on every image, with no copy and no second layout.
     var weights_at = Int(slot[].weights.unsafe_ptr())
     var means_at = Int(slot[].means.unsafe_ptr())
     var precisions_at = Int(slot[].precisions.unsafe_ptr())
     var log_det_at = Int(slot[].log_det.unsafe_ptr())
-    var full = List[Float32]()
     if slot[].ext:
         var member = _ext_member(call)
         var held = slot[].inner
         var w = _inner_export(member, call, held, _XC_BLOCK)
         var m = _inner_export(member, call, held, _XC_BLOCK + 1)
-        var p = _inner_export(member, call, held, _XC_BLOCK + 14)
+        var p = _inner_export(member, call, held, _XC_BLOCK + 3)
         var ld = _inner_export(member, call, held, _XC_BLOCK + 12)
-        var factors = gmm_factor_count(slot[].covariance_code, k, d)
-        if w.rows * w.cols != k or m.rows * m.cols != k * d or p.rows * p.cols != factors or ld.rows * ld.cols != k:
+        if (w.rows * w.cols != k or m.rows * m.cols != k * d or p.rows * p.cols != k * d * d
+                or ld.rows * ld.cols != k):
             raise Error("member ABI: the GaussianMixture option route's fitted blocks do not hold " + String(k)
                 + " components of " + String(d) + " features")
-        full = gmm_full_precisions(slot[].covariance_code, k, d, p.data)
         weights_at = w.data
         means_at = m.data
-        precisions_at = Int(full.unsafe_ptr())
+        precisions_at = p.data
         log_det_at = ld.data
     if schema_form and n < 1:
         # the entry's refusal of n_samples (mixture/checks/sample.mojo `gmm_sample_components`), reached as the door
@@ -565,7 +563,6 @@ def _sample(slot: _Slot, call: _Call) raises:
         GmmDriver(call[].route.entry.call).sample(refused, Int(held_y.unsafe_ptr()), seed)
         _ = len(held_x)  # written through their addresses by the entry above
         _ = len(held_y)
-        _ = len(full)
         raise Error("RuntimeError: mojolearn core: the GaussianMixture sample entry accepted n_samples=" + String(n))
     var rows = max(n, 1)
     _destination(call, rows, d, MEMBER_F32, "the sample buffer")
@@ -576,7 +573,6 @@ def _sample(slot: _Slot, call: _Call) raises:
         log_det_at, 0, call[].dst.data, k, d,
         Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, n, slot[].scalars[2])
     GmmDriver(call[].route.entry.call).sample(request, call[].y.data, seed)
-    _ = len(full)  # read through its address by the entry above (the option route's full factors)
 
 
 def _score_mean(slot: _Slot, call: _Call) raises:

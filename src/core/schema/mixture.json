@@ -137,10 +137,10 @@
         {
           "name": "random_state",
           "type": "number",
-          "default": 0,
+          "default": null,
           "none": -1,
           "pack": {"word_bits": 4},
-          "note": "None packs -1 (lane P3-M-MIX; was 0, and low_bits 63): the member's fit reads it as seed 0 (`_seed`) and its `sample` refuses it in the Python door's words (old door member_xcluster_public_door). low_bits 63 is dropped: it masked None's -1 too, and an accepted value is a non-negative int64 already (min 0); the option route keeps `_seed`'s low 63 bits in the member.",
+          "note": "None packs -1 (lane P3-M-MIX; was 0, and low_bits 63): the member's fit reads it as seed 0 (`_seed`) and its `sample` as a sampler's None, a new seed each call (core/seed_none.mojo SEED_NONE_SPLITTER). The default is None, scikit-learn's (was 0: the same fit, but a sample that repeated). low_bits 63 is dropped: it masked None's -1 too, and an accepted value is a non-negative int64 already (min 0); the option route keeps `_seed`'s low 63 bits in the member.",
           "kind_texts": [
             "",
             "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
@@ -150,8 +150,8 @@
           ],
           "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)"},
           "stage": "fit_xy",
-          "value": "int",
-          "doc": "Seed for initialization and for `sample`."
+          "value": "int|None",
+          "doc": "Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows."
         },
         {
           "name": "weights_init",
