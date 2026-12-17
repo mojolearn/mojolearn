@@ -663,8 +663,8 @@ def run_checks() raises:
     #     On the RAW gain the small node wins; on sklearn's improvement the
     #     big one does. That is exactly what `impurity_improvement`'s
     #     `w_node / w_total` factor is for.
-    var k_big = frontier_key(Float32(0.10), Int32(800), Int32(1024))
-    var k_small = frontier_key(Float32(0.90), Int32(16), Int32(1024))
+    var k_big = frontier_key(Float32(0.10), Int64(800), Int64(1024))
+    var k_small = frontier_key(Float32(0.90), Int64(16), Int64(1024))
     assert_true(
         k_big > k_small,
         "the scaled-key fixture is not built as described: the BIG node"

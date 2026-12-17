@@ -3309,6 +3309,9 @@ def find_best_splits_kernel[
     # mark after the merge. Every column's histogram sums to the node's
     # class totals, so any column block may compute it.
     var max_class_count = Int64(0)
+    # Best-first growth on a weighted fit (ensemble/best_first.mojo, THE SIZE): the node's weight units, the
+    # planes' last cumulative bins summed. A comptime arm: nothing on a count objective.
+    var node_units = Int64(0)
     comptime class_limit_all = sabotage != 1
     comptime cdf_sab = 2 if sabotage == 2 else 0
     for c in range(Int(n_classes)):
@@ -3319,6 +3322,8 @@ def find_best_splits_kernel[
             sabotage=cdf_sab,
         ](scan_histogram.unsafe_offset(Int(n_bins) * c), n_bins)
         var class_count = Int64(Int(total.b.Count()))
+        comptime if O.BinT.weighted:
+            node_units += Int64(Int(total.b.WeightUnits()))
         if class_count > max_class_count:
             max_class_count = class_count
         comptime if class_limit_all:
@@ -3344,6 +3349,8 @@ def find_best_splits_kernel[
         and objective.PureNodeIsTerminal()
     )
     sp.pure = Int32(1) if node_pure else Int32(0)
+    comptime if O.BinT.weighted:
+        sp.node_units = node_units
 
     # `:393`
     barrier()
@@ -3532,8 +3539,12 @@ def find_best_splits_warp_kernel[
     if active:
         var global_sample_count = Int64(0)
         var max_class_count = Int64(0)
+        # best-first's weighted node size (`Split.node_units`), as the block kernel sums it
+        var node_units = Int64(0)
         for c in range(n_classes):
             var cc = Int64(Int(mine[unsafe_offset = c * nb + nb - 1].Count()))
+            comptime if O.BinT.weighted:
+                node_units += Int64(Int(mine[unsafe_offset = c * nb + nb - 1].WeightUnits()))
             if cc > max_class_count:
                 max_class_count = cc
             global_sample_count += cc
@@ -3553,6 +3564,8 @@ def find_best_splits_warp_kernel[
             and objective.PureNodeIsTerminal()
         )
         sp.pure = Int32(1) if node_pure else Int32(0)
+        comptime if O.BinT.weighted:
+            sp.node_units = node_units
     sp.warp_reduce()
     if active and lane == 0:
         comptime if candidates:
@@ -3702,6 +3715,7 @@ def merge_split_candidates_kernel[
             c.split_end,
         ):
             reg.pure = c.pure
+            reg.node_units = c.node_units
             changed = True
     if changed:
         splits[unsafe_offset=nid] = reg.copy()

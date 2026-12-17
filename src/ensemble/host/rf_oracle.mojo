@@ -1940,6 +1940,18 @@ def _bestfirst_budget_left(leaf_counter: Int, p: RfHostParams) -> Bool:
     return True
 
 
+def _host_node_units(
+    row_ids: List[Int32], begin: Int, count: Int, weights: List[Float32], wscale: Float32
+) -> Int64:
+    """A node's weight in the weighted bins' integer units: each row's `Int32(w * wscale)` (`_quantize`, the
+    histogram's own quantization in `_node_best_split`) summed exactly. Best-first's frontier size on a weighted
+    fit (ensemble/best_first.mojo, THE SIZE); read once per admitted node."""
+    var units = Int64(0)
+    for j in range(begin, begin + count):  # the host column: the node's rows, as its histogram pass reads them
+        units += Int64(Int(Int32(weights[Int(row_ids[j])] * wscale)))
+    return units
+
+
 @fieldwise_init
 struct _HostFrontierRecord(BestFirstRecord):
     """`RfFrontierRecord` (builder.mojo) on the host: the node and the split found when it was searched."""
@@ -2429,6 +2441,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     # one-item batch the partition and the push below run, unchanged. Depth-wise fits never touch the frontier.
     var bestfirst = p.max_leaf_nodes != -1
     var frontier = BestFirstHeap[_HostFrontierRecord]()
+    var total_units = Int64(0)  # a weighted fit's root weight units, set when the root is admitted
     var pending = List[HostWorkItem]()
     if bestfirst:
         while head < len(work):  # small-loop(the root: none or one item)
@@ -2484,10 +2497,22 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
             for i in range(n):  # small-loop(the searched nodes of one cycle: one or two)
                 var found = final_splits[i]
                 if found.is_valid():
+                    # THE SIZE (ensemble/best_first.mojo): rows; on a weighted fit the node's weight units as the
+                    # device's `Split.node_units` sums them (every histogram plane's last cumulative bin: each
+                    # row's `Int32(w * wscale)` once per output plane), the root's being the tree's total.
+                    var size = Int64(items[i].count)
+                    var total = Int64(n_root)
+                    if weighted_obj:
+                        size = _host_node_units(row_ids, items[i].begin, items[i].count, weights, wscale)
+                        comptime if MULTI or MREG:
+                            size = size * Int64(mo_outputs)
+                        if items[i].idx == 0:
+                            total_units = size
+                        total = total_units
                     frontier.push(
                         _HostFrontierRecord(
                             items[i], found,
-                            frontier_key(found.best_metric_val, Int32(items[i].count), Int32(n_root)),
+                            frontier_key(found.best_metric_val, size, total),
                             Int32(0),
                         ),
                         BESTFIRST_SAB_NONE,

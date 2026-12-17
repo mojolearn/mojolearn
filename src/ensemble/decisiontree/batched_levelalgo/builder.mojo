@@ -311,8 +311,13 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
     # NOT in their struct: scikit-learn's best-first frontier (`params.max_leaf_nodes`, ensemble/best_first.mojo).
     # EMPTY AND UNTOUCHED on a depth-wise fit: `pop`, `push_replay` and `_is_expandable` never read it.
     var frontier: BestFirstHeap[RfFrontierRecord[Self.dtype]]
-    # The tree's root row count: the frontier key's denominator (`frontier_key`).
+    # The tree's root row count: the frontier key's denominator (`frontier_key`) on an unweighted fit.
     var total_rows: Int
+    # A WEIGHTED fit (the builder's objective has weighted bins; `Builder.begin_tree` sets it): the frontier key
+    # sizes nodes by `SplitSummary.node_units` (ensemble/best_first.mojo, THE SIZE), the root's being the
+    # tree's `total_units`, recorded when the root is admitted. False and 0 on every other fit.
+    var weighted_key: Bool
+    var total_units: Int64
     # `BESTFIRST_SAB_*`, set only by a check (`BESTFIRST_SAB_NONE` ships).
     var bf_sabotage: Int32
 
@@ -351,6 +356,8 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
         self.head_ = 0
         self.frontier = BestFirstHeap[RfFrontierRecord[Self.dtype]]()
         self.total_rows = sampled_rows
+        self.weighted_key = False
+        self.total_units = Int64(0)
         self.bf_sabotage = BESTFIRST_SAB_NONE
         if self._is_expandable(self.tree.sparsetree[0], 0):
             self.work_items_.append(
@@ -613,14 +620,22 @@ struct NodeQueue[dtype: DType, sabotage: Int = 0](Copyable, Movable):
         so no node is admitted under one rule and expanded under another."""
         if not split.is_valid:
             return False
+        # THE SIZE (ensemble/best_first.mojo): rows, or on a weighted fit the
+        # node's weight units with the root's as the total. The root is the
+        # first node any tree admits, so its units are known before a child's.
+        var size = Int64(item.instances.count)
+        var total = Int64(self.total_rows)
+        if self.weighted_key:
+            size = split.node_units
+            if item.idx == 0:
+                self.total_units = split.node_units
+            total = self.total_units
         self.frontier.push(
             RfFrontierRecord[Self.dtype](
                 item,
                 split,
                 frontier_key(
-                    split.best_metric_val.cast[DType.float32](),
-                    Int32(item.instances.count),
-                    Int32(self.total_rows),
+                    split.best_metric_val.cast[DType.float32](), size, total
                 ),
                 Int32(0),
             ),
@@ -765,6 +780,9 @@ struct SplitSummary[dtype: DType](TrivialRegisterPassable):
     here whatever candidate the slot held, so the queue, the partition
     upload and the identity trace all see a leaf, and the host does not
     retry it with fresh columns."""
+    var node_units: Int64
+    """`Split.node_units`: the node's weight units on a weighted fit (0 on a
+    count objective), the frontier key's size there (`NodeQueue.bestfirst_admit`)."""
 
 
 # TOMBSTONE: MOJOLEARN_2502_RETRY_PURE (old pre-2502 forest; the flip measured faster with equal logloss) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
@@ -2221,6 +2239,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
                     s.global_nLeft,
                     s.local_nLeft,
                     terminal,
+                    s.node_units,
                 )
             )
         return out^
@@ -2703,7 +2722,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             final_splits.append(
                 SplitSummary[Self.O.DataT](
                     False, Int32(-1), Scalar[Self.O.DataT](0),
-                    Scalar[Self.O.DataT](0), Int64(0), Int64(0), False,
+                    Scalar[Self.O.DataT](0), Int64(0), Int64(0), False, Int64(0),
                 )
             )
         var active_items = work_items.copy()
@@ -3364,6 +3383,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             self.n_sampled_rows,
             self.num_outputs,
         )
+        # Best-first's frontier key sizes nodes by weight on a weighted
+        # objective (ensemble/best_first.mojo, THE SIZE); a comptime fact.
+        queue.weighted_key = Self.O.BinT.weighted
         var ts = TreeState[Self.O](
             queue^,
             ds^,

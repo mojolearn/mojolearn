@@ -172,7 +172,7 @@
           },
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows, is split first (ties: the earlier node). None grows without a leaf limit."
+          "doc": "Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit."
         },
         {
           "name": "criterion",
@@ -698,7 +698,7 @@
           },
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows, is split first (ties: the earlier node). None grows without a leaf limit."
+          "doc": "Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit."
         },
         {
           "name": "criterion",

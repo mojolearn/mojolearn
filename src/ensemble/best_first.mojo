@@ -9,7 +9,18 @@ restatements in host_builder.mojo and its device frontier kernels) and the Rando
 What lives here and nowhere else:
   * `frontier_key`: scikit-learn's `improvement` of a split, `(count / total) * gain` in pinned float32
     (ExtraTrees builder DEVIATION BLOCK 467). `gain` is the builder's per-split impurity decrease
-    (`best_metric_val`), `count` the node's row count and `total` the tree's root row count.
+    (`best_metric_val`), `count` the node's size and `total` the tree's root size. THE SIZE: on an
+    unweighted fit the row count; on a WEIGHTED fit (sample or class weights) the node's weight in the integer
+    weight units the builder already accumulates (scikit-learn's `weighted_n_node_samples / weighted_n_samples`,
+    `_criterion.pyx` `impurity_improvement`), the same integers on every column:
+      - RandomForest / DecisionTree, device: the sum over the histogram planes of the last cumulative bin's
+        `WeightUnits` (`find_best_splits_kernel`, carried as `Split.node_units`); host column
+        (`_rf_host_tree`): the same sum, the planes' factor (1, or the outputs of a multi-output fit) times the
+        node's rows' `Int32(w * wscale)`. A constant factor of every node cancels in `count / total`.
+      - ExtraTrees, device: `et_bf_node_units_kernel`'s sum of the node's rows' `d_weights` units; host column
+        (`train_tree_exact_bestfirst`): the same sum over `row_w_addr`.
+    The root's size is the tree's `total`, recorded when the root is admitted (it is always the first node of
+    its tree's frontier).
   * `bestfirst_order`: THE TIE RULE (DEVIATION BLOCK 468), a strict total order on (key, tree, node):
     the greater key first; on an equal key the smaller tree id; on an equal tree the smaller node id
     (node ids are allocated in expansion order, so among equal keys the frontier is first come, first served).
@@ -47,11 +58,12 @@ comptime BESTFIRST_SAB_NO_BUDGET: Int32 = 4
 
 
 @always_inline
-def frontier_key(gain: Float32, count: Int32, total: Int32) -> Float32:
+def frontier_key(gain: Float32, count: Int64, total: Int64) -> Float32:
     """scikit-learn's `improvement` for a split: `(count / total) * gain`, every operation a pinned primitive so
-    the number and every comparison on it are the same bits on every CPU and GPU. A degenerate node
+    the number and every comparison on it are the same bits on every CPU and GPU. `count` and `total` are the
+    node's and the root's SIZE (module note: rows, or weight units on a weighted fit). A degenerate node
     (`count <= 0`, or an empty tree) keys at `+0.0`; it cannot reach a frontier, a split over no rows is never
-    valid. `Float32(count)` rounds above 2**24 rows, the same way everywhere."""
+    valid. `Float32(count)` rounds above 2**24, the same way everywhere."""
     if count <= 0 or total <= 0:
         return Float32(0.0)
     var q = identical_div(ftz(Float32(Int(count))), ftz(Float32(Int(total))))

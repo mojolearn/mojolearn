@@ -210,7 +210,7 @@
           "stage": "fit_xy",
           "value": "int|None",
           "note": "RF slot 17 (-1 for None), read by ensemble/mojolearn_rf_run.mojo `_rf_max_leaf_nodes` and its host twin: best-first growth (ensemble/best_first.mojo), independent of cuML's max_leaves (slot 5); both set, the tighter binds.",
-          "doc": "Grow each tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the tree's rows, is split first (ties: the earlier node). None grows level by level without a leaf limit."
+          "doc": "Grow each tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the tree's rows (of the tree's sample weight on a weighted fit), is split first (ties: the earlier node). None grows level by level without a leaf limit."
         },
         {
           "name": "oob_score",
@@ -957,7 +957,7 @@
           "stage": "fit_xy",
           "value": "int|None",
           "note": "RF slot 17 (-1 for None), read by ensemble/mojolearn_rf_run.mojo `_rf_max_leaf_nodes` and its host twin: best-first growth (ensemble/best_first.mojo), independent of cuML's max_leaves (slot 5); both set, the tighter binds.",
-          "doc": "Grow each tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the tree's rows, is split first (ties: the earlier node). None grows level by level without a leaf limit."
+          "doc": "Grow each tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the tree's rows (of the tree's sample weight on a weighted fit), is split first (ties: the earlier node). None grows level by level without a leaf limit."
         },
         {
           "name": "oob_score",

@@ -313,9 +313,12 @@ def max_nodes(max_depth: Int32) -> Int:
 #       key = ftz( identical_mul( ftz(count / total), ftz(gain) ) )
 #
 #   with `count` the node's row count and `total` the tree's sampled row
-#   count -- `weighted_n_samples` with `sample_weight=None`, which is the
-#   only case this implementation supports (NOT_IMPLEMENTED.tsv's `sample_weight`
-#   row).
+#   count -- `weighted_n_samples` with `sample_weight=None`. On a WEIGHTED fit
+#   (sample or class weights) `count` and `total` are the node's and the
+#   root's weight in `d_weights` units, as theirs are `weighted_n_node_samples`
+#   and `weighted_n_samples` (ensemble/best_first.mojo, THE SIZE;
+#   `et_bf_node_units_kernel` on the device, `train_tree_exact_bestfirst` on
+#   the host).
 # WHY NOT RECOMPUTE THEIR EXPRESSION TERM FOR TERM: it needs
 #   `imp_parent`, `imp_left` and `imp_right` as three separate Float32s at
 #   the host, and the device reduction publishes none of them -- it
@@ -513,8 +516,19 @@ struct NodeQueue[dtype: DType](Movable):
 
     var total_rows: Int32
     """The tree's sampled row count -- sklearn's `weighted_n_samples` with
-    `sample_weight=None`. DEVIATION 467's denominator. Recorded here because
-    the frontier key needs it and nothing else in the queue did."""
+    `sample_weight=None`. DEVIATION 467's denominator on an unweighted fit.
+    Recorded here because the frontier key needs it and nothing else in the
+    queue did."""
+
+    var weighted_key: Bool
+    """A WEIGHTED fit (the host column sets it with its `row_w_addr`): the
+    frontier key sizes each node by its weight units (`bestfirst_admit`'s
+    `node_units`, ensemble/best_first.mojo THE SIZE), the root's being
+    `total_units`. False on every other fit."""
+
+    var total_units: Int64
+    """The root's weight units on a weighted fit, recorded when the root is
+    admitted (always its tree's first admission); 0 otherwise."""
 
     var bf_sabotage: Int32
     """`BESTFIRST_SAB_*`. Rule 8: the switch that selects a behaviour is a
@@ -562,6 +576,8 @@ struct NodeQueue[dtype: DType](Movable):
         self.head = 0
         self.frontier = BestFirstHeap[FrontierRecord]()
         self.total_rows = sampled_rows
+        self.weighted_key = False
+        self.total_units = Int64(0)
         self.bf_sabotage = BESTFIRST_SAB_NONE
         if self.is_expandable(self.tree.sparsetree[0], 0):
             self.work_items.append(
@@ -787,7 +803,11 @@ struct NodeQueue[dtype: DType](Movable):
         return out^
 
     def bestfirst_admit(
-        mut self, item: NodeWorkItem, split: Split, tree_id: Int32
+        mut self,
+        item: NodeWorkItem,
+        split: Split,
+        tree_id: Int32,
+        node_units: Int64 = 0,
     ) -> Bool:
         """`_add_to_frontier` (`_tree.pyx:365-372`), after the search.
 
@@ -806,15 +826,20 @@ struct NodeQueue[dtype: DType](Movable):
             item.instances.count,
         ):
             return False
+        # THE SIZE (ensemble/best_first.mojo): rows, or on a weighted fit the
+        # caller's `node_units` with the root's as the total.
+        var size = Int64(Int(item.instances.count))
+        var total = Int64(Int(self.total_rows))
+        if self.weighted_key:
+            size = node_units
+            if item.idx == Int32(0):
+                self.total_units = node_units
+            total = self.total_units
         self.frontier.push(
             FrontierRecord(
                 item,
                 split,
-                frontier_key(
-                    split.best_metric_val,
-                    item.instances.count,
-                    self.total_rows,
-                ),
+                frontier_key(split.best_metric_val, size, total),
                 tree_id,
             ),
             self.bf_sabotage,
@@ -1735,6 +1760,9 @@ def train_tree_exact_bestfirst(
     var queue = NodeQueue[DType.float32](
         params, dataset.n_sampled_rows, Int32(n_acc), tree_id
     )
+    # A weighted fit sizes the frontier key by weight units (ensemble/best_first.mojo, THE SIZE), the sum the
+    # device's `et_bf_node_units_kernel` takes over the same rows.
+    queue.weighted_key = row_w_addr != 0
     var pending = queue.bestfirst_seed()
     while True:
         for i in range(len(pending)):
@@ -1742,7 +1770,13 @@ def train_tree_exact_bestfirst(
                 dataset, labels_q, pending[i], params, tree_id, seed,
                 is_classification, n_acc, k, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
             )
-            _ = queue.bestfirst_admit(pending[i], split, tree_id)
+            var units = Int64(0)
+            if row_w_addr != 0:
+                var row_w = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr)
+                var b = Int(pending[i].instances.begin)
+                for j in range(b, b + Int(pending[i].instances.count)):  # native data loop (the node's rows)
+                    units += Int64(Int(row_w[unsafe_offset = Int(dataset.row_ids[unsafe_offset=j])]))
+            _ = queue.bestfirst_admit(pending[i], split, tree_id, units)
         if not queue.bestfirst_can_pop():
             break
         var rec = queue.bestfirst_pop()
@@ -6314,13 +6348,22 @@ def et_bf_admit_kernel(
     slot_rows: Int32,
     min_impurity_decrease: Float32,
     min_samples_leaf: Int32,
+    b_units: MutPointer[Int64, MutAnyOrigin],
+    slot_units: MutPointer[Int64, MutAnyOrigin],
+    weighted: Int32,
 ):
     """`NodeQueue.bestfirst_admit` for every searched node, one thread each:
     a valid split joins its tree's frontier with `frontier_key`'s
     improvement. A record's POSITION in the frontier array is an atomic
     ticket, and is unobservable: the pop takes the maximum under
     `bestfirst_before`, a total order, which is what the host heap pops.
-    Thread 0 also clears this cycle's pop count."""
+    Thread 0 also clears this cycle's pop count.
+
+    `weighted` (a weighted fit): the key's size is the node's weight units
+    (`b_units`, `et_bf_node_units_kernel`'s sums for this batch), the total
+    the slot's root's (`slot_units`, written when the root is admitted: the
+    first admission of its slot, in an earlier launch than any child's).
+    Unweighted: rows and `slot_rows`, and the two arrays are not read."""
     var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if j == 0:
         hdr[unsafe_offset=ETL_H_POPS] = Int32(0)
@@ -6344,13 +6387,63 @@ def et_bf_admit_kernel(
         hdr[unsafe_offset=ETL_H_OVERFLOW] = Int32(4)
         return
     var at = s * Int(f_cap) + pos
+    var size = Int64(Int(count))
+    var total = Int64(Int(slot_rows))
+    if weighted != Int32(0):
+        size = b_units[unsafe_offset=j]
+        if item.idx == Int32(0):
+            slot_units[unsafe_offset=s] = size
+        total = slot_units[unsafe_offset=s]
     f_rec[unsafe_offset=at] = FrontierRecord(
         item,
         sp,
-        frontier_key(sp.best_metric_val, count, slot_rows),
+        frontier_key(sp.best_metric_val, size, total),
         slot_tree[unsafe_offset=s],
     )
     f_gpos[unsafe_offset=at] = b_gpos[unsafe_offset=j]
+
+
+def et_bf_node_units_kernel[
+    TPB: Int
+](
+    b_items: MutPointer[NodeWorkItem, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    b_units: MutPointer[Int64, MutAnyOrigin],
+    n_items: Int32,
+):
+    """Best-first on a WEIGHTED fit: each searched node's weight, block `j` =
+    batch item `j`, the sum of its rows' `d_weights` units (ensemble/
+    best_first.mojo, THE SIZE), into `b_units[j]` for `et_bf_admit_kernel`.
+    The threads stride the node's rows and fold in a shared tree; integer
+    sums, so the result is exact in any order. A dummy item (count 0) sums
+    to 0. Launched only on a weighted best-first fit (`enqueue_bf_admit`)."""
+    comptime assert TPB * 8 <= ETL_SHARED_FITS, "best-first node units page"
+    var sh = stack_allocation[
+        TPB, Scalar[DType.int64], address_space=AddressSpace.SHARED
+    ]()
+    var j = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    if j >= Int(n_items):
+        return
+    var item = b_items[unsafe_offset=j]
+    var begin = Int(item.instances.begin)
+    var count = Int(item.instances.count)
+    var acc = Int64(0)
+    var i = tid
+    while i < count:
+        acc += Int64(Int(row_w[unsafe_offset = Int(row_ids[unsafe_offset = begin + i])]))
+        i += TPB
+    sh[unsafe_offset=tid] = acc
+    barrier()
+    var stride = TPB // 2
+    while stride > 0:
+        if tid < stride:
+            sh[unsafe_offset=tid] = sh[unsafe_offset=tid] + sh[unsafe_offset = tid + stride]
+        barrier()
+        stride //= 2
+    if tid == 0:
+        b_units[unsafe_offset=j] = sh[unsafe_offset=0]
 
 
 def et_bf_pop_kernel[
@@ -6581,6 +6674,13 @@ struct EtDeviceLoop(Movable):
     var pt_gpos: DeviceBuffer[DType.int32]
     var pt_splits: DeviceBuffer[DType.uint8]
     var tree_base: DeviceBuffer[DType.int32]
+    #: best-first on a weighted fit (ensemble/best_first.mojo, THE SIZE): the
+    #: batch's node weight units (`et_bf_node_units_kernel`) and each slot's
+    #: root units (`et_bf_admit_kernel`); one word each until a weighted
+    #: best-first fit sizes them (`ensure_bf_units`)
+    var b_units: DeviceBuffer[DType.int64]
+    var slot_units: DeviceBuffer[DType.int64]
+    var bf_units_sized: Bool
     #: lane t2-trees-on-executor: the arena buffers (and the copy
     #: views onto them) a growth in `ensure` replaced, kept alive until the
     #: next header drain settles the copies that read them (`drain` clears
@@ -6657,6 +6757,9 @@ struct EtDeviceLoop(Movable):
             g * size_of[Split]()
         )
         self.tree_base = ctx.enqueue_create_buffer[DType.int32](g + 1)
+        self.b_units = ctx.enqueue_create_buffer[DType.int64](1)
+        self.slot_units = ctx.enqueue_create_buffer[DType.int64](1)
+        self.bf_units_sized = False
         self.retired_u8 = List[DeviceBuffer[DType.uint8]]()
         self.retired_i32 = List[DeviceBuffer[DType.int32]]()
 
@@ -6897,7 +7000,29 @@ struct EtDeviceLoop(Movable):
         params: DecisionTreeParams,
         n_items: Int,
         slot_rows: Int32,
+        mut dataset: DeviceDataset,
+        mut d_row_ids: DeviceBuffer[DType.int32],
     ) raises:
+        """The admit launch; on a WEIGHTED fit (`dataset.weighted`, a fact of
+        the fit) first the batch's node weight units (`et_bf_node_units_kernel`,
+        one block per item), which the admit kernel sizes its keys by. An
+        unweighted fit launches the admit alone, as before."""
+        var weighted = Int32(1) if dataset.weighted else Int32(0)
+        if dataset.weighted:
+            if not self.bf_units_sized:
+                # once per group: the batch's and the slots' words
+                self.b_units = ctx.enqueue_create_buffer[DType.int64](self.max_batch)
+                self.slot_units = ctx.enqueue_create_buffer[DType.int64](self.g)
+                self.bf_units_sized = True
+            ctx.enqueue_function[et_bf_node_units_kernel[ETL_TPB]](
+                self.b_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
+                d_row_ids.unsafe_ptr(),
+                dataset.d_weights.unsafe_ptr(),
+                self.b_units.unsafe_ptr(),
+                Int32(n_items),
+                grid_dim=n_items,
+                block_dim=ETL_TPB,
+            )
         ctx.enqueue_function[et_bf_admit_kernel](
             self.hdr.unsafe_ptr(),
             self.b_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
@@ -6913,6 +7038,9 @@ struct EtDeviceLoop(Movable):
             slot_rows,
             params.min_impurity_decrease,
             params.min_samples_leaf,
+            self.b_units.unsafe_ptr(),
+            self.slot_units.unsafe_ptr(),
+            weighted,
             grid_dim=ceildiv(n_items, ETL_TPB),
             block_dim=ETL_TPB,
         )
@@ -7348,7 +7476,7 @@ def _et_run_bestfirst[
                 ctx, lp, ws, dataset, d_row_ids, params, n_classes, n_rows,
                 n_cols, seed, Int32(0), n_s, bound_s, tile_s, tile_p, clock,
             )
-            lp.enqueue_bf_admit(ctx, params, n_s, slot_rows)
+            lp.enqueue_bf_admit(ctx, params, n_s, slot_rows, dataset, d_row_ids)
             lp.enqueue_bf_pop(ctx, params, bf_sabotage)
             clock.tick(ctx, PHASE_HOST_QUEUE)
             lp.enqueue_stage(

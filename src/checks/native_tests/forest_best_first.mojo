@@ -21,6 +21,9 @@ Cases, independent units across the host cores (`check_cases`):
 - 2, 3 AND 7 LEAVES: a 64 x 4 hashed fixture with noisy labels, three trees with bootstrap (classifier, entropy),
   without (regressor), and the weighted objective (classifier with row weights, no bootstrap): every tree has
   exactly max_leaf_nodes leaves; with cuML's max_leaves=3 beside max_leaf_nodes=7 the tighter (3) binds.
+- THE WEIGHTED SIZE, by hand (`_weighted_order`): on the device builder's queue, two children whose rows and
+  weights disagree open in the order of their weight (scikit-learn's weighted_n_node_samples), not their rows; the
+  planted fault (the queue keyed by rows) opens them the other way.
 - The refusal: max_leaf_nodes=1 is refused in scikit-learn's words.
 """
 from std.testing import TestSuite
@@ -34,9 +37,12 @@ from ensemble.best_first import (
     BestFirstRecord,
     frontier_key,
 )
+from ensemble.decisiontree.batched_levelalgo.builder import NodeQueue, SplitSummary
+from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels import InstanceRange, NodeWorkItem
+from ensemble.decisiontree.decisiontree import GINI, DecisionTreeParams
 from ensemble.host.rf_oracle import RF_ENTROPY, RF_GINI, RF_MSE, RfHostForest, RfHostParams, rf_host_fit
 
-comptime BEST_FIRST_CASES = 8
+comptime BEST_FIRST_CASES = 9
 comptime N = 64
 comptime D = 4
 
@@ -190,6 +196,44 @@ def _budget_case(kind: Int, max_leaf_nodes: Int, max_leaves: Int, want: Int) rai
                 + String(t) + ": " + String(got) + " leaves, want " + String(want))
 
 
+def _admit(mut q: NodeQueue[DType.float32], idx: Int, rows: Int, units: Int, gain: Float32):
+    _ = q.bestfirst_admit(
+        NodeWorkItem(idx, Int32(1), InstanceRange(0, rows)),
+        SplitSummary[DType.float32](True, Int32(0), Float32(0.5), gain, Int64(rows // 2), Int64(rows // 2), False,
+                                    Int64(units)),
+    )
+
+
+def _weighted_order(weighted: Bool) raises -> List[Int]:
+    """The device builder's queue: the root (128 rows, 512 weight units, gain 0.5) and two children with gain 0.5,
+    node 1 = 96 rows holding 128 units, node 2 = 32 rows holding 384 units. By hand, unweighted keys: root 0.5,
+    node 1 96/128 x 0.5 = 0.375, node 2 32/128 x 0.5 = 0.125 -> pops 0, 1, 2. Weighted (scikit-learn's
+    weighted_n_node_samples / weighted_n_samples): node 1 128/512 x 0.5 = 0.125, node 2 384/512 x 0.5 = 0.375 ->
+    pops 0, 2, 1. Every number is a power-of-two fraction, so the keys are exact."""
+    var params = DecisionTreeParams(
+        max_depth=Int32(8), max_leaves=Int32(-1), max_features=Float32(1.0), max_n_bins=Int32(16),
+        min_samples_leaf=Int32(1), min_samples_split=Int32(2), split_criterion=GINI,
+        min_impurity_decrease=Float32(0.0), max_batch_size=Int32(16), max_leaf_nodes=Int32(8),
+    )
+    var q = NodeQueue[DType.float32](params, 16, 128, Int32(1))
+    q.weighted_key = weighted
+    _admit(q, 0, 128, 512, Float32(0.5))
+    _admit(q, 1, 96, 128, Float32(0.5))
+    _admit(q, 2, 32, 384, Float32(0.5))
+    var order = List[Int]()
+    while q.bestfirst_can_pop():  # small-loop(three records)
+        order.append(q.bestfirst_pop().item.idx)
+    return order^
+
+
+def _weighted_case() raises:
+    require(_same_order(_weighted_order(True), [0, 2, 1]),
+            "a weighted fit does not open the heavier node first (weighted_n_node_samples / weighted_n_samples)")
+    # the planted fault: the weighted queue keyed by rows (the old key) opens the other child first, and is caught
+    require(_same_order(_weighted_order(False), [0, 1, 2]), "the row-sized key: order wrong")
+    require(not _same_order(_weighted_order(True), _weighted_order(False)), "the row-sized key is not caught")
+
+
 def _refusal_case() raises:
     var refused = False
     try:
@@ -214,6 +258,8 @@ def best_first_case(unit: Int) raises:
         _budget_case(0, 7, -1, 7)
     elif unit == 6:
         _budget_case(1, 7, 3, 3)
+    elif unit == 7:
+        _weighted_case()
     else:
         _refusal_case()
 
