@@ -103,7 +103,7 @@
       "fixture": "bindings/optimizer_public_door.mojo:1128 door_clip_max_norm (max_norm not > 0)",
       "values": [{"key": "max_norm", "kind": "float", "number": 0.0}],
       "arrays": [{"key": "grads", "dtype": "F32", "rows": 2, "cols": 0, "data": [3, 4]}],
-      "refusal": "ValueError: mojolearn.clip_grad_norm_: max_norm must be > 0, got 0.0; reaching this function IS the clip running, and 'no clipping' is spelled by not calling it (training/estimator.mojo)"
+      "refusal": "ValueError: mojolearn.clip_grad_norm_: max_norm must be > 0, got 0.0; reaching this function IS the clip running, and 'no clipping' is spelled by not calling it"
     },
     {
       "function": "training.chunked_lm_head_loss",
