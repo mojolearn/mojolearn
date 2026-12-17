@@ -4090,6 +4090,14 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged) r
     makes its states, runs its calls and calls the function through the C functions, as a caller does. THE ANSWER: an
     untampered run's call is judged against the lane's expectations into `judged` (`_function_digest_with`)."""
     var arrays = lane.arrays.copy()  # this run's own bytes (a tamper changes them)
+    return _function_digest(lane, tamper, judged, arrays)
+
+
+def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
+                     mut arrays: List[VerifyArray]) raises -> String:
+    """`_function_digest` over `arrays`, the caller's copy of the lane's arrays (index for index; a tamper changes
+    them in place). A resident lane's two executions in its scope pass ONE copy (`_lane_digest_kept`): a caller of
+    the scope hands the same buffers again, so the second execution can find the inputs the first kept."""
     var tampered = not tamper or _files_take_tamper(lane)  # lane leftovers3: a lane with files, its first file's
     # lane verify-in-core round 2 (sub-lane P): THE VALUE TAMPER (VerifyLane.tamper_value): the named value moves
     # instead of an array word (a lane whose inputs are values); no copy for any other lane
@@ -4101,10 +4109,11 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged) r
         by_value = True
         tampered = True
     for k in range(len(arrays)):  # small-loop(the lane's arrays: a few)
-        if len(arrays[k].bytes) == 0:
+        if len(lane.arrays[k].bytes) == 0:
             # an empty array is GIVEN with no elements (the C smoke passes a non-NULL address): one zero word to
-            # point at, never read (its extents say 0 elements)
-            arrays[k].bytes = List[UInt8](length=16, fill=UInt8(0))
+            # point at, never read (its extents say 0 elements); a shared copy has it from the first execution
+            if len(arrays[k].bytes) == 0:
+                arrays[k].bytes = List[UInt8](length=16, fill=UInt8(0))
         elif not tampered:
             var width = _element_width(arrays[k].dtype)
             if width > 0 and len(arrays[k].bytes) >= min(width, 8):
@@ -4582,11 +4591,16 @@ def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
         # doors-device-audit: the lane runs TWICE in its scope: the first run puts its inputs (a metric program keeps
         # an input on its second sight only: core/resident_scope.mojo `resident_metric_slots`), the second reads them
         # from the scope's device copies and is the lane's digest; untampered, the two must agree
+        # (2026-12-17) a function lane's two runs hand the SAME buffers, as a caller of the scope does (it promises
+        # them unchanged and allocated until the close: core/resident_scope.mojo THE IDENTITY RULE): with a fresh copy
+        # per run, the second run's inputs were new buffers, and an input kept by its buffer was found again only
+        # when the allocator happened to give the copy the first run's address
+        var shared = lane.arrays.copy()
         var first_judged = VerifyJudged()
-        var first = _lane_digest_run(lane, False, made, roundtrip, kept, first_judged)
+        var first = _lane_digest_run_shared(lane, False, made, roundtrip, kept, first_judged, shared)
         if not tamper and first_judged.answer == VERIFY_ANSWER_WRONG:
             judged.wrong(first_judged.text.copy())  # (a tamper run judges nothing)
-        digest = _lane_digest_run(lane, tamper, 0, roundtrip, kept, judged)
+        digest = _lane_digest_run_shared(lane, tamper, 0, roundtrip, kept, judged, shared)
         if not tamper and first != digest:
             raise Error("RuntimeError: " + _WORDS + "the resident lane's second run in its scope (inputs from the "
                 + "scope's device copies) gave " + digest + ", its first gave " + first)
@@ -4609,6 +4623,15 @@ def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
         raise error^
     resident_close(scope)
     return digest^
+
+
+def _lane_digest_run_shared(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
+                            mut judged: VerifyJudged, mut arrays: List[VerifyArray]) raises -> String:
+    """A resident lane's run in its scope: a function lane (not a refusal) over `arrays`, the copy both of its runs
+    share; any other lane as `_lane_digest_run`."""
+    if lane.kind == VERIFY_KIND_FUNCTION and lane.expect_refusal.byte_length() == 0:
+        return _function_digest(lane, tamper, judged, arrays)
+    return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged)
 
 
 def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
