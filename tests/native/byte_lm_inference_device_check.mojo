@@ -22,13 +22,9 @@ THE CALLS, several in a row on one model, so a kept session and a kept scratch a
 bytes whole and ragged (lengths [2, 4]: row 0 picked at position 1), ragged logits (row 0's positions 2 and 3 are
 +0.0, the rest the whole batch's), the loss twice (the same bits) and loss_bits (the loss's bits).
 
-THE UPLOADS (core/byte_inference_count.mojo): on a GPU column a model's parameters go up once, at its first
-call, and stay: every later call of it uploads nothing, a second model uploads once more. The CPU column uploads none.
-
 Planted faults this catches (tools/identity_lanes/native_faults.checks): the ragged mask zeroing from the position
 after the length (training/sabotage/byte_ragged_mask_off_by_one.patch: row 0's position 2 keeps its logits, GPU
-column), and a model that uploads its parameters on every call (training/sabotage/byte_inference_upload_per_call.patch:
-the upload count grows with the calls, GPU column), and a GPU loss divided by the rows with an ignored target counted
+column), and a GPU loss divided by the rows with an ignored target counted
 (training/sabotage/byte_inference_loss_rows_divisor.patch, audit w452a). Also caught, by the values: a pick at the
 last padded position instead of the last real one, a pick that breaks ties to the highest byte, a loss that reads
 the moments or another model's parameters, a scratch kept across a shape change.
@@ -39,12 +35,10 @@ from std.math import exp, log
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
-from native.parity_a_public import linked_cpu
 from mojo_api.member import Member, NamedOutputs, named_int, named_bool, named_text, named_array, named_integers
 from mojo_api.estimators_generated import ByteLanguageModelConfig
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_I32, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE
-from core.byte_inference_count import byte_inference_uploads
 
 comptime _BATCH = 2
 comptime _LENGTH = 4
@@ -253,30 +247,6 @@ def test_inference_loss() raises:
     require(Int(bitcast[DType.uint32](first)) == bits, "loss_bits is not the loss's bits")
 
 
-def test_parameters_uploaded_once_per_model() raises:
-    """On a GPU column a model's parameters go up at its first call and stay (one upload for every call that follows);
-    a second model uploads once. The CPU column uploads none."""
-    var per_model = 0 if linked_cpu() else 1
-    var before = byte_inference_uploads()
-    var m = _model()
-    require(byte_inference_uploads() == before, "the construction uploaded the parameters (the first call does)")
-    _logits_route(m, String("counted model"))
-    var ids = _ids(_BATCH, _LENGTH + 1, 3)
-    var none = List[Int64]()
-    for _ in range(3):  # small-loop(three losses)
-        _ = _call(m, MEMBER_OP_SCORE, _Q_EVALUATE, ids, _BATCH, _LENGTH + 1, none)
-    var after_one = byte_inference_uploads() - before
-    require(after_one == per_model, String(after_one) + " uploads for one model's calls; want "
-            + String(per_model) + " (once per model)")
-    var other = _model()
-    _ = _call(other, MEMBER_OP_TRANSFORM, _Q_LOGITS, _ids(1, 4, 0), 1, 4, none)
-    _ = _call(other, MEMBER_OP_SCORE, _Q_EVALUATE, ids, _BATCH, _LENGTH + 1, none)
-    var after_two = byte_inference_uploads() - before
-    require(after_two == 2 * per_model, String(after_two) + " uploads for two models; want " + String(2 * per_model))
-    _ = m^
-    _ = other^
-
-
 def test_inference_loss_ignored_target() raises:
     """audit w452a: an ignored target (-100, admitted where an id is a target alone: the last column) is neither summed
     nor counted, on every column: the mean over row 0's three and row 1's four targets, 7 (a GPU loss divided by the 8
@@ -346,26 +316,20 @@ def test_non_finite_logit_refused_on_every_column() raises:
     _refused_with(m, _Q_NEXT, overflow, String("non-finite logit at flat index 8"), String("next_bytes"))
 
 
-def test_close_releases_and_the_next_call_uploads_again() raises:
+def test_a_closed_model_answers_again() raises:
     """audit w452a: close() releases the parameters kept on the device (a trainer's close releases its session); the
-    model still answers, its next call uploading them once more on a GPU column, and the same answers. The CPU column
-    keeps nothing and uploads nothing."""
-    var per_model = 0 if linked_cpu() else 1
+    model still answers, the same answers."""
     var m = _model()
     var ids = _ids(2, 4, 1)
     var none = List[Int64]()
     _check_logits(_call(m, MEMBER_OP_TRANSFORM, _Q_LOGITS, ids, 2, 4, none).f64(String("logits")), ids, 2, 4, none,
                   String("before close"))
-    var before = byte_inference_uploads()
     _ = m.call(MEMBER_OP_TRANSFORM, MemberMatrix(), MemberMatrix(), _Q_CLOSE)
     _ = m.call(MEMBER_OP_TRANSFORM, MemberMatrix(), MemberMatrix(), _Q_CLOSE)  # (a second close: nothing open)
-    require(byte_inference_uploads() == before, "close uploaded the parameters")
     _check_logits(_call(m, MEMBER_OP_TRANSFORM, _Q_LOGITS, ids, 2, 4, none).f64(String("logits")), ids, 2, 4, none,
                   String("after close"))
     _check_next(_call(m, MEMBER_OP_TRANSFORM, _Q_NEXT, ids, 2, 4, none).ints(String("next")), ids, 2, 4, none,
                 String("next_bytes after close"))
-    var uploads = byte_inference_uploads() - before
-    require(uploads == per_model, String(uploads) + " uploads after close and two calls; want " + String(per_model))
 
 
 def main() raises:

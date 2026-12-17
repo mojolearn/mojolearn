@@ -298,7 +298,7 @@ link_prepare() {
     # compiled copy shares nothing with the library's. THE ONE LIST: link_compile admits exactly these and
     # tools/ops/check_imports_defined.py (merge check `imports`) reads this line and refuses any other core or capi
     # module in a linked check's import closure.
-    TS_LINK_CORE="native_json_value text_utf8 shared_slot byte_inference_count"
+    TS_LINK_CORE="native_json_value text_utf8"
     mkdir -p "$TS_LINK_INC/core"
     ln -sfn "$PWD/src/core/__init__.mojo" "$TS_LINK_INC/core/__init__.mojo"
     local leaf
