@@ -226,7 +226,7 @@
         },
         {
           "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: warm_start=True is refused. It starts the Newton loop from the previous fit's latent values (_gpc.py:454-459), so a second fit would depend on the first; every fit here starts from zero",
+          "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: warm_start=True is refused. It starts the Newton loop from the previous fit's latent values, so a second fit would depend on the first; every fit here starts from zero. Pass warm_start=False",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
           "doc": "Only False is accepted."

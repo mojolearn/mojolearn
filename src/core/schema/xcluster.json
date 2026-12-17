@@ -501,13 +501,13 @@
           "pack": {"word": 9},
           "spellings": {"minkowski": -2, "euclidean": -1, "l2": -1, "manhattan": 1, "cityblock": 1, "l1": 1, "chebyshev": 2, "infinity": 2, "cosine": 4, "precomputed": 5},
           "note": "FILE FIX code_of_minkowski optics_minkowski_metric: the hook (C16, READER) packs the spelling's code into word 9, and for 'minkowski' (-2) the code of p (metric_params' 'p' first, then p): 1 -> manhattan, 2 -> euclidean, inf -> chebyshev, else minkowski with p in word 10.",
-          "enum_text": "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)",
+          "enum_text": "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski']",
           "kind_texts": [
-            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)",
-            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)",
-            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)",
+            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski']",
+            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski']",
+            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski']",
             "",
-            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)"
+            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski']"
           ],
           "stage": "fit",
           "value": "str",

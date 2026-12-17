@@ -640,6 +640,8 @@ def test_error_words_refuses_a_source_file_name_and_a_path_of_the_checkout(tmp_p
            '    if x == 5:\n        raise Error("qn.h: softmax invalid C; self.c and e.g. are words")\n')
     _write(tmp_path, "src/core/schema/fam.json",
            json.dumps({"refuse_text": "p is refused (tools/ops/gen.py --record)", "doc": "x.mojo is not read"}))
+    # a verify schema's text value is its fixture's data: a file name there passes
+    _write(tmp_path, "src/core/schema/verify_lanes.d/G2.json", json.dumps({"text": "{verify_dir}/ranks.tsv"}))
     found = [lay.line_of(v) for v in lay.error_words(tmp_path, 1)]
     assert [f.split(" in ")[0] for f in found] == [
         "LAYERING words src/core/schema/fam.json:1 -> tools/ops/gen.py",

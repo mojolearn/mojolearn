@@ -297,7 +297,7 @@
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralEmbedding: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos. scikit-learn's 'arpack', 'lobpcg' and 'amg' are other algorithms, and running the Lanczos under their names would be a silent substitution (spectral/NOT_IMPLEMENTED.tsv)",
+          "refuse_text": "NotImplementedError: mojolearn SpectralEmbedding: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos. scikit-learn's 'arpack', 'lobpcg' and 'amg' are other algorithms, and running the Lanczos under their names would be a silent substitution. Leave eigen_solver=None",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "str|None",

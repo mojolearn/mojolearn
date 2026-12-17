@@ -44,7 +44,7 @@
         },
         {
           "name": "penalized_intercept", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (the reference appends a column of ones to X and fits without a bias, linear.cu:150-163); the intercept is never penalized here",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (cuML appends a column of ones to X and fits without a bias); the intercept is never penalized here, so pass penalized_intercept=False",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "Only False is supported; True raises `NotImplementedError`."
         },
@@ -164,7 +164,7 @@
         },
         {
           "name": "penalized_intercept", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (the reference appends a column of ones to X and fits without a bias, linear.cu:150-163); the intercept is never penalized here",
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (cuML appends a column of ones to X and fits without a bias); the intercept is never penalized here, so pass penalized_intercept=False",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "Only False is supported; True raises `NotImplementedError`."
         },

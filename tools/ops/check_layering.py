@@ -31,7 +31,8 @@ not hold: a record number (DEVIATION n), an IDENTITY_PATHS row, an agent task wo
 "audit", a date (YYYY-MM-DD), a rung number, or a source file name: a name ending in .mojo, .py, .pyx, .cu, .cuh,
 .cpp, .hpp, .h, .rs, .tsv or .md (`knn.mojo`, `arima.pyx:310`, `NOT_IMPLEMENTED.tsv`), or a path with a slash to a file or
 directory of the checkout, read from the checkout or its src/ (`neighbors/impl/ball_cover/`, `tools/ops/capi_units.json`;
-`n_samples/n_features` names nothing and is kept). Check and test programs (a path through checks/ or tests/, or any
+`n_samples/n_features` names nothing and is kept; a verify schema's text values are fixture data, so file names pass
+there). Check and test programs (a path through checks/ or tests/, or any
 module with a `def main(`: a library module has none) are read by their authors, not by users, and are not scanned.
 Verify names its unit a lane in its own interface (verify is protected): the lane word is allowed in a file whose
 path holds `verify`, in core/multi_gpu_evidence.mojo and so in the verify schemas (verify_lanes*,
@@ -775,10 +776,12 @@ def _path_hits(text, root):
     return hits
 
 
-def _word_hits(text, lane_ok, root=None):
-    """The internal words of one text, the lane word dropped where it is allowed; then its source file names, and,
-    with the checkout's `root`, its paths to a file or directory of the checkout."""
+def _word_hits(text, lane_ok, root=None, files=True):
+    """The internal words of one text, the lane word dropped where it is allowed; then, with `files`, its source file
+    names, and, with the checkout's `root`, its paths to a file or directory of the checkout."""
     hits = [w for w in WORDS_RE.findall(text) if not (lane_ok and _LANE_RE.match(w))]
+    if not files:
+        return hits
     hits += FILE_RE.findall(text)
     if root is not None:
         hits += [p for p in _path_hits(text, root) if p not in hits]
@@ -797,6 +800,8 @@ def _words_of(job):
         except OSError:
             continue
         lane_ok = lane_word_allowed(rel)
+        # a verify schema's "text" values are its fixtures' data (a rank file's path), not refusals: file names pass
+        files = not (lane_ok and rel.endswith(".json"))
         if rel.endswith(".mojo"):
             if _MAIN_RE.search(text):
                 continue  # a program (a check, a gate, a trace writer): its words are read by its author
@@ -807,7 +812,7 @@ def _words_of(job):
             except ValueError:
                 continue  # a file that is not JSON is the schema generator's finding, not this one
         for line, literal in items:
-            hits = _word_hits(literal, lane_ok, root)
+            hits = _word_hits(literal, lane_ok, root, files)
             if hits:
                 if line == 0:
                     at = text.find(hits[0])

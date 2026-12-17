@@ -74,7 +74,7 @@
           "type": "refuse_unless_default",
           "refuse_if": "differs_from_default",
           "default": 15,
-          "refuse_text": "NotImplementedError: mojolearn AgglomerativeClustering: c={repr} is refused. It tunes k = log(n) + c for the k-NN graph, cuML forwards it only when connectivity='knn' (linkage.cu:40, 'use_knn ? c : 0'), and that arm is refused by name here, so any value you pass would reach nothing",
+          "refuse_text": "NotImplementedError: mojolearn AgglomerativeClustering: c={repr} is refused. It tunes k = log(n) + c for the k-NN graph, cuML uses it only when connectivity='knn', which is refused here, so any value you pass would reach nothing. Leave c at its default, 15",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "int",

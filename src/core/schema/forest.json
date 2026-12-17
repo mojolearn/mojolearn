@@ -422,7 +422,7 @@
           "min": {
             "value": 0.0,
             "inclusive": false,
-            "text": "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
+            "text": "max_leaves={str} is not a leaf cap: pass -1 (unlimited) or a positive count, as cuML does"
           },
           "stage": "construct",
           "value": "int",
@@ -1136,7 +1136,7 @@
           "min": {
             "value": 0.0,
             "inclusive": false,
-            "text": "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
+            "text": "max_leaves={str} is not a leaf cap: pass -1 (unlimited) or a positive count, as cuML does"
           },
           "stage": "construct",
           "value": "int",
