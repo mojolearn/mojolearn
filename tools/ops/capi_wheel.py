@@ -1338,7 +1338,7 @@ def audit(args):
 def clean_env():
     env = {k: v for k, v in os.environ.items()
            if k not in ("PYTHONPATH", "MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME",
-                        "PYTHONHOME", "VIRTUAL_ENV")}
+                        "MOJOLEARN_FAST_DIR", "PYTHONHOME", "VIRTUAL_ENV")}
     env["PYTHONNOUSERSITE"] = "1"
     return env
 
@@ -1454,6 +1454,15 @@ def smoke(args):
         tail = (p.stdout.strip().splitlines() or [""])[-1]
         units_row["why"] = tail[:300]
     rows.append(units_row)
+    # THE PACKED SETS OF THE INSTALLED WHEELS (tools/ops/packed_sets.py): `mojolearn unpack-fast --check` (the console
+    # script's module, by the venv's python) unpacks every packed set the install holds, as the adapter does at a first
+    # use (a fast column imported above already did), and re-reads every unpacked file against its sha256: a CPU box
+    # that loads no fast library still reads the archive. Nothing packed: it says so and passes.
+    p = subprocess.run([str(py), "-I", "-m", "mojolearn_diagnostics", "unpack-fast", "--check"], cwd=out,
+                       env=clean_env(), capture_output=True, text=True)
+    (out / "unpack-fast.log").write_text(p.stdout + p.stderr)
+    rows.append({"column": "unpack-fast", "import_rc": p.returncode,
+                 "why": ((p.stdout + p.stderr).strip().splitlines() or [""])[-1][:300]})
     verified = set(columns)
     for r in rows:
         if "verify_rc" in r:
