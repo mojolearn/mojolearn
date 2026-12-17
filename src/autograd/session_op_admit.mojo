@@ -151,6 +151,52 @@ comptime _RESULTS = UnsafePointer[List[ResultArray], MutUntrackedOrigin]
 comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
 comptime _LOWEST = -9223372036854775807
 comptime _PAST_END = 9223372036854775807
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE (restated as transformer/causal_member.mojo
+#: does: that module imports the host door, which this module does not take)
+comptime _VALUE_TREE = 16
+comptime _TREE_LIST = 20
+comptime _TREE_TUPLE = 21
+
+
+def _tree_tuple_texts(v: SchemaValue) -> List[String]:
+    """A TREE list of tuples (Session.load_weights' names: (handle, name[, 'transpose'])), the form the Julia, R, MATLAB
+    and Lean adapters send a list of tuples in, read as the TEXTS form Python, Go, C++, Rust and Mojo send (schema
+    "tuple_items"): each tuple one text, its fields joined by "\\x1f", an INT field in decimal; a TEXT item is itself.
+    Any other node gives no items, so the caller refuses a list it cannot read (it was read as no names in silence).
+    Nodes in pre-order, two words each (kind | count << 8, an INT's value) and one text each (member_param_tree)."""
+    var n = len(v.numbers)
+    if n == 0 or 2 * n > len(v.exact) or (Int(v.exact[0]) & 255) != _TREE_LIST:
+        return List[String]()
+    var out = List[String]()
+    var at = 1
+    for _ in range(Int(v.exact[0]) >> 8):  # small-loop(the names of one load_weights call)
+        if at >= n:
+            return List[String]()
+        var kind = Int(v.exact[2 * at]) & 255
+        if kind == SCHEMA_VALUE_TEXT:
+            out.append(v.texts[at].copy())
+            at += 1
+            continue
+        if kind != _TREE_LIST and kind != _TREE_TUPLE:
+            return List[String]()
+        var fields = Int(v.exact[2 * at]) >> 8
+        var joined = String("")
+        for f in range(fields):  # small-loop(the two or three fields of one name)
+            var leaf = at + 1 + f
+            if leaf >= n:
+                return List[String]()
+            if f > 0:
+                joined += chr(31)
+            var leaf_kind = Int(v.exact[2 * leaf]) & 255
+            if leaf_kind == SCHEMA_VALUE_INT:
+                joined += String(Int(v.exact[2 * leaf + 1]))
+            elif leaf_kind == SCHEMA_VALUE_TEXT:
+                joined += v.texts[leaf]
+            else:
+                return List[String]()
+        out.append(joined^)
+        at += 1 + fields
+    return out^
 
 
 # ---------------------------------------------------------------- the method's values (C59 finals)
@@ -401,7 +447,10 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
 
     def texts(self, k: Int) -> List[String]:
         """The items of a list-of-texts value (a TEXTS value: the C library decodes MOJOLEARN_VALUE_TEXTS into kind
-        TEXT with `texts`; one TEXT is a list of one item; anything else an empty list). Lane nn1b."""
+        TEXT with `texts`; one TEXT is a list of one item; a TREE list of tuples, `_tree_tuple_texts`; anything else
+        an empty list). Lane nn1b."""
+        if self.kind(k) == _VALUE_TREE:
+            return _tree_tuple_texts(_VP(unsafe_from_address=self.at)[k])
         if self.kind(k) != SCHEMA_VALUE_TEXT:
             return List[String]()
         ref v = _VP(unsafe_from_address=self.at)[k]
