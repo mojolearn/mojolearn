@@ -4,7 +4,7 @@
 """Value at risk, expected shortfall, Monte Carlo VaR and stress scenarios (mcrisk/risk.mojo, mcrisk/reduce.mojo; lane
 nf-montecarlo, 2026-12-01), against hand values and a sort done here. No external oracle.
 
-    tools/with_identical_mode.sh pixi run mojo run -I . mcrisk/checks/risk_main.mojo
+    pixi run check-native-cpu mcrisk_risk      (pixi run check-native-gpu mcrisk_risk on a GPU box)
 
   1. Hand values: P&L (-3, 1, -1, 2, 0.5) at k = 1 (VaR 3, ES 3) and k = 2 (VaR 1, ES 2); the tie rule on
      (-1, -1, -1, 0, 5) at k = 2 (VaR 1, ES 1: the tied word counts twice); a column of equal words.

@@ -5,7 +5,7 @@
 """The standalone wrapper of randstreams/checks/randstreams_suite.mojo (a module with `main()` cannot be imported, so
 the suite keeps `run_checks()` and this file only calls it). Run from the repository root:
 
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . randstreams/checks/randstreams_main.mojo
+    pixi run check-native-cpu randstreams_checks
 """
 from std.testing import TestSuite
 from randstreams.checks.randstreams_suite import run_checks

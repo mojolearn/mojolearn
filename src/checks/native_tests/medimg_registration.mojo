@@ -4,7 +4,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The standalone wrapper of medimg/checks/reg_suite.mojo:
 
-    pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU medimg/checks/reg_check.mojo
+    pixi run check-native-cpu medimg_registration      (pixi run check-native-gpu medimg_registration on a GPU box)
 """
 from std.testing import TestSuite
 from medimg.checks.reg_suite import run_checks

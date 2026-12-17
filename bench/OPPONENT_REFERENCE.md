@@ -638,19 +638,14 @@ actually works, and it is the model for every other cached reference.
 | 400,000 (HIGGS rows 0..399,999) | 4,000 (rows 400,000..403,999) | 10 | 28 | 10.159 | 9.588 | H100 80GB HBM3, 580.126.09, cuML 26.08.00 (cupy 14.2.0, CUDA runtime 12.9) | 17806734cbf7c2b8 | `bench/results/e1g/2026-09-11_063726-nvidia-h100-knn-selection-secondkind/remote/knn-selection/opponent-higgs/cuml-reference-higgs.json` |
 | 400,000 (HIGGS rows 0..399,999) | 4,000 (rows 400,000..403,999) | 15 | 28 | 10.270 | 9.704 | same | same | same |
 
-The invocation that produces the tuple, on the box, after the gate phase
-(`tools/knn_selection_gate.sh` runs it as its optional `opponent` phase
-under `MOJOLEARN_KNN_SELECTION_OPPONENT=1`, in a venv built from
-`numpy==2.4.6 cupy-cuda12x==14.2.0 cuml-cu12==26.8.0` with
-`--extra-index-url https://pypi.nvidia.com`, the recipe of
-`tools/knn_reference_leg.sh`), seven timed rounds after two warmups,
-request and device regions as above.
-
-```
-GBM_BENCH_DATA=$HOME/datasets/gbm-bench python tools/knn_cuml_reference.py --dataset higgs \
-    --index 400000 --queries 4000 --k 10 15 --rounds 7 \
-    --out /root/gemm_leg_out/knn-selection/opponent-higgs
-```
+The tuple was produced on the box after the gate phase (the gate's optional
+`opponent` phase under `MOJOLEARN_KNN_SELECTION_OPPONENT=1`, in a venv built
+from `numpy==2.4.6 cupy-cuda12x==14.2.0 cuml-cu12==26.8.0` with
+`--extra-index-url https://pypi.nvidia.com`), seven timed rounds after two
+warmups, request and device regions as above, with `--dataset higgs --index
+400000 --queries 4000 --k 10 15 --rounds 7`. The gate, the leg and the
+reference script were deleted with HIGGS retired (the reference script by
+c700c46db1, recoverable at c700c46db1^); the stored JSON below is the record.
 
 The JSON (`opponent-higgs/cuml-reference-higgs.json`) names the dataset,
 `sha256_block`, `sha256_index`, `sha256_queries`, `index_rows` and

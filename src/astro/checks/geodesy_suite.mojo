@@ -16,7 +16,7 @@
         point; coincident points give 0
     the Earth rotation angle at J2000.0 is 2 pi 0.7790572732640, and lies in [0, 2 pi) at any date
 
-    pixi run mojo run -I . astro/checks/astro_checks_main.mojo
+    pixi run check-native-cpu astro_check
 """
 from std.math import sin, cos, sqrt, atan2, asin
 from checks.native_tests.testsuite_cases import require
