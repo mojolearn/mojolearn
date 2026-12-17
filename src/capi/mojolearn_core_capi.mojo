@@ -5773,9 +5773,11 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var offset = 0
             for k in range(b_count):  # small-loop(the items of one bytes list value, once per call)
                 var size = Int(lengths[k])
-                if size < 0:
-                    return _Named.refused(what + ": " + named[i] + " is BYTES with a negative length at item "
-                        + String(k))
+                # lane w461 (safe input): the items' running offset cannot wrap (it addressed bytes before the
+                # buffer); one more compare in the compare this item already makes, no call
+                if size < 0 or size > Int.MAX - offset:
+                    return _Named.refused(what + ": " + named[i] + " is BYTES with a negative or overflowing length "
+                        + "at item " + String(k))
                 items.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=MutPointer[UInt8, MutUntrackedOrigin](
                     unsafe_from_address=b_at + offset), length=size))))
                 sizes.append(Int64(size))
