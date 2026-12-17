@@ -1627,9 +1627,9 @@ def _nystroem_device_eigh(
             + " against a tolerance of "
             + String(JACOBI_TOL)
             + ". An unconverged eigendecomposition returned as if it were"
-            " one is a wrong answer with no error. The closure is a larger"
-            " sweep budget, which is decomposition/'s parameter and not"
-            " this lane's to change"
+            " one is a wrong answer with no error. Use fewer n_components,"
+            " or check the input for NaN, infinity or columns of very"
+            " different size"
         )
     if want_host:
         var raw = _download(ctx, dk, q * q)
