@@ -1435,9 +1435,9 @@
      ]},
 
     {"name": "p3trees_pending_case_host_forest",
-     "fixture": "capi/tests/smoke_p3trees.h p3trees_pending_case (was HostForest by name with no values; HostForest was deleted 2026-12-17): RandomForestRegressor.from_arrays with no values refused in Python's words (its first required keyword-only argument)",
+     "fixture": "capi/tests/smoke_p3trees.h p3trees_pending_case (was HostForest by name with no values; HostForest was deleted 2026-12-17): RandomForestRegressor.from_arrays with no values refused in Python's words (its first required argument)",
      "estimator": "RandomForestRegressor.from_arrays",
-     "refusal": {"contains": "required keyword-only argument: 'offsets'"}},
+     "refusal": {"contains": "missing 1 required positional argument: 'offsets'"}},
 
     {"name": "host_forest_attributes_random_forest",
      "fixture": "RandomForestRegressor.from_arrays (was HostForest(estimator='RandomForestRegressor')): its attributes read through the C functions naming RandomForestRegressor, the class it makes; one stump in the flat layout (x0 <= 0.5 predicts 1.0, else 2.0), as the verify lane identity.from-arrays.rfr",

@@ -4365,7 +4365,7 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
 
 
 #: the byte models' methods whose ids carry their next-token targets, (batch, length + 1) (`_method_x`)
-TARGET_IDS_METHODS = ("train_step", "train_steps", "evaluate")
+TARGET_IDS_METHODS = ("train_step", "train_steps", "evaluate", "loss_bits")
 
 
 def _construct_sizes(calls):
