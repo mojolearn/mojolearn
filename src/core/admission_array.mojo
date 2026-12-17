@@ -81,6 +81,7 @@ from core.member_schema_types import (
     METHOD_X_VECTOR_ROW, METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK, METHOD_X_IMAGES,
     METHOD_X_FIELD2, METHOD_X_FIELD3_COMPLEX,
 )
+from core.checked_size import checked_mul  # lane w461 (safe input): the extents' product and its bytes cannot wrap
 
 #: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR); not imported: the
 #: door imports this module
@@ -1099,13 +1100,25 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     # date-time ticks is refused here, before any by-pointer answer could ignore it
     var shift = admission_epoch_shift_ticks(source, unit, count, arg) if rata_die else Int64(0)
     var outer = Int(words[6]) if rank >= 1 else 1
+    if outer < 0:
+        raise Error("ValueError: " + arg + ": a negative extent")
+    # lane w461 (safe input): every extent is tested before it joins the product (two negative extents made a positive
+    # one before) and the product, then its bytes at the widest element (16: a complex128), cannot wrap: every count,
+    # offset and buffer size below (`_c_dense`, the conversions' `held`, `r * inner * width`) is at most that. Once per
+    # array, the same small loop over the axes as before
     var inner = 1
     for axis in range(1, rank):  # small-loop(the trailing axes)
-        inner *= Int(words[6 + axis])
+        var extent = Int(words[6 + axis])
+        if extent < 0:
+            raise Error("ValueError: " + arg + ": a negative extent")
+        inner = checked_mul(inner, extent, "an array's extents")
     var rows = outer
     var cols = inner
-    if outer < 0 or inner < 0:
-        raise Error("ValueError: " + arg + ": a negative extent")
+    var elements = checked_mul(outer, inner, "an array's extents")
+    _ = checked_mul(elements, 16, "an array's byte count")
+    if data == 0 and elements > 0:
+        # (a NULL with a non-zero count: was read, or taken by pointer and read by the member)
+        raise Error("ValueError: " + arg + ": the array's data is NULL with " + String(elements) + " elements")
     # lane old-python-core r3 NA: int32 with R's NA (word 4's ADMIT_STRIDED_INT_NA) is never taken by pointer (its NA
     # would read as INT32_MIN): one conversion to the argument's float dtype, NA as NaN
     var forced_target = -1  # (audit w64a-admission: R's logical, the dtype the bool kind is converted into)
@@ -1268,11 +1281,3 @@ def admission_accept_of_function_dtypes(bits: Int) -> Int:
         accept |= 1 << ADMIT_DTYPE_BOOL
     return accept
 
-
-def admission_view_shape(desc: Int, mut extents: List[Int]):
-    """The described array's extents (its rank of them) into `extents` (an array block's shape words). Once per
-    array."""
-    var words = _WordsP(unsafe_from_address=desc)
-    extents.clear()
-    for axis in range(Int(words[2])):  # small-loop(the array's axes)
-        extents.append(Int(words[6 + axis]))
