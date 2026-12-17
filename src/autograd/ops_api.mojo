@@ -217,6 +217,9 @@ from autograd.session_ops_conv import session_conv_forward, session_conv_name
 # session-ops-conv end
 # session-ops-pool begin: Sequential's pools as Session ops, codes 140..148 (autograd/session_ops_pool.mojo)
 from autograd.session_ops_pool import session_pool, pool_int_count, pool_op_name, OPS_POOL_LAST
+from autograd.session_ops_pool import (
+    OPS_POOL_INDICES, OPS_POOL_MAX1D, OPS_POOL_MAX2D, OPS_POOL_MAX3D, OPS_POOL_ADAPTIVE_MAX, session_pool_indices,
+)
 # session-ops-pool end
 # nn-blocks-qkv begin: attention over explicit q, k, v (session code 122, autograd/nn_qkv.mojo)
 from autograd.nn_qkv import OPS_ATTENTION_QKV, qkv_attention
@@ -2927,7 +2930,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.layer_nodes = True
         var result = self._add(t, 0, False, 0)
         # session-ops-extra: topk's indices are int32 words (an ids tensor); every other layer op returns floats
-        self.int_words[self._slot(result)] = session_ops_extra_int_result(code)
+        self.int_words[self._slot(result)] = session_ops_extra_int_result(code) or code == OPS_POOL_INDICES
         return result
 
     # session-ops-conv begin: codes 130..139 (sub-lane session-ops-conv replaces this body)
@@ -2951,7 +2954,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         avg 1-D / 2-D / 3-D and adaptive max 1-D / 2-D, each through the forward function Sequential's layer calls.
         x [input]; ints pool_int_count(code) words (the ops door writes them)."""
         if code > OPS_POOL_LAST:
-            raise Error("ops: unknown operation code " + String(code))  # 149: no operation took it
+            raise Error("ops: unknown operation code " + String(code))
+        if code == OPS_POOL_INDICES:
+            # return_indices: [input], ints [the max pool's code, its words]
+            if len(ints) < 1 or len(x) != 1 or len(fs) != 0:
+                raise Error("ValueError: ops: return_indices takes one input and the max pool's code and words")
+            var inner = ints[0]
+            if inner != OPS_POOL_MAX1D and inner != OPS_POOL_MAX2D and inner != OPS_POOL_MAX3D and inner != OPS_POOL_ADAPTIVE_MAX:
+                raise Error("ValueError: ops: return_indices: pool code " + String(inner) + " is not a max pool")
+            if len(ints) != 1 + pool_int_count(inner):
+                raise Error("ValueError: ops: return_indices: the max pool takes " + String(pool_int_count(inner))
+                            + " words, got " + String(len(ints) - 1))
+            if self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: return_indices: x must be a floating-point tensor")
+            return session_pool_indices(self.tape, self.ex, x[0], ints)
         var what = pool_op_name(code, ints)
         _need(what, len(x), 1, pool_int_count(code), len(ints), 0, len(fs))
         if self.int_words[self._slot(hs[0])]:

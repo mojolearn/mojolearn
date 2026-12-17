@@ -95,7 +95,7 @@ from autograd.session_ops_conv import (
 )
 from autograd.session_ops_pool import (
     OPS_POOL_MAX1D, OPS_POOL_AVG1D, OPS_POOL_MAX2D, OPS_POOL_AVG2D, OPS_POOL_MAX3D, OPS_POOL_AVG3D,
-    OPS_POOL_ADAPTIVE_AVG3D, OPS_POOL_ADAPTIVE_AVG, OPS_POOL_ADAPTIVE_MAX,
+    OPS_POOL_ADAPTIVE_AVG3D, OPS_POOL_ADAPTIVE_AVG, OPS_POOL_ADAPTIVE_MAX, OPS_POOL_INDICES,
 )
 from autograd.session_ops_extra import (
     OPS_SEQUENCE_MASK, OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_LOGSUMEXP, OPS_SOFT_CROSS_ENTROPY,
@@ -121,6 +121,7 @@ from autograd.tensor_ops import (
     TNS_CUMPROD, TNS_CUMMAX, TNS_CUMMIN, TNS_SCATTER_NONE, TNS_SCATTER_ADD, TNS_SCATTER_MUL, TNS_SCATTER_MAX,
     TNS_SCATTER_MIN, TNS_SCATTER_MEAN,
 )
+from autograd.tensor_ops import _reshape as _tns_reshape
 
 comptime _VP = UnsafePointer[SchemaValue, MutUntrackedOrigin]
 comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
@@ -792,8 +793,7 @@ def _pool_words(a: SessionArgs, n: Int, is_max: Bool) raises -> List[Int]:
         _append(words, _pool_axes(a, 2, n, "stride", 1))
     _append(words, _pool_axes(a, 3, n, "padding", 0))
     if is_max:
-        if a.truthy(6):
-            raise Error("ValueError: return_indices=True is not supported: a Session operation returns one tensor")
+        # return_indices (6) is read by the caller (_pool_with_indices); the words are the pool's either way
         _append(words, _pool_axes(a, 4, n, "dilation", 1))
         words.append(Int(a.truthy(5)))
     else:
@@ -1557,6 +1557,30 @@ def _tns_keep(a: SessionArgs, k: Int) raises -> Int:
     return -1 if a.nil(k) else a.flag(k, "keepdims")
 
 
+def _pool_with_indices[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, pool_code: Int, words: List[Int], mut sink: SessionSink,
+) raises:
+    """A max pool with return_indices=True (torch): the winners (OPS_POOL_INDICES, the pool's own kernel) as the
+    `indices` output, and the values gathered from x's (sample, channel) planes at them (OPS_GATHER_AXIS) as
+    `result`, so the gradient reaches the winners through the gather. Session ops only: a captured Program records
+    the same calls."""
+    var fs = List[Float32]()
+    var hs: List[Int] = [x]
+    var ints: List[Int] = [pool_code]
+    _append(ints, words)
+    var idx = s.op(OPS_POOL_INDICES, hs, ints, fs)
+    var xd = s.shape_nd(x)
+    var od = s.shape_nd(idx)
+    var planes = xd.d[0] * xd.d[1]
+    var xv = _tns_reshape(s, x, [xd.d[0], xd.d[1], xd.count() // planes])
+    var iv = _tns_reshape(s, idx, [xd.d[0], xd.d[1], od.count() // planes])
+    var gh: List[Int] = [xv, iv]
+    var gi: List[Int] = [2]
+    var g = s.op(OPS_GATHER_AXIS, gh, gi, fs)
+    sink.put_int(0, "result", _tns_reshape(s, g, od.dims()))
+    sink.put_int(1, "indices", idx)
+
+
 def tns_admit[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], op: Int, a: SessionArgs, mut sink: SessionSink,
 ) raises:
@@ -1890,6 +1914,9 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             elif act != "none":
                 raise Error("ValueError: activation must be None, 'relu', 'sigmoid', 'tanh' or 'softmax'")
             ints.append(activation)
+    elif op == _SOP_MAX_POOL2D and a.truthy(6):
+        _pool_with_indices(s, session_h(a, 0), OPS_POOL_MAX2D, _pool_words(a, 2, True), sink)
+        return True
     elif op == _SOP_MAX_POOL2D or op == _SOP_AVG_POOL2D:
         hs.append(session_h(a, 0))
         if _pool2d_plain_args(a, op == _SOP_MAX_POOL2D):
@@ -2220,6 +2247,10 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     elif op == _SOP_MAX_POOL1D or op == _SOP_AVG_POOL1D or op == _SOP_MAX_POOL3D or op == _SOP_AVG_POOL3D:
         var pool_max = op == _SOP_MAX_POOL1D or op == _SOP_MAX_POOL3D
         var pool_n = 1 if (op == _SOP_MAX_POOL1D or op == _SOP_AVG_POOL1D) else 3
+        if pool_max and a.truthy(6):
+            _pool_with_indices(s, a.integer(0, "input", 1), OPS_POOL_MAX1D if pool_n == 1 else OPS_POOL_MAX3D,
+                               _pool_words(a, pool_n, True), sink)
+            return True
         hs.append(a.integer(0, "input", 1))
         _append(ints, _pool_words(a, pool_n, pool_max))
         if pool_n == 1:
@@ -2230,10 +2261,12 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
           or op == _SOP_ADAPTIVE_MAX_POOL2D):
         var adapt_max = op == _SOP_ADAPTIVE_MAX_POOL1D or op == _SOP_ADAPTIVE_MAX_POOL2D
         var adapt_n = 2 if (op == _SOP_ADAPTIVE_AVG_POOL2D or op == _SOP_ADAPTIVE_MAX_POOL2D) else 1
-        hs.append(a.integer(0, "input", 1))
-        if adapt_max and a.truthy(2):
-            raise Error("ValueError: return_indices=True is not supported: a Session operation returns one tensor")
         var sizes = _adaptive_sizes(a, 1, adapt_n)
+        if adapt_max and a.truthy(2):
+            var aw: List[Int] = [adapt_n, sizes[0], sizes[1] if adapt_n == 2 else 0]
+            _pool_with_indices(s, a.integer(0, "input", 1), OPS_POOL_ADAPTIVE_MAX, aw, sink)
+            return True
+        hs.append(a.integer(0, "input", 1))
         ints.append(adapt_n)
         ints.append(sizes[0])
         ints.append(sizes[1] if adapt_n == 2 else 0)
