@@ -272,8 +272,6 @@ from core.member_sequence_steps import (
 from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
-# `member_host_no_method`: the caller's class (made_as) found by name, and the one query-less operation it names
-from core.member_schema_cache import schema_find_cached
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
@@ -2854,10 +2852,6 @@ def member_host_no_method(record: MemberSchemaRecord, operation: Int, query: Int
     ref e = schema_estimator_ref(record.index)[]
     var shown = record.user_class()
     var name = String("")
-    if record.made_as.byte_length() > 0:
-        var made = schema_find_cached(record.made_as)
-        if made >= 0:
-            name = _method_name_of(schema_estimator_ref(made)[], operation, query)
     var step = -1
     while query >= 0 and step <= 1 and name.byte_length() == 0:  # small-loop(the two directions)
         var i = record.index + step

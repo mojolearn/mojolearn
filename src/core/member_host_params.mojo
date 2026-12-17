@@ -1903,9 +1903,8 @@ def member_host_lend_specs(values: List[SchemaValue], holder: String):
 def member_host_class(record: MemberSchemaRecord) raises -> String:
     """The Python class name of a state made by name, loaded, cloned or handed out (decision (m): mojolearn_estimator_
     class; audit-a3-rust SN5, audit-a3-go SN1): its record's name. A state of mojolearn_member_new is refused in words
-    (it has no class). A state another class's construction made (`MemberSchemaRecord.made_as`: HostForest's saved
-    RandomForest* / ExtraTrees* state) answers that class, the class of the caller's object, so the state blob names
-    it and a load into it is not refused (core/member_meta_archive.mojo `meta_state_load`). Once per read."""
+    (it has no class). Once per read. (A state another class's construction made answered that class through
+    `MemberSchemaRecord.made_as` until HostForest, its one user, was deleted 2026-12-17.)"""
     if not record.named():
         raise Error("ValueError: mojolearn core C API: the state was made by mojolearn_member_new, not by name: it has no "
             + "class name (make it with mojolearn_estimator_new_named)")

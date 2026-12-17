@@ -472,9 +472,8 @@ def _entry(family: Int, handle: Int) raises -> MemberStatePtr:
 
 
 def _entry_read(e: SchemaEstimator, handle: Int) raises -> MemberStatePtr:
-    """The live state `handle` for an ATTRIBUTE READ naming class `e`: a state of `e`'s family, or a state another
-    class's construction made as `e` (HostForest's saved RandomForest* / ExtraTrees* state, whose record keeps
-    `made_as`; core/member_schema_state.mojo). The same table read as `_entry`, one family compare; a text compare only
+    """The live state `handle` for an ATTRIBUTE READ naming class `e`: a state of `e`'s family, or a state whose record
+    is of class `e` (`MemberSchemaRecord.is_class`; its `made_as` went with HostForest, 2026-12-17). The same table read as `_entry`, one family compare; a text compare only
     when the families differ; any other state, and a stale or made-up handle, refused in `_entry`'s words (the find's
     own words name no family: a dead handle's refusal stays the one `_entry` gave)."""
     try:
@@ -1567,7 +1566,7 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
         var text = String(error)
         var to = _marked_library(text)
         if to != 0:
-            # lane dev-cpu-audit: a kind that runs on the CPU column only (LanguageModelInference, HostGBDT: their
+            # lane dev-cpu-audit: a kind that runs on the CPU column only (none since 2026-12-17; device='cpu': their
             # route / NEW answer the device='cpu' words) asked of this GPU library with device None: the CPU library
             # makes it, as the old package did on the host images beside a GPU set; numeric_mode='identical' in the
             # params of a fast library: this column's identical library (refusal path only)
@@ -4455,7 +4454,7 @@ def _member_labels_restore_locked(family: Int, state: Int, labels: Int, count: I
 #|  * where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
 #|  * the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
 #|  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
-#|  * HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
+#|  * a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked.
 #|  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
 #|  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
 #|  * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
@@ -4499,7 +4498,7 @@ def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, stat
     `archive_model_load`: the one load tail, a construction by name, the blocks imported, the labels restored), made
     on `device` (as mojolearn_member_new); *family its member family, *state its handle (free it with
     mojolearn_member_free). The ONE way a saved model reaches the core from C (decision (k)): a saved forest a
-    Python HostForest reads loads here as its RandomForest* / ExtraTrees* state, on the CPU library."""
+    a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked."""
     if family == 0 or state == 0:
         return _arguments("mojolearn_model_load: family and state must not be NULL")
     if length < 0 or (length > 0 and bytes == 0):
@@ -5975,8 +5974,8 @@ comptime _FORWARD_WHOLE_IDENTICAL = -2
 
 def _host_only(devices: Int) -> Bool:
     """A schema `devices` word (bits 1 << DEVICE_*) naming the CPU column and no GPU one: a host-only class or
-    function (HostGBDT, LanguageModelInference, the host_* functions), which the old package ran on the CPU images
-    beside a GPU set (core/member_used.mojo: the `Host*` classes' route "host"). False in the CPU library."""
+    function (none since 2026-12-17, when HostGBDT, LanguageModelInference and the host_* functions were deleted: the
+    rule stays for any schema row that names the CPU alone). False in the CPU library."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     return devices != 0 and (devices & (1 << DEVICE_GPU)) == 0 and (devices & (1 << DEVICE_CPU)) != 0
@@ -6364,9 +6363,9 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
                 except:
                     pass
                 raise error^
-        # lane w110f-verify-c-interface (found by the verify at the C interface: HostForest's lane): *family is THE
+        # lane w110f-verify-c-interface (found by the verify at the C interface: the old HostForest lane): *family is THE
         # MADE STATE's family, the word every later call of the state names (`_entry` -> `member_state_at` refuses any
-        # other). A construction by name may mint another class's state (HostForest(estimator='RandomForestRegressor')
+        # other). A construction by name may mint another class's state (RandomForestRegressor.from_arrays
         # makes a RandomForest state, ensemble/host_forest_admit.mojo decision (k); the class's schema family is
         # EXTRA_TREES): it answered the CLASS's schema family, so a C caller's fit, predict and free of that state were
         # refused "state N is not a live ExtraTrees state" (core/member_state_ops.mojo `member_state_new_named` and the

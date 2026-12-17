@@ -7,7 +7,7 @@
  *
  * (class_weight='balanced' against its row weights, splitter='random' against its inner ExtraTrees estimator and
  * criterion='mse', apply's leaf ids and predict_with_leaves' leaves, get_depth / get_n_leaves, RandomTreesEmbedding's
- * one-hot transform, apply, fit_transform and sparse_output, HostForest / ImportedTreeModel by name: member cases
+ * one-hot transform, apply, fit_transform and sparse_output, <Class>.from_arrays / ImportedTreeModel by name: member cases
  * csmoke_c.p3trees_* of capi/tests/member_cases_csmoke_c.json; lane csmoke2-c, 2026-12-09.) What stays here, every
  * expectation a property or the Python door's own rule (file:line beside each):
  *   3. staged_predict / predict_with_leaves (ExtraTreesClassifier): the last staged prefix equals predict_with_leaves'
@@ -16,8 +16,9 @@
  *      IsolationForest(n_estimators=10)): (trees, ms >= 0), each word its own rule; inference_engine_ one of two texts
  *      (bindings/trees_public_forest_door.mojo `_engine`).
  *   6. DARTClassifier init_score_: one value for two classes (bindings/trees_public_dart_door.mojo:186).
- *   8. HostForest.from_file: a RandomForestClassifier / ExtraTreesRegressor file loads through mojolearn_model_load on
- *      the CPU (decision (k)) and predicts what the saved model predicts.
+ *   8. load_model(device='cpu') (was HostForest.from_file): a RandomForestClassifier / ExtraTreesRegressor file
+ *      loads through mojolearn_model_load on the CPU route (on a GPU library: forwarded to the CPU column's library)
+ *      and predicts what the saved model predicts, bit for bit.
  */
 #ifndef MOJOLEARN_SMOKE_P3TREES_H
 #define MOJOLEARN_SMOKE_P3TREES_H
@@ -66,11 +67,10 @@ static void p3trees_auxiliary_case(void) {
 /* (p3trees_loop_case: RandomForestRegressor / IsolationForest fit_loop_ and DARTClassifier init_score_: member case
    conv_b.p3trees_loop_case; lane conv-b) */
 
-/* HostForest.from_file from C (decision (k), capi/mojolearn_core.h mojolearn_model_load: "a forest file Python's
- * HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library"): the bytes a fitted
- * forest saves load on MOJOLEARN_DEVICE_CPU (HostForest predicts on the CPU) and predict what the saved model
- * predicts, bit for bit (Python's HostForest.predict / predict_proba: "the same values as the estimator's own",
- * bindings/mojolearn/_forest_host.py:208-223; identical mode: the same bits on every device) */
+/* load_model(device='cpu') from C (was HostForest.from_file, deleted 2026-12-17; capi/mojolearn_core.h
+ * mojolearn_model_load): the bytes a fitted forest saves load on MOJOLEARN_DEVICE_CPU, the CPU route (on a GPU library
+ * the C entry forwards it to the CPU column's library), and predict what the saved model predicts on this library's
+ * column, bit for bit (identical mode: the same bits on every device) */
 static void p3trees_host_forest_one(const char *est, int classifier) {
     int64_t family = -1, state = 0, family2 = -1, state2 = 0, length = 0;
     const char *k[2] = {"n_estimators", "random_state"};
@@ -100,7 +100,7 @@ static void p3trees_host_forest_one(const char *est, int classifier) {
         memset(b, 0, sizeof b);
         OK(p3trees_call(family, state, op, -1, a, cols, MOJOLEARN_DTYPE_F64));
         OK(p3trees_call(family2, state2, op, -1, b, cols, MOJOLEARN_DTYPE_F64));
-        CHECK(memcmp(a, b, sizeof a) == 0, "%s loaded from its file on the CPU (HostForest.from_file) predicts as the "
+        CHECK(memcmp(a, b, sizeof a) == 0, "%s loaded from its file on the CPU route (device='cpu') predicts as the "
               "saved model", est);
         OK(mojolearn_member_free(family2, state2));
     }

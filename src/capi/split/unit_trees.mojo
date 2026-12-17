@@ -125,7 +125,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
 
 def _refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
     if p3gbdt_route_serves(family):
-        return p3gbdt_route_refusal(family, kind, device, mode, vendor)  # the kind rule (HostGBDT on a GPU column)
+        return p3gbdt_route_refusal(family, kind, device, mode, vendor)  # (the HostGBDT kind rule went with HostGBDT, 2026-12-17)
     return String("")
 
 

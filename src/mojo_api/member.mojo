@@ -1439,7 +1439,7 @@ struct Member(Movable):
         _ = c.n
         self.state_family = Int(out[0])
         self.handle = Int(out[1])
-        # the state's OWN class (a named constructor answers the CONSTRUCTED class: HostForest's forest, from_config's)
+        # the state's OWN class (a named constructor answers the CONSTRUCTED class: a from_arrays forest, from_config's)
         self.class_bytes = _class_of(self.handle)
         self.held = List[MemberMatrix]()
         self.pins = List[ArcPointer[List[Float32]]]()

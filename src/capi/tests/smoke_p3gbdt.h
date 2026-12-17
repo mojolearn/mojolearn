@@ -12,7 +12,7 @@
  * S3 at their fit, OrderedRMSE without its permutation, ExperimentalTwoLevelFeatureFreq's sources=(1, 1) and
  * learning_rate='fast', R32 by a FLOAT, the tree inspection before the fit and the leaf counts after it,
  * predict_classes of an RMSE model, max_bin and n_estimators / iterations. What stays here:
- *   - the export-block walk and HostGBDT's exact copy of a fitted model (the C interface's export blocks);
+ *   - the export-block walk and GradientBoosting.from_text's exact copy of a fitted model (the C interface's export blocks);
  * (Lane cases2: predict_classes = argmax of predict_proba, the leaf values' count = the sum of the leaf counts, and the
  * three make-only constructions are member cases cases2_p3gbdt_* of form version 2.)
  * Expectations are the Python source's texts (file:line) or properties, never invented numbers.
@@ -91,10 +91,10 @@ static void *p3gbdt_block(int64_t family, int64_t state, int64_t block, int64_t 
     return words;
 }
 
-/* HostGBDT by name from a fitted GradientBoosting's own model text (block FAMILY, its byte count SCALARS[7]) and its
- * category map `map_text` (NULL: none): its predict equals the model's on the CPU column (HostGBDT is the CPU copy of
- * a saved model, bindings/mojolearn/_gbdt_host.py; the same entry's XG_PREDICT, core/member_route_rows_p3gbdt.mojo);
- * n_trees is the tree count. A GPU library refuses HostGBDT in words (its route row): the case is then skipped. */
+/* GradientBoosting.from_text (was HostGBDT, deleted 2026-12-17) by name from a fitted GradientBoosting's own model
+ * text (block FAMILY, its byte count SCALARS[7]) and its category map `map_text` (NULL: none): its predict equals the
+ * model's on this library's column, CPU or GPU (the booster's own predict; HostGBDT ran on the CPU only and a GPU
+ * library skipped this case); n_trees is the tree count. */
 static void p3gbdt_host_copy(int64_t family, int64_t state, const char *map_text, int64_t trees, int map_as_array,
                              const double *map_array, int64_t map_count) {
     int64_t n_words = 0, n_scalars = 0;
@@ -120,20 +120,17 @@ static void p3gbdt_host_copy(int64_t family, int64_t state, const char *map_text
     if (map_as_array) kinds[5] = map_as_array == 2 ? MOJOLEARN_VALUE_INTEGERS : MOJOLEARN_VALUE_ARRAY;
     int n = (map_text != NULL || map_as_array) ? 6 : 5;
     int64_t hfam = -1, host = 0;
-    int64_t rc = mojolearn_estimator_new_named("HostGBDT", n, keys, kinds, numbers, integers, texts, tuples, &hfam,
+    int64_t rc = mojolearn_estimator_new_named("GradientBoosting.from_text", n, keys, kinds, numbers, integers, texts, tuples, &hfam,
                                                &host);
     if (map_as_array == 1) {
         /* a map's keys are 64-bit words above 2**53 (gbdt/data/category_map.mojo THE KEY): a float64 array cannot
          * carry them; refused in words naming the text form, never rounded (core/gbdt_schema.mojo
          * `_category_map_words`) */
-        CHECK(rc != 0, "HostGBDT with a float64 category_map was not refused");
+        CHECK(rc != 0, "GradientBoosting.from_text with a float64 category_map was not refused");
         if (rc != 0)
-            CHECK(strstr(last_error(), "give category_map as text") != NULL
-                      || strstr(last_error(), "HostGBDT is CPU inference") != NULL,
-                  "HostGBDT map refusal: %s", last_error());
+            CHECK(strstr(last_error(), "give category_map as text") != NULL,
+                  "GradientBoosting.from_text map refusal: %s", last_error());
         if (rc == 0 && host != 0) OK(mojolearn_member_free(hfam, host));
-    } else if (rc != 0 && strstr(last_error(), "HostGBDT is CPU inference") != NULL) {
-        printf("capi_smoke: p3gbdt HostGBDT skipped on this GPU library: %s\n", last_error());
     } else {
         OK(rc);
         if (rc == 0 && host != 0) {
@@ -145,11 +142,11 @@ static void p3gbdt_host_copy(int64_t family, int64_t state, const char *map_text
                                      MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, b, P3GBDT_N, 1,
                                      MOJOLEARN_DTYPE_F64, 0, NULL));
             for (int i = 0; i < P3GBDT_N; i++)
-                CHECK(a[i] == b[i], "HostGBDT copy predicts %.17g, the model %.17g (row %d)", b[i], a[i], i);
+                CHECK(a[i] == b[i], "GradientBoosting.from_text copy predicts %.17g, the model %.17g (row %d)", b[i], a[i], i);
             int64_t r = 0, c = 0, t = -1, count = -1;
-            OK(mojolearn_estimator_attribute("HostGBDT", host, "n_trees", &count, (int64_t)sizeof count, -1, &r, &c,
-                                             &t));
-            CHECK(count == trees, "HostGBDT.n_trees = %lld, the model has %lld trees", (long long)count,
+            OK(mojolearn_estimator_attribute("GradientBoosting", host, "n_trees", &count, (int64_t)sizeof count, -1,
+                                             &r, &c, &t));
+            CHECK(count == trees, "GradientBoosting.from_text n_trees = %lld, the model has %lld trees", (long long)count,
                   (long long)trees);
             OK(mojolearn_member_free(hfam, host));
         }
@@ -214,7 +211,7 @@ static void smoke_p3gbdt(void) {
     for (int i = 0; i < P3GBDT_N; i++) targets[i] = (double)i;
     /* (ExperimentalTwoLevelFeatureFreq(sources=(0, 1)) constructing: member case cases2_p3gbdt_feature_freq_two_sources,
        lane cases2) */
-    /* audit lane AUDIT-P3-M-GBDT: HostGBDT's exact copy */
+    /* audit lane AUDIT-P3-M-GBDT: the exact copy (GradientBoosting.from_text, was HostGBDT) */
     p3gbdt_audit(targets);
     /* the other libraries' names (bindings/mojolearn/_boosting_param_names.py): eta accepted (max_bin and
        n_estimators / iterations refused are the member cases csmoke_b.p3gbdt_other_names_*). KEPT in C: `eta` is an

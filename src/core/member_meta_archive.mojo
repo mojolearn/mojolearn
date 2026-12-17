@@ -198,7 +198,6 @@ from core.archive_member_entry import archive_model_load_class
 from core.archive_member_entry import archive_model_save
 from core.member_host_door import member_host_clone
 from core.member_host_params import member_host_class
-from core.host_forest_words import host_forest_serves  # `meta_state_load`: a HostForest's blob (made_as)
 # lane w64-r-setparams: a state blob's newest named values given to the loaded state (`_saved_values_apply`)
 from core.member_host_params import member_host_set_params
 from core.member_host_params import member_host_pending_drop  # audit w80a-state: `_saved_values_apply`
@@ -232,9 +231,6 @@ comptime STATE_BLOB_VERSION = 1
 comptime STATE_VALUES_NONE = 0
 comptime STATE_VALUES_OWN = 1
 comptime STATE_VALUES_WAITING = 2
-#: the C API word of a state blob made and read inside one call (`meta_clone` of a state made as another class): the
-#: load compares it with the word the save wrote, nothing else reads it
-comptime _IN_PROCESS_ABI = -1
 #: Version 2 (lane meta-rest): a nested state of META_BLOCK_NESTED carries a mark (CHILD or FOREIGN) and a VALUE's
 #: marker 2 is a FOREIGN node (module note THE FOREIGN CHILD).
 #: Version 3: a fitted NAMED carries, after its LABELS, the dtype of the fit's numeric labels (`META_LABELS_DTYPE_FROM`):
@@ -599,7 +595,6 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     if dev == ARCHIVE_DEVICE_DEFAULT and (saved_device == ARCHIVE_DEVICE_GPU or saved_device == ARCHIVE_DEVICE_CPU):
         dev = saved_device
     var made = meta_model_load(inner, n, dev)
-    _made_as_saved_forest(made.record, name)  # a HostForest's blob names HostForest (one compare otherwise)
     if member_host_class(made.record) != name:
         var held = member_host_class(made.record)
         _free_made(made)
@@ -829,32 +824,11 @@ def meta_model_load_as(bytes: Int, length: Int, device: Int, expected: String) r
         made = archive_model_load_class(bytes, length, device, expected)
     if expected.byte_length() == 0:
         return made^
-    _made_as_saved_forest(made.record, expected)  # a forest file loaded into HostForest (one compare otherwise)
     var held = member_host_class(made.record)
     if held != expected:
         _free_made(made)
         raise _class_refusal(held, expected)
     return made^
-
-
-def _made_as_saved_forest(mut record: MemberSchemaRecord, name: String):
-    """A loaded state restored into class `name` that another class's construction made (`MemberSchemaRecord.made_as`):
-    only the saved-forest loader's class makes another class's state (core/host_forest_words.mojo
-    `host_forest_serves`: HostForest, whose state is the saved RandomForest* / ExtraTrees*), so a RandomForest* /
-    ExtraTrees* record restored into it is marked made as it; any other mismatch is left to the caller's class
-    refusal. One compare for a record of the class asked (every other load); a name lookup only on a mismatch."""
-    if not record.named() or record.name == name or record.made_as.byte_length() > 0:
-        return
-    if not (record.name.startswith("RandomForest") or record.name.startswith("ExtraTrees")):
-        return
-    var at = schema_find(name)
-    if at < 0:
-        return
-    try:
-        if host_forest_serves(schema_estimator_ref(at)[]):
-            record.made_as = name.copy()
-    except:
-        pass  # (the table read refused: left to the caller's class refusal)
 
 
 def _expect_class(held: String, expected: String) raises:
@@ -878,17 +852,6 @@ def meta_clone(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises 
     CURRENT settings (what scikit-learn's clone of the nested estimator object makes), its grid and folds; unfitted.
     Every other state: `member_host_clone` (unchanged: one compare chain more per clone). The CausalLM / parallel forms
     stay the C entry's (made by name again). Once per clone."""
-    if record.made_as.byte_length() > 0:  # (set only on a state made by name)
-        # a state another class's construction made (MemberSchemaRecord.made_as: HostForest, whose parameters ARE the
-        # saved trees): scikit-learn's clone makes that class again from its parameters, i.e. the same forest, so the
-        # clone is the state blob's copy (Python's deepcopy form; `meta_state_load` marks it made as HostForest
-        # again). It was an UNFITTED RandomForest* / ExtraTrees* of the saved settings, which no HostForest read
-        # serves. The blob is made and read in this call: its C API word only has to agree. Once per clone
-        var bytes = meta_state_bytes(plan, record, state, _IN_PROCESS_ABI)
-        var copied = meta_state_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT,
-                                     member_host_class(record), _IN_PROCESS_ABI)
-        _ = len(bytes)  # read in place by the load: alive past it
-        return copied^
     if not record.named():
         raise Error("ValueError: mojolearn core: a clone is made by the schema: make the state by name")
     if (plan.family != MEMBER_FAMILY_ENSEMBLE and len(record.grid_keys) == 0 and len(record.fold_train_ends) == 0
