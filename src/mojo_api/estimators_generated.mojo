@@ -938,7 +938,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 606374000824858998
+comptime MOJO_API_SCHEMA_HASH = 956269862765834048
 
 
 trait MojolearnModel:

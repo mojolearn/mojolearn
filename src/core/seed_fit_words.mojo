@@ -133,9 +133,11 @@ def seed_fit_one(ne: SchemaEstimator, keys: List[String], values: List[SchemaVal
     for k in range(len(given)):  # small-loop(the nested estimator's named values)
         if not seed_marked(given[k]):
             continue
+        var stream = Int(given[k].handles[0])  # (read once: the integer that replaces it names no stream)
         for i in range(len(streams)):  # small-loop(the streams of this fit: one or two)
-            if Int(given[k].handles[0]) == streams[i]:
+            if stream == streams[i]:
                 given[k] = SchemaValue(SCHEMA_VALUE_INT, 0.0, seeds[i], String(""))
+                break
     # the same estimator's own plan with these words: no route lookup inside a member's fit
     var packed = schema_words_staged_on(ne, keys, given)
     var unit = base.copy()

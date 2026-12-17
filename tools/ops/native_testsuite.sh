@@ -973,7 +973,9 @@ run)
             if [ "$trc" -ne 0 ] && ! grep -qE "^Summary \[" "$TS_LOG.$0"; then
                 echo "CRASHED $0 rc=$trc (alone, no summary)" > "$TS_LOG.$0.res"
             else
-                echo "alone $0 rc=$trc: $(grep -E "^ *(PASS|FAIL|SKIP) \[" "$TS_LOG.$0" | head -n 1 | sed "s/^ *//")" > "$TS_LOG.$0.res"
+                { echo "alone $0 rc=$trc: $(grep -E "^ *(PASS|FAIL) \[" "$TS_LOG.$0" | head -n 1 | sed "s/^ *//")"
+                  # (a failing one with its words: the skipped tests of --only were printed in their place, 2026-12-17)
+                  [ "$trc" -eq 0 ] || grep -A 4 -E "^ *FAIL \[" "$TS_LOG.$0" | tail -n +2 | cut -c1-600; } > "$TS_LOG.$0.res"
             fi' {}
         while read -r t; do cat "$log.$t.res" >> "$log"; rm -f "$log.$t" "$log.$t.res"; done < "$log.tests"
         # a check whose main() runs plain functions (no TestSuite) lists no tests: nothing ran alone, so no order

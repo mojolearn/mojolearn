@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 606374000824858998;
+pub const SCHEMA_HASH: i64 = 956269862765834048;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -23717,7 +23717,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__MISH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (the (in, out) layout of `linear`, the transpose of torch's), attention per head with an optional `attn_mask`, causal mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p` while training, and the output projection. `value` may be another tensor than `key`, of the key's shape (query itself is the key for self-attention).Returns a new (batch, L, embed_dim) tensor.
+    /// Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (the (in, out) layout of `linear`, the transpose of torch's), attention per head with an optional `attn_mask`, causal mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p` while training, and the output projection. `value` may be another tensor than `key`, of the key's shape (query itself is the key for self-attention). Returns a new (batch, L, embed_dim) tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.

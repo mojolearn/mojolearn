@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 606374000824858998
+const schemaHash int64 = 956269862765834048
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -44255,7 +44255,7 @@ var sessionMultiHeadAttentionMethod = &methodInfo{name: "multi_head_attention", 
 // of `linear`, the transpose of torch's), attention per head with an optional `attn_mask`, causal
 // mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p`
 // while training, and the output projection. `value` may be another tensor than `key`, of the key's
-// shape (query itself is the key for self-attention).Returns a new (batch, L, embed_dim) tensor.
+// shape (query itself is the key for self-attention). Returns a new (batch, L, embed_dim) tensor.
 //
 // Keyword options (Keyword(name, value)):
 //   - query: The queries, a (batch, L, embed_dim) tensor of this session (required).
