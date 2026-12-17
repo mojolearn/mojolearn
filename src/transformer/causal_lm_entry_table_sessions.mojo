@@ -47,7 +47,7 @@ comptime CAUSAL_SESSION_DECODE_CLOSE = 5      # words [h]: close and release the
 comptime CAUSAL_SESSION_LM_CREATE = 6         # no words -> handle
 comptime CAUSAL_SESSION_LM_OPEN = 7           # a: [embed, norm, head]; words [h, B, V, D]; floats [eps]
 comptime CAUSAL_SESSION_LM_OPEN15 = 8         # a: [embed, norm, hi, lo, exponents]; words [h, B, V, D]; floats [eps]
-comptime CAUSAL_SESSION_LM_RUN = 9            # a: [ids, ids_out, logits or 0]; words [h, n, layer handles..., L, steps, cached]
+# 9: retired 2026-12-16 (LM_RUN, the fixed-length greedy resident run: no product caller); refused as unknown.
 comptime CAUSAL_SESSION_LM_FORWARD = 10       # a: [ids, logits]; words [h, n, layer handles..., L]
 comptime CAUSAL_SESSION_LM_CLOSE = 11         # words [h]: close and release the handle
 comptime CAUSAL_SESSION_PROGRAM_READ = 12     # a: read descriptor; words [h or 0, out, capacity, p...]; floats f -> handle

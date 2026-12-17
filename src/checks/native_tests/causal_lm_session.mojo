@@ -8,8 +8,9 @@ The publications `_mojolearn_transformer` and `_mojolearn_mamba` make at
 module init (`publish_causal_transformer_device`,
 `publish_causal_mamba_device`), repeated as a second init repeats them; then
 one case per session-table operation (CREATE, OPEN, OPEN15, EXPORT, LOAD,
-CLOSE of the layer decode session; CREATE, OPEN, OPEN15, RUN, FORWARD, CLOSE
-of the model session; PROGRAM_READ and PROGRAM_RELEASE), the Mamba entry's
+CLOSE of the layer decode session; CREATE, OPEN, OPEN15, FORWARD, CLOSE
+of the model session, and the retired operation 9 refused as unknown;
+PROGRAM_READ and PROGRAM_RELEASE), the Mamba entry's
 program-only refusal, and the handle owner's close. Each case proves the
 published pointer is the image's session dispatch on a registry handle: a
 returned handle, the dispatch's own refusal text for a closed or malformed
@@ -39,7 +40,6 @@ from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_LM_CREATE,
     CAUSAL_SESSION_LM_OPEN,
     CAUSAL_SESSION_LM_OPEN15,
-    CAUSAL_SESSION_LM_RUN,
     CAUSAL_SESSION_LM_FORWARD,
     CAUSAL_SESSION_LM_CLOSE,
     CAUSAL_SESSION_PROGRAM_READ,
@@ -151,13 +151,11 @@ def run_case(unit: Int) raises:
         _expect(CAUSAL_SESSION_LM_OPEN15, [1, 1, 1], [h, 1, 1, 1], [1e-5], "causal lm session open: invalid descriptor")
         _ = _t(CAUSAL_SESSION_LM_CLOSE, none, [h], nof)
     elif unit == 9:
-        # LM_RUN on a closed model session: the grouped reservation refuses
-        # and releases nothing it did not reserve.
+        # Operation 9 (LM_RUN, the fixed-length greedy resident run) is retired: refused as unknown, the session
+        # untouched (it still closes).
         var h = _lm()
         var layer = _decode()
-        _expect(CAUSAL_SESSION_LM_RUN, [1, 1, 0], [h, 1, layer, 1, 1, 0], nof,
-            "causal lm session: busy, not open or lost after a failed call")
-        _expect(CAUSAL_SESSION_LM_RUN, [1, 1, 0], [h, 2, layer], nof, "causal lm resident: invalid layer handle span")
+        _expect(9, [1, 1, 0], [h, 1, layer, 1, 1, 0], nof, "causal lm sessions: unknown operation")
         _ = _t(CAUSAL_SESSION_DECODE_CLOSE, none, [layer], nof)
         _ = _t(CAUSAL_SESSION_LM_CLOSE, none, [h], nof)
     elif unit == 10:
