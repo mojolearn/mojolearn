@@ -51,6 +51,7 @@ from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_cal
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.checked_size import checked_add, checked_mul  # lane w461 (safe input): the table's counts cannot wrap
 from core.category_map import (
     CategoryKeyPtr,
     CategoryF32Ptr,
@@ -289,6 +290,13 @@ def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, st
     workers; the first row refused in each role (the old door read in row order, so the lowest row wins)."""
     if n <= 0:
         return _Fail(0, -1, 0, -1, False)
+    if tags == 0 or values == 0 or offsets == 0:
+        # lane w461 (safe input): a cells piece of rows lends its tags, words and offsets (every adapter does); a NULL
+        # among them is the piece's malformed-descriptor refusal (`bad`), once per piece, before any row is read
+        return _Fail(0, -1, 0, -1, True)
+    # lane w461: NULL text bytes hold only empty text cells: tested in the text branch with the offsets compare it
+    # already makes (one more Bool test a text cell on the served path), since a cell's span is known only at its row
+    var no_text = text == 0
     var units = max(1, host_predict_task_count_work(n, n * 8))
     var chunk = host_predict_chunk(n, units)
     # per task: number row, number why, key row, key why, bad
@@ -302,7 +310,7 @@ def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, st
     var kp = CategoryKeyPtr(unsafe_from_address=keys)
     var nan = _f32_nan()
 
-    def cells_task(unit: Int) {imm chunk, imm n, imm tp, imm ip, imm up, imm op, imm text, imm dp, imm stride, imm kp, imm fp, imm nan}:
+    def cells_task(unit: Int) {imm chunk, imm n, imm tp, imm ip, imm up, imm op, imm text, imm dp, imm stride, imm kp, imm fp, imm nan, imm no_text}:
         var base = unit * 5
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
             var tag = Int(tp[r])
@@ -324,7 +332,7 @@ def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, st
             elif tag == TABLE_CELL_TEXT:
                 var lo = Int(op[r])
                 var hi = Int(op[r + 1])
-                if lo < 0 or hi < lo:
+                if lo < 0 or hi < lo or (no_text and hi != lo):
                     fp[base + 4] = 1
                 elif text_utf8_first_invalid(text + lo, hi - lo) >= 0:
                     # THE TEXT RULE AT ADMISSION (core/text_utf8.mojo): a cell's text is checked as UTF-8 once, here,
@@ -470,13 +478,30 @@ def _format_index(address: Int, mut signed: Bool) -> Int:
     return 0
 
 
+def _arrow_span(offset: Int, n: Int) raises:
+    """Lane w461 (safe input): an Arrow array's slots `offset` .. `offset + n` (and the offsets buffer's slot past
+    them), as byte offsets of at most 8-byte items, cannot wrap; `offset` and `n` are >= 0 here. Once per piece or
+    dictionary, before any element is read; the rows then read freely."""
+    _ = checked_mul(checked_add(checked_add(offset, n, "an Arrow array's offset + length"), 1,
+                                "an Arrow array's offset + length"), 8, "an Arrow array's byte offsets")
+
+
+def _arrow_buffers(a: _I64P, what: String) raises -> _I64P:
+    """Lane w461 (safe input): an ArrowArray's buffers array (its address word), refused when NULL (was read as an
+    address). Once per piece or dictionary."""
+    var at = Int(a[_ARRAY_BUFFERS])
+    if at == 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow array whose buffers are NULL")
+    return _I64P(unsafe_from_address=at)
+
+
 def _arrow_text_buffers(array: Int, what: String, mut validity: Int, mut offsets: Int, mut data: Int) raises:
     """The three buffers of a string / large_string ArrowArray (the old door's `_text_buffers`, its words)."""
     var a = _I64P(unsafe_from_address=array)
     if Int(a[_ARRAY_N_BUFFERS]) != 3:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow string array with "
                     + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (3 expected)")
-    var buffers = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
+    var buffers = _arrow_buffers(a, what)
     validity = Int(buffers[0])
     offsets = Int(buffers[1])
     data = Int(buffers[2])
@@ -573,6 +598,7 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
     if rows != n:
         raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(rows)
                     + " rows where its piece says " + String(n))
+    _arrow_span(offset, n)  # lane w461: once per piece
     var width = 0
     var kind = _arrow_number_kind(schema, width)
     if Int(s[_SCHEMA_DICTIONARY]) != 0:
@@ -585,7 +611,7 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
         if Int(a[_ARRAY_N_BUFFERS]) != 2:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
                         + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-        var index_buffers = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
+        var index_buffers = _arrow_buffers(a, what)
         var index_validity = Int(index_buffers[0])
         var indices = Int(index_buffers[1])
         if indices == 0 and n > 0:
@@ -599,10 +625,11 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
         var dict_offset = Int(da[_ARRAY_OFFSET])
         if dict_rows < 0 or dict_offset < 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
+        _arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
         if Int(da[_ARRAY_N_BUFFERS]) != 2:
             raise Error("TypeError: mojolearn: " + what + " dictionary is an Arrow number array with "
                         + String(Int(da[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-        var dict_buffers = _I64P(unsafe_from_address=Int(da[_ARRAY_BUFFERS]))
+        var dict_buffers = _arrow_buffers(da, what)
         var dict_validity = Int(dict_buffers[0])
         var dict_values = Int(dict_buffers[1])
         if dict_values == 0 and dict_rows > 0:
@@ -622,7 +649,7 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
     if Int(a[_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow number array with "
                     + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-    var buffers = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
+    var buffers = _arrow_buffers(a, what)
     var validity = Int(buffers[0])
     var values = Int(buffers[1])
     if values == 0 and n > 0:
@@ -716,6 +743,7 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
     if rows != n:
         raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(rows)
                     + " rows where its piece says " + String(n))
+    _arrow_span(offset, n)  # lane w461: once per piece
     var kp = CategoryKeyPtr(unsafe_from_address=keys)
     var wide = False
     var validity = 0
@@ -750,7 +778,7 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
     if Int(a[_ARRAY_N_BUFFERS]) != 2:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
                     + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
-    var ab = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
+    var ab = _arrow_buffers(a, what)
     validity = Int(ab[0])
     var indices = Int(ab[1])
     if indices == 0 and rows > 0:
@@ -764,6 +792,7 @@ def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: In
     var dict_offset = Int(da[_ARRAY_OFFSET])
     if dict_rows < 0 or dict_offset < 0:
         raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
+    _arrow_span(dict_offset, dict_rows)  # lane w461: once per dictionary
     var dict_validity = 0
     var dict_offsets = 0
     var dict_data = 0
@@ -795,6 +824,11 @@ def _fixed_text(name: String, piece: _I64P, n: Int, first: Int, feature: Int, ds
                     + String(itemsize) + "-byte cells at address " + String(base))
     if n <= 0:
         return _Fail(0, -1, 0, -1, False)
+    # lane w461 (safe input): the last row's byte offset, and the n cells' bytes (which bound the reader's work count
+    # and its scratch, a cell's bytes for each of at most n workers: category_fixed_text), cannot wrap; once per
+    # piece, the rows then read freely
+    _ = checked_mul(n, row_stride if row_stride >= 0 else -row_stride, "a fixed-width text column's row offsets")
+    _ = checked_mul(n, itemsize, "a fixed-width text column's bytes")
     var key_slot = List[Int](length=1, fill=0)
     var number_slot = List[Int](length=1, fill=-1)
     var values = List[Float32](length=n, fill=_f32_nan())
@@ -864,6 +898,11 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
                     + " codes where its piece says " + String(n))
     var codes = Int(cw[0])
     var code_stride = Int(cw[14])
+    # lane w461 (safe input): codes lent for n rows are not NULL, and the last row's byte offset cannot wrap (once
+    # per piece; the rows then read freely)
+    if codes == 0 and n > 0:
+        raise Error("ValueError: mojolearn core: " + what + ": a Categorical of " + String(n) + " codes at NULL")
+    _ = checked_mul(n, code_stride if code_stride >= 0 else -code_stride, "a Categorical's code offsets")
     var cat_pieces = Int(piece[5])
     var cat_count = Int(piece[10])
     if cat_count < 0 or (cat_count > 0 and cat_pieces == 0):
@@ -874,7 +913,7 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
         var rows = Int(_piece_at(cat_pieces, c)[2])
         if rows < 0:
             raise Error("ValueError: mojolearn core: " + what + ": a categories piece of " + String(rows) + " rows")
-        k += rows
+        k = checked_add(k, rows, "a Categorical's categories")  # lane w461: once per categories piece
     var cat_keys = List[UInt64](length=max(k, 1), fill=UInt64(0))
     var cat_values = List[Float32](length=max(k, 1), fill=_f32_nan())
     var ck = Int(cat_keys.unsafe_ptr())
@@ -893,7 +932,7 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
             var got = _cells(Int(cp[4]), Int(cp[5]), Int(cp[6]), Int(cp[7]), rows, value_at, 1, key_at)
             if got.bad:
                 raise Error("ValueError: mojolearn core: " + what + " categories: a cell's tag is not a "
-                            + "MOJOLEARN_CELL_* word, or its text offsets run backwards")
+                            + "MOJOLEARN_CELL_* word, its text offsets run backwards, or a buffer it needs is NULL")
             if out.num_why == 0 and got.num_why != 0:
                 out.num_why = got.num_why
                 out.num_row = got.num_row + at
@@ -958,7 +997,9 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
         if feature < 0 or feature >= cols or piece_rows < 0:
             raise Error("ValueError: mojolearn core: " + name + ": piece " + String(p) + " fills column " + String(feature)
                         + " with " + String(piece_rows) + " rows of a table of " + String(cols) + " columns")
-        covered[feature] += piece_rows
+        # lane w461 (safe input): the pieces' rows of one column cannot wrap to the table's rows (huge pieces did, and
+        # then wrote past the dense X); one add per piece, as before
+        covered[feature] = checked_add(covered[feature], piece_rows, "a table column's piece rows")
         var number_width = 0
         if kind != TABLE_COLUMN_NUMBERS and not (kind == TABLE_COLUMN_ARROW
                                                  and _arrow_number_kind(Int(w[5]), number_width) != 0):
@@ -977,10 +1018,13 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
             keyed += 1
     # one block: the dense float32 X (two values a word), the keys, the info rows; every dense cell is written by
     # its piece (the coverage check above), so no zero-fill pass
-    var dense_words = (rows * cols + 1) // 2
-    var key_words = keyed * rows
-    var info_words = keyed * TABLE_INFO_WORDS
-    held = List[UInt64](unsafe_uninit_length=max(dense_words + key_words + info_words, 1))
+    # lane w461 (safe input): the block's three sizes and their bytes cannot wrap (once per table)
+    var dense_words = checked_add(checked_mul(rows, cols, "a table's rows x columns"), 1, "a table's rows x columns") // 2
+    var key_words = checked_mul(keyed, rows, "a table's keyed rows")
+    var info_words = keyed * TABLE_INFO_WORDS  # (keyed <= cols, a small count)
+    var block_words = checked_add(checked_add(dense_words, key_words, "a table's words"), info_words, "a table's words")
+    _ = checked_mul(block_words, 8, "a table's bytes")
+    held = List[UInt64](unsafe_uninit_length=max(block_words, 1))
     var dense = Int(held.unsafe_ptr())
     var keys = dense + 8 * dense_words
     var info = keys + 8 * key_words
@@ -1009,7 +1053,7 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
             got = _cells(Int(w[4]), Int(w[5]), Int(w[6]), Int(w[7]), n, dst, cols, kdst)
             if got.bad:
                 raise Error("ValueError: mojolearn core: " + name + " column " + String(feature) + ": a cell's tag "
-                            + "is not a MOJOLEARN_CELL_* word, or its text offsets run backwards")
+                            + "is not a MOJOLEARN_CELL_* word, its text offsets run backwards, or a buffer it needs is NULL")
             if got.num_why == TABLE_WHY_OVERFLOW and got.key_why == TABLE_WHY_OVERFLOW:
                 # an integer outside int64 is refused in either role (the old door's PyLong read), where it is
                 raise Error(table_refusal(name, TABLE_WHY_OVERFLOW, got.num_row + s, TABLE_WHERE_CELL, feature))
