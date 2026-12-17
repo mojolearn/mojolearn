@@ -794,61 +794,61 @@ def fused_attention_arm_parse(name: String) raises -> Int:
     comptime grid32 = ATTN_ARM_FWD_GRID | ATTN_ARM_FROWS32
     if (arm & ATTN_ARM_BWD_ZTILED) != 0 and (arm & tiled_stash) != tiled_stash:
         raise Error(
-            "attention arm '" + name + "': _ztiled (DEVIATION 2528) needs the"
+            "attention arm '" + name + "': _ztiled needs the"
             + " tiled stash backward (bwd_stash_tiled or stash_tiled)"
         )
     if (arm & (ATTN_ARM_ZROWS32 | ATTN_ARM_ZROWS64)) != 0 and (arm & ATTN_ARM_BWD_ZTILED) == 0:
         raise Error(
             "attention arm '" + name + "': _r32 / _r64 set the rows of"
-            + " DEVIATION 2528 and need _ztiled"
+            + " the tiled zdot kernel and need _ztiled"
         )
     if (arm & ATTN_ARM_FWD_GRID) != 0 and (arm & ATTN_ARM_FWD_SSTASH) == 0:
         raise Error(
-            "attention arm '" + name + "': _fgrid (DEVIATION 2531) is a copy"
+            "attention arm '" + name + "': _fgrid is a copy"
             + " of the forward score stash and needs it (fwd_sstash, stash or"
             + " stash_tiled)"
         )
     if (arm & (ATTN_ARM_FROWS32 | ATTN_ARM_FROWS64)) != 0 and (arm & ATTN_ARM_FWD_GRID) == 0:
         raise Error(
             "attention arm '" + name + "': the forward rows knobs set the rows"
-            + " of DEVIATION 2531 and need _fgrid"
+            + " of the forward grid kernel and need _fgrid"
         )
     if (arm & ATTN_ARM_FWD_QRES) != 0 and (arm & grid32) != grid32:
         raise Error(
-            "attention arm '" + name + "': _qres (DEVIATION 2530) is built at"
+            "attention arm '" + name + "': _qres is built at"
             + " 32 rows per block only and needs _fgrid_r32"
         )
     if (arm & ATTN_ARM_PREFLUSH) != 0:
         if (arm & ATTN_ARM_BWD_STASH) != 0 and (arm & ATTN_ARM_BWD_TILED) == 0:
             raise Error(
-                "attention arm '" + name + "': _pf (DEVIATION 2533) has no"
-                + " preflushed copy of the 2525 non-tiled stash backward; use"
+                "attention arm '" + name + "': _pf has no"
+                + " preflushed copy of the non-tiled stash backward; use"
                 + " bwd_stash_tiled or stash_tiled"
             )
         if (arm & (ATTN_ARM_FWD_SSTASH | ATTN_ARM_BWD_STASH)) == 0:
             raise Error(
-                "attention arm '" + name + "': _pf (DEVIATION 2533) needs a"
+                "attention arm '" + name + "': _pf needs a"
                 + " stash kernel to act on (fwd_sstash, bwd_stash_tiled or"
                 + " stash_tiled)"
             )
     if (arm & (ATTN_ARM_KVROWS32 | ATTN_ARM_KVROWS64)) != 0 and (arm & ATTN_ARM_BWD_KVGRID) == 0:
         raise Error(
             "attention arm '" + name + "': the dk/dv keys knobs set the keys"
-            + " per block of DEVIATION 2597 and need _kvgrid"
+            + " per block of the dk/dv grid fold and need _kvgrid"
         )
     if (arm & ATTN_ARM_KV_BITS) != 0:
         if (arm & tiled_stash) != tiled_stash or (arm & ATTN_ARM_PREFLUSH) == 0:
             raise Error(
-                "attention arm '" + name + "': _kvrecompute (DEVIATION 2596),"
-                + " _kvgrid and _kvsplit (DEVIATION 2597) replace the dk/dv"
+                "attention arm '" + name + "': _kvrecompute,"
+                + " _kvgrid and _kvsplit replace the dk/dv"
                 + " fold of the preflushed tiled stash backward and need it"
                 + " (bwd_stash_tiled or stash_tiled, with _pf)"
             )
         if (arm & ATTN_ARM_BWD_ZTILED) != 0:
             raise Error(
                 "attention arm '" + name + "': _kvrecompute, _kvgrid and"
-                + " _kvsplit do not compose with _ztiled (DEVIATION 2528"
-                + " launches its own dq and dk/dv folds)"
+                + " _kvsplit do not compose with _ztiled (it launches its"
+                + " own dq and dk/dv folds)"
             )
         if (arm & ATTN_ARM_BWD_KVRECOMPUTE) != 0 and (arm & (ATTN_ARM_BWD_KVGRID | ATTN_ARM_BWD_KVSPLIT)) != 0:
             raise Error(
@@ -859,14 +859,14 @@ def fused_attention_arm_parse(name: String) raises -> Int:
     if (arm & ATTN_ARM_ZSCHED_BITS) != 0:
         if (arm & tiled_stash) != tiled_stash or (arm & ATTN_ARM_PREFLUSH) == 0:
             raise Error(
-                "attention arm '" + name + "': _zdefer and _zlag (DEVIATION 2598)"
+                "attention arm '" + name + "': _zdefer and _zlag"
                 + " reschedule the zdot kernel of the preflushed tiled stash"
                 + " backward and need it (bwd_stash_tiled or stash_tiled, with _pf)"
             )
         if (arm & ATTN_ARM_BWD_ZTILED) != 0:
             raise Error(
                 "attention arm '" + name + "': _zdefer and _zlag do not compose"
-                + " with _ztiled (DEVIATION 2528 replaces the zdot kernel they"
+                + " with _ztiled (it replaces the zdot kernel they"
                 + " reschedule)"
             )
         if (arm & ATTN_ARM_ZSCHED_BITS) == ATTN_ARM_ZSCHED_BITS:
@@ -881,13 +881,13 @@ def fused_attention_arm_parse(name: String) raises -> Int:
         )
         if (arm & ATTN_ARM_BWD_ESTASH) == 0:
             raise Error(
-                "attention arm '" + name + "': the _estash_dres bit (DEVIATION"
-                + " 2651) is a variant of _estash (DEVIATION 2650) and names no"
+                "attention arm '" + name + "': the _estash_dres bit"
+                + " is a variant of _estash and names no"
                 + " arm by itself"
             )
         if (arm & estash_needs) != estash_needs:
             raise Error(
-                "attention arm '" + name + "': _estash (DEVIATION 2650) reads"
+                "attention arm '" + name + "': _estash reads"
                 + " the exp stash the stash_tiled_fgrid_r32_qres_pf forward"
                 + " keeps and folds dk/dv with _kvgrid; it needs stash_tiled"
                 + " with _fgrid_r32, _qres, _pf and _kvgrid"
@@ -903,7 +903,7 @@ def fused_attention_arm_parse(name: String) raises -> Int:
         comptime bswz_needs = ATTN_ARM_BWD_ESTASH | ATTN_ARM_BWD_KVGRID
         if (arm & bswz_needs) != bswz_needs:
             raise Error(
-                "attention arm '" + name + "': _bswz (DEVIATION 2900) is the"
+                "attention arm '" + name + "': _bswz is the"
                 + " block-index map of the four kernels the estash arm runs"
                 + " and needs _estash with _kvgrid"
             )
@@ -8694,7 +8694,7 @@ def _launch_bwd_stash_zdq_pf[HD: Int](
     else:
         if zsched != 0:
             raise Error(
-                "fused attention: the DEVIATION 2598 zdot schedule copies are"
+                "fused attention: the _zdefer / _zlag zdot schedule copies are"
                 " compiled on a -D MOJOLEARN_ATTN_ARM_TRIAL=1 build only"
             )
     if not zsched_launched:
@@ -8953,7 +8953,7 @@ def _launch_bwd_stash_tiled_kv[HD: Int, BJ: Int, SPLIT: Bool](
                 _attn_tick(ctx, on, tk, "bwd_kvsplit_dv_pf")
             else:
                 raise Error(
-                    "fused attention: the DEVIATION 2597 sabotage_kv"
+                    "fused attention: the dk/dv grid fold's sabotage_kv"
                     " instantiations are compiled on a"
                     " -D MOJOLEARN_ATTN_ARM_TRIAL=1 build only"
                 )
@@ -8989,7 +8989,7 @@ def _launch_bwd_stash_tiled_kv[HD: Int, BJ: Int, SPLIT: Bool](
                 )
             else:
                 raise Error(
-                    "fused attention: the DEVIATION 2597 sabotage_kv"
+                    "fused attention: the dk/dv grid fold's sabotage_kv"
                     " instantiations are compiled on a"
                     " -D MOJOLEARN_ATTN_ARM_TRIAL=1 build only"
                 )
