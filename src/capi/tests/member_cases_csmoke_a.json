@@ -3111,9 +3111,9 @@
         "expect": [{"of": "shap_values", "shape": [8, 2]},
                    {"of": "shap_values", "same_as": "$sv_plain", "tolerance": 1e-5}]}
      ]},
-    {"name": "tree_explainer_no_data_host_forest_node_counts", "fixture": "HostForest made from its arrays WITH the optional n_node_samples (ensemble/host_forest_admit.mojo host_forest_new_named THE NODE COUNTS): the stump of host_forest_attributes_random_forest (x0 <= 0.5 predicts 1.0, else 2.0) with node counts 4, 1, 3. TreeExplainer made over it without data reads them as its covers: expected_value = (1 x 1.0 + 3 x 2.0) / 4 = 1.75 and, the one split being on x0, a row's value for x0 is its prediction minus that (-0.75 at x0 = 0, 0.25 at x0 = 1) and 0 for the two unused features; every number is exact in float32 (tolerance 1e-6)",
+    {"name": "tree_explainer_no_data_host_forest_node_counts", "fixture": "RandomForestRegressor.from_arrays (was HostForest) WITH the optional n_node_samples (ensemble/host_forest_admit.mojo host_forest_new_named THE NODE COUNTS): the stump of host_forest_attributes_random_forest (x0 <= 0.5 predicts 1.0, else 2.0) with node counts 4, 1, 3. TreeExplainer made over it without data reads them as its covers: expected_value = (1 x 1.0 + 3 x 2.0) / 4 = 1.75 and, the one split being on x0, a row's value for x0 is its prediction minus that (-0.75 at x0 = 0, 0.25 at x0 = 1) and 0 for the two unused features; every number is exact in float32 (tolerance 1e-6)",
      "calls": [
-       {"make": {"estimator": "HostForest", "construct": [{"param": "estimator", "kind": "str", "value": "RandomForestRegressor"},
+       {"make": {"estimator": "RandomForestRegressor.from_arrays", "construct": [
                    {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
                    {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
                    {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},
@@ -3127,19 +3127,19 @@
      ]},
     {"name": "tree_explainer_no_data_host_forest_without_counts_refused", "fixture": "The same stump made WITHOUT n_node_samples holds no node counts, so TreeExplainer made over it without data is refused in words that name the argument (xtrees/explain_member.mojo _NO_COUNTS); a wrong-length n_node_samples, and one whose split node is not its two children's sum, are refused at the construction",
      "calls": [
-       {"make": {"estimator": "HostForest", "construct": [{"param": "estimator", "kind": "str", "value": "RandomForestRegressor"},
+       {"make": {"estimator": "RandomForestRegressor.from_arrays", "construct": [
                    {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
                    {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
                    {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},
                    {"param": "n_trees", "kind": "int", "value": 1}, {"param": "num_outputs", "kind": "int", "value": 1}]}, "as": "$hf"},
-       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$hf"}]}, "as": "$ex", "refusal": {"contains": "a HostForest made from arrays without the n_node_samples argument"}},
-       {"make": {"estimator": "HostForest", "construct": [{"param": "estimator", "kind": "str", "value": "RandomForestRegressor"},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$hf"}]}, "as": "$ex", "refusal": {"contains": "it was made by from_arrays without the n_node_samples argument"}},
+       {"make": {"estimator": "RandomForestRegressor.from_arrays", "construct": [
                    {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
                    {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
                    {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},
                    {"param": "n_trees", "kind": "int", "value": 1}, {"param": "num_outputs", "kind": "int", "value": 1},
                    {"param": "n_node_samples", "kind": "array", "value": [4, 1]}]}, "as": "$short", "refusal": {"contains": "n_node_samples must hold one value per node (3), got 2"}},
-       {"make": {"estimator": "HostForest", "construct": [{"param": "estimator", "kind": "str", "value": "RandomForestRegressor"},
+       {"make": {"estimator": "RandomForestRegressor.from_arrays", "construct": [
                    {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
                    {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
                    {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},

@@ -2004,7 +2004,7 @@ static void restore_case(void) {
 #include "smoke_p3save.h"
 /* lane M-PREP: the label transformers, MultiLabelBinarizer, Scrublet */
 #include "smoke_p3prep.h"
-/* lane M-GBDT: the GBDT validator, predict_classes, leaf inspections, HostGBDT */
+/* lane M-GBDT: the GBDT validator, predict_classes, leaf inspections, GradientBoosting.from_text (was HostGBDT) */
 #include "smoke_p3gbdt.h"
 /* lane N-SPLIT: the splitters (family 57) */
 #include "smoke_p3split.h"

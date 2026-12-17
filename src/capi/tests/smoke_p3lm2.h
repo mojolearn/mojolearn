@@ -17,8 +17,8 @@
  *   4. export_state's parameters equal parameters_; mojolearn_model_save -> mojolearn_model_load gives a trainer with
  *      the same digest_ and training_digest_, and one more train_step on both gives the same digests again (the
  *      deciding property: a checkpoint loads and continues to the same digest).
- *   5. the CPU library: LanguageModelInference from export_state's parameters answers logits with the trainer's bits
- *      and the trainer's digest_ (the documented equality); a GPU library refuses it naming the CPU library.
+ *   5. SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference, CPU only) from export_state's
+ *      parameters answers logits with the trainer's bits and the trainer's digest_, on every column.
  *   6. refusals in the door's words: float32 ids, an id outside the vocabulary, step_result='lean' with
  *      resident=False.
  */
@@ -135,7 +135,7 @@ static int64_t lm2b_load(int64_t family, int64_t state, const char *est, int64_t
     return mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
                                        MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
                                        NULL, NULL, n, keys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL,
-                                       lm2_query(est, "load_parameters") + 1, NULL, &result);
+                                       lm2_query("SmallByteLanguageModelTrainer", "load_parameters") + 1, NULL, &result);
 }
 
 /* a state of `est` made with parameters = a DICT of the tensors' names, each its element count (leftovers3: the C form
@@ -237,7 +237,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
     dtypes[2] = MOJOLEARN_DTYPE_F32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     int64_t nf = -1, ns = 0, res = 0;
     lm2b_none_refused(est, cs);
-    lm2b_none_refused("LanguageModelInference", cs);
+    lm2b_none_refused("SmallByteLanguageModelTrainer.for_inference", cs);
     OK(lm2b_awaiting(est, cs, &nf, &ns));
     if (ns != 0) {
         int32_t ids[LM2_B * (LM2_L + 1)];
@@ -261,11 +261,10 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
         OK(mojolearn_member_free(nf, ns));
     }
 
-    /* c. LanguageModelInference from packed tensors (the CPU library): bfloat16 bits and int8 codes * 2**-5 hold the
-       cycle's values exactly, so the model's digest_ is the flat trainer's */
-    int64_t device = -1;
-    OK(mojolearn_core_column(&device, NULL, NULL));
-    if (device == MOJOLEARN_DEVICE_CPU) {
+    /* c. SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference, the CPU library only) from packed
+       tensors, on every column: bfloat16 bits and int8 codes * 2**-5 hold the cycle's values exactly, so the model's
+       digest_ is the flat trainer's */
+    {
         static uint16_t bits[LM2_N];
         static int8_t codes[LM2_N];
         static int32_t exps[LM2_T][8];
@@ -306,19 +305,19 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
                 }
             }
             int64_t inf = -1, ins = 0;
-            OK(lm2b_awaiting("LanguageModelInference", cs, &inf, &ins));
+            OK(lm2b_awaiting("SmallByteLanguageModelTrainer.for_inference", cs, &inf, &ins));
             if (ins == 0) continue;
-            OK(lm2b_load(inf, ins, "LanguageModelInference", n, keys, parts, ranks, dims, types));
+            OK(lm2b_load(inf, ins, "SmallByteLanguageModelTrainer.for_inference", n, keys, parts, ranks, dims, types));
             char di[65];
             int64_t length = 0;
             OK(mojolearn_member_digest(inf, ins, di, 65, &length));
-            CHECK(strcmp(di, dflat) == 0, "LanguageModelInference from %s tensors: digest_ %s != %s",
+            CHECK(strcmp(di, dflat) == 0, "for_inference from %s tensors: digest_ %s != %s",
                   fmt ? "int8" : "bfloat16", di, dflat);
             OK(mojolearn_member_free(inf, ins));
         }
         /* one bfloat16 and one int8 tensor: the door's mixed-format words */
         int64_t inf = -1, ins = 0;
-        OK(lm2b_awaiting("LanguageModelInference", cs, &inf, &ins));
+        OK(lm2b_awaiting("SmallByteLanguageModelTrainer.for_inference", cs, &inf, &ins));
         if (ins != 0) {
             const char *keys[LM2_T + 1];
             const void *parts[LM2_T + 1];
@@ -345,10 +344,10 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
                     types[n++] = MOJOLEARN_DTYPE_I32;
                 }
             }
-            CHECK(lm2b_load(inf, ins, "LanguageModelInference", n, keys, parts, ranks, dims, types) != 0,
-                  "LanguageModelInference: mixed packed formats were not refused");
+            CHECK(lm2b_load(inf, ins, "SmallByteLanguageModelTrainer.for_inference", n, keys, parts, ranks, dims, types) != 0,
+                  "for_inference: mixed packed formats were not refused");
             CHECK(strcmp(last_error(), "ValueError: mojolearn.lowbit: weights mix formats ['bfloat16', 'int8']; store a "
-                                       "model one way") == 0, "LanguageModelInference refusal text: %s", last_error());
+                                       "model one way") == 0, "for_inference refusal text: %s", last_error());
             OK(mojolearn_member_free(inf, ins));
         }
     }
@@ -508,9 +507,7 @@ static void smoke_p3lm2(void) {
         }
     }
 
-    /* 5. LanguageModelInference (the CPU library only) */
-    int64_t device = -1;
-    OK(mojolearn_core_column(&device, NULL, NULL));
+    /* 5. SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference, the CPU library only), every column */
     {
         const char *keys[2] = {"parameters", "shape"};
         int64_t kinds[2] = {MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_ESTIMATOR};
@@ -520,16 +517,13 @@ static void smoke_p3lm2(void) {
         for (int i = 0; i < LM2_N; i++) p64[i] = (double)exported[i];
         const double *tuples[2] = {p64, NULL};
         int64_t inf = -1, ins = 0;
-        int64_t rc = mojolearn_estimator_new_with_handles("LanguageModelInference", 2, keys, kinds, numbers, integers,
-                                                          NULL, tuples, NULL, &inf, &ins);
-        if (device != MOJOLEARN_DEVICE_CPU) {
-            CHECK(rc != 0 && strstr(last_error(), "CPU library") != NULL,
-                  "LanguageModelInference on a GPU library: %s", last_error());
-        } else {
+        int64_t rc = mojolearn_estimator_new_with_handles("SmallByteLanguageModelTrainer.for_inference", 2, keys, kinds,
+                                                          numbers, integers, NULL, tuples, NULL, &inf, &ins);
+        {
             OK(rc);
             if (ins != 0) {
                 float host[LM2_B * LM2_L * LM2_V];
-                OK(lm2_call(inf, ins, MOJOLEARN_OP_TRANSFORM, lm2_query("LanguageModelInference", "logits"), prompt,
+                OK(lm2_call(inf, ins, MOJOLEARN_OP_TRANSFORM, lm2_query("SmallByteLanguageModelTrainer", "logits"), prompt,
                             LM2_B, LM2_L, MOJOLEARN_DTYPE_I32, NULL, &res));
                 if (res) {
                     OK(mojolearn_result_get(res, "logits", host, sizeof host, MOJOLEARN_DTYPE_F32, &r, &c, &t));
@@ -549,10 +543,10 @@ static void smoke_p3lm2(void) {
                 OK(mojolearn_member_digest(inf, ins, di, 65, &length));
                 /* the inference was built from the parameters exported BEFORE step 4's extra step: equal to the digest
                    taken then (d3) */
-                CHECK(strcmp(di, d3) == 0, "LanguageModelInference digest_ %s != the trainer's %s", di, d3);
+                CHECK(strcmp(di, d3) == 0, "for_inference digest_ %s != the trainer's %s", di, d3);
                 for (int i = 0; i < LM2_B * LM2_L * LM2_V; i++)
                     CHECK(memcmp(&host[i], &logits[i], sizeof(float)) == 0,
-                          "LanguageModelInference logit %d %g != the trainer's %g", i, host[i], logits[i]);
+                          "for_inference logit %d %g != the trainer's %g", i, host[i], logits[i]);
                 OK(mojolearn_member_free(inf, ins));
             }
         }
