@@ -24,14 +24,18 @@ test_nn_qkv_cases, per case:
   axis, scale 0.5, a boolean mask with one fully masked row; 5 causal cross-attention, Lq 3 < Lk 5 (the lower
   triangle aligned at the top left: query 0 sees key 0 only); 6 case 2 with the float mask trainable: its
   gradient (summed over the axes it broadcasts along) against central differences of the float64 loss along
-  every mask word (the -inf word's is 0).
+  every mask word (the -inf word's is 0); 7 causal=True with a trainable additive mask over grouped heads (both
+  apply: a key is left out by the causal rule or by a -inf word), its gradient checked as in case 6; 8 causal=True
+  with a boolean mask whose query row 1 is left with no key only because both rules apply together (that row is
+  zeros). PyTorch refuses attn_mask with is_causal=True; Mojolearn applies both, so the reference is the masked
+  reference with the causal rule added.
   Every case also runs the seeded backward (`vjp` with the seed as v: ImportRules, the path of backward_seed,
   vjp and the custom-backward wrapper) and requires the scalar backward's words for every gradient.
-test_nn_qkv_refusals: causal with a mask, a feature size mismatch, query heads not a multiple of the key/value
+test_nn_qkv_refusals: a feature size mismatch, query heads not a multiple of the key/value
   heads, a mask that does not broadcast, q of rank 2; each refused with its words.
 Fault injection (tools/identity_lanes/coverage_sabotage.tsv, lane nn-blocks-qkv's two arms): the causal mask one
-off on the device only makes cases 1 and 5 FAIL on the device column; a fully masked row of NaN on the host
-only makes cases 3 and 4 FAIL on the CPU column.
+off on the device only makes cases 1, 5, 7 and 8 FAIL on the device column; a fully masked row of NaN on the
+host only makes cases 3, 4 and 8 FAIL on the CPU column.
 Serial by nature: each case opens sessions through the process-wide session table (autograd/ops_api.mojo
 `_OPS_SESSIONS`, unlocked lists), as core_ops_session_blocks says.
 """
@@ -49,7 +53,7 @@ from checks.native_tests.ops_higher_common import tensor, total, values, gradien
 from checks.native_tests.core_ops_common import normal
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, check_cases_serial, require
 
-comptime NN_QKV_CASES = 7
+comptime NN_QKV_CASES = 9
 comptime _MUL = 4
 comptime _FD_H = Float64(1.0e-3)
 
@@ -147,6 +151,36 @@ def _case(which: Int) -> _Case:
         c.mvals = mv^
         c.scale_given = True
         c.scale = 0.5
+        return c^
+    if which == 7:
+        # causal=True with a trainable additive mask: both apply (a key past the query is left out whatever the
+        # mask word; the -inf word leaves out key 1 for query 3), grouped heads.
+        var c = _Case("causal-additive", 2, 2, 1, 4, 4, 3, 3)
+        c.causal = True
+        c.kind = 2
+        c.mask_grad = True
+        var md: List[Int] = [4, 4]
+        c.mdims = md^
+        var m = normal(16, 72)
+        for i in range(16):
+            m[i] = m[i] * Float32(0.5)
+        m[13] = _neg_inf32()
+        c.mvals = m^
+        return c^
+    if which == 8:
+        # causal=True with a boolean mask: query 1 may see keys 0 and 1 by the causal rule and keys 2 and 3 by the
+        # mask, so nothing is left: the row is zeros only when both rules apply together.
+        var c = _Case("causal-bool", 1, 2, 2, 4, 4, 3, 2)
+        c.causal = True
+        c.kind = 1
+        var md: List[Int] = [4, 4]
+        var mv: List[Float32] = [1.0, 0.0, 1.0, 1.0,
+                                 0.0, 0.0, 1.0, 1.0,       # query 1: nothing left
+                                 1.0, 0.0, 1.0, 0.0,
+                                 0.0, 1.0, 1.0, 1.0]
+        c.mdims = md^
+        c.mvals = mv^
+        c.dead_row = 1
         return c^
     var c = _Case("causal-cross", 1, 1, 1, 3, 5, 3, 2)
     c.causal = True
@@ -485,7 +519,6 @@ def _refusals[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
     var d1244: List[Int] = [1, 2, 4, 4]
     var d1343: List[Int] = [1, 3, 4, 3]
     var d1134: List[Int] = [1, 1, 3, 4]
-    var d44: List[Int] = [4, 4]
     var d43: List[Int] = [4, 3]
     var q = tensor(s[], normal(24, 1), d1243)
     var k = tensor(s[], normal(24, 2), d1243)
@@ -493,13 +526,9 @@ def _refusals[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
     var k4 = tensor(s[], normal(32, 4), d1244)
     var k3h = tensor(s[], normal(36, 5), d1343)
     var m = tensor(s[], normal(12, 6), d1134)
-    var m44 = tensor(s[], normal(16, 7), d44)
     var q2 = tensor(s[], normal(12, 8), d43)
-    var causal_add: List[Int] = [1, 0, 2]
     var none: List[Int] = [0, 0, 0]
     var additive: List[Int] = [0, 0, 2]
-    var with_mask: List[Int] = [q, k, v, m44]
-    _refused(s[], with_mask, causal_add, "causal=True cannot be combined with an explicit mask")
     var plain: List[Int] = [q, k4, v]
     _refused(s[], plain, none, "q and k must have the same feature size")
     var heads: List[Int] = [q, k3h, k3h]
