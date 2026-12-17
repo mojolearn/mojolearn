@@ -120,8 +120,8 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
     var dtype = dlpack_dtype(code, bits, lanes)
     if dtype < 0:
         raise Error("TypeError: a DLPack tensor of type code " + String(code) + ", " + String(bits) + " bits, "
-            + String(lanes) + " lanes: the core reads int8 .. int64, uint8 .. uint64, float16, bfloat16, float32, "
-            + "float64, complex64, complex128 and bool elements, one lane each")
+            + String(lanes) + " values per element: the core reads int8 .. int64, uint8 .. uint64, float16, "
+            + "bfloat16, float32, float64, complex64, complex128 and bool elements, one value each")
     var item = admission_item_bytes(dtype)
     var host = device_type == 1 or device_type == 3 or device_type == 11
     var vendor = VENDOR_CUDA if (device_type == 2 or device_type == 13) else (VENDOR_HIP if device_type == 10 else -1)

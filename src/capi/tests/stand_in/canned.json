@@ -43,7 +43,7 @@
     "gradcheck_refused": "GradcheckError: the backward rule disagrees with the finite difference for input 0\n  the stand-in checks nothing: a canned disagreement\n@report: {\"passed\": false, \"mismatches\": [{\"input\": 0, \"difference\": 0.5, \"tolerance\": 0.01}]}",
     "dlpack_major": "BufferError: a DLPack tensor of version {major}.{minor}: the core reads DLPack version 1 (ask the producer for max_version=(1, 0))",
     "dlpack_rank": "ValueError: a DLPack tensor of {rank} dimensions: the core takes 0 .. 8",
-    "dlpack_type": "TypeError: a DLPack tensor of type code {code}, {bits} bits, {lanes} lanes: the core reads int8 .. int64, uint8 .. uint64, float16, bfloat16, float32, float64, complex64, complex128 and bool elements, one lane each",
+    "dlpack_type": "TypeError: a DLPack tensor of type code {code}, {bits} bits, {lanes} values per element: the core reads int8 .. int64, uint8 .. uint64, float16, bfloat16, float32, float64, complex64, complex128 and bool elements, one value each",
     "dlpack_metal": "TypeError: a DLPack tensor on Metal (kDLMetal 8): an Apple GPU array is copied to the host by its owner (PyTorch: .cpu())",
     "dlpack_device": "TypeError: a DLPack tensor on DLPack device type {device}: the core reads host memory (kDLCPU, kDLCUDAHost, kDLROCMHost) and CUDA / ROCm device memory",
     "lend_flags": "ValueError: a lent array is native elements: its descriptor's flags must be 0, got {flags}",

@@ -10182,7 +10182,7 @@ def mojolearn_verify_name(lane: Int, buf: Int, cap: Int, length: Int, kind: Int)
     try:
         var name = verify_lane_name(lane)
         _put_or_skip(length, name.byte_length())
-        _copy_name(name, buf, cap, "the lane name")
+        _copy_name(name, buf, cap, "the verify test name")
         _put_or_skip(kind, verify_lane_kind(lane))
         return CAPI_OK
     except error:

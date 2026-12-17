@@ -71,7 +71,7 @@ def msel_seed_refusal() -> String:
     """The words for a random_state that is not None or a non-negative int."""
     return ("mojolearn model_selection: random_state must be None or a non-negative int; "
             + "numpy RandomState / Generator objects are NOT IMPLEMENTED (their stream "
-            + "is numpy's, x_metrics/split.mojo DEVIATION 6108)")
+            + "is numpy's); pass an int seed")
 
 
 @fieldwise_init

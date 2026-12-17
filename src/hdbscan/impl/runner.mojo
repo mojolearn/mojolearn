@@ -274,13 +274,9 @@ def fit_hdbscan(
     if params.build_algo != GRAPH_BUILD_BRUTE_FORCE_KNN:
         raise Error(
             "hdbscan.fit_hdbscan: build_algo=" + String(params.build_algo)
-            + " refused by name; only BRUTE_FORCE_KNN (0, their default,"
-            " hdbscan.hpp:198) is implemented. NN_DESCENT reaches"
-            " cuvs::neighbors::all_neighbors::build, an approximate graph"
-            " builder that is not in the pinned cuVS checkout and whose"
-            " output is not a function of the input alone. To close this"
-            " refusal, implementation nn_descent in the neighbors lane and pin its"
-            " initialization"
+            + " refused; only BRUTE_FORCE_KNN (0, cuML's default) is"
+            " implemented. NN_DESCENT is an approximate graph builder whose"
+            " output is not a function of the input alone. Pass build_algo=0."
         )
     if (
         params.cluster_selection_method != CLUSTER_SELECTION_EOM
@@ -289,8 +285,7 @@ def fit_hdbscan(
         raise Error(
             "hdbscan.fit_hdbscan: cluster_selection_method="
             + String(params.cluster_selection_method)
-            + " refused by name; their enum has exactly two values, EOM=0"
-            " and LEAF=1 (hdbscan.hpp:126)"
+            + " refused; pass EOM (0) or LEAF (1)"
         )
 
     var k = effective_min_samples(params.min_samples, m)

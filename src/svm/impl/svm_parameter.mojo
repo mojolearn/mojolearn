@@ -78,7 +78,7 @@ comptime SVM_MAX_POLY_DEGREE = 32
 #: at theirs. Ours by name; upstream's advice (fp64, gamma='scale') is not
 #: offered, because the fit is float32 by contract and the linear kernel has
 #: no gamma.
-comptime SVM_NAN_FIT_REFUSAL = "svm: NaN found during fitting (DEVIATION 637: floating point overflow in the kernel matrix or the gradient f; scale X so its kernel values are finite in float32)"
+comptime SVM_NAN_FIT_REFUSAL = "svm: NaN found during fitting (floating point overflow in the kernel matrix or the gradient f); scale X so its kernel values are finite in float32"
 
 
 @fieldwise_init
