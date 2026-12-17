@@ -20,6 +20,7 @@
    {"module": "core/native_descriptor_fixed_call.mojo", "reason": "the fixed-arity form of an entry call: every unit's resident kernel APIs call through it (measured in all 25 units)"},
    {"module": "core/entry_table.mojo", "reason": "EntryRef and entry_ref_call: how the front calls a unit, a unit calls a unit, and a plan calls its member"},
    {"module": "core/accelerator_target.mojo", "reason": "the compile-time device target of the image (which vendor's kernels it holds)"},
+   {"module": "core/nan_canon.mojo", "reason": "the one NaN word of every published float: the archive writer, the results and the outputs of every unit pass it (lane w451-nan-words, 2026-12-17)"},
    {"module": "core/package_profile.mojo", "reason": "the build's profile words, read by checks/numerics.mojo for the image's numeric mode"},
    {"module": "core/six_lane_experiment_guards.mojo", "reason": "the shared experiment-define refusals every unit root asserts at compile time"},
    {"module": "checks/__init__.mojo", "reason": "the package initializer of checks/: compiled with checks/numerics.mojo; it imports nothing"},
