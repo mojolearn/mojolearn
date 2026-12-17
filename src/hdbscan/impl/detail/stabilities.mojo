@@ -395,9 +395,8 @@ def get_stability_scores_device(
     Returns the `n_selected` scores."""
     if tree.n_edges < 1:
         raise Error(
-            "hdbscan.max_lambda_of: the condensed tree has no edges; their"
-            " thrust::max_element at runner.h:209 dereferences an empty"
-            " range here"
+            "mojolearn: internal error in HDBSCAN: the condensed tree has no"
+            " edges; please report it"
         )
     var n_clusters = tree.n_clusters
     var n_leaves = tree.n_leaves

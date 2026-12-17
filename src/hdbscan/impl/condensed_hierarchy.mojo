@@ -141,14 +141,10 @@ struct CondensedHierarchy(Copyable, Movable):
                 n_edges += 1
         if n_edges == 0:
             raise Error(
-                "hdbscan.CondensedHierarchy.condense: the condensed tree is"
-                " EMPTY (0 of " + String(size) + " slots survived the size !="
-                " -1 filter). Their minmax_element at condensed_hierarchy.cu"
-                ":174 dereferences an empty range here and their n_clusters"
-                " becomes whatever that read returned; refused by name"
-                " instead. The cause is upstream of this call -- a"
-                " min_cluster_size at or above n_rows leaves no cluster to"
-                " condense"
+                "HDBSCAN: the condensed tree is empty (0 of " + String(size)
+                + " slots hold a cluster); a min_cluster_size at or above"
+                " n_rows leaves no cluster to condense, so pass a smaller"
+                " min_cluster_size"
             )
         # `:158-170` copy_if, in order (thrust::copy_if is stable and so
         # is this loop).

@@ -509,16 +509,15 @@ def _extract_one_read(
         and cluster_selection_method != CLUSTER_SELECTION_LEAF
     ):
         raise Error(
-            "hdbscan.select_clusters: cluster_selection_method="
+            "HDBSCAN: cluster_selection_method="
             + String(cluster_selection_method)
-            + " refused by name; their enum has exactly two values, EOM=0"
-            " and LEAF=1 (hdbscan.hpp:126)"
+            + " is not a cluster selection method; pass 0 (eom)"
+            " or 1 (leaf)"
         )
     if n_edges < 1:
         raise Error(
-            "hdbscan.max_lambda_of: the condensed tree has no edges; their"
-            " thrust::max_element at runner.h:209 dereferences an empty"
-            " range here"
+            "mojolearn: internal error in HDBSCAN: the condensed tree has no"
+            " edges; please report it"
         )
     var stabilities = ctx.enqueue_create_buffer[DType.float32](n_clusters)
     var is_cluster = ctx.enqueue_create_buffer[DType.int32](n_clusters)

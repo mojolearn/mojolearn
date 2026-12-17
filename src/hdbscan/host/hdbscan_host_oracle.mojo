@@ -1194,10 +1194,10 @@ def hdbh_select(
                         is_cluster[c] = Int32(1)
     else:
         raise Error(
-            "hdbscan.select_clusters: cluster_selection_method="
+            "HDBSCAN: cluster_selection_method="
             + String(method)
-            + " refused by name; their enum has exactly two values, EOM=0"
-            " and LEAF=1 (hdbscan.hpp:126)"
+            + " is not a cluster selection method; pass 0 (eom)"
+            " or 1 (leaf)"
         )
     var n_selected = 0
     for i in range(n_clusters):
@@ -1245,15 +1245,15 @@ def hdbh_fit(
         )
     if metric != HDBH_METRIC_L2_SQRT_EXPANDED:
         raise Error(
-            "hdbscan.fit_hdbscan: metric=" + String(metric)
-            + " refused by name; Currently only L2 expanded distance is"
-            " supported (their RAFT_EXPECTS, reachability.cuh:109)"
+            "HDBSCAN: metric=" + String(metric)
+            + " is refused; Currently only L2 expanded distance is"
+            " supported: pass metric='euclidean'"
         )
     if method != HDBH_SELECTION_EOM and method != HDBH_SELECTION_LEAF:
         raise Error(
-            "hdbscan.fit_hdbscan: cluster_selection_method=" + String(method)
-            + " refused by name; their enum has exactly two values, EOM=0"
-            " and LEAF=1 (hdbscan.hpp:126)"
+            "HDBSCAN: cluster_selection_method=" + String(method)
+            + " is not a cluster selection method; pass 0 (eom)"
+            " or 1 (leaf)"
         )
     # effective_min_samples
     if min_samples < 1:
@@ -1282,8 +1282,9 @@ def hdbh_fit(
         )
     if not (alpha > Float32(0.0)) or alpha > HDBH_FLOAT32_MAX:
         raise Error(
-            "hdbscan.build_mr_linkage: alpha refused by name; alpha must be"
-            " finite and strictly positive"
+            "HDBSCAN: alpha=" + String(alpha)
+            + " is refused; alpha must be finite and strictly"
+            " positive (1.0, the default, leaves the distances unweighted)"
         )
 
     var core = hdbh_core_distances(x, m, n, k)

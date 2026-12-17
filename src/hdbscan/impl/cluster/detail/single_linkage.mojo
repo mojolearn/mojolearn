@@ -258,9 +258,9 @@ def build_mr_linkage(
         )
     if metric != DISTANCE_L2_SQRT_EXPANDED:
         raise Error(
-            "hdbscan.build_mr_linkage: metric=" + String(metric)
-            + " refused by name; Currently only L2 expanded distance is"
-            " supported (their RAFT_EXPECTS, reachability.cuh:109)"
+            "HDBSCAN: metric=" + String(metric)
+            + " is refused; Currently only L2 expanded distance is"
+            " supported: pass metric='euclidean'"
         )
     # `:53-55` alpha is "weight applied when internal distance is chosen
     # for mutual reachability (value of 1.0 disables the weighting)".
@@ -271,10 +271,9 @@ def build_mr_linkage(
     # about the matrix rather than about the parameter.
     if not (alpha > Float32(0.0)) or alpha > Float32(3.4028234663852886e38):
         raise Error(
-            "hdbscan.build_mr_linkage: alpha=" + String(alpha)
-            + " refused by name; alpha must be finite and strictly"
-            " positive (1.0 disables the weighting, their default). Their"
-            " reachability.cuh:222 forms 1.0 / alpha with no guard"
+            "HDBSCAN: alpha=" + String(alpha)
+            + " is refused; alpha must be finite and strictly"
+            " positive (1.0, the default, leaves the distances unweighted)"
         )
 
     # `:64-79` mutual_reachability_graph, DEVIATION 1600's two halves.

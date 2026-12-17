@@ -271,13 +271,9 @@ def compute_core_dists(
     # accepted metric.
     if metric != DISTANCE_L2_SQRT_EXPANDED:
         raise Error(
-            "hdbscan.compute_core_dists: metric=" + String(metric)
-            + " refused by name; Currently only L2 expanded distance is"
-            " supported (their RAFT_EXPECTS at reachability.cuh:109). To"
-            " close this refusal, implementation the metric into"
-            " hierarchy/impl/cluster/detail/connectivities.mojo's"
-            " distance step first, because the dense mutual reachability"
-            " graph reads that matrix"
+            "HDBSCAN: metric=" + String(metric)
+            + " is refused; Currently only L2 expanded distance is"
+            " supported: pass metric='euclidean'"
         )
     # TOMBSTONE: MOJOLEARN_HDB_CORE_TILE (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
     # Tried: compute_core_dists_tile here instead of the k-NN route.

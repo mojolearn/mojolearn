@@ -265,11 +265,9 @@ def fit_hdbscan(
         )
     if metric != DISTANCE_L2_SQRT_EXPANDED:
         raise Error(
-            "hdbscan.fit_hdbscan: metric=" + String(metric)
-            + " refused by name; Currently only L2 expanded distance is"
-            " supported (their RAFT_EXPECTS, reachability.cuh:109). cuML's"
-            " Python surface passes L2SqrtExpanded (1) for 'euclidean' and"
-            " 'l2' and nothing else reaches this path"
+            "HDBSCAN: metric=" + String(metric)
+            + " is refused; Currently only L2 expanded distance is"
+            " supported: pass metric='euclidean'"
         )
     if params.build_algo != GRAPH_BUILD_BRUTE_FORCE_KNN:
         raise Error(

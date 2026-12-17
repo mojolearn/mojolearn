@@ -146,10 +146,9 @@ def do_labelling_on_host(
                         break
                 if child_idx < 0:
                     raise Error(
-                        "hdbscan.do_labelling_on_host: point " + String(i)
+                        "mojolearn: internal error in HDBSCAN labelling: point " + String(i)
                         + " does not appear as a child of any condensed"
-                        " edge; their std::find at extract.cuh:144 would"
-                        " return end() and the next line dereferences it"
+                        " edge; please report it"
                     )
                 var child_lambda = tree.lambdas[child_idx]
                 if cluster_selection_epsilon != Float32(0.0):
