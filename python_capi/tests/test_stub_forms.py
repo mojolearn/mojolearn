@@ -2363,7 +2363,7 @@ def test_the_selectors_rc1_is_a_library_error_not_the_rocm_class(monkeypatch):
 def test_no_selector_takes_the_explicit_name_or_the_cpu_library(monkeypatch):
     monkeypatch.setattr(rt.os.path, "isfile", lambda p: False)
     assert rt._choose("/lib", "") == "mojolearn_core"
-    assert rt._choose("/lib", "mojolearn_core_sm_89_fast") == "mojolearn_core_sm_89_fast"
+    assert rt._choose("/lib", "mojolearn_core_sm_80_fast") == "mojolearn_core_sm_80_fast"
 
 
 class _FakeEntry:

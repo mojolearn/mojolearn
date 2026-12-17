@@ -138,7 +138,7 @@ def test_the_apple_private_sincos_is_refused():
     assert problems == ["libmojolearn_core_metal_identical.dylib: __sincosf_stret"]
 
 
-@pytest.mark.parametrize("name", ["libmojolearn_core_sm_89_fast.so", "libmojolearn_core_gfx942_fast.so",
+@pytest.mark.parametrize("name", ["libmojolearn_core_sm_80_fast.so", "libmojolearn_core_gfx942_fast.so",
                                   "libmojolearn_core_metal_fast.dylib", "libmojolearn_unit_trees_sm_80_fast.so"])
 def test_a_fast_library_is_recorded_not_refused(name):
     data = macho(["sin"]) if name.endswith(".dylib") else elf(["sin"], needed=["libm.so.6"])
@@ -282,7 +282,7 @@ def test_an_owned_import_needs_the_helper_beside_it(tmp_path, no_nm):
 def test_a_fast_library_is_never_renamed(tmp_path, monkeypatch, no_nm):
     monkeypatch.delenv(hm.OWNED_SWITCH, raising=False)
     monkeypatch.setattr(hm, "patch", lambda path: pytest.fail("a fast library is never renamed"))
-    lib = tmp_path / "libmojolearn_core_sm_89_fast.so"
+    lib = tmp_path / "libmojolearn_core_sm_80_fast.so"
     lib.write_bytes(elf(["sqrt"]))
     assert hm.pin_file(lib)[1] == []
 
