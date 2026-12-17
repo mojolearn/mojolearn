@@ -551,6 +551,27 @@ def byte_core_logits_stateless(mut s: ByteCoreTrainer, tokens: Int, output: Int,
     return written
 
 
+def byte_core_forward_logits(entries: ByteCoreEntries, shape: List[Int], parameters: Int, tokens: Int, output: Int,
+                             batch: Int, length: Int) raises -> Int:
+    """The stateless forward (operation 7) of a model that holds no trainer state (no moments, no session, no step:
+    a SmallByteLanguageModelTrainer made by for_inference on a GPU column, 2026-12-17) through the column's trainer
+    dispatch over the host `parameters` (n_total float32). The plan words are `_plan_fill`'s for an evaluation (train
+    0, completed 0, AdamW kind 2, no nesterov, no release); operation 7 reads no optimizer scalar (eight zeros). The
+    same operation `byte_core_logits_stateless` runs for a trainer, so the same bits. Once per call: three small
+    lists, nothing per row."""
+    if len(shape) < BYTE_CORE_SHAPE_WORDS:
+        raise Error("RuntimeError: byte LM forward: the model shape holds " + String(len(shape)) + " words")
+    var ints = List[Int](length=BYTE_CORE_PLAN_WORDS, fill=0)
+    for i in range(BYTE_CORE_SHAPE_WORDS):  # small-loop(the model shape words)
+        ints[i] = shape[i]
+    ints[BYTE_CORE_SHAPE_WORDS + 2] = 2
+    ints[BYTE_CORE_SHAPE_WORDS + 4] = batch
+    ints[BYTE_CORE_SHAPE_WORDS + 5] = length
+    var a: List[Int] = [parameters, tokens, output]
+    var scalars = List[Float64](length=8, fill=0.0)
+    return byte_lm_trainer_call(entries.trainer, 7, a, ints, scalars)
+
+
 def byte_core_gradients_check(s: ByteCoreTrainer) raises:
     """export_gradients() refusals, before any output is allocated."""
     if s.lost:

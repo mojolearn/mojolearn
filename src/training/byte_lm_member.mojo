@@ -6,7 +6,8 @@
 one entry `byte_lm_member_v2` for every kind:
 
   kind 0  SmallByteLanguageModelTrainer (alias LanguageModelTrainer)   training/byte_lm_trainer_core.mojo
-  kind 1  LanguageModelInference (the CPU library only)                training/byte_lm_host_dispatch.mojo bodies
+  kind 1  SmallByteLanguageModelTrainer.for_inference (both columns;  CPU: training/byte_lm_host_dispatch.mojo bodies;
+          was LanguageModelInference)                                  GPU: the column's trainer dispatch, no moments
   kind 2  ByteLanguageModelConfig (alias LanguageModelConfig), a SPEC  training/byte_lm_checkpoint_codec.mojo ByteShape
 
 The family number is MEMBER_FAMILY_LM_BYTE = 71 (core/member_families.mojo; the wiring lane writes it: WIRING of
@@ -87,9 +88,9 @@ file entries (core/archive_member_entry.mojo) call; their exact binding is the W
 
 THE COLUMN. The trainer runs on the library's own column through the three entries its route carries
 (core/member_route_rows_lm2.mojo: host sessions / trainer / glue on the CPU column, the device ones on a GPU column):
-the same bodies the Python door calls, so the same bits. LanguageModelInference is the CPU library's only (Python: "on
-the CPU, with no GPU", bindings/mojolearn/_byte_lm_host.py:82-86): on a GPU library its NEW refuses, naming the CPU
-library. `device="cpu"` on a GPU library and `"gpu"` on the CPU library are the route's refusals (capi/mojolearn_core.h
+the same bodies the Python door calls, so the same bits. A model made by for_inference (kind 1, no optimizer state;
+was LanguageModelInference, the CPU library only) runs on either column since 2026-12-17: the host inference dispatch on
+the CPU column, the column's trainer dispatch (its stateless forward and evaluation) on a GPU column. `device="cpu"` on a GPU library and `"gpu"` on the CPU library are the route's refusals (capi/mojolearn_core.h
 LIFETIME: a state belongs to its library).
 
 THE GIL: MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was MEMBER_GIL_DOOR. No operation touches CPython; one caller
@@ -121,7 +122,6 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: host-only kind on a GPU column
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.admitted_ids import admitted_ids_i32
@@ -139,6 +139,7 @@ from training.byte_lm_trainer_core import (
     byte_core_require_live, byte_core_is_resident, byte_core_step, byte_core_stateless_step, byte_core_export,
     byte_core_suspend, byte_core_close_forget, byte_core_replace, byte_core_logits, byte_core_logits_stateless,
     byte_core_gradients_check, byte_core_export_gradients, byte_core_stage_info, byte_core_next_indices,
+    byte_core_forward_logits,
 )
 from training.byte_lm_checkpoint_codec import (
     ByteShape, byte_shape_default, byte_shape_check, byte_shape_of_words, byte_shape_of_data, byte_state_text,
@@ -382,6 +383,10 @@ struct LmTrainerCell(Movable):
 
 
 struct LmInferenceCell(Movable):
+    """A model made by SmallByteLanguageModelTrainer.for_inference (2026-12-17; was LanguageModelInference): its
+    parameters and shape, no optimizer state. The CPU column runs the host inference dispatch over them (threaded,
+    threads); a GPU column runs the column's trainer dispatch (`entries`) over the same host parameters: the
+    stateless forward for logits and next_bytes, a stateless evaluation for the loss."""
     var shape: ByteShape
     var parameters: List[Float32]
     var threaded: Int
@@ -396,9 +401,11 @@ struct LmInferenceCell(Movable):
     # tensors given (0 float32, 1 bfloat16, 2 int8: `weight_format`'s codes; the packed forms expanded exactly)
     var awaiting: Bool
     var weight_format: Int
+    # the column's three entries (a GPU column's forward and evaluation; unread on the CPU column)
+    var entries: ByteCoreEntries
 
     def __init__(out self, var shape: ByteShape, var parameters: List[Float32], threaded: Int, threads: Int,
-                 var profile: String):
+                 var profile: String, entries: ByteCoreEntries):
         self.shape = shape^
         self.parameters = parameters^
         self.threaded = threaded
@@ -411,6 +418,7 @@ struct LmInferenceCell(Movable):
         self.next = List[Int32]()
         self.awaiting = False
         self.weight_format = 0
+        self.entries = entries
 
 
 struct LmConfigCell(Movable):
@@ -534,7 +542,7 @@ def _name(kind: Int) -> String:
     if kind == LM_KIND_TRAINER:
         return String("SmallByteLanguageModelTrainer")
     if kind == LM_KIND_INFERENCE:
-        return String("LanguageModelInference")
+        return String("SmallByteLanguageModelTrainer")  # made by for_inference (was LanguageModelInference)
     return String("ByteLanguageModelConfig")
 
 
@@ -661,24 +669,32 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     return byte_lm_trainer_state(cell^)
 
 
-def _new_inference(call: _CallPtr) raises -> Int:
+def _gpu_thread_options(threaded: Int, threads: Int) raises:
+    """threaded and threads choose the CPU threads of the host inference; a GPU column runs the forward on the GPU,
+    so a setting it would record and not obey is refused in words (2026-12-17: a device setting is a route, never
+    only a recorded word). threaded=True (the default) and threads=None are the GPU's own form."""
     comptime if not _CPU_COLUMN:
-        # LanguageModelInference runs on the CPU only ("on the CPU, with no GPU"). Lane dev-cpu-audit (2026-12-09;
-        # decided item 8): the shared device='cpu' words (they carry MEMBER_ROUTE_CPU_FORWARD_MARK), so a GPU library's
-        # C entries forward the construction and a load of its model to the CPU column's library beside it, as the old
-        # package ran it on the host images beside a GPU set (was a refusal telling the caller to load that library)
-        raise Error(String(MEMBER_ROUTE_CPU_FORWARD_TEXT))
+        if threaded == 0 or threads > 0:
+            raise Error("ValueError: threaded=False and threads choose CPU threads; this model runs on the GPU "
+                + "(device='gpu'): leave them at their defaults, or make it with device='cpu'")
+
+
+def _new_inference(call: _CallPtr) raises -> Int:
+    """SmallByteLanguageModelTrainer.for_inference (NEW kind word 1; was LanguageModelInference, the CPU library
+    only): a model with its parameters and no optimizer state, on this library's column (CPU or GPU)."""
     var count = call[].param_count
     if count < LM_INFERENCE_WORDS:
-        raise Error("member ABI: a LanguageModelInference member takes " + String(LM_INFERENCE_WORDS) + " NEW words")
+        raise Error("member ABI: SmallByteLanguageModelTrainer.for_inference takes " + String(LM_INFERENCE_WORDS)
+            + " NEW words")
     var w = _words(call)
     var threaded = Int(w[1])
     var threads = Int(w[2])
     if Int(w[3]) == -1:
-        # LanguageModelInference.from_checkpoint(path) (grammar C56; NEW word 3 = -1): word 4 the path's byte count.
-        # lane lm2b: threaded / threads are checked after the file is read (the door's order); their words come from
-        # training/byte_lm_schema.mojo `byte_lm_late_option_hook`
-        return byte_lm_inference_from_checkpoint(_source(w, count, LM_INFERENCE_WORDS, Int(w[4])), threaded, threads)
+        # SmallByteLanguageModelTrainer.for_inference_from_checkpoint(path) (grammar C56; NEW word 3 = -1): word 4
+        # the path's byte count. threaded / threads are checked after the file is read (the old door's order); their
+        # words come from training/byte_lm_schema.mojo `byte_lm_late_option_hook`
+        return byte_lm_inference_from_checkpoint(_source(w, count, LM_INFERENCE_WORDS, Int(w[4])), threaded, threads,
+                                                 call[].route)
     if threads < 0:
         threads = 0  # None: one per physical core (the host dispatch's 0)
     elif threads < 1 or threads > 1024:
@@ -690,7 +706,7 @@ def _new_inference(call: _CallPtr) raises -> Int:
     var awaiting = n == -1
     var slots = 0 if awaiting else member_words_f32_slots(n)
     if shape_count < 0 or n < -1 or count != LM_INFERENCE_WORDS + shape_count + slots:
-        raise Error("member ABI: a LanguageModelInference member's NEW tails do not add up to its words")
+        raise Error("member ABI: SmallByteLanguageModelTrainer.for_inference NEW tails do not add up to its words")
     var shape = _spec_shape(w, shape_count, LM_INFERENCE_WORDS)
     var total = shape.n_total()
     if n != total and not awaiting:
@@ -701,8 +717,9 @@ def _new_inference(call: _CallPtr) raises -> Int:
         parameters = member_words_take_f32(Int(w), LM_INFERENCE_WORDS + shape_count, total)
         if all_finite_f32(_F32P(unsafe_from_address=Int(parameters.unsafe_ptr())), total) == 0:
             raise Error("ValueError: parameters must be finite")
+    _gpu_thread_options(threaded, threads)
     var profile = _host_profile(shape)
-    var cell = LmInferenceCell(shape^, parameters^, threaded, threads, profile^)
+    var cell = LmInferenceCell(shape^, parameters^, threaded, threads, profile^, byte_lm_route_entries(call[].route))
     cell.awaiting = awaiting
     return _inference_state(cell^)
 
@@ -1334,6 +1351,21 @@ def _trainer_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         byte_lm_trainer_load_state(state, _admit_text(call, 0, "state"), views[0], views[1], views[2], views[3])
     elif query == LM_Q_LOAD_PARAMETERS:
         byte_lm_trainer_load_parameters(state, call)
+    elif query == LM_Q_INF_LOSS_BITS:
+        # loss_bits (2026-12-17, moved from LanguageModelInference): evaluate's float32 loss as its IEEE-754 bits
+        var loss = Float32(_train(state, call, False, False))
+        c[].blocks.scalar_i64(LM_B_BITS, Int(bitcast[DType.uint32](loss)))
+    elif query == LM_Q_INF_SHA256:
+        # parameters_sha256 (2026-12-17, moved from LanguageModelInference): the SHA-256 of the current flat float32
+        # parameters (an open session downloads them, as parameters_ does)
+        _parameters_attribute(c[])
+        var n = c[].core.data.n_total
+        var digest = sha256_hex_addr(Int(c[].blocks.data[LM_B_PARAMETERS_ATTR].unsafe_ptr()), n * 4)
+        var bytes = List[UInt8](capacity=digest.byte_length())
+        var view = digest.as_bytes()
+        for i in range(len(view)):  # small-loop(the 64 hex digits)
+            bytes.append(view[i])
+        c[].blocks.bytes_text(LM_B_SHA256, bytes)
     elif query == LM_Q_EXPORT_CHECKPOINT:
         byte_lm_trainer_export_checkpoint(state, _admit_text(call, 0, "path"))
     elif query == LM_Q_EXPORT_CHECKPOINT_BINARY:
@@ -1381,7 +1413,7 @@ def _admit_array(call: _CallPtr, at: Int, name: String) raises -> MemberMatrix:
 
 # ================================================================ parameters as named tensors (lane lm2b)
 #
-# Python's `parameters` may be a dict of named tensors (the registry's names) and, for LanguageModelInference, packed
+# Python's `parameters` may be a dict of named tensors (the registry's names) and, for a model made by for_inference, packed
 # low-bit tensors (mojolearn.lowbit BF16Weight / Int8Weight). Its C form: the state is made with parameters=None, then
 # the admit method `load_parameters` (query 14 trainer, 25 inference) takes the dict as its NAMED array block, one
 # entry per tensor under its name in its own dtype; a BF16Weight is one MEMBER_BF16 (uint16 bits) entry, an
@@ -1581,7 +1613,7 @@ def _py_repr_list(items: List[String]) -> String:
 
 
 def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
-    """LanguageModelInference(parameters={name: tensor or packed tensor}) in C (module note above): the door's
+    """SmallByteLanguageModelTrainer.for_inference(parameters={name: tensor or packed tensor}) in C (module note above): the door's
     `_inference_parameters` (bindings/byte_lm_host_trainer_native_door.mojo:133-204) in its order: the key sets
     (missing in registry order, unknown in the order given), the packed formats (one per model), then each tensor
     expanded exactly (bfloat16 widened, int8 as codes * 2**exponent: the linalg kernels' host bodies
@@ -1625,14 +1657,14 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
         if first[i] < 0:
             missing.append(names[i])
     if len(missing) != 0 or len(unknown) != 0:
-        raise Error("ValueError: mojolearn.LanguageModelInference: parameter dict mismatch; missing "
+        raise Error("ValueError: mojolearn.SmallByteLanguageModelTrainer.for_inference: parameter dict mismatch; missing "
                     + _py_repr_list(missing) + ", unknown " + _py_repr_list(unknown))
     # the formats (the door's packed-class loop), before anything is allocated
     var tags = List[Int](length=len(names), fill=0)
     var format = 0
     for i in range(len(names)):  # driver-loop: over packed storage tags before allocating model state
         if extra[i] != 0:
-            raise Error("TypeError: mojolearn core C API: LanguageModelInference.load_parameters: '" + names[i]
+            raise Error("TypeError: mojolearn core C API: SmallByteLanguageModelTrainer.load_parameters: '" + names[i]
                         + "' is given more than twice (an Int8Weight is two arrays under its name: codes, then "
                         + "exponents)")
         var j = first[i]
@@ -1704,10 +1736,65 @@ def _require_given(state: Int) raises:
             raise Error(_awaiting_text())
 
 
-# ================================================================ LanguageModelInference
+# ================================================================ a model made by for_inference (was LanguageModelInference)
+
+comptime _NO_OPTIMIZER = (" needs a trainer: this SmallByteLanguageModelTrainer was made by for_inference and holds no "
+    + "optimizer state (make it with SmallByteLanguageModelTrainer(...) or from_checkpoint to train)")
+
+
+def _inference_method(state: Int, call: _CallPtr, query: Int) raises -> Float64:
+    """The trainer's methods on a model made by for_inference (2026-12-17, one name per feature): evaluate (the
+    loss), logits, next_bytes, loss_bits, parameters_sha256 and load_parameters run its inference bodies; a method
+    that needs an optimizer (train_step, train_steps, export_gradients, export_state, ...) is refused in words."""
+    if query == LM_Q_EVALUATE:
+        return _inference_query(state, call, LM_Q_INF_LOSS)
+    if query == LM_Q_LOGITS:
+        return _inference_query(state, call, LM_Q_INF_LOGITS)
+    if query == LM_Q_NEXT_BYTES:
+        return _inference_query(state, call, LM_Q_INF_NEXT_BYTES)
+    if query == LM_Q_LOAD_PARAMETERS:
+        return _inference_query(state, call, LM_Q_INF_LOAD_PARAMETERS)
+    if query == LM_Q_INF_LOSS_BITS or query == LM_Q_INF_SHA256:
+        return _inference_query(state, call, query)
+    if query == LM_Q_CLOSE:
+        return 0.0  # nothing is open: no session, no device state between calls
+    raise Error("AttributeError: query " + String(query) + _NO_OPTIMIZER)
+
+
+def _gpu_loss(c: _InferencePtr, tokens: Int) raises -> Float32:
+    """The mean cross-entropy on a GPU column: one stateless evaluation through the column's trainer dispatch (the
+    trainer's own evaluate, operation 8 with train 0: the same program, so the same bits as a trainer's evaluate and
+    as the CPU column's loss). The model holds no optimizer state: the zero moments the dispatch reads and the
+    evaluation's scratch are this call's and freed with it (CARE: three host vectors of n_total floats per loss call,
+    the cost of a loss without held moments; the forward itself runs on the GPU)."""
+    var shape = c[].shape.copy()
+    var total = shape.n_total()
+    var data = ByteCoreData(shape.words(), total, shape.n_tensors(), True, shape.profile(), GLOBAL_NUMERIC_MODE, True)
+    unsafe_memcpy(dest=data.parameters.unsafe_ptr(), src=c[].parameters.unsafe_ptr(), count=total)
+    # the trainer's default optimizer words (lr 1e-3, betas (0.9, 0.999), eps 1e-8, weight decay 0.01, rounded
+    # through float32 as `_new_trainer` rounds them): an evaluation reads none of them, the dispatch checks them
+    var given: List[Float64] = [1e-3, 0.9, 0.999, 1e-8, 0.01]
+    var names = [String("lr"), String("beta1"), String("beta2"), String("eps"), String("weight_decay")]
+    var scalars = List[Float64](capacity=BYTE_CORE_SCALARS)
+    for i in range(5):  # small-loop(the five optimizer configuration scalars)
+        scalars.append(byte_f32_value(given[i], "Byte-LM " + names[i]))
+    byte_optimizer_check(scalars)
+    scalars.append(0.0)
+    scalars.append(0.0)
+    scalars.append(0.0)
+    data.scalars = scalars^
+    var core = ByteCoreTrainer(data^, c[].entries, 0, False)
+    _ = byte_core_stateless_step(core, tokens, False, False, Int(core.loss.unsafe_ptr()), 0, List[Int](), List[Int]())
+    return core.loss[0]
+
 
 def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
-    """The door's `byte_lm_host_infer` / `byte_lm_host_metadata` (the CPU library only: its NEW refused elsewhere)."""
+    """The inference bodies of a model made by for_inference (the old door's `byte_lm_host_infer` /
+    `byte_lm_host_metadata`), on either column: the CPU column runs the host dispatch on the model's threaded /
+    threads settings, a GPU column the column's trainer dispatch (`byte_core_forward_logits`, `_gpu_loss`). Call
+    options as the trainer's methods take them: logits / next_bytes [0] lengths given, [1] their count, then the
+    lengths. (LanguageModelInference's per-call threaded / threads overrides are gone with it: a model's threads
+    are its construction's.)"""
     var cell = _cell(state)
     var c = _InferencePtr(unsafe_from_address=cell[].address)
     if query == LM_Q_INF_LOAD_PARAMETERS:
@@ -1721,13 +1808,8 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
             bytes.append(view[i])
         c[].blocks.bytes_text(LM_B_SHA256, bytes)
         return 0.0
-    # the per-call overrides of threaded / threads (options [0] -1 None / 0 / 1, [1] 0 None)
-    var threaded_word = Int(_option(call, 0, -1.0))
-    var threaded = c[].threaded if threaded_word < 0 else threaded_word
-    var threads_word = Int(_option(call, 1, -1.0))
-    var threads = c[].threads if threads_word < 0 else threads_word
-    if threads_word >= 0 and (threads_word < 1 or threads_word > 1024):
-        raise Error("ValueError: threads must be in [1, 1024]")
+    var threaded = c[].threaded
+    var threads = c[].threads
     var shape = c[].shape.copy()
     var is_loss = query == LM_Q_INF_LOSS_BITS or query == LM_Q_INF_LOSS
     var x = call[].x
@@ -1745,10 +1827,10 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         raise Error("ValueError: ids must be [batch, 1.." + String(shape.length()) + "]")
     _ = _ids_into(x, batch, length, c[].ids)
     var token_address = Int(c[].ids.unsafe_ptr())
-    var ragged = not is_loss and _option(call, 2, 0.0) != 0.0
+    var ragged = not is_loss and _option(call, 0, 0.0) != 0.0
     var sizes = List[Int](length=batch, fill=length)
     if ragged:
-        sizes = _option_lengths(call, 2, batch, length)
+        sizes = _option_lengths(call, 0, batch, length)
         c[].padded.resize(batch * length, Int32(0))
         for i in range(batch * length):  # small-loop(the padded ids are zero before the row prefixes)
             c[].padded[i] = Int32(0)
@@ -1768,57 +1850,64 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     words.append(0)
     var addresses: List[Int] = [Int(c[].parameters.unsafe_ptr()), token_address]
     var result = 0.0
+    if is_loss:
+        var bits = 0
+        comptime if _CPU_COLUMN:
+            bits = byte_host_operation(2, addresses, words, List[Float64]())
+        else:
+            bits = Int(bitcast[DType.uint32](_gpu_loss(c, token_address)))
+        if query == LM_Q_INF_LOSS:
+            result = Float64(bitcast[DType.float32](UInt32(bits)))
+        else:
+            c[].blocks.scalar_i64(LM_B_BITS, bits)
+        return result
     comptime if _CPU_COLUMN:
-        if is_loss:
-            var bits = byte_host_operation(2, addresses, words, List[Float64]())
-            if query == LM_Q_INF_LOSS:
-                result = Float64(bitcast[DType.float32](UInt32(bits)))
-            else:
-                c[].blocks.scalar_i64(LM_B_BITS, bits)
-            return result
         if query == LM_Q_INF_NEXT_BYTES and not ragged and threaded == 1:
             c[].next.resize(batch, Int32(0))
             addresses.append(Int(c[].next.unsafe_ptr()))
-            var written = byte_host_operation(1, addresses, words, List[Float64]())
-            if written != batch:
+            var written_next = byte_host_operation(1, addresses, words, List[Float64]())
+            if written_next != batch:
                 raise Error("RuntimeError: byte LM host wrote an unexpected number of next bytes")
-            var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
+            var base_next = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
             for row in range(batch):  # small-loop(batch: the native greedy output as int64)
-                _I64P(unsafe_from_address=base)[row] = Int64(c[].next[row])
+                _I64P(unsafe_from_address=base_next)[row] = Int64(c[].next[row])
             return result
-        if batch * length > 268435456 // vocab:
-            raise Error("ValueError: byte LM host: logits exceed the admitted span")
-        var expected = batch * length * vocab
-        # CARE (audit-lm): full-batch logits are written straight into the kept RESULT block (the old code wrote the
-        # kept scratch, then copied all b*l*V words into the block); ragged and next_bytes still read the scratch
-        var direct = query != LM_Q_INF_NEXT_BYTES and not ragged
-        var target: Int
-        if direct:
-            target = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
-            c[].blocks.steps[LM_B_LOGITS] = length
-        else:
-            c[].logits.resize(expected, Float32(0))
-            target = Int(c[].logits.unsafe_ptr())
-        addresses.append(target)
-        var written = byte_host_operation(0, addresses, words, List[Float64]())
-        if written != expected:
-            raise Error("RuntimeError: byte LM host wrote an unexpected number of logits")
-        if query == LM_Q_INF_NEXT_BYTES:
-            var indices = byte_core_next_indices(Int(c[].logits.unsafe_ptr()), False, sizes, batch, length, vocab)
-            var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
-            unsafe_memcpy(dest=_I64P(unsafe_from_address=base), src=_I64P(unsafe_from_address=Int(indices.unsafe_ptr())),
-                          count=batch)
-            _ = indices^
-            return result
-        if ragged:
-            var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
-            c[].blocks.steps[LM_B_LOGITS] = length
-            var dst = _F32P(unsafe_from_address=base)
-            for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
-                dst[i] = Float32(0)
-            neural_copy_row_prefixes(base, Int(c[].logits.unsafe_ptr()), sizes, batch, length, vocab)
+    if batch * length > 268435456 // vocab:
+        raise Error("ValueError: byte LM: logits exceed the admitted span")
+    var expected = batch * length * vocab
+    # CARE (audit-lm): full-batch logits are written straight into the kept RESULT block (the old code wrote the
+    # kept scratch, then copied all b*l*V words into the block); ragged and next_bytes still read the scratch
+    var direct = query != LM_Q_INF_NEXT_BYTES and not ragged
+    var target: Int
+    if direct:
+        target = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+        c[].blocks.steps[LM_B_LOGITS] = length
     else:
-        raise Error("NotImplementedError: LanguageModelInference runs on the CPU library only")
+        c[].logits.resize(expected, Float32(0))
+        target = Int(c[].logits.unsafe_ptr())
+    var written = 0
+    comptime if _CPU_COLUMN:
+        addresses.append(target)
+        written = byte_host_operation(0, addresses, words, List[Float64]())
+    else:
+        written = byte_core_forward_logits(c[].entries, shape.words(), Int(c[].parameters.unsafe_ptr()), token_address,
+                                           target, batch, length)
+    if written != expected:
+        raise Error("RuntimeError: byte LM wrote an unexpected number of logits")
+    if query == LM_Q_INF_NEXT_BYTES:
+        var indices = byte_core_next_indices(Int(c[].logits.unsafe_ptr()), False, sizes, batch, length, vocab)
+        var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
+        unsafe_memcpy(dest=_I64P(unsafe_from_address=base), src=_I64P(unsafe_from_address=Int(indices.unsafe_ptr())),
+                      count=batch)
+        _ = indices^
+        return result
+    if ragged:
+        var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+        c[].blocks.steps[LM_B_LOGITS] = length
+        var dst = _F32P(unsafe_from_address=base)
+        for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
+            dst[i] = Float32(0)
+        neural_copy_row_prefixes(base, Int(c[].logits.unsafe_ptr()), sizes, batch, length, vocab)
     return result
 
 
@@ -1872,8 +1961,9 @@ def _registry_blocks(mut blocks: LmBlocks, shape: ByteShape):
 # ================================================================ export (the attributes and the RESULT fields)
 
 def _scalars(state: Int) raises -> List[Float64]:
-    """MEMBER_BLOCK_SCALARS of a kind: the trainer [0] step_, [1] n_total, [2] n_tensors; the inference [0] n_total,
-    [1] n_tensors, [2] threaded, [3] threads (0 None); the config [0] n_tensors, [1] n_total, [2 .. 10] its nine
+    """MEMBER_BLOCK_SCALARS of a kind: the trainer [0] step_, [1] n_total, [2] n_tensors; a model made by for_inference
+    [0] step_ (0: it trains no step), [1] n_total, [2] n_tensors, [3] threaded, [4] threads (0 None), so the
+    trainer's step_ reads it; the config [0] n_tensors, [1] n_total, [2 .. 10] its nine
     dimensions, [11] chunked_lm_head_v2."""
     var cell = _cell(state)
     var out = List[Float64]()
@@ -1884,6 +1974,7 @@ def _scalars(state: Int) raises -> List[Float64]:
         out.append(Float64(c[].core.data.n_tensors))
     elif cell[].kind == LM_KIND_INFERENCE:
         var c = _InferencePtr(unsafe_from_address=cell[].address)
+        out.append(0.0)
         out.append(Float64(c[].shape.n_total()))
         out.append(Float64(c[].shape.n_tensors()))
         out.append(Float64(c[].threaded))
@@ -1929,6 +2020,12 @@ def _attribute_blocks(state: Int, block: Int) raises:
         elif block == LM_B_PROFILE:
             var texts: List[String] = [c[].core.data.profile.copy()]
             c[].blocks.text(LM_B_PROFILE, texts)
+        elif block == LM_B_WEIGHT_FORMAT:
+            c[].blocks.scalar_f64(LM_B_WEIGHT_FORMAT, 0.0)  # a trainer's parameters are float32
+        elif block == LM_B_SPEC or block == LM_B_NATIVE_SHAPE or (block >= LM_B_NAMES and block <= LM_B_SHAPE_ENDS) or (
+                block == LM_B_OFFSETS_ATTR):
+            # `shape` (2026-12-17, moved from LanguageModelInference) and the shape's readings: the shared tail below
+            _shape_blocks(c[].blocks, c[].shape.copy(), c[].core.data.profile.copy(), block)
         return
     var shape = ByteShape(List[Int](), False)
     var blocks = _blocks_of(state)
@@ -1937,6 +2034,16 @@ def _attribute_blocks(state: Int, block: Int) raises:
         var c = _InferencePtr(unsafe_from_address=cell[].address)
         shape = c[].shape.copy()
         profile = c[].profile.copy()
+        if block == LM_B_PARAMETERS_ATTR:
+            # parameters_ (the trainer's attribute): a copy of the model's flat float32 parameters
+            _require_given(state)
+            var n = len(c[].parameters)
+            var base = c[].blocks.sized(LM_B_PARAMETERS_ATTR, n, 0, MEMBER_F32, 4)
+            _host_copy(Int(c[].parameters.unsafe_ptr()), n, base, "parameters")
+            return
+        if block == LM_B_SCHEDULE:
+            raise Error("AttributeError: this SmallByteLanguageModelTrainer was made by for_inference and holds no "
+                + "data_schedule")
         if block == LM_B_WEIGHT_FORMAT:
             # lane lm2b: the format of the tensors given (text_codes float32 / bfloat16 / int8), as the door's
             # `weight_format` field
@@ -1946,27 +2053,33 @@ def _attribute_blocks(state: Int, block: Int) raises:
         var c = _ConfigPtr(unsafe_from_address=cell[].address)
         shape = c[].shape.copy()
         profile = shape.profile_base()
+    _shape_blocks(blocks[], shape^, profile^, block)
+
+
+def _shape_blocks(mut blocks: LmBlocks, var shape: ByteShape, var profile: String, block: Int):
+    """The shape's attribute readings of any kind (profile, native_shape, the spec words of `shape`, the registry,
+    offsets): one body for the trainer, a model made by for_inference and the config."""
     if block == LM_B_PROFILE:
         var texts: List[String] = [profile^]
-        blocks[].text(LM_B_PROFILE, texts)
+        blocks.text(LM_B_PROFILE, texts)
     elif block == LM_B_NATIVE_SHAPE:
         var native = shape.words()
         if not shape.chunked:
             _ = native.pop()
-        blocks[].i64_list(LM_B_NATIVE_SHAPE, native)
+        blocks.i64_list(LM_B_NATIVE_SHAPE, native)
     elif block == LM_B_SPEC:
         var spec = List[Float64](capacity=LM_SPEC_WORDS)
         spec.append(Float64(LM_KIND_CONFIG))
         var words = shape.words()
         for i in range(10):  # small-loop(the ten shape words)
             spec.append(Float64(words[i]))
-        var base = blocks[].sized(LM_B_SPEC, 1, LM_SPEC_WORDS, MEMBER_F64, 8)
+        var base = blocks.sized(LM_B_SPEC, 1, LM_SPEC_WORDS, MEMBER_F64, 8)
         for i in range(LM_SPEC_WORDS):  # small-loop(the spec words)
             _F64P(unsafe_from_address=base)[i] = spec[i]
     elif block >= LM_B_NAMES and block <= LM_B_SHAPE_ENDS:
-        _registry_blocks(blocks[], shape)
+        _registry_blocks(blocks, shape)
     elif block == LM_B_OFFSETS_ATTR:
-        blocks[].i64_list(LM_B_OFFSETS_ATTR, shape.offsets())
+        blocks.i64_list(LM_B_OFFSETS_ATTR, shape.offsets())
 
 
 def _is_attribute_block(index: Int) -> Bool:
@@ -2051,7 +2164,7 @@ def _byte_lm_member(operation: Int, address: Int) raises -> Int:
         if kind == LM_KIND_TRAINER:
             value = _trainer_query(state, call, query)
         elif kind == LM_KIND_INFERENCE:
-            value = _inference_query(state, call, query)
+            value = _inference_method(state, call, query)
         else:
             _config_query(state, call, query)
         if operation == MEMBER_OP_SCORE:
@@ -2077,7 +2190,7 @@ def byte_lm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
 # ================================================================ the digests (the door's own walk; WIRING)
 
 def byte_lm_member_digest(state: Int, training: Bool) raises -> String:
-    """`digest_` (or `training_digest_`) of a trainer or LanguageModelInference state, the Python package's own walk
+    """`digest_` (or `training_digest_`) of a trainer or a for_inference state, the Python package's own walk
     (training/byte_lm_checkpoint_codec.mojo `byte_model_digest`): the same 64 hex digits as Python's for the same
     model. An open resident session downloads its state once into scratch buffers and keeps it on the device; the read
     is not an export (`last_export_step` unchanged). Lane lm2b checked this walk against the Python door's
@@ -2089,7 +2202,7 @@ def byte_lm_member_digest(state: Int, training: Bool) raises -> String:
     var cell = _cell(state)
     if cell[].kind == LM_KIND_INFERENCE:
         if training:
-            raise Error("AttributeError: 'LanguageModelInference' object has no attribute 'training_digest_'")
+            raise Error("AttributeError: this SmallByteLanguageModelTrainer was made by for_inference and has no training_digest_ (it holds no optimizer state)")
         var c = _InferencePtr(unsafe_from_address=cell[].address)
         return byte_model_digest(Int(c[].parameters.unsafe_ptr()), len(c[].parameters), c[].shape.words())
     if cell[].kind != LM_KIND_TRAINER:
@@ -2229,11 +2342,10 @@ def byte_lm_trainer_load_state(state: Int, metadata: String, p: MemberMatrix, m:
     c[].shape = byte_shape_of_data(c[].core.data)
 
 
-def byte_lm_inference_from_checkpoint(path: String, threaded: Int, threads: Int) raises -> Int:
-    """`LanguageModelInference.from_checkpoint(path, threaded=, threads=)` (the CPU library): the trainer's JSON
-    checkpoint with the trainer's own integrity checks (the whole state validated), then the parameters alone."""
-    comptime if not _CPU_COLUMN:
-        raise Error(String(MEMBER_ROUTE_CPU_FORWARD_TEXT))  # forwarded by a GPU library's C entry (`_new_inference`)
+def byte_lm_inference_from_checkpoint(path: String, threaded: Int, threads: Int, route: DeviceRoute) raises -> Int:
+    """`SmallByteLanguageModelTrainer.for_inference_from_checkpoint(path, threaded=, threads=, device=)` (was
+    LanguageModelInference.from_checkpoint, the CPU library only): the trainer's JSON checkpoint with the trainer's
+    own integrity checks (the whole state validated), then the parameters alone, on `route`'s column."""
     var data = byte_json_checkpoint_read_path(path, 1)
     var shape = byte_shape_of_data(data)
     # lane lm2b: the door's order (bindings/byte_lm_host_trainer_native_door.mojo `byte_lm_host_inference_checkpoint`:
@@ -2247,7 +2359,9 @@ def byte_lm_inference_from_checkpoint(path: String, threaded: Int, threads: Int)
     if threads == 0 or threads > 1024:
         raise Error("ValueError: threads must be in [1, 1024]")
     var count = 0 if threads < 0 else threads
+    _gpu_thread_options(threaded, count)
     var parameters = List[Float32]()
     swap(parameters, data.parameters)
     var profile = _host_profile(shape)
-    return _inference_state(LmInferenceCell(shape^, parameters^, threaded, count, profile^))
+    return _inference_state(LmInferenceCell(shape^, parameters^, threaded, count, profile^,
+                                            byte_lm_route_entries(route)))

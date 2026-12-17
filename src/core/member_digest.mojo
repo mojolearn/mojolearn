@@ -181,7 +181,12 @@ def _run_names() -> String:
         + "|n_candidates_|device|devices|resident_|bound_port|has_device_fold|root|path|source|vocabulary_source|"
         # rt4r2-rest (2026-12-08): the other file paths (TensorInfo file, TokenizedCorpus tokens_dir and
         # vocabulary_path); their content is hashed as `_content_sha256` / the tensor words
-        + "|file|tokens_dir|vocabulary_path|")
+        + "|file|tokens_dir|vocabulary_path|"
+        # 2026-12-17 (one name per feature): the summaries the deleted HostForest / HostGBDT carried, now attributes
+        # of the forests and of GradientBoosting, are computed from members digest_ already hashes (the model arrays,
+        # the model text): model_sha256 (their SHA-256), n_trees (their tree count), approx_dim_ (the text's width).
+        # Hashing them again would add nothing and move every fitted forest's and GradientBoosting's digest_
+        + "|model_sha256|n_trees|approx_dim_|")
 
 
 def _query_names() -> String:
