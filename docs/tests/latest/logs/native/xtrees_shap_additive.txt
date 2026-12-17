@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xtrees_shap_additive.mojo 
-    PASS [ 5.355 ] test_dart_tree_explainer_is_additive
+    PASS [ 20.112 ] test_dart_tree_explainer_is_additive
 --------
-Summary [ 5.355 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.112 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

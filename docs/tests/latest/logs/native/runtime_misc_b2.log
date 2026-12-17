@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_runtime_misc_b2.mojo 
-    PASS [ 0.067 ] test_digest_array_leaf
-    PASS [ 0.045 ] test_digest_scalars
-    PASS [ 3.753 ] test_digest_containers
-    PASS [ 0.031 ] test_digest_refusals
-    PASS [ 0.003 ] test_set_numeric_mode_empty
-    PASS [ 0.029 ] test_recipe_layout
+    PASS [ 0.063 ] test_digest_array_leaf
+    PASS [ 0.043 ] test_digest_scalars
+    PASS [ 9.673 ] test_digest_containers
+    PASS [ 0.032 ] test_digest_refusals
+    PASS [ 0.002 ] test_set_numeric_mode_empty
+    PASS [ 0.030 ] test_recipe_layout
     PASS [ 0.001 ] test_check_shape
 --------
-Summary [ 3.932 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 9.845 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

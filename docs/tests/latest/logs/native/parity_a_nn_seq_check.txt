@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_parity_a_nn_seq_check.mojo 
-    PASS [ 2.198 ] test_recurrent_description
-    PASS [ 0.728 ] test_projected_lengths_refused
-    PASS [ 0.973 ] test_projected_padding
-    PASS [ 1.154 ] test_scan_final_state_words
-    PASS [ 0.022 ] test_segment_negative_id
+    PASS [ 16.684 ] test_recurrent_description
+    PASS [ 0.931 ] test_projected_lengths_refused
+    PASS [ 0.987 ] test_projected_padding
+    PASS [ 0.659 ] test_scan_final_state_words
+    PASS [ 0.019 ] test_segment_negative_id
 --------
-Summary [ 5.077 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 19.283 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: parity_a_tail2_check_suite
 own_sha256: df1b6df2c012b0511c2d18b7e9e28e93faf9a7a703e1bad25052a024eb0ca6ba
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_tail2_check_suite.mojo 
-    PASS [ 41.571 ] test_long_tail_two
+    PASS [ 92.913 ] test_long_tail_two
 --------
-Summary [ 41.571 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 92.913 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

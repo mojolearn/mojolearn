@@ -1,7 +1,7 @@
 check: thin4_core_check
 own_sha256: 489643e189343dca09f6e5b511b03e0e609776d8328c0a5139dcf22fb2e10dfc
 rc: 0
-seconds: 0
+seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
@@ -9,13 +9,13 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_thin4_core_check.mojo 
-    PASS [ 0.021 ] test_astype_float_to_int_truncates_toward_zero
+    PASS [ 0.022 ] test_astype_float_to_int_truncates_toward_zero
     PASS [ 0.005 ] test_astype_int_to_float_and_float64_to_float32
     PASS [ 0.019 ] test_astype_out_of_range_and_nan_refused
-    PASS [ 1.008 ] test_astype_first_refusal_in_storage_order_across_tasks
-    PASS [ 0.014 ] test_pair_dict_answer_and_reshape
-    PASS [ 0.005 ] test_bool_targets_cast_to_float32
-    PASS [ 0.006 ] test_bool32_labels_widen_and_answer
+    PASS [ 5.127 ] test_astype_first_refusal_in_storage_order_across_tasks
+    PASS [ 0.020 ] test_pair_dict_answer_and_reshape
+    PASS [ 0.006 ] test_bool_targets_cast_to_float32
+    PASS [ 0.009 ] test_bool32_labels_widen_and_answer
 --------
-Summary [ 1.082 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 5.211 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

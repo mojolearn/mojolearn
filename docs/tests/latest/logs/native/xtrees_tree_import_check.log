@@ -1,23 +1,23 @@
 
 Running 18 tests for bin/tsgen/ts_xtrees_tree_import_check.mojo 
-    PASS [ 0.494 ] test_xgboost_regression
-    PASS [ 0.118 ] test_xgboost_logistic_softprob_dart
-    PASS [ 0.014 ] test_xgboost_categorical
-    PASS [ 0.050 ] test_lightgbm_numerical
-    PASS [ 0.014 ] test_lightgbm_categorical
-    PASS [ 0.031 ] test_lightgbm_multiclass_average
-    PASS [ 0.097 ] test_xgboost_class_order_dart_and_parallel_trees
-    PASS [ 0.127 ] test_xgboost_log_link_and_ranking_objectives
-    PASS [ 0.059 ] test_lightgbm_linear_trees
-    PASS [ 0.036 ] test_feature_names
-    PASS [ 3.312 ] test_catboost_exported_models
-    PASS [ 1.111 ] test_catboost_integer_categories_and_invalid_rows
-    PASS [ 0.361 ] test_catboost_invalid_split_and_missing_ctr_table
-    PASS [ 0.032 ] test_catboost_invalid_tree_shape_and_values
-    PASS [ 0.038 ] test_catboost_scalar_bias
-    PASS [ 0.030 ] test_catboost_numerical_tree_shap
-    PASS [ 0.029 ] test_catboost_one_hot_tree_shap
-    PASS [ 0.047 ] test_refusals
+    PASS [ 0.193 ] test_xgboost_regression
+    PASS [ 5.284 ] test_xgboost_logistic_softprob_dart
+    PASS [ 0.013 ] test_xgboost_categorical
+    PASS [ 0.039 ] test_lightgbm_numerical
+    PASS [ 0.008 ] test_lightgbm_categorical
+    PASS [ 0.021 ] test_lightgbm_multiclass_average
+    PASS [ 0.098 ] test_xgboost_class_order_dart_and_parallel_trees
+    PASS [ 0.119 ] test_xgboost_log_link_and_ranking_objectives
+    PASS [ 0.040 ] test_lightgbm_linear_trees
+    PASS [ 0.030 ] test_feature_names
+    PASS [ 1.986 ] test_catboost_exported_models
+    PASS [ 0.073 ] test_catboost_integer_categories_and_invalid_rows
+    PASS [ 0.315 ] test_catboost_invalid_split_and_missing_ctr_table
+    PASS [ 0.031 ] test_catboost_invalid_tree_shape_and_values
+    PASS [ 4.051 ] test_catboost_scalar_bias
+    PASS [ 0.028 ] test_catboost_numerical_tree_shap
+    PASS [ 0.028 ] test_catboost_one_hot_tree_shap
+    PASS [ 0.041 ] test_refusals
 --------
-Summary [ 6.008 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 12.408 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

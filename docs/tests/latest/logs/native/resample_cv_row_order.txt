@@ -1,15 +1,15 @@
 check: resample_cv_row_order
 own_sha256: 53a336c33c4e9dc06c47d60bea50eeed1fa650314d17bdd6eb9472c3cad30964
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_resample_cv_row_order.mojo 
-    PASS [ 5.789 ] test_cv_row_order
+    PASS [ 7.666 ] test_cv_row_order
 --------
-Summary [ 5.789 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.666 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_nn_gradcheck.mojo 
-    PASS [ 0.739 ] test_nn_gradcheck
+    PASS [ 1.636 ] test_nn_gradcheck
 --------
-Summary [ 0.739 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.636 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

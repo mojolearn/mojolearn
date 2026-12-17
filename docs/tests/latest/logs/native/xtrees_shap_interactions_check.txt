@@ -5,16 +5,16 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_xtrees_shap_interactions_check.mojo 
-    PASS [ 0.332 ] test_known_values
-    PASS [ 0.101 ] test_additivity
-    PASS [ 0.048 ] test_xgboost_float32_sequence
-    PASS [ 0.017 ] test_lightgbm_double_sum
-    PASS [ 0.046 ] test_decimal_parser
-    PASS [ 0.044 ] test_own_layout
+    PASS [ 0.321 ] test_known_values
+    PASS [ 0.089 ] test_additivity
+    PASS [ 0.041 ] test_xgboost_float32_sequence
+    PASS [ 0.013 ] test_lightgbm_double_sum
+    PASS [ 0.044 ] test_decimal_parser
+    PASS [ 0.033 ] test_own_layout
 --------
-Summary [ 0.589 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.543 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

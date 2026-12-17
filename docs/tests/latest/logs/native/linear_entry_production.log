@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_linear_entry_production.mojo 
-    PASS [ 2.719 ] test_rules_then_published_fixtures
+    PASS [ 9.515 ] test_rules_then_published_fixtures
 --------
-Summary [ 2.719 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.515 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,17 +1,17 @@
 check: prep_label_inverse_range
 own_sha256: 9e3c0124af7405655ba677c16e3384923464c63da7fcfa580d698e40ab56750b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 29696
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_prep_label_inverse_range.mojo 
-    PASS [ 0.114 ] test_bounds_by_dtype
-    PASS [ 0.041 ] test_refusal_names_codes
-    PASS [ 0.041 ] test_refusal_long_lists_as_numpy
+    PASS [ 0.105 ] test_bounds_by_dtype
+    PASS [ 0.039 ] test_refusal_names_codes
+    PASS [ 0.042 ] test_refusal_long_lists_as_numpy
 --------
-Summary [ 0.197 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.187 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

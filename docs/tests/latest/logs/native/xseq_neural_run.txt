@@ -5,13 +5,13 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_xseq_neural_run.mojo 
-    PASS [ 0.088 ] test_saved_mlp_shuffle_order_requires_every_row_once
+    PASS [ 0.105 ] test_saved_mlp_shuffle_order_requires_every_row_once
     PASS [ 0.001 ] test_saved_mlp_counters_leave_room_for_the_next_schedule_step
-    PASS [ 1.531 ] test_cases
+    PASS [ 7.382 ] test_cases
 --------
-Summary [ 1.620 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 7.488 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

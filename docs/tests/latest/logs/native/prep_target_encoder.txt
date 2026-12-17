@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_target_encoder.mojo 
-    PASS [ 8.144 ] test_fit_transform_like_reference
-    PASS [ 3.820 ] test_cross_fit_uses_fold_encodings
-    PASS [ 8.506 ] test_stratified_folds_unshuffled_are_the_reference
-    PASS [ 5.876 ] test_target_encoder_cv_categories
+    PASS [ 33.284 ] test_fit_transform_like_reference
+    PASS [ 6.724 ] test_cross_fit_uses_fold_encodings
+    PASS [ 10.167 ] test_stratified_folds_unshuffled_are_the_reference
+    PASS [ 2.802 ] test_target_encoder_cv_categories
 --------
-Summary [ 26.347 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 52.979 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

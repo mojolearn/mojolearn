@@ -1,15 +1,15 @@
 check: lock_device_kernel_svm_check
 own_sha256: b71327ef80d66e59fd22f9ebabac0d9fe013a14213a4433f17cf8287a049828a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/lock_device_kernel_svm_check.mojo 
-    PASS [ 10.107 ] test_svr_threads
+    PASS [ 14.518 ] test_svr_threads
 --------
-Summary [ 10.107 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.518 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

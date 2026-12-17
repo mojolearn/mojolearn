@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_refuse5_door_words.mojo 
-    PASS [ 1.837 ] test_mf_refuse5_door_words
+    PASS [ 8.728 ] test_mf_refuse5_door_words
 --------
-Summary [ 1.837 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.728 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_entry_glue.mojo 
-    PASS [ 0.829 ] test_unpublished_then_published_operations
+    PASS [ 5.655 ] test_unpublished_then_published_operations
 --------
-Summary [ 0.829 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.655 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

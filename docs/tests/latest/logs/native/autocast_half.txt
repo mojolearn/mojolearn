@@ -5,7 +5,7 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 29696
 --- first error ---
 AUTOCAST_HALF table digest 5033083687355778423
 PASS AUTOCAST_HALF round op 19
@@ -14,11 +14,11 @@ AUTOCAST_HALF kept digest 17308643076781985719
 AUTOCAST_HALF kept float32 0x3dcccccd
 
 Running 5 tests for bin/tsgen/ts_autocast_half.mojo 
-    PASS [ 0.057 ] test_half_round_bits_table
-    PASS [ 0.135 ] test_round_op_columns
-    PASS [ 3.161 ] test_model_predict_half
-    PASS [ 0.029 ] test_kept_block_and_binary_probabilities
-    PASS [ 0.028 ] test_kept_float32_block_and_host_store
+    PASS [ 0.054 ] test_half_round_bits_table
+    PASS [ 0.117 ] test_round_op_columns
+    PASS [ 0.113 ] test_model_predict_half
+    PASS [ 0.018 ] test_kept_block_and_binary_probabilities
+    PASS [ 0.020 ] test_kept_float32_block_and_host_store
 --------
-Summary [ 3.412 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.324 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mamba3_output_coverage.mojo 
-    PASS [ 20.948 ] test_output_coverage
+    PASS [ 19.063 ] test_output_coverage
 --------
-Summary [ 20.948 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.063 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

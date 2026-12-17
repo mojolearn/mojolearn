@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_archive_standard.mojo 
-    PASS [ 6.954 ] test_valid
-    PASS [ 4.386 ] test_refusal
-    PASS [ 1.338 ] test_statistic_refusal
-    PASS [ 3.036 ] test_saved
-    PASS [ 0.669 ] test_view
+    PASS [ 9.782 ] test_valid
+    PASS [ 1.735 ] test_refusal
+    PASS [ 5.377 ] test_statistic_refusal
+    PASS [ 2.566 ] test_saved
+    PASS [ 1.224 ] test_view
 --------
-Summary [ 16.384 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 20.685 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/w22_multi_output_search.mojo 
-    PASS [ 2.814 ] test_multi_output_search
+    PASS [ 2.886 ] test_multi_output_search
 --------
-Summary [ 2.814 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.886 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

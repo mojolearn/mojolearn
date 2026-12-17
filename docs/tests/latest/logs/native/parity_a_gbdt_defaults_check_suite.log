@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_gbdt_defaults_check_suite.mojo 
-    PASS [ 679.511 ] test_gbdt_catboost_defaults
+    PASS [ 577.013 ] test_gbdt_catboost_defaults
 --------
-Summary [ 679.511 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 577.013 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

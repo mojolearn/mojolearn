@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tslink-inc/native/parity_b_ordered_check.mojo 
-    PASS [ 7.877 ] test_ordered_fit
-    PASS [ 0.233 ] test_ordered_permutations
-    PASS [ 0.073 ] test_ordered_options
-    PASS [ 0.024 ] test_ordered_unsupported
-    PASS [ 0.075 ] test_ordered_weights
-    PASS [ 9.933 ] test_saved_scaler_default
+    PASS [ 2.029 ] test_ordered_fit
+    PASS [ 0.248 ] test_ordered_permutations
+    PASS [ 0.055 ] test_ordered_options
+    PASS [ 0.018 ] test_ordered_unsupported
+    PASS [ 0.072 ] test_ordered_weights
+    PASS [ 7.429 ] test_saved_scaler_default
 --------
-Summary [ 18.217 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 9.853 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

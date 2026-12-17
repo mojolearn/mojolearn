@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_program_periodic_check.mojo 
-    PASS [ 12.284 ] test_program_periodic
+    PASS [ 15.250 ] test_program_periodic
 --------
-Summary [ 12.284 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.250 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

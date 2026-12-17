@@ -1,15 +1,15 @@
 check: oracle_prep
 own_sha256: c6f4f44e24059ac8a77ea0bca842b701f577b83890b17db28985185bf01f3b39
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_prep.mojo 
-    PASS [ 10.545 ] test_prep_oracle
+    PASS [ 17.719 ] test_prep_oracle
 --------
-Summary [ 10.545 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.719 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

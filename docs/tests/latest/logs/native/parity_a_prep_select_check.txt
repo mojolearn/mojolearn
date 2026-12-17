@@ -1,7 +1,7 @@
 check: parity_a_prep_select_check
 own_sha256: 75d56bcaaa4be64b7391a89a07ed71175990522882ed0c5d8d88afc6ba826265
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
@@ -9,9 +9,9 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_parity_a_prep_select_check.mojo 
-    PASS [ 0.831 ] test_rfe_select_count
-    PASS [ 0.446 ] test_rfe_step_count
-    PASS [ 0.450 ] test_mi_discrete_masks
+    PASS [ 4.933 ] test_rfe_select_count
+    PASS [ 0.487 ] test_rfe_step_count
+    PASS [ 10.370 ] test_mi_discrete_masks
 --------
-Summary [ 1.728 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 15.791 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

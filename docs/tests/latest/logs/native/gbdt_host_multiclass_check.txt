@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/gbdt_host_multiclass_check.mojo 
-    PASS [ 13.617 ] test_host_gbdt_multiclass_proba
-    PASS [ 8.339 ] test_host_gbdt_one_vs_all_proba
+    PASS [ 11.314 ] test_host_gbdt_multiclass_proba
+    PASS [ 6.782 ] test_host_gbdt_one_vs_all_proba
 --------
-Summary [ 21.956 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 18.097 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

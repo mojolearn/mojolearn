@@ -1,15 +1,15 @@
 check: trees_meta_vote
 own_sha256: c78c7fabceeb6be578f33c9a855a65c2e53f15b0108a4454af10fa62a381f820
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_meta_vote.mojo 
-    PASS [ 3.210 ] test_vote_run
+    PASS [ 19.106 ] test_vote_run
 --------
-Summary [ 3.210 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.106 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

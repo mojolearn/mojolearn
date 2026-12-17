@@ -1,7 +1,7 @@
 check: sequence_theta_variants
 own_sha256: 44f88464445edc66eae0cc7588bc7c7379e9ab8df9a6df8bf539b4398fdb9dd9
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_theta_variants.mojo 
-    PASS [ 10.139 ] test_cases
+    PASS [ 1.579 ] test_cases
 --------
-Summary [ 10.139 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.579 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

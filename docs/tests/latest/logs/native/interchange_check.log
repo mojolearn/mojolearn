@@ -1,32 +1,32 @@
 
 Running 27 tests for bin/tsgen/ts_interchange_check.mojo 
     PASS [ 0.011 ] test_a_host_tensor_is_the_strided_array_of_its_values
-    PASS [ 2.957 ] test_element_strides_become_byte_strides_and_convert_as_strided
-    PASS [ 0.011 ] test_device_tensors_and_refusals
+    PASS [ 0.080 ] test_element_strides_become_byte_strides_and_convert_as_strided
+    PASS [ 0.007 ] test_device_tensors_and_refusals
     PASS [ 0.001 ] test_dlpack_free_calls_the_deleter_once
     PASS [ 0.018 ] test_one_clean_arrow_chunk_is_read_in_place
-    PASS [ 0.009 ] test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype
-    PASS [ 0.004 ] test_a_fixed_size_list_is_the_strided_matrix
-    PASS [ 0.026 ] test_a_result_field_out_as_dlpack_without_a_copy
-    PASS [ 0.003 ] test_a_result_field_out_as_arrow_without_a_copy
+    PASS [ 0.011 ] test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype
+    PASS [ 0.007 ] test_a_fixed_size_list_is_the_strided_matrix
+    PASS [ 0.185 ] test_a_result_field_out_as_dlpack_without_a_copy
+    PASS [ 0.004 ] test_a_result_field_out_as_arrow_without_a_copy
     PASS [ 0.001 ] test_a_lend_releases_its_owner_once
-    PASS [ 0.002 ] test_a_lent_matrix_is_a_fixed_size_list_arrow_imports
-    PASS [ 0.053 ] test_a_category_is_one_key_whatever_piece_carries_it
-    PASS [ 0.009 ] test_a_missing_value_is_the_one_missing_category_in_every_piece
-    PASS [ 0.019 ] test_fixed_width_text_that_spells_numbers_is_read_as_them_and_other_text_refused_by_its_cell
-    PASS [ 0.009 ] test_an_arrow_text_column_outside_cat_features_and_another_arrow_type_are_refused_by_name
-    PASS [ 0.003 ] test_an_eval_set_table_is_keyed_as_x_and_refused_under_its_own_name
-    PASS [ 0.016 ] test_an_arrow_dictionary_of_numbers_is_the_number_column_it_encodes
-    PASS [ 0.006 ] test_a_null_index_and_a_null_dictionary_value_of_a_table_x_are_nan
-    PASS [ 0.008 ] test_a_sliced_dictionary_column_and_two_chunks_with_different_dictionaries
-    PASS [ 0.007 ] test_a_dictionary_index_outside_its_dictionary_and_a_temporal_dictionary_are_refused_in_words
+    PASS [ 0.001 ] test_a_lent_matrix_is_a_fixed_size_list_arrow_imports
+    PASS [ 0.054 ] test_a_category_is_one_key_whatever_piece_carries_it
+    PASS [ 0.010 ] test_a_missing_value_is_the_one_missing_category_in_every_piece
+    PASS [ 0.022 ] test_fixed_width_text_that_spells_numbers_is_read_as_them_and_other_text_refused_by_its_cell
+    PASS [ 0.007 ] test_an_arrow_text_column_outside_cat_features_and_another_arrow_type_are_refused_by_name
+    PASS [ 0.004 ] test_an_eval_set_table_is_keyed_as_x_and_refused_under_its_own_name
+    PASS [ 0.017 ] test_an_arrow_dictionary_of_numbers_is_the_number_column_it_encodes
+    PASS [ 0.007 ] test_a_null_index_and_a_null_dictionary_value_of_a_table_x_are_nan
+    PASS [ 0.007 ] test_a_sliced_dictionary_column_and_two_chunks_with_different_dictionaries
+    PASS [ 0.008 ] test_a_dictionary_index_outside_its_dictionary_and_a_temporal_dictionary_are_refused_in_words
     PASS [ 0.005 ] test_a_dictionary_of_numbers_in_a_keyed_column_is_keyed_as_the_plain_column
-    PASS [ 0.004 ] test_a_categorical_of_arrow_number_categories_is_its_numbers
-    PASS [ 0.004 ] test_a_categorical_of_arrow_numbers_is_the_categorical_of_those_numbers
-    PASS [ 0.025 ] test_every_index_width_and_sign_of_a_table_x_dictionary
-    PASS [ 0.006 ] test_an_empty_dictionary_under_null_indices_of_a_table_x
-    PASS [ 0.006 ] test_a_dictionary_offset_of_a_table_x_moves_its_validity_and_its_bits
-    PASS [ 0.012 ] test_a_dictionary_of_a_dictionary_and_a_released_dictionary_of_a_table_x_are_refused_in_words
+    PASS [ 0.005 ] test_a_categorical_of_arrow_number_categories_is_its_numbers
+    PASS [ 0.006 ] test_a_categorical_of_arrow_numbers_is_the_categorical_of_those_numbers
+    PASS [ 4.049 ] test_every_index_width_and_sign_of_a_table_x_dictionary
+    PASS [ 0.007 ] test_an_empty_dictionary_under_null_indices_of_a_table_x
+    PASS [ 0.007 ] test_a_dictionary_offset_of_a_table_x_moves_its_validity_and_its_bits
+    PASS [ 0.014 ] test_a_dictionary_of_a_dictionary_and_a_released_dictionary_of_a_table_x_are_refused_in_words
 --------
-Summary [ 3.245 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
+Summary [ 4.566 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
 

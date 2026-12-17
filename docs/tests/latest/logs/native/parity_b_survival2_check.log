@@ -1,25 +1,25 @@
 
 Running 20 tests for bin/tslink-inc/native/parity_b_survival2_check.mojo 
-    PASS [ 1.594 ] test_cox_attributes
-    PASS [ 0.287 ] test_cox_predictions
-    PASS [ 1.926 ] test_cox_options
-    PASS [ 0.238 ] test_cox_refusals
-    PASS [ 0.287 ] test_cox_entry_strata
-    PASS [ 0.013 ] test_cox_devices
-    PASS [ 0.482 ] test_aj_attributes
-    PASS [ 0.049 ] test_aj_no_variance
-    PASS [ 0.113 ] test_aj_refusals
-    PASS [ 0.327 ] test_cause_specific
-    PASS [ 0.175 ] test_finegray_fit_predict
-    PASS [ 0.073 ] test_finegray_refusals
-    PASS [ 0.748 ] test_aft_attributes
-    PASS [ 0.198 ] test_aft_refusals
-    PASS [ 3.035 ] test_rsf_shapes
-    PASS [ 0.136 ] test_rsf_params
-    PASS [ 7.467 ] test_rsf_refit_device
-    PASS [ 0.981 ] test_rsf_refused_data
-    PASS [ 0.140 ] test_rsf_refused_settings
-    PASS [ 9.600 ] test_rsf_refit_and_clone
+    PASS [ 1.198 ] test_cox_attributes
+    PASS [ 0.283 ] test_cox_predictions
+    PASS [ 0.203 ] test_cox_options
+    PASS [ 0.170 ] test_cox_refusals
+    PASS [ 0.171 ] test_cox_entry_strata
+    PASS [ 0.008 ] test_cox_devices
+    PASS [ 0.374 ] test_aj_attributes
+    PASS [ 0.031 ] test_aj_no_variance
+    PASS [ 0.075 ] test_aj_refusals
+    PASS [ 0.296 ] test_cause_specific
+    PASS [ 0.150 ] test_finegray_fit_predict
+    PASS [ 0.049 ] test_finegray_refusals
+    PASS [ 0.484 ] test_aft_attributes
+    PASS [ 0.132 ] test_aft_refusals
+    PASS [ 0.874 ] test_rsf_shapes
+    PASS [ 0.097 ] test_rsf_params
+    PASS [ 2.471 ] test_rsf_refit_device
+    PASS [ 0.273 ] test_rsf_refused_data
+    PASS [ 0.129 ] test_rsf_refused_settings
+    PASS [ 3.551 ] test_rsf_refit_and_clone
 --------
-Summary [ 27.880 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 11.030 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequence_stl.mojo 
-    PASS [ 4.367 ] test_stl
+    PASS [ 6.516 ] test_stl
 --------
-Summary [ 4.367 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.516 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

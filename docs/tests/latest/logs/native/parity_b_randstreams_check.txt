@@ -5,20 +5,20 @@ seconds: 0
 cases: 10
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 10 tests for bin/tslink-inc/native/parity_b_randstreams_check.mojo 
-    PASS [ 1.419 ] test_shapes_and_types
-    PASS [ 0.108 ] test_same_seed_and_advance
-    PASS [ 0.077 ] test_state_round_trip
-    PASS [ 0.025 ] test_load_partial_state
-    PASS [ 1.413 ] test_ranges
-    PASS [ 0.371 ] test_refusals
-    PASS [ 0.123 ] test_sobol_positions
-    PASS [ 0.064 ] test_sobol_scramble_seed
-    PASS [ 0.045 ] test_halton_fast_forward
-    PASS [ 0.024 ] test_device_cpu
+    PASS [ 1.047 ] test_shapes_and_types
+    PASS [ 0.086 ] test_same_seed_and_advance
+    PASS [ 0.092 ] test_state_round_trip
+    PASS [ 0.028 ] test_load_partial_state
+    PASS [ 1.242 ] test_ranges
+    PASS [ 0.316 ] test_refusals
+    PASS [ 0.133 ] test_sobol_positions
+    PASS [ 0.061 ] test_sobol_scramble_seed
+    PASS [ 0.049 ] test_halton_fast_forward
+    PASS [ 0.026 ] test_device_cpu
 --------
-Summary [ 3.673 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 3.085 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

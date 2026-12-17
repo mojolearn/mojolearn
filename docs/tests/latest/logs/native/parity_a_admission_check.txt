@@ -1,16 +1,16 @@
 check: parity_a_admission_check
 own_sha256: 651fc5f6186bf58ec07f50b38e181e865bf2442307506d26eab761f1201d743d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_a_admission_check.mojo 
-    PASS [ 0.008 ] test_x_shape_status
-    PASS [ 3.062 ] test_x_shape_words
+    PASS [ 0.007 ] test_x_shape_status
+    PASS [ 4.733 ] test_x_shape_words
 --------
-Summary [ 3.070 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 4.740 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

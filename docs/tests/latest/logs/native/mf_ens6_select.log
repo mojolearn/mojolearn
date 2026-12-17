@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_ens6_select.mojo 
-    PASS [ 5.162 ] test_mf_ens6_select
+    PASS [ 14.398 ] test_mf_ens6_select
 --------
-Summary [ 5.162 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.398 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

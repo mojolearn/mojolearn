@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/resident_scope_public_check.mojo 
-    PASS [ 8.448 ] test_resident_scope_by_name
+    PASS [ 3.666 ] test_resident_scope_by_name
 --------
-Summary [ 8.448 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.666 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

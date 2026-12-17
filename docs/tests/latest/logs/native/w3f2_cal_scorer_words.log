@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_w3f2_cal_scorer_words.mojo 
-    PASS [ 1.180 ] test_w3f2_cal_scorer_words
+    PASS [ 1.509 ] test_w3f2_cal_scorer_words
 --------
-Summary [ 1.180 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.509 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

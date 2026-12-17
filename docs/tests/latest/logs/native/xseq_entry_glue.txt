@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xseq_entry_glue.mojo 
-    PASS [ 4.667 ] test_unpublished_then_published_cases
+    PASS [ 3.027 ] test_unpublished_then_published_cases
 --------
-Summary [ 4.667 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.027 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

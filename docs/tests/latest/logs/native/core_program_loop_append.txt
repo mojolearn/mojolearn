@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_program_loop_append.mojo 
-    PASS [ 1.264 ] test_program_loop_append
+    PASS [ 6.846 ] test_program_loop_append
 --------
-Summary [ 1.264 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.846 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

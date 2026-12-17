@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/parity_a_lm_check_suite.mojo 
-    PASS [ 318.566 ] test_language_models_and_checkpoint_files
-    PASS [ 0.027 ] test_check_codec_known_vectors
+    PASS [ 289.162 ] test_language_models_and_checkpoint_files
+    PASS [ 0.030 ] test_check_codec_known_vectors
 --------
-Summary [ 318.593 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 289.193 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,18 @@
 check: prep_rankdata_check
 own_sha256: 1afe6c2ea3d0fc8785efd9e0a445b93f506b309f83e36c2e743f03c0ec0015ef
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_rankdata_check.mojo 
-    PASS [ 3.042 ] test_methods
-    PASS [ 3.652 ] test_axes
-    PASS [ 2.291 ] test_nan_policies
-    PASS [ 8.637 ] test_ties_across_chunks
+    PASS [ 7.672 ] test_methods
+    PASS [ 16.205 ] test_axes
+    PASS [ 21.516 ] test_nan_policies
+    PASS [ 39.730 ] test_ties_across_chunks
 --------
-Summary [ 17.623 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 85.125 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: meta_runs_gil_free
 own_sha256: 2bdb16c9bfccaf3733e01fdceb12ba75edf5b0a24bd38832c3082c7fb4bfcfa3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 32768
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_meta_runs_gil_free.mojo 
-    PASS [ 2.736 ] test_meta_runs_gil_free
+    PASS [ 14.512 ] test_meta_runs_gil_free
 --------
-Summary [ 2.736 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.512 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

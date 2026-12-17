@@ -1,17 +1,17 @@
 check: lock_foreign_threads_check
 own_sha256: d8e4462b1f54b695c840811738d7c6f59e44149813199a4f21261caaae99cb83
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 30720
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_lock_foreign_threads_check.mojo 
-    PASS [ 0.026 ] test_cpu_route_work_address
-    PASS [ 67.115 ] test_measured_shape
-    PASS [ 118.767 ] test_foreign_threads
+    PASS [ 0.022 ] test_cpu_route_work_address
+    PASS [ 86.983 ] test_measured_shape
+    PASS [ 234.280 ] test_foreign_threads
 --------
-Summary [ 185.909 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 321.286 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: trees_entry_dart
 own_sha256: d669edb8b168ec339aba9906ca3b92bcc2d8081a9cf57f82b2f314631ba0551b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 28880
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_trees_entry_dart.mojo 
-    PASS [ 6.949 ] test_unpublished_then_published_operations
+    PASS [ 45.028 ] test_unpublished_then_published_operations
 --------
-Summary [ 6.949 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 45.028 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

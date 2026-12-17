@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tslink-inc/native/lock_device_stats_check.mojo 
-    PASS [ 4.518 ] test_kaplan_meier_threads
-    PASS [ 2.542 ] test_pelt_threads
+    PASS [ 6.466 ] test_kaplan_meier_threads
+    PASS [ 0.741 ] test_pelt_threads
 --------
-Summary [ 7.060 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 7.208 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

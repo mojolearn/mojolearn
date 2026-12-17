@@ -5,18 +5,18 @@ seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 29696
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_core_params_check.mojo 
     PASS [ 0.030 ] test_parsnip_logistic_c
     PASS [ 0.005 ] test_parsnip_logistic_mixture
-    PASS [ 0.011 ] test_parsnip_linear_reg
-    PASS [ 0.008 ] test_parsnip_counts_and_both
-    PASS [ 0.271 ] test_tree_json_text
-    PASS [ 0.031 ] test_grid_entries
-    PASS [ 0.007 ] test_param_groups
+    PASS [ 0.014 ] test_parsnip_linear_reg
+    PASS [ 0.010 ] test_parsnip_counts_and_both
+    PASS [ 0.039 ] test_tree_json_text
+    PASS [ 0.029 ] test_grid_entries
+    PASS [ 0.008 ] test_param_groups
     PASS [ 0.003 ] test_block_keywords
 --------
-Summary [ 0.371 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.142 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

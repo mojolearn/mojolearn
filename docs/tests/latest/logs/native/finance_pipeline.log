@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_finance_pipeline.mojo 
-    PASS [ 17.544 ] test_returns_to_weights
+    PASS [ 47.208 ] test_returns_to_weights
 --------
-Summary [ 17.544 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 47.208 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_prep_polynomial.mojo 
-    PASS [ 3.322 ] test_poly
+    PASS [ 4.369 ] test_poly
 --------
-Summary [ 3.322 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.369 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

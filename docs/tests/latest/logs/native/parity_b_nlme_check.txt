@@ -1,24 +1,24 @@
 check: parity_b_nlme_check
 own_sha256: 13a18ccaeb306f4ed83e3c9e1b094fad5ba78404e3ed7670cb53d092905b48b0
 rc: 0
-seconds: 1
+seconds: 2
 cases: 21
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 32768
 --- first error ---
-    PASS [ 48.292 ] test_combined_error_forms
-    PASS [ 0.089 ] test_gaps2_defaults
-    PASS [ 13.456 ] test_fixed_theta_counts
-    PASS [ 30.277 ] test_omega_sigma_fixed
-    PASS [ 18.247 ] test_parameterization
-    PASS [ 0.367 ] test_gaps2_refusals
-    PASS [ 6.933 ] test_focei_ignores_saem
-    PASS [ 2.119 ] test_saem_attributes
-    PASS [ 23.412 ] test_saem_one_eta
-    PASS [ 0.686 ] test_saem_refusals
-    PASS [ 0.079 ] test_saem_defaults
+    PASS [ 30.266 ] test_combined_error_forms
+    PASS [ 0.095 ] test_gaps2_defaults
+    PASS [ 7.065 ] test_fixed_theta_counts
+    PASS [ 12.609 ] test_omega_sigma_fixed
+    PASS [ 9.352 ] test_parameterization
+    PASS [ 0.302 ] test_gaps2_refusals
+    PASS [ 5.067 ] test_focei_ignores_saem
+    PASS [ 3.344 ] test_saem_attributes
+    PASS [ 22.058 ] test_saem_one_eta
+    PASS [ 0.830 ] test_saem_refusals
+    PASS [ 0.085 ] test_saem_defaults
     PASS [ 0.025 ] test_unknown_method
 --------
-Summary [ 1006.487 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
+Summary [ 1328.674 ] 21 tests run: 21 passed , 0 failed , 0 skipped 
 

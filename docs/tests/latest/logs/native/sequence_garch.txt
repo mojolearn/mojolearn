@@ -9,8 +9,8 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_sequence_garch.mojo 
-    PASS [ 16.322 ] test_host_fixtures
-    PASS [ 15.191 ] test_host_arch
+    PASS [ 16.487 ] test_host_fixtures
+    PASS [ 16.654 ] test_host_arch
 --------
-Summary [ 31.513 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 33.142 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

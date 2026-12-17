@@ -1,20 +1,20 @@
-SCATTER_ND_NMS add digest 18043973804428409083
 SCATTER_ND_NMS none digest 4026744663028208291
-SCATTER_ND_NMS unit 1 seconds 4.1519e-05
-SCATTER_ND_NMS unit 0 seconds 9.089900000000001e-05
+SCATTER_ND_NMS unit 0 seconds 0.00010500900000000001
+SCATTER_ND_NMS add digest 18043973804428409083
+SCATTER_ND_NMS unit 1 seconds 1.0650000000000001e-05
 SCATTER_ND_NMS fold digest 7664914972476253369
-SCATTER_ND_NMS unit 2 seconds 1.544e-05
-SCATTER_ND_NMS unit 3 seconds 1.724e-05
+SCATTER_ND_NMS unit 2 seconds 1.6530000000000003e-05
+SCATTER_ND_NMS unit 3 seconds 1.5309000000000002e-05
 SCATTER_ND_NMS onnx digest 2266514228234221561
-SCATTER_ND_NMS unit 4 seconds 5.4349000000000004e-05
-SCATTER_ND_NMS ties digest 8353262553370483457
-SCATTER_ND_NMS unit 6 seconds 0.000275357
+SCATTER_ND_NMS unit 4 seconds 4.5050000000000004e-05
 SCATTER_ND_NMS nan digest 13430748789709677259
-SCATTER_ND_NMS unit 5 seconds 0.005151024000000001
+SCATTER_ND_NMS unit 5 seconds 1.062e-05
+SCATTER_ND_NMS ties digest 8353262553370483457
+SCATTER_ND_NMS unit 6 seconds 6.62e-06
 PASS SCATTER_ND_NMS units 7
 
 Running 1 tests for bin/tsgen/ts_scatter_nd_nms.mojo 
-    PASS [ 16.399 ] test_scatter_nd_nms
+    PASS [ 1.932 ] test_scatter_nd_nms
 --------
-Summary [ 16.399 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.932 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

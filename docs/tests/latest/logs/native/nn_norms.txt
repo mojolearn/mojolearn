@@ -5,7 +5,7 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 32768
 --- first error ---
 NN_NORMS instance_norm1d tracked eval digest 4815260541104248254
 NN_NORMS instance-norm state: running statistics kept from the optimizer, eval predictions, checkpoint
@@ -17,8 +17,8 @@ NN_NORMS fit resnet1d-gn digest 217981853119883527
 PASS NN_NORMS fits 2
 
 Running 2 tests for bin/tsgen/ts_nn_norms.mojo 
-    PASS [ 10.183 ] test_nn_norms_ops
-    PASS [ 433.522 ] test_nn_norms_fits
+    PASS [ 19.355 ] test_nn_norms_ops
+    PASS [ 499.887 ] test_nn_norms_fits
 --------
-Summary [ 443.705 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 519.242 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

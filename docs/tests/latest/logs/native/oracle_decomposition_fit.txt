@@ -1,15 +1,15 @@
 check: oracle_decomposition_fit
 own_sha256: 5bf42b311f01e299419ccca3a2c3a208629fb8a7d3325c5dbba901147d1f60ae
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31744
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_decomposition_fit.mojo 
-    PASS [ 1.453 ] test_decomposition_fit_oracle
+    PASS [ 3.069 ] test_decomposition_fit_oracle
 --------
-Summary [ 1.453 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.069 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

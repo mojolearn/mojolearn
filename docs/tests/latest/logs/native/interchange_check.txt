@@ -1,24 +1,24 @@
 check: interchange_check
 own_sha256: 21bed97539bda7b6e64017ebd5e467f5e0c7d7feb8594388f05acfb540b963e5
 rc: 0
-seconds: 1
+seconds: 0
 cases: 27
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29204
+maxrss_kb: 32768
 --- first error ---
-    PASS [ 0.003 ] test_an_eval_set_table_is_keyed_as_x_and_refused_under_its_own_name
-    PASS [ 0.016 ] test_an_arrow_dictionary_of_numbers_is_the_number_column_it_encodes
-    PASS [ 0.006 ] test_a_null_index_and_a_null_dictionary_value_of_a_table_x_are_nan
-    PASS [ 0.008 ] test_a_sliced_dictionary_column_and_two_chunks_with_different_dictionaries
-    PASS [ 0.007 ] test_a_dictionary_index_outside_its_dictionary_and_a_temporal_dictionary_are_refused_in_words
+    PASS [ 0.004 ] test_an_eval_set_table_is_keyed_as_x_and_refused_under_its_own_name
+    PASS [ 0.017 ] test_an_arrow_dictionary_of_numbers_is_the_number_column_it_encodes
+    PASS [ 0.007 ] test_a_null_index_and_a_null_dictionary_value_of_a_table_x_are_nan
+    PASS [ 0.007 ] test_a_sliced_dictionary_column_and_two_chunks_with_different_dictionaries
+    PASS [ 0.008 ] test_a_dictionary_index_outside_its_dictionary_and_a_temporal_dictionary_are_refused_in_words
     PASS [ 0.005 ] test_a_dictionary_of_numbers_in_a_keyed_column_is_keyed_as_the_plain_column
-    PASS [ 0.004 ] test_a_categorical_of_arrow_number_categories_is_its_numbers
-    PASS [ 0.004 ] test_a_categorical_of_arrow_numbers_is_the_categorical_of_those_numbers
-    PASS [ 0.025 ] test_every_index_width_and_sign_of_a_table_x_dictionary
-    PASS [ 0.006 ] test_an_empty_dictionary_under_null_indices_of_a_table_x
-    PASS [ 0.006 ] test_a_dictionary_offset_of_a_table_x_moves_its_validity_and_its_bits
-    PASS [ 0.012 ] test_a_dictionary_of_a_dictionary_and_a_released_dictionary_of_a_table_x_are_refused_in_words
+    PASS [ 0.005 ] test_a_categorical_of_arrow_number_categories_is_its_numbers
+    PASS [ 0.006 ] test_a_categorical_of_arrow_numbers_is_the_categorical_of_those_numbers
+    PASS [ 4.049 ] test_every_index_width_and_sign_of_a_table_x_dictionary
+    PASS [ 0.007 ] test_an_empty_dictionary_under_null_indices_of_a_table_x
+    PASS [ 0.007 ] test_a_dictionary_offset_of_a_table_x_moves_its_validity_and_its_bits
+    PASS [ 0.014 ] test_a_dictionary_of_a_dictionary_and_a_released_dictionary_of_a_table_x_are_refused_in_words
 --------
-Summary [ 3.245 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
+Summary [ 4.566 ] 27 tests run: 27 passed , 0 failed , 0 skipped 
 

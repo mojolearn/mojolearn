@@ -1,7 +1,7 @@
 check: lock_device_forecast_x_check
 own_sha256: 654e2ff9e3276f1ab1ee2d1aede74ad874160a9ccea12404f0081172061f4fb6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/lock_device_forecast_x_check.mojo 
-    PASS [ 5.146 ] test_croston_classic_threads
-    PASS [ 1.834 ] test_croston_sba_threads
+    PASS [ 9.141 ] test_croston_classic_threads
+    PASS [ 2.922 ] test_croston_sba_threads
 --------
-Summary [ 6.981 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 12.064 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

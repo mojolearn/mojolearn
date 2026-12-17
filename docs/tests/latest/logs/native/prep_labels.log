@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_prep_labels.mojo 
-    PASS [ 0.644 ] test_label_encoder
-    PASS [ 1.546 ] test_label_binarizer
-    PASS [ 9.107 ] test_multilabel_binarizer
-    PASS [ 0.585 ] test_multilabel_indicator
+    PASS [ 2.995 ] test_label_encoder
+    PASS [ 1.404 ] test_label_binarizer
+    PASS [ 16.923 ] test_multilabel_binarizer
+    PASS [ 1.458 ] test_multilabel_indicator
 --------
-Summary [ 11.884 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 22.782 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

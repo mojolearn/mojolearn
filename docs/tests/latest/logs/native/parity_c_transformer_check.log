@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tslink-inc/native/parity_c_transformer_check.mojo 
-    PASS [ 2.986 ] test_surface_refusals
-    PASS [ 1.068 ] test_state_and_session
-    PASS [ 0.618 ] test_state_refusals
+    PASS [ 3.621 ] test_surface_refusals
+    PASS [ 1.626 ] test_state_and_session
+    PASS [ 0.997 ] test_state_refusals
 --------
-Summary [ 4.673 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 6.244 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

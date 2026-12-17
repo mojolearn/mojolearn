@@ -1,15 +1,15 @@
 check: neighbors_umap_surface
 own_sha256: 495888bc51b8b7535d19a8e1e67f01da44edcd8cca4b452f2a857d33364d622e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 27648
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_neighbors_umap_surface.mojo 
-    PASS [ 47.998 ] test_fixtures
+    PASS [ 37.392 ] test_fixtures
 --------
-Summary [ 47.998 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 37.392 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: parity_a_kmeans_archive_check
 own_sha256: 519360e2feb8aba68933b023af4d922b582f69f31751ee95748f933c04d72120
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_kmeans_archive_check.mojo 
-    PASS [ 2.548 ] test_kmeans_archive_refusals
+    PASS [ 4.857 ] test_kmeans_archive_refusals
 --------
-Summary [ 2.548 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.857 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
