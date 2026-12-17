@@ -2535,6 +2535,23 @@ def standard_method_names():
     return _STANDARD_METHOD_NAMES
 
 
+def check_value_docs(m, where):
+    """(2026-12-16) Every keyword parameter, array and output of a public method has a "doc": the text each
+    language prints in the method's help beside the method's own (what it is: type, shape, default, meaning). Plain
+    ASCII text on one line, as the method's own text (MATLAB's help and Lean's hover show no other)."""
+    for kind, key in (("parameter", "params"), ("array", "arrays"), ("output", "outputs")):
+        values = m.get(key)
+        for q in values if isinstance(values, list) else ():  # driver-loop: over the method's values (generation)
+            if not isinstance(q, dict):
+                continue
+            doc = q.get("doc")
+            if not isinstance(doc, str) or not doc.strip():
+                problem(where, "%s %r has no doc: write what it is (its type, shape, default and meaning)"
+                        % (kind, q.get("name")))
+            elif "\n" in doc or not doc.isascii():
+                problem(where, "%s %r: doc is plain ASCII text on one line" % (kind, q.get("name")))
+
+
 def check_method_doc(doc, where):
     """A method's "doc" (2026-12-16): its user documentation, carried by the manifest to every adapter (Python's
     docstring, Julia's and R's method lines, the doc comments of the typed languages); the core library holds none of
@@ -2543,8 +2560,8 @@ def check_method_doc(doc, where):
     if not isinstance(doc, str) or not doc.strip():
         problem(where, "doc is the method's user text: one or more sentences, not empty")
         return
-    if doc != doc.strip() or "\n" in doc or "\\" in doc:
-        problem(where, "doc is one line with no surrounding spaces and no backslash")
+    if doc != doc.strip() or "\n" in doc or "\\" in doc or not doc.isascii():
+        problem(where, "doc is one line of ASCII text with no surrounding spaces and no backslash")
     if not doc.endswith("."):
         problem(where, "doc ends with a full stop")
     found = METHOD_DOC_STATUS_RE.search(doc)
@@ -2838,6 +2855,8 @@ def check_method(e, m, where):
         # (2026-12-16) every public method has its own text unless its name has the standard one
         problem(w, "has no doc and %r has no text in adapter_templates/python_template.py METHOD_DOCS: write the "
                 "method's \"doc\" (what it does, takes, returns and raises)" % m.get("python_name", m.get("name")))
+    if "c_pending" not in m:
+        check_value_docs(m, w)
     if "admit" in m and "inputs" not in m:
         # lane wire-gen (C59): an admit method takes no X-shaped input; its data is its array block (C54)
         m["inputs"] = []
