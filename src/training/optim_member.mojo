@@ -733,7 +733,7 @@ def _check_f32(arr: _Arrays, i: Int, j: Int, name: String, where: String) raises
     if arr.elements(i) < 1:
         raise Error("ValueError: mojolearn." + where + ": " + name + "[" + String(j) + "] is empty, shape "
             + _shape_text(arr, i) + "; an empty tensor is REFUSED and not skipped -- the clip would fold a zero-length "
-            + "GEMM, which no gate in this tree has run (training/estimator.mojo)")
+            + "GEMM. Leave empty tensors out of the list")
 
 
 # ---------------------------------------------------------------- results
@@ -981,7 +981,7 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
             # the deleted door's refusal (old bindings/optimizer_public_door.mojo:376-380 `as_seq_views`, lane
             # deleted-doors-audit): a registry of zero tensors was built and every step answered nothing
             raise Error("ValueError: mojolearn." + name + ": params is empty; there is nothing to do and an "
-                + "empty parameter registry is refused rather than answered (training/estimator.mojo)")
+                + "empty parameter registry is refused rather than answered; pass at least one parameter")
         var group_handles = v.handles(0)
         var base = slot[].base
         var groups = List[TorchGroup]()

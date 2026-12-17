@@ -296,7 +296,7 @@ def _check_tensor(it: _Item, i: Int, name: String, where: String, inplace: Bool)
         raise Error(
             "ValueError: mojolearn." + where + ": " + name + "[" + String(i) + "] is empty, shape "
             + fn_shape_text(it.dims) + "; an empty tensor is REFUSED and not skipped -- the clip would "
-            + "fold a zero-length GEMM, which no gate in this tree has run (training/estimator.mojo)"
+            + "fold a zero-length GEMM. Leave empty tensors out of the list"
         )
     _ = inplace
 
@@ -606,7 +606,7 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
         raise Error(
             "ValueError: mojolearn.clip_grad_norm_: max_norm must be > 0, got " + schema_float_repr(mn)
             + "; reaching this function IS the clip running, and 'no clipping' is spelled by not calling "
-            + "it (training/estimator.mojo)"
+            + "it"
         )
     var addrs = List[Int](capacity=len(items))
     var nbytes = List[Int](capacity=len(items))
