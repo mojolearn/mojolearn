@@ -1,7 +1,7 @@
 diff --git a/tokenizer/bpe_model.mojo b/tokenizer/bpe_model.mojo
 --- a/tokenizer/bpe_model.mojo
 +++ b/tokenizer/bpe_model.mojo
-@@ -321,7 +321,7 @@
+@@ -319,7 +319,7 @@
          var before = w.prev[at]
          if before >= 0:
              var new_left = merge_of(m, w.id[before], w.id[at])

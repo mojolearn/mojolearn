@@ -23,9 +23,10 @@ names and the directory lacks fails.
     unit 4  the byte-level tables and the pipeline over the same files: four pre-tokenizers (the byte-level cut, two
             Split patterns, Digits before the cut), NFC and none, with added tokens, unk and dropped bytes: the same
             ids, the same decoded text; the first runs on the tables, the second on the pipeline
-    unit 5  added tokens: ids follow a dense vocabulary whatever the file writes and keep the file's in one with
-            holes; a token not normalized is found before the normalizer, so the mark after it does not compose;
-            single_word passes over "xab"; a file whose raw and normalized tokens can overlap runs on the pipeline
+    unit 5  added tokens: ids count on from the vocabulary's entries whatever the file writes, also onto a token's
+            own id in one with holes (the library's rule); a token not normalized is found before the normalizer, so
+            the mark after it does not compose; single_word passes over "xab"; a file whose raw and normalized
+            tokens can overlap runs on the pipeline; without allow_special a special token is passed over whole
     unit 6  compositions no published file uses: FixedLength after a Replace, CharDelimiterSplit before ByteLevel,
             ByteLevel as normalizer with a decoder Sequence, by hand
     unit 7  the merge loop: random symbol strings give what scanning for the lowest merge position gives, and one
@@ -452,10 +453,13 @@ def _unit_added() raises:
                  + _token(902, String("<t>"), True, False))
     var t = _load(_file(String("null"), String(_BYTES_CUT), String(_BYTES_DECODER), added, bytes_model), False)
     _expect(t, String("<s>a<t>b"), [256, 97, 257, 98], String("ids after a dense vocabulary"))
-    # one id missing (120): the file's ids are kept
+    # one id missing (120): 255 entries, so the count starts at 255, the id of the byte FF's token, which "<s>"
+    # shares as the library has it (added_vocabulary.rs add_tokens: next_id = get_vocab_size()); "<t>" takes 256.
+    # A token and an added content on one id cannot be the tables: the file runs on the pipeline
     var holes = "{\"type\":\"BPE\",\"vocab\":" + _byte_vocab(String(""), 120) + ",\"merges\":[]}"
     t = _load(_file(String("null"), String(_BYTES_CUT), String(_BYTES_DECODER), added, holes), False)
-    _expect(t, String("<s><t>"), [900, 902], String("ids beside a vocabulary with holes"))
+    require(Bool(t.pipe), "an added id on a vocabulary token's id runs on the pipeline")
+    _expect(t, String("<s><t>"), [255, 256], String("ids beside a vocabulary with holes"))
     # U+0338 after "<s>": it would compose with ">" (U+226F); the token is found first, the mark is CC B8
     t = _load(_file(String("{\"type\":\"NFC\"}"), String(_BYTES_CUT), String(_BYTES_DECODER),
                     _token(256, String("<s>"), True, False), bytes_model), False)
@@ -464,13 +468,22 @@ def _unit_added() raises:
     # single_word: "ab" stands alone in " ab " and in "(ab)", not in "xab" or "ab1"
     var words = _token(256, String("ab"), False, False, String(",\"single_word\":true"))
     t = _load(_file(String("null"), String(_BYTES_CUT), String(_BYTES_DECODER), words, bytes_model), False)
-    require(Bool(t.pipe), "single_word runs on the tables")
+    require(Bool(t.pipe), "single_word runs on the tables (it must run on the pipeline)")
     _expect(t, String("ab (ab) xab ab1"), [256, 32, 40, 256, 41, 32, 120, 97, 98, 32, 97, 98, 49], String("single_word"))
     # "ab" in the raw text comes before "xa" in the normalized one, although "xa" starts first
     var both = _token(256, String("ab"), False, False) + "," + _token(257, String("xa"), False, True)
     t = _load(_file(String("null"), String(_BYTES_CUT), String(_BYTES_DECODER), both, bytes_model), False)
-    require(Bool(t.pipe), "tokens that can overlap run on the tables")
+    require(Bool(t.pipe), "tokens that can overlap run on the tables (they must run on the pipeline)")
     _expect(t, String("xab xa"), [120, 256, 32, 257], String("raw tokens first"))
+    # without allow_special the library's automaton still finds the special "<e>" (the longest token at 0) and passes
+    # over it whole, so the ordinary "e" inside it is not looked for; after it, "e" is found (added_vocabulary.rs
+    # find_matches with encode_special_tokens): the pipeline, since the tables would find the "e" inside
+    var hidden = _token(256, String("<e>"), True, False) + "," + _token(257, String("e"), False, False)
+    t = _load(_file(String("null"), String(_BYTES_CUT), String(_BYTES_DECODER), hidden, bytes_model), False)
+    require(Bool(t.pipe), "a token inside a special one runs on the pipeline")
+    var plain = hf_tok_encode(t, string_bytes(String("<e>e")), True, False, False)
+    var want: List[Int] = [60, 101, 62, 257]
+    require(_equal(plain, want), "a special token passed over whole: " + _ids_text(plain))
 
 
 def _unit_composed() raises:

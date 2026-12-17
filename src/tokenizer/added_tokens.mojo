@@ -113,15 +113,15 @@ struct AddedTokens(Copyable, Movable):
         var found = self.index_of.get(id)
         return found.value() if found else -1
 
-    def _longest_at(self, trie: ContentTrie, text: Span[UInt8, _], p: Int, allow_special: Bool, mut stop: Int) -> Int:
-        """The token of the longest content at `p` that takes part, its end in
-        `stop`; -1 for none."""
+    def _longest_at(self, trie: ContentTrie, text: Span[UInt8, _], p: Int, mut stop: Int) -> Int:
+        """The token of the longest content at `p`, its end in `stop`; -1 for
+        none."""
         var node = trie.root[Int(text[p])]
         var best = -1
         var q = p + 1
         while node != 0:  # small-loop(one content's bytes)
             var token = trie.token[node]
-            if token >= 0 and (allow_special or not self.special[token]):
+            if token >= 0:
                 best = token
                 stop = q
             if q == len(text):
@@ -156,13 +156,17 @@ struct AddedTokens(Copyable, Movable):
                 p += 1
                 continue
             var stop = p
-            var token = self._longest_at(trie, text, p, allow_special, stop)
+            var token = self._longest_at(trie, text, p, stop)
             if token < 0:
                 p += 1
                 continue
             var lo = p
             var hi = stop
             p = stop
+            if self.special[token] and not allow_special:
+                # the library's automaton found it (leftmost, longest) and passes over it: no shorter token at this
+                # place and none inside it is looked for (added_vocabulary.rs find_matches, encode_special_tokens)
+                continue
             if self.single_word[token]:
                 if lo > 0 and is_word_char(char_before(text, lo)[0], tables):
                     continue

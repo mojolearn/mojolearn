@@ -23,10 +23,15 @@ them.
   `hf_tok_from_tokens`       the constructor over token and merge bytes
   `hf_tok_encode`, `hf_tok_decode`, `hf_tok_decode_bytes`, `hf_tok_pretokenize`, `hf_tok_fingerprint`
 
-ADDED TOKEN IDS (`_added_ids`). As the library assigns them when it loads a file: a content the vocabulary holds has
-that id, the others follow the vocabulary one by one in the file's order, whatever `id` the file writes. (The two
-agree in every file the library wrote.) A vocabulary whose ids are not dense would make that count land on a token's
-own id; there the file's `id` is taken.
+ADDED TOKEN IDS (`_added_ids`). As the library assigns them when it loads a file (tokenizer/serialization.rs reads
+`added_tokens` and calls `add_tokens` once with all of them; added_vocabulary.rs `add_tokens`): the counter starts at
+the model's `get_vocab_size()` (the number of vocabulary entries, not the largest id + 1); per token in the file's
+order, an empty content or one equal in every field to a token already added is passed over, a content the added
+tokens or the vocabulary already hold takes that id (`token_to_id`), any other takes the counter, which then moves on.
+The file's `id` is only compared and warned about (`received_id != token.id`), never taken. The two agree in every
+file the library wrote. In a vocabulary whose ids are not dense the counter can land on a vocabulary token's own id;
+the library then gives the added content that id too (decode reads the added token first): the pipeline does the
+same, and such a file never runs on the byte-level tables (`_byte_level_form`).
 
 TRUNCATION AND PADDING. The file's own are not applied (transformers' tokenizer call switches both off unless the
 caller asks; nothing the caller gave is dropped), so encode answers every id of the text.
@@ -386,15 +391,13 @@ def _read_added(doc: JsonDoc, root: Int) raises -> _Added:
     return a^
 
 
-def _added_ids(mut a: _Added, found: List[Int], count: Int, dense: Bool):
+def _added_ids(mut a: _Added, found: List[Int], count: Int):
     """Each added token's id (module note): `found` the vocabulary's id of each content or -1, `count` the
-    vocabulary's entries, `dense` whether their ids are 0 .. count - 1."""
+    vocabulary's entries (its distinct spellings)."""
     var next_id = count
     a.ids.clear()
     for k in range(len(a.names)):  # small-loop(the added tokens)
-        if not dense:
-            a.ids.append(a.file_ids[k])
-        elif found[k] >= 0:
+        if found[k] >= 0:
             a.ids.append(found[k])
         else:
             a.ids.append(next_id)
@@ -450,6 +453,17 @@ def _added_on_tables(a: _Added, nfc: Bool, inverse: List[Int]) -> Bool:
             raw.add(b, k)
     if rstrips and leading_space:
         return False  # a token may start in the white space another one takes
+    # without allow_special the steps pass over a special token's match whole (the library's encode_special_tokens:
+    # its automaton finds the longest token, and a special one is skipped with every place inside it), the tables
+    # look for the other tokens at every place: the same only when no other token can start inside a special one
+    var plain = ContentTrie()
+    for k in range(len(a.names)):  # small-loop(the added tokens, at load)
+        if not a.special[k]:
+            plain.add(a.names[k].as_bytes(), k)
+    if len(plain.token) > 1:
+        for k in range(len(a.names)):  # small-loop(the added tokens, at load)
+            if a.special[k] and _can_overlap(plain, a.names[k].as_bytes()):
+                return False
     if len(raw.token) > 1 and len(after.token) > 1:
         for k in range(len(a.names)):  # small-loop(the added tokens, at load)
             var b = a.names[k].as_bytes()
@@ -549,6 +563,15 @@ def _byte_level_form(doc: JsonDoc, model: Int, merges: Int, entries: _Entries, a
     var owned = Dict[Int, Bool]()
     for k in range(len(a.ids)):  # small-loop(the added tokens)
         owned[a.ids[k]] = True
+    # an added content the vocabulary lacks whose counted id a vocabulary token has (ids not dense: module note,
+    # ADDED TOKEN IDS): the library keeps both on one id, which the tables cannot
+    var vocab_ids = Dict[Int, Bool]()
+    for k in range(len(entries.nodes)):  # driver-loop: over vocabulary entries (the model definition, read once)
+        if doc.kind[entries.nodes[k]] == JSON_NUMBER:
+            vocab_ids[json_number_int(doc, entries.nodes[k])] = True
+    for k in range(len(a.names)):  # small-loop(the added tokens)
+        if not entries.place.get(a.names[k]) and a.ids[k] in vocab_ids:
+            return False
     for k in range(len(entries.names)):  # driver-loop: over vocabulary entries (the model definition, read once)
         if not _all_in(entries.names[k], inverse):
             var node = entries.nodes[k]
@@ -731,11 +754,7 @@ def _pipeline_of(doc: JsonDoc, root: Int, model: Int, var normalizer: List[TextS
     var found = List[Int](capacity=len(a.names))
     for k in range(len(a.names)):  # small-loop(the added tokens, at load)
         found.append(p.model.vocab.find(a.names[k].as_bytes()))
-    var count = p.model.vocab.count()
-    var top = -1
-    for k in range(count):  # driver-loop: over vocabulary entries, once per load
-        top = max(top, p.model.vocab.ids[k])
-    _added_ids(a, found, count, top == count - 1)
+    _added_ids(a, found, p.model.vocab.count())
     for k in range(len(a.names)):  # small-loop(the added tokens, at load)
         p.added.add(a.names[k].as_bytes(), a.ids[k], a.special[k], a.normalized[k], a.lstrip[k], a.rstrip[k],
                     a.single_word[k])
@@ -841,11 +860,7 @@ def _from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cfg: Int
             var at = entries.place.get(added.names[k])
             var node = entries.nodes[at.value()] if at else -1
             found.append(json_number_int(doc, node) if node >= 0 and doc.kind[node] == JSON_NUMBER else -1)
-        var top = -1
-        for k in range(len(entries.nodes)):  # driver-loop: over vocabulary entries, once per load
-            if doc.kind[entries.nodes[k]] == JSON_NUMBER:
-                top = max(top, json_number_int(doc, entries.nodes[k]))
-        _added_ids(added, found, len(entries.names), top == len(entries.names) - 1)
+        _added_ids(added, found, len(entries.names))
         if tables_allowed and _byte_level_form(doc, model, merges, entries, added, normalizer, pre, decoder, tables,
                                                s):
             s.added_names = added.names.copy()

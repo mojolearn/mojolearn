@@ -116,10 +116,6 @@ def bpe_merges(doc: JsonDoc, model: Int, mut m: TokenModel) raises:
     m.merge_key = List[Int](length=size, fill=-1)
     m.merge_value = List[Int](length=size, fill=-1)
     m.merge_mask = size - 1
-    var prefix_chars = 0
-    for i in range(len(m.prefix)):  # small-loop(one prefix)
-        if Int(m.prefix[i]) & 0xC0 != 0x80:
-            prefix_chars += 1
     var a = List[UInt8]()
     var b = List[UInt8]()
     var nothing = List[UInt8]()
@@ -131,10 +127,12 @@ def bpe_merges(doc: JsonDoc, model: Int, mut m: TokenModel) raises:
         var right = m.vocab.find(Span(b))
         if left < 0 or right < 0:
             raise Error("tokenizer: model.merges entry " + String(k) + " names a token the vocabulary lacks")
-        var skip = 0
-        for _ in range(prefix_chars):  # small-loop(one prefix's characters)
-            if skip < len(b):
-                skip += char_at(Span(b), skip)[1]
+        # the library cuts the prefix's BYTE length off the right part (models/bpe/model.rs `&b[prefix_len..]`),
+        # whatever the right part starts with; a cut past its end or inside a character is a panic there
+        var skip = len(m.prefix)
+        if skip > len(b) or (skip < len(b) and Int(b[skip]) & 0xC0 == 0x80):
+            raise Error("tokenizer: model.merges entry " + String(k) + " has a right part the continuing_subword_prefix "
+                        + "cannot be cut from")
         var made = m.vocab.find_joined(Span(a), Span(b)[skip : len(b)], Span(nothing))
         if made < 0:
             raise Error("tokenizer: model.merges entry " + String(k) + " makes a token the vocabulary lacks")
