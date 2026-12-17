@@ -505,7 +505,7 @@
           ],
           "stage": "fit_data",
           "value": "int|None",
-          "doc": "scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth."
+          "doc": "scikit-learn's best-first growth: an int (at least 2) grows each tree to at most that many leaves, best impurity decrease first; None keeps depth-wise growth."
         }
       ],
       "methods": [
@@ -896,7 +896,7 @@
           ],
           "stage": "fit_data",
           "value": "float",
-          "doc": "Minimum fraction of the training rows required in each leaf, in [0.0, 0.5]."
+          "doc": "Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]."
         },
         {
           "name": "min_impurity_decrease",
@@ -1072,7 +1072,7 @@
           ],
           "stage": "fit_data",
           "value": "int|None",
-          "doc": "scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth."
+          "doc": "scikit-learn's best-first growth: an int (at least 2) grows each tree to at most that many leaves, best impurity decrease first; None keeps depth-wise growth."
         }
       ],
       "methods": [
