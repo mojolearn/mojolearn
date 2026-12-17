@@ -6,8 +6,10 @@
 Every corpus of checks/native_tests/bpe_train_cases.mojo is trained with 1, 2 and 7 workers (a count given to the
 trainer applies to every stage, so the small corpora reach every parallel stage) and with its documents cut after 1 byte,
 after 13 and at the product's length; each vocabulary must be that of `plain_training`, byte for byte, with the same
-merges, tie count and number of distinct pre-tokens. The documents in another order, and the reversed tie-break (the
-negative control: it must change a corpus that ties) are checked beside it.
+merges, tie count and number of distinct pre-tokens. Words above 4096 bytes are trained in parts of 1024 that different
+workers rewrite: runs across every edge, nearly equal long words, and 200 thousand random letters of four kinds are among
+the corpora, and the rule that joins the parts is held to the plain walk on every short word. The documents in another
+order, and the reversed tie-break (the negative control: it must change a corpus that ties) are checked beside it.
 
 The cases run one after another: each one is itself split over the host's cores, and a split inside a split runs on one
 thread, which would hide what this check is for."""
@@ -20,7 +22,10 @@ from checks.native_tests.testsuite_cases import require
 from tokenizer.encoding import string_bytes
 from tokenizer.impl.pretokenize import pretokenize
 from tokenizer.impl.unicode_class import builtin_unicode_classes
-from tokenizer.train.bpe_rule import part_cut
+from tokenizer.train.bpe_rule import (
+    LINKS_SAME, LINK_NONE, ROLE_KEPT, ROLE_LEFT, ROLE_RIGHT, link_next, link_role, links_apply, links_then, part_cut,
+    part_links,
+)
 from tokenizer.train.bpe_train import SEGMENT_BYTES, PieceGroups, train_bpe
 
 
@@ -148,6 +153,80 @@ def test_equal_hashes_do_not_join_two_pre_tokens() raises:
     for k in range(700):
         require(groups.count[k] == 3, "pre-token " + String(k) + " counted " + String(groups.count[k]) + ", want 3")
     _ = len(text)
+
+
+def _roles(
+    seq: List[Int32], left: Int32, right: Int32, first_cut: Int, second_cut: Int, forget: Bool, mut roles: List[Int]
+):
+    """What each id of `seq` is to the merge, the word held in the parts [0, first_cut), [first_cut, second_cut) and the
+    rest, any of the last two empty: the state before a part from the maps alone. `forget` is the planted fault: every
+    part starts as if nothing stood before it."""
+    var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(seq.unsafe_ptr()))
+    var n = len(seq)
+    var edges: List[Int] = [0, first_cut, second_cut, n]
+    var before = LINKS_SAME
+    roles.clear()
+    for p in range(3):
+        var state = LINK_NONE if forget else links_apply(before, LINK_NONE)
+        for i in range(edges[p], edges[p + 1]):
+            roles.append(link_role(seq[i], seq[i + 1] if i + 1 < n else Int32(-1), state, left, right))
+            state = link_next(seq[i], state, left, right)
+        before = links_then(before, part_links(at + edges[p], edges[p + 1] - edges[p], left, right))
+
+
+def test_a_word_in_parts_merges_where_one_walk_merges() raises:
+    """Every word of 7 ids out of 3, every pair of those ids, every way to cut it into three parts: the roles are those of
+    the walk that steps over both ids of a merge. The same with the state before each part forgotten must fail."""
+    var caught = 0
+    var roles = List[Int]()
+    var want = List[Int]()
+    for code in range(2187):
+        var seq = List[Int32]()
+        var rest = code
+        for _ in range(7):
+            seq.append(Int32(rest % 3))
+            rest //= 3
+        for pair in range(9):
+            var left = Int32(pair // 3)
+            var right = Int32(pair % 3)
+            want.clear()
+            while len(want) < 7:
+                var i = len(want)
+                if i + 1 < 7 and seq[i] == left and seq[i + 1] == right:
+                    want.append(ROLE_LEFT)
+                    want.append(ROLE_RIGHT)
+                else:
+                    want.append(ROLE_KEPT)
+            for a in range(1, 8):
+                for b in range(a, 8):
+                    _roles(seq, left, right, a, b, False, roles)
+                    for i in range(7):
+                        require(roles[i] == want[i], "word " + String(code) + ", pair " + String(pair) + ", cut at "
+                                + String(a) + " and " + String(b) + ": id " + String(i) + " has role " + String(roles[i])
+                                + ", want " + String(want[i]))
+            _roles(seq, left, right, 3, 5, True, roles)
+            for i in range(7):
+                if roles[i] != want[i]:
+                    caught += 1
+                    break
+    require(caught > 0, "a part that forgets what stands before it changes no word")
+
+
+def test_hand_values_of_one_repeated_letter() raises:
+    """4097 times 'a': the pair (a, a) stands 4096 times, 2048 of them merge and one a is left; then 1024 of the 2048, and
+    so on down to two tokens of 2048 letters (266) and the a. Now (266, 97) and (266, 266) stand once each: the one tie,
+    and the smaller pair is first (267); (266, 267) is the last merge."""
+    var one = bpe_train_case(5)
+    var got = train_bpe(one.documents, builtin_unicode_classes(), one.vocab_size, one.min_frequency, False, 3)
+    require(got.n_merges() == 13, String(got.n_merges()) + " merges, want 13")
+    require(got.n_ties_broken == 1, String(got.n_ties_broken) + " ties, want 1")
+    for k in range(11):
+        var side = 97 if k == 0 else 255 + k
+        require(got.merge_left[k] == side and got.merge_right[k] == side, "merge " + String(k) + " is ("
+                + String(got.merge_left[k]) + ", " + String(got.merge_right[k]) + ")")
+        require(got.length[256 + k] == 2 << k, "token " + String(256 + k) + " has another length")
+    require(got.merge_left[11] == 266 and got.merge_right[11] == 97, "the tie goes to the smaller pair")
+    require(got.merge_left[12] == 266 and got.merge_right[12] == 267, "the last merge joins what is left")
 
 
 def main() raises:
