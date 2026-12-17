@@ -219,16 +219,16 @@ def cholesky_host_admit(operation: Int, x: MemberMatrix, fitted_n: Int) raises:
     """Cholesky (family 38): the refusals bindings/linalg_native_door.mojo makes before its member call and
     cholesky/cholesky_member.mojo documents as the caller's ("The caller makes every refusal in the class's words
     before the call"), in its words and order:
-      fit (`_chol_fit`): A square ("mojolearn Cholesky: A must be square, got shape (r, c)", the shape as Python
-        prints the tuple);
+      fit (`_chol_fit`): A square ("mojolearn Cholesky: A must be square, got r rows and c columns", the words of
+        cholesky_member.mojo's own check);
       solve (`_chol_solve`, MEMBER_OP_PREDICT): B's rows against the factor's n (`fitted_n`: SCALARS[0] of the
         state, the caller's one export read), then at least one column.
     The C API's B is a 2-D view (a 1-D B is n x 1), so the door's rank refusal has no C form. Non-finite and
     non-symmetric matrices: the entries' own refusals. Integer compares only: no scan."""
     if operation == MEMBER_OP_FIT:
         if x.rows != x.cols:
-            raise Error("mojolearn Cholesky: A must be square, got shape (" + String(x.rows) + ", "
-                + String(x.cols) + ")")
+            raise Error("mojolearn Cholesky: A must be square, got " + String(x.rows) + " rows and "
+                + String(x.cols) + " columns")
         return
     if operation == MEMBER_OP_PREDICT:
         if x.rows != fitted_n:
