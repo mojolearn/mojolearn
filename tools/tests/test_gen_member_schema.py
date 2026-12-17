@@ -996,7 +996,21 @@ def test_pass3_spec_role_skip_and_offer():
 def method_problems(e, m):
     del gen._PROBLEMS[:]
     gen.check_method(e, m, "T")
-    return list(gen._PROBLEMS)
+    return without_doc_gaps(gen._PROBLEMS)
+
+
+def without_doc_gaps(found):
+    """The problems but the missing help texts: a fixture method states one rule and no prose (the rule itself:
+    `test_a_method_its_parameters_and_outputs_need_help`)."""
+    return [x for x in found if not re.search(r"has no doc(: write|\b.* has no text in )", x)]
+
+
+def test_a_method_its_parameters_and_outputs_need_help():
+    del gen._PROBLEMS[:]
+    gen.check_method(est([]), {"name": "weigh", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+                               "outputs": [{"name": "w", "dtype": "F32", "shape": "[n]"}]}, "T")
+    said = " | ".join(gen._PROBLEMS)
+    assert "has no doc and 'weigh' has no text" in said and "output 'w' has no doc" in said, said
 
 
 KNEIGHBORS = {"name": "kneighbors", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"],
@@ -1128,7 +1142,7 @@ def test_pass3_call_words_and_method_keywords_disjoint():
     m["params"][0]["pack"] = {"option": 0}
     del gen._PROBLEMS[:]
     gen.check_estimator(e, {"devices": ["cpu"]})
-    assert gen._PROBLEMS == []
+    assert without_doc_gaps(gen._PROBLEMS) == []
 
 
 def test_pass3_aux_lent():
@@ -1772,7 +1786,7 @@ def method_problems(e, m):
     del gen._PROBLEMS[:]
     e = dict(e, methods=list(e.get("methods", [])) + [m])
     gen.check_method(e, m, "T")
-    return list(gen._PROBLEMS)
+    return without_doc_gaps(gen._PROBLEMS)
 
 
 def tensor_param(**kw):

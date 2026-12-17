@@ -9,12 +9,24 @@ Independent cases: pytest-xdist splits them (`-n auto`) when it is installed.
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from adapter_templates import lean_template as ln  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manifest_facts  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _fixture_methods_have_texts(monkeypatch):
+    """The manifests written here state forms, not prose: a method with neither "doc" nor a standard text reads a stand-in
+    (the generator refuses such a method of a real schema: test_gen_member_schema.py)."""
+    class Texts(dict):
+        def __missing__(self, name):
+            return "The fixture's `%s`." % name
+    monkeypatch.setattr(ln, "METHOD_DOCS", Texts(ln.METHOD_DOCS))
 
 
 def method(name, op="PREDICT", form="rows", inputs=None, outputs=None, **kw):

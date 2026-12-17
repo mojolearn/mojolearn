@@ -145,7 +145,7 @@ def test_the_fault_runner_takes_the_checks_flags_and_library_names(monkeypatch):
     assert not w.whole("checks/native_tests/resident_second_call.mojo")
     # a sabotage of the front's files alone rebuilds nothing (the driver compiles the front code itself)
     text = (ROOT / "tools/ops/native_fault_runner.py").read_text()
-    assert 'if rebuilt == ["front"]:' in text and "--workers {len(rebuilt)}" in text
+    assert 'if rebuilt == ["front"] and not linked:' in text and "--workers {len(rebuilt)}" in text
 
 
 def test_the_handoff_counts_are_read_in_the_unit_front():

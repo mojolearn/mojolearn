@@ -589,7 +589,7 @@ def test_compact_form_writes_the_common_methods_once():
     assert "ref [self]" not in text
     assert text.count("    def core_words(self) -> MemberWords:") == 3  # the trait's and two structs'
     assert text.count("        return self.member.words()") == 2
-    assert "    Member, MemberWords, Value," in text
+    assert "    Member, MemberWords, Seed, Value," in text
     assert '        return String("T")' in text and '        return String("U")' not in text
 
 

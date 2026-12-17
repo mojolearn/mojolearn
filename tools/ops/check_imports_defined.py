@@ -68,7 +68,7 @@ SCRIPT = re.compile(r'(?<![\w./~$:-])(?:\./)?((?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)+[
                     r'\.(?:sh|py|mojo))(?![\w/-])')
 #: a repository-path script after a shell variable that holds a root (a dollar sign, the name ROOT or {REPO}, a slash,
 #: then the path): SCRIPT does not read a path behind a slash, so before 2026-12-16 the commonest form of a shell call
-#: to a deleted script (tools/ops/multi_gpu_checks_job.sh calling the deleted two-device gate) passed unseen. Group 1
+#: to a deleted script (a job script calling the deleted two-device gate) passed unseen. Group 1
 #: is the path; the match starts at the variable (or the quote before it), so the runner word before it is read as for
 #: SCRIPT.
 #: Only a variable that names THIS repository's root: one that holds another checkout or a test's own tree says nothing

@@ -23,6 +23,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manifest_facts  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _fixture_methods_have_texts(monkeypatch):
+    """The manifests written here state forms, not prose: a method with neither "doc" nor a standard text reads a stand-in
+    (the generator refuses such a method of a real schema: test_gen_member_schema.py)."""
+    class Texts(dict):
+        def __missing__(self, name):
+            return "The fixture's `%s`." % name
+    monkeypatch.setattr(pt, "METHOD_DOCS", Texts(pt.METHOD_DOCS))
+
+
 # ---- tiny manifest builders
 
 
