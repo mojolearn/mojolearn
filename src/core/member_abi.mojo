@@ -1106,6 +1106,12 @@ struct MemberCall(Movable):
     # The same for `x`: True when the core admitted X into a copy of its own for this call (a strided or table X
     # converted at the C boundary, a cast or reorder of core/member_host_door.mojo `member_host_x_admit`)
     var x_copied: Bool
+    # APPENDED 2026-12-17 (lane w451a-audit; additive, the layout word does not move): True when `dst` (and a second
+    # output) is a buffer the CORE allocated for this call and keeps as RESULT fields (core/member_host_door.mojo
+    # `member_host_call_result`, `_scalar_then_rows`; capi `_fit_output_result`): the publishing pass
+    # (core/nan_canon.mojo) runs once over those fields at the result's mint, so the door does not read them first.
+    # Never read by a member. False: the caller's own dst, published by the door
+    var dst_minted: Bool
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1172,6 +1178,7 @@ struct MemberCall(Movable):
         self.keyword_output = 0
         self.array_copied = 0
         self.x_copied = False
+        self.dst_minted = False
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""

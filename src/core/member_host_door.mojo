@@ -177,6 +177,7 @@ from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte lo
 from core.member_convert import member_convert, member_reorder_words
 from core.member_convert import member_convert_published  # 2026-12-17: an output's conversion writes the one NaN word
 from core.nan_canon import NAN_CANON_ON, nan_canon_dtype, nan_canon_rows
+from core.nan_canon import nan_canon_words  # lane w451a-audit: a core-held RESULT output published once
 from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
@@ -811,6 +812,40 @@ def member_publish_view(view: MemberMatrix):
         if view.given() and view.home == MEMBER_HOME_HOST and nan_canon_dtype(view.dtype):
             _ = nan_canon_rows(view.data + view.offset * view.stride * view.element_bytes(), view.dtype, view.rows,
                                view.cols, view.stride)
+
+
+def member_publish_dst_block(call: MemberCall):
+    """THE PUBLISHING PASS (core/nan_canon.mojo) over the caller's DST BLOCK (`call.dsts` / `dst_ranks` / `dst_shapes`
+    / `dst_dtypes`, mojolearn_member_call_named's n_dst buffers as the C caller gave them) after an ADMIT method wrote
+    them itself: a session's tensor reads, a Program's outputs, an optimizer's or a stream's arrays, a decode state's
+    words (lane w451a-audit: `member_publish_view` covers `call.dst` and the second output only, so these left with
+    the vendor's NaN word). Each dense host float dst (dtype word: its dtype, row- or column-major) passed once over
+    the host's cores; a NULL dst (an output not written), a descriptor (MEMBER_LAYOUT_DEVICE: a caller's device array,
+    published by its writer, autograd/program_device_execution.mojo; strided or sparse) and every non-float dst pay one
+    compare and are never read. `fast` compiles nothing. Cost: one read of each float output, the words just written."""
+    comptime if NAN_CANON_ON:
+        if call.dsts == 0 or call.dst_count <= 0 or call.dst_dtypes == 0 or call.dst_ranks == 0:
+            return
+        var ptrs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dsts)
+        var dtypes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_dtypes)
+        var ranks = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_ranks)
+        for k in range(call.dst_count):  # small-loop(the call's dsts: a handful)
+            var word = Int(dtypes[k])
+            var at = ptrs[k]
+            if at == 0 or (word & ~(255 | MEMBER_LAYOUT_COLUMN_MAJOR)) != 0 or not nan_canon_dtype(word):
+                continue
+            var rank = Int(ranks[k])
+            var count = 1
+            if rank > 0:
+                if call.dst_shapes == 0:
+                    continue
+                var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dst_shapes)[k]
+                if shape_at == 0:
+                    continue
+                var extents = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
+                for a in range(min(rank, 8)):  # small-loop(the dst's extents: at most 8)
+                    count *= max(Int(extents[a]), 0)
+            _ = nan_canon_words(at, word, count)
 
 
 # ---- fit
@@ -2302,9 +2337,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     swap(kept.refusal, refusal)
     # the fit output into the caller's dst (its sink never decodes labels: opened with labels False)
     _out_close(sink, kept.labels)
-    if not sink.convert:
+    # (`dst_minted`: the core's own buffers kept as RESULT fields, published once at their mint: not read here)
+    # (a sparse SAME output asked as a RESULT, `sp_held.result_sink`: its bytes become the minted "data" field, too)
+    if not sink.convert and not call.dst_minted and sp_held.result_sink == 0:
         member_publish_view(sink.caller)  # written by the member itself: the one NaN word (a converted one already is)
-    if call.dst_count == 2 and call.fit_output != 0 and (call.flags & MEMBER_PAIRED) != 0:
+    if call.dst_count == 2 and call.fit_output != 0 and (call.flags & MEMBER_PAIRED) != 0 and not call.dst_minted:
         member_publish_view(call.weights)  # a two-output fit_transform's second dst (`_fit_second_pair`), the same
     member_host_sparse_dst_close(sp_held)  # a SAME output's values and structure (lane sparse; one Bool otherwise)
     # THE LIFETIME RULE. The forecast members answer MEMBER_BORROWS_FIT state-exactly (only while a series-major fit
@@ -2743,7 +2780,9 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         _out_close(sink, outlier_decode_labels(record))
     else:
         _out_close(sink, record.labels)  # read only when the predict was decoded to labels
-    if not sink.convert:
+    # (`dst_minted`: the core's own buffers kept as RESULT fields, published once at their mint: not read here)
+    # (a sparse SAME output asked as a RESULT, `sp_held.result_sink`: its bytes become the minted "data" field, too)
+    if not sink.convert and not call.dst_minted and sp_held.result_sink == 0:
         member_publish_view(sink.caller)  # written by the member itself: the one NaN word (a converted one already is)
     if in_place:
         _write_back(caller_x, sink.caller, len(x_held) > 0)  # P9 (lane doors-data): copy=False only (one Bool otherwise)
@@ -2752,7 +2791,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         var column_major = (second.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and second.rows > 1 and second.cols > 1
         member_convert_published(Int(second_held.unsafe_ptr()), second_dtype, second.cols, second.data,
                                  second.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1), second.rows, second.cols, column_major)
-    elif second.given():
+    elif second.given() and not call.dst_minted:
         member_publish_view(second)  # the caller's own view, written by the member: the one NaN word
     _ = len(second_held)  # written by the member through `call.y` above
     _ = sp_held.form  # its CSR, dense copy and record are read through call's views (lane sparse)
@@ -3126,6 +3165,7 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
         if words.find("{estimator}") >= 0:
             raise Error(words.replace("{estimator}", e.name))
         raise error^
+    member_publish_dst_block(call)  # lane w451a-audit: the dsts the member wrote itself, the one NaN word
     _ = len(read.finals)  # read by the member through call.values: alive past the call
     call.values = 0
     call.result_sink = 0
@@ -3519,15 +3559,26 @@ def _scalar_then_rows(plan: MemberPlan, record: MemberSchemaRecord, operation: I
                                    fill=UInt8(0))
     var second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
     var unused = List[ResultArray]()
-    member_host_call(plan, record, operation, call, keys, values, second, unused)
+    # both buffers become this call's fields: published once here, not by the door (`dst_minted`), and marked so a
+    # mint does not read them again (`member_host_call_result`'s rule)
+    call.dst_minted = True
+    try:
+        member_host_call(plan, record, operation, call, keys, values, second, unused)
+    finally:
+        call.dst_minted = False
+    _ = nan_canon_words(Int(scalar.unsafe_ptr()), MEMBER_F64, 1)
+    _ = nan_canon_words(Int(second_bytes.unsafe_ptr()), second_dtype, rows * second_cols)
     _ = len(scalar)  # lent as call.dst above
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
-    kept.append(ResultArray(name0^, MEMBER_F64, 0, 1, 0, scalar^))
+    var field0 = ResultArray(name0^, MEMBER_F64, 0, 1, 0, scalar^)
+    field0.published = True
+    kept.append(field0^)
     var name1 = method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"
     if second_vector:
         kept.append(ResultArray(name1^, second_dtype, 1, rows, 0, second_bytes^))
     else:
         kept.append(ResultArray(name1^, second_dtype, 2, rows, second_cols, second_bytes^))
+    kept[len(kept) - 1].published = True
 
 
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
@@ -3812,7 +3863,19 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
     var unused = List[ResultArray]()
     # (the outputs' "when" decided above, once: `outputs_decided`, so the call does not read them again)
-    member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
+    # `first` and `second_bytes` become this call's fields: the door does not read them (`dst_minted`); they are
+    # published ONCE here, whatever route the call took, and their fields leave marked so a mint does not read them again
+    # (lane w451a-audit: they were read by the door and again at the mint). Every user of `kept` (the C library's mint,
+    # the list form into the caller's dsts, a recipe's answers, a scorer) receives published words
+    call.dst_minted = True
+    try:
+        member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
+    finally:
+        call.dst_minted = False
+    if first_on:
+        _ = nan_canon_words(Int(first.unsafe_ptr()), dtype, rows * cols)
+    if has_second:
+        _ = nan_canon_words(Int(second_bytes.unsafe_ptr()), second_dtype, rows * second_cols)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
     # lane w22-core (C2 of wave23-core-causes-w23-python): a keyword-sized method's one column is a vector only when the
     # member asked for it (ask.dst.steps -1: ImportedTreeModel.predict without strict_shape), else (strict_shape=True)
@@ -3878,6 +3941,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             kept.append(ResultArray(name1^, second_dtype, 1, rows, 0, second_bytes^))
         else:
             kept.append(ResultArray(name1^, second_dtype, 2, rows, second_cols, second_bytes^))
+    for k in range(first_at, len(kept)):  # small-loop(this call's fields: at most a few)
+        kept[k].published = True  # made of the words published above (moved or copied, never computed again)
     if method.list_attribute >= 0 and list_cut and first_on:
         # (lane thin2-core: `list_cut` False: the dst form, `member_host_call_list_dsts`, cuts into the caller's dsts)
         # lane adapters-thin (row 1, MOJOLEARN_CALL_FORM_LIST): a fit of SEVERAL outputs answers one array per output,

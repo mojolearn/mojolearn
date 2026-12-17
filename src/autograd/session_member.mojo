@@ -68,6 +68,7 @@ from core.cluster_member_words import member_words_take_text
 from core.result_store import ResultArray
 from core.result_store import ResultNesting  # lane core-state (row 13): the dotted RESULT's nesting, from core
 from core.cast_in import CastIn
+from core.cast_in import CAST_KIND_FLOAT  # lane w451a-audit: a device output's kind (float32 or int32 words)
 from core.native_json_value import (
     JsonDoc, json_add_null, json_add_bool, json_add_int, json_add_float, json_add_string, json_add_array,
     json_add_object, json_push, json_put, json_write, json_parse, json_member, json_kind, json_count, json_item,
@@ -1497,6 +1498,7 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
     var counts = List[Int](capacity=n_out)
     var addresses = List[Int](capacity=n_out)
     var texts = List[String](capacity=n_out)
+    var floats = List[Bool](capacity=n_out)  # lane w451a-audit: a float32 output gets the device publishing pass
     for k in range(n_out):  # driver-loop: over the program's declared outputs (descriptors only)
         var what = "program output " + String(k)
         if not arrays.device(first + n_in + k):
@@ -1509,11 +1511,12 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
         counts.append(made[1].count())
         addresses.append(made[0].addr)
         texts.append(shape_text(made[1]))
+        floats.append(made[0].kind == CAST_KIND_FLOAT)  # (an int32 output's words are never read as floats)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         # (unreached: `device_input` refuses every device array in the CPU library)
         raise Error("TypeError: the CPU library reads host arrays only")
     else:
-        program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, addresses, texts)
+        program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, addresses, texts, floats)
 
 
 def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](

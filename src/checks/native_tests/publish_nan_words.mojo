@@ -32,6 +32,10 @@ publishing step) and the same judge must refuse it, so a check that cannot fail 
   15    the masked LM head (autograd/lm_head_ignore.mojo): an all-ignored batch gives the loss as the one NaN word and
         a zero gradient factor (PyTorch's values); a kept count gives rows / kept
   16    the scalar rule (a SCORE value, a function's `values`) and the constants nan_f64 / nan_f32
+  17    an admit method's dst block (member_publish_dst_block): dense float dsts published; an integer dst, a device
+        array's descriptor, a strided descriptor and a NULL dst never read
+  GPU   test_device_output_words: device_nan_words over planted words in device memory (a Program's float32 output
+        in the caller's device array)
 
 A `fast` build runs every case with the expectation "nothing moves" (the pass compiles to nothing there), except
 the value rules of cases 14-15, which hold in every mode. Cases are independent and run across the host's cores;
@@ -56,16 +60,26 @@ from core.member_convert import member_convert, member_convert_published
 from core.result_array import ResultArray
 from core.result_store import result_mint, result_at, result_release
 from core.member_abi import MemberMatrix, MEMBER_HOME_DEVICE
+from core.member_abi import MemberCall  # case 17: the dst block
+from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_host_door import member_publish_view
+from core.member_host_door import member_publish_dst_block  # case 17 (lane w451a-audit)
+from max.gpu.host import DeviceContext  # the GPU column's device output words (lane w451a-audit)
+from checks.native_tests.kit import upload
+from autograd.program_device_execution import device_nan_words
 from core.native_archive_write import NativeArchiveMember
 from core.fitted_digest import fitted_digest_hex
 from core.segmented_sort import float_to_sortable
+from neighbors.impl.matrix.detail.select_warpsort import twiddle_in as warpsort_twiddle_in  # case 13 (w451a-audit)
+from neighbors.impl.matrix.detail.select_radix import twiddle_in as radix_twiddle_in
+from core.host_simd_identical import twiddle_v
 from sequence.ops import Args
 from core.f32_pointer import FP
 from autograd.nn_losses3_ops import op_nnl3_kept_safe, op_nnl3_kept_nan
+from autograd.nn_losses3_ops import op_nnl3_zero_weight_nan  # case 14 (lane w451a-audit)
 from autograd.lm_head_ignore import lmi_factor_body, lmi_finish_body
 
-comptime PUBLISH_CASES = 17
+comptime PUBLISH_CASES = 18
 
 # the format codes of the rule written here (the member dtype words of the four float formats)
 comptime _K32 = 0
@@ -303,8 +317,10 @@ def _result_case() raises:
     for b in range(48):
         require(kept[].arrays[3].data[b] == UInt8(0xFF), "RESULT int32 field: byte " + String(b) + " moved")
     result_release(handle)
-    # the planted fault: a mint told the fields were published already reads nothing
-    var skipped = result_mint(-1, faulty^, published=True)
+    # the planted fault: fields wrongly marked published already are read by nothing
+    for i in range(len(faulty)):
+        faulty[i].published = True
+    var skipped = result_mint(-1, faulty^)
     var held = result_at(skipped)
     _fault_caught(_K32, Int(held[].arrays[0].data.unsafe_ptr()), raw32, 12, "RESULT minted unpublished")
     result_release(skipped)
@@ -334,6 +350,75 @@ def _view_case() raises:
         require(dev[b] == raw[b], "a device-home view is not read: byte " + String(b) + " moved")
     # the planted fault: the view as the member left it (rows 1-3, the pass not run)
     _fault_caught(_K32, Int(raw.unsafe_ptr()) + 24, _tail(raw, 24), 18, "member view left unpublished")
+
+
+def _dst_block_case() raises:
+    """Case 17 (lane w451a-audit): member_publish_dst_block over an admit method's DST BLOCK as the C caller gives it:
+    a dense float32 rank-2 dst and a column-major float64 rank-1 dst are published; an int32 dst, a dst whose word
+    carries MEMBER_LAYOUT_DEVICE (its pointer a device descriptor, never read on the host) or the strided bit, and a
+    NULL dst are never read."""
+    var raw32 = _fill(_K32, 12)
+    var raw64 = _fill(_K64, 12)
+    var a = raw32.copy()  # float32, 3 x 4
+    var b = raw64.copy()  # float64 column-major, 12
+    var c = raw32.copy()  # int32, 12: never read
+    var d = raw32.copy()  # float32 | MEMBER_LAYOUT_DEVICE: never read
+    var e = raw32.copy()  # float32 | the strided bit (a descriptor): never read
+    var ptrs: List[Int] = [Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), Int(c.unsafe_ptr()), Int(d.unsafe_ptr()),
+                           Int(e.unsafe_ptr()), 0]
+    var ranks: List[Int64] = [2, 1, 1, 1, 1, 1]
+    var ext_a: List[Int64] = [3, 4]
+    var ext_one: List[Int64] = [12]
+    var shapes: List[Int] = [Int(ext_a.unsafe_ptr()), Int(ext_one.unsafe_ptr()), Int(ext_one.unsafe_ptr()),
+                             Int(ext_one.unsafe_ptr()), Int(ext_one.unsafe_ptr()), Int(ext_one.unsafe_ptr())]
+    var dtypes: List[Int64] = [Int64(MEMBER_F32), Int64(MEMBER_F64 | 256), Int64(MEMBER_I32), Int64(MEMBER_F32 | 16384),
+                               Int64(MEMBER_F32 | 2048), Int64(MEMBER_F32)]
+    var call = MemberCall(DeviceRoute(DEVICE_CPU))
+    call.dsts = Int(ptrs.unsafe_ptr())
+    call.dst_count = len(ptrs)
+    call.dst_ranks = Int(ranks.unsafe_ptr())
+    call.dst_shapes = Int(shapes.unsafe_ptr())
+    call.dst_dtypes = Int(dtypes.unsafe_ptr())
+    member_publish_dst_block(call)
+    var v = _judge(_K32, Int(a.unsafe_ptr()), raw32, 12, "dst block float32")
+    require(v.byte_length() == 0, v)
+    v = _judge(_K64, Int(b.unsafe_ptr()), raw64, 12, "dst block float64 column-major")
+    require(v.byte_length() == 0, v)
+    for i in range(len(raw32)):
+        require(c[i] == raw32[i], "dst block: an int32 dst was read, byte " + String(i))
+        require(d[i] == raw32[i], "dst block: a device-array dst was read on the host, byte " + String(i))
+        require(e[i] == raw32[i], "dst block: a strided descriptor was read as words, byte " + String(i))
+    _ = len(ext_a)
+    _ = len(ext_one)
+    _ = len(ranks)
+    _ = len(dtypes)
+    _ = len(shapes)
+    _ = len(ptrs)
+    # the planted fault: the dst as the member left it (the block's pass not run)
+    _fault_caught(_K32, Int(raw32.unsafe_ptr()), raw32.copy(), 12, "dst block left unpublished")
+
+
+def test_device_output_words() raises:
+    """GPU column (lane w451a-audit): autograd/program_device_execution.mojo `device_nan_words`, the pass a Program's
+    run applies to a float32 output in the CALLER'S device array, over planted words in device memory; read back, every
+    NaN is the one word and nothing else moved. The planted fault: the words as uploaded (no launch)."""
+    var ctx = DeviceContext()
+    var raw = _fill(_K32, 1000)  # four blocks of 256 threads, the last ragged
+    var words = List[UInt32](length=1000, fill=0)
+    for i in range(1000):
+        words[i] = UInt32(_get(raw, 4, i))
+    var dev = upload[DType.uint32](ctx, words)
+    device_nan_words(ctx, Int(dev.unsafe_ptr()), 1000)
+    var back = List[UInt32](length=1000, fill=0)
+    ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=dev)
+    ctx.synchronize()
+    for i in range(1000):
+        # the kernel has no mode of its own (the run launches it only in `identical`): it always publishes
+        var w = _get(raw, 4, i)
+        var want = _one_word(_K32) if _is_nan(_K32, w) else w
+        require(UInt64(back[i]) == want, "device output word " + String(i) + " is " + hex(Int(back[i])))
+    _ = dev^
+    _fault_caught(_K32, Int(words.unsafe_ptr()), raw, 1000, "device output left unpublished")
 
 
 def _tail(raw: List[UInt8], at: Int) -> List[UInt8]:
@@ -421,6 +506,19 @@ def _sort_case() raises:
         require(canon > inf_key, "a NaN sorts after +inf")
         for i in range(len(nans)):
             require(float_to_sortable(nans[i]) == canon, "NaN word " + hex(Int(nans[i])) + " has the one NaN key")
+        # lane w451a-audit: the kNN selection keys, the device warpsort's and radix's and the host select's, read a
+        # NaN distance by value the same way (one key, after +inf), so the host column and every vendor select alike
+        var w_inf = warpsort_twiddle_in(bitcast[DType.float32](UInt32(0x7F800000)))
+        var w_one = warpsort_twiddle_in(bitcast[DType.float32](UInt32(0x7FC00000)))
+        var r_one = radix_twiddle_in(bitcast[DType.float32](UInt32(0x7FC00000)), True)
+        var h_one = twiddle_v[1](SIMD[DType.float32, 1](bitcast[DType.float32](UInt32(0x7FC00000))))[0]
+        require(w_one > w_inf, "warpsort: a NaN distance after +inf")
+        require(w_one == r_one and w_one == h_one, "device and host keys of the one NaN agree")
+        for i in range(len(nans)):
+            var x = bitcast[DType.float32](nans[i])
+            require(warpsort_twiddle_in(x) == w_one, "warpsort key of NaN " + hex(Int(nans[i])))
+            require(radix_twiddle_in(x, True) == r_one, "radix key of NaN " + hex(Int(nans[i])))
+            require(twiddle_v[1](SIMD[DType.float32, 1](x))[0] == h_one, "host key of NaN " + hex(Int(nans[i])))
 
 
 def _masked_mean_case() raises:
@@ -445,6 +543,29 @@ def _masked_mean_case() raises:
     op_nnl3_kept_nan(0, b)
     require(words[2] == Float32(0.25), "a kept count leaves the loss")
     _ = words
+    # lane w451a-audit: kept targets whose class weights sum to 0 (PyTorch: NaN loss, a NaN gradient at each kept
+    # target, 0 on an ignored row): the mark is the one NaN word at a kept target, +0.0 elsewhere; a weight sum other
+    # than 0 marks nothing (T + 0 is T)
+    var total: List[Float32] = [Float32(0.0)]
+    var onehot: List[Float32] = [Float32(0.0), Float32(1.0), Float32(0.0), Float32(0.0)]  # row 0 kept, row 1 ignored
+    var mark = List[Float32](length=4, fill=Float32(-1.0))
+    var z = Args()
+    z.p0 = FP(unsafe_from_address=Int(total.unsafe_ptr()))
+    z.p1 = FP(unsafe_from_address=Int(onehot.unsafe_ptr()))
+    z.p2 = FP(unsafe_from_address=Int(mark.unsafe_ptr()))
+    for t in range(4):
+        op_nnl3_zero_weight_nan(t, z)
+    for t in range(4):
+        var want = UInt32(0x7FC00000) if t == 1 else UInt32(0)
+        require(bitcast[DType.uint32](mark[t]) == want, "zero-weight mark " + String(t) + ": " + hex(
+            Int(bitcast[DType.uint32](mark[t]))))
+    total[0] = Float32(2.5)
+    for t in range(4):
+        op_nnl3_zero_weight_nan(t, z)
+        require(bitcast[DType.uint32](mark[t]) == UInt32(0), "a weight sum other than 0 marks nothing")
+    _ = total
+    _ = onehot
+    _ = mark
 
 
 def _lm_head_case() raises:
@@ -520,6 +641,8 @@ def _case(unit: Int) raises:
         _masked_mean_case()
     elif unit == 15:
         _lm_head_case()
+    elif unit == 17:
+        _dst_block_case()
     else:
         _scalar_case()
 
@@ -543,4 +666,5 @@ def main() raises:
         suite.test[test_host_fixtures]()
     else:
         suite.test[test_device_fixtures]()
+        suite.test[test_device_output_words]()  # lane w451a-audit: a Program's output in the caller's device array
     suite^.run()

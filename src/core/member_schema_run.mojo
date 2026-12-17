@@ -1156,7 +1156,8 @@ def schema_attribute_read_dtype(attr: SchemaAttributeRead, ragged: Bool) -> Int:
     return attr.dtype
 
 
-def schema_attribute_copy(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int = -1) raises:
+def schema_attribute_copy(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int = -1,
+                          publish: Bool = True) raises:
     """The attribute as dense row-major elements into `dst` (`dst_bytes` must hold `attr.bytes()`). `dst_dtype`
     (lane CORE-ADMIT, ABI 6): -1 (every caller before it) the stored dtype, row-major; else the dtype the caller
     wants (float32 / float64 / int32 / int64), or-ed with MEMBER_LAYOUT_COLUMN_MAJOR for a column-major dst, written
@@ -1180,28 +1181,30 @@ def schema_attribute_copy(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, d
     if len(attr.owned) > 0:
         unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=Int(attr.owned.unsafe_ptr())),
                       count=need)
-        _publish_copy(attr, dst, need)
+        _publish_copy(attr, dst, need, publish)
         return
     var element = attr.element_bytes()
     var row_bytes = attr.cols * element
     if attr.stride == attr.cols or attr.rows == 1:
         unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=attr.data), count=need)
-        _publish_copy(attr, dst, need)
+        _publish_copy(attr, dst, need, publish)
         return
     for i in range(attr.rows):  # small-loop(the rows of one fitted attribute, once per read)
         unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst + i * row_bytes),
                       src=_BYTES(unsafe_from_address=attr.data + i * attr.stride * element), count=row_bytes)
-    _publish_copy(attr, dst, need)
+    _publish_copy(attr, dst, need, publish)
 
 
 @always_inline
-def _publish_copy(attr: SchemaAttributeRead, dst: Int, need: Int):
+def _publish_copy(attr: SchemaAttributeRead, dst: Int, need: Int, publish: Bool):
     """A fitted attribute copied as stored into the reader's buffer leaves with the one NaN word of its float format
     (core/nan_canon.mojo publishing pass over the `need` bytes just copied: a NaN the fit computed on the device or the
     host, or a caller's NaN kept in the state). A text, integer or flag attribute pays one dtype compare; `fast`
-    compiles nothing. Once per attribute read."""
+    compiles nothing. Once per attribute read. `publish` False: a copy that becomes a RESULT field (its mint publishes
+    it, core/result_store.mojo) or an internal copy published where it leaves (lane w451a-audit: such a read was passed
+    twice)."""
     comptime if NAN_CANON_ON:
-        if not attr.text and nan_canon_dtype(attr.dtype):
+        if publish and not attr.text and nan_canon_dtype(attr.dtype):
             _ = nan_canon_words(dst, attr.dtype, need // max(attr.element_bytes(), 1))
 
 

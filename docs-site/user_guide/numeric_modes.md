@@ -11,7 +11,7 @@ every mode.
 | `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. |
 | `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
-Three things to know about `identical`:
+Four things to know about `identical`:
 
 - It holds within one release. Bits may change between releases, for example when a kernel moves to a
   faster or more accurate fold order. Compare runs made with the same release.
@@ -19,6 +19,12 @@ Three things to know about `identical`:
   [support matrix](../notes/support_matrix.md).
 - It is an FP32 guarantee about Mojolearn's own arithmetic. Weights trained in another framework
   reproduce under Mojolearn's arithmetic, not that framework's.
+- Every NaN Mojolearn gives back has one bit pattern: the quiet NaN with the sign bit clear and an empty
+  payload (float32 `0x7FC00000`, float64 `0x7FF8000000000000`, float16 `0x7E00`, bfloat16 `0x7FC0`).
+  This holds for outputs, fitted attributes, parameters, saved models and digests. A NaN you pass in
+  and get back, such as a missing value an imputer keeps, an identity transform's output or an array
+  transformed in place with `copy=False`, also comes back in this pattern, not with its original
+  payload or sign. NaN still compares as NaN, so only code that inspects the bits sees the change.
 
 ## Which kernels run
 

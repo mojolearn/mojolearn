@@ -2827,6 +2827,7 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
         call.dst_ranks = Int(ranks.unsafe_ptr())
         call.dst_shapes = Int(shapes.unsafe_ptr())
         call.dst_dtypes = Int(dtypes.unsafe_ptr())
+        call.dst_minted = True  # both buffers are RESULT fields: published once at their mint, not by the door first
         try:
             member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
         finally:
@@ -2835,6 +2836,7 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             call.dst_ranks = 0
             call.dst_shapes = 0
             call.dst_dtypes = 0
+            call.dst_minted = False
         _ = len(ptrs)  # read through call.dsts during the fit
         _ = len(ranks)
         _ = len(shape0)
@@ -2844,7 +2846,13 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
         kept.append(ResultArray(name^, dtype, 2, out_rows, out_cols, bytes^))
         kept.append(ResultArray(m.out_names[1].copy(), MEMBER_F32, 2, out_rows, out_cols, second^))
         return
-    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    # `bytes` is a RESULT field (the caller's mint publishes it once, core/result_store.mojo): the door does not read it
+    # first (lane w451a-audit: it was read twice)
+    call.dst_minted = True
+    try:
+        member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    finally:
+        call.dst_minted = False
     var rank = form[3]
     if rank == 3:
         var three = ResultArray(name^, dtype, 3, out_rows, out_cols, bytes^)
@@ -6811,7 +6819,8 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
     var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
     if len(attr.owned) == 0 and attr.stride != attr.cols:
         contiguous = List[UInt8](length=count * src_item, fill=UInt8(0))
-        schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1)
+        # (not published: only its reordered copy below leaves, passed once into the caller's dst)
+        schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1, publish=False)
         src = Int(contiguous.unsafe_ptr())
     column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, e.name + "." + e.attributes[which].name)
     _ = nan_canon_words(dst, wanted, count)  # the publishing pass: the one NaN word (core/nan_canon.mojo)
@@ -8578,7 +8587,8 @@ def _estimator_get_param_locked(state: Int, key: Int, kind: Int, number: Int, in
             # COLUMN COUNT, as the value encoding's numbers[i] (0 a vector); a DATETIMES value's likewise
             var shown = (Float64(value.cols) if value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DATETIMES
                          else value.number)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=number)[] = shown
+            # published: a NaN value (a caller's payload, a 'nan' default) as the one float64 NaN word (one compare)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=number)[] = nan_canon_value_f64(shown)
         if integer != 0:
             var whole = Int(value.integer)
             if (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY
@@ -8754,10 +8764,11 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
             if numbers_column and matrix_cols > 0 and doubles % matrix_cols == 0:
                 var m_rows = doubles // matrix_cols
                 for k in range(doubles):  # small-loop(the value's doubles, once per read)
-                    dst[(k % matrix_cols) * m_rows + k // matrix_cols] = src[k]
+                    dst[(k % matrix_cols) * m_rows + k // matrix_cols] = nan_canon_value_f64(src[k])
             else:
+                # published: a NaN element as the one float64 NaN word in this same copy (one compare an element)
                 for k in range(doubles):  # small-loop(the value's doubles, once per read)
-                    dst[k] = src[k]
+                    dst[k] = nan_canon_value_f64(src[k])
             _ = len(value.numbers)  # read through `src` above: named again past the copy (AGENTS.md part 6)
         if integers != 0:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
@@ -10743,7 +10754,7 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
             if doubles != 0:
                 var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=doubles)
                 for k in range(n):  # small-loop(the node numbers)
-                    d[k] = value.numbers[k]
+                    d[k] = nan_canon_value_f64(value.numbers[k])  # published: the one NaN word (one compare)
             if texts_buf != 0:
                 var t = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=texts_buf)
                 var at = 0

@@ -453,10 +453,17 @@ def _code_of(p: SchemaParam, value: SchemaValue) -> Float64:
             for k in range(len(p.forms[f].spellings)):  # small-loop(the spellings of one form)
                 if p.forms[f].spellings[k] == s:
                     return p.forms[f].codes[k] if k < len(p.forms[f].codes) else Float64(k)
-        return _infinity() - _infinity()
+        return _nan_code()
     if _is_number(value):
         return value.number
-    return _infinity() - _infinity()
+    return _nan_code()
+
+
+@always_inline
+def _nan_code() -> Float64:
+    """The one float64 NaN word (core/nan_canon.mojo `nan_f64`), a bitcast constant: never inf - inf, which run on the
+    host is the hardware's word (x86-64 0xFFF8000000000000)."""
+    return bitcast[DType.float64](UInt64(0x7FF8000000000000))
 
 
 def _cond(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: SchemaAt) -> Bool:

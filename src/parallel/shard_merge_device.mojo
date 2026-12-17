@@ -28,6 +28,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL  # the NaN key of `_twiddle`
 from core.device_fold import device_compact_equal_i32
 
 comptime _TPB = 256
@@ -251,7 +252,13 @@ def device_root_f32(ctx: DeviceContext, addr: Int, n: Int) raises:
 
 @always_inline
 def _twiddle(bits: UInt32) -> UInt32:
-    return bits ^ (UInt32(0xFFFFFFFF) if (bits & UInt32(0x80000000)) != 0 else UInt32(0x80000000))
+    # in `identical` a NaN is keyed by value first (lane w451a-audit; select_warpsort.mojo `twiddle_in`): the one quiet
+    # NaN 0x7FC00000, after +inf on every vendor
+    var b = bits
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if (b & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+            b = UInt32(0x7FC00000)
+    return b ^ (UInt32(0xFFFFFFFF) if (b & UInt32(0x80000000)) != 0 else UInt32(0x80000000))
 
 
 @always_inline

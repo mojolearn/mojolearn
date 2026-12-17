@@ -2578,8 +2578,9 @@ def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaVal
     for d in range(len(declared)):  # small-loop(the three nesting fields)
         joined.append(declared[d].copy())
     result_notices_append(joined, notice_texts, notice_categories)
-    # every joined field was published at its key's own mint (moved, not copied): not read again
-    var minted = result_mint(plan.id, joined^, published=True)
+    # every joined field was published at its key's own mint (moved, not copied, its `published` mark with it): not
+    # read again; the nesting fields and notices are not floats (one dtype compare each)
+    var minted = result_mint(plan.id, joined^)
     if len(owned_states) > 0:
         result_hold_states(minted, owned_states)
     return minted
@@ -3574,8 +3575,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     _ = frame
     _ = empty_text
     # the call's own fields, published here (core/result_store.mojo `result_fields_publish`: the one NaN word of each
-    # float format) BEFORE the digest outputs hash them; the mint below is then told so and does not read them again.
-    # An entry-minted RESULT's own fields were published at its mint
+    # float format) BEFORE the digest outputs hash them; each leaves marked `published`, so the mint does not read it
+    # again. An entry-minted RESULT's own fields were published at its mint
     result_fields_publish(kept)
     if lay.entry_result:
         # THE ENTRY MINTED ITS RESULT (audit-p3-f3b SN2): its result word is the handle (0: it kept none); what the call
@@ -3606,7 +3607,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
         return 0
-    return result_mint(plan.id, kept^, published=True)  # published above, before the digest outputs
+    return result_mint(plan.id, kept^)  # the call's own fields carry the mark set above, before the digest outputs
 
 
 def _given_marks(lay: FunctionLayout, keys: List[String], values: List[SchemaValue],
