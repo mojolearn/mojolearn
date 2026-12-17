@@ -68,7 +68,7 @@ from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block_of, archive_block_count, archive_dtype_word, archive_is_fast,
     archive_saved_mode, archive_saved_text, archive_i64_vector, archive_classes_member, archive_load_classes,
     archive_f64_at, archive_value_int, archive_value_float, archive_value_bool,
-    archive_value_text, archive_load_mode_none,
+    archive_value_text, archive_load_mode_none, archive_value_whole, archive_shape_whole,
 )
 from core.archive_load_state import archive_load_state  # the one load tail (lane w55-layers: its own module)
 
@@ -333,6 +333,7 @@ def archive_put_params(mut load: ArchiveLoad, text: String) raises:
             var array = SchemaValue(SCHEMA_VALUE_ARRAY, _f64_list(String(f[3])), Int(atol(value)), List[String]())
             array.exact = _i64_list(String(f[4]))
             array.integer = Int64(atol(String(f[5])))
+            archive_value_whole(array)
             load.put(name, array^)
         elif kind == "d":
             if len(f) < 6:
@@ -346,6 +347,7 @@ def archive_put_params(mut load: ArchiveLoad, text: String) raises:
             var mapping = SchemaValue(SCHEMA_VALUE_DICT, _f64_list(String(f[3])), 0, keys^)
             mapping.exact = _i64_list(String(f[4]))
             mapping.integer = Int64(atol(String(f[5])))
+            archive_value_whole(mapping)
             load.put(name, mapping^)
         else:
             raise _bad_params(line)
@@ -595,6 +597,7 @@ def archive_load_module(members: List[NativeArchiveDecoded], saved: String) rais
     var s = _find(members, String("fitted_shape"))
     if s >= 0 and members[s].layout.kind == 0 and members[s].layout.dtype == "<i8" and members[s].layout.count == 3:
         load.fitted_shape(archive_i64(members[s], 0), archive_i64(members[s], 1), archive_i64(members[s], 2))
+        archive_shape_whole(load.shape)
     return load^
 
 
