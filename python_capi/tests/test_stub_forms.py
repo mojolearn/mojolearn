@@ -1194,11 +1194,13 @@ def test_a_python_int_beyond_64_bits_keeps_its_spelling():
 
 
 def test_names_the_core_cannot_carry_are_refused():
-    # (old test_runtime.py)
-    with pytest.raises(ValueError, match="NUL"):
-        rt._pack(rt._Named(), b"class_weight", {"a\0b": 1.0, "c": 2.0}, "")
-    with pytest.raises(ValueError, match="NUL"):
-        rt._pack(rt._Named(), b"name", "a\0b", "")
+    # (old test_runtime.py) A text holding NUL is no longer the adapter's to refuse: it travels as a TREE whose TEXT
+    # leaves carry their lengths (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), and the core takes it (a
+    # tokenizer's text) or refuses it in its own words (a setting): one str is a TREE of one leaf, word 2 = 3 bytes + 1
+    named = rt._pack(rt._Named(), b"name", "a\0b", "")
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [1]
+    named = rt._pack(rt._Named(), b"class_weight", {"a\0b": 1.0, "c": 2.0}, "")
+    assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [5]
     named = rt._pack(rt._Named(), b"class_weight", {"a\x1fb": 1.0, "c": 2.0}, "")
     assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [5]
     with pytest.raises(ValueError, match="cannot"):
@@ -1243,8 +1245,10 @@ def test_texts_and_integers_value_kinds():
     assert named.kinds == [rt._VALUE["array"] | rt.VALUE_STRIDED]
     named = rt._pack(rt._Named(), b"k", (1.0, "a", 2.0), "tuple")
     assert named.kinds == [rt._TREE_KIND]
-    with pytest.raises(ValueError, match="NUL"):
-        rt._pack(rt._Named(), b"k", ["a\0b"], "list")
+    # a list of texts holding one with NUL: a TREE list of TEXT leaves with their lengths (root + 1 leaf), as Python
+    # sends it to a tokenizer's encode_batch (was refused here)
+    named = rt._pack(rt._Named(), b"k", ["a\0b"], "list")
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [2]
 
 
 def test_hooked_values_at_construction_set_params_and_an_attribute_are_sent_unread():
