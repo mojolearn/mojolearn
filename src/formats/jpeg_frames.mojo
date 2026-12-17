@@ -39,6 +39,19 @@ def jpeg_ts_decoded(ts: String) -> Bool:
             or ts == "1.2.840.10008.1.2.4.70" or ts == "1.2.840.10008.1.2.4.80" or ts == "1.2.840.10008.1.2.4.81")
 
 
+def jpeg_ts_samples_per_byte(ts: String) -> Int:
+    """The most samples one byte of a complete frame of this transfer syntax decodes to (SAFE INPUT, w462,
+    2026-12-17: the frame buffer is sized from the 16-bit Rows x Columns only when the frame's bytes can hold them).
+    Sequential DCT: every 8 x 8 block takes a DC code and an AC code (Huffman codes are at least one bit), 64 samples
+    per two bits; lossless: a Huffman code per sample, eight per byte; JPEG-LS: in run mode one bit covers up to
+    2^J samples, J at most 15 (T.87 table A.1)."""
+    if ts == "1.2.840.10008.1.2.4.50" or ts == "1.2.840.10008.1.2.4.51":
+        return 256
+    if ts == "1.2.840.10008.1.2.4.57" or ts == "1.2.840.10008.1.2.4.70":
+        return 8
+    return 8 * 32768
+
+
 def jpeg_ts_is_jpeg2000(ts: String) -> Bool:
     """A JPEG 2000 transfer syntax (refused by name)."""
     return (ts == "1.2.840.10008.1.2.4.90" or ts == "1.2.840.10008.1.2.4.91" or ts == "1.2.840.10008.1.2.4.92"

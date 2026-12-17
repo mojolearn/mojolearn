@@ -330,6 +330,11 @@ def jpeg_ls_decode(mut st: JpegState, dst: Int, item: Int) raises:
             if st.comps[st.scan[i]].ls_table != 0:
                 raise Error("NotImplementedError: " + st.what + ": the JPEG-LS scan uses a mapping table, which is "
                     + "not decoded")
+            # SAFE INPUT (w462, 2026-12-17): each component is coded in exactly one scan (T.87 C.2.3); a repeated
+            # one would decode the whole plane again, once per SOS a file repeats
+            if seen[st.scan[i]]:
+                raise st.fail("the JPEG-LS frame's component " + String(st.comps[st.scan[i]].id)
+                    + " is in more than one scan")
             seen[st.scan[i]] = True
         var maxval = st.ls_maxval if st.ls_maxval > 0 else (1 << st.precision) - 1
         if near < 0 or near > min(255, maxval // 2):

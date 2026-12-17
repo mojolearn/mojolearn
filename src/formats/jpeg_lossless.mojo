@@ -84,6 +84,10 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
             # T.81 B.2.3: Td names slots 0 .. 3 (checked before indexing)
             if comp.td > 3 or not st.dc[comp.td].defined:
                 raise st.fail("the lossless JPEG scan names a Huffman table the frame does not define")
+            # SAFE INPUT (w462, 2026-12-17): each component is coded in exactly one scan (T.81 B.2.3); a repeated
+            # one would decode the whole plane again, once per SOS a file repeats
+            if seen[st.scan[j]]:
+                raise st.fail("the JPEG frame's component " + String(comp.id) + " is in more than one scan")
             seen[st.scan[j]] = True
             tables[j] = comp.td
         if st.restart > 0 and st.restart % width != 0:
