@@ -381,7 +381,7 @@ fn stub_forms_a_random_stream_is_given_as_a_seed() {
 }
 
 /// The checks the adapter makes itself, before any call reaches the core: a view that does not hold its shape (a CSR
-/// whose pointer or value count is wrong is the core's to refuse: handed over with its counts), a sequence batch's extents, a NUL byte in a name, a text value or a label, a
+/// whose pointer or value count is wrong is the core's to refuse: handed over with its counts), a sequence batch's extents, a NUL byte in a name or a label, a
 /// tuple of texts packed with its unit separator, bytes that are no saved state; and a CSR X reaches the core by its
 /// descriptor, never read as dense. (These were the adapter's own part of the hand tests over the real library,
 /// tests/runtime.rs and tests/abi10.rs; what the core decides there is verify's and the C program's.)
@@ -409,8 +409,8 @@ fn stub_forms_the_adapters_own_checks_before_any_call() {
     assert!(View::sequences(&seq, 24, 0, 1).is_err(), "a batch has at least one step");
     let e = Estimator::new("K\0Means", &Params::new()).expect_err("a NUL byte in a name");
     assert_eq!(e.kind(), &ErrorKind::ValueError);
-    let e = Estimator::new("KMeans", &Params::new().with("bogus", Value::texts(&["a\0b"]))).expect_err("a NUL in a text");
-    assert_eq!(e.kind(), &ErrorKind::ValueError);
+    // (a text value holding NUL is no longer the adapter's to refuse: it travels as a TREE of TEXT leaves with their
+    // lengths, as Python sends it, and the core takes it or refuses it; runtime.rs a_text_or_texts_holding_nul_travel_as_a_tree)
     assert_eq!(PackedText::new(&["a\0b"]).expect_err("a NUL in a label").kind(), &ErrorKind::ValueError);
     assert_eq!(
         Value::tuple_texts(&[&["w", "1"][..], &["b", "2"][..]]),

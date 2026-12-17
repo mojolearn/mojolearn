@@ -1788,7 +1788,7 @@ pub enum Value {
     Float(f64),
     /// A bool.
     Bool(bool),
-    /// A str.
+    /// A str (one holding a NUL byte travels as a TREE of one TEXT leaf with its length, as Python sends it).
     Text(String),
     /// A tuple or list of numbers.
     Numbers(Vec<f64>),
@@ -1822,8 +1822,9 @@ pub enum Value {
     /// Python's NumPy bool array: a parameter that takes a mask or indices (TotalCountNormalizer's `columns`) reads a
     /// mask. Made by [`Value::bools`].
     Bools(Vec<bool>),
-    /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`); a text
-    /// holding a NUL byte cannot be passed and is refused.
+    /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`, a tokenizer's
+    /// encode_batch texts); when a text holds a NUL byte the list travels as a TREE list of TEXT leaves with their
+    /// lengths.
     Texts(Vec<String>),
     /// Time points as int64 NANOSECONDS since 1970 (ABI 11, MOJOLEARN_VALUE_DATETIMES; numpy datetime64[ns]), laid
     /// out as [`Value::Integers`]: read only by a parameter whose times may be datetimes (ProphetForecaster's
@@ -2846,6 +2847,16 @@ impl<'v> Packed<'v> {
         self.handles.push(handles);
     }
 
+    /// ONE TREE value's row (its layout from `tree_node`), the three buffers held by the pack for the call.
+    fn tree_row(&mut self, words: Vec<i64>, nums: Vec<f64>, texts: Vec<u8>) {
+        let (w, n, t) = (words.as_ptr(), nums.as_ptr(), texts.as_ptr().cast::<c_char>());
+        let count = nums.len() as i64;
+        self.owned_i64.push(words);
+        self.owned_f64.push(nums);
+        self.owned_bytes.push(texts);
+        self.row(sys::MOJOLEARN_VALUE_TREE, 0.0, count, t, n, w);
+    }
+
     fn push(&mut self, value: &'v Value) -> Result<()> {
         let none = ptr::null();
         match value {
@@ -2854,6 +2865,22 @@ impl<'v> Packed<'v> {
             Value::Float(v) => self.row(sys::MOJOLEARN_VALUE_FLOAT, *v, 0, none, ptr::null(), ptr::null()),
             Value::Bool(v) => {
                 self.row(sys::MOJOLEARN_VALUE_BOOL, f64::from(u8::from(*v)), i64::from(*v), none, ptr::null(), ptr::null())
+            }
+            Value::Text(s) if s.contains('\0') => {
+                // a TEXT value ends at its NUL: a text holding one travels as a TREE of one TEXT leaf with its length
+                // (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it; the core takes it where it
+                // can (a tokenizer's text) and refuses it in its own words elsewhere
+                let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
+                tree_node(value, &mut words, &mut nums, &mut texts, &mut self.nested)?;
+                self.tree_row(words, nums, texts);
+            }
+            Value::Texts(items) if items.iter().any(|s| s.contains('\0')) => {
+                // a TEXTS value's items end at their NULs: a list holding a text with one travels as a TREE list of
+                // TEXT leaves with their lengths, as Python sends it (one copy of the texts, as the TEXTS form makes)
+                let list = Value::List(items.iter().map(|s| Value::Text(s.clone())).collect());
+                let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
+                tree_node(&list, &mut words, &mut nums, &mut texts, &mut Vec::new())?;
+                self.tree_row(words, nums, texts);
             }
             Value::Text(s) => {
                 let c = c_string(s, "a text value")?;
@@ -2997,12 +3024,7 @@ impl<'v> Packed<'v> {
                 // node words, tuples[i] the node numbers, texts[i] the node texts back to back
                 let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
                 tree_node(value, &mut words, &mut nums, &mut texts, &mut self.nested)?;
-                let (w, n, t) = (words.as_ptr(), nums.as_ptr(), texts.as_ptr().cast::<c_char>());
-                let count = nums.len() as i64;
-                self.owned_i64.push(words);
-                self.owned_f64.push(nums);
-                self.owned_bytes.push(texts);
-                self.row(sys::MOJOLEARN_VALUE_TREE, 0.0, count, t, n, w);
+                self.tree_row(words, nums, texts);
             }
             Value::Float32 { data, cols } => {
                 // ABI 15 (lane forms-a): tuples[i] one mojolearn_strided over the shared float32 buffer
@@ -8801,6 +8823,28 @@ mod forms_tests {
         assert_eq!(&p.owned_bytes[0][..10], b"\0a\0b\0\0k\0\0\0");
         // a node whose text stays NUL-ended (a big int's digits) is still refused with a NUL
         assert!(Packed::values(&[Value::List(vec![Value::BigInt("1\0".into())])]).is_err());
+    }
+
+    #[test]
+    fn a_text_or_texts_holding_nul_travel_as_a_tree() {
+        // a str holding NUL: ONE TREE value whose root is the TEXT leaf, word 2 = 3 bytes + 1 (a TEXT value would end
+        // at the NUL); a str without one stays a TEXT value
+        let v = [Value::Text("a\0b".into()), Value::Text("ab".into())];
+        let p = Packed::values(&v).unwrap();
+        assert_eq!((p.kinds[0], p.integers[0], p.kinds[1]), (sys::MOJOLEARN_VALUE_TREE, 1, sys::MOJOLEARN_VALUE_TEXT));
+        // SAFETY: handles[0] points at the pack's 2 x 1 node words
+        let words = unsafe { std::slice::from_raw_parts(p.handles[0], 2) };
+        assert_eq!((words[0], words[1]), (sys::MOJOLEARN_VALUE_TEXT, 4));
+        // a list of texts one of which holds NUL: a TREE list of 2 TEXT leaves (LIST | 2 << 8), each with its length
+        let p = Packed::values(&[Value::texts(&["\0x", "y"])]).unwrap();
+        assert_eq!((p.kinds[0], p.integers[0]), (sys::MOJOLEARN_VALUE_TREE, 3));
+        // SAFETY: handles[0] points at the pack's 2 x 3 node words
+        let words = unsafe { std::slice::from_raw_parts(p.handles[0], 6) };
+        assert_eq!(words, &[sys::MOJOLEARN_TREE_LIST | (2 << 8), 0, sys::MOJOLEARN_VALUE_TEXT, 3, sys::MOJOLEARN_VALUE_TEXT, 2]);
+        assert_eq!(&p.owned_bytes[0][..], b"\0\0x\0y\0");
+        // a list of texts without NUL stays a TEXTS value
+        let p = Packed::values(&[Value::texts(&["x", "y"])]).unwrap();
+        assert_eq!(p.kinds[0], sys::MOJOLEARN_VALUE_TEXTS);
     }
 
     #[test]
