@@ -842,8 +842,11 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
         if nu == 2:
             pos.append_from(uniq, 1)
         # (with fewer than two labels the program reads no codes: `_coded` is not called, nothing is mapped)
-        var codes = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos)) if nu == 2 else _Coded(
-            fn_kept_open(route))
+        var codes = _Coded(False)
+        if nu == 2:
+            codes = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos))
+        else:
+            codes = _Coded(fn_kept_open(route))
         fn_kept_buffer(route, codes.keeping, a[FA_PRED], n, codes.kept)
         fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
         rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[FA_PRED], codes.at if nu == 2 else 0, w, n, 1, 0,
