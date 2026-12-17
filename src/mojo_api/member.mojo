@@ -1062,6 +1062,43 @@ struct Value(Copyable, Movable):
         return self.held.copy()
 
 
+struct Seed(Boolable, Copyable, Movable):
+    """The seed of a random parameter (random_state, seed): an Int (`random_state=3`: the same every call), None (not
+    given: the parameter's default), or a `Value`: `Value.estimator(rng.core_words())` for a RandomStream `rng`, which
+    must outlive the call (each use draws the stream's next seed), or `Value.none()` for Python's None."""
+
+    var held: Optional[Value]
+
+    @implicit
+    def __init__(out self, value: Int):
+        self.held = Value.integer(value)
+
+    @implicit
+    def __init__(out self, value: IntLiteral):
+        self.held = Value.integer(Int(value))
+
+    @implicit
+    def __init__(out self, value: NoneType._mlir_type):
+        self.held = None
+
+    @implicit
+    def __init__(out self, value: Optional[Int]):
+        self.held = None
+        if value:
+            self.held = Value.integer(value.value())
+
+    @implicit
+    def __init__(out self, var value: Value):
+        self.held = value^
+
+    def __bool__(self) -> Bool:
+        return Bool(self.held)
+
+    def value(self) -> Value:
+        """The given value (only when one is: `if seed:`)."""
+        return self.held.value().copy()
+
+
 def lend_f32(mut pins: List[ArcPointer[List[Float32]]], var values: List[Float32], cols: Int) raises -> SchemaValue:
     """THE LENT FLOAT32 VALUE of a construction (ABI 15, PW-4: the NN blocks' in-place float32 state, Mamba /
     Transformer h and conv_window). The caller's List moves into a pin (`pins`, an ArcPointer the Member keeps for the

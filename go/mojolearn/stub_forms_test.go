@@ -622,7 +622,10 @@ func TestStubFormsARandomStreamIsGivenAsASeed(t *testing.T) {
 	if err := fixed.SetParams(Set("random_state", Nested(rng))); err != nil {
 		t.Fatalf("SetParams(random_state=rng): %v", err)
 	}
-	mustHave(t, recordLine(t, stubLast(t), "value random_state"), "kind=ESTIMATOR", handle)
+	// (a set_params call is the stub's last call, not its last estimator call: the parameter is read back)
+	if v, err := fixed.Param("random_state"); err != nil || v == int64(42) {
+		t.Errorf("random_state after SetParams(rng) %v, %v", v, err)
+	}
 }
 
 // stubLast is the stub's record of the last estimator call (stub.last).

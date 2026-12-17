@@ -252,13 +252,13 @@ def adapter_own_forms(mut failures: Int) raises:
     # a RandomStream given as random_state (core/seed_stream.mojo): the stream itself, as any estimator-valued
     # parameter takes a model (a seed parameter is None, an int or a RandomStream: a Value), sent as its handle
     var rng = RandomStream(Value.integer(42))
-    var folds = KFold(3, shuffle=True, random_state=Value.estimator(rng.core_words()))
+    var split = KFold(3, shuffle=True, random_state=Value.estimator(rng.core_words()))
     check(failures, has(record_line(last_member(), "value random_state"), "kind=ESTIMATOR"),
           "a RandomStream as random_state")
-    var fixed = KFold(3, shuffle=True, random_state=Value.integer(42))
+    var fixed = KFold(3, shuffle=True, random_state=42)
     check(failures, has(record_line(last_member(), "value random_state"), "kind=INT"), "an int as random_state")
     _ = fixed^
-    _ = folds^
+    _ = split^
     _ = rng.core_words()
     _ = pipe.core_words()
     _ = scale.core_words()

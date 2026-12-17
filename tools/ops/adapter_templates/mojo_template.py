@@ -383,7 +383,7 @@ def init_text(e):
         if mojo_type != MULTI and not mojo_type.startswith(TUPLE_PREFIX) and not literal_fits(p, mojo_type):
             mojo_type = MULTI   # a default the one Mojo type cannot hold (a spelling, a list): not given = default
         if mojo_type == MULTI or mojo_type.startswith(TUPLE_PREFIX):
-            args.append("%s: Optional[%s] = None" % (p["name"], mojo_type))
+            args.append(optional_arg(p["name"], mojo_type, p))
             unset.append((p["name"], p["default"], mojo_type == MULTI))
             body.append("        if %s:" % p["name"])
             if mojo_type == MULTI:
@@ -465,6 +465,16 @@ OPTIONAL_BASES = {"Optional[Int]": ("Int", "named_int"), "Optional[Float64]": ("
                   "Optional[String]": ("String", "named_text")}
 
 
+def optional_arg(arg, mojo_type, q):
+    """The argument text of a parameter that may be left out. A seed (an int, None or a RandomStream) is a
+    `Seed = None`, which an Int converts to: `random_state=3` as in Python, and `Seed(rng)`-free
+    `Value.estimator(rng.core_words())` for a stream (member.mojo `Seed`)."""
+    kinds = set(str(q.get("value", "")).split("|"))
+    if mojo_type == MULTI and {"int", "estimator"} <= kinds <= {"int", "None", "estimator"}:
+        return "%s: Seed = None" % arg
+    return "%s: Optional[%s] = None" % (arg, mojo_type)
+
+
 def fit_keyword_form(q):
     """adapters4 (genfix4 G4-3: Sequential.fit's devices, logical_shards, checkpoint_every, checkpoint_path, the fit
     keywords every other adapter sends as named fit values): (Mojo type, the value expression with %s the argument) of a
@@ -508,7 +518,7 @@ def keyword_args(m, fit_params):
         elif fit_keyword_form(q) is not None:
             # (adapters4, genfix4 G4-3: an optional scalar of default None and a union as a Value too)
             mojo_type, expr = fit_keyword_form(q)
-            text, line = "%s: Optional[%s] = None" % (arg, mojo_type), expr % arg
+            text, line = optional_arg(arg, mojo_type, q), expr % arg
         else:
             continue   # listed in the file's header (`keyword_left`): the core's default holds
         (pos if q["name"] in first else args).append(text)
@@ -1570,9 +1580,9 @@ def named_method_text(m):
                     body += ["        keys.append(String(%s))" % json.dumps(q["name"]),
                              "        values.append(%s)" % (expr.replace("%s.value()", "%s") % arg)]
                     continue
-                args.append("%s: Optional[%s] = None" % (arg, mojo_type))
+                args.append(optional_arg(arg, mojo_type, q))
             else:
-                kw.append("%s: Optional[%s] = None" % (arg, mojo_type))
+                kw.append(optional_arg(arg, mojo_type, q))
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
                      "            values.append(%s)" % (expr % arg)]
         if regressors:
@@ -1760,11 +1770,11 @@ def admit_method_text(m):
             if form is None:
                 continue   # the core's default holds (a header line: mojo_offered)
             ty, expr = form
-            kw.append("%s: Optional[%s] = None" % (arg, ty))
+            kw.append(optional_arg(arg, ty, q))
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
                      "            values.append(%s)" % (expr % arg)]
             continue
-        kw.append("%s: Optional[%s] = None" % (arg, ty))
+        kw.append(optional_arg(arg, ty, q))
         body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
                  "            values.append(%s(%s.value()))" % (helper, arg)]
     if kw:
@@ -2598,7 +2608,7 @@ def render(manifest, conformance, function_conformance=None):
              "from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name, "
              "lent_view_f32",
              "from mojo_api.member import (",
-             "    Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
+             "    Member, MemberWords, Seed, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
              "    text_values,",
              # lane mojo-fit-result: a result fit's TEXT labels form packs them once (result_fit_lines)
              "    text_labels, text_matrix,",

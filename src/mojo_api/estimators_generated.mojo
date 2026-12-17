@@ -922,7 +922,7 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name, lent_view_f32
 from mojo_api.member import (
-    Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
+    Member, MemberWords, Seed, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
     text_values,
     text_labels, text_matrix,
     apply_int32, apply_float64, query_float32, query_float64, query_int32,
@@ -1036,7 +1036,7 @@ struct IVFPQIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, pq_dim: Int = 4, pq_bits: Int = 8, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, pq_kmeans_n_iters: Int = 20, random_state: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, pq_dim: Int = 4, pq_bits: Int = 8, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, pq_kmeans_n_iters: Int = 20, random_state: Seed = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_lists=None, n_probes=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -1142,7 +1142,7 @@ struct IVFSQIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, random_state: Optional[Value] = None, max_train_points_per_cluster: Optional[Int] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, random_state: Seed = None, max_train_points_per_cluster: Optional[Int] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_lists=None, n_probes=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -1238,7 +1238,7 @@ struct IVFRaBitQIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, random_state: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, random_state: Seed = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_lists=None, n_probes=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -1337,7 +1337,7 @@ struct CagraIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, graph_degree: Int = 32, intermediate_graph_degree: Int = 64, n_neighbors: Int = 8, itopk_size: Int = 64, search_width: Int = 1, max_iterations: Int = 0, n_seeds: Int = 0, random_state: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, graph_degree: Int = 32, intermediate_graph_degree: Int = 64, n_neighbors: Int = 8, itopk_size: Int = 64, search_width: Int = 1, max_iterations: Int = 0, n_seeds: Int = 0, random_state: Seed = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -2348,7 +2348,7 @@ struct DRLearner(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, model_propensity: Optional[Value] = None, model_regression: Optional[Value] = None, model_final: Optional[Value] = None, featurizer: Optional[Value] = None, min_propensity: Float64 = 1e-06, categories: String = "auto", cv: Int = 2, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, model_propensity: Optional[Value] = None, model_regression: Optional[Value] = None, model_final: Optional[Value] = None, featurizer: Optional[Value] = None, min_propensity: Float64 = 1e-06, categories: String = "auto", cv: Int = 2, random_state: Seed = None, device: Optional[String] = None) raises:
         """Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model_propensity='auto', model_regression='auto', model_final=None, featurizer=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -2527,7 +2527,7 @@ struct NearestNeighborMatch(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, caliper: Optional[Float64] = 0.2, replace: Bool = False, ratio: Int = 1, shuffle: Bool = True, random_state: Optional[Value] = None, n_jobs: Optional[Int] = -1, device: Optional[String] = None) raises:
+    def __init__(out self, caliper: Optional[Float64] = 0.2, replace: Bool = False, ratio: Int = 1, shuffle: Bool = True, random_state: Seed = None, n_jobs: Optional[Int] = -1, device: Optional[String] = None) raises:
         """Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -2944,7 +2944,7 @@ struct Lasso(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.001, solver: String = "auto", selection: String = "cyclic", precompute: Bool = False, copy_X: Bool = True, warm_start: Bool = False, positive: Bool = False, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.001, solver: String = "auto", selection: String = "cyclic", precompute: Bool = False, copy_X: Bool = True, warm_start: Bool = False, positive: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None) raises:
         """Linear regression with an l1 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -3108,7 +3108,7 @@ struct CNNClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, input_shape: Optional[Tuple[Float64, Float64, Float64]] = None, conv_channels: Optional[List[Float64]] = None, kernel_size: Int = 3, pool_size: Int = 2, learning_rate: Float64 = 0.01, momentum: Float64 = 0.9, weight_decay: Float64 = 0.0, batch_size: Int = 32, max_iter: Int = 10, shuffle: Bool = True, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, optimizer: String = "sgd", dampening: Float64 = 0.0, nesterov: Bool = False, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, device: Optional[String] = None) raises:
+    def __init__(out self, input_shape: Optional[Tuple[Float64, Float64, Float64]] = None, conv_channels: Optional[List[Float64]] = None, kernel_size: Int = 3, pool_size: Int = 2, learning_rate: Float64 = 0.01, momentum: Float64 = 0.9, weight_decay: Float64 = 0.0, batch_size: Int = 32, max_iter: Int = 10, shuffle: Bool = True, random_state: Seed = None, numeric_mode: Optional[String] = None, optimizer: String = "sgd", dampening: Float64 = 0.0, nesterov: Bool = False, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, device: Optional[String] = None) raises:
         """A small convolutional image classifier with the scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: input_shape=None, conv_channels=(8), random_state=0, betas=(0.9, 0.999); `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -3454,7 +3454,7 @@ struct SplitConformalRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, confidence_level: Float64 = 0.9, conformity_score: String = "absolute", prefit: Bool = True, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Optional[Value] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, confidence_level: Float64 = 0.9, conformity_score: String = "absolute", prefit: Bool = True, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Seed = None, *, device: Optional[String] = None) raises:
         """Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -3588,7 +3588,7 @@ struct SplitConformalClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, confidence_level: Float64 = 0.9, conformity_score: String = "lac", prefit: Bool = True, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Optional[Value] = None, *, k_reg: Optional[Int] = None, lambda_reg: Float64 = 0.01, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, confidence_level: Float64 = 0.9, conformity_score: String = "lac", prefit: Bool = True, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Seed = None, *, k_reg: Optional[Int] = None, lambda_reg: Float64 = 0.01, device: Optional[String] = None) raises:
         """Prediction sets from a classifier and a held-out conformalization set (MAPIE's class) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -3734,7 +3734,7 @@ struct CrossConformalRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, confidence_level: Float64 = 0.9, conformity_score: String = "absolute", method: String = "plus", cv: Int = 5, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Optional[Value] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, confidence_level: Float64 = 0.9, conformity_score: String = "absolute", method: String = "plus", cv: Int = 5, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Seed = None, *, device: Optional[String] = None) raises:
         """Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -5437,7 +5437,7 @@ struct DARTRegressor(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Int = 100, learning_rate: Float64 = 0.1, num_leaves: Int = 31, max_depth: Optional[Int] = -1, min_child_samples: Int = 20, reg_lambda: Float64 = 0.0, max_bin: Int = 255, drop_rate: Float64 = 0.1, max_drop: Int = 50, skip_drop: Float64 = 0.5, xgboost_dart_mode: Bool = False, uniform_drop: Bool = False, drop_seed: Optional[Int] = 4, random_state: Optional[Value] = None, reg_alpha: Float64 = 0.0, max_delta_step: Float64 = 0.0, colsample_bytree: Float64 = 1.0, subsample: Float64 = 1.0, subsample_freq: Int = 0, feature_fraction_seed: Optional[Int] = 2, bagging_seed: Optional[Int] = 3, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_estimators: Int = 100, learning_rate: Float64 = 0.1, num_leaves: Int = 31, max_depth: Optional[Int] = -1, min_child_samples: Int = 20, reg_lambda: Float64 = 0.0, max_bin: Int = 255, drop_rate: Float64 = 0.1, max_drop: Int = 50, skip_drop: Float64 = 0.5, xgboost_dart_mode: Bool = False, uniform_drop: Bool = False, drop_seed: Optional[Int] = 4, random_state: Seed = None, reg_alpha: Float64 = 0.0, max_delta_step: Float64 = 0.0, colsample_bytree: Float64 = 1.0, subsample: Float64 = 1.0, subsample_freq: Int = 0, feature_fraction_seed: Optional[Int] = 2, bagging_seed: Optional[Int] = 3, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Gradient boosting with DART dropout, squared-error loss (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -5561,7 +5561,7 @@ struct DARTClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Int = 100, learning_rate: Float64 = 0.1, num_leaves: Int = 31, max_depth: Optional[Int] = -1, min_child_samples: Int = 20, reg_lambda: Float64 = 0.0, max_bin: Int = 255, drop_rate: Float64 = 0.1, max_drop: Int = 50, skip_drop: Float64 = 0.5, xgboost_dart_mode: Bool = False, uniform_drop: Bool = False, drop_seed: Optional[Int] = 4, random_state: Optional[Value] = None, reg_alpha: Float64 = 0.0, max_delta_step: Float64 = 0.0, colsample_bytree: Float64 = 1.0, subsample: Float64 = 1.0, subsample_freq: Int = 0, feature_fraction_seed: Optional[Int] = 2, bagging_seed: Optional[Int] = 3, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_estimators: Int = 100, learning_rate: Float64 = 0.1, num_leaves: Int = 31, max_depth: Optional[Int] = -1, min_child_samples: Int = 20, reg_lambda: Float64 = 0.0, max_bin: Int = 255, drop_rate: Float64 = 0.1, max_drop: Int = 50, skip_drop: Float64 = 0.5, xgboost_dart_mode: Bool = False, uniform_drop: Bool = False, drop_seed: Optional[Int] = 4, random_state: Seed = None, reg_alpha: Float64 = 0.0, max_delta_step: Float64 = 0.0, colsample_bytree: Float64 = 1.0, subsample: Float64 = 1.0, subsample_freq: Int = 0, feature_fraction_seed: Optional[Int] = 2, bagging_seed: Optional[Int] = 3, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Gradient boosting with DART dropout, classification (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -5737,7 +5737,7 @@ struct PCA(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Value] = None, *, copy: Bool = True, whiten: Bool = False, svd_solver: String = "auto", tol: Float64 = 0.0, iterated_power: Optional[Value] = None, n_oversamples: Int = 10, power_iteration_normalizer: String = "auto", random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Value] = None, *, copy: Bool = True, whiten: Bool = False, svd_solver: String = "auto", tol: Float64 = 0.0, iterated_power: Optional[Value] = None, n_oversamples: Int = 10, power_iteration_normalizer: String = "auto", random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Principal component analysis (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_components=None, iterated_power='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -5851,7 +5851,7 @@ struct TruncatedSVD(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = 2, *, algorithm: String = "covariance_eigh", n_iter: Optional[Value] = None, n_oversamples: Int = 10, power_iteration_normalizer: String = "auto", random_state: Optional[Value] = None, tol: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = 2, *, algorithm: String = "covariance_eigh", n_iter: Optional[Value] = None, n_oversamples: Int = 10, power_iteration_normalizer: String = "auto", random_state: Seed = None, tol: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Dimensionality reduction by truncated singular value decomposition (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_iter=5, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -5995,7 +5995,7 @@ struct KernelDensity(MojolearnModelFile, Movable):
         """`score`: X -> F64. The total log-likelihood of the rows of X under the estimated density: the sum of score_samples(X). Returns a float. Raises NotFittedError before fit."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
 
-    def sample(mut self, *, n_samples: Optional[Int] = None, random_state: Optional[Value] = None) raises -> NamedOutputs:
+    def sample(mut self, *, n_samples: Optional[Int] = None, random_state: Seed = None) raises -> NamedOutputs:
         """`sample` (the Python method sample): its outputs (sample) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -6450,7 +6450,7 @@ struct BaggingClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, n_estimators: Int = 10, *, max_samples: Optional[Value] = None, max_features: Optional[Value] = None, bootstrap: Bool = True, bootstrap_features: Bool = False, oob_score: Bool = False, warm_start: Bool = False, n_jobs: Optional[Int] = None, random_state: Optional[Value] = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, n_estimators: Int = 10, *, max_samples: Optional[Value] = None, max_features: Optional[Value] = None, bootstrap: Bool = True, bootstrap_features: Bool = False, oob_score: Bool = False, warm_start: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """A bagging ensemble of classifiers (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, max_samples=None, max_features=1.0, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -6628,7 +6628,7 @@ struct BaggingRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, n_estimators: Int = 10, *, max_samples: Optional[Value] = None, max_features: Optional[Value] = None, bootstrap: Bool = True, bootstrap_features: Bool = False, oob_score: Bool = False, warm_start: Bool = False, n_jobs: Optional[Int] = None, random_state: Optional[Value] = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, n_estimators: Int = 10, *, max_samples: Optional[Value] = None, max_features: Optional[Value] = None, bootstrap: Bool = True, bootstrap_features: Bool = False, oob_score: Bool = False, warm_start: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """A bagging ensemble of regressors (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, max_samples=None, max_features=1.0, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -6746,7 +6746,7 @@ struct AdaBoostClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, n_estimators: Int = 50, learning_rate: Float64 = 1.0, algorithm: String = "SAMME", random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, *, n_estimators: Int = 50, learning_rate: Float64 = 1.0, algorithm: String = "SAMME", random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """An AdaBoost classifier (SAMME) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -6897,7 +6897,7 @@ struct AdaBoostRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, n_estimators: Int = 50, learning_rate: Float64 = 1.0, loss: String = "linear", random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, *, n_estimators: Int = 50, learning_rate: Float64 = 1.0, loss: String = "linear", random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """An AdaBoost regressor (AdaBoost.R2) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -6988,7 +6988,7 @@ struct GridSearchCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, param_grid: Optional[Value] = None, *, scoring: Optional[Value] = None, n_jobs: Optional[Int] = None, refit: Optional[Value] = None, cv: Optional[Value] = None, verbose: Int = 0, pre_dispatch: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, param_grid: Optional[Value] = None, *, scoring: Optional[Value] = None, n_jobs: Optional[Int] = None, refit: Optional[Value] = None, cv: Seed = None, verbose: Int = 0, pre_dispatch: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = False, device: Optional[String] = None) raises:
         """Exhaustive search over a parameter grid by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, param_grid=None, scoring=None, refit=True, cv=None, pre_dispatch='2*n_jobs', error_score=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -7104,7 +7104,7 @@ struct RandomizedSearchCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, param_distributions: Optional[Value] = None, *, n_iter: Int = 10, scoring: Optional[Value] = None, n_jobs: Optional[Int] = None, refit: Optional[Value] = None, cv: Optional[Value] = None, verbose: Int = 0, pre_dispatch: Optional[Value] = None, random_state: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, param_distributions: Optional[Value] = None, *, n_iter: Int = 10, scoring: Optional[Value] = None, n_jobs: Optional[Int] = None, refit: Optional[Value] = None, cv: Seed = None, verbose: Int = 0, pre_dispatch: Optional[Value] = None, random_state: Seed = None, error_score: Optional[Value] = None, return_train_score: Bool = False, device: Optional[String] = None) raises:
         """Randomized search over parameter lists by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, param_distributions=None, scoring=None, refit=True, cv=None, pre_dispatch='2*n_jobs', random_state=None, error_score=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -7223,7 +7223,7 @@ struct HalvingGridSearchCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, param_grid: Optional[Value] = None, *, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Optional[Value] = None, scoring: Optional[Value] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Optional[Value] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, param_grid: Optional[Value] = None, *, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Seed = None, scoring: Optional[Value] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Seed = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
         """Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, param_grid=None, factor=3, max_resources='auto', min_resources='exhaust', cv=5, scoring=None, refit=True, error_score=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -7347,7 +7347,7 @@ struct HalvingRandomSearchCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, param_distributions: Optional[Value] = None, *, n_candidates: Optional[Value] = None, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Optional[Value] = None, scoring: Optional[Value] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Optional[Value] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, param_distributions: Optional[Value] = None, *, n_candidates: Optional[Value] = None, factor: Optional[Value] = None, resource: String = "n_samples", max_resources: Optional[Value] = None, min_resources: Optional[Value] = None, aggressive_elimination: Bool = False, cv: Seed = None, scoring: Optional[Value] = None, refit: Optional[Value] = None, error_score: Optional[Value] = None, return_train_score: Bool = True, random_state: Seed = None, n_jobs: Optional[Int] = None, verbose: Int = 0, device: Optional[String] = None) raises:
         """Search over parameter lists by successive halving of randomly drawn candidates (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, param_distributions=None, n_candidates='exhaust', factor=3, max_resources='auto', min_resources='smallest', cv=5, scoring=None, refit=True, error_score=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -7616,7 +7616,7 @@ struct IterativeImputer(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, missing_values: Optional[Value] = None, sample_posterior: Bool = False, max_iter: Int = 10, tol: Float64 = 0.001, n_nearest_features: Optional[Int] = None, initial_strategy: String = "mean", fill_value: Optional[Float64] = None, imputation_order: String = "ascending", skip_complete: Bool = False, min_value: Optional[Value] = None, max_value: Optional[Value] = None, verbose: Int = 0, random_state: Optional[Value] = None, add_indicator: Bool = False, keep_empty_features: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, *, missing_values: Optional[Value] = None, sample_posterior: Bool = False, max_iter: Int = 10, tol: Float64 = 0.001, n_nearest_features: Optional[Int] = None, initial_strategy: String = "mean", fill_value: Optional[Float64] = None, imputation_order: String = "ascending", skip_complete: Bool = False, min_value: Optional[Value] = None, max_value: Optional[Value] = None, verbose: Int = 0, random_state: Seed = None, add_indicator: Bool = False, keep_empty_features: Bool = False, device: Optional[String] = None) raises:
         """Impute missing values by modeling each feature from the others, round by round (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, missing_values=None, min_value=None, max_value=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -7972,7 +7972,7 @@ struct StackingClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimators: Optional[Value] = None, final_estimator: Optional[Value] = None, *, cv: Optional[Value] = None, stack_method: String = "auto", n_jobs: Optional[Int] = None, passthrough: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimators: Optional[Value] = None, final_estimator: Optional[Value] = None, *, cv: Seed = None, stack_method: String = "auto", n_jobs: Optional[Int] = None, passthrough: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Stack classifiers and train a final classifier on their cross-validated outputs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimators=None, final_estimator=None, cv=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -8116,7 +8116,7 @@ struct StackingRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimators: Optional[Value] = None, final_estimator: Optional[Value] = None, *, cv: Optional[Value] = None, n_jobs: Optional[Int] = None, passthrough: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimators: Optional[Value] = None, final_estimator: Optional[Value] = None, *, cv: Seed = None, n_jobs: Optional[Int] = None, passthrough: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Stack regressors and train a final regressor on their cross-validated outputs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimators=None, final_estimator=None, cv=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -8316,7 +8316,7 @@ struct CalibratedClassifierCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, method: String = "sigmoid", cv: Optional[Value] = None, n_jobs: Optional[Int] = None, ensemble: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, *, method: String = "sigmoid", cv: Seed = None, n_jobs: Optional[Int] = None, ensemble: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Calibrate a classifier's probabilities with cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, cv=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -8706,7 +8706,7 @@ struct KernelExplainer(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, model: Optional[Value] = None, *, data: List[Float64], data_cols: Int, link: String = "identity", random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, model: Optional[Value] = None, *, data: List[Float64], data_cols: Int, link: String = "identity", random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Model-agnostic Kernel SHAP values (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -8778,7 +8778,7 @@ struct PermutationExplainer(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, model: Optional[Value] = None, *, data: List[Float64], data_cols: Int, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, model: Optional[Value] = None, *, data: List[Float64], data_cols: Int, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Model-agnostic Permutation SHAP values (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -8922,7 +8922,7 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, random_state: Optional[Value] = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
         """Extra-trees classifier with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, max_samples=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -9111,7 +9111,7 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, random_state: Optional[Value] = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
         """Extra-trees regressor with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, random_state=None, max_samples=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -10307,7 +10307,7 @@ struct GARCH(MojolearnModel, Movable):
             fit_values.append(named_int(horizon.value()))
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def forecast(mut self, *, horizon: Optional[Int] = None, method: Optional[String] = None, simulations: Optional[Int] = None, seed: Optional[Value] = None) raises -> NamedOutputs:
+    def forecast(mut self, *, horizon: Optional[Int] = None, method: Optional[String] = None, simulations: Optional[Int] = None, seed: Seed = None) raises -> NamedOutputs:
         """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -10325,7 +10325,7 @@ struct GARCH(MojolearnModel, Movable):
             values.append(seed.value().named())
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def simulate(mut self, *, nobs: Optional[Int] = None, burn: Optional[Int] = None, simulations: Optional[Int] = None, seed: Optional[Value] = None) raises -> NamedOutputs:
+    def simulate(mut self, *, nobs: Optional[Int] = None, burn: Optional[Int] = None, simulations: Optional[Int] = None, seed: Seed = None) raises -> NamedOutputs:
         """`simulate` (the Python method simulate): its outputs (values, volatility) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -10802,7 +10802,7 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Value] = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
         """Random forest classifier with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -11036,7 +11036,7 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Value] = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
         """Random forest regressor with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -11185,7 +11185,7 @@ struct GradientBoosting(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, loss: String = "RMSE", n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Optional[Value] = None, loss_alpha: Optional[Float64] = None, loss_q: Optional[Float64] = None, loss_delta: Optional[Float64] = None, loss_variance_power: Optional[Float64] = None, loss_border: Optional[Float64] = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, cat_features: Optional[Value] = None, one_hot_features: Optional[Value] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, permutation_count: Optional[Int] = None, ctr_estimation_permutation_id: Optional[Int] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, max_ctr_complexity: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, loss: String = "RMSE", n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Seed = None, loss_alpha: Optional[Float64] = None, loss_q: Optional[Float64] = None, loss_delta: Optional[Float64] = None, loss_variance_power: Optional[Float64] = None, loss_border: Optional[Float64] = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, cat_features: Optional[Value] = None, one_hot_features: Optional[Value] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, permutation_count: Optional[Int] = None, ctr_estimation_permutation_id: Optional[Int] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, max_ctr_complexity: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Gradient-boosted decision trees with CatBoost's GPU defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, cat_features=None, one_hot_features=None, use_best_model=None, boost_from_average=None, class_weights=None, monotone_constraints=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -11451,7 +11451,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Optional[Value] = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Seed = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Binary gradient-boosted tree classifier with a scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, use_best_model=None, boost_from_average=None, class_weights=None, monotone_constraints=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -11792,7 +11792,7 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Optional[Value] = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Seed = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Gradient-boosted tree regressor with a scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, use_best_model=None, boost_from_average=None, class_weights=None, monotone_constraints=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -12131,7 +12131,7 @@ struct ExperimentalTwoLevelFeatureFreq(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, sources: Optional[Value] = None, learning_rate: Float64 = 0.03, l2_leaf_reg: Float64 = 3.0, random_state: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, sources: Optional[Value] = None, learning_rate: Float64 = 0.03, l2_leaf_reg: Float64 = 3.0, random_state: Seed = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """One-tree, depth-two RMSE model over a combination of categorical source columns (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: sources=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -12877,7 +12877,7 @@ struct GaussianProcessRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, kernel: Optional[Value] = None, *, alpha: Float64 = 9.5367431640625e-07, optimizer: Optional[String] = None, n_restarts_optimizer: Int = 0, normalize_y: Bool = False, copy_X_train: Bool = True, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, kernel: Optional[Value] = None, *, alpha: Float64 = 9.5367431640625e-07, optimizer: Optional[String] = None, n_restarts_optimizer: Int = 0, normalize_y: Bool = False, copy_X_train: Bool = True, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Exact Gaussian process regression on the GPU (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -13036,7 +13036,7 @@ struct GaussianProcessClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, kernel: Optional[Value] = None, *, n_restarts_optimizer: Int = 0, max_iter_predict: Int = 100, warm_start: Bool = False, copy_X_train: Bool = True, random_state: Optional[Value] = None, multi_class: String = "one_vs_rest", n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, kernel: Optional[Value] = None, *, n_restarts_optimizer: Int = 0, max_iter_predict: Int = 100, warm_start: Bool = False, copy_X_train: Bool = True, random_state: Seed = None, multi_class: String = "one_vs_rest", n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Gaussian process classification by the Laplace approximation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -13684,7 +13684,7 @@ struct Leiden(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, resolution: Optional[Float64] = 1.0, *, objective_function: String = "modularity", n_iterations: Int = -1, random_state: Optional[Value] = None, label_order: String = "first", directed: Optional[Value] = None, use_weights: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, resolution: Optional[Float64] = 1.0, *, objective_function: String = "modularity", n_iterations: Int = -1, random_state: Seed = None, label_order: String = "first", directed: Optional[Value] = None, use_weights: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Leiden community detection on an undirected weighted graph (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, directed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -13804,7 +13804,7 @@ struct PhenoGraph(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, clustering_algo: String = "louvain", k: Int = 30, directed: Bool = False, prune: Bool = False, min_cluster_size: Int = 10, jaccard: Bool = True, primary_metric: String = "euclidean", n_jobs: Optional[Int] = -1, q_tol: Float64 = 0.001, louvain_time_limit: Int = 2000, nn_method: String = "kdtree", partition_type: Optional[String] = None, resolution_parameter: Optional[Value] = None, n_iterations: Int = -1, use_weights: Bool = True, seed: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, clustering_algo: String = "louvain", k: Int = 30, directed: Bool = False, prune: Bool = False, min_cluster_size: Int = 10, jaccard: Bool = True, primary_metric: String = "euclidean", n_jobs: Optional[Int] = -1, q_tol: Float64 = 0.001, louvain_time_limit: Int = 2000, nn_method: String = "kdtree", partition_type: Optional[String] = None, resolution_parameter: Optional[Value] = None, n_iterations: Int = -1, use_weights: Bool = True, seed: Seed = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """PhenoGraph clustering of single-cell or cytometry data (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: resolution_parameter=1, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -14122,7 +14122,7 @@ struct IsolationForest(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Int = 100, max_samples: Optional[Value] = None, max_depth: Optional[Int] = None, max_features: Optional[Value] = None, bootstrap: Bool = False, contamination: Optional[Value] = None, random_state: Optional[Value] = None, warm_start: Bool = False, verbose: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_estimators: Int = 100, max_samples: Optional[Value] = None, max_depth: Optional[Int] = None, max_features: Optional[Value] = None, bootstrap: Bool = False, contamination: Optional[Value] = None, random_state: Seed = None, warm_start: Bool = False, verbose: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Isolation Forest anomaly detector with scikit-learn's interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_samples='auto', max_features=1.0, contamination='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -14229,7 +14229,7 @@ struct Nystroem(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, kernel: String = "rbf", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, n_components: Int = 100, random_state: Optional[Value] = None, *, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, kernel: String = "rbf", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, n_components: Int = 100, random_state: Seed = None, *, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate a kernel map with the Nystroem method (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -14323,7 +14323,7 @@ struct RBFSampler(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, gamma: Optional[Value] = None, n_components: Int = 100, random_state: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, gamma: Optional[Value] = None, n_components: Int = 100, random_state: Seed = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate the RBF kernel with random Fourier features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma=1.0, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -14488,7 +14488,7 @@ struct SVC(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, C: Float64 = 1.0, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, tol: Float64 = 0.001, cache_size: Float64 = 1024.0, max_iter: Int = -1, nochange_steps: Int = 1000, verbose: Bool = False, random_state: Optional[Value] = None, class_weight: Optional[String] = None, decision_function_shape: String = "ovr", probability: Bool = False, break_ties: Bool = False, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, *, C: Float64 = 1.0, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, tol: Float64 = 0.001, cache_size: Float64 = 1024.0, max_iter: Int = -1, nochange_steps: Int = 1000, verbose: Bool = False, random_state: Seed = None, class_weight: Optional[String] = None, decision_function_shape: String = "ovr", probability: Bool = False, break_ties: Bool = False, numeric_mode: Optional[String] = None) raises:
         """C-support vector classification (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -14753,7 +14753,7 @@ struct KMeans(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Int = 8, init: String = "k-means++", n_init: Int = 1, max_iter: Int = 300, tol: Float64 = 0.0001, random_state: Optional[Value] = None, init_centroids: Optional[List[Float64]] = None, init_centroids_cols: Int = 0, metric: String = "euclidean", oversampling_factor: Float64 = 2.0, *, verbose: Int = 0, copy_x: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_clusters: Int = 8, init: String = "k-means++", n_init: Int = 1, max_iter: Int = 300, tol: Float64 = 0.0001, random_state: Seed = None, init_centroids: Optional[List[Float64]] = None, init_centroids_cols: Int = 0, metric: String = "euclidean", oversampling_factor: Float64 = 2.0, *, verbose: Int = 0, copy_x: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """K-means clustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, init_centroids=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -15165,7 +15165,7 @@ struct LinearSVR(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, epsilon: Float64 = 0.0, penalty: String = "l1", loss: String = "epsilon_insensitive", C: Float64 = 1.0, fit_intercept: Bool = True, penalized_intercept: Bool = False, tol: Float64 = 0.0001, max_iter: Int = 1000, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, verbose: Optional[Value] = None, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, *, epsilon: Float64 = 0.0, penalty: String = "l1", loss: String = "epsilon_insensitive", C: Float64 = 1.0, fit_intercept: Bool = True, penalized_intercept: Bool = False, tol: Float64 = 0.0001, max_iter: Int = 1000, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, verbose: Optional[Value] = None, random_state: Seed = None, numeric_mode: Optional[String] = None) raises:
         """Linear support vector regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: verbose=0, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -18280,7 +18280,7 @@ struct UMAP(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_neighbors: Int = 15, n_components: Int = 2, *, min_dist: Float64 = 0.1, spread: Float64 = 1.0, n_epochs: Optional[Int] = None, random_state: Optional[Value] = None, set_op_mix_ratio: Float64 = 1.0, local_connectivity: Float64 = 1.0, metric: String = "euclidean", init: String = "spectral", learning_rate: Float64 = 1.0, repulsion_strength: Float64 = 1.0, negative_sample_rate: Int = 5, a: Optional[Float64] = None, b: Optional[Float64] = None, metric_kwds_keys: Optional[List[String]] = None, metric_kwds_values: Optional[List[Float64]] = None, target_n_neighbors: Int = -1, target_metric: String = "categorical", target_weight: Float64 = 0.5, densmap: Bool = False, output_metric: String = "euclidean", neighbors: String = "exact", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_neighbors: Int = 15, n_components: Int = 2, *, min_dist: Float64 = 0.1, spread: Float64 = 1.0, n_epochs: Optional[Int] = None, random_state: Seed = None, set_op_mix_ratio: Float64 = 1.0, local_connectivity: Float64 = 1.0, metric: String = "euclidean", init: String = "spectral", learning_rate: Float64 = 1.0, repulsion_strength: Float64 = 1.0, negative_sample_rate: Int = 5, a: Optional[Float64] = None, b: Optional[Float64] = None, metric_kwds_keys: Optional[List[String]] = None, metric_kwds_values: Optional[List[Float64]] = None, target_n_neighbors: Int = -1, target_metric: String = "categorical", target_weight: Float64 = 0.5, densmap: Bool = False, output_metric: String = "euclidean", neighbors: String = "exact", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Uniform Manifold Approximation and Projection (UMAP) embedding (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, metric_kwds=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19151,7 +19151,7 @@ struct GaussianMixture(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 1, covariance_type: String = "full", tol: Float64 = 0.001, reg_covar: Float64 = 1e-06, max_iter: Int = 100, init_params: String = "kmeans", random_state: Optional[Value] = None, n_init: Int = 1, warm_start: Bool = False, means_init: Optional[List[Float64]] = None, means_init_cols: Int = 0, weights_init: Optional[List[Float64]] = None, weights_init_cols: Int = 0, precisions_init: Optional[List[Float64]] = None, precisions_init_cols: Int = 0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Int = 1, covariance_type: String = "full", tol: Float64 = 0.001, reg_covar: Float64 = 1e-06, max_iter: Int = 100, init_params: String = "kmeans", random_state: Seed = None, n_init: Int = 1, warm_start: Bool = False, means_init: Optional[List[Float64]] = None, means_init_cols: Int = 0, weights_init: Optional[List[Float64]] = None, weights_init_cols: Int = 0, precisions_init: Optional[List[Float64]] = None, precisions_init_cols: Int = 0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Gaussian mixture model fitted by expectation-maximization (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, means_init=None, weights_init=None, precisions_init=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19285,7 +19285,7 @@ struct MLPRegressor(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_layer_sizes: Optional[Value] = None, activation: String = "relu", *, solver: String = "adam", alpha: Float64 = 0.0001, batch_size: Optional[Value] = None, learning_rate: String = "constant", learning_rate_init: Float64 = 0.001, power_t: Float64 = 0.5, max_iter: Int = 200, shuffle: Bool = True, random_state: Optional[Value] = None, tol: Float64 = 0.0001, verbose: Bool = False, warm_start: Bool = False, momentum: Float64 = 0.9, nesterovs_momentum: Bool = True, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, beta_1: Float64 = 0.9, beta_2: Float64 = 0.999, epsilon: Float64 = 1e-08, n_iter_no_change: Int = 10, max_fun: Int = 15000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_layer_sizes: Optional[Value] = None, activation: String = "relu", *, solver: String = "adam", alpha: Float64 = 0.0001, batch_size: Optional[Value] = None, learning_rate: String = "constant", learning_rate_init: Float64 = 0.001, power_t: Float64 = 0.5, max_iter: Int = 200, shuffle: Bool = True, random_state: Seed = None, tol: Float64 = 0.0001, verbose: Bool = False, warm_start: Bool = False, momentum: Float64 = 0.9, nesterovs_momentum: Bool = True, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, beta_1: Float64 = 0.9, beta_2: Float64 = 0.999, epsilon: Float64 = 1e-08, n_iter_no_change: Int = 10, max_fun: Int = 15000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: hidden_layer_sizes=(100), batch_size='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19426,7 +19426,7 @@ struct MLPClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_layer_sizes: Optional[Value] = None, activation: String = "relu", *, solver: String = "adam", alpha: Float64 = 0.0001, batch_size: Optional[Value] = None, learning_rate: String = "constant", learning_rate_init: Float64 = 0.001, power_t: Float64 = 0.5, max_iter: Int = 200, shuffle: Bool = True, random_state: Optional[Value] = None, tol: Float64 = 0.0001, verbose: Bool = False, warm_start: Bool = False, momentum: Float64 = 0.9, nesterovs_momentum: Bool = True, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, beta_1: Float64 = 0.9, beta_2: Float64 = 0.999, epsilon: Float64 = 1e-08, n_iter_no_change: Int = 10, max_fun: Int = 15000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_layer_sizes: Optional[Value] = None, activation: String = "relu", *, solver: String = "adam", alpha: Float64 = 0.0001, batch_size: Optional[Value] = None, learning_rate: String = "constant", learning_rate_init: Float64 = 0.001, power_t: Float64 = 0.5, max_iter: Int = 200, shuffle: Bool = True, random_state: Seed = None, tol: Float64 = 0.0001, verbose: Bool = False, warm_start: Bool = False, momentum: Float64 = 0.9, nesterovs_momentum: Bool = True, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, beta_1: Float64 = 0.9, beta_2: Float64 = 0.999, epsilon: Float64 = 1e-08, n_iter_no_change: Int = 10, max_fun: Int = 15000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: hidden_layer_sizes=(100), batch_size='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -21256,7 +21256,7 @@ struct IVFIndex(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, metric: Optional[Value] = None, random_state: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_lists: Optional[Value] = None, n_probes: Optional[Value] = None, n_neighbors: Int = 8, kmeans_n_iters: Int = 20, metric: Optional[Value] = None, random_state: Seed = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate nearest-neighbor index with inverted lists (IVF-Flat) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_lists=None, n_probes=None, metric='sqeuclidean', random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -21361,7 +21361,7 @@ struct NonlinearMixedEffects(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, model: String = "one_compartment", *, method: String = "focei", theta: Optional[Float64] = None, eta: Optional[String] = None, eta_model: String = "exponential", error: String = "proportional", covariates: Optional[String] = None, max_iter: Int = 200, tol: Float64 = 1e-06, max_inner_iter: Int = 50, covariance: Bool = True, covariance_matrix: String = "sandwich", device: Optional[String] = None, n_burn: Int = 5, n_exploratory: Int = 300, n_smoothing: Int = 100, exploratory_alpha: Float64 = 0.0, smoothing_alpha: Float64 = 1.0, simulated_annealing: Bool = True, n_annealing: Optional[Int] = None, annealing_factor: Float64 = 0.97, n_chains: Int = 1, n_kernel_iter: Optional[List[Float64]] = None, target_acceptance: Float64 = 0.4, rw_step: Float64 = 0.4, rw_init: Float64 = 0.5, optimization_iter: Int = 20, optimization_tol: Float64 = 0.0001, n_fim_iter: Int = 200, n_is_samples: Int = 5000, is_df: Int = 4, seed: Optional[Value] = None, theta_bounds: Optional[List[Float64]] = None, theta_bounds_cols: Int = 0, theta_fixed: Optional[List[Float64]] = None, covariate_bounds: Optional[List[Float64]] = None, covariate_bounds_cols: Int = 0, covariate_fixed: Optional[List[Float64]] = None, omega_fixed: Optional[Value] = None, sigma_fixed: Optional[Value] = None, parameterization: String = "clearance", dose_parameters: Optional[String] = None) raises:
+    def __init__(out self, model: String = "one_compartment", *, method: String = "focei", theta: Optional[Float64] = None, eta: Optional[String] = None, eta_model: String = "exponential", error: String = "proportional", covariates: Optional[String] = None, max_iter: Int = 200, tol: Float64 = 1e-06, max_inner_iter: Int = 50, covariance: Bool = True, covariance_matrix: String = "sandwich", device: Optional[String] = None, n_burn: Int = 5, n_exploratory: Int = 300, n_smoothing: Int = 100, exploratory_alpha: Float64 = 0.0, smoothing_alpha: Float64 = 1.0, simulated_annealing: Bool = True, n_annealing: Optional[Int] = None, annealing_factor: Float64 = 0.97, n_chains: Int = 1, n_kernel_iter: Optional[List[Float64]] = None, target_acceptance: Float64 = 0.4, rw_step: Float64 = 0.4, rw_init: Float64 = 0.5, optimization_iter: Int = 20, optimization_tol: Float64 = 0.0001, n_fim_iter: Int = 200, n_is_samples: Int = 5000, is_df: Int = 4, seed: Seed = None, theta_bounds: Optional[List[Float64]] = None, theta_bounds_cols: Int = 0, theta_fixed: Optional[List[Float64]] = None, covariate_bounds: Optional[List[Float64]] = None, covariate_bounds_cols: Int = 0, covariate_fixed: Optional[List[Float64]] = None, omega_fixed: Optional[Value] = None, sigma_fixed: Optional[Value] = None, parameterization: String = "clearance", dose_parameters: Optional[String] = None) raises:
         """Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_kernel_iter=(2, 2, 2), seed=23456, theta_bounds=None, theta_fixed=None, covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -22654,7 +22654,7 @@ struct Conv2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Int = 1, bias: Bool = True, padding_mode: String = "zeros", random_state: Optional[Value] = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Int = 1, bias: Bool = True, padding_mode: String = "zeros", random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """2-D convolution layer, as PyTorch's nn.Conv2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: in_channels=None, out_channels=None, kernel_size=None, stride=1, padding=0, dilation=1, random_state=0, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -22929,7 +22929,7 @@ struct Conv1d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Int = 1, bias: Bool = True, padding_mode: String = "zeros", random_state: Optional[Value] = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Int = 1, bias: Bool = True, padding_mode: String = "zeros", random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """1-D convolution layer, as PyTorch's nn.Conv1d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: in_channels=None, out_channels=None, kernel_size=None, stride=1, padding=0, dilation=1, random_state=0, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -24288,7 +24288,7 @@ struct Dropout2d(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, p: Float64 = 0.5, random_state: Optional[Value] = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, p: Float64 = 0.5, random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Channel dropout layer, as PyTorch's nn.Dropout2d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -24683,7 +24683,7 @@ struct BasicBlock(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, inplanes: Optional[Value] = None, planes: Optional[Value] = None, stride: Int = 1, downsample: Optional[Value] = None, random_state: Optional[Value] = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, inplanes: Optional[Value] = None, planes: Optional[Value] = None, stride: Int = 1, downsample: Optional[Value] = None, random_state: Seed = None, input_shape: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """ResNet basic block, as torchvision's models.resnet.BasicBlock (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: inplanes=None, planes=None, downsample=None, random_state=0, input_shape=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -25121,7 +25121,7 @@ struct Generator(MojolearnModel, Movable):
         flags_.append(False)
         return self.member.call_admit(MEMBER_OP_PREDICT, 11, keys, values, arrays_, flags_, words_)
 
-    def dropout_backward_tensor(mut self, mut words_: List[Int64], *, dy: Optional[Int] = None, seed: Optional[Value] = None, stream: Optional[Int] = None, offset: Optional[Int] = None, p: Optional[Float64] = None, scale: Optional[Float64] = None, session: Optional[Value] = None) raises -> NamedOutputs:
+    def dropout_backward_tensor(mut self, mut words_: List[Int64], *, dy: Optional[Int] = None, seed: Seed = None, stream: Optional[Int] = None, offset: Optional[Int] = None, p: Optional[Float64] = None, scale: Optional[Float64] = None, session: Optional[Value] = None) raises -> NamedOutputs:
         """`dropout_backward_tensor` (the Python method dropout_backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -25177,7 +25177,7 @@ struct GCNConv(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, improved: Bool = False, add_self_loops: Bool = True, normalize: Bool = True, bias: Bool = True, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, cached: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, improved: Bool = False, add_self_loops: Bool = True, normalize: Bool = True, bias: Bool = True, random_state: Seed = None, numeric_mode: Optional[String] = None, cached: Bool = False, device: Optional[String] = None) raises:
         """Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: in_channels=None, out_channels=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -25326,7 +25326,7 @@ struct SAGEConv(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, aggr: String = "mean", normalize: Bool = False, root_weight: Bool = True, bias: Bool = True, project: Bool = False, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, cached: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, in_channels: Optional[Value] = None, out_channels: Optional[Value] = None, aggr: String = "mean", normalize: Bool = False, root_weight: Bool = True, bias: Bool = True, project: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, cached: Bool = False, device: Optional[String] = None) raises:
         """GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: in_channels=None, out_channels=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -25499,7 +25499,7 @@ struct MoEBlock(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_size: Optional[Value] = None, intermediate_size: Optional[Value] = None, num_experts: Int = 8, top_k: Int = 2, norm_topk_prob: Bool = True, hidden_act: String = "silu", random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_size: Optional[Value] = None, intermediate_size: Optional[Value] = None, num_experts: Int = 8, top_k: Int = 2, norm_topk_prob: Bool = True, hidden_act: String = "silu", random_state: Seed = None, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
         """Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: hidden_size=None, intermediate_size=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29909,7 +29909,7 @@ struct SCVI(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_hidden: Int = 128, n_latent: Int = 10, n_layers: Int = 1, dropout_rate: Float64 = 0.1, dispersion: String = "gene", gene_likelihood: String = "zinb", latent_distribution: String = "normal", use_observed_lib_size: Bool = True, encode_covariates: Bool = False, deeply_inject_covariates: Bool = True, use_batch_norm: String = "both", use_layer_norm: String = "none", max_epochs: Optional[Int] = None, batch_size: Int = 128, train_size: Optional[Float64] = None, validation_size: Optional[Float64] = None, shuffle_set_split: Bool = True, early_stopping: Bool = False, early_stopping_patience: Int = 45, early_stopping_min_delta: Float64 = 0.0, check_val_every_n_epoch: Optional[Int] = None, lr: Float64 = 0.001, weight_decay: Float64 = 1e-06, eps: Float64 = 0.01, n_epochs_kl_warmup: Optional[Int] = 400, n_steps_kl_warmup: Optional[Int] = None, max_kl_weight: Float64 = 1.0, min_kl_weight: Float64 = 0.0, warm_start: Bool = False, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_hidden: Int = 128, n_latent: Int = 10, n_layers: Int = 1, dropout_rate: Float64 = 0.1, dispersion: String = "gene", gene_likelihood: String = "zinb", latent_distribution: String = "normal", use_observed_lib_size: Bool = True, encode_covariates: Bool = False, deeply_inject_covariates: Bool = True, use_batch_norm: String = "both", use_layer_norm: String = "none", max_epochs: Optional[Int] = None, batch_size: Int = 128, train_size: Optional[Float64] = None, validation_size: Optional[Float64] = None, shuffle_set_split: Bool = True, early_stopping: Bool = False, early_stopping_patience: Int = 45, early_stopping_min_delta: Float64 = 0.0, check_val_every_n_epoch: Optional[Int] = None, lr: Float64 = 0.001, weight_decay: Float64 = 1e-06, eps: Float64 = 0.01, n_epochs_kl_warmup: Optional[Int] = 400, n_steps_kl_warmup: Optional[Int] = None, max_kl_weight: Float64 = 1.0, min_kl_weight: Float64 = 0.0, warm_start: Bool = False, random_state: Seed = None, device: Optional[String] = None) raises:
         """scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30314,7 +30314,7 @@ struct Sequential(MojolearnModelFile, Movable):
         """Python's Sequential.LanguageModel(...): made by that constructor's name from named values (its params config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index; the core checks them)."""
         return Sequential(wrapped=Member(String("LanguageModel"), keys^, values^))
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Value] = None, seed: Optional[Value] = None, resume: Optional[Bool] = None, restore_best_weights: Optional[Bool] = None, source: Optional[Value] = None, steps: Optional[Int] = None, y_ndim: Optional[Int] = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Value] = None, seed: Seed = None, resume: Optional[Bool] = None, restore_best_weights: Optional[Bool] = None, source: Optional[Value] = None, steps: Optional[Int] = None, y_ndim: Optional[Int] = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None) raises:
         """`fit`: X, y -> self. Train the model on `X` and `y` for `epochs` passes with the compiled loss and optimizer, in minibatches of `batch_size` (shuffled each epoch unless `shuffle=False`), seeded by `seed`; or stream the batches from a BatchSource given as `source` with X and y None. `resume=True` continues the earlier fit; with `validation_data` the validation loss is recorded each epoch and `restore_best_weights` keeps the best epoch's parameters. Sequence lengths, target lengths and a graph are given as keyword arrays where the layers need them. Returns the model. Arrays: `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid; `target_lengths`: With loss 'ctc': each target sequence's number of labels, (n_samples,); `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge (rows of X), counted from this language's first index, for the graph layers; `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1; `validation_data`: A held-out (X, y) or (X, y, lengths) whose loss is evaluated after every epoch. Keywords: `epochs` (default 10): Passes over the training data; `batch_size` (default null): Samples per optimizer step (None: 32, or the earlier fit's with resume); `shuffle` (default null): Shuffle every epoch (None: True, or the earlier fit's with resume); `seed` (default 0): The seed of the initial weights, the shuffles and dropout. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `resume` (default false): Continue the earlier fit (its parameters, optimizer state and schedule position); `restore_best_weights` (default false): Keep the parameters of the best validation epoch (needs validation_data); `source` (default null): A BatchSource streaming the training data (X and y None); `steps` (default null): With source: train at most this many batches in this call; `y_ndim` (default null): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y; `devices` (default null): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way); `logical_shards` (default null): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values; `checkpoint_every` (default null): Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch; `checkpoint_path` (default null): The checkpoint file each period replaces (with checkpoint_every)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -30459,7 +30459,7 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 89, keys, values, arrays_, flags_, words_)
 
-    def train_step(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Optional[Value] = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None) raises -> NamedOutputs:
+    def train_step(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None) raises -> NamedOutputs:
         """`train_step` (the Python method train_step): a typed core admission. Outputs: loss (scalar)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30482,7 +30482,7 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 122, keys, values, arrays_, flags_, words_)
 
-    def train_steps(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Optional[Value] = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None) raises -> NamedOutputs:
+    def train_steps(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None) raises -> NamedOutputs:
         """`train_steps` (the Python method train_steps): a typed core admission. Outputs: losses (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30505,7 +30505,7 @@ struct Sequential(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 123, keys, values, arrays_, flags_, words_)
 
-    def loss_and_grads(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Optional[Value] = None) raises -> NamedOutputs:
+    def loss_and_grads(mut self, X: MemberMatrix, y: MemberMatrix, lengths: MemberMatrix, target_lengths: MemberMatrix, *, seed: Seed = None) raises -> NamedOutputs:
         """`loss_and_grads` (the Python method loss_and_grads): a typed core admission. Outputs: loss (scalar), grads (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32121,7 +32121,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 117, keys, values, arrays_, flags_, words_)
 
-    def dropout(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, p: Optional[Float64] = None, seed: Optional[Value] = None, counter: Optional[Int] = None) raises -> NamedOutputs:
+    def dropout(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, p: Optional[Float64] = None, seed: Seed = None, counter: Optional[Int] = None) raises -> NamedOutputs:
         """`dropout` (the Python method dropout): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32529,7 +32529,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 140, keys, values, arrays_, flags_, words_)
 
-    def lm_pick(mut self, mut words_: List[Int64], *, logits: Optional[Int] = None, rows: Optional[Int] = None, pad_token_id: Optional[Int] = None, do_sample: Optional[Bool] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, seed: Optional[Value] = None) raises -> NamedOutputs:
+    def lm_pick(mut self, mut words_: List[Int64], *, logits: Optional[Int] = None, rows: Optional[Int] = None, pad_token_id: Optional[Int] = None, do_sample: Optional[Bool] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, seed: Seed = None) raises -> NamedOutputs:
         """`lm_pick` (the Python method lm_pick): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32577,7 +32577,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 142, keys, values, arrays_, flags_, words_)
 
-    def permutation(mut self, mut words_: List[Int64], *, n: Optional[Int] = None, seed: Optional[Value] = None, epoch: Optional[Int] = None) raises -> NamedOutputs:
+    def permutation(mut self, mut words_: List[Int64], *, n: Optional[Int] = None, seed: Seed = None, epoch: Optional[Int] = None) raises -> NamedOutputs:
         """`permutation` (the Python method permutation): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33069,7 +33069,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_text(path.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 10, keys, values, arrays_, String("DistributedProgram"))
 
-    def save_state(mut self, *, path: Optional[String] = None, params: Optional[List[Int64]] = None, optimizer: Optional[Int] = None, seed: Optional[Value] = None, epoch: Optional[Int] = None, step: Optional[Int] = None) raises -> NamedOutputs:
+    def save_state(mut self, *, path: Optional[String] = None, params: Optional[List[Int64]] = None, optimizer: Optional[Int] = None, seed: Seed = None, epoch: Optional[Int] = None, step: Optional[Int] = None) raises -> NamedOutputs:
         """`save_state` (the Python method save_state): a typed core admission. Outputs: none."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34637,7 +34637,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1241, keys, values, arrays_, flags_, words_)
 
-    def randn_like(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, seed: Optional[Value] = None, counter: Optional[Int] = None) raises -> NamedOutputs:
+    def randn_like(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, seed: Seed = None, counter: Optional[Int] = None) raises -> NamedOutputs:
         """`randn_like` (the Python method randn_like): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34715,7 +34715,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1245, keys, values, arrays_, flags_, words_)
 
-    def gamma_sample(mut self, mut words_: List[Int64], *, concentration: Optional[Int] = None, rate: Optional[Int] = None, seed: Optional[Value] = None, counter: Optional[Int] = None) raises -> NamedOutputs:
+    def gamma_sample(mut self, mut words_: List[Int64], *, concentration: Optional[Int] = None, rate: Optional[Int] = None, seed: Seed = None, counter: Optional[Int] = None) raises -> NamedOutputs:
         """`gamma_sample` (the Python method gamma_sample): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -34736,7 +34736,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1246, keys, values, arrays_, flags_, words_)
 
-    def poisson_sample(mut self, mut words_: List[Int64], *, rate: Optional[Int] = None, seed: Optional[Value] = None, counter: Optional[Int] = None) raises -> NamedOutputs:
+    def poisson_sample(mut self, mut words_: List[Int64], *, rate: Optional[Int] = None, seed: Seed = None, counter: Optional[Int] = None) raises -> NamedOutputs:
         """`poisson_sample` (the Python method poisson_sample): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35108,7 +35108,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1164, keys, values, arrays_, flags_, words_)
 
-    def multi_head_attention(mut self, mut words_: List[Int64], *, query: Optional[Int] = None, key: Optional[Int] = None, value: Optional[Int] = None, num_heads: Optional[Int] = None, in_proj_weight: Optional[Int] = None, in_proj_bias: Optional[Int] = None, out_proj_weight: Optional[Int] = None, out_proj_bias: Optional[Int] = None, key_lengths: Optional[Int] = None, attn_mask: Optional[Int] = None, is_causal: Optional[Bool] = None, dropout_p: Optional[Float64] = None, training: Optional[Bool] = None, seed: Optional[Value] = None, counter: Optional[Int] = None) raises -> NamedOutputs:
+    def multi_head_attention(mut self, mut words_: List[Int64], *, query: Optional[Int] = None, key: Optional[Int] = None, value: Optional[Int] = None, num_heads: Optional[Int] = None, in_proj_weight: Optional[Int] = None, in_proj_bias: Optional[Int] = None, out_proj_weight: Optional[Int] = None, out_proj_bias: Optional[Int] = None, key_lengths: Optional[Int] = None, attn_mask: Optional[Int] = None, is_causal: Optional[Bool] = None, dropout_p: Optional[Float64] = None, training: Optional[Bool] = None, seed: Seed = None, counter: Optional[Int] = None) raises -> NamedOutputs:
         """`multi_head_attention` (the Python method multi_head_attention): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35162,7 +35162,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1165, keys, values, arrays_, flags_, words_)
 
-    def positional_encoding(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, dropout_p: Optional[Float64] = None, training: Optional[Bool] = None, seed: Optional[Value] = None, counter: Optional[Int] = None) raises -> NamedOutputs:
+    def positional_encoding(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, dropout_p: Optional[Float64] = None, training: Optional[Bool] = None, seed: Seed = None, counter: Optional[Int] = None) raises -> NamedOutputs:
         """`positional_encoding` (the Python method positional_encoding): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35417,7 +35417,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1300, keys, values, arrays_, flags_, words_)
 
-    def dmpnn(mut self, mut words_: List[Int64], *, atom_features: Optional[Int] = None, bond_features: Optional[Int] = None, src: Optional[Int] = None, dst: Optional[Int] = None, rev: Optional[Int] = None, batch: Optional[Int] = None, num_molecules: Optional[Int] = None, W_i: Optional[Int] = None, W_h: Optional[Int] = None, W_o: Optional[Int] = None, b_o: Optional[Int] = None, b_i: Optional[Int] = None, b_h: Optional[Int] = None, depth: Optional[Int] = None, activation: Optional[String] = None, aggregation: Optional[String] = None, aggregation_norm: Optional[Float64] = None, atom_messages: Optional[Bool] = None, undirected: Optional[Bool] = None, dropout: Optional[Float64] = None, training: Optional[Bool] = None, seed: Optional[Value] = None, counter: Optional[Int] = None, ffn_activation: Optional[String] = None, V_d: Optional[Int] = None, W_d: Optional[Int] = None, b_d: Optional[Int] = None, X_d: Optional[Int] = None, batch_norm: Optional[Bool] = None, ffn_dropout: Optional[Float64] = None, bn_weight: Optional[Int] = None, bn_bias: Optional[Int] = None, bn_running_mean: Optional[Int] = None, bn_running_var: Optional[Int] = None, bn_momentum: Optional[Float64] = None, bn_eps: Optional[Float64] = None) raises -> NamedOutputs:
+    def dmpnn(mut self, mut words_: List[Int64], *, atom_features: Optional[Int] = None, bond_features: Optional[Int] = None, src: Optional[Int] = None, dst: Optional[Int] = None, rev: Optional[Int] = None, batch: Optional[Int] = None, num_molecules: Optional[Int] = None, W_i: Optional[Int] = None, W_h: Optional[Int] = None, W_o: Optional[Int] = None, b_o: Optional[Int] = None, b_i: Optional[Int] = None, b_h: Optional[Int] = None, depth: Optional[Int] = None, activation: Optional[String] = None, aggregation: Optional[String] = None, aggregation_norm: Optional[Float64] = None, atom_messages: Optional[Bool] = None, undirected: Optional[Bool] = None, dropout: Optional[Float64] = None, training: Optional[Bool] = None, seed: Seed = None, counter: Optional[Int] = None, ffn_activation: Optional[String] = None, V_d: Optional[Int] = None, W_d: Optional[Int] = None, b_d: Optional[Int] = None, X_d: Optional[Int] = None, batch_norm: Optional[Bool] = None, ffn_dropout: Optional[Float64] = None, bn_weight: Optional[Int] = None, bn_bias: Optional[Int] = None, bn_running_mean: Optional[Int] = None, bn_running_var: Optional[Int] = None, bn_momentum: Optional[Float64] = None, bn_eps: Optional[Float64] = None) raises -> NamedOutputs:
         """`dmpnn` (the Python method dmpnn): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35783,7 +35783,7 @@ struct Program(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
 
-    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Optional[Value] = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
+    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35856,7 +35856,7 @@ struct Program(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2009, keys, values, arrays_, flags_, words_)
 
-    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Optional[Value] = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
+    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
         """`fit_if` (the Python method fit_if): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35908,7 +35908,7 @@ struct Program(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2010, keys, values, arrays_, flags_, words_)
 
-    def partition(mut self, *, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Value] = None) raises -> Member:
+    def partition(mut self, *, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> Member:
         """`partition` (the Python method partition): a typed core admission answering a NEW PartitionedProgram as a Member this caller owns (`PartitionedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35930,7 +35930,7 @@ struct Program(MojolearnModel, Movable):
             values.append(seed.value().named())
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, String("PartitionedProgram"))
 
-    def distribute(mut self, *, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Value] = None) raises -> Member:
+    def distribute(mut self, *, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> Member:
         """`distribute` (the Python method distribute): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35946,7 +35946,7 @@ struct Program(MojolearnModel, Movable):
             values.append(seed.value().named())
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 2016, keys, values, arrays_, String("DistributedProgram"))
 
-    def save_control(mut self, mut words_: List[Int64], *, path: Optional[String] = None, condition: Optional[Value] = None, otherwise: Optional[Value] = None, max_iterations: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Value] = None) raises -> NamedOutputs:
+    def save_control(mut self, mut words_: List[Int64], *, path: Optional[String] = None, condition: Optional[Value] = None, otherwise: Optional[Value] = None, max_iterations: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> NamedOutputs:
         """`save_control` (the Python method save_control): a typed core admission. Outputs: bytes (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -36339,7 +36339,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
 
-    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Optional[Value] = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
+    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -36412,7 +36412,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2009, keys, values, arrays_, flags_, words_)
 
-    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Optional[Value] = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
+    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
         """`fit_if` (the Python method fit_if): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -36464,7 +36464,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2010, keys, values, arrays_, flags_, words_)
 
-    def partition(mut self, *, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Value] = None) raises -> Member:
+    def partition(mut self, *, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> Member:
         """`partition` (the Python method partition): a typed core admission answering a NEW PartitionedProgram as a Member this caller owns (`PartitionedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -36486,7 +36486,7 @@ struct ImportedProgram(MojolearnModel, Movable):
             values.append(seed.value().named())
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, String("PartitionedProgram"))
 
-    def distribute(mut self, *, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Value] = None) raises -> Member:
+    def distribute(mut self, *, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> Member:
         """`distribute` (the Python method distribute): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -36502,7 +36502,7 @@ struct ImportedProgram(MojolearnModel, Movable):
             values.append(seed.value().named())
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 2016, keys, values, arrays_, String("DistributedProgram"))
 
-    def save_control(mut self, mut words_: List[Int64], *, path: Optional[String] = None, condition: Optional[Value] = None, otherwise: Optional[Value] = None, max_iterations: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Value] = None) raises -> NamedOutputs:
+    def save_control(mut self, mut words_: List[Int64], *, path: Optional[String] = None, condition: Optional[Value] = None, otherwise: Optional[Value] = None, max_iterations: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Seed = None) raises -> NamedOutputs:
         """`save_control` (the Python method save_control): a typed core admission. Outputs: bytes (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -37146,7 +37146,7 @@ struct BatchSource(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, path: Optional[Value] = None, batch_size: Optional[Value] = None, *, inputs: Optional[List[Float64]] = None, target: Optional[String] = None, shuffle: Bool = True, seed: Optional[Value] = None, bucket_batches: Int = 1) raises:
+    def __init__(out self, path: Optional[Value] = None, batch_size: Optional[Value] = None, *, inputs: Optional[List[Float64]] = None, target: Optional[String] = None, shuffle: Bool = True, seed: Seed = None, bucket_batches: Int = 1) raises:
         """Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: path=None, batch_size=None, inputs=None, seed=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -38407,7 +38407,7 @@ struct QuantileTransformer(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_quantiles: Int = 1000, output_distribution: String = "uniform", ignore_implicit_zeros: Bool = False, subsample: Optional[Int] = 10000, random_state: Optional[Value] = None, copy: Bool = True, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_quantiles: Int = 1000, output_distribution: String = "uniform", ignore_implicit_zeros: Bool = False, subsample: Optional[Int] = 10000, random_state: Seed = None, copy: Bool = True, device: Optional[String] = None) raises:
         """Map each feature to a uniform or normal distribution through its quantiles (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -38666,7 +38666,7 @@ struct KBinsDiscretizer(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_bins: Int = 5, *, encode: String = "onehot", strategy: String = "quantile", quantile_method: String = "averaged_inverted_cdf", dtype: Optional[String] = None, subsample: Optional[Int] = 200000, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_bins: Int = 5, *, encode: String = "onehot", strategy: String = "quantile", quantile_method: String = "averaged_inverted_cdf", dtype: Optional[String] = None, subsample: Optional[Int] = 200000, random_state: Seed = None, device: Optional[String] = None) raises:
         """Bin continuous features into intervals (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -39032,7 +39032,7 @@ struct TargetEncoder(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, categories: String = "auto", target_type: String = "auto", smooth: Optional[Value] = None, cv: Optional[Value] = None, shuffle: Bool = True, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, categories: String = "auto", target_type: String = "auto", smooth: Optional[Value] = None, cv: Seed = None, shuffle: Bool = True, random_state: Seed = None, device: Optional[String] = None) raises:
         """Encode numeric categorical features by the target mean of each category (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: smooth='auto', cv=5, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -39873,7 +39873,7 @@ struct Scrublet(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, sim_doublet_ratio: Float64 = 2.0, n_neighbors: Optional[Int] = None, expected_doublet_rate: Float64 = 0.1, stdev_doublet_rate: Float64 = 0.02, n_prin_comps: Int = 30, gene_mask: Optional[List[Float64]] = None, gene_mask_cols: Int = 0, log_transform: Bool = False, threshold: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, sim_doublet_ratio: Float64 = 2.0, n_neighbors: Optional[Int] = None, expected_doublet_rate: Float64 = 0.1, stdev_doublet_rate: Float64 = 0.02, n_prin_comps: Int = 30, gene_mask: Optional[List[Float64]] = None, gene_mask_cols: Int = 0, log_transform: Bool = False, threshold: Optional[Float64] = None, random_state: Seed = None, device: Optional[String] = None) raises:
         """Detect doublets (two cells captured as one) in a single-cell count matrix (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gene_mask=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -40751,7 +40751,7 @@ struct CategoricalHMM(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 1, startprob_prior: Float64 = 1.0, transmat_prior: Float64 = 1.0, *, emissionprob_prior: Float64 = 1.0, n_features: Optional[Int] = None, algorithm: String = "viterbi", random_state: Optional[Value] = None, n_iter: Int = 10, tol: Float64 = 0.01, verbose: Bool = False, params: String = "ste", init_params: String = "ste", implementation: String = "log", device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Int = 1, startprob_prior: Float64 = 1.0, transmat_prior: Float64 = 1.0, *, emissionprob_prior: Float64 = 1.0, n_features: Optional[Int] = None, algorithm: String = "viterbi", random_state: Seed = None, n_iter: Int = 10, tol: Float64 = 0.01, verbose: Bool = False, params: String = "ste", init_params: String = "ste", implementation: String = "log", device: Optional[String] = None) raises:
         """Hidden Markov model with categorical (discrete) emissions (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -40858,7 +40858,7 @@ struct GaussianHMM(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 1, covariance_type: String = "diag", min_covar: Float64 = 0.001, startprob_prior: Float64 = 1.0, transmat_prior: Float64 = 1.0, means_prior: Float64 = 0.0, means_weight: Float64 = 0.0, covars_prior: Float64 = 0.01, covars_weight: Float64 = 1.0, algorithm: String = "viterbi", random_state: Optional[Value] = None, n_iter: Int = 10, tol: Float64 = 0.01, verbose: Bool = False, params: String = "stmc", init_params: String = "stmc", implementation: String = "log", device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Int = 1, covariance_type: String = "diag", min_covar: Float64 = 0.001, startprob_prior: Float64 = 1.0, transmat_prior: Float64 = 1.0, means_prior: Float64 = 0.0, means_weight: Float64 = 0.0, covars_prior: Float64 = 0.01, covars_weight: Float64 = 1.0, algorithm: String = "viterbi", random_state: Seed = None, n_iter: Int = 10, tol: Float64 = 0.01, verbose: Bool = False, params: String = "stmc", init_params: String = "stmc", implementation: String = "log", device: Optional[String] = None) raises:
         """Hidden Markov model with Gaussian emissions (diagonal or spherical covariances) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -40977,7 +40977,7 @@ struct ParticleFilter(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, model: Optional[Value] = None, *, N: Int = 100, resampling: String = "systematic", ESSrmin: Float64 = 0.5, auxiliary: Bool = False, store_history: Bool = False, verbose: Bool = False, qmc: Bool = False, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, model: Optional[Value] = None, *, N: Int = 100, resampling: String = "systematic", ESSrmin: Float64 = 0.5, auxiliary: Bool = False, store_history: Bool = False, verbose: Bool = False, qmc: Bool = False, random_state: Seed = None, device: Optional[String] = None) raises:
         """Bootstrap or auxiliary particle filter on a built-in state-space model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41247,7 +41247,7 @@ struct LSTMRegressor(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Optional[Value] = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Seed = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
         """LSTM sequence regressor: recurrent layers under a linear head (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, optimizer_options=None, lr_schedule=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41354,7 +41354,7 @@ struct LSTMClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Optional[Value] = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Seed = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
         """LSTM sequence classifier: recurrent layers under a linear head (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, optimizer_options=None, lr_schedule=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41465,7 +41465,7 @@ struct GRURegressor(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Optional[Value] = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Seed = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
         """GRU sequence regressor: recurrent layers under a linear head (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, optimizer_options=None, lr_schedule=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41572,7 +41572,7 @@ struct GRUClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Optional[Value] = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Seed = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
         """GRU sequence classifier: recurrent layers under a linear head (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, optimizer_options=None, lr_schedule=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41683,7 +41683,7 @@ struct RNNRegressor(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Optional[Value] = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Seed = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
         """Elman RNN sequence regressor: recurrent layers under a linear head (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, optimizer_options=None, lr_schedule=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41790,7 +41790,7 @@ struct RNNClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Optional[Value] = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
+    def __init__(out self, hidden_size: Int = 16, num_layers: Int = 1, optimizer: String = "adam", learning_rate: Float64 = 0.001, batch_size: Int = 32, max_epochs: Int = 10, shuffle: Bool = True, random_state: Seed = None, optimizer_options_keys: Optional[List[String]] = None, optimizer_options_values: Optional[List[Float64]] = None, nonlinearity: String = "tanh", numeric_mode: Optional[String] = None, predict_chunk: Int = 4096, lr_schedule: Optional[Value] = None, output: String = "final", bidirectional: Bool = False, dropout: Float64 = 0.0, bias: Bool = True, clip_grad_norm: Optional[Float64] = None, class_weight: Optional[String] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 10, tol: Float64 = 0.0001, warm_start: Bool = False, device: Optional[String] = None) raises:
         """Elman RNN sequence classifier: recurrent layers under a linear head (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, optimizer_options=None, lr_schedule=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41901,7 +41901,7 @@ struct SGDClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, loss: String = "hinge", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, epsilon: Float64 = 0.1, random_state: Optional[Value] = None, learning_rate: String = "optimal", eta0: Float64 = 0.01, power_t: Float64 = 0.5, early_stopping: Bool = False, n_iter_no_change: Int = 5, class_weight: Optional[String] = None, average: Optional[Value] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, verbose: Int = 0, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, loss: String = "hinge", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, epsilon: Float64 = 0.1, random_state: Seed = None, learning_rate: String = "optimal", eta0: Float64 = 0.01, power_t: Float64 = 0.5, early_stopping: Bool = False, n_iter_no_change: Int = 5, class_weight: Optional[String] = None, average: Optional[Value] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, verbose: Int = 0, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Linear classifier fitted by stochastic gradient descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, average=False, batch_size='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42047,7 +42047,7 @@ struct SGDRegressor(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, loss: String = "squared_error", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, epsilon: Float64 = 0.1, random_state: Optional[Value] = None, learning_rate: String = "invscaling", eta0: Float64 = 0.01, power_t: Float64 = 0.25, early_stopping: Bool = False, n_iter_no_change: Int = 5, average: Optional[Value] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, loss: String = "squared_error", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, epsilon: Float64 = 0.1, random_state: Seed = None, learning_rate: String = "invscaling", eta0: Float64 = 0.01, power_t: Float64 = 0.25, early_stopping: Bool = False, n_iter_no_change: Int = 5, average: Optional[Value] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Linear regressor fitted by stochastic gradient descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, average=False, batch_size='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42143,7 +42143,7 @@ struct Perceptron(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, penalty: Optional[String] = None, alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, verbose: Int = 0, eta0: Float64 = 1.0, n_jobs: Optional[Int] = None, random_state: Optional[Value] = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, class_weight: Optional[String] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, penalty: Optional[String] = None, alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, verbose: Int = 0, eta0: Float64 = 1.0, n_jobs: Optional[Int] = None, random_state: Seed = None, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, class_weight: Optional[String] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """The perceptron: a linear classifier updated on its mistakes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, batch_size='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42280,7 +42280,7 @@ struct PassiveAggressiveClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, C: Float64 = 1.0, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, shuffle: Bool = True, verbose: Int = 0, loss: String = "hinge", n_jobs: Optional[Int] = None, random_state: Optional[Value] = None, warm_start: Bool = False, class_weight: Optional[String] = None, average: Optional[Value] = None, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, C: Float64 = 1.0, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, shuffle: Bool = True, verbose: Int = 0, loss: String = "hinge", n_jobs: Optional[Int] = None, random_state: Seed = None, warm_start: Bool = False, class_weight: Optional[String] = None, average: Optional[Value] = None, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Passive-aggressive linear classifier (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, average=False, batch_size='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42405,7 +42405,7 @@ struct PassiveAggressiveRegressor(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, C: Float64 = 1.0, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, shuffle: Bool = True, verbose: Int = 0, loss: String = "epsilon_insensitive", epsilon: Float64 = 0.1, random_state: Optional[Value] = None, warm_start: Bool = False, average: Optional[Value] = None, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, C: Float64 = 1.0, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, shuffle: Bool = True, verbose: Int = 0, loss: String = "epsilon_insensitive", epsilon: Float64 = 0.1, random_state: Seed = None, warm_start: Bool = False, average: Optional[Value] = None, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Passive-aggressive linear regressor (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, average=False, batch_size='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42493,7 +42493,7 @@ struct SGDOneClassSVM(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, nu: Float64 = 0.5, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, verbose: Int = 0, random_state: Optional[Value] = None, learning_rate: String = "optimal", eta0: Float64 = 0.01, power_t: Float64 = 0.5, warm_start: Bool = False, average: Optional[Value] = None, batch_size: Optional[Value] = None, *, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, nu: Float64 = 0.5, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, verbose: Int = 0, random_state: Seed = None, learning_rate: String = "optimal", eta0: Float64 = 0.01, power_t: Float64 = 0.5, warm_start: Bool = False, average: Optional[Value] = None, batch_size: Optional[Value] = None, *, numeric_mode: Optional[String] = None) raises:
         """Linear one-class SVM fitted by stochastic gradient descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, average=False, batch_size=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42725,7 +42725,7 @@ struct SpectralClustering(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Int = 8, *, n_components: Optional[Int] = None, random_state: Optional[Value] = None, n_neighbors: Int = 10, n_init: Int = 10, eigen_tol: Float64 = 1e-05, affinity: String = "nearest_neighbors", assign_labels: String = "kmeans", eigen_solver: Optional[String] = None, gamma: Optional[Float64] = None, degree: Optional[Float64] = None, coef0: Optional[Float64] = None, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, verbose: Bool = False, prediction_data: Bool = False) raises:
+    def __init__(out self, n_clusters: Int = 8, *, n_components: Optional[Int] = None, random_state: Seed = None, n_neighbors: Int = 10, n_init: Int = 10, eigen_tol: Float64 = 1e-05, affinity: String = "nearest_neighbors", assign_labels: String = "kmeans", eigen_solver: Optional[String] = None, gamma: Optional[Float64] = None, degree: Optional[Float64] = None, coef0: Optional[Float64] = None, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, verbose: Bool = False, prediction_data: Bool = False) raises:
         """Spectral clustering on a graph affinity (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, kernel_params=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42834,7 +42834,7 @@ struct SpectralEmbedding(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 2, *, affinity: String = "nearest_neighbors", random_state: Optional[Value] = None, n_neighbors: Optional[Int] = None, gamma: Optional[Float64] = None, eigen_solver: Optional[String] = None, eigen_tol: Optional[Value] = None, n_jobs: Optional[Int] = None, verbose: Bool = False) raises:
+    def __init__(out self, n_components: Int = 2, *, affinity: String = "nearest_neighbors", random_state: Seed = None, n_neighbors: Optional[Int] = None, gamma: Optional[Float64] = None, eigen_solver: Optional[String] = None, eigen_tol: Optional[Value] = None, n_jobs: Optional[Int] = None, verbose: Bool = False) raises:
         """Spectral embedding for non-linear dimensionality reduction (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, eigen_tol=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42904,7 +42904,7 @@ struct DiffusionMap(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_comps: Int = 15, *, random_state: Optional[Value] = None) raises:
+    def __init__(out self, n_comps: Int = 15, *, random_state: Seed = None) raises:
         """Diffusion map embedding of a weighted neighbor graph (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42973,7 +42973,7 @@ struct KFold(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Seed = None, device: Optional[String] = None) raises:
         """K-fold cross-validator (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43009,7 +43009,7 @@ struct StratifiedKFold(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Seed = None, device: Optional[String] = None) raises:
         """Stratified k-fold cross-validator (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43045,7 +43045,7 @@ struct GroupKFold(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Seed = None, device: Optional[String] = None) raises:
         """K-fold cross-validator that keeps each group in a single fold (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43081,7 +43081,7 @@ struct StratifiedGroupKFold(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Seed = None, device: Optional[String] = None) raises:
         """Stratified k-fold cross-validator that keeps each group in a single fold (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43366,7 +43366,7 @@ struct ShuffleSplit(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 10, *, test_size: Optional[Value] = None, train_size: Optional[Value] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 10, *, test_size: Optional[Value] = None, train_size: Optional[Value] = None, random_state: Seed = None, device: Optional[String] = None) raises:
         """Random permutation cross-validator (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: test_size=None, train_size=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43405,7 +43405,7 @@ struct GroupShuffleSplit(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 10, *, test_size: Optional[Value] = None, train_size: Optional[Value] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 10, *, test_size: Optional[Value] = None, train_size: Optional[Value] = None, random_state: Seed = None, device: Optional[String] = None) raises:
         """Shuffle-split cross-validator over groups (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: test_size=None, train_size=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43444,7 +43444,7 @@ struct StratifiedShuffleSplit(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 10, *, test_size: Optional[Value] = None, train_size: Optional[Value] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 10, *, test_size: Optional[Value] = None, train_size: Optional[Value] = None, random_state: Seed = None, device: Optional[String] = None) raises:
         """Stratified random-permutation cross-validator (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: test_size=None, train_size=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43483,7 +43483,7 @@ struct RepeatedKFold(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_splits: Int = 5, n_repeats: Int = 10, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_splits: Int = 5, n_repeats: Int = 10, random_state: Seed = None, device: Optional[String] = None) raises:
         """Repeated k-fold cross-validator (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43519,7 +43519,7 @@ struct RepeatedStratifiedKFold(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_splits: Int = 5, n_repeats: Int = 10, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_splits: Int = 5, n_repeats: Int = 10, random_state: Seed = None, device: Optional[String] = None) raises:
         """Repeated stratified k-fold cross-validator (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43608,7 +43608,7 @@ struct ParameterSampler(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, param_distributions: Optional[Value] = None, n_iter: Optional[Value] = None, *, random_state: Optional[Value] = None) raises:
+    def __init__(out self, param_distributions: Optional[Value] = None, n_iter: Optional[Value] = None, *, random_state: Seed = None) raises:
         """Random sample of parameter combinations, iterated as dicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: param_distributions=None, n_iter=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43657,7 +43657,7 @@ struct PermutationMethod(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_resamples: Optional[Value] = None, batch: Optional[Int] = None, random_state: Optional[Value] = None, *, rng: Optional[Value] = None) raises:
+    def __init__(out self, n_resamples: Optional[Value] = None, batch: Optional[Int] = None, random_state: Seed = None, *, rng: Seed = None) raises:
         """Configuration of a permutation version of a hypothesis test (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_resamples=9999, random_state=None, rng=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43695,7 +43695,7 @@ struct MonteCarloMethod(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_resamples: Int = 9999, batch: Optional[Int] = None, rng: Optional[Value] = None) raises:
+    def __init__(out self, n_resamples: Int = 9999, batch: Optional[Int] = None, rng: Seed = None) raises:
         """Configuration of a Monte Carlo version of a hypothesis test (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: rng=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43730,7 +43730,7 @@ struct KalmanFilter(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, transition_matrices: Optional[List[Float64]] = None, transition_matrices_cols: Int = 0, observation_matrices: Optional[List[Float64]] = None, observation_matrices_cols: Int = 0, transition_covariance: Optional[List[Float64]] = None, transition_covariance_cols: Int = 0, observation_covariance: Optional[List[Float64]] = None, observation_covariance_cols: Int = 0, transition_offsets: Optional[List[Float64]] = None, transition_offsets_cols: Int = 0, observation_offsets: Optional[List[Float64]] = None, observation_offsets_cols: Int = 0, initial_state_mean: Optional[List[Float64]] = None, initial_state_mean_cols: Int = 0, initial_state_covariance: Optional[List[Float64]] = None, initial_state_covariance_cols: Int = 0, random_state: Optional[Value] = None, em_vars: Optional[String] = None, n_dim_state: Optional[Int] = None, n_dim_obs: Optional[Int] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, transition_matrices: Optional[List[Float64]] = None, transition_matrices_cols: Int = 0, observation_matrices: Optional[List[Float64]] = None, observation_matrices_cols: Int = 0, transition_covariance: Optional[List[Float64]] = None, transition_covariance_cols: Int = 0, observation_covariance: Optional[List[Float64]] = None, observation_covariance_cols: Int = 0, transition_offsets: Optional[List[Float64]] = None, transition_offsets_cols: Int = 0, observation_offsets: Optional[List[Float64]] = None, observation_offsets_cols: Int = 0, initial_state_mean: Optional[List[Float64]] = None, initial_state_mean_cols: Int = 0, initial_state_covariance: Optional[List[Float64]] = None, initial_state_covariance_cols: Int = 0, random_state: Seed = None, em_vars: Optional[String] = None, n_dim_state: Optional[Int] = None, n_dim_obs: Optional[Int] = None, *, device: Optional[String] = None) raises:
         """Kalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: transition_matrices=None, observation_matrices=None, transition_covariance=None, observation_covariance=None, transition_offsets=None, observation_offsets=None, initial_state_mean=None, initial_state_covariance=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -44511,7 +44511,7 @@ struct AalenJohansenFitter(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 0.05, jitter_level: Float64 = 0.0001, seed: Optional[Value] = None, calculate_variance: Bool = True, *, device: Optional[String] = None) raises:
+    def __init__(out self, alpha: Float64 = 0.05, jitter_level: Float64 = 0.0001, seed: Seed = None, calculate_variance: Bool = True, *, device: Optional[String] = None) raises:
         """Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -45552,7 +45552,7 @@ struct RandomSurvivalForest(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, max_depth: Optional[Int] = None, min_samples_split: Int = 6, min_samples_leaf: Int = 3, max_features: Optional[Value] = None, bootstrap: Bool = True, max_samples: Optional[Value] = None, random_state: Optional[Value] = None, n_bins: Int = 128, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, device: Optional[String] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, max_depth: Optional[Int] = None, min_samples_split: Int = 6, min_samples_leaf: Int = 3, max_features: Optional[Value] = None, bootstrap: Bool = True, max_samples: Optional[Value] = None, random_state: Seed = None, n_bins: Int = 128, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, device: Optional[String] = None) raises:
         """A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', max_samples=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -45668,7 +45668,7 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, criterion: String = "gini", splitter: String = "best", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, random_state: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, n_bins: Int = 128, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, *, criterion: String = "gini", splitter: String = "best", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, random_state: Seed = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, n_bins: Int = 128, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
         """A single classification tree (CART) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -45876,7 +45876,7 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, criterion: String = "squared_error", splitter: String = "best", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, random_state: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, ccp_alpha: Float64 = 0.0, n_bins: Optional[Int] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, *, criterion: String = "squared_error", splitter: String = "best", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, random_state: Seed = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, ccp_alpha: Float64 = 0.0, n_bins: Optional[Int] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
         """A single regression tree (CART) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46019,7 +46019,7 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, max_depth: Optional[Int] = 5, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, sparse_output: Bool = False, random_state: Optional[Value] = None, verbose: Int = 0, warm_start: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, max_depth: Optional[Int] = 5, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, sparse_output: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """An unsupervised embedding by totally random trees (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46224,7 +46224,7 @@ struct TSNE(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 2, perplexity: Float64 = 30.0, early_exaggeration: Float64 = 12.0, learning_rate: Optional[Value] = None, max_iter: Int = 1000, init: String = "pca", random_state: Optional[Value] = None, post_exaggeration_learning_rate_factor: Float64 = 1.0, *, verbose: Int = 0, n_jobs: Optional[Int] = None, device: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, n_components: Int = 2, perplexity: Float64 = 30.0, early_exaggeration: Float64 = 12.0, learning_rate: Optional[Value] = None, max_iter: Int = 1000, init: String = "pca", random_state: Seed = None, post_exaggeration_learning_rate_factor: Float64 = 1.0, *, verbose: Int = 0, n_jobs: Optional[Int] = None, device: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
         """t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: learning_rate='auto', random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46302,7 +46302,7 @@ struct MiniBatchKMeans(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Int = 8, *, init: String = "k-means++", max_iter: Int = 100, batch_size: Int = 1024, verbose: Int = 0, compute_labels: Bool = True, random_state: Optional[Value] = None, tol: Float64 = 0.0, max_no_improvement: Optional[Int] = 10, init_size: Optional[Int] = None, n_init: Optional[Value] = None, reassignment_ratio: Float64 = 0.01, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_clusters: Int = 8, *, init: String = "k-means++", max_iter: Int = 100, batch_size: Int = 1024, verbose: Int = 0, compute_labels: Bool = True, random_state: Seed = None, tol: Float64 = 0.0, max_no_improvement: Optional[Int] = 10, init_size: Optional[Int] = None, n_init: Optional[Value] = None, reassignment_ratio: Float64 = 0.01, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Mini-batch k-means clustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, n_init='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46439,7 +46439,7 @@ struct BisectingKMeans(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Int = 8, *, init: String = "random", n_init: Int = 1, random_state: Optional[Value] = None, max_iter: Int = 300, verbose: Int = 0, tol: Float64 = 0.0001, copy_x: Bool = True, algorithm: String = "lloyd", bisecting_strategy: String = "biggest_inertia", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_clusters: Int = 8, *, init: String = "random", n_init: Int = 1, random_state: Seed = None, max_iter: Int = 300, verbose: Int = 0, tol: Float64 = 0.0001, copy_x: Bool = True, algorithm: String = "lloyd", bisecting_strategy: String = "biggest_inertia", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Bisecting k-means clustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46716,7 +46716,7 @@ struct AffinityPropagation(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, damping: Float64 = 0.5, max_iter: Int = 200, convergence_iter: Int = 15, copy: Bool = True, preference: Optional[Float64] = None, affinity: String = "euclidean", verbose: Bool = False, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, damping: Float64 = 0.5, max_iter: Int = 200, convergence_iter: Int = 15, copy: Bool = True, preference: Optional[Float64] = None, affinity: String = "euclidean", verbose: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Affinity propagation clustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46798,7 +46798,7 @@ struct BayesianGaussianMixture(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_components: Int = 1, covariance_type: String = "full", tol: Float64 = 0.001, reg_covar: Float64 = 1e-06, max_iter: Int = 100, n_init: Int = 1, init_params: String = "kmeans", weight_concentration_prior_type: String = "dirichlet_process", weight_concentration_prior: Optional[Float64] = None, mean_precision_prior: Optional[Float64] = None, mean_prior: Optional[List[Float64]] = None, mean_prior_cols: Int = 0, degrees_of_freedom_prior: Optional[Float64] = None, covariance_prior: Optional[Float64] = None, random_state: Optional[Value] = None, warm_start: Bool = False, verbose: Int = 0, verbose_interval: Int = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_components: Int = 1, covariance_type: String = "full", tol: Float64 = 0.001, reg_covar: Float64 = 1e-06, max_iter: Int = 100, n_init: Int = 1, init_params: String = "kmeans", weight_concentration_prior_type: String = "dirichlet_process", weight_concentration_prior: Optional[Float64] = None, mean_precision_prior: Optional[Float64] = None, mean_prior: Optional[List[Float64]] = None, mean_prior_cols: Int = 0, degrees_of_freedom_prior: Optional[Float64] = None, covariance_prior: Optional[Float64] = None, random_state: Seed = None, warm_start: Bool = False, verbose: Int = 0, verbose_interval: Int = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Variational Bayesian estimation of a Gaussian mixture (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: mean_prior=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46980,7 +46980,7 @@ struct Harmony(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Optional[Int] = None, *, theta: Optional[Float64] = 2.0, sigma: Float64 = 0.1, lamb: Optional[Float64] = None, alpha: Float64 = 0.2, tau: Float64 = 0.0, block_size: Float64 = 0.05, max_iter_harmony: Int = 10, max_iter_kmeans: Int = 4, epsilon_cluster: Float64 = 0.001, epsilon_harmony: Float64 = 0.01, reference_values: Optional[Value] = None, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_clusters: Optional[Int] = None, *, theta: Optional[Float64] = 2.0, sigma: Float64 = 0.1, lamb: Optional[Float64] = None, alpha: Float64 = 0.2, tau: Float64 = 0.0, block_size: Float64 = 0.05, max_iter_harmony: Int = 10, max_iter_kmeans: Int = 4, epsilon_cluster: Float64 = 0.001, epsilon_harmony: Float64 = 0.01, reference_values: Optional[Value] = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Harmony batch integration of a cell embedding (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: reference_values=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47073,7 +47073,7 @@ struct SelfOrganizingMap(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, xdim: Int = 10, ydim: Int = 10, rlen: Int = 10, mst: Int = 1, alpha: Optional[Value] = None, *, radius: Optional[Value] = None, distf: Optional[Value] = None, neighborhood: String = "bubble", training: String = "batch", init: Optional[Value] = None, initf: Optional[String] = None, map: Bool = True, codes: Optional[List[Float64]] = None, codes_cols: Int = 0, importance: Optional[List[Float64]] = None, importance_cols: Int = 0, seed: Optional[Value] = None, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, xdim: Int = 10, ydim: Int = 10, rlen: Int = 10, mst: Int = 1, alpha: Optional[Value] = None, *, radius: Optional[Value] = None, distf: Optional[Value] = None, neighborhood: String = "bubble", training: String = "batch", init: Optional[Value] = None, initf: Optional[String] = None, map: Bool = True, codes: Optional[List[Float64]] = None, codes_cols: Int = 0, importance: Optional[List[Float64]] = None, importance_cols: Int = 0, seed: Seed = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Self-organizing map (Kohonen map) as trained by FlowSOM (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: alpha=(0.05, 0.01), radius=None, distf=2, init=False, codes=None, importance=None, seed=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47166,7 +47166,7 @@ struct FlowSOM(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Int = 10, *, xdim: Int = 10, ydim: Int = 10, rlen: Int = 10, mst: Int = 1, alpha: Optional[Value] = None, radius: Optional[Value] = None, distf: Optional[Value] = None, neighborhood: String = "bubble", training: String = "batch", init: Optional[Value] = None, initf: Optional[String] = None, codes: Optional[List[Float64]] = None, codes_cols: Int = 0, importance: Optional[List[Float64]] = None, importance_cols: Int = 0, K: Optional[Int] = None, H: Int = 100, resample_proportion: Float64 = 0.9, linkage: String = "average", seed: Optional[Value] = None, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_clusters: Int = 10, *, xdim: Int = 10, ydim: Int = 10, rlen: Int = 10, mst: Int = 1, alpha: Optional[Value] = None, radius: Optional[Value] = None, distf: Optional[Value] = None, neighborhood: String = "bubble", training: String = "batch", init: Optional[Value] = None, initf: Optional[String] = None, codes: Optional[List[Float64]] = None, codes_cols: Int = 0, importance: Optional[List[Float64]] = None, importance_cols: Int = 0, K: Optional[Int] = None, H: Int = 100, resample_proportion: Float64 = 0.9, linkage: String = "average", seed: Seed = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: alpha=(0.05, 0.01), radius=None, distf=2, init=False, codes=None, importance=None, seed=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47397,7 +47397,7 @@ struct NMF(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Value] = None, *, init: Optional[String] = None, solver: String = "cd", beta_loss: Optional[Value] = None, tol: Float64 = 0.0001, max_iter: Int = 200, random_state: Optional[Value] = None, alpha_W: Float64 = 0.0, alpha_H: Optional[Value] = None, l1_ratio: Float64 = 0.0, verbose: Int = 0, shuffle: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Value] = None, *, init: Optional[String] = None, solver: String = "cd", beta_loss: Optional[Value] = None, tol: Float64 = 0.0001, max_iter: Int = 200, random_state: Seed = None, alpha_W: Float64 = 0.0, alpha_H: Optional[Value] = None, l1_ratio: Float64 = 0.0, verbose: Int = 0, shuffle: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Non-negative matrix factorization ``X ~ W @ H`` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_components='auto', beta_loss='frobenius', random_state=None, alpha_H='same'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47504,7 +47504,7 @@ struct GaussianRandomProjection(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Value] = None, *, eps: Float64 = 0.1, compute_inverse_components: Bool = False, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Value] = None, *, eps: Float64 = 0.1, compute_inverse_components: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Reduce dimension with a Gaussian random matrix (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_components='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47584,7 +47584,7 @@ struct SparseRandomProjection(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Value] = None, *, density: Optional[Value] = None, eps: Float64 = 0.1, dense_output: Bool = False, compute_inverse_components: Bool = False, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Value] = None, *, density: Optional[Value] = None, eps: Float64 = 0.1, dense_output: Bool = False, compute_inverse_components: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Reduce dimension with a sparse random matrix (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_components='auto', density='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47671,7 +47671,7 @@ struct FastICA(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, algorithm: String = "parallel", whiten: Optional[Value] = None, fun: String = "logcosh", fun_args_keys: Optional[List[String]] = None, fun_args_values: Optional[List[Float64]] = None, max_iter: Int = 200, tol: Float64 = 0.0001, w_init: Optional[List[Float64]] = None, w_init_cols: Int = 0, whiten_solver: String = "svd", random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, algorithm: String = "parallel", whiten: Optional[Value] = None, fun: String = "logcosh", fun_args_keys: Optional[List[String]] = None, fun_args_values: Optional[List[Float64]] = None, max_iter: Int = 200, tol: Float64 = 0.0001, w_init: Optional[List[Float64]] = None, w_init_cols: Int = 0, whiten_solver: String = "svd", random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Independent component analysis with the FastICA algorithm (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: whiten='unit-variance', fun_args=None, w_init=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47772,7 +47772,7 @@ struct FactorAnalysis(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, svd_method: String = "randomized", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, svd_method: String = "randomized", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Factor analysis: a linear Gaussian latent variable model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47884,7 +47884,7 @@ struct DictionaryLearning(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1.0, max_iter: Int = 1000, tol: Float64 = 1e-08, fit_algorithm: String = "lars", transform_algorithm: String = "omp", transform_n_nonzero_coefs: Optional[Int] = None, transform_alpha: Optional[Float64] = None, n_jobs: Optional[Int] = None, code_init: Optional[List[Float64]] = None, code_init_cols: Int = 0, dict_init: Optional[List[Float64]] = None, dict_init_cols: Int = 0, verbose: Bool = False, split_sign: Bool = False, random_state: Optional[Value] = None, positive_code: Bool = False, positive_dict: Bool = False, transform_max_iter: Int = 1000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1.0, max_iter: Int = 1000, tol: Float64 = 1e-08, fit_algorithm: String = "lars", transform_algorithm: String = "omp", transform_n_nonzero_coefs: Optional[Int] = None, transform_alpha: Optional[Float64] = None, n_jobs: Optional[Int] = None, code_init: Optional[List[Float64]] = None, code_init_cols: Int = 0, dict_init: Optional[List[Float64]] = None, dict_init_cols: Int = 0, verbose: Bool = False, split_sign: Bool = False, random_state: Seed = None, positive_code: Bool = False, positive_dict: Bool = False, transform_max_iter: Int = 1000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Learn a dictionary in which the data has a sparse representation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: code_init=None, dict_init=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -47978,7 +47978,7 @@ struct MiniBatchDictionaryLearning(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1.0, max_iter: Int = 1000, fit_algorithm: String = "lars", n_jobs: Optional[Int] = None, batch_size: Int = 256, shuffle: Bool = True, dict_init: Optional[List[Float64]] = None, dict_init_cols: Int = 0, transform_algorithm: String = "omp", transform_n_nonzero_coefs: Optional[Int] = None, transform_alpha: Optional[Float64] = None, verbose: Bool = False, split_sign: Bool = False, random_state: Optional[Value] = None, positive_code: Bool = False, positive_dict: Bool = False, transform_max_iter: Int = 1000, tol: Float64 = 0.001, max_no_improvement: Optional[Int] = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1.0, max_iter: Int = 1000, fit_algorithm: String = "lars", n_jobs: Optional[Int] = None, batch_size: Int = 256, shuffle: Bool = True, dict_init: Optional[List[Float64]] = None, dict_init_cols: Int = 0, transform_algorithm: String = "omp", transform_n_nonzero_coefs: Optional[Int] = None, transform_alpha: Optional[Float64] = None, verbose: Bool = False, split_sign: Bool = False, random_state: Seed = None, positive_code: Bool = False, positive_dict: Bool = False, transform_max_iter: Int = 1000, tol: Float64 = 0.001, max_no_improvement: Optional[Int] = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Learn a sparse-coding dictionary from mini-batches (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dict_init=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48151,7 +48151,7 @@ struct SparsePCA(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1.0, ridge_alpha: Float64 = 0.01, max_iter: Int = 1000, tol: Float64 = 1e-08, method: String = "lars", n_jobs: Optional[Int] = None, U_init: Optional[List[Float64]] = None, U_init_cols: Int = 0, V_init: Optional[List[Float64]] = None, V_init_cols: Int = 0, verbose: Bool = False, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1.0, ridge_alpha: Float64 = 0.01, max_iter: Int = 1000, tol: Float64 = 1e-08, method: String = "lars", n_jobs: Optional[Int] = None, U_init: Optional[List[Float64]] = None, U_init_cols: Int = 0, V_init: Optional[List[Float64]] = None, V_init_cols: Int = 0, verbose: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Sparse principal component analysis (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: U_init=None, V_init=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48247,7 +48247,7 @@ struct MiniBatchSparsePCA(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1.0, ridge_alpha: Float64 = 0.01, max_iter: Int = 1000, batch_size: Int = 3, verbose: Bool = False, shuffle: Bool = True, n_jobs: Optional[Int] = None, method: String = "lars", random_state: Optional[Value] = None, tol: Float64 = 0.001, max_no_improvement: Optional[Int] = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, alpha: Float64 = 1.0, ridge_alpha: Float64 = 0.01, max_iter: Int = 1000, batch_size: Int = 3, verbose: Bool = False, shuffle: Bool = True, n_jobs: Optional[Int] = None, method: String = "lars", random_state: Seed = None, tol: Float64 = 0.001, max_no_improvement: Optional[Int] = 10, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Sparse principal component analysis fitted on mini-batches (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48338,7 +48338,7 @@ struct MinCovDet(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, store_precision: Bool = True, assume_centered: Bool = False, support_fraction: Optional[Float64] = None, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, store_precision: Bool = True, assume_centered: Bool = False, support_fraction: Optional[Float64] = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Minimum covariance determinant: a robust covariance estimator (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48430,7 +48430,7 @@ struct EllipticEnvelope(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, store_precision: Bool = True, assume_centered: Bool = False, support_fraction: Optional[Float64] = None, contamination: Float64 = 0.1, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, store_precision: Bool = True, assume_centered: Bool = False, support_fraction: Optional[Float64] = None, contamination: Float64 = 0.1, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Outlier detection for Gaussian-distributed data (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48547,7 +48547,7 @@ struct LatentDirichletAllocation(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 10, *, doc_topic_prior: Optional[Float64] = None, topic_word_prior: Optional[Float64] = None, learning_method: String = "batch", learning_decay: Float64 = 0.7, learning_offset: Float64 = 10.0, max_iter: Int = 10, batch_size: Int = 128, evaluate_every: Int = -1, total_samples: Float64 = 1000000.0, perp_tol: Float64 = 0.1, mean_change_tol: Float64 = 0.001, max_doc_update_iter: Int = 100, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Int = 10, *, doc_topic_prior: Optional[Float64] = None, topic_word_prior: Optional[Float64] = None, learning_method: String = "batch", learning_decay: Float64 = 0.7, learning_offset: Float64 = 10.0, max_iter: Int = 10, batch_size: Int = 128, evaluate_every: Int = -1, total_samples: Float64 = 1000000.0, perp_tol: Float64 = 0.1, mean_change_tol: Float64 = 0.001, max_doc_update_iter: Int = 100, n_jobs: Optional[Int] = None, verbose: Int = 0, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Latent Dirichlet allocation topic model, fitted by variational EM (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48771,7 +48771,7 @@ struct LocallyLinearEmbedding(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_neighbors: Int = 5, n_components: Int = 2, reg: Float64 = 0.001, eigen_solver: String = "auto", tol: Float64 = 1e-06, max_iter: Int = 100, method: String = "standard", hessian_tol: Float64 = 0.0001, modified_tol: Float64 = 1e-12, neighbors_algorithm: String = "auto", random_state: Optional[Value] = None, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, n_neighbors: Int = 5, n_components: Int = 2, reg: Float64 = 0.001, eigen_solver: String = "auto", tol: Float64 = 1e-06, max_iter: Int = 100, method: String = "standard", hessian_tol: Float64 = 0.0001, modified_tol: Float64 = 1e-12, neighbors_algorithm: String = "auto", random_state: Seed = None, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Locally linear embedding (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48854,7 +48854,7 @@ struct MDS(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 2, *, metric_mds: Bool = True, n_init: Int = 1, init: String = "random", max_iter: Int = 300, verbose: Int = 0, eps: Float64 = 1e-06, n_jobs: Optional[Int] = None, random_state: Optional[Value] = None, metric: String = "euclidean", metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, normalized_stress: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Int = 2, *, metric_mds: Bool = True, n_init: Int = 1, init: String = "random", max_iter: Int = 300, verbose: Int = 0, eps: Float64 = 1e-06, n_jobs: Optional[Int] = None, random_state: Seed = None, metric: String = "euclidean", metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, normalized_stress: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Multidimensional scaling by SMACOF (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, metric_params=None, normalized_stress='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -48996,7 +48996,7 @@ struct AlternatingLeastSquares(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, factors: Int = 100, regularization: Float64 = 0.01, alpha: Float64 = 1.0, iterations: Int = 15, use_cg: Bool = False, calculate_training_loss: Bool = False, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, cg_steps: Int = 3, device: Optional[String] = None) raises:
+    def __init__(out self, factors: Int = 100, regularization: Float64 = 0.01, alpha: Float64 = 1.0, iterations: Int = 15, use_cg: Bool = False, calculate_training_loss: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, cg_steps: Int = 3, device: Optional[String] = None) raises:
         """Implicit-feedback matrix factorization by alternating least squares (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -49958,7 +49958,7 @@ struct RidgeCV(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, alphas: Optional[Value] = None, *, fit_intercept: Bool = True, scoring: Optional[String] = None, cv: Optional[Value] = None, gcv_mode: Optional[String] = None, store_cv_results: Bool = False, alpha_per_target: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, alphas: Optional[Value] = None, *, fit_intercept: Bool = True, scoring: Optional[String] = None, cv: Seed = None, gcv_mode: Optional[String] = None, store_cv_results: Bool = False, alpha_per_target: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Ridge regression with the penalty chosen by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: alphas=(0.1, 1.0, 10.0), cv=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -50040,7 +50040,7 @@ struct LassoCV(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, eps: Float64 = 0.001, n_alphas: Optional[Value] = None, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, copy_X: Bool = True, cv: Optional[Value] = None, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, eps: Float64 = 0.001, n_alphas: Optional[Value] = None, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, copy_X: Bool = True, cv: Seed = None, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Lasso with the penalty chosen by cross-validation along a regularization path (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_alphas='deprecated', precompute='auto', cv=None, verbose=False; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -50135,7 +50135,7 @@ struct ElasticNetCV(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, l1_ratio: Float64 = 0.5, eps: Float64 = 0.001, n_alphas: Optional[Value] = None, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, cv: Optional[Value] = None, copy_X: Bool = True, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, l1_ratio: Float64 = 0.5, eps: Float64 = 0.001, n_alphas: Optional[Value] = None, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, cv: Seed = None, copy_X: Bool = True, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Elastic net with the penalty chosen by cross-validation along a regularization path (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_alphas='deprecated', precompute='auto', cv=None, verbose=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -50243,7 +50243,7 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, Cs: Int = 10, fit_intercept: Bool = True, cv: Optional[Value] = None, dual: Bool = False, penalty: String = "l2", scoring: Optional[String] = None, solver: String = "lbfgs", tol: Float64 = 0.0001, max_iter: Int = 100, class_weight: Optional[String] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, refit: Bool = True, intercept_scaling: Float64 = 1.0, random_state: Optional[Int] = None, l1_ratios: Optional[List[Float64]] = None, l1_ratios_cols: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, Cs: Int = 10, fit_intercept: Bool = True, cv: Seed = None, dual: Bool = False, penalty: String = "l2", scoring: Optional[String] = None, solver: String = "lbfgs", tol: Float64 = 0.0001, max_iter: Int = 100, class_weight: Optional[String] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, refit: Bool = True, intercept_scaling: Float64 = 1.0, random_state: Optional[Int] = None, l1_ratios: Optional[List[Float64]] = None, l1_ratios_cols: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Logistic regression with the regularization chosen by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None, l1_ratios=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -50799,7 +50799,7 @@ struct KernelPCA(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, alpha: Float64 = 1.0, fit_inverse_transform: Bool = False, eigen_solver: String = "auto", tol: Float64 = 0.0, max_iter: Optional[Int] = None, iterated_power: Optional[Value] = None, remove_zero_eig: Bool = False, random_state: Optional[Value] = None, copy_X: Bool = True, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, alpha: Float64 = 1.0, fit_inverse_transform: Bool = False, eigen_solver: String = "auto", tol: Float64 = 0.0, max_iter: Optional[Int] = None, iterated_power: Optional[Value] = None, remove_zero_eig: Bool = False, random_state: Seed = None, copy_X: Bool = True, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Kernel principal component analysis (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_params=None, iterated_power='auto', random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -50908,7 +50908,7 @@ struct PolynomialCountSketch(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, gamma: Float64 = 1.0, degree: Int = 2, coef0: Float64 = 0.0, n_components: Int = 100, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, gamma: Float64 = 1.0, degree: Int = 2, coef0: Float64 = 0.0, n_components: Int = 100, random_state: Seed = None, device: Optional[String] = None) raises:
         """Polynomial kernel approximation by Tensor Sketch (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -51047,7 +51047,7 @@ struct SkewedChi2Sampler(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, skewedness: Float64 = 1.0, n_components: Int = 100, random_state: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, skewedness: Float64 = 1.0, n_components: Int = 100, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate feature map for the skewed chi-squared kernel (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
