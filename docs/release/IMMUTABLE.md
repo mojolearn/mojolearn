@@ -37,3 +37,20 @@ Run `python3 tools/ops/security_inbox.py` for a fresh snapshot between releases.
 snapshot is incomplete or the refresh failed. Check the timestamp. Only the local account should have
 access to `~/mojolearn-security/inbox.json`. Keep it out of Git, Actions and release artifacts.
 No mailbox access or email forwarding is needed. GitHub notification preferences remain separate.
+
+## Software bill of materials
+
+The publish step adds `mojolearn-<version>.cdx.json` to the final draft before it is locked.
+It uses [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/). Each wheel has a package URL,
+its SHA-256 digest, Python requirements from its metadata and a list of files. The hashes
+come from the wheel records checked during the audit. For packed sets, the inventory also
+lists the libraries inside each set using the audited index. The native archives, Homebrew
+formula and MATLAB toolbox are listed by filename and digest only.
+
+To investigate a newly disclosed vulnerability, search the component names and requirements,
+then check the exact library version against build records. A filename like `libz.so.1` alone
+cannot tell you which patch release was bundled. The inventory does not establish whether a
+vulnerability is exploitable. System drivers and libraries provided by the user are outside it.
+
+GitHub's separate [SPDX export](https://docs.github.com/en/rest/dependency-graph/sboms)
+describes the dependency graph of the default branch. Do not use it as a release manifest.

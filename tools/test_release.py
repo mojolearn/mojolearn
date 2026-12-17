@@ -1274,3 +1274,39 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
     resumed.record_and_tag = lambda: pytest.fail("already tagged")
     assert resumed.step_record() == "recorded"
     assert calls == ["tags", "promotion", "promotion"]
+
+
+def test_release_sbom_is_stable_and_sealed_with_the_gated_assets(tmp_path, monkeypatch):
+    r = _immutable(tmp_path, monkeypatch)
+    name = "libtest.so"
+    packed = b"compressed"
+    row = {"sha256": capi_wheel.sha256_bytes(packed),
+           "members": [{"file": name, "sha256": "f" * 64}]}
+    files = {"mojolearn/lib/columns.json": json.dumps({"packs": [row]}).encode(),
+             "mojolearn/lib/test.pack": packed}
+    wheel = capi_wheel.write_wheel(r.rel, "mojolearn-core", VERSION, "test", files,
+                                   f"Name: mojolearn-core\nVersion: {VERSION}\nRequires-Dist: numpy>=1\n".encode(), "")
+    native = r.rel / "mojolearn-test.tar.gz"
+    native.write_bytes(b"native")
+    toolbox = r.rel / "mojolearn-test.mltbx"
+    toolbox.write_bytes(b"toolbox")
+    r.toolbox_assets = lambda: [toolbox]
+    r.state["gate_assets"] = {p.name: RC.sha256(p) for p in [wheel, native]}
+    sealed = []
+    r.seal_release = lambda tag, paths, hashes, title: sealed.append((tag, paths, hashes))
+    r.seal_candidate([])
+    tag, paths, hashes = sealed[0]
+    sbom = paths[-1]
+    assert tag == r.candidate_tag and sbom.name == f"mojolearn-{VERSION}.cdx.json"
+    assert hashes[sbom] == RC.sha256(sbom)
+    doc = json.loads(sbom.read_text())
+    assert COMMIT in doc["metadata"]["component"]["externalReferences"][0]["url"]
+    entries = {c["bom-ref"]: c for c in doc["components"]}
+    assert set(entries) == {wheel.name, native.name, toolbox.name}
+    assert entries[wheel.name]["properties"][0]["value"] == "numpy>=1"
+    assert any(c.get("components", [{}])[0].get("name") == name for c in entries[wheel.name]["components"])
+    r.state["gate_assets"] = dict(reversed(list(r.state["gate_assets"].items())))
+    r.seal_candidate([])
+    assert sealed[1][2][sbom] == hashes[sbom]
+    with pytest.raises(ValueError, match="version"):
+        RC.release_sbom.inventory("9.9.9", COMMIT, {wheel: hashes[wheel]})
