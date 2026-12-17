@@ -1638,3 +1638,12 @@ tests/native/random_stream_nested_check.mojo	ensemble/sabotage/seed_stream_bag_m
 # sampler-top-p-boundary: transformer/generation_sampling_f32.mojo:439 `sampling_find_unit` leaves the nucleus's boundary token out (p > limit), both columns: lm_pick (the decode program's sampled pick), the host loops' generation_pick_rows (CausalLM.generate, GenerationStream.read). Caught by generation_sampling_policy case B (top_p 0.5 over four equal logits keeps three ranks: position 0 picks 2, not 1)
 # C smoke: none (verify-generation's sampled parts move, identity.hf-causal-lm-stream.sampled)
 checks/native_tests/generation_sampling_policy.mojo	transformer/sabotage/sampler_top_p_boundary.patch
+# interp-nearest3d-scale: autograd/session_ops_resize.mojo _nearest3d takes align_corners' source scale for a 5-D
+# 'nearest' (both columns), so a doubled axis reads floor(o / 3) and not floor(o / 2); Session.interpolate. Caught by
+# tests/native/parity_c_session_check.mojo test_resize_pad (the 5-D 'nearest' values by hand), a LINKED driver.
+# C smoke: none
+tests/native/parity_c_session_check.mojo	autograd/sabotage/interp_nearest3d_scale.patch
+# loss-alias-copy-doubles: autograd/tape.mojo loss_terms / loss_reduced read one tensor given as prediction and target
+# through a copy that doubles it (both columns); Session.mse(x, x). Caught by checks/native_tests/session_admit_check.mojo
+# test_session_admit_mse_values (mse(x, x) 'none' and 'mean' are 0) and member case p3nn1_refusal_case.
+checks/native_tests/session_admit_check.mojo	autograd/sabotage/loss_alias_copy_doubles.patch

@@ -939,9 +939,9 @@ def _interpolate_kind(a: SessionArgs, k: Int) raises -> Int:
     if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
         return -1
     var n = a.count(k)
-    if n < 1 or n > 2:
-        raise Error("ValueError: interpolate: size and scale_factor take one or two values (inputs (N, C, L) or "
-                    + "(N, C, H, W); 5-D inputs have no kernel)")
+    if n < 1 or n > 3:
+        raise Error("ValueError: interpolate: size and scale_factor take one value per spatial axis (one to three: "
+                    + "inputs (N, C, L), (N, C, H, W) or (N, C, D, H, W))")
     return n
 
 
@@ -973,6 +973,7 @@ def _interpolate_words(a: SessionArgs) raises -> List[Int]:
     var size_kind = 0
     var s0 = 0
     var s1 = 0
+    var s2 = 0
     if not a.nil(1):
         if recompute == 1:
             raise Error("ValueError: interpolate: recompute_scale_factor needs scale_factor, not size")
@@ -980,17 +981,20 @@ def _interpolate_words(a: SessionArgs) raises -> List[Int]:
         if size_kind == -1:
             s0 = a.integer(1, "size", 1)
             s1 = s0
+            s2 = s0
         else:
             s0 = a.item(1, 0, "size", 1)
-            s1 = a.item(1, 1, "size", 1) if size_kind == 2 else s0
+            s1 = a.item(1, 1, "size", 1) if size_kind >= 2 else s0
+            s2 = a.item(1, 2, "size", 1) if size_kind == 3 else s1
     var scale_kind = 0 if a.nil(2) else _interpolate_kind(a, 2)
-    var words: List[Int] = [mode, align, recompute, size_kind, s0, s1, scale_kind]
+    # size2 last (a 5-D 'nearest''s third axis), after the seven words of before
+    var words: List[Int] = [mode, align, recompute, size_kind, s0, s1, scale_kind, s2]
     return words^
 
 
 def _interpolate_scales(a: SessionArgs) raises -> List[Float32]:
-    """`_interpolate_scales` (ops door:592)."""
-    var fs: List[Float32] = [Float32(0), Float32(0)]
+    """`_interpolate_scales` (ops door:592): [scale0, scale1, scale2] (scale2 a 5-D 'nearest''s third axis)."""
+    var fs: List[Float32] = [Float32(0), Float32(0), Float32(0)]
     if a.nil(2):
         return fs^
     var kind = a.kind(2)
@@ -998,10 +1002,13 @@ def _interpolate_scales(a: SessionArgs) raises -> List[Float32]:
     if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
         fs[0] = a.f32(2, "scale_factor")
         fs[1] = fs[0]
+        fs[2] = fs[0]
     else:
+        var n = a.count(2)
         fs[0] = Float32(a.real_item(2, 0, text))
-        fs[1] = Float32(a.real_item(2, 1, text)) if a.count(2) == 2 else fs[0]
-    if not (fs[0] > Float32(0)) or not (fs[1] > Float32(0)):
+        fs[1] = Float32(a.real_item(2, 1, text)) if n >= 2 else fs[0]
+        fs[2] = Float32(a.real_item(2, 2, text)) if n == 3 else fs[1]
+    if not (fs[0] > Float32(0)) or not (fs[1] > Float32(0)) or not (fs[2] > Float32(0)):
         raise Error("ValueError: interpolate: scale_factor must be positive")
     return fs^
 
@@ -2343,6 +2350,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         var scales = _interpolate_scales(a)
         fs.append(scales[0])
         fs.append(scales[1])
+        fs.append(scales[2])
     elif op == _SOP_PIXEL_SHUFFLE:
         code = OPS_PIXEL_SHUFFLE
         hs.append(a.integer(0, "input", 1))

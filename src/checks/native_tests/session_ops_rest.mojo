@@ -13,7 +13,10 @@ test_session_ops_rest_layers, 17 cases, each run twice on the same inputs:
       graph_instance_norm, nn_act_forward, nn_mha_forward with a packed parameter vector laid out as Sequential
       lays it, nn_pos_enc_forward, the losses' tape functions, nn_ctc.ctc_loss, the graph SSM scans) with the same
       seed, differentiated with ModelRules, Sequential's backward rules.
-  The output, every gradient and the running statistics must be the SAME WORDS. Cases: 0 batch_norm training with
+  The output, every gradient and the running statistics must be the SAME WORDS. The operands, integers and floats
+  of cases 6, 7, 10, 11 and 12 are built by the product's admission (session_op_admit.sor_admit) from the Python
+  arguments, so a new option's words follow without a count written here. Case 10's tape side is torch's class
+  loss as the Session composes it (the fold of -W logp over sum(W)), not Sequential's NLL layer. Cases: 0 batch_norm training with
   running statistics; 1 batch_norm eval; 2 group_norm (2 groups of 2); 3 instance_norm training with running
   statistics; 4 prelu per channel; 5 mish; 6 multi_head_attention self, causal, biases; 7 cross-attention with
   key_lengths (kdim 6, one row's last two keys masked); 8 positional_encoding; 9 smooth_l1_loss (beta 0.5); 10
@@ -42,7 +45,8 @@ from autograd.rankn_conv import rankn_batch_norm
 from autograd.nn_norms import graph_group_norm, graph_instance_norm
 from autograd.nn_activations import nn_act_forward, LAYER_PRELU, LAYER_MISH
 from autograd.nn_attention import nn_mha_forward, nn_pos_enc_forward
-from autograd.losses import smooth_l1, nll, kl_div, binary_cross_entropy_with_logits
+from autograd.losses import smooth_l1, kl_div, binary_cross_entropy_with_logits
+from autograd.nn_losses import LS_NLL
 from autograd.nn_ctc import ctc_loss, ctc_refuse_rows
 from autograd.embedding_ops import embedding_check_words
 from autograd.ssm_primitives import graph_selective_scan
@@ -51,6 +55,10 @@ from autograd.ssm_m3_primitives import graph_trapezoid_scan
 from autograd.session_ops_rest import (
     SOR_BATCH_NORM, SOR_GROUP_NORM, SOR_INSTANCE_NORM, SOR_PRELU, SOR_MISH, SOR_MHA, SOR_POS_ENC, SOR_SMOOTH_L1,
     SOR_NLL, SOR_KL_DIV, SOR_BCE_POS_WEIGHT, SOR_CTC, SOR_SELECTIVE_SCAN, SOR_SSD_SCAN, SOR_TRAPEZOID_SCAN,
+)
+from autograd.session_op_admit import SessionArgs, sor_admit
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
 )
 from core.cast_in import CastIn, CAST_KIND_SIGNED
 from sequence.ops import FP
@@ -98,6 +106,7 @@ struct _Case(Movable):
     var ints: List[Int]
     var fs: List[Float32]
     var scalar: Bool
+    var admit: Int     # a case whose words the product's admission builds (_admitted), 0 none: ints / fs as given
 
     def __init__(out self, name: String, code: Int, scalar: Bool):
         self.name = name
@@ -106,6 +115,7 @@ struct _Case(Movable):
         self.ints = List[Int]()
         self.fs = List[Float32]()
         self.scalar = scalar
+        self.admit = 0
 
     def add(mut self, var v: List[Float32], var dims: List[Int], kind: Int):
         self.ins.append(_In(v^, dims^, kind))
@@ -227,8 +237,7 @@ def _case(which: Int) raises -> _Case:
         c.add(_scaled(normal(16, 306), Float32(0.4)), wo^, _K_TRAIN)
         c.add(_scaled(normal(12, 406), Float32(0.1)), bi^, _K_TRAIN)
         c.add(_scaled(normal(4, 506), Float32(0.1)), bo^, _K_TRAIN)
-        c.ints = [2, 1, 1, 1, 0, 0, 0, 0, 0]
-        c.fs = [Float32(0)]
+        c.admit = which   # num_heads 2, is_causal, no dropout, training False (_admitted)
         return c^
     if which == 7:
         # cross-attention, kdim 6, key_lengths [5, 3]: [x, m, Wq, [Wk | Wv], out_proj, bq, [bk | bv], b_out, lengths]
@@ -252,8 +261,7 @@ def _case(which: Int) raises -> _Case:
         c.add(_scaled(normal(4, 807), Float32(0.1)), bo^, _K_TRAIN)
         var lens: List[Float32] = [Float32(5), Float32(3)]
         c.add(lens^, ld^, _K_FLOAT)
-        c.ints = [2, 0, 1, 0, 1, 0, 0, 0, 0]
-        c.fs = [Float32(0)]
+        c.admit = which   # num_heads 2, not causal, key_lengths, no dropout, training False (_admitted)
         return c^
     if which == 8:
         var c = _Case("positional_encoding", SOR_POS_ENC, False)
@@ -287,16 +295,15 @@ def _case(which: Int) raises -> _Case:
             var ids: List[Float32] = [Float32(2), Float32(0), Float32(2)]
             var idd: List[Int] = [3, 1]
             c.add(ids^, idd^, _K_IDS)
-            c.ints = [0]
+            c.admit = which   # weight None, ignore_index -100, 'mean' (_admitted)
         elif which == 11:
             var q: List[Float32] = [0.5, 0.25, 0.25, 0.0, 0.1, 0.2, 0.3, 0.4, 0.25, 0.25, 0.25, 0.25]
             c.add(q^, d^, _K_FLOAT)
-            c.ints = [2]
+            c.admit = which   # 'batchmean', log_target False (_admitted)
         else:
             var y: List[Float32] = [1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0]
             c.add(y^, d^, _K_FLOAT)
-            c.ints = [0]
-            c.fs = [Float32(2.5)]
+            c.admit = which   # weight None, 'mean', pos_weight 2.5 (_admitted)
         return c^
     if which == 13:
         # ctc_loss: (T 4, N 2, C 3); targets [[1, 1], [2, 0]], input lengths [4, 3], target lengths [2, 1]
@@ -395,6 +402,95 @@ def _read[E: Exec & Movable & Deinitable](mut s: OpsSession[E], h: Int) raises -
     return out^
 
 
+def _hv(h: Int) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(h), String(""))
+
+
+def _nv() -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _bv(b: Bool) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if b else 0.0, String(""))
+
+
+def _fv(x: Float64) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_FLOAT, x, String(""))
+
+
+def _tv(word: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, word.copy())
+
+
+def _pair(a: Int, b: Int) -> SchemaValue:
+    """A pair of tensor ids (the cross-attention weights' tuple form)."""
+    var v: List[Float64] = [Float64(a), Float64(b)]
+    return SchemaValue(v^)
+
+
+def _admitted(c: _Case, hs: List[Int], mut op_hs: List[Int], mut ints: List[Int], mut fs: List[Float32]) raises:
+    """The operands, integers and floats of case `c.admit` built by the product's own admission
+    (autograd/session_op_admit.mojo sor_admit) from the Python method's arguments in their order, so the case
+    follows the door's layout when an option is added. `hs` are the case's uploaded inputs in its listed order."""
+    var f = List[SchemaValue]()
+    var which = c.admit
+    if which == 6 or which == 7:
+        # (query, key, value, num_heads, in_proj_weight, in_proj_bias, out_proj_weight, out_proj_bias, key_lengths,
+        #  attn_mask, is_causal, dropout_p, training, seed, counter); the value is the key
+        f.append(_hv(hs[0]))
+        f.append(_hv(hs[1]))
+        f.append(_hv(hs[1]))
+        f.append(_hv(2))
+        if which == 6:
+            # [x, x, in_proj, out_proj, b_in, b_out]
+            f.append(_hv(hs[2]))
+            f.append(_hv(hs[4]))
+            f.append(_hv(hs[3]))
+            f.append(_hv(hs[5]))
+            f.append(_nv())
+        else:
+            # [x, m, Wq, [Wk | Wv], out_proj, bq, [bk | bv], b_out, lengths]
+            f.append(_pair(hs[2], hs[3]))
+            f.append(_pair(hs[5], hs[6]))
+            f.append(_hv(hs[4]))
+            f.append(_hv(hs[7]))
+            f.append(_hv(hs[8]))
+        f.append(_nv())
+        f.append(_bv(which == 6))
+        f.append(_fv(0.0))
+        f.append(_bv(False))
+        f.append(_hv(0))
+        f.append(_hv(0))
+    elif which == 10:
+        # nll_loss(input, target, weight, ignore_index, reduction)
+        f.append(_hv(hs[0]))
+        f.append(_hv(hs[1]))
+        f.append(_nv())
+        f.append(_hv(-100))
+        f.append(_tv("mean"))
+    elif which == 11:
+        # kl_div(input, target, reduction, log_target)
+        f.append(_hv(hs[0]))
+        f.append(_hv(hs[1]))
+        f.append(_tv("batchmean"))
+        f.append(_bv(False))
+    else:
+        # binary_cross_entropy_with_logits(input, target, weight, reduction, pos_weight)
+        f.append(_hv(hs[0]))
+        f.append(_hv(hs[1]))
+        f.append(_nv())
+        f.append(_tv("mean"))
+        f.append(_fv(2.5))
+    var a = SessionArgs(Int(f.unsafe_ptr()), len(f))
+    var code = sor_admit(1000 + c.code, a, op_hs, ints, fs)
+    _ = len(f)
+    require(code == c.code, c.name + ": the admission gave code " + String(code))
+    require(len(op_hs) == len(hs), c.name + ": the admission gave " + String(len(op_hs)) + " operands, the case "
+            + String(len(hs)))
+    for k in range(len(hs)):  # small-loop(case inputs)
+        require(op_hs[k] == hs[k], c.name + ": the admission's operand " + String(k) + " is not the case's")
+
+
 def _session_run[E: Exec & Movable & Deinitable, KIND: Int](rid: Int, c: _Case, seed: List[Float32]) raises -> _Res:
     var r = _Res()
     var s = ops_session[E, KIND](rid)
@@ -410,7 +506,15 @@ def _session_run[E: Exec & Movable & Deinitable, KIND: Int](rid: Int, c: _Case, 
             if k == _K_STATE:
                 s[].declare_state(h)
             hs.append(h)
-    var y = s[].op(c.code, hs, c.ints, c.fs)
+    var op_hs = hs.copy()
+    var ints = c.ints.copy()
+    var fs = c.fs.copy()
+    if c.admit != 0:
+        op_hs.clear()
+        ints.clear()
+        fs.clear()
+        _admitted(c, hs, op_hs, ints, fs)
+    var y = s[].op(c.code, op_hs, ints, fs)
     r.y = _read(s[], y)
     var loss = y
     if not c.scalar:
@@ -624,7 +728,12 @@ def _tape_run[E: Exec](mut ex: E, which: Int, c: _Case, seed: List[Float32]) rai
         if which == 9:
             loss = smooth_l1(tape, ex, p, t, Float32(0.5), 0)
         elif which == 10:
-            loss = nll(tape, ex, p, t, 0)
+            # Session.nll_loss is torch's class loss for every call (autograd/session_loss_options.mojo
+            # slo_class_loss): 'mean' = the fold of -W logp summed, divided by the kept rows' weights sum(W) (W the
+            # one-hot rows here). Sequential's NLL layer multiplies by 1 / rows inside its fold, a different body, so
+            # the words compared are those of that composition on the tape.
+            var summed = tape.loss_reduced(ex, p, t, LS_NLL, Float32(1), False, False)
+            loss = tape.divide(ex, summed, tape.sum(ex, t))
         elif which == 11:
             loss = kl_div(tape, ex, p, t, 2)
         else:

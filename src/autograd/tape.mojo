@@ -1980,8 +1980,14 @@ struct Tape(Movable):
         var b = self._nodes[b_at]
         if a.rows != b.rows or a.cols != b.cols:
             raise Error("loss target must have the prediction's shape")
+        var tgt = target
         if Int(a.value) == Int(b.value):
-            raise Error("loss prediction and target must be distinct tensors")
+            # one tensor as prediction and target (torch takes it: the loss and its gradient are 0): the target is
+            # read from a copy (scale by 1, exact), so the node's two operands have their own buffers and gradients;
+            # distinct operands, the only case before, take no added step
+            tgt = self.scale(ex, target, Float32(1))
+            b_at = self._use(ex, tgt)
+            b = self._nodes[b_at]
         var output = self._alloc(ex, a.rows * a.cols)
         var args = Args()
         args.p0 = a.value
@@ -1993,7 +1999,7 @@ struct Tape(Movable):
         var saved = Args()
         saved.i0 = kind
         saved.f0 = delta
-        return self._record(ex, output, a.rows, a.cols, LOSS_ELEM, [prediction, target], saved)
+        return self._record(ex, output, a.rows, a.cols, LOSS_ELEM, [prediction, tgt], saved)
 
     def loss_reduced[E: Exec](
         mut self, mut ex: E, prediction: Tensor, target: Tensor, kind: Int, delta: Float32 = 1,
@@ -2013,8 +2019,12 @@ struct Tape(Movable):
         var b = self._nodes[b_at]
         if a.rows != b.rows or a.cols != b.cols:
             raise Error("loss target must have the prediction's shape")
+        var tgt = target
         if Int(a.value) == Int(b.value):
-            raise Error("loss prediction and target must be distinct tensors")
+            # one tensor as prediction and target: read from a copy, as loss_terms
+            tgt = self.scale(ex, target, Float32(1))
+            b_at = self._use(ex, tgt)
+            b = self._nodes[b_at]
         var count = a.rows * a.cols
         # Tape.mean's factor (and losses.reduction_factor's)
         var factor = identical_div(Float32(1), Float32(a.rows if per_row else count)) if mean else Float32(1)
@@ -2031,7 +2041,7 @@ struct Tape(Movable):
         saved.i0 = kind
         saved.f0 = delta
         saved.f1 = factor
-        var out = self._record(ex, output, 1, 1, LOSS_REDUCED, [prediction, target], saved)
+        var out = self._record(ex, output, 1, 1, LOSS_REDUCED, [prediction, tgt], saved)
         if word:
             self._word_node = out._index
         return out

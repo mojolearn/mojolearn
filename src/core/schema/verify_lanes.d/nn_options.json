@@ -56,14 +56,14 @@
       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 12]}], "as": "$win"},
       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 4]}], "as": "$wo"},
       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 3], "data": [0.0, 0.0, 0.0, -0.5, 0.0, 0.0, 0.25, -1.0, 0.0]}], "as": "$m"},
-      {"method": "multi_head_attention", "values": [{"key": "query", "ref": "$q"}, {"key": "key", "ref": "$q"}, {"key": "value", "ref": "$q"}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "in_proj_weight", "ref": "$win"}, {"key": "out_proj_weight", "ref": "$wo"}, {"key": "attn_mask", "ref": "$m"}, {"key": "is_causal", "kind": "bool", "integer": 1}], "as": "$y", "digest": true}
+      {"method": "multi_head_attention", "values": [{"key": "query", "ref": "$q"}, {"key": "key", "ref": "$q"}, {"key": "value", "ref": "$q"}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "in_proj_weight", "ref": "$win"}, {"key": "in_proj_bias", "kind": "none"}, {"key": "out_proj_weight", "ref": "$wo"}, {"key": "out_proj_bias", "kind": "none"}, {"key": "attn_mask", "ref": "$m"}, {"key": "is_causal", "kind": "bool", "integer": 1}], "as": "$y", "digest": true}
     ]},
     {"lane": "identity.session-options.mha-value", "profile": "identity", "note": "self-attention multi_head_attention over q (1, 3, 4) ramp with two heads and a value tensor that is not the key (fixed words, the same shape), no bias; the output digested, then backward of its sum and the value's gradient digested.", "estimator": "Session", "construct": {"record": true}, "fit": false, "calls": [
       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "fill": "ramp", "shape": [1, 3, 4]}], "as": "$q"},
       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 3, 4], "data": [0.5, -1.0, 2.0, 0.25, 1.5, 0.75, -0.5, 1.0, -2.0, 0.125, 1.25, -0.75]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$v"},
       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 12]}], "as": "$win"},
       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 4]}], "as": "$wo"},
-      {"method": "multi_head_attention", "values": [{"key": "query", "ref": "$q"}, {"key": "key", "ref": "$q"}, {"key": "value", "ref": "$v"}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "in_proj_weight", "ref": "$win"}, {"key": "out_proj_weight", "ref": "$wo"}], "as": "$y", "digest": true},
+      {"method": "multi_head_attention", "values": [{"key": "query", "ref": "$q"}, {"key": "key", "ref": "$q"}, {"key": "value", "ref": "$v"}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "in_proj_weight", "ref": "$win"}, {"key": "in_proj_bias", "kind": "none"}, {"key": "out_proj_weight", "ref": "$wo"}, {"key": "out_proj_bias", "kind": "none"}], "as": "$y", "digest": true},
       {"method": "sum", "values": [{"key": "x", "ref": "$y"}], "as": "$l"},
       {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
       {"method": "grad", "values": [{"key": "h", "ref": "$v"}], "digest": true}

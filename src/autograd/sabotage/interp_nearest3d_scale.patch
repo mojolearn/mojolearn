@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_resize.mojo b/autograd/session_ops_resize.mojo
+index d77dc538dd..11b120453e 100644
+--- a/autograd/session_ops_resize.mojo
++++ b/autograd/session_ops_resize.mojo
+@@ -115,7 +115,7 @@ def _nearest3d[E: Exec](
+         if osize < 1:
+             raise Error("ValueError: interpolate: the output size must be positive")
+         outs[k] = osize
+-        scales[k] = up_scale(isize, osize, sf, False, True)
++        scales[k] = up_scale(isize, osize, sf, True, False)  # SABOTAGE: align_corners' scale for 'nearest'
+     return nn_upsample3d(tape, ex, x, outs[0], outs[1], outs[2], scales[0], scales[1], scales[2], False, False)
+ 
+ 
