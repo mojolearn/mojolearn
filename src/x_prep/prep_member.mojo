@@ -3605,8 +3605,8 @@ struct _EncWords(Movable):
 
 
 def _enc_words_refusal() -> Error:
-    return Error("member ABI: PREP_ENC_WORDS_GIVEN takes MEMBER_DST_ARENA, the kind's words and the per-call fitted "
-                 + "lists (core/prep_member.mojo, the flag's note)")
+    return Error("member ABI: an encoder call with given words takes the arena destination, the kind's words and the "
+                 + "per-call fitted lists (an internal error; please report it)")
 
 
 def _enc_words(slot: _Slot, call: _Call, inverse: Bool, width: Int) raises -> _EncWords:

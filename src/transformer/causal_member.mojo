@@ -1118,7 +1118,7 @@ def _new(call: _CallPtr) raises:
         raise Error("TypeError: GenerationStream is made by CausalLM.stream, stream_text or resume_generation")
     else:
         raise Error("NotImplementedError: mojolearn core C API: models." + lm_causal_kind_name(kind)
-                    + " is not served by the C library yet (core/schema/lm_causal.json c_pending)")
+                    + " is not available through the C functions yet")
     call[].state = _mint(slot^)
     if kind == LM_CAUSAL_KIND_CAUSAL_LM or kind == LM_CAUSAL_KIND_PARALLEL:
         var made = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))

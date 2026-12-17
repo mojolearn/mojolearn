@@ -358,15 +358,13 @@ def host_pca_full_validate(n_rows: Int, n_cols: Int, n_components: Int) raises:
         if n_components > n_rows:
             raise Error("full SVD n_components cannot exceed min(n_samples, n_features)")
         raise Error(
-            "pca_fit_full on the CPU: the wide route (n_rows < n_cols, the"
-            " transposed QR) has no CPU form, so a "
+            "PCA svd_solver='full' on the CPU: X with fewer rows than columns"
+            " is not implemented on the CPU, so a "
             + String(n_rows)
             + " x "
             + String(n_cols)
-            + " fit is refused by name on a CPU-only install rather than"
-            " computed by an arithmetic the CPU identity gate never measured."
-            " decomposition/host/pca_full_oracle.mojo carries the tall route"
-            " only; svd_solver='covariance_eigh' handles this shape on the CPU"
+            + " fit is refused; pass svd_solver='covariance_eigh', which"
+            " handles this shape on the CPU"
         )
 
 
