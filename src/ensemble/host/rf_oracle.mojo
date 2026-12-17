@@ -205,16 +205,14 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
     messages, plus this file's refusals by name."""
     if p.criterion == RF_MAE:
         raise Error(
-            "split_criterion=MAE is not supported by cuML either --"
-            " `validity_check` refuses it at decisiontree.cu:28 and"
-            " randomforest_common.pyx:147 raises NotImplementedError."
-            " There is no upstream MAE path to implement."
+            "split_criterion=MAE (absolute error) is not implemented;"
+            " pass another criterion"
         )
     if p.criterion < RF_GINI or (p.criterion > RF_CRITERION_END and p.criterion != RF_LOGRANK):
         raise Error(
             "split_criterion=" + String(p.criterion)
-            + " is not a CRITERION; algo_helper.h:10-18 enumerates 0"
-            " (GINI) through 7 (CRITERION_END)."
+            + " is not a criterion: the codes run from 0 (gini) to 7;"
+            " pass one of them"
         )
     if not (p.max_depth >= 0):
         raise Error("Invalid max depth " + String(p.max_depth))
@@ -1312,7 +1310,6 @@ def host_weight_cdf(weights: List[Float32], n_rows: Int) raises -> List[Float64]
     if total <= 0.0:
         raise Error(
             "sample_weight values must contain at least one positive value"
-            " (randomforest.cuh:93-95)"
         )
     var cdf = List[Float64](capacity=n_rows)
     var run = Float64(0.0)
@@ -1431,7 +1428,7 @@ def host_sampled_rows(
             rows.append(Int32(i - (i // n_rows) * n_rows))
         return rows^
     if n_rows <= 0:
-        raise Error("uniformInt: 'end' must be greater than 'start' (rng_impl.cuh:93)")
+        raise Error("random integers: 'end' must be greater than 'start'; got start=0 end=" + String(n_rows))
     var rng_seed = UInt64(Int(host_seed_tree(seed, tree_id)))
     var diff = Int32(n_rows).cast[DType.uint32]() - Int32(0).cast[DType.uint32]()
     for i in range(n_sampled):

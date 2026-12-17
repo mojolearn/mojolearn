@@ -2273,8 +2273,8 @@ struct _Foreign(Movable):
         if not self.own() and not column_forward_owned(self.library):
             raise Error("ValueError: mojolearn: the model bytes hold a nested estimator made by "
                 + column_forward_library_words(self.library) + ", which this " + member_route_column_name()
-                + " library cannot load it with: install that library beside this one (the build's "
-                + "tools/ops/capi_build.sh), or load the file where it is installed")
+                + " library cannot load it with: install that library of the same Mojolearn version beside "
+                + "this one, or load the file where it is installed")
 
 
 def _load_foreign_value(mut r: _Reader) raises -> Int:

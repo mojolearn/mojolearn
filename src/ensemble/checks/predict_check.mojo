@@ -97,7 +97,6 @@ from ensemble.decisiontree.decisiontree import (
     DecisionTree,
     DecisionTreeParams,
     TreeMetaDataNode,
-    get_tree_json,
     get_tree_summary_text,
 )
 from ensemble.flatnode import SparseTreeNode
@@ -1659,15 +1658,6 @@ def run_checks() raises:
         failures += 1
         print("  FAIL: split_criterion=MAE must be refused (decisiontree.cu:28)")
 
-    var json_refused = False
-    try:
-        _ = get_tree_json(tree_a)
-    except e:
-        json_refused = True
-    if not json_refused:
-        failures += 1
-        print("  FAIL: get_tree_json is NOT IMPLEMENTED and must raise")
-
     var fitp_refused = False
     try:
         var dp = clf.tree_params.copy()
@@ -1691,7 +1681,7 @@ def run_checks() raises:
 
     print(get_tree_summary_text(tree_a), end="")
     print_metrics(set_all_rf_metrics(CLASSIFICATION, 0.8, -1.0, -1.0, -1.0))
-    print("MAE refused, get_tree_json refused, training params honored")
+    print("MAE refused, training params honored")
 
     failures += arm_predict_proba()
     failures += arm_label_maps()

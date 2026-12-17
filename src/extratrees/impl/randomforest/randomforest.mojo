@@ -152,9 +152,9 @@ def resolve_n_sampled_rows(
         raise Error(
             "n_sampled_rows="
             + String(n_sampled_rows)
-            + " without bootstrap: the identity permutation (randomforest"
-            ".cuh:69) is n_rows wide. sklearn refuses max_samples without"
-            " bootstrap=True for the same reason (_forest.py:411)."
+            + " without bootstrap: without bootstrap every tree sees all"
+            " n_rows rows; pass bootstrap=True or max_samples=None, as"
+            " scikit-learn requires."
         )
     return n_rows
 

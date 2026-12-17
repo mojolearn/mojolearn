@@ -4549,8 +4549,8 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             return by_rows^
         if rule != SCHEMA_SIZE_BASE:
             raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " "
-                + MEMBER_NOT_SIZED_BEFORE_CALL + " (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
-                + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
+                + MEMBER_NOT_SIZED_BEFORE_CALL + " (its shape names a size the inputs do not give): pass its dst in "
+                + "the shape the C header documents for it, or read it as a RESULT")
         var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
         # [cols, dtype, member rows] reordered in place into [rows, cols, dtype] (lane care-spine: one list per sizing
         # call, the member's answer; a second list was built per call)

@@ -105,8 +105,7 @@ it is carried there.
 (b) `get_tree_text` / `get_tree_json` / `get_node_text` /
 `get_node_json` / `to_string_high_precision`
 (`decisiontree.cuh:69-152`, `decisiontree.cu:85-97`) are NOT IMPLEMENTED
-YET and `get_tree_json` below raises by name rather than emitting a
-tree.
+YET: no function emits a tree dump.
 WHY, and this is a priced refusal rather than laziness: their dumps
 exist to be DIFFED, and their whole value is
 `to_string_high_precision` (`decisiontree.cuh:69-82`), which sets
@@ -301,21 +300,15 @@ struct DecisionTreeParams(ImplicitlyCopyable, Movable):
         # (`randomforest_common.pyx:147-151`).
         if self.split_criterion == MAE:
             raise Error(
-                "split_criterion=MAE is not supported by cuML either --"
-                " `validity_check` refuses it at decisiontree.cu:28 and"
-                " randomforest_common.pyx:147 raises NotImplementedError."
-                " There is no upstream MAE path to implement."
+                "split_criterion=MAE (absolute error) is not implemented;"
+                " pass another criterion"
             )
         if self.split_criterion < GINI or self.split_criterion > CRITERION_END:
             raise Error(
                 "split_criterion="
                 + String(self.split_criterion)
-                + " is not a CRITERION; algo_helper.h:10-18 enumerates 0"
-                " (GINI) through 7 (CRITERION_END). Their Python layer"
-                " silently warns and substitutes CRITERION_END here"
-                " (randomforest_common.pyx:142-146); this implementation refuses"
-                " instead, because a substituted criterion is a"
-                " different model under the same name."
+                + " is not a criterion: the codes run from 0 (gini) to 7;"
+                " pass one of them"
             )
         self.validity_check()
 
@@ -453,24 +446,8 @@ def get_tree_summary_text[
     )
 
 
-def get_tree_json[dtype: DType](tree: TreeMetaDataNode[dtype]) raises -> String:
-    """`ML::DT::get_tree_json`, `decisiontree.cu:92-97`. NOT IMPLEMENTED YET.
-
-    Raises by name rather than emitting a tree whose thresholds would
-    not round-trip. DEVIATION 118b has the reason and the price.
-    """
-    _ = tree.num_outputs
-    raise Error(
-        "get_tree_json / get_tree_text / get_node_json / get_node_text /"
-        " to_string_high_precision (decisiontree.cuh:69-152,"
-        " decisiontree.cu:85-97) are NOT IMPLEMENTED YET. Their whole value is"
-        " to_string_high_precision's max_digits10 round-trip"
-        " (decisiontree.cuh:76-78), and Mojo's String(Float32) does not"
-        " round-trip -- so a dump written through it would disagree with"
-        " their file on roughly one threshold in two hundred and blame"
-        " the tree. Compare trees through SparseTreeNode.__eq__"
-        " (flatnode.h:59-64) and raw vector_leaf bits instead."
-    )
+# (Deleted 2026-12-16: `get_tree_json`, a stub that only raised, called by nothing but the check that it raised;
+# the tree dumps stay unimplemented, see the module note (b).)
 
 
 # ---------------------------------------------------------------------------
@@ -486,30 +463,8 @@ struct DecisionTree:
     greps against their tree.
     """
 
-    @staticmethod
-    def fit[dtype: DType](params: DecisionTreeParams) raises:
-        """`DecisionTree::fit`, `decisiontree.cuh:234-333`. NOT IMPLEMENTED.
-
-        Their body does two things: resolve `CRITERION_END` to GINI/MSE
-        (`:251-256`) and dispatch to one of four `Builder<ObjectiveT>`
-        instantiations (`:259-332`). BOTH now live elsewhere in this implementation
-        -- the resolution in `Builder`'s constructor, the dispatch in the
-        `O` a caller picks -- so this single-tree entry point has nothing
-        left of its own and no callers.
-
-        IT RAISES RATHER THAN RETURNING. This docstring used to say it
-        raised while the body was `params.check_fit_supported()`, which is
-        `pass`: it accepted every call and silently did nothing. A door
-        that is not wired has to say so, because a caller cannot tell a
-        successful no-op from a successful fit.
-        """
-        raise Error(
-            "DecisionTree.fit is not implemented: fit a one-tree forest through"
-            " ensemble.randomforest.fit_forest instead. Their"
-            " decisiontree.cuh:251-256 criterion resolution lives in"
-            " Builder's constructor and their :259-332 objective dispatch"
-            " is the type parameter O."
-        )
+    # (Deleted 2026-12-16: `DecisionTree.fit`, a stub that only raised and had no caller; a tree is fitted as a
+    # one-tree forest through ensemble.randomforest.fit_forest.)
 
     @staticmethod
     def predict[

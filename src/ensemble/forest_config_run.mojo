@@ -225,22 +225,10 @@ def forest_target_check(config: ForestConfig, finite: Bool, lowest: Float64, hig
     var need = forest_target_need(config)
     if need == FOREST_TARGET_POISSON:
         if not finite or lowest < 0.0 or not highest > 0.0:
-            if not config.et:
-                raise Error("criterion='poisson' requires y >= 0 with a positive"
-                            + " sum: PoissonGain returns -max() for a non-positive"
-                            + " label sum (objectives.cuh:251-253), which would fit"
-                            + " a stump silently")
-            raise Error("criterion='poisson' requires y >= 0 with a positive sum: the"
-                        + " Poisson gain is -max() for a non-positive label sum"
-                        + " (objectives.cuh:251-253), which would fit a stump silently")
+            raise Error("criterion='poisson' requires y >= 0 with a positive sum: pass finite,"
+                        + " non-negative targets with at least one positive value, or another criterion")
     elif need == FOREST_TARGET_POSITIVE:
         if not finite or lowest <= 0.0:
             var name = String("'gamma'") if config.target_code == config.gamma else String("'inverse_gaussian'")
-            if not config.et:
-                raise Error("criterion=" + name + " requires y > 0: its"
-                            + " gain returns -max() for a non-positive label sum"
-                            + " (objectives.cuh:279-281, :306-308), which would fit"
-                            + " a stump silently")
-            raise Error("criterion=" + name + " requires y > 0: its gain is"
-                        + " -max() for a non-positive label sum, which would fit a stump"
-                        + " silently")
+            raise Error("criterion=" + name + " requires y > 0: pass finite, strictly positive"
+                        + " targets, or another criterion")

@@ -804,10 +804,8 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
         raise Error("AttributeError: 'IterativeImputer' object has no attribute '" + name + "'")
     var steps = seam_meta_iterimp_steps(entry[].state)  # once per attribute read
     if not steps.member:
-        raise Error(_PENDING + "IterativeImputer.imputation_sequence_ of the built-in estimator is not handed out as "
-            + "states yet (owed: a BayesianRidge state per step made from the ridge's fitted vectors in the kept run "
-            + "words, core/meta_iterimp_owner.mojo `seq_coef` / `seq_inter`, by the linear member's IMPORT); give "
-            + "estimator=BayesianRidge() to read the steps")
+        raise Error(_PENDING + "IterativeImputer.imputation_sequence_ of the built-in estimator is not available "
+            + "through the C functions; give estimator=BayesianRidge() to read the steps")
     if len(record.nested_index) < 1:
         raise Error("RuntimeError: mojolearn core C API: the IterativeImputer's record holds no nested estimator")
     var handles = List[Int]()

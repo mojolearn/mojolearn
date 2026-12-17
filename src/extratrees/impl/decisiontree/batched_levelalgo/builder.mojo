@@ -1060,11 +1060,11 @@ def set_leaf_predictions_classification_host(
     var n_nodes = tree.num_nodes()
     if len(node_instances) != n_nodes:
         raise Error(
-            "SetLeafPredictions: "
+            "mojolearn: internal error in the tree build: "
             + String(n_nodes)
             + " nodes but "
             + String(len(node_instances))
-            + " instance ranges -- builder.cuh:562-563 asserts these are equal"
+            + " instance ranges; please report it"
         )
     var k = Int(tree.num_outputs)
 
@@ -1115,11 +1115,11 @@ def set_leaf_predictions_regression_host(
     var n_nodes = tree.num_nodes()
     if len(node_instances) != n_nodes:
         raise Error(
-            "SetLeafPredictions: "
+            "mojolearn: internal error in the tree build: "
             + String(n_nodes)
             + " nodes but "
             + String(len(node_instances))
-            + " instance ranges -- builder.cuh:562-563 asserts these are equal"
+            + " instance ranges; please report it"
         )
     var k = Int(tree.num_outputs)
     if k != 1:
@@ -8026,8 +8026,8 @@ def train_forest_classification_device_timed(
         raise Error(
             "n_sampled_rows="
             + String(n_sampled_rows)
-            + " without bootstrap: the identity permutation is n_rows wide"
-            " (randomforest.cuh:69)"
+            + " without bootstrap: without bootstrap every tree sees all"
+            " n_rows rows; pass bootstrap=True or max_samples=None"
         )
     var group_cap = row_slot_cap // Int(slot_rows)
     if group_cap < 1:
@@ -9169,8 +9169,8 @@ def train_forest_regression_device_timed(
         raise Error(
             "n_sampled_rows="
             + String(n_sampled_rows)
-            + " without bootstrap: the identity permutation is n_rows wide"
-            " (randomforest.cuh:69)"
+            + " without bootstrap: without bootstrap every tree sees all"
+            " n_rows rows; pass bootstrap=True or max_samples=None"
         )
     var group_cap = row_slot_cap // Int(slot_rows)
     if group_cap < 1:

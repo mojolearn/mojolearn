@@ -1132,10 +1132,10 @@ struct RandomForest[dtype: DType, label_dtype: DType](
         var num_outputs = Int(forest.trees[0].num_outputs)
         if num_outputs < 1:
             raise Error(
-                "forest.trees[0].num_outputs is "
+                "mojolearn: internal error in the forest predict: the first tree has "
                 + String(num_outputs)
-                + "; randomforest.cuh:403 sizes every row's prediction"
-                " buffer from it, so it must be >= 1"
+                + " outputs, and every row's prediction is sized from it, so it"
+                " must be >= 1; please report it"
             )
         # `randomforest.cuh:404` -- the loop bound is rf_params.n_trees,
         # NOT trees.size(). If a caller hands in a forest with fewer
@@ -1144,11 +1144,11 @@ struct RandomForest[dtype: DType, label_dtype: DType](
         var n_trees = Int(self.rf_params.n_trees)
         if len(forest.trees) < n_trees:
             raise Error(
-                "rf_params.n_trees is "
+                "mojolearn: internal error in the forest predict: n_trees is "
                 + String(n_trees)
                 + " but the forest holds "
                 + String(len(forest.trees))
-                + " trees; randomforest.cuh:404 loops to n_trees"
+                + " trees; please report it"
             )
 
         for row_id in range(n_rows):
@@ -2429,7 +2429,7 @@ struct RowSampler(Movable):
         if Int(st[2]) == 0:
             raise Error(
                 "sample_weight values must contain at least one positive"
-                " value (randomforest.cuh:93-95)"
+                " value"
             )
         self.n_selected = min(Int(st[2]), self.n_sampled_rows)
         self.kept_rows = Optional(kept^)
@@ -2621,7 +2621,7 @@ struct RowSampler(Movable):
             if self.n_selected <= 0:
                 raise Error(
                     "sample_weight values must contain at least one"
-                    " positive value (randomforest.cuh:94)"
+                    " positive value"
                 )
             if not self.kept_rows:
                 raise Error("weighted rows need prepare_weights first")

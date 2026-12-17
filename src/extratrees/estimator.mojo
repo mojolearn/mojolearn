@@ -385,8 +385,8 @@ def refuse_unported(config: ExtraTreesConfig) raises:
         )
     if config.max_samples != 0 and not config.bootstrap:
         raise Error(
-            "max_samples applies only when bootstrap=True; sklearn itself"
-            " raises for this combination (_forest.py:411-416)."
+            "max_samples applies only when bootstrap=True; pass bootstrap=True"
+            " or max_samples=None, as scikit-learn requires."
         )
     if config.max_samples < 0:
         raise Error(

@@ -29,7 +29,7 @@ pieces of a concatenation across lines; comments, docstrings and `comptime asser
 string under a schema key ending in `text` / `texts` or named `refused` / `refusal` in src/core/schema/**/*.json, may
 not hold: a record number (DEVIATION n), an IDENTITY_PATHS row, an agent task word ("lane"), RUN OWED, TODO,
 "audit", a date (YYYY-MM-DD), a rung number, or a source file name: a name ending in .mojo, .py, .pyx, .cu, .cuh,
-.cpp, .hpp, .rs, .tsv or .md (`knn.mojo`, `arima.pyx:310`, `NOT_IMPLEMENTED.tsv`), or a path with a slash to a file or
+.cpp, .hpp, .h, .rs, .tsv or .md (`knn.mojo`, `arima.pyx:310`, `NOT_IMPLEMENTED.tsv`), or a path with a slash to a file or
 directory of the checkout, read from the checkout or its src/ (`neighbors/impl/ball_cover/`, `tools/ops/capi_units.json`;
 `n_samples/n_features` names nothing and is kept). Check and test programs (a path through checks/ or tests/, or any
 module with a `def main(`: a library module has none) are read by their authors, not by users, and are not scanned.
@@ -679,7 +679,7 @@ WORDS_RE = re.compile(r"\bDEVIATIONS?\b|IDENTITY_PATHS|\b[Ll]anes?\b|RUN OWED|\b
                       r"\b20\d\d-\d\d-\d\d\b|\brung \d")
 _LANE_RE = re.compile(r"^[Ll]anes?$")
 #: a source file name (THE ERROR WORDS): a name with one of the source extensions, alone or at the end of a path
-FILE_RE = re.compile(r"(?<![\w./-])[\w./-]*\w\.(?:mojo|py|pyx|cu|cuh|cpp|hpp|rs|tsv|md)\b")
+FILE_RE = re.compile(r"(?<![\w./-])[\w./-]*\w\.(?:mojo|py|pyx|cu|cuh|cpp|hpp|h|rs|tsv|md)\b")
 #: a path with a slash: refused when it names a file or directory of the checkout (`_path_hits`)
 _PATH_RE = re.compile(r"(?<![\w./-])[A-Za-z_][\w.-]*(?:/[\w.-]+)+/?")
 #: the schema keys whose strings a user reads as a refusal (a key ending in text / texts, or refused / refusal)
