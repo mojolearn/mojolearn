@@ -472,7 +472,7 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         # audit p3-e1d SHARED NEED 4: a C IterativeImputer state runs its owner entry (core/meta_iterimp_owner.mojo),
         # not ensemble_member_v2, so the library check below would call it "made by another core library"
         raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer is not taken as a nested "
-            + "estimator in the C path (c_pending: no META kind admits a transform-only member)")
+            + "estimator through the C functions: no meta-estimator takes a transform-only member")
     # A SEARCH as a nested estimator, of EVERY kind (lane w22-meta, THE NESTED SEARCH RENEW; lane w4-core-owed served
     # it for an RFE only and refused it elsewhere): its state's plan is the one its LAST fit (or its construction)
     # minted; the clone made here carries that plan for the outer admission's reading (mask, type, a dotted getter's

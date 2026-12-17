@@ -874,7 +874,7 @@ def _joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
     var cols = y.cols
     if y.dtype == MEMBER_LABELS_TEXT:
         raise Error("NotImplementedError: mojolearn core C API: " + name + " takes TEXT labels as one column (the C "
-                    + "call's TEXT y is y_rows labels x 1); a 2-D TEXT y is c_pending")
+                    + "call's TEXT y is y_rows labels x 1); a 2-D TEXT y is not supported yet, so pass one column")
     var rows_text = List[String](length=n, fill=String(""))
     var at = Int(rows_text.unsafe_ptr())
     var data = y.data
@@ -914,7 +914,7 @@ def _joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
         if pending[t] != 0:
             raise Error("NotImplementedError: mojolearn core C API: " + name + " stratifies a 2-D float32 y on "
                         + "NumPy's float32 str of each value, which the core prints for whole values below 2**24 "
-                        + "only (c_pending); pass y as float64")
+                        + "only; pass y as float64")
     var coded = msel_joined_row_codes(rows_text)
     _ = len(rows_text)  # written through its address by the workers above
     return coded^

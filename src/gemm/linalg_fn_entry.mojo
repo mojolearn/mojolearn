@@ -333,8 +333,8 @@ def _profile_dtype_refuse(name: String, dtype: Int) raises:
     2026-12-12: R's doubles reach every float32-profile function as they reach matmul)."""
     if dtype != MEMBER_F32:
         raise Error("TypeError: mojolearn.linalg: " + name + " has dtype " + linalg_fn_dtype_name(dtype) + ", and "
-            + "only float32 is in this profile (" + String(LINALG_FN_PROFILE) + "; contract section 1 "
-            + "makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16 and TF32). A float64 array is "
+            + "only float32 is in this profile (" + String(LINALG_FN_PROFILE) + "; FP16, BF16 and TF32 are "
+            + "excluded). A float64 array is "
             + "cast to float32 once; convert any other dtype yourself with np.asarray(" + name
             + ", dtype=np.float32) if that is what you want.")
 
@@ -345,7 +345,7 @@ def _operand(name: String, dtype: Int, shape: List[Int]) raises:
     _profile_dtype_refuse(name, dtype)
     if len(shape) != 2:
         raise Error("mojolearn.linalg: " + name + " must be 2-D, got " + String(len(shape)) + "-D shape "
-            + shape_text(shape) + ". A vector product is OP_NT at n == 1 (contract 0.1); "
+            + shape_text(shape) + ". A vector product is OP_NT at n == 1; "
             + "pass it as a 2-D array of shape (n, k) or (k, 1).")
     if linalg_fn_count(shape) == 0:
         raise Error("mojolearn.linalg: " + name + " has shape " + shape_text(shape) + " and no elements. "
@@ -629,8 +629,8 @@ def _transposed_op(ta: Bool, tb: Bool) raises -> Int:
     """`lin_matmul_op` (:401-415): the GEMM op of matmul's two flags, the both-transposed refusal in its words."""
     if ta and tb:
         raise Error("mojolearn.linalg.matmul: transpose_a=True with transpose_b=True "
-            + "is refused. " + String(LINALG_FN_PROFILE) + " has exactly three operations (contract "
-            + "section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of "
+            + "is refused. " + String(LINALG_FN_PROFILE) + " has exactly three operations "
+            + "(OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of "
             + "them. This function will not materialize a transpose to fake a "
             + "fourth. If you want it, write the identity yourself:\n"
             + "    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\n"
@@ -685,7 +685,7 @@ def _matmul(a: _IntP, q: _IntP) raises:
             + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(linalg_fn_shape(a, 0))
             + ", b.shape=" + shape_text(linalg_fn_shape(a, 1)) + ", transpose_a=" + _bool_text(ta) + ", "
             + "transpose_b=" + _bool_text(tb) + "). The row-major shapes for each "
-            + "op are in this function's table and in contract section 0.1.")
+            + "op are in this function's documentation.")
     if not a[LINALG_FN_OUT0]:
         _layout()
     _gemm_call(lin, LIN_OP_GEMM, a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], m, n, k, op)

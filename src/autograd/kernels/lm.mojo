@@ -188,7 +188,7 @@ def identical_ce_backward_into(
         return
     if cfg.reduction == REDUCTION_NONE:
         raise Error(
-            String("ce: REDUCTION_NONE has no backward (contract section 11)")
+            String("cross entropy: reduction 'none' has no backward; ask for a gradient with reduction 'sum' or 'mean'")
         )
     var vocab = cfg.vocab
     var cells = n_rows * vocab

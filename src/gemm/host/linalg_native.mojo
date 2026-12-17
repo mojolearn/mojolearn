@@ -43,14 +43,13 @@ def gemm_native(
     var op = params[3]
     if m <= 0 or n <= 0 or k <= 0:
         raise Error(
-            "identical_gemm_host: m, n and k must all be positive, got m="
+            "matrix product: m, n and k must all be positive, got m="
             + String(m) + " n=" + String(n) + " k=" + String(k)
-            + " (contract section 8 specifies the degenerate shapes; this"
-            " surface has no gate on them and refuses rather than guesses)"
+            + "; empty shapes are refused rather than guessed"
         )
     if op != OP_NN and op != OP_NT and op != OP_TN:
         raise Error(
-            "identical_gemm_host: op must be 0 (OP_NN), 1 (OP_NT) or 2"
+            "matrix product: op must be 0 (OP_NN), 1 (OP_NT) or 2"
             " (OP_TN), got " + String(op)
         )
     if (

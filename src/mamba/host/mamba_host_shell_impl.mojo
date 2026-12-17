@@ -153,8 +153,8 @@ def _mamba2_run(a: List[Int], b: Int, l: Int, dm: Int, q0: Int, dt_lo: Float32, 
             + "), got "
             + String(q0)
             + "; the open-chunk buffer holds at most CHUNK_SIZE - 1 rows"
-            " between calls (contract section 5), so the two sides of this"
-            " boundary disagree about the state"
+            " between calls, so the two sides of this boundary disagree about"
+            " the state (an internal error; please report it)"
         )
     if b <= 0 or l <= 0:
         raise Error("mamba2: B and L must be positive")

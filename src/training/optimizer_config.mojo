@@ -43,7 +43,7 @@ struct OptimizerConstructorConfig(Copyable, ImplicitlyCopyable, Movable):
 def optimizer_validate_accumulation(kind: Int, accumulation: Int) raises:
     if accumulation < 1 or (accumulation & (accumulation - 1)) != 0:
         var name = String("SGD") if kind == 0 else (String("Adam") if kind == 1 else String("AdamW"))
-        raise Error("ValueError: mojolearn." + name + ": accumulation_steps must be a power of two >= 1 (optimizer contract clause 9.2 condition 4)")
+        raise Error("ValueError: mojolearn." + name + ": accumulation_steps must be a power of two >= 1")
 
 
 def optimizer_validate_nesterov_momentum(momentum: Float64) raises:

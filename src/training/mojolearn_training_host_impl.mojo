@@ -64,7 +64,7 @@ def _host_offsets(offsets_ptr: MutPointer[Int32, MutUntrackedOrigin], n_tensors:
             String("mojolearn training: offsets[0] is ")
             + String(offsets[0])
             + String(", must be 0 (offsets index the flat buffer from its")
-            + String(" first element; optimizer contract 3.3)")
+            + String(" first element)")
         )
     for j in range(n_tensors):
         var count = offsets[j + 1] - offsets[j]

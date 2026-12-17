@@ -64,10 +64,10 @@ def gemm_dev_native(c_h: Int, a_h: Int, b_h: Int, params: List[Int]) raises -> I
     var k = params[2]
     var op = params[3]
     if m <= 0 or n <= 0 or k <= 0:
-        raise Error("identical_gemm_host: m, n and k must all be positive, got m=" + String(m) + " n=" + String(n)
-                    + " k=" + String(k))
+        raise Error("matrix product: m, n and k must all be positive, got m=" + String(m) + " n=" + String(n)
+                    + " k=" + String(k) + "; empty shapes are refused rather than guessed")
     if op != OP_NN and op != OP_NT and op != OP_TN:
-        raise Error("identical_gemm_host: op must be 0 (OP_NN), 1 (OP_NT) or 2 (OP_TN), got " + String(op))
+        raise Error("matrix product: op must be 0 (OP_NN), 1 (OP_NT) or 2 (OP_TN), got " + String(op))
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var a = train_dev_view(ctx, a_h, m * k, "a")
     var b = train_dev_view(ctx, b_h, n * k, "b")
