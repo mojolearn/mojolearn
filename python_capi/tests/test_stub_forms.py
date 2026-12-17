@@ -1124,12 +1124,12 @@ def test_an_iterator_is_never_consumed_where_no_array_is_taken():
     assert next(values) == 1
     for admitted in (values, range(2), {1: object(), 2: object()}):
         named = rt._pack(rt._Named(), b"k", admitted, "array")
-        assert named.kinds == [rt._VALUE["tuple"]] and named.integers == [2]
+        assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED] and named.integers == [2]
     for kind in (lambda: iter([0, 1, 2]), lambda: iter((0, 1, 2)), lambda: iter(range(3)), lambda: reversed([2, 1, 0]),
                  lambda: range(3), lambda: OrderedDict.fromkeys([0, 1, 2]), lambda: defaultdict(None, dict.fromkeys(
                      [0, 1, 2]))):
         named = rt._pack(rt._Named(), b"preference", kind(), "array")
-        assert named.kinds == [rt._VALUE["tuple"]] and named.integers == [3]
+        assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED] and named.integers == [3]
 
 
 def test_a_dict_key_is_never_compared_through_its_hooks(monkeypatch):
@@ -3565,7 +3565,7 @@ def test_a_tuple_of_ints_is_sent_as_ints():
     Sequential(input_shape=(3, 1)), reshape((2, 8)) and permute((1, 0)) were refused (2026-12-17)."""
     for given in ((3, 1), [3, 1], (-1,)):
         named = rt._pack(rt._Named(), b"k", given, "")
-        assert named.kinds[0] & 255 == rt._VALUE["integers"], given
+        assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED], given
     for given in ((3.0, 1.0), (3, 1.0), (1 << 70, 1)):
         named = rt._pack(rt._Named(), b"k", given, "")
         assert named.kinds == [rt._VALUE["tuple"]], given

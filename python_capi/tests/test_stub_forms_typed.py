@@ -86,7 +86,7 @@ FUNCTION_CASES = [
     ('linalg', 'dequantize_int15', 'linalg.dequantize_int15', (('hi', 2, 0), ('lo', 2, 10), ('exponents', 1, 20)), (), (), (('function linalg.dequantize_int15', ()), ('array hi', ('rank=2', 'shape=2x2', 'sum=10')), ('array lo', ('rank=2', 'shape=2x2', 'sum=50')), ('array exponents', ('rank=1', 'shape=3', 'sum=66')))),
     ('linalg', 'svd', 'linalg.svd', (('a', 2, 0),), (), (('full_matrices', 'bool', False),), (('function linalg.svd', ()), ('array a', ('rank=2', 'shape=2x2', 'sum=10')), ('value full_matrices', ('kind=BOOL', 'number=0')))),
     ('linalg', 'expm_multiply', 'linalg.expm_multiply', (('A', 1, 0), ('B', 1, 10)), (('u', 1, 20),), (('start', 'float', 0.5), ('num', 'int', 2), ('endpoint', 'bool', True)), (('function linalg.expm_multiply', ()), ('array A', ('rank=1', 'shape=3', 'sum=6')), ('array B', ('rank=1', 'shape=3', 'sum=36')), ('array u', ('rank=1', 'shape=3', 'sum=66')), ('value start', ('kind=FLOAT', 'number=0.5')), ('value num', ('kind=INT', 'integer=2')), ('value endpoint', ('kind=BOOL', 'number=1')))),
-    ('models.tokenizer', 'pretokenize', 'models.tokenizer.pretokenize', (('data', 1, 0),), (), (('pattern', 'str', 'gpt2'),), (('function models.tokenizer.pretokenize', ()), ('array data', ('rank=1', 'shape=3', 'sum=6')), ('value pattern', ('kind=TEXT', 'text=gpt2')))),
+    ('models.tokenizer', 'pretokenize', 'models.tokenizer.pretokenize', (('data', 'bytes', 0),), (), (('pattern', 'str', 'gpt2'),), (('function models.tokenizer.pretokenize', ()), ('array data', ('rank=1', 'shape=3', 'sum=6')), ('value pattern', ('kind=TEXT', 'text=gpt2')))),
 ]
 
 #: (class name, values [(name, kind, value)], expected record lines)
@@ -144,6 +144,8 @@ def _last_call():
 
 def _array(rank, offset):
     # (expected_calls.json "array_data": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)
+    if rank == "bytes":
+        return bytes([1 + offset, 2 + offset, 3 + offset])
     return (np.array([[1.0, 2.0], [3.0, 4.0]]) if rank == 2 else np.array([1.0, 2.0, 3.0])) + offset
 
 

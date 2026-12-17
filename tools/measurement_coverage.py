@@ -164,7 +164,12 @@ NOT_MEASURED = (
     # the inventory's operations (logits / loss / next-token methods), so the runtime inventory lists no *Inference
     # name and the row was dead; API_NOT_MEASURED keeps its reason for --api)
     # (the `mojolearn.Host*` row left 2026-12-17: HostForest and HostGBDT were deleted; one name per feature)
-    ("mojolearn.host_*", "CPU host binding; the board never times a CPU route (AGENTS.md)"),
+    # (the `mojolearn.host_*` row left 2026-12-17 too: no public name matches it)
+    ("mojolearn.Host*Scaler", "a scaler on the CPU; the board never times a CPU route (AGENTS.md)"),
+    ("mojolearn.*.from_arrays", "makes a model from its saved arrays: loading, no fit or predict to race"),
+    ("mojolearn.*.from_text", "makes a model from its text: loading, no fit or predict to race"),
+    ("mojolearn.SmallByteLanguageModelTrainer.for_inference*", "makes a model from trained parameters: loading, no fit "
+                                                                "or predict to race"),
     # no peer library implements it
     ("mojolearn.resample.monte_carlo_integrate", "no pinned library has a plain seeded Monte Carlo integrator "
                                                  "(scipy.integrate.qmc_quad is quasi-Monte Carlo); "

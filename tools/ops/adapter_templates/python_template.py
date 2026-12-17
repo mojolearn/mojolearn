@@ -3839,8 +3839,10 @@ def forms_typed_py(plans):
            "FUNCTION_CASES = ["]
     for c in cases["functions"]:
         f = paths[c["path"]]
-        pos = tuple((n, r, c["offsets"][n]) for n, form, r in c["arrays"] if form == "positional")
-        kws = tuple((n, r, c["offsets"][n]) for n, form, r in c["arrays"] if form == "keyword")
+        # (an argument the adapter takes as raw bytes, `_as_bytes`, is given the same numbers as bytes)
+        raw = {a["name"] for a in f["arrays"] if a.get("as_bytes")}
+        pos = tuple((n, "bytes" if n in raw else r, c["offsets"][n]) for n, form, r in c["arrays"] if form == "positional")
+        kws = tuple((n, "bytes" if n in raw else r, c["offsets"][n]) for n, form, r in c["arrays"] if form == "keyword")
         vals = tuple((n, k, v) for n, k, v, _r in c["values"])
         expect = tuple((h, tuple(p)) for h, p in c["expect"])
         out.append("    (%r, %r, %r, %r, %r, %r, %r)," % (f["module"], f["name"], c["path"], pos, kws, vals, expect))
@@ -3861,6 +3863,7 @@ def forms_typed_py(plans):
             '    return buf.raw[:n.value].decode("utf-8")', "", "",
             "def _array(rank, offset):",
             "    # (expected_calls.json \"array_data\": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+            '    if rank == "bytes":', "        return bytes([1 + offset, 2 + offset, 3 + offset])",
             "    return (np.array([[1.0, 2.0], [3.0, 4.0]]) if rank == 2 else np.array([1.0, 2.0, 3.0])) + offset", "", "",
             "def _check(record, expect):",
             "    # every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json",

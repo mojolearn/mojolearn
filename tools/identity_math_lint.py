@@ -31,7 +31,7 @@ The power operator `**` whose exponent is not proved integer (lane parity-api, 2
 
 WHERE IT RUNS (lane mathlint, 2026-12-09): `tools/ops/merge_checks.sh` (check `mathlint`) at every merge, the light-checks
 workflow (.github/workflows/light-checks.yml), and tools/prebuild_check.py's `audits` part; its test is
-tools/tests/test_identity_math_lint.py. Sources are the tracked .mojo files, those under src/ (the Mojo import root)
+tools/tests/test_identity_math_lint_aliases.py. Sources are the tracked .mojo files, those under src/ (the Mojo import root)
 named import-root-relative (`core/x.mojo`), as the allow list writes them.
 
 THE MODE POLICY TABLE (checks/mode_policy.mojo, 2026-11-19). The seams of checks/numerics.mojo keep the stdlib under
