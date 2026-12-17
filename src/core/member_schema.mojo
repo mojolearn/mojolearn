@@ -1266,6 +1266,11 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             b_text = "TypeError: {estimator}: " + p.name + " takes no bytes values"
         _ = _refuse(validate, schema_format_at(b_text, value, e, finals, at))
         return _Read(False, False, value^)
+    if (value.kind == _VALUE_TREE and len(value.exact) == 2 and (Int(value.exact[0]) & 255) == SCHEMA_VALUE_TEXT
+            and p.reads != SCHEMA_IGNORED):
+        # a text holding a NUL character (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): no setting takes one
+        _ = _refuse(validate, "ValueError: " + e.name + ": " + p.name + " holds a NUL character")
+        return _Read(False, False, value^)
     if p.one_text and value.kind == SCHEMA_VALUE_TEXT and len(value.texts) > 0:
         # lane w8-core (schema "one_text"): a list / tuple of str (a TEXTS value) where ONE str is taken: refused in the
         # param's tuple kind words (Python's isinstance(name, str) refuses ('fp32_v1',)), else in words; one Bool test

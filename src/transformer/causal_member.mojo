@@ -456,6 +456,8 @@ struct LmCall(Movable):
     def text(self, i: Int, what: String) raises -> String:
         var p = self.borrow(i)  # read in place: one copy of the text, not of the whole value and then a field move
         if p[].kind != SCHEMA_VALUE_TEXT:
+            if p[].kind == _VALUE_TREE and len(p[].exact) == 2 and (Int(p[].exact[0]) & 255) == SCHEMA_VALUE_TEXT:
+                raise Error("ValueError: " + what + " holds a NUL character")
             raise Error("TypeError: model metadata requires an exact string (" + what + ")")
         return p[].text.copy()
 
@@ -2096,7 +2098,9 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if query == LM_T_DECODE:
         var errors = v.text(0, "errors")
         var out = hf_tok_decode(t[], _ids_array(v, 0), errors)
-        v.put(_json_field(String("text"), out^))
+        # (the one TEXT value itself: a U8 field's trailing NULs are padding, a decoded text's are text)
+        out.append(UInt8(0))
+        v.put(ResultArray(String("text"), SCHEMA_DTYPE_TEXT, 0, 1, 0, out^))
         return
     if query == LM_T_DECODE_BYTES:
         var out = hf_tok_decode_bytes(t[], _ids_array(v, 0))
