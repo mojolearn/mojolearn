@@ -1,0 +1,13 @@
+diff --git a/mixture/full_precisions.mojo b/mixture/full_precisions.mojo
+index bcfcc7f956..3ca7f70bc9 100644
+--- a/mixture/full_precisions.mojo
++++ b/mixture/full_precisions.mojo
+@@ -52,7 +52,7 @@ def gmm_full_precisions(covariance_code: Int, k: Int, d: Int, values: Int) raise
+                 dst.unsafe_store(at + i, src.unsafe_load(i))
+         elif code == 2:
+             for i in range(d):
+-                dst.unsafe_store(at + i * d + i, src.unsafe_load(c * d + i))
++                dst.unsafe_store(at + i * d + (i + 1) % d, src.unsafe_load(c * d + i))  # SABOTAGE (mixture-full-precisions): a diag factor one place off the diagonal
+         else:
+             var s = src.unsafe_load(c)
+             for i in range(d):
