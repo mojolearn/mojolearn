@@ -22,10 +22,24 @@ c ranks picks rank floor(u c): for c = 4 the two top bits, for c = 2 the top bit
   E  a non-finite logit refuses the row with its lowest non-finite id: [0, NaN, +inf, 0] gives status 1 and the pad id,
      greedy and sampled; a finished row gives the pad id and status -1 whatever its logits.
   F  one row of 200,000 logits: -1000.0 everywhere (weight exp(-1000) = 0), 0.0 at ids 77 and 199,994: the network
-     sorts 262,144 words, 3,125 tiles in 49 groups; the nucleus is the two zeros (77 first), so the ids are
-     [199994, 77, 77, 199994, 77, 77, 77, 199994]; greedy over 200,000 logits with 5.0 at ids 150,001 and 199,999:
-     150,001.
+     sorts 262,144 words, 3,125 tiles under a tree of 49 and 1 nodes; the nucleus is the two zeros (77 first), so
+     the ids are [199994, 77, 77, 199994, 77, 77, 77, 199994]; greedy over 200,000 logits with 5.0 at ids 150,001
+     and 199,999: 150,001.
   G  two rows at once: row 0 four logits 0.0, row 1 [1, 3, 3, 2], top_k 1: [0, 1] (the rows do not mix).
+  H  temperature. Huge (3e38) over [0, -1, -2, -3]: every delta / T is below the smallest normal float, flushed to
+     zero, exp(0) = 1: uniform, ids = the two top bits [3, 1, 0, 3, 0, 1, 0, 3]. Tiny ordinary (1e-30) over
+     [0, -1, 0.5, 0.5]: the two maxima weigh 1, the others exp(-5e29) = 0: ids 2 + the top bit. Subnormal (1e-40,
+     the scaled branch) over the same logits: -0.5 * 2^24 / (1e-40 * 2^24) overflows to -inf, exp = 0: the same ids.
+  I  top_p below the first probability: [2, 0, 0, 0] and top_p 1e-6: the nucleus is rank 0 alone: always id 0; tied
+     maxima [1, 1, 0, 0] and top_p 0.1: rank 0 alone, the lowest id of the maximum: 0.
+  J  -inf refuses as every non-finite logit: [0, -inf, 0, 0] gives status 1; one finite logit among -inf
+     ([-inf, -inf, 3, -inf]) gives status 0 (the lowest non-finite id), greedy and sampled.
+  K  a tree of three levels above the tiles: one row of 300,000 logits (4,688 tiles; 74, 2 and 1 nodes above):
+     -1000.0 everywhere, 0.0 at ids 5 and 299,000: positions 0 .. 3 give [299000, 5, 5, 299000] (total = P(299,999)
+     walks every level); 300,000 equal logits with top_p 0.5: limit 150,000 = P(149,999), so the nucleus is ranks
+     0 .. 149,999 (tile 2,343, level-1 node 36), and a draw whose two top bits are q takes an id in
+     [37,500 q, 37,500 (q + 1)) (u in [q / 4, (q + 1) / 4), target = u * 150,000 rounded, ids = ranks); greedy over
+     300,000 logits with 5.0 at ids 280,000 and 299,999: 280,000.
 
 The planted fault: transformer/sabotage/sampler_top_p_boundary.patch (tools/identity_lanes/native_faults.checks)
 makes the nucleus leave out its boundary token (`p > limit`); case B's top_p 0.5 then keeps three ranks and position
@@ -78,9 +92,9 @@ struct _Pick(Movable):
 
 
 def _host(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top_p: Float32, position: Int,
-          finished: List[Bool]) raises -> _Pick:
+          finished: List[Bool], temperature: Float32) raises -> _Pick:
     var ints = _ints(b, v, sample, top_k)
-    var fs: List[Float32] = [Float32(1.0), top_p]
+    var fs: List[Float32] = [temperature, top_p]
     generation_op_check(OPS_LM_PICK, 2, ints, fs)
     var rows = _rows(b, position, finished)
     var ids = List[Float32](length=b, fill=Float32(0))
@@ -96,9 +110,9 @@ def _host(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top_p
 
 
 def _device(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top_p: Float32, position: Int,
-            finished: List[Bool]) raises -> _Pick:
+            finished: List[Bool], temperature: Float32) raises -> _Pick:
     var ints = _ints(b, v, sample, top_k)
-    var fs: List[Float32] = [Float32(1.0), top_p]
+    var fs: List[Float32] = [temperature, top_p]
     generation_op_check(OPS_LM_PICK, 2, ints, fs)
     var rows = _rows(b, position, finished)
     var words = lm_pick_scratch_words(b, v, ints[3])
@@ -127,14 +141,20 @@ def _device(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top
 
 def _expect(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top_p: Float32, position: Int,
             finished: List[Bool], want_ids: List[Int], want_status: List[Int], what: String) raises:
+    _expect_t(logits, b, v, sample, top_k, top_p, position, finished, want_ids, want_status, what, Float32(1.0))
+
+
+def _expect_t(logits: List[Float32], b: Int, v: Int, sample: Bool, top_k: Int, top_p: Float32, position: Int,
+              finished: List[Bool], want_ids: List[Int], want_status: List[Int], what: String,
+              temperature: Float32) raises:
     """The host arm gives `want_ids` and `want_status`; a GPU column's device driver gives the same."""
-    var h = _host(logits, b, v, sample, top_k, top_p, position, finished)
+    var h = _host(logits, b, v, sample, top_k, top_p, position, finished, temperature)
     for r in range(b):  # small-loop(the check's rows)
         if h.ids[r] != want_ids[r] or h.status[r] != want_status[r]:
             _fail(what + ", the host: row " + String(r) + " gave id " + String(h.ids[r]) + " status "
                   + String(h.status[r]) + ", want " + String(want_ids[r]) + " status " + String(want_status[r]))
     comptime if not CPU_COLUMN_BUILD:
-        var d = _device(logits, b, v, sample, top_k, top_p, position, finished)
+        var d = _device(logits, b, v, sample, top_k, top_p, position, finished, temperature)
         for r in range(b):  # small-loop(the check's rows)
             if d.ids[r] != h.ids[r] or d.status[r] != h.status[r]:
                 _fail(what + ", the device: row " + String(r) + " gave id " + String(d.ids[r]) + " status "
@@ -148,6 +168,16 @@ def _one(logits: List[Float32], v: Int, sample: Bool, top_k: Int, top_p: Float32
     var status: List[Int] = [-1]
     _expect(logits, 1, v, sample, top_k, top_p, position, finished, ids, status,
             what + " position " + String(position))
+
+
+def _one_t(logits: List[Float32], v: Int, top_p: Float32, temperature: Float32, position: Int, want: Int,
+           what: String) raises:
+    """One sampled row, top_k 0, at `temperature`."""
+    var finished: List[Bool] = [False]
+    var ids: List[Int] = [want]
+    var status: List[Int] = [-1]
+    _expect_t(logits, 1, v, True, 0, top_p, position, finished, ids, status,
+              what + " position " + String(position), temperature)
 
 
 def test_uniform_and_boundary() raises:
@@ -219,6 +249,69 @@ def test_wide_row_and_batch() raises:
     _expect(pair, 2, 4, True, 1, Float32(1.0), 3, active, ids, status, "G two rows, top_k 1")
     _expect(pair, 2, 4, False, 0, Float32(1.0), 3, active, ids, status, "G two rows, greedy")
     print("PASS GENERATION_SAMPLING wide row and batch")
+
+
+def test_temperature_nucleus_and_infinities() raises:
+    var two_bits: List[Int] = [3, 1, 0, 3, 0, 1, 0, 3]
+    var top_bit: List[Int] = [1, 0, 0, 1, 0, 0, 0, 1]
+    var falling: List[Float32] = [0.0, -1.0, -2.0, -3.0]
+    var pair_top: List[Float32] = [0.0, -1.0, 0.5, 0.5]
+    for p in range(8):  # small-loop(8 draw positions)
+        # H: huge, tiny ordinary and subnormal temperatures
+        _one_t(falling, 4, Float32(1.0), Float32(3.0e38), p, two_bits[p], "H temperature 3e38 (uniform)")
+        _one_t(pair_top, 4, Float32(1.0), Float32(1.0e-30), p, 2 + top_bit[p], "H temperature 1e-30")
+        _one_t(pair_top, 4, Float32(1.0), Float32(1.0e-40), p, 2 + top_bit[p], "H temperature 1e-40 (scaled)")
+        # I: top_p below the first probability
+        var lead: List[Float32] = [2.0, 0.0, 0.0, 0.0]
+        _one(lead, 4, True, 0, Float32(1.0e-6), p, 0, "I top_p 1e-6")
+        var tied: List[Float32] = [1.0, 1.0, 0.0, 0.0]
+        _one(tied, 4, True, 0, Float32(0.1), p, 0, "I top_p 0.1 over tied maxima")
+    # J: -inf refuses as every non-finite logit; one finite logit among -inf
+    var ninf = -inf[DType.float32]()
+    var one_ninf: List[Float32] = [0.0, ninf, 0.0, 0.0]
+    var one_finite: List[Float32] = [ninf, ninf, 3.0, ninf]
+    var active: List[Bool] = [False]
+    var pad: List[Int] = [_PAD]
+    var at1: List[Int] = [1]
+    var at0: List[Int] = [0]
+    for s in range(2):  # small-loop(greedy, sampled)
+        _expect(one_ninf, 1, 4, s == 1, 0, Float32(1.0), 0, active, pad, at1, "J one -inf")
+        _expect(one_finite, 1, 4, s == 1, 0, Float32(1.0), 0, active, pad, at0, "J one finite logit")
+    print("PASS GENERATION_SAMPLING temperature, nucleus and infinities")
+
+
+def test_three_level_tree() raises:
+    var v = 300000
+    var top_bit: List[Int] = [1, 0, 0, 1, 0, 0, 0, 1]
+    var two_bits: List[Int] = [3, 1, 0, 3, 0, 1, 0, 3]
+    # K: two zeros among -1000.0: total = P(299,999) walks every level of the tree
+    var sparse = List[Float32](length=v, fill=Float32(-1000.0))
+    sparse[5] = Float32(0.0)
+    sparse[299000] = Float32(0.0)
+    for p in range(4):  # small-loop(4 draw positions: both top bits)
+        _one(sparse, v, True, 0, Float32(1.0), p, 299000 if top_bit[p] == 1 else 5, "K 300,000 logits, two zeros")
+    # K: 300,000 equal logits, top_p 0.5: the nucleus ends at rank 149,999; the id is the rank, in the quarter of
+    # [0, 150,000) the draw's two top bits name
+    var flat = List[Float32](length=v, fill=Float32(0.0))
+    var active: List[Bool] = [False]
+    for p in range(4):  # small-loop(4 draw positions: quarters 3, 1, 0)
+        var h = _host(flat, 1, v, True, 0, Float32(0.5), p, active, Float32(1.0))
+        var lo = 37500 * two_bits[p]
+        if h.status[0] != -1 or h.ids[0] < lo or h.ids[0] >= lo + 37500:
+            _fail("K 300,000 equal logits, top_p 0.5, the host: position " + String(p) + " gave id "
+                  + String(h.ids[0]) + " status " + String(h.status[0]) + ", want an id in [" + String(lo) + ", "
+                  + String(lo + 37500) + ")")
+        comptime if not CPU_COLUMN_BUILD:
+            var d = _device(flat, 1, v, True, 0, Float32(0.5), p, active, Float32(1.0))
+            if d.ids[0] != h.ids[0] or d.status[0] != h.status[0]:
+                _fail("K 300,000 equal logits, top_p 0.5, the device: position " + String(p) + " gave id "
+                      + String(d.ids[0]) + ", the host " + String(h.ids[0]))
+    # K: greedy over three levels
+    var peak = List[Float32](length=v, fill=Float32(-1.0))
+    peak[280000] = Float32(5.0)
+    peak[299999] = Float32(5.0)
+    _one(peak, v, False, 0, Float32(1.0), 0, 280000, "K greedy over 300,000 logits")
+    print("PASS GENERATION_SAMPLING three-level tree")
 
 
 def main() raises:
