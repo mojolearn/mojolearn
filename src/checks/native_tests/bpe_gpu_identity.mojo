@@ -38,7 +38,7 @@ from checks.native_tests.bpe_encode_cases import (
 from checks.native_tests.bpe_train_cases import (
     BPE_TRAIN_CASES, bpe_train_case, plain_training, require_same_vocabulary, _letters,
 )
-from tokenizer.impl.pretokenize import PATTERN_GPT2
+from tokenizer.impl.pretokenize import PATTERN_SPACE_LED
 from tokenizer.impl.ranks import RankTable
 from tokenizer.vocab import VocabTokenizer
 from tokenizer.fast.bpe_device import BpeMerges
@@ -286,7 +286,7 @@ def test_pre_tokens_whose_hashes_meet_stay_apart() raises:
 
 def _check_long(ranks: RankTable, words: List[List[UInt8]], label: String) raises:
     """The words between single spaces in one text: each alone and all together, against the host column."""
-    var tok = VocabTokenizer(ranks.copy(), builtin_unicode_classes(), PATTERN_GPT2)
+    var tok = VocabTokenizer(ranks.copy(), builtin_unicode_classes(), PATTERN_SPACE_LED)
     var handle = vocab_gpu_load_tokenizer(tok)
     var all = List[UInt8]()
     for w in range(len(words) + 1):
@@ -344,7 +344,7 @@ def test_ids_of_long_words_worked_by_hand() raises:
         var text = _repeat("cd", 600) if turn == 0 else _repeat("a", 3141)
         if turn == 1:
             want = [266, 265, 261, 257, 97]
-        var tok = VocabTokenizer(bpe_encode_table(1 if turn == 0 else 7), builtin_unicode_classes(), PATTERN_GPT2)
+        var tok = VocabTokenizer(bpe_encode_table(1 if turn == 0 else 7), builtin_unicode_classes(), PATTERN_SPACE_LED)
         var handle = vocab_gpu_load_tokenizer(tok)
         var ids = List[Int32](length=len(text), fill=Int32(-1))
         var count = vocab_gpu_encode(handle, Int(text.unsafe_ptr()), len(text), False, Int(ids.unsafe_ptr()))

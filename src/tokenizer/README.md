@@ -4,31 +4,35 @@
 caller supplies or trains with `BpeVocabularyTrainer`. mojolearn ships no
 vocabulary and tracks no tokenizer data file (2026-09-15).
 
-The class is `BpeTokenizer` (the Mojo struct and the Python class alike). It
-was `GPT2Tokenizer` until 2026-09-18: it ships no GPT-2 vocabulary, and
-`TrainedBpeVocabulary.tokenizer()` returns one over OUR OWN trained table, so
-the old name described a model it does not carry. `mojolearn.GPT2Tokenizer`
-stays importable as a deprecated alias of the same class (it shipped in
-0.8.x). The binding's entries moved from `gpt2_*` to `bpe_*` in the same
-change; `bindings/mojolearn/tokenizer.py` still reads a binding built before
-the rename through its old names. The GPT-2 name stays only where it names a
-GPT-2 thing: the pre-tokenization pattern (`GPT2_PAT_STR`) and the
-`encoder.json` + `vocab.bpe` file format.
+The class is `BpeTokenizer` (the Mojo struct and the Python class alike).
+Its old public name stays importable as a deprecated alias of the same class
+(src/core/schema/lm_tokenizer.json; kept because a user may already call it).
+
+NAMES. No identifier, file, comment or error in the tokenizer names a model or
+a model family; a name says what the thing does. The split patterns with a
+fast body are named by their property (`impl/pretokenize.mojo`:
+`PATTERN_SPACE_LED`, `PATTERN_CASELESS_DIGITS3`, `PATTERN_CASELESS_DIGIT1`;
+`encoding.mojo` `SPACE_LED_PAT_STR`, `END_OF_TEXT`). Kept, because a user may
+already pass them: the public spellings of the `pattern` argument
+(src/core/schema/imports/tokenizers.json) and the deprecated class alias. Step
+kinds keep the format's own names (`BertNormalizer`, `RobertaProcessing`, ...),
+which is how a file spells them. Test data may name the published file it
+came from.
 
 ## One cut path, compiled
 
 Pre-tokenization (cutting text into the pieces BPE merges inside) runs in
-the Mojo binding for every family (lane/pyglue-text-io, 2026-10-03):
+Mojo for every file:
 
 | door | cuts | merges |
 |---|---|---|
-| `BpeTokenizer` (`encoding.mojo`) | the GPT-2 pattern | `impl/bpe.mojo` |
-| `mojolearn.models.Tokenizer` (`vocab.mojo`) | GPT-2, Llama 3 and Qwen 2 (`impl/pretokenize.mojo::pretokenize_pattern`) | `impl/bpe.mojo` |
+| `BpeTokenizer` (`encoding.mojo`) | the space-led pattern | `impl/bpe.mojo` |
+| `mojolearn.models.Tokenizer` fast tables (`vocab.mojo`) | the three patterns with a fast body (`impl/pretokenize.mojo::pretokenize_pattern`) | `impl/bpe.mojo` |
+| `mojolearn.models.Tokenizer`, any other file (`pipeline.mojo`) | the file's pre-tokenizer steps, the general regex engine (`impl/regex.mojo`) | the file's model step |
 
-The Python modules only read configuration and pass the vocabulary to the
-binding; the vocabulary checks are `impl/vocab_build.mojo`.
-`BpeVocabularyTrainer` and `train/bpe_train.mojo` cut with the GPT-2
-pattern, so a vocabulary WE train is a GPT-2-pattern vocabulary.
+The vocabulary checks are `impl/vocab_build.mojo`.
+`BpeVocabularyTrainer` and `train/bpe_train.mojo` cut with the space-led
+pattern, so a vocabulary WE train is a space-led-pattern vocabulary.
 
 ```mojo
 from tokenizer.encoding import load_bpe_tokenizer_from
@@ -39,7 +43,7 @@ var back = tok.decode(ids)
 ```
 
 From Python, `mojolearn.BpeTokenizer.from_files(encoder_json, vocab_bpe)`
-loads the two files of the GPT-2 format, which users download themselves;
+loads the two-file format (token spellings and the merge list), which users download themselves;
 `from_ranks_file(path)` and `from_token_bytes(tokens)` load a rank table.
 `BpeTokenizer()` with no vocabulary refuses by name.
 
@@ -296,8 +300,7 @@ A gate that only compared ids could call such a sabotage correct.
 `bindings/build_tokenizer_host.sh` (a shim over
 `bindings/build_host_family.sh`). `bindings/mojolearn/tests/test_tokenizer_surface.py`
 holds that door to the synthetic cases, the rank-file and spelled-file
-loaders, a user-supplied GPT-2 vocabulary when `MOJOLEARN_GPT2_ENCODER_JSON`
-and `MOJOLEARN_GPT2_VOCAB_BPE` name the files (skipped otherwise), and every
+loaders, and every
 refusal by name. A build with `-D MOJOLEARN_TOKENIZER_HOST_SABOTAGE=1` (ids
 written in reverse) must fail it.
 

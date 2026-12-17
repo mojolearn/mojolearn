@@ -12,8 +12,8 @@ core/function_rows_lm3.mojo).
                              that is not an exact str, or no known spelling, is None; the spellings are the core's
                              generated table core/import_formats_table.mojo `import_tokenizer_spelling_row`, the rows
                              the Python package's PATTERNS holds)
-  operation 1 PRETOKENIZE    address 1 the data (uint8, int 1 its byte count n), int 2 the pattern code (0 gpt2,
-                             1 llama3, 2 qwen2: tokenizer/impl/pretokenize.mojo PATTERN_*); address 0 the boundaries
+  operation 1 PRETOKENIZE    address 1 the data (uint8, int 1 its byte count n), int 2 the pattern code (0, 1, 2:
+                             tokenizer/impl/pretokenize.mojo PATTERN_*; the public spellings are kept); address 0 the boundaries
                              (int64, int 0 their capacity n + 1); the result word their count m + 1. The host cut is
                              tokenizer/impl/pretokenize.mojo `pretokenize_pattern` (the door's "vocab_cut" host route);
                              a GPU library's entry (transformer/hf_models_fn_device.mojo) runs the GPU cut instead
@@ -52,7 +52,7 @@ comptime HF_OP_PLAN_FOR = 2
 comptime HF_OP_CATALOG = 3
 #: (lane lm3b) models.verify_catalog_entry has its own table and entry (autograd/hf_catalog_verify.mojo
 #: `mojolearn.models.catalog.v1`: it takes the check inputs as an array list); its placeholder operation 4 here is gone
-#: the pattern codes the schema's enum packs (tokenizer/impl/pretokenize.mojo PATTERN_GPT2 .. PATTERN_QWEN2)
+#: the pattern codes the schema's enum packs (tokenizer/impl/pretokenize.mojo PATTERN_SPACE_LED .. PATTERN_CASELESS_DIGIT1)
 comptime HF_PATTERN_COUNT = 3
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]

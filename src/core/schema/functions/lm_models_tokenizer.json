@@ -45,7 +45,7 @@
          "kind_texts": ["TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str"],
          "stage": "construct", "value": "str",
          "doc": "The pre-tokenization pattern: 'gpt2', 'llama3' or 'qwen2'.",
-         "note": "old door tokenizer_public_native_door `_vocab_pattern` :1387 (`_str` :219 for a value that is not a str); the codes are tokenizer/impl/pretokenize.mojo PATTERN_GPT2 0, PATTERN_LLAMA3 1, PATTERN_QWEN2 2."}
+         "note": "old door tokenizer_public_native_door `_vocab_pattern` :1387 (`_str` :219 for a value that is not a str); the codes are tokenizer/impl/pretokenize.mojo PATTERN_SPACE_LED 0, PATTERN_CASELESS_DIGITS3 1, PATTERN_CASELESS_DIGIT1 2 (the public spellings are kept: a user may already pass them)."}
       ],
       "outputs": [{"name": "offsets", "kind": "data", "dtype": "I64", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "n + 1", "count": "result", "doc": "The m + 1 boundaries (Python's list of int), the first 0 and the last len(data)."}],
       "conformance": {"refusal": {"param": "pattern", "kind": "str", "value": "gpt4", "text": "ValueError: tokenizer unknown pattern gpt4"}}
