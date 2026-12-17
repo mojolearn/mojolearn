@@ -20,8 +20,10 @@ package mojolearn
 import "C"
 
 import (
+	"fmt"
 	"math"
 	"runtime"
+	"strings"
 	"unsafe"
 )
 
@@ -84,6 +86,10 @@ func blockOf(opts []CallOption, pin *runtime.Pinner) (arrayBlock, error) {
 	for _, o := range opts {
 		if !o.isA {
 			continue
+		}
+		if strings.IndexByte(o.key, 0) >= 0 {
+			// a name ends at its NUL (C.CString would cut it there in silence): refused
+			return b, newError("ValueError", fmt.Sprintf("mojolearn: the array name %q holds a NUL byte", o.key))
 		}
 		for _, a := range o.arrays {
 			v, err := givenViewOf(a)

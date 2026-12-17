@@ -1684,6 +1684,11 @@ func pack(keys []string, values []Value) (*packed, error) {
 	}
 	for i, v := range values {
 		if keys != nil {
+			if strings.IndexByte(keys[i], 0) >= 0 {
+				// a name ends at its NUL (C.CString would cut it there in silence): refused
+				p.free()
+				return nil, newError("ValueError", fmt.Sprintf("mojolearn: the name %q holds a NUL byte", keys[i]))
+			}
 			p.keys[i] = keyCString(keys[i]) // interned: not freed with the call's strings
 		}
 		// A TEXT value travels NUL-ended (C.CString would cut it at a NUL in silence) and a TEXTS value's items end at
