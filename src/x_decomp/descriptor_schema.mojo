@@ -167,8 +167,9 @@ comptime XD_DEV_R_SIGNS = 89      # i: [r id, c id, n]
 comptime XD_DEV_LU_GESV = 90      # a: [info] i: [a id, b id, x id, n, nrhs]
 comptime XD_DEV_LU_FACTOR_IN = 91 # a: [info] i: [ia (holds A), ilu, ipv, n]   (LU_RESIDENT_ENTRIES)
 comptime XD_DEV_LU_SOLVE_IN = 92  # i: [ilu, ipv, ia, ib, ix, n, nrhs, refine]  (LU_RESIDENT_ENTRIES)
+comptime XD_DEV_TOPN_ROWS = 93    # i: [s id, skip id, ids id, scores id, rows, m, w, skip mode]  (select_dev.mojo)
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 92) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 93) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -337,7 +338,7 @@ def xd_schema(op: Int) -> Int:
         return 327681  # (1, 5, 0)
     if op == XD_DEV_LU_FACTOR_IN:
         return 262145  # (1, 4, 0)
-    if op == XD_DEV_LU_SOLVE_IN:
+    if op == XD_DEV_LU_SOLVE_IN or op == XD_DEV_TOPN_ROWS:
         return 524288  # (0, 8, 0)
     if op == XD_TSQR_Q:
         return 262146  # (2, 4, 0)

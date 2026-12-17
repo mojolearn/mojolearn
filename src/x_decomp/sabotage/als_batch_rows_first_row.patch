@@ -1,0 +1,10 @@
+diff --git a/x_decomp/als_run.mojo b/x_decomp/als_run.mojo
+--- a/x_decomp/als_run.mojo
++++ b/x_decomp/als_run.mojo
+@@ -216,5 +216,5 @@ def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, ids_at: Int, scores_at: Int) raises:
+         elif skip_mode == 2:
+             row_skip = skip_at
+-        var top: List[Int] = [s_at + 4 * r * m, row_skip, order_address]
++        var top: List[Int] = [s_at, row_skip, order_address]  # SABOTAGE (als-batch-rows): every row ranks row 0's scores
+         var c = kit.xd(XD_TOPN_DESC, top, [m, w], List[Float64]())
+         if c > 0:

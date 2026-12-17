@@ -12,6 +12,7 @@ functions shared with the host entries, so the words are the host's.
   * `dev_order_small_py`: the stable ascending order of a short device
     vector, one thread per element counting the elements before it (an
     exact rank; every rank is distinct) and writing its index there."""
+from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -331,3 +332,96 @@ def dev_dsum_sq_run(i_a: Int, i_dst: Int, n: Int) raises -> Int:
     ctx.enqueue_function[dsum_fold_kernel](cur, pd, Int32(1), grid_dim=1, block_dim=TPB)
     pool_free(cur_id)
     return 1
+
+
+# ---- the top N of EVERY ROW of a score matrix at once (AlternatingLeastSquares.recommend / similar_items for an
+# array of ids, implicit's batch form): the host column is x_decomp/moves.mojo `topn_desc` per row, the same order
+# (-score, column) and the same skip rule.
+
+
+def rows_key_kernel(
+    src: F32Ptr, skip: F32Ptr, skip_mode: Int32, keys: U32Ptr, vals: U32Ptr, n: Int32, m: Int32
+):
+    """keys[t] = order_key(-src[t]) (descending), ORD_SENT where the skip entry is nonzero (skip_mode 1: the
+    rows x m skip matrix; 2: one 1 x m skip row for every row; 0: none); vals[t] = t."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(n):
+        var k = order_key(src.unsafe_load(t), True)
+        if skip_mode == Int32(1) and skip.unsafe_load(t) != Float32(0):
+            k = ORD_SENT
+        elif skip_mode == Int32(2) and skip.unsafe_load(t % Int(m)) != Float32(0):
+            k = ORD_SENT
+        keys.unsafe_store(t, k)
+        vals.unsafe_store(t, UInt32(t))
+
+
+def row_of_kernel(keys: U32Ptr, vals: U32Ptr, n: Int32, m: Int32):
+    """keys[t] = the row of the flat entry vals[t] (the second, row-grouping pass's key)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(n):
+        keys.unsafe_store(t, UInt32(Int(vals.unsafe_load(t)) // Int(m)))
+
+
+def rows_top_out_kernel(
+    vals: U32Ptr, src: F32Ptr, skip: F32Ptr, skip_mode: Int32, ids: F32Ptr, scores: F32Ptr, rows: Int32, m: Int32,
+    w: Int32,
+):
+    """One thread per (row, rank < w): after the two stable passes each row's m entries sit in that row's slots in
+    (-score, column) order with the skipped ones last; rank j of row r is entry r * m + j. ids[r, j] = its column
+    and scores[r, j] = its score, or id -1 and score -inf where the row has fewer than j + 1 entries left."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var ww = Int(w)
+    if t < Int(rows) * ww:
+        var r = t // ww
+        var j = t - r * ww
+        var v = Int(vals.unsafe_load(r * Int(m) + j))
+        var col = v - r * Int(m)
+        var skipped = (skip_mode == Int32(1) and skip.unsafe_load(v) != Float32(0)) or (
+            skip_mode == Int32(2) and skip.unsafe_load(col) != Float32(0)
+        )
+        if skipped:
+            ids.unsafe_store(t, Float32(-1))
+            scores.unsafe_store(t, bitcast[DType.float32](UInt32(0xFF800000)))
+        else:
+            ids.unsafe_store(t, Float32(col))
+            scores.unsafe_store(t, src.unsafe_load(v))
+
+
+def dev_topn_rows_run(i_s: Int, i_skip: Int, i_ids: Int, i_scores: Int, rows: Int, m: Int, w: Int,
+                      skip_mode: Int) raises -> Int:
+    """The top `w` of every row of the rows x m score matrix `i_s`, highest first, ties by the smaller column (the
+    host's `topn_desc` per row), skipped entries left out (`skip_mode` 0 none, 1 `i_skip` rows x m, 2 `i_skip` one
+    1 x m row for all): ids (float32 columns, exact below 2^24) and scores into the rows x w `i_ids` / `i_scores`,
+    a row's unused ranks id -1 and score -inf. TWO STABLE PASSES, all rows at once: the scores' order keys over the
+    whole matrix, then the rows (a stable sort keeps each row's score order), so every row is ordered by one sort
+    and no host step reads a row. The caller splits a matrix past 2^24 entries into row blocks."""
+    var n = rows * m
+    if rows < 1 or m < 1 or w < 1 or w > m:
+        raise Error("x_decomp: topn_rows needs rows, m >= 1 and 1 <= w <= m")
+    if n >= 16777216:
+        raise Error("x_decomp: topn_rows needs rows * m < 2^24")
+    var ps = _ptr(i_s, n)
+    var pk = _ptr(i_skip, n if skip_mode == 1 else m) if skip_mode != 0 else ps
+    var pi = _ptr(i_ids, rows * w)
+    var pv = _ptr(i_scores, rows * w)
+    var ctx = xd_ctx()
+    var sb = _SortBufs(ctx, n)
+    ctx.enqueue_function[rows_key_kernel](
+        ps, pk, Int32(skip_mode), sb.keys.unsafe_ptr(), sb.vals.unsafe_ptr(), Int32(n), Int32(m),
+        grid_dim=_blocks(n), block_dim=TPB,
+    )
+    stable_radix_sort_pairs_u32(ctx, n, 32, sb.keys, sb.vals, sb.tkeys, sb.tvals, sb.cnt, sb.bsum)
+    if rows > 1:
+        ctx.enqueue_function[row_of_kernel](
+            sb.keys.unsafe_ptr(), sb.vals.unsafe_ptr(), Int32(n), Int32(m), grid_dim=_blocks(n), block_dim=TPB
+        )
+        stable_radix_sort_pairs_u32(
+            ctx, n, key_bits_for(rows - 1), sb.keys, sb.vals, sb.tkeys, sb.tvals, sb.cnt, sb.bsum
+        )
+    ctx.enqueue_function[rows_top_out_kernel](
+        sb.vals.unsafe_ptr(), ps, pk, Int32(skip_mode), pi, pv, Int32(rows), Int32(m), Int32(w),
+        grid_dim=_blocks(rows * w), block_dim=TPB,
+    )
+    ctx.synchronize()
+    _ = sb^
+    return rows * w

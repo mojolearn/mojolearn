@@ -6,7 +6,7 @@ Philox factor draws, the one XD_ALS_FIT sweep call, the score row and the
 top-N order of `_topn`, over the typed kit (bindings/decomp_kit_run.mojo).
 Same x_decomp operations, same words, same order: the bits do not move.
 No Python (lane entangled-decompkit, 2026-11-12)."""
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 from x_decomp.decomp_kit_run import DKit, DK_ABS, DK_ADD, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
 from x_decomp.descriptor_schema import XD_ALS_FIT, XD_TOPN_DESC, XD_GATHER
@@ -162,6 +162,123 @@ def als_similar_run(mut kit: DKit, unit: Int, itemid: Int, count: Int, filter_ro
     var row = kit.rows_of(unit, itemid, itemid + 1)
     var s = kit.mm(row, unit, tb=True)
     return als_topn_run(kit, s, count, als_skip_with_filter(kit, -1, filter_row, kit.nrows(unit)))
+
+
+#: the device sort of `als_topn_rows_run` takes fewer than 2^24 scores at once (exact float ids, `dev_topn_rows_run`)
+comptime ALS_TOPN_ROWS_CELLS = 16777215
+
+
+def als_topn_rows_run(mut kit: DKit, s: Int, w: Int, skip: Int, skip_mode: Int, ids_at: Int, scores_at: Int) raises:
+    """implicit's batch answer: the top `w` of EVERY row of the rows x m score matrix `s` by (-score, id), the skip
+    entries left out (`skip_mode` 0 none, 1 `skip` rows x m, 2 `skip` one 1 x m row for every row), written row by
+    row into the caller's rows x w int32 ids (`ids_at`) and float32 scores (`scores_at`); a row with fewer than w
+    entries left ends in id -1, score -inf. On the device every row is ordered by one sort of the whole matrix
+    (`DKit.topn_rows_dev`; a matrix past 2^24 scores in blocks of whole rows, a driver loop over the blocks); the
+    host column orders each row by the host's `topn_desc` (the same order and words)."""
+    var rows = kit.nrows(s)
+    var m = kit.ncols(s)
+    if rows < 1 or w < 1:
+        return
+    var ids_out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ids_at)
+    var scores_out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scores_at)
+    var neg_inf = bitcast[DType.float32](UInt32(0xFF800000))
+    if kit.use(s):
+        var block = max(ALS_TOPN_ROWS_CELLS // m, 1)
+        var r0 = 0
+        while r0 < rows:  # driver-loop: over blocks of whole rows (one block below 2^24 scores)
+            var r1 = min(rows, r0 + block)
+            var sb = s if r0 == 0 and r1 == rows else kit.rows_of(s, r0, r1)
+            var kb = skip
+            if skip_mode == 1 and not (r0 == 0 and r1 == rows):
+                kb = kit.rows_of(skip, r0, r1)
+            var got = kit.topn_rows_dev(sb, kb, skip_mode, w)
+            var ids = got[0]
+            var vals = got[1]
+            kit.host(ids)
+            kit.host(vals)
+            var n = (r1 - r0) * w
+            var ip = kit.ptr(ids)
+            for k in range(n):  # native output marshaling: one exact cast per id (-1.0 past a row's entries)
+                ids_out[r0 * w + k] = ip[k].cast[DType.int32]()
+            unsafe_memcpy(dest=scores_out + r0 * w, src=kit.ptr(vals), count=n)
+            r0 = r1
+        return
+    # the host column: each row's `topn_desc` and its gathered scores (the single query's host route, per row)
+    var order = kit.istore(w)
+    var order_address = kit.iaddr(order)
+    var gathered = kit.zeros(w, 1)
+    var s_at = kit.at(s)
+    var skip_at = 0 if skip_mode == 0 else kit.at(skip)
+    for r in range(rows):  # the host column: one requested id's row each, as the single query orders its one row
+        var row_skip = 0
+        if skip_mode == 1:
+            row_skip = skip_at + 4 * r * m
+        elif skip_mode == 2:
+            row_skip = skip_at
+        var top: List[Int] = [s_at + 4 * r * m, row_skip, order_address]
+        var c = kit.xd(XD_TOPN_DESC, top, [m, w], List[Float64]())
+        if c > 0:
+            var moved: List[Int] = [s_at + 4 * r * m, order_address, kit.at(gathered)]
+            _ = kit.xd(XD_GATHER, moved, [c], List[Float64]())
+        var op = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=order_address)
+        var gp = kit.ptr(gathered)
+        for j in range(w):  # small-loop(one row's w answers)
+            if j < c:
+                ids_out[r * w + j] = op[j]
+                scores_out[r * w + j] = gp[j]
+            else:
+                ids_out[r * w + j] = Int32(-1)
+                scores_out[r * w + j] = neg_inf
+
+
+def als_recommend_rows_run(mut kit: DKit, users: Int, items: Int, userids: List[Int], w: Int, r: Int,
+                           skip_rows: List[Int], filter_row: Int, ids_at: Int, scores_at: Int) raises:
+    """`recommend` for an array of user ids (implicit's batch form): the requested users' factor rows gathered once,
+    one score matrix against every item (one product), the liked rows of `r` (`skip_rows[i]` the user_items row of
+    user i, `r` -1: none) and the filter_items row folded into one skip, then `als_topn_rows_run`."""
+    var k = len(userids)
+    var idx = kit.zeros(k, 1)
+    var ip = kit.ptr(idx)
+    for i in range(k):  # the request's ids as exact floats (admission of the caller's ids, not data)
+        ip[i] = Float32(userids[i])
+    var u = kit.take_rows(users, idx)
+    var s = kit.mm(u, items, tb=True)
+    var skip = -1
+    var mode = 0
+    if r >= 0:
+        var ridx = kit.zeros(k, 1)
+        var rp = kit.ptr(ridx)
+        for i in range(k):  # the user_items row of each requested user
+            rp[i] = Float32(skip_rows[i])
+        skip = kit.take_rows(r, ridx)
+        mode = 1
+        if filter_row != 0:
+            # |liked| + filter (`als_skip_with_filter`'s rule), the filter row broadcast over the rows
+            var f = kit.borrow(filter_row, 1, kit.nrows(items))
+            skip = kit.ew(DK_ADD, kit.ew(DK_ABS, skip), f)
+    elif filter_row != 0:
+        skip = kit.borrow(filter_row, 1, kit.nrows(items))
+        mode = 2
+    als_topn_rows_run(kit, s, w, skip, mode, ids_at, scores_at)
+
+
+def als_similar_rows_run(mut kit: DKit, unit: Int, itemids: List[Int], w: Int, filter_row: Int, ids_at: Int,
+                         scores_at: Int) raises:
+    """`similar_items` for an array of item ids: their unit rows gathered once, one cosine matrix against every
+    item, the filter_items row for every row, then `als_topn_rows_run`."""
+    var k = len(itemids)
+    var idx = kit.zeros(k, 1)
+    var ip = kit.ptr(idx)
+    for i in range(k):  # the request's ids as exact floats
+        ip[i] = Float32(itemids[i])
+    var rows = kit.take_rows(unit, idx)
+    var s = kit.mm(rows, unit, tb=True)
+    var skip = -1
+    var mode = 0
+    if filter_row != 0:
+        skip = kit.borrow(filter_row, 1, kit.nrows(unit))
+        mode = 2
+    als_topn_rows_run(kit, s, w, skip, mode, ids_at, scores_at)
 
 
 def als_filter_row(ids_at: Int, n: Int, items: Int, method: String) raises -> List[Float32]:

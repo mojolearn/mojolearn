@@ -35,7 +35,7 @@ from x_decomp.descriptor_schema import (
     XD_DEV_EW, XD_DEV_GEMM, XD_DEV_COLSUM, XD_DEV_ROWSUM, XD_DEV_MOVE, XD_DEV_UPLOAD_FINITE, XD_FLAGS, XD_ORDER,
     XD_DEV_REDUCE, XD_DEV_ORDER, XD_SVD, XD_DEV_SVD, XD_RANK, XD_ORTH_DIAG, XD_DEV_ORTH_DIAG, XD_GEQRF, XD_ORGQR,
     XD_RAND, XD_LU, XD_LU_SOLVE, XD_EIGH, XD_LASSO_ROWS, XD_LARS_ROWS, XD_OMP_ROWS, XD_LU_AUX, XD_ABSMAX_SIGN,
-    XD_REDUCE, XD_SELECT_SMALLEST, XD_ARGMIN_ALL, XD_LU_RESID, XD_S_FLAGS, XD_QFIX_FLAGS, XD_DEV_RAND,
+    XD_REDUCE, XD_SELECT_SMALLEST, XD_ARGMIN_ALL, XD_LU_RESID, XD_S_FLAGS, XD_QFIX_FLAGS, XD_DEV_RAND, XD_DEV_TOPN_ROWS,
     XD_DEV_ABSMAX, XD_DEV_LU, XD_DEV_LU_AUX, XD_DEV_CODE_ROWS, XD_DEV_EIGH_TO, XD_DEV_ARGMIN_ALL,
     XD_DEV_SELECT_SMALLEST, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_FINITE,
 )
@@ -1117,6 +1117,22 @@ struct DKit(Movable):
         _ = self.xd(XD_DEV_ORDER, List[Int](), [da, sid, self.matrices[out].device, self.matrices[count].device, n,
                     neg, 1 if skip >= 0 else 0], List[Float64]())
         return (out, count)
+
+    def topn_rows_dev(mut self, s: Int, skip: Int, skip_mode: Int, w: Int) raises -> Tuple[Int, Int]:
+        # The top `w` of every row of S on a resident kit, highest first (ties: the smaller column), the skip
+        # entries left out (`skip_mode` 0 none, 1 a rows x m skip matrix, 2 one 1 x m skip row for every row):
+        # (rows x w ids as exact floats, -1 past a row's entries; rows x w scores, -inf there). One sort of the
+        # whole matrix (x_decomp/select_dev.mojo `dev_topn_rows_run`); NaN refused as `order_dev` refuses it.
+        var rows = self.nrows(s)
+        var m = self.ncols(s)
+        self.refuse_nan(s)
+        var ids = self.device_output(rows, w)
+        var scores = self.device_output(rows, w)
+        var ds = self.device(s)
+        var sid = self.device(skip) if skip_mode != 0 else ds
+        _ = self.xd(XD_DEV_TOPN_ROWS, List[Int](), [ds, sid, self.matrices[ids].device, self.matrices[scores].device,
+                    rows, m, w, skip_mode], List[Float64]())
+        return (ids, scores)
 
     def take_cols_m(mut self, a: Int, idx: Int, w: Int) raises -> Int:
         # `_Kit.take_cols_m`: columns idx[0 .. w) of A.

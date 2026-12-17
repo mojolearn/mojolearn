@@ -13,11 +13,20 @@ lets the id equal to the row count through; REFUSED fails.
   FILTER    implicit's filter_items as the skip row (`als_filter_row`): the listed ids marked, by hand, and an id
             outside the items refused. Fault arm "als-filter-items": x_decomp/sabotage/als_filter_items_ignored.patch
             marks nothing; FILTER fails.
-Cost: no fit; string checks and a five-item row only.
+  BATCH     implicit's batch form (an array of ids), every row's top N by hand on the host kit
+            (`test_batch_rows`). Fault arm "als-batch-rows": x_decomp/sabotage/als_batch_rows_first_row.patch ranks
+            row 0's scores for every id; BATCH fails.
+Cost: no fit; string checks, a five-item row and a 3-user x 4-item hand fixture.
 """
+from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from x_decomp.als_run import als_filter_row, als_id_check
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.entry_table import EntryRef, entry_ref_word
+from x_decomp.als_run import als_filter_row, als_id_check, als_recommend_rows_run
+from x_decomp.decomp_kit_run import DKit, DK_HAS_IDN_FLAGS
+from x_decomp.descriptor_host import x_decomp_host_v1
+from x_decomp.descriptor_schema import XD_OPERATION_COUNT
 
 
 def _refusal(method: String, name: String, index: Int, rows: Int, what: String) -> String:
@@ -76,6 +85,72 @@ def test_filter_items_row() raises:
             refused = String(error).startswith("IndexError: recommend: filter_items id")
         _ = len(one)
         require(refused, "filter_items id " + String(bad) + " was not refused")
+
+
+def _host_kit() -> DKit:
+    """A kit over the host x_decomp image (the CPU column), as oracle_linalg_dense's."""
+    return DKit(EntryRef(x_decomp_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XD_OPERATION_COUNT)), True,
+                False, DK_HAS_IDN_FLAGS)
+
+
+def _same_i(got: List[Int32], want: List[Int32]) -> Bool:
+    if len(got) != len(want):
+        return False
+    for i in range(len(got)):  # small-loop(six answers)
+        if got[i] != want[i]:
+            return False
+    return True
+
+
+def _same_f(got: List[Float32], want: List[Float32]) -> Bool:
+    if len(got) != len(want):
+        return False
+    for i in range(len(got)):  # small-loop(six answers)
+        if got[i].to_bits() != want[i].to_bits():
+            return False
+    return True
+
+
+def test_batch_rows() raises:
+    """implicit's batch recommend / similar_items (`als_recommend_rows_run`, `als_similar_rows_run`, one top-N of
+    every row), by hand. users u0 = (1, 0), u1 = (0, 1), u2 = (1, 1); items i0 = (3, 0), i1 = (0, 2), i2 = (1, 1),
+    i3 = (2, 2). Scores: u2 -> (3, 2, 2, 4), u0 -> (3, 0, 1, 2). recommend([2, 0], N=3, filter_items=[3]): u2 ->
+    ids 0, 1, 2 (scores 3, 2, 2; the tie 2 = 2 by the smaller id), u0 -> ids 0, 2, 1 (3, 1, 0). With user_items one
+    row per id, u2's row liking item 0: u2 -> ids 1, 2, -1 (2, 2, -inf), u0 unchanged. Fault arm "als-batch-rows"
+    ranks row 0's scores for every id; the second row then answers u2's order."""
+    var u: List[Float32] = [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+    var it: List[Float32] = [3.0, 0.0, 0.0, 2.0, 1.0, 1.0, 2.0, 2.0]
+    var fi: List[Float64] = [3.0]
+    var frow = als_filter_row(Int(fi.unsafe_ptr()), 1, 4, String("recommend"))
+    var ids: List[Int] = [2, 0]
+    var got_ids = List[Int32](length=6, fill=Int32(0))
+    var got_scores = List[Float32](length=6, fill=Float32(0))
+    var kit = _host_kit()
+    var users = kit.borrow(Int(u.unsafe_ptr()), 3, 2)
+    var items = kit.borrow(Int(it.unsafe_ptr()), 4, 2)
+    als_recommend_rows_run(kit, users, items, ids, 3, -1, List[Int](), Int(frow.unsafe_ptr()),
+                           Int(got_ids.unsafe_ptr()), Int(got_scores.unsafe_ptr()))
+    var want_ids: List[Int32] = [0, 1, 2, 0, 2, 1]
+    var want_scores: List[Float32] = [3.0, 2.0, 2.0, 3.0, 1.0, 0.0]
+    require(_same_i(got_ids, want_ids), "recommend([2, 0], N=3, filter_items=[3]): ids")
+    require(_same_f(got_scores, want_scores), "recommend([2, 0], N=3, filter_items=[3]): scores")
+    # user_items one row per requested id: u2 likes item 0, u0 nothing
+    var liked: List[Float32] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var r = kit.borrow(Int(liked.unsafe_ptr()), 2, 4)
+    var skip_rows: List[Int] = [0, 1]
+    als_recommend_rows_run(kit, users, items, ids, 3, r, skip_rows, Int(frow.unsafe_ptr()),
+                           Int(got_ids.unsafe_ptr()), Int(got_scores.unsafe_ptr()))
+    var neg_inf = bitcast[DType.float32](UInt32(0xFF800000))
+    var want_ids2: List[Int32] = [1, 2, -1, 0, 2, 1]
+    var want_scores2: List[Float32] = [2.0, 2.0, neg_inf, 3.0, 1.0, 0.0]
+    require(_same_i(got_ids, want_ids2), "recommend with liked rows: ids")
+    require(_same_f(got_scores, want_scores2), "recommend with liked rows: scores")
+    kit.close()
+    _ = len(u)
+    _ = len(it)
+    _ = len(fi)
+    _ = len(frow)
+    _ = len(liked)
 
 
 def main() raises:
