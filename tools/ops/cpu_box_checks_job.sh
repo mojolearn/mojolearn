@@ -58,8 +58,10 @@
 # really-run row's bytes key. Not with CPU_CHECK_ALL=1 (it carries nothing). A check program already being compiled
 # for a row this plan carries is still compiled (build-cpu runs beside lib-cpu) and not run.
 # THE FAST LIBRARIES (2026-12-16; an AMD break of 2026-12-07 in code only a `fast` build compiles was found by the
-# release's build on 2026-12-16). The `main` tier also assembles the two fast GPU libraries, sm_89 and gfx942 (units
-# fastlib-<target>: tools/ops/unit_store.py build --mode fast, what the release's build runs): a front or unit whose store
+# release's build on 2026-12-16). The `main` tier also assembles the two fast GPU libraries, sm_80 and gfx942 (units
+# fastlib-<target>: tools/ops/unit_store.py build --mode fast, what the release's build runs; sm_80 is NVIDIA's one `fast`
+# library since 2026-12-16, tools/ops/capi_wheel.py MODES_OF, and the store keys the target, so an sm_89 fast build here
+# would be reused by no release build): a front or unit whose store
 # key some job has built is copied, only the ones whose key moved are compiled, and what was compiled is stored, so the
 # release compiles none of it again. No key moved: nothing is compiled. Nothing is run here and no row is kept: the
 # units' keys are the record. Cost when every unit moved: about 14,000 core seconds a target (release build of
@@ -459,7 +461,7 @@ fi
 # box's cores and memory (tools/ops/capi_split.py BoxLedger). With no unit store every unit would compile in every job:
 # then none is queued, and it is said
 FAST_LIBS=()
-if [ "$TIER" = main ] && [ -n "$MOJOLEARN_UNIT_STORE" ]; then FAST_LIBS=(sm_89 gfx942)
+if [ "$TIER" = main ] && [ -n "$MOJOLEARN_UNIT_STORE" ]; then FAST_LIBS=(sm_80 gfx942)  # the release's fast sets (capi_wheel.py MODES_OF)
 elif [ "$TIER" = main ]; then say "no unit store (MOJOLEARN_UNIT_STORE is empty): the fast libraries are not built in this job"; fi
 for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do QUEUE+=("fastlib-$t	fastlib	$(peak_of fastlib $(( 24 * GIB )))	lock"); done
 VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
