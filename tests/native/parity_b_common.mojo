@@ -736,7 +736,7 @@ def pb_admit_xy(handle: Int, query: Int, x_name: String, x: List[Float32], rows:
     var m = _adopt(handle)
     try:
         var arrays: List[MemberMatrix] = [MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32),
-                                          MemberMatrix(Int(y.unsafe_ptr()), len(y), 1, MEMBER_F32)]
+                                          MemberMatrix(Int(y.unsafe_ptr()), len(y), 0, MEMBER_F32)]  # (0 columns: one-dimensional)
         var names: List[String] = [x_name, y_name]
         var flags: List[Bool] = [False]
         var words = List[Int64]()
