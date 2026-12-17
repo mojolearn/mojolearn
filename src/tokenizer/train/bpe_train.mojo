@@ -33,9 +33,12 @@ WHAT RUNS IN PARALLEL (the worker count is the one rule of core/host_predict_thr
   A pre-token of more than WORD_LONG bytes (a genome on one line) is held in parts that are rows of their own, so a merge
   reads only the parts that hold the pair, on every core (bpe_rule.mojo, ONE WORD IN MANY PARTS, with the proof).
 
-  Serial: the choice of the next pair (one heap read), the sum of the workers' changes (one step per distinct neighbour;
-  a few hundred steps a merge, less than starting workers costs), the vocabulary's bytes (a token is built from earlier
-  ones). One long pre-token is cut and hashed by one worker, once.
+  Serial: the choice of the next pair (one heap read, log of the pairs), the sum of the workers' changes into the one
+  pair table (one look-up per distinct neighbour a worker met: a few hundred a merge, less than starting the workers
+  again would cost; the table grows in place, so two workers could not insert at once), the vocabulary's bytes (a token
+  is built from earlier ones). A document with no place to cut (a genome on one line) is pre-tokenized by one worker
+  (the pattern's scan reads it left to right, a few ns a byte); its long pre-token is then hashed in parts on every core
+  (`_piece_hash`) and cut into rows of parts that every core merges.
 
 COST. The pair counts are kept ACROSS merges and only the rows that hold the merged pair are touched. A count is a sum
 of integers over rows, so taking away the pairs a merge broke and adding those it made leaves exactly the table a
@@ -90,6 +93,7 @@ comptime U8H = MutPointer[UInt8, MutUntrackedOrigin]
 comptime I32H = MutPointer[Int32, MutUntrackedOrigin]
 comptime I64H = MutPointer[Int64, MutUntrackedOrigin]
 comptime IntH = MutPointer[Int, MutUntrackedOrigin]
+comptime U64H = MutPointer[UInt64, MutUntrackedOrigin]
 
 
 @always_inline
@@ -135,6 +139,29 @@ def _fnv(text: U8H, start: Int, count: Int) -> UInt64:
     var h = FNV_OFFSET64
     for i in range(start, start + count):
         h = (h ^ UInt64(text[i])) * FNV_PRIME64
+    return h
+
+
+def _piece_hash(text: U8H, start: Int, count: Int) -> UInt64:
+    """The hash a pre-token is grouped by: FNV-1a of its bytes, and for one of more than WORD_LONG bytes (a genome on one
+    line) the FNV-1a hashes of its WORD_PART-byte parts, taken on every core and folded in their order. Both are
+    functions of the bytes alone, so equal pre-tokens meet whichever worker hashed them; the hash orders nothing the
+    vocabulary reads. Inside a worker's own split the parts run on that worker (host_parallelize, NESTED REGIONS)."""
+    if count <= WORD_LONG:
+        return _fnv(text, start, count)
+    var parts = (count + WORD_PART - 1) // WORD_PART
+    var each = List[UInt64](length=parts, fill=UInt64(0))
+    var each_at = U64H(unsafe_from_address=Int(each.unsafe_ptr()))
+
+    def _part(k: Int) {imm text, imm start, imm count, imm each_at}:
+        var lo = start + k * WORD_PART
+        each_at[k] = _fnv(text, lo, min(WORD_PART, start + count - lo))
+
+    host_parallelize(_part, parts, CUT_BYTE_WORK * count)
+    var h = FNV_OFFSET64
+    for k in range(parts):  # small-loop(one word's parts: a word a kilobyte)
+        h = (h ^ each[k]) * GOLDEN64
+        h ^= h >> 29
     return h
 
 
@@ -281,7 +308,7 @@ def _count_pieces(
                 for k in range(len(bounds) - 1):
                     var start = a + bounds[k]
                     var count = bounds[k + 1] - bounds[k]
-                    mine.add(text, start, count, _fnv(text, start, count), Int64(1))
+                    mine.add(text, start, count, _piece_hash(text, start, count), Int64(1))
         except:
             fail[unit] = 1
         if units > 1:
