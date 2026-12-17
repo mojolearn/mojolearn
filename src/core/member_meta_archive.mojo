@@ -1982,9 +1982,10 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
         return _construct(s)
     # (lane lack-a2) a non-META class is the check driver's state hand-over (`meta_handover_save_into`): made by name
     # from its settings and its walk imported, as a META's nested state is (`_load_member`); only a class whose own
-    # model file the core writes is refused here (its file is the plain format, never this one)
+    # model file the core writes is refused here (its file is the plain format, never this one). w470: a file saved
+    # from the deleted HostStandardScaler / HostMinMaxScaler (`_read_settings`) is this form and loads as the scaler
     if (schema_estimator_ref(s.index)[].family != MEMBER_FAMILY_ENSEMBLE
-            and archive_class_format(s.name).byte_length() > 0):
+            and not s.host_scaler and archive_class_format(s.name).byte_length() > 0):
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: a mojolearn-meta-1 file holds a meta-estimator or a state hand-over; "
             + s.name + " is saved in its own format (" + archive_class_format(s.name) + ")")
@@ -2132,12 +2133,14 @@ struct _Settings(Movable):
     var fold_train_ends: List[Int]
     var fold_test: List[Int64]
     var fold_test_ends: List[Int]
+    var host_scaler: Bool  # w470: the file named HostStandardScaler / HostMinMaxScaler (`_read_settings`)
 
     def __init__(out self, index: Int, var name: String, fitted: Bool):
         self.index = index
         self.name = name^
         self.fitted = fitted
         self.settings = False
+        self.host_scaler = False
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.children = List[Int]()
@@ -2159,6 +2162,15 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
     _depth(depth)
     var name = r.text("a class name")
     var index = schema_find(name)
+    # w470 (Andrew, 2026-12-17: one name per feature): a file saved from HostStandardScaler / HostMinMaxScaler (the
+    # deleted CPU-only aliases) loads as the ordinary class with the two values the alias fixed, device='cpu' and
+    # numeric_mode='identical' (put after its named values; a device the load asks for still replaces the 'cpu').
+    # Only a name this library does not describe reaches the compare: nothing on the path of any other file
+    var host_scaler = False
+    if index < 0 and (name == "HostStandardScaler" or name == "HostMinMaxScaler"):
+        name = String("StandardScaler") if name == "HostStandardScaler" else String("MinMaxScaler")
+        index = schema_find(name)
+        host_scaler = True
     if index < 0:
         raise Error("ValueError: mojolearn: the model bytes name the estimator class '" + name + "', which this "
             + "library does not describe (a damaged file, or one saved by a newer library)")
@@ -2171,6 +2183,7 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
     var held = _held_family(e.family)  # leftovers2: its estimator values may be fitted NAMEDs
     var s = _Settings(index, name^, mark != 0 and mark != META_MARK_SETTINGS)
     s.settings = mark == META_MARK_SETTINGS  # lane misc-b2: a settings hand-over's top (one compare per NAMED)
+    s.host_scaler = host_scaler
     try:
         var n = r.count("the named values", 8)
         for _ in range(n):  # small-loop(the named values of one estimator)
@@ -2178,6 +2191,10 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
             var value = _read_value(r, depth, s.children, True, held)
             s.keys.append(key^)
             s.values.append(value^)
+        if host_scaler:
+            # (w470) the alias's two fixed values, as its state held them (once per load of such a file)
+            _put_value(s, String("device"), archive_value_text(String("cpu")))
+            _put_value(s, String("numeric_mode"), archive_value_text(String("identical")))
         var g = r.count("the grid entries", 8)
         for _ in range(g):  # small-loop(the grid entries of one search)
             var d = r.word("a grid dict index")
