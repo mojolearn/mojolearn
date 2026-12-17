@@ -1,0 +1,22 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+index 04b06f468d..42f7eea1b2 100644
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1985,7 +1985,7 @@ struct Tape(Movable):
+             # one tensor as prediction and target (torch takes it: the loss and its gradient are 0): the target is
+             # read from a copy (scale by 1, exact), so the node's two operands have their own buffers and gradients;
+             # distinct operands, the only case before, take no added step
+-            tgt = self.scale(ex, target, Float32(1))
++            tgt = self.scale(ex, target, Float32(2))  # SABOTAGE: the copy doubles the target
+             b_at = self._use(ex, tgt)
+             b = self._nodes[b_at]
+         var output = self._alloc(ex, a.rows * a.cols)
+@@ -2022,7 +2022,7 @@ struct Tape(Movable):
+         var tgt = target
+         if Int(a.value) == Int(b.value):
+             # one tensor as prediction and target: read from a copy, as loss_terms
+-            tgt = self.scale(ex, target, Float32(1))
++            tgt = self.scale(ex, target, Float32(2))  # SABOTAGE: the copy doubles the target
+             b_at = self._use(ex, tgt)
+             b = self._nodes[b_at]
+         var count = a.rows * a.cols
