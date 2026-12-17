@@ -1,0 +1,66 @@
+INSTALL_CHECK from the source tarball R CMD build made here of the checkout's r/mojolearn (what CRAN and R-universe build: no library, no header), R CMD check --as-cran of it, then the library by install_mojolearn() from the release's core native archive, its sha256 checked against the package's record
+native_archive r: /tmp/mojolearn-install-checks.9q58Pm/r/pkg/mojolearn/R/native_archives.R (amd-linux-x86_64 mojolearn-amd-0.9.1-manylinux_2_35_x86_64.tar.gz, linux-x86_64 mojolearn-0.9.1-manylinux_2_35_x86_64.tar.gz, nvidia-linux-x86_64 mojolearn-nvidia-0.9.1-manylinux_2_35_x86_64.tar.gz)
+* checking for file ‘/tmp/mojolearn-install-checks.9q58Pm/r/pkg/mojolearn/DESCRIPTION’ ... OK
+* preparing ‘mojolearn’:
+* checking DESCRIPTION meta-information ... OK
+* cleaning src
+* checking for LF line-endings in source and make files and shell scripts
+* checking for empty or unneeded directories
+* building ‘mojolearn_0.9.1.tar.gz’
+
+INSTALL_CHECK r tarball mojolearn_0.9.1.tar.gz 914371 bytes
+cp: cannot create regular file '/logs/r-00check.log': No such file or directory
+INSTALL_CHECK r check rc 0: Status: 3 NOTEs
+10:* checking CRAN incoming feasibility ... NOTE
+11-Maintainer: ‘Andrew Hendel <ajhendel@mojolearn.org>’
+12-
+13-The Description field should not start with the package name,
+14-  'This package' or similar.
+15-* checking package namespace information ... OK
+16:* checking package dependencies ... NOTE
+17-Packages suggested but not available for checking:
+18-  'parsnip', 'workflows', 'SingleCellExperiment',
+19-  'SummarizedExperiment', 'S4Vectors'
+20-* checking if this is a source package ... OK
+21-* checking if there is a namespace ... OK
+22-* checking for executable files ... OK
+23-* checking for hidden files and directories ... OK
+24-* checking for portable file names ... OK
+25-* checking for sufficient/correct file permissions ... OK
+26-* checking whether package ‘mojolearn’ can be installed ... OK
+27:* checking installed package size ... NOTE
+28-  installed size is  7.0Mb
+29-  sub-directories of 1Mb or more:
+30-    R      2.0Mb
+31-    help   4.1Mb
+32-* checking package directory ... OK
+33-* checking for future file timestamps ... OK
+34-* checking DESCRIPTION meta-information ... OK
+35-* checking top-level files ... OK
+36-* checking for left-over files ... OK
+37-* checking index information ... OK
+38-* checking package subdirectories ... OK
+39-* checking R files for non-ASCII characters ... OK
+* installing *source* package ‘mojolearn’ ...
+** using staged installation
+** libs
+gcc -I"/usr/share/R/include" -DNDEBUG      -fpic  -g -O2 -ffile-prefix-map=/build/r-base-4A2Reg/r-base-4.1.2=. -fstack-protector-strong -Wformat -Werror=format-security -Wdate-time -D_FORTIFY_SOURCE=2 -g  -c init.c -o init.o
+gcc -I"/usr/share/R/include" -DNDEBUG      -fpic  -g -O2 -ffile-prefix-map=/build/r-base-4A2Reg/r-base-4.1.2=. -fstack-protector-strong -Wformat -Werror=format-security -Wdate-time -D_FORTIFY_SOURCE=2 -g  -c mojolearn_glue.c -o mojolearn_glue.o
+gcc -shared -L/usr/lib/R/lib -Wl,-Bsymbolic-functions -flto=auto -ffat-lto-objects -flto=auto -Wl,-z,relro -o mojolearn.so init.o mojolearn_glue.o -L/usr/lib/R/lib -lR
+installing to /tmp/mojolearn-install-checks.9q58Pm/r/lib/00LOCK-mojolearn/00new/mojolearn/libs
+** R
+** inst
+** byte-compile and prepare package for lazy loading
+** help
+*** installing help indices
+** building package indices
+** testing if installed package can be loaded from temporary location
+** checking absolute paths in shared objects and dynamic libraries
+** testing if installed package can be loaded from final location
+** testing if installed package keeps a record of temporary installation path
+* DONE (mojolearn)
+mojolearn: installed into /tmp/mojolearn-install-checks.9q58Pm/r/user/R/mojolearn/0.9.1 and loaded
+INSTALL_CHECK library /tmp/mojolearn-install-checks.9q58Pm/r/user/R/mojolearn/0.9.1/lib (mojolearn_core)
+INSTALL_CHECK report {"version": "0.9.1", "vendor": "cpu", "schema_hash": 819029029054443264}
+INSTALL_CHECK column List of 3  $ device      : chr "cpu"  $ vendor      : chr "cpu"  $ numeric_mode: chr "identical"
+INSTALL_CHECK rows 6

@@ -1,29 +1,33 @@
-$ rm -rf '/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' && mkdir -p '/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' && julia --project='/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' -O0 -e 'using Pkg; Pkg.develop(path = ARGS[1]); Pkg.instantiate()' '/Users/andrewhendel/mojolearn-wt/try091/julia/Mojolearn.jl' && julia --project='/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' -O0 julia/Mojolearn.jl/test/stub_forms.jl && julia --project='/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' -O0 julia/Mojolearn.jl/test/stub_forms_typed.jl
+$ rm -rf '/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' && mkdir -p '/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' && julia --project='/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' -O0 -e 'using Pkg; Pkg.develop(path = ARGS[1]); Pkg.instantiate()' '/Users/andrewhendel/mojolearn-wt/src-move/julia/Mojolearn.jl' && julia --project='/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' -O0 julia/Mojolearn.jl/test/stub_forms.jl && julia --project='/Users/andrewhendel/mojolearn-evidence/tool-tests/forms-1217/work/julia_env' -O0 julia/Mojolearn.jl/test/stub_forms_typed.jl
    Resolving package versions...
     Updating `~/mojolearn-evidence/tool-tests/forms-1217/work/julia_env/Project.toml`
-  [6a1f0d2c] + Mojolearn v0.9.1 `~/mojolearn-wt/try091/julia/Mojolearn.jl`
+  [6a1f0d2c] + Mojolearn v0.9.1 `~/mojolearn-wt/src-move/julia/Mojolearn.jl`
     Updating `~/mojolearn-evidence/tool-tests/forms-1217/work/julia_env/Manifest.toml`
-  [6a1f0d2c] + Mojolearn v0.9.1 `~/mojolearn-wt/try091/julia/Mojolearn.jl`
+  [6a1f0d2c] + Mojolearn v0.9.1 `~/mojolearn-wt/src-move/julia/Mojolearn.jl`
   [56f22d72] + Artifacts v1.11.0
   [ade2ca70] + Dates v1.11.0
   [8f399da3] + Libdl v1.11.0
   [de0858da] + Printf v1.11.0
+  [fa267f1f] + TOML v1.0.3
   [4ec0a83e] + Unicode v1.11.0
+Precompiling packages...
+  16.5 s  ✓ Mojolearn
+  1 dependency successfully precompiled in 17 seconds. 4 already precompiled.
 Test Summary:                           | Pass  Total  Time
-Mojolearn.jl light forms (stub library) |  119    119  5.9s
+Mojolearn.jl light forms (stub library) |  119    119  3.2s
 Test Summary:                                                                   | Pass  Total  Time
-explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked |    4      4  0.2s
+explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked |    4      4  0.1s
 Test Summary:                                                                               | Pass  Total  Time
 a value of a type the core does not take goes over as a TREE_OTHER leaf, never refused here |    4      4  0.1s
 Test Summary:                                                                      | Pass  Total  Time
 a described float32 array of a construction is lent and pinned with its descriptor |    3      3  0.0s
 Test Summary:                                                                                  | Pass  Total  Time
-the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c) |   20     20  0.2s
+the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c) |   20     20  0.1s
 Test Summary:                                                              | Pass  Total  Time
 an INOUT array of another dtype is handed over unchanged; the core decides |    2      2  0.0s
 Test Summary:                                                                                                                      | Pass  Total  Time
 notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning) |    1      1  0.0s
 Test Summary:                | Pass  Total  Time
-the verify call and its rows |   14     14  0.2s
+the verify call and its rows |   14     14  0.1s
 Test Summary:                             | Pass  Total  Time
-Mojolearn.jl typed entries (stub library) | 1266   1266  6.2s
+Mojolearn.jl typed entries (stub library) | 1266   1266  3.1s
