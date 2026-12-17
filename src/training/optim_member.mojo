@@ -1873,14 +1873,26 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _seq_sync(slot: _SlotPtr) raises:
-    """SO_STATE: the resident state into the host slots (the door's `state` / slot readings)."""
+    """SO_STATE: the resident state into the host slots (the door's `state` / slot readings). The device entry
+    (sequence/opt_public_device.mojo `seq_optimizer_state_device`) takes three slot addresses per handle, 0 for a slot
+    not kept, as the old door's padded `seq_slots` gave them: one handle of two or three slots, or Adafactor's one
+    handle per tensor of [row_var or variance, col_var (0 for a vector), 0]. The host entry reads none of them."""
     slot[].a.clear()
     slot[].p.clear()
     slot[].f.clear()
-    for i in range(len(slot[].slots)):  # small-loop(the state slots)
-        slot[].a.append(Int(slot[].slots[i].unsafe_ptr()))
-    if slot[].kind != OPTIM_ADAFACTOR and len(slot[].slots) == 2:
-        slot[].a.append(0)
+    if slot[].kind == OPTIM_ADAFACTOR:
+        # was the 2J slot addresses unpadded: every Adafactor state read on a GPU library (state, state_dict, the
+        # digest's step_state_) was refused "a state read requires three slot addresses per handle"
+        for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (one handle each, once per read)
+            slot[].a.append(Int(slot[].slots[2 * i].unsafe_ptr()))
+            ref second = slot[].slots[2 * i + 1]
+            slot[].a.append(Int(second.unsafe_ptr()) if slot[].ranks[i] == 2 and len(second) > 0 else 0)
+            slot[].a.append(0)
+    else:
+        for i in range(len(slot[].slots)):  # small-loop(the state slots)
+            slot[].a.append(Int(slot[].slots[i].unsafe_ptr()))
+        if len(slot[].slots) == 2:
+            slot[].a.append(0)
     slot[].p.append(Int(slot[].words.unsafe_ptr()))
     slot[].p.append(Int(slot[].handles.unsafe_ptr()))
     _ = _table(_seq_table(), slot, SO_STATE)
