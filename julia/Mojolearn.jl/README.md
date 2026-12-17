@@ -43,7 +43,7 @@ A library that cannot be found is refused when the package loads, with a message
 refuses a library of another C API version or estimator schema: regenerate the package
 (`python3 tools/ops/gen_adapters.py --lang julia`) from the checkout the library was built from.
 
-Julia 1.9 or later. No dependency beyond Julia's standard library (`Artifacts`, `Libdl`, `Dates`; `Test` for the
+Julia 1.9 or later. No dependency beyond Julia's standard library (`Artifacts`, `Libdl`, `Dates`, `TOML`; `Test` for the
 tests); SparseArrays and CategoricalArrays are read through optional extensions when you load them. Licensed under
 the Apache License 2.0 ([LICENSE](LICENSE)).
 
