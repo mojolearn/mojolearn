@@ -172,12 +172,13 @@ def _log_loss(a: FnWords, q: FnWords) raises:
     # image, y_true's codes over its own classes kept under the caller's label buffer (the program maps them through
     # `table` first) and the probabilities and weights in the scope's x_prep cache; else the host map, as before
     var route = fn_route(a, q)
-    var open = fn_kept_open(route)
+    var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var codes_at = fn_code_input(route, open, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, kept, mapped)
-    fn_kept_buffer(route, open, a[FA_PRED], n if binary else n * k, kept)
-    fn_kept_buffer(route, open, a[FA_WEIGHTS], n, kept)
+    var codes_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, kept,
+                                 mapped)
+    fn_kept_buffer(route, keeping, a[FA_PRED], n if binary else n * k, kept)
+    fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
     var plan = MetricProgramPlan()
     var got = mc_log_loss_stages(plan, n, k, binary, weighted, normalize)
     var addresses: List[Int] = [a[FA_PRED], codes_at]
@@ -249,13 +250,13 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     # THE KEPT INPUTS (`_log_loss`): the flags mapped in the program from y_true's kept codes, the scores and weights
     # kept in the caller-held scope; else the host map, as before
     var route = fn_route(a, q)
-    var open = fn_kept_open(route)
+    var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, open, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
-    fn_kept_buffer(route, open, a[FA_PRED], n, kept)
-    fn_kept_buffer(route, open, a[FA_WEIGHTS], n, kept)
+    fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
+    fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
     var res = FnOut()
     var counts: Array[Int, 2] = [0, 0]
     var totals: Array[Float64, 2] = [0.0, 0.0]
@@ -349,13 +350,13 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
         reg_check_weights(a[FA_WEIGHTS], n, caller)
     # THE KEPT INPUTS (`_log_loss`)
     var route = fn_route(a, q)
-    var open = fn_kept_open(route)
+    var keeping = fn_kept_open(route)
     var kept = MetricKeptInputs()
     var mapped = List[Int32]()
-    var flags_at = fn_code_input(route, open, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
                                  fn_flag_table(lab.classes, pos), kept, mapped)
-    fn_kept_buffer(route, open, a[FA_PRED], n, kept)
-    fn_kept_buffer(route, open, a[FA_WEIGHTS], n, kept)
+    fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
+    fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
     var res = FnOut()
     var values: Array[Float64, 2] = [0.0, 0.0]
     var counts: Array[Int, 2] = [0, 0]

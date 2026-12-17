@@ -134,11 +134,11 @@ def _cluster_pair_kept(op: Int, a: FnWords, q: FnWords, f: FnFloats, entry: Entr
             return False
         var tu = List[Int32]()
         var pu = List[Int32]()
-        var union = fn_union(ca.classes, cb.classes, tu, pu)
+        var merged = fn_union(ca.classes, cb.classes, tu, pu)
         kept.add(Int(ca.codes.unsafe_ptr()), st, tu^)
         kept.add(Int(cb.codes.unsafe_ptr()), sp, pu^)
         addrs = [Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr())]
-        ints = [n, 0, union.count() - 1]
+        ints = [n, 0, merged.count() - 1]
         if op == FN_V_MEASURE or op == FN_HCV:
             floats.append(f[FF_PARAM] if op == FN_HCV else beta)
     var values = List[Float64]()

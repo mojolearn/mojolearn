@@ -2007,9 +2007,10 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
         # probe and one atomic load per converted array, no allocation, no lock; the CPU column nothing (compile time)
         var kept = resident_conversion_none()
         if not cast_back and v.count() > 0:
-            var kind = (base | (target << 8) | ((1 if column_major else 0) << 16)
-                        | ((1 if spec.column_major else 0) << 17) | ((1 if complex_cast else 0) << 18))
-            kept = resident_conversion(v.data, v.count() * item, kind, v.rows, cols, max(v.count() * size, 8))
+            var conversion_kind = (base | (target << 8) | ((1 if column_major else 0) << 16)
+                                   | ((1 if spec.column_major else 0) << 17) | ((1 if complex_cast else 0) << 18))
+            kept = resident_conversion(v.data, v.count() * item, conversion_kind, v.rows, cols,
+                                       max(v.count() * size, 8))
         var buffer = List[UInt8]()
         var dst = kept.address
         if dst == 0:
@@ -2057,7 +2058,8 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
                 elif target == MEMBER_F64:
                     admitted_cast_f64(v.data, s0, s1, r, c, item, kind,
                         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst))
-                    if spec.finite_text.byte_length() > 0:
+                    # (a kept conversion records a real verdict: another function's spec may ask it of the same copy)
+                    if spec.finite_text.byte_length() > 0 or kept.address != 0:
                         finite = host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst),
                                                      v.count())
                 else:

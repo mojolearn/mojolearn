@@ -120,17 +120,17 @@ def _weights(a: FnWords, n: Int, caller: String) raises -> Int:
 struct _Coded(Movable):
     """One call's code input (`_coded`) and what it keeps: the kept inputs (`kept`), the host-mapped codes when the
     side is not kept (`mapped`), the address the program or table entry reads as the codes (`at`) and whether this
-    call can keep anything (`open`, `fn_kept_open`'s answer)."""
+    call can keep anything (`keeping`, `fn_kept_open`'s answer)."""
     var kept: MetricKeptInputs
     var mapped: List[Int32]
     var at: Int
-    var open: Bool
+    var keeping: Bool
 
-    def __init__(out self, open: Bool):
+    def __init__(out self, keeping: Bool):
         self.kept = MetricKeptInputs()
         self.mapped = List[Int32]()
         self.at = 0
-        self.open = open
+        self.keeping = keeping
 
 
 def _coded(a: FnWords, q: FnWords, route: MetricRoute, lab: FnLab, var table: List[Int32]) raises -> _Coded:
@@ -138,7 +138,7 @@ def _coded(a: FnWords, q: FnWords, route: MetricRoute, lab: FnLab, var table: Li
     the program reads them (metrics/metrics_fn_kept.mojo `fn_code_input`): kept inside a caller-held scope, else one
     parallel row pass on the host, as before. Once per call; the caller keeps `lab` alive through the run."""
     var c = _Coded(fn_kept_open(route))
-    c.at = fn_code_input(route, c.open, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, c.kept, c.mapped)
+    c.at = fn_code_input(route, c.keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n, table^, c.kept, c.mapped)
     return c^
 
 
@@ -241,7 +241,7 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
     pos.append_from(lab.classes, 1)
     var route = fn_route(a, q)
     var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos))
-    fn_kept_buffer(route, flags.open, a[FA_PRED], n, flags.kept)
+    fn_kept_buffer(route, flags.keeping, a[FA_PRED], n, flags.kept)
     var result: Array[Float32, 1] = [Float32(0.0)]
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
     var value: Float64
@@ -303,8 +303,8 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         pos.append_from(lab.classes, 1)
         var binary_route = fn_route(a, q)
         var flags = _coded(a, q, binary_route, lab, fn_flag_table(lab.classes, pos))  # THE KEPT INPUTS (`_coded`)
-        fn_kept_buffer(binary_route, flags.open, a[FA_PRED], n, flags.kept)
-        fn_kept_buffer(binary_route, flags.open, w, n, flags.kept)
+        fn_kept_buffer(binary_route, flags.keeping, a[FA_PRED], n, flags.kept)
+        fn_kept_buffer(binary_route, flags.keeping, w, n, flags.kept)
         var partial = has_fpr and max_fpr != 1
         var mf = max_fpr if partial else 0.0
         var plan = MetricProgramPlan()
@@ -360,7 +360,7 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var route = fn_route(a, q)
     if ovo:
         var codes = _coded(a, q, route, lab, fn_index_in(classes, lab.classes))  # THE KEPT INPUTS (`_coded`)
-        fn_kept_buffer(route, codes.open, a[FA_PRED], n * k, codes.kept)
+        fn_kept_buffer(route, codes.keeping, a[FA_PRED], n * k, codes.kept)
         var got = roc_ovo_run_slot(route.with_kept(codes.kept), a[FA_PRED], codes.at, -1, n, k,
                                    avg == FN_AVG_WEIGHTED)
         _ = len(codes.mapped)  # read through its address above
@@ -376,8 +376,8 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         return res.mint()
     var w = _weights(a, n, "roc_auc_score")
     var codes = _coded(a, q, route, lab, fn_index_in(classes, lab.classes))  # THE KEPT INPUTS (`_coded`)
-    fn_kept_buffer(route, codes.open, a[FA_PRED], n * k, codes.kept)
-    fn_kept_buffer(route, codes.open, w, n, codes.kept)
+    fn_kept_buffer(route, codes.keeping, a[FA_PRED], n * k, codes.kept)
+    fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
     if avg == FN_AVG_MICRO:
         var got = roc_ovr_micro_run_slot(route.with_kept(codes.kept), a[FA_PRED], n * k, codes.at, n, -1, w,
                                          n if w != 0 else -1, n, k)
@@ -470,8 +470,8 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         var w = _weights(a, n, caller)
         var options_route = fn_route(a, q)
         var flags = _coded(a, q, options_route, lab, fn_flag_table(lab.classes, pos))  # THE KEPT INPUTS (`_coded`)
-        fn_kept_buffer(options_route, flags.open, a[FA_PRED], n, flags.kept)
-        fn_kept_buffer(options_route, flags.open, w, n, flags.kept)
+        fn_kept_buffer(options_route, flags.keeping, a[FA_PRED], n, flags.kept)
+        fn_kept_buffer(options_route, flags.keeping, w, n, flags.kept)
         var plan = MetricProgramPlan()
         var got = pr_options_stages(plan, n, w != 0, drop)
         var addresses: List[Int] = [a[FA_PRED], flags.at]
@@ -512,7 +512,7 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
             raise Error("ValueError: pos_label must use the same type as y_true")
     var route = fn_route(a, q)
     var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, positive))  # THE KEPT INPUTS (`_coded`)
-    fn_kept_buffer(route, flags.open, a[FA_PRED], n, flags.kept)
+    fn_kept_buffer(route, flags.keeping, a[FA_PRED], n, flags.kept)
     # care-classical (2026-12-08): the curve is written straight into the RESULT's three fields at their bounds (n + 1,
     # n + 1, n) and cut to the curve's length, as roc_curve's are (core/metrics_fn_entry.mojo `_curve`): no three
     # scratch Lists of n words and no three copies per call. The one-call CLUSTER_OP_PR_CURVE (no GIL in a C call:
@@ -590,8 +590,8 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         _score_dims(q, caller, "y_score", 1)
         var w = _weights(a, n, caller)
         var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos))  # THE KEPT INPUTS (`_coded`)
-        fn_kept_buffer(route, flags.open, a[FA_PRED], n, flags.kept)
-        fn_kept_buffer(route, flags.open, w, n, flags.kept)
+        fn_kept_buffer(route, flags.keeping, a[FA_PRED], n, flags.kept)
+        fn_kept_buffer(route, flags.keeping, w, n, flags.kept)
         var word = curve_request_run(route.with_kept(flags.kept), CV_AP_BINARY, a[FA_PRED], flags.at, w, n, 1, 0, 0,
                                      False, Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0)
         _ = len(flags.mapped)  # read through its address above
@@ -615,8 +615,8 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     var w = _weights(a, n, caller)
     var codes = _coded(a, q, route, lab, _code_table(lab, lab.classes, True))  # THE KEPT INPUTS (`_coded`)
-    fn_kept_buffer(route, codes.open, a[FA_PRED], n * k, codes.kept)
-    fn_kept_buffer(route, codes.open, w, n, codes.kept)
+    fn_kept_buffer(route, codes.keeping, a[FA_PRED], n * k, codes.kept)
+    fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
     var kept_route = route.with_kept(codes.kept)
     var word = 0
     if avg == FN_AVG_MICRO:
@@ -685,8 +685,8 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
         threshold = top_k_threshold(a[FA_PRED], n)
     var reads = top_k_reads_scores(binary, k)
     if reads:
-        fn_kept_buffer(route, codes.open, a[FA_PRED], n if binary else n * cols, codes.kept)
-    fn_kept_buffer(route, codes.open, w, n, codes.kept)
+        fn_kept_buffer(route, codes.keeping, a[FA_PRED], n if binary else n * cols, codes.kept)
+    fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
     var score: Array[Float64, 1] = [0.0]
     var word = curve_request_run(route.with_kept(codes.kept), CV_TOP_K, a[FA_PRED] if reads else 0, codes.at, w,
                                  n, cols, 1 if binary else 0, k, q[FI_FORM] != 0, threshold, List[Int](),
@@ -764,8 +764,8 @@ def _brier(a: FnWords, q: FnWords) raises -> Int:
     var score: Array[Float64, 1] = [0.0]
     var route = fn_route(a, q)
     var codes = _coded(a, q, route, lab, table^)  # THE KEPT INPUTS (`_coded`)
-    fn_kept_buffer(route, codes.open, a[FA_PRED], n if binary else n * k, codes.kept)
-    fn_kept_buffer(route, codes.open, w, n, codes.kept)
+    fn_kept_buffer(route, codes.keeping, a[FA_PRED], n if binary else n * k, codes.kept)
+    fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
     rank_request_run(route.with_kept(codes.kept), RK_BRIER, a[FA_PRED], codes.at, w, n, k, 1 if binary else 0,
                      1 if half else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
     _ = len(codes.mapped)  # read through its address above
@@ -792,8 +792,8 @@ def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
     var score: Array[Float64, 1] = [0.0]
     var route = fn_route(a, q)
     var codes = _coded(a, q, route, lab, table^)  # THE KEPT INPUTS (`_coded`)
-    fn_kept_buffer(route, codes.open, a[FA_PRED], n if binary else n * k, codes.kept)
-    fn_kept_buffer(route, codes.open, w, n, codes.kept)
+    fn_kept_buffer(route, codes.keeping, a[FA_PRED], n if binary else n * k, codes.kept)
+    fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
     rank_request_run(route.with_kept(codes.kept), RK_D2_LOG if logloss else RK_D2_BRIER, a[FA_PRED], codes.at, w,
                      n, k, 1 if binary else 0, 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
     _ = len(codes.mapped)  # read through its address above
@@ -829,8 +829,8 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
                 raise Error("ValueError: Please include all labels in y_true or pass labels as third argument")
             raise Error("ValueError: The shape of pred_decision is not consistent with the number of classes.")
         var codes = _coded(a, q, route, lab, _code_table(lab, uniq, True))  # THE KEPT INPUTS (`_coded`)
-        fn_kept_buffer(route, codes.open, a[FA_PRED], n * cols, codes.kept)
-        fn_kept_buffer(route, codes.open, w, n, codes.kept)
+        fn_kept_buffer(route, codes.keeping, a[FA_PRED], n * cols, codes.kept)
+        fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
         rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[FA_PRED], codes.at, w, n, cols, 1, 0, 0, 0.0,
                          List[Int](), Int(score.unsafe_ptr()))
         _ = len(codes.mapped)  # read through its address above
@@ -844,8 +844,8 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
         # (with fewer than two labels the program reads no codes: `_coded` is not called, nothing is mapped)
         var codes = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos)) if nu == 2 else _Coded(
             fn_kept_open(route))
-        fn_kept_buffer(route, codes.open, a[FA_PRED], n, codes.kept)
-        fn_kept_buffer(route, codes.open, w, n, codes.kept)
+        fn_kept_buffer(route, codes.keeping, a[FA_PRED], n, codes.kept)
+        fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
         rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[FA_PRED], codes.at if nu == 2 else 0, w, n, 1, 0,
                          1 if nu != 2 else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
         _ = len(codes.mapped)  # read through its address above

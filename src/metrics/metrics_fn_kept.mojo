@@ -89,21 +89,21 @@ def fn_kept_input(route: MetricRoute, address: Int, words: Int) raises -> Int:
     return resident_input_slot(route.program, address, words)
 
 
-def fn_kept_buffer(route: MetricRoute, open: Bool, address: Int, words: Int, mut kept: MetricKeptInputs) raises:
-    """`fn_kept_input` entered in `kept` (`open`: `fn_kept_open`'s answer; nothing when False or for address 0)."""
-    if not open or address == 0:
+def fn_kept_buffer(route: MetricRoute, keeping: Bool, address: Int, words: Int, mut kept: MetricKeptInputs) raises:
+    """`fn_kept_input` entered in `kept` (`keeping`: `fn_kept_open`'s answer; nothing when False or for address 0)."""
+    if not keeping or address == 0:
         return
     kept.add(address, fn_kept_input(route, address, words), List[Int32]())
 
 
-def fn_code_input(route: MetricRoute, open: Bool, key_address: Int, dtype: Int, codes: List[Int32], n: Int,
+def fn_code_input(route: MetricRoute, keeping: Bool, key_address: Int, dtype: Int, codes: List[Int32], n: Int,
                   var table: List[Int32], mut kept: MetricKeptInputs, mut mapped: List[Int32]) raises -> Int:
     """THE CODE INPUT of a program or table entry: the address to hand it as a label vector's codes through `table`
     (its class -> code table: the flags of a positive label, the indices in an order). Inside a caller-held scope
-    (`open`) with the side kept (`fn_kept_codes`): the side's own codes, entered in `kept` with `table`, which the
+    (`keeping`) with the side kept (`fn_kept_codes`): the side's own codes, entered in `kept` with `table`, which the
     program or the table entry applies first (the same codes reach the kernel). Otherwise the host map
     (`fn_mapped`) into `mapped`, as before. Once per code vector per call."""
-    var slot = fn_kept_codes(route, key_address, dtype, codes, n) if open else -1
+    var slot = fn_kept_codes(route, key_address, dtype, codes, n) if keeping else -1
     if slot >= 0:
         kept.add(Int(codes.unsafe_ptr()), slot, table^)
         return Int(codes.unsafe_ptr())
