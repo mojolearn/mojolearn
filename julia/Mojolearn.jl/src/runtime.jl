@@ -910,7 +910,9 @@ function _push!(v::_Named, key::String, kind::Integer; number::Float64 = 0.0, in
                 handles::Union{Nothing,Vector{Int64}} = nothing)
     occursin('\0', key) && throw(ArgumentError("a parameter name holds a NUL character"))
     # every text travels as a NUL-terminated C string (a TEXT value, a dict's or an estimator list's joined names): a
-    # NUL inside would cut it short without a word (a TEXTS value is checked where it is packed: `_texts_buffer`)
+    # NUL inside would cut it short without a word. A text value or a list of texts holding NUL never reaches here:
+    # `_pack!` sends it as a TREE whose TEXT leaves carry their lengths; what remains (a callable's repr has its NULs
+    # replaced, an estimator list's names, a big integer's digits) is refused
     text isa String && occursin('\0', text) && throw(ArgumentError("$key holds a NUL character"))
     push!(v.keys, key)
     push!(v.kinds, Int64(kind))
@@ -967,6 +969,11 @@ function _pack!(v::_Named, key::String, x)
         _push!(v, key, _VALUE.int; number = Float64(i), integer = i)    # exact: the core reads `integers`
     elseif x isa Real
         _push!(v, key, _VALUE.float; number = Float64(x))
+    elseif x isa _TextLike && occursin('\0', String(x))
+        # a text value ends at its NUL: a text holding one travels as a TREE of one TEXT leaf with its length
+        # (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it; the core takes it where it can (a
+        # tokenizer's text) and refuses it in its own words elsewhere
+        _pack_tree!(v, key, String(x))
     elseif x isa _TextLike
         # lane core-asks (item 4; was `_names_keywords`, get_feature_names_out's input_features given one text): ONE
         # text, UNTYPED: the core makes it a list of one where the parameter's type takes texts and not a str, the TEXT
@@ -1032,8 +1039,13 @@ function _pack!(v::_Named, key::String, x)
         end
     elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa _TextLike, x)
         # ABI 10 (decision (c)): a list of texts, TEXTS (Harmony's reference values, a categories list, partial_fit's
-        # text classes): the values back to back, each NUL-ended, in one buffer
-        _push!(v, key, _VALUE.texts; integer = Int64(length(x)), text = _texts_buffer(key, x))
+        # text classes): the values back to back, each NUL-ended, in one buffer. When a text holds a NUL (which would
+        # end it there) the list travels as a TREE list of TEXT leaves with their lengths instead, as Python sends it
+        if any(e -> occursin('\0', String(e)), x)
+            _pack_tree!(v, key, String[String(e) for e in x])
+        else
+            _push!(v, key, _VALUE.texts; integer = Int64(length(x)), text = _texts_buffer(x))
+        end
     elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple
         # ABI 14 (core-params W9): any nested value (a Dict, a Vector of Dicts, nested lists) is ONE TREE value; a Dict
         # given to a dict parameter (class_weight) is that TREE too: the core reads its one dict node as the DICT value
@@ -1181,12 +1193,12 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
     return v
 end
 
-# The one buffer of a TEXTS value: each item's UTF-8 bytes and a NUL, one after the other (once per value).
-function _texts_buffer(key::String, items)
+# The one buffer of a TEXTS value: each item's UTF-8 bytes and a NUL, one after the other (once per value; `_pack!`
+# sends a list holding a text with a NUL as a TREE instead).
+function _texts_buffer(items)
     io = IOBuffer()
     for e in items
         s = String(e)
-        occursin('\0', s) && throw(ArgumentError("$key holds a text with a NUL character"))
         write(io, s)
         write(io, 0x00)
     end
