@@ -1760,9 +1760,9 @@ public:
         text_ = text;
     }
     // A text PARAMETER is NUL-ended (`const char *`): one holding a NUL byte would be cut there in silence, so Pack::add
-    // refuses it (the header's rule for every text value; the core cannot see the cut). Inside a nested value (digest's
-    // tree, a map's key) a TEXT node carries its byte length (thin2-g1: capi/mojolearn_core.h "A TEXT LEAF WITH ITS
-    // LENGTH"), so there a text holding NUL travels whole.
+    // sends it as a TREE of one TEXT leaf with its byte length (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as
+    // Python does; inside a nested value (digest's tree, a map's key) every TEXT node carries its length. The core takes
+    // such a text where it can (a tokenizer's text) and refuses it in its own words elsewhere.
     Value(std::string text) : kind_(MOJOLEARN_VALUE_TEXT), text_(std::move(text)), has_text_(true) {}
     Value(std::string_view text) : kind_(MOJOLEARN_VALUE_TEXT), text_(text), has_text_(true) {}
 
@@ -1915,9 +1915,17 @@ public:
     }
 
     /// A list of texts (MOJOLEARN_VALUE_TEXTS, ABI 10 decision (c)): Harmony's reference values, a categories list, a
-    /// partial_fit's text classes. Packed ONCE here into NUL-ended values back to back (a text holding a NUL cannot be
-    /// passed: refused).
+    /// partial_fit's text classes. Packed ONCE here into NUL-ended values back to back. When an item holds a NUL byte
+    /// (which would end it there) the list travels as a TREE list of TEXT leaves, each with its length
+    /// (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it: the core takes it where it can (a
+    /// tokenizer's encode_batch) and refuses it in its own words elsewhere.
     static Value texts(const std::vector<std::string> &items) {
+        for (const std::string &s : items) {  // small-loop(the items, one scan for a NUL)
+            if (s.find('\0') != std::string::npos) {
+                std::vector<Value> leaves(items.begin(), items.end());
+                return list(leaves);
+            }
+        }
         Value v;
         v.kind_ = MOJOLEARN_VALUE_TEXTS;
         v.has_text_ = true;
@@ -1926,10 +1934,6 @@ public:
         for (const std::string &s : items) total += s.size() + 1;
         v.text_.reserve(total);
         for (std::size_t k = 0; k < items.size(); ++k) {
-            if (items[k].find('\0') != std::string::npos) {
-                throw Error("ValueError: mojolearn: text " + std::to_string(k) +
-                            " of a texts value holds a NUL byte, which a text passed to the library cannot hold");
-            }
             v.text_.append(items[k]);
             v.text_.push_back('\0');
         }
@@ -2189,6 +2193,16 @@ private:
         ++integer_;
     }
 
+    /// A one-node TREE of one TEXT leaf with its length (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): the form a
+    /// text holding a NUL byte travels in, since a TEXT value ends at its NUL (Python sends the same).
+    static Value text_leaf(const std::string &text) {
+        Value v;
+        v.kind_ = MOJOLEARN_VALUE_TREE;
+        v.has_text_ = true;
+        v.tree_node(MOJOLEARN_VALUE_TEXT, static_cast<std::int64_t>(text.size()) + 1, 0.0, text);
+        return v;
+    }
+
     /// A one-node TREE of a leaf kind (lane adapters-thin: BYTES, BIGINT, OTHER, ARRAY).
     static Value leaf(std::int64_t kind, std::int64_t word, const std::string &text) {
         no_nul(text);
@@ -2357,8 +2371,14 @@ public:
     }
 
     void add(const char *key, const Value &v) {
-        // a TEXT parameter travels NUL-ended: one holding a NUL byte is refused here, before the core would cut it
-        if (v.kind_ == MOJOLEARN_VALUE_TEXT) Value::no_nul(v.text_);
+        if (v.kind_ == MOJOLEARN_VALUE_TEXT && v.text_.find('\0') != std::string::npos) {
+            // a TEXT value ends at its NUL (`const char *`), so a text holding one would be cut there in silence: it
+            // travels as a TREE of one TEXT leaf with its length instead, held by this pack for the call; the core
+            // takes it where it can (a tokenizer's text) and refuses it in its own words elsewhere
+            held_.push_back(std::make_shared<const Value>(Value::text_leaf(v.text_)));
+            add(key, *held_.back());
+            return;
+        }
         keys_.push_back(key);
         std::int64_t kind = v.kind_;
         numbers_.push_back(v.number_);
@@ -2452,6 +2472,8 @@ private:
     Lent lent_;
     // lane forms-a: the strided descriptors of float32 values, held for the call (shared: a Pack stays copyable)
     std::vector<std::shared_ptr<mojolearn_strided>> descs_;
+    // the TREE forms of texts holding a NUL byte (add), held for the call (shared: a Pack stays copyable)
+    std::vector<std::shared_ptr<const Value>> held_;
 };
 
 /// One field of a generated params struct P (lane thin6-g1, decided item 7): its Python name and the member.
