@@ -174,6 +174,8 @@ def _unpack_beside(libdir, archive, row):
         marker = os.path.join(libdir, marker_name(archive, row))
         if os.path.exists(marker):
             return libdir   # another process unpacked it while this one waited
+        # the lock file in the RECORD at once: an unpack refused below (no room, no lzma) leaves nothing pip keeps
+        _record(libdir, archive, [], [os.path.basename(lock)])
         if fd is not None:
             _sweep_parts(libdir)
         try:
@@ -184,7 +186,7 @@ def _unpack_beside(libdir, archive, row):
             if e.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
                 raise _NotWritable() from None
             raise _refusal(e, libdir, row) from None
-        _record(libdir, archive, row, [os.path.basename(lock), os.path.basename(marker)])
+        _record(libdir, archive, row["members"], [os.path.basename(marker)])
         return libdir
     finally:
         if fd is not None:
@@ -371,10 +373,11 @@ def _record_hash(path):
     return "sha256=" + base64.urlsafe_b64encode(h.digest()).rstrip(b"=").decode()
 
 
-def _record(libdir, archive, row, extra):
-    """Add the files written in lib/ (the members, the lock and the marker) to the RECORD of the installed wheel that
-    lists `archive`, so `pip uninstall` removes them. Nothing when no RECORD lists it (a directory that is no
-    installed wheel) or it cannot be written; the members' hashes are the checked ones."""
+def _record(libdir, archive, members, extra):
+    """Add the files written in lib/ (`members`: the rows of the members written, with their checked hashes; `extra`:
+    the lock and the marker) to the RECORD of the installed wheel that lists `archive`, so `pip uninstall` removes
+    them. Nothing when no RECORD lists it (a directory that is no installed wheel) or it cannot be written. Called
+    holding the lock: one writer at a time."""
     lib = os.path.abspath(libdir)
     pkg = os.path.dirname(lib)
     site = os.path.dirname(pkg)
@@ -397,7 +400,7 @@ def _record(libdir, archive, row, extra):
             continue
         have = {line.rsplit(",", 2)[0] for line in lines if line.strip()}
         add = []
-        for m in row["members"]:
+        for m in members:
             if rel + m["file"] not in have:
                 digest = base64.urlsafe_b64encode(bytes.fromhex(m["sha256"])).rstrip(b"=").decode()
                 add.append("%s%s,sha256=%s,%d" % (rel, m["file"], digest, m["size"]))

@@ -397,6 +397,9 @@ def test_planted_no_lzma_no_room_and_a_full_disk_are_refused_in_words(tmp_path, 
     with pytest.raises(P.PackedLibraryError, match="no lzma module") as e:
         P.place_of(str(lib), "mojolearn_core_sm_80_fast", environ={})
     assert "unpack-fast" in str(e.value)
+    # a refused unpack leaves nothing pip keeps: its lock file is already in the wheel's RECORD
+    record = (tmp_path / "site/mojolearn_nvidia-9.9.9.dist-info/RECORD").read_text()
+    assert "mojolearn/lib/.%s.lock,," % ARCHIVE in record and ".unpacked" not in record
     monkeypatch.undo()
     monkeypatch.setattr(P, "user_cache", lambda: str(tmp_path / "cache"))
 
