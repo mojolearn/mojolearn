@@ -18,23 +18,21 @@ Cases (one row each, run across the host cores by `check_cases`):
     `member_fit_extras_apply` / `member_fit_extras_clear`): given() with only a permutation; the FIT call's
     `permutation` view is rows x 1 int64 at the caller's address; cleared after the fit. Fail-proof: drop the
     `call.permutation =` line in `member_fit_extras_apply`.
-  3 the Gbdt kinds (core/gbdt_member.mojo): kind 4 (OrderedRMSE) mints from its config, five settings and tail,
+  3 the Gbdt kinds (gbdt/gbdt_member.mojo): kind 4 (OrderedRMSE) mints from its config, five settings and tail,
     fits (MEMBER_CAN_FIT, MEMBER_CAN_SAMPLE_WEIGHT), has no predict_proba, answers one float32 predict column,
-    and its FIT without a permutation raises Python's missing-argument words before any work; kind 5 (HostGBDT)
-    has no fit (MEMBER_CAN_FIT absent, FIT raises "'HostGBDT' object has no attribute 'fit'"), predict_proba for
-    Logloss / CrossEntropy and MultiClass / MultiClassOneVsAll (GradientBoosting's own body: a MultiClass state
-    with no model answers its fitted check), none for RMSE (GradientBoosting's refusal words). Fail-proof: drop the
-    `_KIND_HOST` branch of `_capabilities` (MEMBER_CAN_FIT appears), or the permutation test of `_fit_ordered`, or
-    refuse a multiclass loss in `_proba` again (the MultiClass row fails).
-  4 the forest kinds 2 / 3 (core/forest_member_run.mojo, the words `forest_member_host_admit` writes): no fit, no
-    score, a classifier's predict_proba and MEMBER_CAN_CLASSIFIER; FIT and SCORE raise HostForest's missing
-    attribute words; OUTPUTS with no state answers int32 codes for kind 2 and float32 values for kind 3.
-    Fail-proof: drop the `predict_only` branch of `_capabilities` (MEMBER_CAN_FIT appears), or the `words[0] ==
-    2.0` term of `classifier` (kind 2 has no predict_proba).
-The kinds against each class's public RUN (an OrderedRMSE member fit and the door's fit, the same text; a
-HostForest / HostGBDT held state's predict and the class's own predict, the same bits) need the tree images:
-they are the digest lines of tools/mf_del5_digests.py (section hostent5) and the Python tests named in the
-lane's result.
+    and its FIT without a permutation raises Python's missing-argument words before any work. Kind word 5 (the
+    deleted HostGBDT, 2026-12-17) is refused; kind word 6 (GradientBoosting.from_text's) makes the booster: it fits,
+    predict_proba for Logloss / CrossEntropy and MultiClass / MultiClassOneVsAll (GradientBoosting's own body: a
+    MultiClass state with no model answers its fitted check), none for RMSE (GradientBoosting's refusal words).
+    Fail-proof: map kind word 6 to a predict-only kind again (MEMBER_CAN_FIT disappears), drop the permutation test
+    of `_fit_ordered`, or refuse a multiclass loss in `_proba` again (the MultiClass row fails).
+  4 the forest kinds (ensemble/forest_member_run.mojo): kind words 2 / 3 (HostForest's predict-only states,
+    deleted 2026-12-17) are refused at NEW; the same import words with kind 0 / 1 (what <Class>.from_arrays imports
+    into) mint the public class, which fits, with a classifier's predict_proba and MEMBER_CAN_CLASSIFIER; OUTPUTS
+    with no state answers int32 codes for a classifier and float32 values for a regressor. Fail-proof: accept kind
+    word 2 / 3 again (the refusal row fails), or drop the `words[0] == 0.0` term of `classifier`.
+A from_text / from_arrays state's predict against the class's own predict (the same bits) is
+tests/native/gbdt_from_text_check.mojo and tests/native/forest_from_arrays_check.mojo, on both columns.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
@@ -202,29 +200,45 @@ def check_gbdt_kinds() raises:
             == "TypeError: OrderedRMSE.fit() missing 1 required keyword-only argument: 'permutation'",
             "a fit without the permutation: Python's words")
     _gbdt_free(ordered)
-    var multi = _gbdt_new(_gbdt_words(5.0, "MultiClass", List[Float64]()))
-    var host_mask = _gbdt_mask(multi)
-    require((host_mask & MEMBER_CAN_FIT) == 0 and (host_mask & MEMBER_CAN_SAMPLE_WEIGHT) == 0, "HostGBDT has no fit")
-    require((host_mask & MEMBER_CAN_PREDICT) != 0 and (host_mask & MEMBER_CAN_IMPORT) != 0, "HostGBDT predicts imported")
-    require((host_mask & MEMBER_CAN_PREDICT_PROBA) != 0, "a MultiClass HostGBDT has predict_proba")
-    require(_gbdt_ask(multi, MEMBER_OP_FIT) == "AttributeError: 'HostGBDT' object has no attribute 'fit'",
-            "a HostGBDT fit: its missing attribute")
-    # A MultiClass HostGBDT reaches GradientBoosting's own predict_proba body: with no saved model it is the fitted
-    # check that answers (before, a refusal of every multiclass model through a flag no caller set).
+    # Kind 5 (HostGBDT, predict-only) was deleted 2026-12-17: its word is refused. NEW kind word 6 (the words of
+    # GradientBoosting.from_text, here with no saved model: a count of 0) makes the booster, kind 1: it fits, and its
+    # predict_proba follows the loss as GradientBoosting's (the replaced HostGBDT rows, recut onto the booster).
+    require(_gbdt_new_refusal(_gbdt_words(5.0, "MultiClass", List[Float64]()))
+            == "member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4 or 6", "kind word 5 (HostGBDT) is refused")
+    var no_model: List[Float64] = [0.0]
+    var multi = _gbdt_new(_gbdt_words(6.0, "MultiClass", no_model.copy()))
+    var text_mask = _gbdt_mask(multi)
+    require((text_mask & MEMBER_CAN_FIT) != 0 and (text_mask & MEMBER_CAN_SAMPLE_WEIGHT) != 0,
+            "GradientBoosting.from_text is the booster: it fits")
+    require((text_mask & MEMBER_CAN_PREDICT) != 0 and (text_mask & MEMBER_CAN_IMPORT) != 0,
+            "GradientBoosting.from_text predicts and imports")
+    require((text_mask & MEMBER_CAN_PREDICT_PROBA) != 0, "a MultiClass from_text model has predict_proba")
+    # with no saved model it is GradientBoosting's fitted check that answers
     require(_gbdt_ask(multi, MEMBER_OP_PREDICT_PROBA)
             == "NotFittedError: mojolearn: predict_proba() before fit(): this member is not fitted yet",
-            "a MultiClass HostGBDT proba without its model: the fitted check")
+            "a MultiClass from_text proba without its model: the fitted check")
     _gbdt_free(multi)
-    var binary = _gbdt_new(_gbdt_words(5.0, "Logloss", List[Float64]()))
-    require((_gbdt_mask(binary) & MEMBER_CAN_PREDICT_PROBA) != 0, "a Logloss HostGBDT has predict_proba")
+    var binary = _gbdt_new(_gbdt_words(6.0, "Logloss", no_model.copy()))
+    require((_gbdt_mask(binary) & MEMBER_CAN_PREDICT_PROBA) != 0, "a Logloss from_text model has predict_proba")
     _gbdt_free(binary)
-    var regression = _gbdt_new(_gbdt_words(5.0, "RMSE", List[Float64]()))
-    require((_gbdt_mask(regression) & MEMBER_CAN_PREDICT_PROBA) == 0, "an RMSE HostGBDT has no predict_proba")
+    var regression = _gbdt_new(_gbdt_words(6.0, "RMSE", no_model.copy()))
+    require((_gbdt_mask(regression) & MEMBER_CAN_PREDICT_PROBA) == 0, "an RMSE from_text model has no predict_proba")
     require(_gbdt_ask(regression, MEMBER_OP_PREDICT_PROBA)
             == ("mojolearn: predict_proba is defined for Logloss, CrossEntropy, MultiClass and MultiClassOneVsAll; this "
                 + "model was fitted with 'RMSE'. Use predict() and apply the link yourself."),
-            "an RMSE HostGBDT proba: GradientBoosting's words")
+            "an RMSE from_text proba: GradientBoosting's words")
     _gbdt_free(regression)
+
+
+def _gbdt_new_refusal(words: List[Float64]) -> String:
+    """The words NEW of `words` raises ("" when it mints, and the state is freed)."""
+    var refused = String("")
+    try:
+        var state = _gbdt_new(words)
+        _gbdt_free(state)
+    except error:
+        refused = String(error)
+    return refused^
 
 
 def _forest_words(kind: Float64, et: Bool) -> List[Float64]:
@@ -252,10 +266,23 @@ def _forest_refusal(state: Int, operation: Int) -> String:
 
 
 def check_forest_kinds() raises:
-    for which in range(2):  # small-loop(kinds 2 and 3)
+    """Kinds 2 / 3 (HostForest's predict-only states) were deleted 2026-12-17: their words are refused at NEW; the
+    same words with kind 0 / 1 (what <Class>.from_arrays imports into) mint the public class, which fits."""
+    for which in range(2):  # small-loop(kinds 2 / 0 and 3 / 1)
         var classifier = which == 0
-        var words = _forest_words(2.0 if classifier else 3.0, False)
-        require(len(words) == FM_HEAD + 9, "the predict-only words")
+        var old_words = _forest_words(2.0 if classifier else 3.0, False)
+        var refused = MemberCall(DeviceRoute(DEVICE_CPU))
+        refused.params = Int(old_words.unsafe_ptr())
+        refused.param_count = len(old_words)
+        var words_refused = String("")
+        try:
+            _ = _forest(MEMBER_OP_NEW, refused)
+        except error:
+            words_refused = String(error)
+        _ = len(old_words)
+        require(words_refused == "member ABI: unknown forest member kind", "kind word 2 / 3 (HostForest) is refused")
+        var words = _forest_words(0.0 if classifier else 1.0, False)
+        require(len(words) == FM_HEAD + 9, "the import words")
         var minted = MemberCall(DeviceRoute(DEVICE_CPU))
         minted.params = Int(words.unsafe_ptr())
         minted.param_count = len(words)
@@ -263,14 +290,10 @@ def check_forest_kinds() raises:
         var state = minted.state
         var ask = MemberCall(DeviceRoute(DEVICE_CPU), state)
         var mask = _forest(MEMBER_OP_CAPABILITIES, ask)
-        require((mask & MEMBER_CAN_FIT) == 0 and (mask & MEMBER_CAN_SCORE) == 0, "a saved forest has no fit or score")
-        require((mask & MEMBER_CAN_PREDICT) != 0 and (mask & MEMBER_CAN_IMPORT) != 0, "a saved forest predicts imported")
-        require(((mask & MEMBER_CAN_PREDICT_PROBA) != 0) == classifier, "predict_proba for a classifier file only")
-        require(((mask & MEMBER_CAN_CLASSIFIER) != 0) == classifier, "MEMBER_CAN_CLASSIFIER for a classifier file")
-        require(_forest_refusal(state, MEMBER_OP_FIT) == "AttributeError: 'HostForest' object has no attribute 'fit'",
-                "a HostForest fit: its missing attribute")
-        require(_forest_refusal(state, MEMBER_OP_SCORE) == "AttributeError: 'HostForest' object has no attribute 'score'",
-                "a HostForest score: its missing attribute")
+        require((mask & MEMBER_CAN_FIT) != 0, "a forest made for an import is the public class: it fits")
+        require((mask & MEMBER_CAN_PREDICT) != 0 and (mask & MEMBER_CAN_IMPORT) != 0, "it predicts imported")
+        require(((mask & MEMBER_CAN_PREDICT_PROBA) != 0) == classifier, "predict_proba for a classifier only")
+        require(((mask & MEMBER_CAN_CLASSIFIER) != 0) == classifier, "MEMBER_CAN_CLASSIFIER for a classifier")
         var outputs = MemberCall(DeviceRoute(DEVICE_CPU))
         outputs.params = Int(words.unsafe_ptr())
         outputs.param_count = len(words)

@@ -142,7 +142,8 @@ def test_runtime_fixes() raises:
         "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "NearestNeighborMatch",
         "parallel_preprocessing.transform_scaler", "UNet", "SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion",
         "Adafactor", "LAMB", "Adamax", "NAdam", "Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock",
-        "SmallByteLanguageModelTrainer", "LanguageModelInference", "Embedding.forward",
+        "SmallByteLanguageModelTrainer", "identity.byte-lm-infer.sha256", "Embedding.forward",  # (was the lane
+        # LanguageModelInference: its class was deleted 2026-12-17; the for_inference lane holds shape the same way)
         # parity-large-a's restored behaviours with a lane (G02, G05)
         "ParallelQueries.radius_self", "chem.morgan_fingerprint",
         # G07 (lane verify-forms): the fingerprint fit's rows, a make fitted on its own uint8 fit_arrays
