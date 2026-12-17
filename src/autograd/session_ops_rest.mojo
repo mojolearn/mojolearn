@@ -308,7 +308,7 @@ def sor_multi_head_attention[E: Exec](
     mut tape: Tape, mut ex: E, query: Tensor, memory: Tensor, self_attention: Bool, num_heads: Int,
     w_in: Tensor, b_in: Optional[Tensor], w_kv: Optional[Tensor], b_kv: Optional[Tensor], wo: Tensor,
     bo: Optional[Tensor], key_lengths: Optional[Tensor], is_causal: Bool, dropout_p: Float32, training: Bool,
-    seed: UInt64, counter: Int,
+    seed: UInt64, counter: Int, attn_mask: Optional[Tensor] = None, mask_bool: Bool = False,
 ) raises -> Tensor:
     """Sequential's multihead_attention layer (nn_mha_core) on query (B, T, E) and keys/values `memory`
     (B, S, kdim; the query itself for self-attention), the weights as session tensors in the (in, out)
@@ -372,9 +372,21 @@ def sor_multi_head_attention[E: Exec](
         lengths = Optional[FP](tape.value_of(ex, key_lengths.value()))
     if not (dropout_p >= Float32(0) and dropout_p < Float32(1)):
         _refuse(name, "dropout_p must be in [0, 1)")
+    var mask = attn_mask
+    if attn_mask:
+        # torch's attn_mask: (T, S) for every batch row and head, or (B * num_heads, T, S) (one per batch row and
+        # head, read as (B, num_heads, T, S)); a boolean mask (Session.ids) leaves out its True words, a float one
+        # is added to the scaled scores
+        var ms = tape.shape_of(attn_mask.value())
+        if ms.ndim == 3 and ms.d[0] == B * num_heads and ms.d[1] == T and ms.d[2] == S:
+            var m4: List[Int] = [B, num_heads, T, S]
+            mask = Optional[Tensor](tape.view_nd(ex, attn_mask.value(), rn_shape(m4, name)))
+        elif not (ms.ndim == 2 and ms.d[0] == T and ms.d[1] == S):
+            _refuse(name, "attn_mask must be (" + String(T) + ", " + String(S) + ") or (" + String(B * num_heads)
+                    + ", " + String(T) + ", " + String(S) + "), torch's shapes")
     var cur = ShapeN.matrix(T, Ed)
     return nn_mha_core(tape, ex, cur, num_heads, flags, dropout_p, query, memory, w_in, b_in_row, w_kv, b_kv_row, wo,
-                       bo_row, training, seed, counter, lengths)
+                       bo_row, training, seed, counter, lengths, mask, mask_bool)
 
 
 def sor_positional_encoding[E: Exec](

@@ -1218,9 +1218,12 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         if not a.nil(8):
             lens = 1
             hs.append(a.integer(8, "key_lengths", 1))
+        # attn_mask (torch's: a boolean mask made with Session.ids leaves out its True words, a float mask is added
+        # to the scaled scores), alone or with is_causal and key_lengths; the last operand, its flag the last word
+        var has_mask = 0
         if not a.nil(9):
-            raise Error("ValueError: multi_head_attention: attn_mask is not supported; use is_causal=True for a causal "
-                        + "mask and key_lengths for key padding, or Session.attention for any other mask")
+            has_mask = 1
+            hs.append(a.integer(9, "attn_mask", 1))
         ints.append(heads)
         ints.append(1 if self_attn else 0)
         ints.append(bias)
@@ -1229,6 +1232,7 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         ints.append(a.flag(12, "training"))
         a.seed_words(13, ints)
         ints.append(a.integer(14, "counter", 0))
+        ints.append(has_mask)
         fs.append(_sor_dropout_p(a, 11, name))
         return code
     if code == SOR_POS_ENC:

@@ -61,6 +61,7 @@ from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.rankn_api import rn_shape
 from autograd.rankn_bmm import rankn_matmul
 from autograd.rankn_layout import _put_record, _dense_strides, _slab_copy
+from autograd.nn_qkv import qkv_masked_softmax
 from autograd.nn_attention_ops import (
     OP_NN_ATTN_SOFTMAX, OP_NN_ATTN_SOFTMAX_VJP, OP_NN_PE_ADD, NN_OP_CAUSAL, NN_OP_KEY_PADDING,
 )
@@ -401,6 +402,7 @@ def nn_mha_core[E: Exec](
     mut tape: Tape, mut ex: E, cur: ShapeN, H: Int, flags: Int, f: Float32, h: Tensor, memory: Tensor,
     w_in: Tensor, b_in: Optional[Tensor], w_kv: Optional[Tensor], b_kv: Optional[Tensor], wo: Tensor,
     bo: Optional[Tensor], train: Bool, seed: UInt64, counter: Int, lengths: Optional[FP],
+    attn_mask: Optional[Tensor] = None, mask_bool: Bool = False,
 ) raises -> Tensor:
     """The multihead attention of queries h (B, T, E) (cur = (T, E)) over keys and values from `memory`, its
     weights given as tensors in the tape's Linear layout (in, out): self-attention (w_kv None) w_in (E, 3E) with
@@ -445,7 +447,18 @@ def nn_mha_core[E: Exec](
     var scale = ftz(identical_div(Float32(1), identical_sqrt(Float32(hd))))
     comptime if NN_SABOTAGE_SCALE:
         scale = Float32(1)
-    var probs = nn_attn_softmax(tape, ex, scores, B, H, T, S, scale, flags, lengths)
+    var probs: Tensor
+    if attn_mask:
+        # torch's attn_mask (boolean: True attends; or float values added to the scaled scores), broadcast to
+        # (B, H, T, S), together with is_causal and key_lengths: the attention family's masked row softmax
+        # (autograd/nn_qkv.mojo qkv_masked_softmax, one launch); without a mask the row softmax of before
+        var key_limit: Optional[FP] = None
+        if (flags & NN_MHA_KEY_PADDING) != 0 and lengths:
+            key_limit = lengths
+        probs = qkv_masked_softmax(tape, ex, scores, attn_mask, mask_bool, (flags & NN_MHA_CAUSAL) != 0, scale, B, H,
+                                   T, S, True, key_limit, True)
+    else:
+        probs = nn_attn_softmax(tape, ex, scores, B, H, T, S, scale, flags, lengths)
     if train and f > Float32(0):
         var s4: List[Int] = [B, H, T, S]
         probs = tape.view_nd(ex, tape.dropout(ex, probs, f, seed, counter), _sh(s4))

@@ -3043,7 +3043,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # every operand is a floating-point tensor, except the class ids of nll_loss and the targets and lengths
         # of ctc_loss (either kind)
         for k in range(n):  # small-loop(n: the op's operands, at most 9): handle metadata, no data
-            var ids_ok = ((code == SOR_NLL or code == SOR_CE_CLASSES) and k == 1) or (code == SOR_CTC and k >= 1)
+            var ids_ok = ((code == SOR_NLL or code == SOR_CE_CLASSES) and k == 1) or (code == SOR_CTC and k >= 1) or (
+                code == SOR_MHA and k == n - 1 and ni >= 10 and ints[9] == 1)  # a boolean attn_mask
             if self.int_words[self._slot(hs[k])] and not ids_ok:
                 raise Error("ValueError: ops: " + name + ": operand " + String(k)
                             + " must be a floating-point tensor (made with Session.tensor)")
@@ -3092,13 +3093,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need(name, n, 1, 0, ni, 0, nf)
             return sor_mish(self.tape, self.ex, x[0])
         if code == SOR_MHA:
-            if ni < 9:
-                _need(name, n, 4, 9, ni, 1, nf)
+            if ni < 10:
+                _need(name, n, 4, 10, ni, 1, nf)
             var self_attn = ints[1] == 1
             var bias = ints[2] == 1
             var lens = ints[4] == 1
+            var has_mask = ints[9] == 1
             var cross = 0 if self_attn else 1
-            _need(name, n, 4 + cross + ((2 + cross) if bias else 0) + (1 if lens else 0), 9, ni, 1, nf)
+            _need(name, n, 4 + cross + ((2 + cross) if bias else 0) + (1 if lens else 0) + (1 if has_mask else 0), 10,
+                  ni, 1, nf)
             var w_kv: Optional[Tensor] = None
             if not self_attn:
                 w_kv = Optional[Tensor](x[3])
@@ -3116,9 +3119,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var kl: Optional[Tensor] = None
             if lens:
                 kl = Optional[Tensor](x[at])
+                at += 1
+            var am: Optional[Tensor] = None
+            var am_bool = False
+            if has_mask:
+                am = Optional[Tensor](x[at])
+                am_bool = self.int_words[self._slot(hs[at])]  # a Session.ids mask is boolean, a float one additive
             return sor_multi_head_attention(self.tape, self.ex, x[0], x[0] if self_attn else x[1], self_attn, ints[0],
                                             x[2], b_in, w_kv, b_kv, wo, bo, kl, ints[3] == 1, fs[0], ints[5] == 1,
-                                            _seed(ints[6], ints[7]), ints[8])
+                                            _seed(ints[6], ints[7]), ints[8], am, am_bool)
         if code == SOR_POS_ENC:
             _need(name, n, 1, 4, ni, 1, nf)
             return sor_positional_encoding(self.tape, self.ex, x[0], fs[0], ints[0] == 1, _seed(ints[1], ints[2]),
