@@ -33,7 +33,7 @@ ON THE LAPTOP (a lane's agent):
       push, then fetched into the steward clone), then copies the request and
       the patch into its queue over ssh; do-amd too while it is up
   apple_steward.py submit --kind speed --lane linear --commit <sha> \\
-      --builds host,gpu --cmd 'pixi run -e default python bench/x.py' [--mode fast] \\
+      --builds host,gpu --cmd 'pixi run -e default python <bench script>' [--mode fast] \\
       [--target m4pro|m4|m3ultra|m2pro|M4|M3|M2|<mac name>|apple|do-amd|both]
       a SPEED job for the least busy Mac of that model or generation (a Mac
       name pins one Mac, e.g. to time a before and an after on the same box;
