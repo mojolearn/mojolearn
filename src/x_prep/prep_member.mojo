@@ -303,6 +303,9 @@ from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_u
 from core.member_labels import member_labels_encode, MEMBER_LABELS_TEXT
 # LabelEncoder's unseen-label refusal prints the labels as Python prints them (audit lane audit-p3-m-prep; refusal path)
 from core.member_schema_text import schema_repr_text, schema_float_repr
+# LabelEncoder.inverse_transform's refusal: the bad codes sorted, printed as NumPy's str (`_label_c_bad_codes_text`)
+from std.builtin.sort import sort
+from core.numpy_array_repr import numpy_int_array_str, numpy_float_array_str
 from core.native_string import unsafe_string_from_utf8_cstr
 # Scrublet (kind 19, lane M-PREP): the door's RUN, moved to x_prep (spec Q11), and its size checks
 from std.math import nan
@@ -6225,36 +6228,52 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
 
 
 def _label_c_bad_codes_text(y: MemberMatrix, n: Int, K: Int) raises -> String:
-    """LabelEncoder.inverse_transform's refusal of codes that name no class (outside 0 .. K-1, or not whole):
-    scikit-learn's ValueError words with the first five such codes in input order, written as
-    `_label_c_unseen_text` writes unseen labels (int32 / int64: their digits; float32: Python's float repr). ON THE
-    REFUSAL PATH ONLY: a serial scan that stops at the fifth bad code."""
-    var shown = String("[")
-    var count = 0
-    for i in range(n):  # refusal path: the codes up to the fifth bad one
-        if count == 5:
-            break
-        var text = String("")
-        if y.dtype == MEMBER_I32:
-            var code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)[i])
-            if code >= 0 and code < K:
-                continue
-            text = String(code)
-        elif y.dtype == MEMBER_I64:
-            var wide = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y.data)[i]
-            if wide >= 0 and wide < Int64(K):
-                continue
-            text = String(Int(wide))
-        else:
-            var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data)[i]
-            if v == v and v >= 0.0 and v < Float32(K) and Float32(Int(v)) == v:
-                continue
-            text = schema_float_repr(Float64(v))
-        if count > 0:
-            shown += ", "
-        count += 1
-        shown += text
-    return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + shown + "]"
+    """LabelEncoder.inverse_transform's refusal of codes that name no class (outside 0 .. K-1, or not whole), in
+    scikit-learn's words: `"y contains previously unseen labels: %s" % str(np.setdiff1d(y, np.arange(K)))`, so the
+    codes sorted ascending, each once (NaN last), printed as NumPy prints the array (core/numpy_array_repr.mojo
+    `numpy_int_array_str` / `numpy_float_array_str`: padded to one width, wrapped at 75 columns, more than 1000
+    shortened to the first and last three around "..."). ON THE REFUSAL PATH ONLY: one serial scan and one sort of
+    the bad codes."""
+    if y.dtype == MEMBER_I32 or y.dtype == MEMBER_I64:
+        var bad = List[Int]()
+        for i in range(n):  # refusal path: every code, once
+            var code = (Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y.data)[i]) if y.dtype == MEMBER_I32
+                        else Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y.data)[i]))
+            if code < 0 or code >= K:
+                bad.append(code)
+        var m = len(bad)
+
+        def ascending(a: Int, b: Int) {imm m} -> Bool:
+            _ = m
+            return a < b
+
+        sort(Span(unsafe_ptr=bad.unsafe_ptr(), length=m), ascending)
+        var unique = List[Int64]()
+        for i in range(m):  # refusal path: the sorted bad codes, each once
+            if i == 0 or bad[i] != bad[i - 1]:
+                unique.append(Int64(bad[i]))
+        return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + numpy_int_array_str(unique)
+    var wrong = List[Float64]()
+    for i in range(n):  # refusal path: every code, once
+        var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data)[i]
+        if v == v and v >= 0.0 and v < Float32(K) and Float32(Int(v)) == v:
+            continue
+        wrong.append(Float64(v))
+    var w = len(wrong)
+
+    def nan_last(a: Float64, b: Float64) {imm w} -> Bool:
+        _ = w
+        if a != a:
+            return False
+        return b != b or a < b
+
+    sort(Span(unsafe_ptr=wrong.unsafe_ptr(), length=w), nan_last)
+    var kept = List[Float64]()
+    for i in range(w):  # refusal path: the sorted bad codes, each once (NumPy's unique keeps one NaN)
+        var v = wrong[i]
+        if i == 0 or not (v == wrong[i - 1] or (v != v and wrong[i - 1] != wrong[i - 1])):
+            kept.append(v)
+    return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + numpy_float_array_str(kept, True)
 
 
 def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
