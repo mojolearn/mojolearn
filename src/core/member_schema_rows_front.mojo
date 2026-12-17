@@ -12,4 +12,4 @@ from core.packed_rows import PackedText
 def schema_rows_front(index: Int) raises -> PackedText:
     """Estimator `index`'s packed row and its pool; an estimator of another rows module is refused in
     words. Called once per estimator per binary."""
-    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the front rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")
+    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the front rows (an internal error: the tables of this build disagree; please report it)")

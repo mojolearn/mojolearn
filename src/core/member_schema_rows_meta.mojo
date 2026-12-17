@@ -258,4 +258,4 @@ def schema_rows_meta(index: Int) raises -> PackedText:
         return packed_text(_R368, _P0)
     if index == 369:
         return packed_text(_R369, _P0)
-    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the meta rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")
+    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the meta rows (an internal error: the tables of this build disagree; please report it)")

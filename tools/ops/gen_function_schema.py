@@ -3173,7 +3173,7 @@ def rows_text(pr, owner, groups, functions, indexes):
                 "            return packed_text(_E%d, _P%d)" % (i, place[k]),
                 "        return packed_text(_L%d, _P%d)" % (i, place[k])]
     out.append('    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the %s '
-               'rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_function_schema.py)")'
+               'rows (an internal error: the tables of this build disagree; please report it)")'
                % owner)
     return "\n".join(out) + "\n"
 

@@ -82,4 +82,4 @@ def schema_rows_nnmodels(index: Int) raises -> PackedText:
         return packed_text(_R337, _P0)
     if index == 338:
         return packed_text(_R338, _P0)
-    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the nnmodels rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")
+    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the nnmodels rows (an internal error: the tables of this build disagree; please report it)")

@@ -74,4 +74,4 @@ def schema_rows_lmcausal(index: Int) raises -> PackedText:
         return packed_text(_R169, _P0)
     if index == 170:
         return packed_text(_R170, _P0)
-    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the lmcausal rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")
+    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the lmcausal rows (an internal error: the tables of this build disagree; please report it)")

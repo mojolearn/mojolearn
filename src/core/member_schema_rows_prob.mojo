@@ -82,4 +82,4 @@ def schema_rows_prob(index: Int) raises -> PackedText:
         return packed_text(_R198, _P0)
     if index == 199:
         return packed_text(_R199, _P0)
-    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the prob rows (tools/ops/capi_units.json and the generated rows differ: run tools/ops/gen_member_schema.py)")
+    raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the prob rows (an internal error: the tables of this build disagree; please report it)")
