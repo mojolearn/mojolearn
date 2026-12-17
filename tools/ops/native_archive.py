@@ -7,7 +7,8 @@ the Homebrew formula that installs them.
     native_archive.py archive --wheels DIR --out DIR [--mojo-package FILE]
         every wheel of DIR that carries libraries, checked against DIR/SHA256SUMS and repackaged as
         <project>-<version>-<wheel tag>.tar.gz: the wheel's mojolearn/lib/ byte for byte under mojolearn-<version>/lib/
-        (the libraries, columns.json and the selector, libmojolearn_select with its program mojolearn_select), the
+        (the libraries, columns.json and the selector, libmojolearn_select with its program mojolearn_select; a packed
+        set's archive, tools/ops/packed_sets.py, as its members: the other languages get plain libraries), the
         licence, VERSION and SHA256SUMS; the core archive also carries the commit's headers under include/ (the C
         headers, and the C++ adapter's headers under include/mojolearn/), the C++ adapter's CMake package under
         lib/cmake/mojolearn/ (cpp/cmake/: find_package(mojolearn), the imported target mojolearn::cpp) and, given
@@ -201,6 +202,16 @@ def archive_one(wheel, out, mojo_package=None):
                     add_bytes(rel, data)
             for n in libs:
                 rel = "lib/" + n[len(CW.LIBDIR) + 1:]
+                if CW.PS.ARCHIVE_RE.match(n.rsplit("/", 1)[-1]):
+                    # a PACKED SET (tools/ops/packed_sets.py): the other languages get plain libraries, the archive's
+                    # members with the bytes it holds (the bytes columns.json names), each a member of its own
+                    try:
+                        members = CW.PS.read_archive(z.read(n))
+                    except ValueError as e:
+                        raise SystemExit("native_archive archive: %s in %s: %s" % (n, wheel.name, e))
+                    for member, data in members:
+                        add_bytes("lib/" + member, data, 0o755)
+                    continue
                 with z.open(n) as f:
                     reader = _Hashing(f)
                     tar.addfile(_member(top + "/" + rel, z.getinfo(n).file_size,
