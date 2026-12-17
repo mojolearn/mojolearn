@@ -38,7 +38,8 @@ a fresh equal stream repeats the fit, 1 and N workers (or devices) agree, an int
 
 Fault arm ensemble/sabotage/seed_stream_nested_one_seed.patch (the seeds are drawn and none is set on the nested fits)
 fails test_ovr_each_class_its_seed, test_multioutput_each_output_its_seed and test_voting_each_member_its_seed here
-(tools/identity_lanes/native_faults.checks, a linked driver).
+(tools/identity_lanes/native_faults.checks, a linked driver). Fault arm ensemble/sabotage/seed_stream_bag_meta_one_seed
+.patch (a Bagging over a meta-estimator gives its members no keys) fails test_bagging_over_a_meta_base.
 
 Light: 30 to 40 rows of 3 or 4 features; serial but for the n_jobs and device cases, whose point is the workers."""
 from std.testing import TestSuite
