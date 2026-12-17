@@ -24,6 +24,10 @@ def functions_text(*fs):
 
 
 def estimators_text(*es):
+    for e in es:  # every method states its help text (the template refuses one with none)
+        for m in e.get("methods") or ():
+            if m.get("public", m["name"]) not in pt.METHOD_DOCS:
+                m.setdefault("doc", "A method of the fixture.")
     text = pt.estimators_py(manifest(*es))
     compile(text, "_generated_estimators.py", "exec")
     return text
